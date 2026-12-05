@@ -255,8 +255,12 @@ void nvgfb_buffer_free(struct nvgfb_dev *d, struct nvgfb_buffer *b);
 void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
                          const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
                          NvU32 src_w, NvU32 src_h, NvBool active);
-/* Primary layer surface change only; vsync'd (minPresentInterval 1) unless tearing is asked for. */
-void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, struct NvKmsKapiSurface *surf,
+/* Primary layer surface change only; vsync'd (minPresentInterval 1) unless tearing is asked for. The head's current
+ * state (display, mode, active) goes along without any head "changed" flag: KAPI's KmsFlip skips a head whose
+ * modeSetConfig has no display or is not active, and still answers success (K1 boots 15-17: every flip accepted,
+ * none ever programmed), as nvidia-drm always passes the CRTC's whole state. */
+void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
+                      const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
                       NvU32 src_w, NvU32 src_h, NvBool tearing);
 /* Head off (DPMS off keeps the display list: enabled, not active). */
 void nvgfb_build_head_off(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,

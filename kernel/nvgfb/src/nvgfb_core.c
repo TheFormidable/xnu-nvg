@@ -503,13 +503,23 @@ void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head
     primary_layer(&pl->config, surf, src_w, src_h, NV_FALSE);
 }
 
-void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, struct NvKmsKapiSurface *surf,
+void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
+                      const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
                       NvU32 src_w, NvU32 src_h, NvBool tearing)
 {
     struct NvKmsKapiLayerRequestedConfig *pl;
+    struct NvKmsKapiHeadModeSetConfig *hm;
     z(cfg, sizeof *cfg);
     if (head >= NVKMS_KAPI_MAX_HEADS) return;
     cfg->headsMask = 1u << head;
+    hm = &cfg->headRequestedConfig[head].modeSetConfig;   /* the current state, unchanged: no head flags */
+    hm->bActive = NV_TRUE;
+    hm->numDisplays = 1;
+    hm->displays[0] = display;
+    if (mode) cp(&hm->mode, mode, sizeof *mode);
+    hm->colorFormat = NV_KMS_DPY_ATTRIBUTE_REQUESTED_COLOR_FORMAT_UNKNOWN;
+    hm->colorBpc = NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_UNKNOWN;
+    hm->olutFpNormScale = NVKMS_OLUT_FP_NORM_SCALE_DEFAULT;
     pl = &cfg->headRequestedConfig[head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
     primary_layer(&pl->config, surf, src_w, src_h, tearing);
     pl->flags.surfaceChanged = NV_TRUE;
@@ -620,7 +630,7 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
     {   /* the buffer may be larger than the mode (sized for the largest one): scan out the mode's rectangle */
         const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
         if (b->width < m->width || b->height < m->height) return fail(d, NVGFB_ERR_SIZE, "flip: buffer smaller than mode");
-        nvgfb_build_flip(cfg, d->head, b->surf, m->width, m->height, tearing);
+        nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &m->kmode, b->surf, m->width, m->height, tearing);
     }
     d->flip.waited_vblanks = 0; d->flip.cancelled = 0;
     d->flip.queued = bi;                                 /* before commit: the event may beat the return */
@@ -777,7 +787,8 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
     z(&d->ext, sizeof d->ext);
     d->ext.surf = surf; d->ext.done = done; d->ext.ctx = ctx;
     cfg = &d->cfg;
-    nvgfb_build_flip(cfg, d->head, surf, w, h, tearing);
+    nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &d->disp[d->active_disp].modes[d->mode].kmode,
+                     surf, w, h, tearing);
     l = &cfg->headRequestedConfig[d->head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
 
     if (ss) {

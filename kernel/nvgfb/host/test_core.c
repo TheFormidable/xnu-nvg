@@ -426,6 +426,14 @@ int main(void)
         CHECK(nvgfb_flip_occurred(&D, 0, 0, 7) == 1 && dones == 4 && D.flip.front == NVGFB_EXT_BUF && D.ext_front);
         CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D) && dones == 4);
         CHECK(F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config.surface == D.buf[0].surf);
+        {   /* K1 boot 17: KmsFlip skips a head with no display / not active and still answers success */
+            const struct NvKmsKapiHeadRequestedConfig *fh = &F.last_cfg.headRequestedConfig[0];
+            CHECK(fh->modeSetConfig.bActive && fh->modeSetConfig.numDisplays == 1 && fh->modeSetConfig.displays[0] == D.disp[D.active_disp].handle);
+            CHECK(fh->modeSetConfig.mode.timings.hVisible == D.disp[D.active_disp].modes[D.mode].kmode.timings.hVisible);
+            CHECK(!fh->flags.activeChanged && !fh->flags.displaysChanged && !fh->flags.modeChanged
+                  && !fh->flags.colorFormatChanged && !fh->flags.colorBpcChanged);
+            CHECK(fh->modeSetConfig.olutFpNormScale == NVKMS_OLUT_FP_NORM_SCALE_DEFAULT);
+        }
         CHECK(nvgfb_flip_occurred(&D, 0, 0, 99) == 1 && dones == 5 && last_status == 0 && last_ns == 99);
         CHECK(D.flip.front == 0 && D.ext_front == NULL && D.home.done == NULL);
         CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK);   /* already home: no commit, done at a vblank */
