@@ -180,7 +180,7 @@ int nvg_shader_cache_identity(const void *build_id, size_t build_id_len, const c
 {
     struct nvg_sha256 s;
     nvg_sha256_init(&s);
-    nvg_sha256_field(&s, "NVGMetal pipeline cache identity 1", 34);
+    nvg_sha256_field(&s, "NVGMetal pipeline cache identity 2", 34);
     nvg_sha256_field(&s, build_id, build_id ? build_id_len : 0);
     if (nvg_sha256_tree(&s, templates) || nvg_sha256_tree(&s, dp_templates) || nvg_sha256_tree(&s, compute_layout)) return -1;
     nvg_sha256_u32(&s, vendor); nvg_sha256_u32(&s, device); nvg_sha256_u32(&s, driver_version);
@@ -200,7 +200,7 @@ void nvg_sc_entry_free(struct nvg_sc_entry *e)
 static int entry_copy(struct nvg_sc_entry *d, const struct nvg_sc_entry *s)
 {
     memset(d, 0, sizeof *d);
-    d->info = s->info; d->reads_table = s->reads_table;
+    d->info = s->info; d->use = s->use;
     if (s->links && !(d->links = strdup(s->links))) return -1;
     if (!(d->nvuc = malloc(s->nvuc_len ? s->nvuc_len : 1))) { free(d->links); d->links = NULL; return -1; }
     if (s->nvuc_len) memcpy(d->nvuc, s->nvuc, s->nvuc_len);
@@ -226,7 +226,7 @@ static void record_write(uint8_t *p, const uint8_t key[32], const struct nvg_sc_
     memset(&info, 0, sizeof info);   /* no stray padding bytes in a file */
     info = e->info;
     memcpy(p, &info, sizeof info); p += sizeof info;
-    put32(p, e->reads_table); p += 4;
+    put32(p, e->use); p += 4;
     put32(p, (uint32_t)ll); p += 4;
     if (ll) memcpy(p, e->links, ll);
     p += ll;
@@ -247,7 +247,7 @@ static int record_read(const uint8_t *p, size_t n, uint8_t key_out[32], struct n
     at += 4;
     NEED(sizeof e->info + 8);
     memcpy(&e->info, p + at, sizeof e->info); at += sizeof e->info;
-    e->reads_table = get32(p + at); at += 4;
+    e->use = get32(p + at); at += 4;
     uint32_t ll = get32(p + at); at += 4;
     NEED((size_t)ll + 4);
     if (ll) {
