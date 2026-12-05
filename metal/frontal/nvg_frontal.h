@@ -30,6 +30,8 @@ void nvg_frontal_close(struct nvg_frontal *f);
 /* The packages' per-device start, called by NVGMTLDevice right after nvg_frontal_open; a failure refuses the device.
  * nvg_frontal.c has a weak one that does nothing: the package's own (nvg-core) replaces it when it is linked. */
 int nvg_sync_device_init(struct nvg_device *d, char *why, size_t why_len);
+/* the textures package (metal/core/nvg_texture.c): registers its argument hook before anything is recorded */
+int nvg_texture_package_init(struct nvg_device *d);
 
 /* the runtime alone (nvg_frontal_rt.c, the only file that includes nvg_api.h) */
 int nvg_frontal_runtime_open(const char *app, void **runtime, PFN_vkGetInstanceProcAddr *gipa, void **glv_lookup,

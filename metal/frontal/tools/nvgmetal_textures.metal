@@ -1,0 +1,46 @@
+// NVGMetal textures probe kernels (nvgmetal_textures.m): sampling with a sampler, read and write access, arrays, 3D,
+// a texture over a buffer, and a heap's texture: every texel checked on the CPU.
+#include <metal_stdlib>
+using namespace metal;
+
+// nearest sampling at texel centres, written swizzled (bgra) to a write-only texture
+kernel void tex_sample(texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]],
+                       texture2d<float, access::write> dst [[texture(1)]], uint2 gid [[thread_position_in_grid]])
+{
+    if (gid.x >= dst.get_width() || gid.y >= dst.get_height()) return;
+    float2 uv = (float2(gid) + 0.5) / float2(src.get_width(), src.get_height());
+    dst.write(src.sample(s, uv).bgra, gid);
+}
+
+// read() of an integer texture into a buffer
+kernel void tex_read_u32(texture2d<uint> src [[texture(0)]], device uint *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]])
+{
+    uint w = src.get_width();
+    if (gid.x >= w || gid.y >= src.get_height()) return;
+    out[gid.y * w + gid.x] = src.read(gid).r;
+}
+
+// one slice of a 2D array and one level (lod) of it, as uint (R32Uint)
+kernel void tex_read_array(texture2d_array<uint> src [[texture(0)]], device uint *out [[buffer(0)]],
+                           constant uint2 &slice_level [[buffer(1)]], uint2 gid [[thread_position_in_grid]])
+{
+    uint w = src.get_width(slice_level.y), h = src.get_height(slice_level.y);
+    if (gid.x >= w || gid.y >= h) return;
+    out[gid.y * w + gid.x] = src.read(gid, slice_level.x, slice_level.y).r;
+}
+
+// a 3D texture, every texel
+kernel void tex_read_3d(texture3d<uint> src [[texture(0)]], device uint *out [[buffer(0)]], uint3 gid [[thread_position_in_grid]])
+{
+    uint w = src.get_width(), h = src.get_height(), d = src.get_depth();
+    if (gid.x >= w || gid.y >= h || gid.z >= d) return;
+    out[(gid.z * h + gid.y) * w + gid.x] = src.read(gid).r;
+}
+
+// read_write access (MTLReadWriteTextureTier1 formats: R32Uint): x -> x * 3 + 1
+kernel void tex_rw(texture2d<uint, access::read_write> t [[texture(0)]], uint2 gid [[thread_position_in_grid]])
+{
+    if (gid.x >= t.get_width() || gid.y >= t.get_height()) return;
+    uint v = t.read(gid).r;
+    t.write(uint4(v * 3u + 1u), gid);
+}
