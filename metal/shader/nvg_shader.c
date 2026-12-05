@@ -155,8 +155,24 @@ static uint32_t reflect_banks(const struct lr_layout *lay, const char *reflect) 
     return u;
 }
 
+/* Threadgroup arrays (records of class 0x20000: the array, then its element): each at its own byte offset, element
+ * word 29, 16-byte aligned, in record order. The rules leave word 29 0 (pb41 measured one array per kernel), and with
+ * two arrays at 0 the compiler merges them: nvgm-c5 (13th K1) probe_shared's static own[64] and its [[threadgroup(0)]]
+ * read the same words (out = 2 * dyn[63 - tid]). Returns the bytes they span. */
+static uint32_t place_shared(uint32_t *rec, uint32_t nrec) {
+    uint32_t off = 0;
+    for (uint32_t i = 0; i + 1 < nrec; i++) {
+        uint32_t *a = rec + 66u * i, *e = a + 66;
+        if (a[1] != 2 || (a[2] & 0x3ffffu) != 0x20000u || (e[2] & 0x3ffffu) != 0x20000u) continue;
+        e[29] = off;
+        off = (off + a[22] + 15u) & ~15u;
+        i++;
+    }
+    return off;
+}
+
 static int resolve_records(uint8_t *glvc, size_t len, uint32_t model, const struct lr_layout *lay, const struct lr_rules *rules,
-                           char *note, size_t cap) {
+                           char *note, size_t cap, uint32_t *shared_span) {
     const uint8_t *z = len > 24 ? memchr(glvc + 24, 0, len - 24) : NULL;
     uint32_t nrec = 0;
     if (z) memcpy(&nrec, glvc + 4, 4);
@@ -165,6 +181,7 @@ static int resolve_records(uint8_t *glvc, size_t len, uint32_t model, const stru
     if (!rec) { snprintf(note, cap, "no record table in the GLVC"); return -1; }
     memcpy(rec, glvc + at, 264u * (size_t)nrec);
     int k = lr_resolve(rec, nrec, model, lay, rules, note, cap);
+    if (k >= 0 && shared_span) *shared_span = place_shared(rec, nrec);
     if (k >= 0) memcpy(glvc + at, rec, 264u * (size_t)nrec);
     free(rec);
     return k < 0 ? -1 : 0;
@@ -317,11 +334,13 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         out->glvc = t.glvc; out->glvc_len = t.glvc_len; t.glvc = NULL;
         if (s->has_layout) {   /* the records' resolved words from the compute layout (CONTRACT §11e) */
             char note[200] = "";
-            if (resolve_records(out->glvc, out->glvc_len, 5, &s->layout, &s->rules, note, sizeof note)) {
+            uint32_t span = 0;
+            if (resolve_records(out->glvc, out->glvc_len, 5, &s->layout, &s->rules, note, sizeof note, &span)) {
                 out->error = fmt("nvg_shader: resolved record words: %s", note[0] ? note : "no record table in the GLVC");
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
             }
+            if (span > out->info.shared_bytes) out->info.shared_bytes = span;   /* the state's threadgroup size covers the padding */
         }
     } else {
         size_t cap = t.glvc_len + 65536;
@@ -337,7 +356,7 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         if (s->has_glayout && (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT)) {
             char note[200] = "";
             int fs = stage == AIR2NVVM_FRAGMENT;
-            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : 0, &s->glayout[fs], &s->grules, note, sizeof note)) {
+            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : 0, &s->glayout[fs], &s->grules, note, sizeof note, NULL)) {
                 out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : "vertex", note);
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
