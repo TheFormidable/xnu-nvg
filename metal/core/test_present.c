@@ -22,7 +22,7 @@ static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
 
 /* ---- the rules (no device) ---------------------------------------------------------------------------------------- */
-enum { BGRA8 = 80, RGBA16F = 115, R8 = 10, RG8 = 30, DEPTH32F = 252 };
+enum { BGRA8 = 80, BGRA8_SRGB = 81, BGR10A2 = 94, RGBA16F = 115, R8 = 10, RG8 = 30, DEPTH32F = 252 };
 /* the double's IOSurface: surface and plane in a pointer (the frontal passes the IOSurfaceRef) */
 #define OWNER(s, p) ((void *)(uintptr_t)(((uintptr_t)(s) << 8) | (p)))
 static struct nvg_texture_desc tdesc(uint32_t fmt, uint32_t w, uint32_t h)
@@ -97,6 +97,20 @@ static void rules(void)
     CHECK(nvg_present_check(&y, &three, why, sizeof why) == -1 && strstr(why, "3 planes"));
     struct nvg_surface_plane idx = p0; idx.plane = 2;
     CHECK(nvg_present_check(&y, &idx, why, sizeof why) == -1);
+    /* the formats CoreAnimation and WindowServer put on IOSurfaces (D1): 'BGRA' as BGRA8 and its sRGB twin, 'RGhA' as
+     * RGBA16Float, 'l10r' as BGR10A2, 'L008' / '2C08' as R8 / RG8 (the planes of '420v' and '420f' are above) */
+    struct nvg_texture_desc srgb = tdesc(BGRA8_SRGB, 1920, 1080);
+    CHECK(nvg_present_check(&srgb, &p, why, sizeof why) == 0);
+    struct nvg_surface_plane rgha = one_plane(10, 1920, 1080, 15360, 8);
+    CHECK(nvg_present_check(&f16, &rgha, why, sizeof why) == 0);
+    struct nvg_texture_desc l10r = tdesc(BGR10A2, 1920, 1080);
+    CHECK(nvg_present_check(&l10r, &p, why, sizeof why) == 0);
+    CHECK(nvg_present_check(&l10r, &rgha, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    struct nvg_surface_plane l008 = one_plane(11, 100, 50, 128, 1), c08 = one_plane(12, 100, 50, 224, 2);
+    struct nvg_texture_desc r8 = tdesc(R8, 100, 50), rg8 = tdesc(RG8, 100, 50);
+    CHECK(nvg_present_check(&r8, &l008, why, sizeof why) == 0);
+    CHECK(nvg_present_check(&rg8, &c08, why, sizeof why) == 0);
+    CHECK(nvg_present_check(&rg8, &l008, why, sizeof why) == -1);
 }
 
 /* ---- the kernel double -------------------------------------------------------------------------------------------- */
@@ -112,7 +126,7 @@ struct plane_k {
 };
 static struct {
     struct nvg_device *d;
-    struct plane_k planes[8]; unsigned nplanes;
+    struct plane_k planes[16]; unsigned nplanes;
     struct event ev[256]; unsigned nev;
     struct nvg_cb *watch;        /* the command buffer whose status each event records */
     unsigned hold_limit;         /* holds a plane takes (NVGA_MAX_HOLDS; lowered by a test) */
@@ -315,7 +329,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane s7 = one_plane(7, 64, 32, 256, 4), s8 = one_plane(8, 64, 32, 256, 4), s9 = one_plane(9, 64, 32, 256, 4);
     struct nvg_surface_texture *a = NULL, *b = NULL, *x = NULL;
     CHECK(nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why) == -1 && strstr(why, "NVGAccelerator") && !a);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0 };
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_attach(d, &k) == 0);                     /* the same functions again: fine */
     struct nvg_present_kernel other = k; other.hold = NULL;
@@ -323,6 +337,44 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     other = k; other.refresh = NULL;
     CHECK(nvg_present_attach(d, &other) == -1);                /* no way to bring CPU writes up: refused */
     k_surface(7, 0); k_surface(8, 0);
+
+    /* the formats of CoreAnimation's drawables and WindowServer's buffers import as the very image the textures package
+     * makes (sRGB format list, usage), and NVGA's grant covers it */
+    {
+        const struct { uint32_t fmt, bpe, usage; } f[] = {
+            { BGRA8_SRGB, 4, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET },
+            { BGRA8, 4, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_PIXEL_FORMAT_VIEW },
+            { BGR10A2, 4, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET },
+            { RGBA16F, 8, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE | NVG_TEX_USAGE_RENDER_TARGET },
+        };
+        for (uint32_t i = 0; i < sizeof f / sizeof f[0]; i++) {
+            const uint32_t id = 30 + i;
+            k_surface(id, 0);
+            struct nvg_texture_desc fd = tdesc(f[i].fmt, 64, 32); fd.usage = f[i].usage;
+            struct nvg_surface_plane fp = one_plane(id, 64, 32, 64 * f[i].bpe, f[i].bpe);
+            struct nvg_surface_texture *ft = NULL;
+            int fr = nvg_present_texture_create(d, &fd, &fp, &ft, why, sizeof why);
+            if (fr) fprintf(stderr, "  format %u: %s\n", f[i].fmt, why);
+            CHECK(fr == 0 && ft && ft->tex);
+            if (ft) nvg_present_texture_destroy(d, ft);
+        }
+        /* a row the driver lays out longer than the surface's (lavapipe: rows of 64 bytes, so 40 texels take 192, the
+         * surface has 160): refused before anything reaches the kernel, with both numbers (NVG-ACC's ask for D1) */
+        k_surface(40, 0);
+        struct nvg_texture_desc nd = tdesc(BGRA8, 40, 16);
+        struct nvg_surface_plane np = one_plane(40, 40, 16, 160, 4);
+        struct nvg_surface_texture *nt = NULL;
+        const uint64_t refused = nvg_present_stats(d).import_refused;
+        int nr = nvg_present_texture_create(d, &nd, &np, &nt, why, sizeof why);
+        CHECK(nr == -1 && !nt && strstr(why, "rows of 192") && strstr(why, "160 bytes a row"));
+        CHECK(count(EV_GRANT, 40, -1) == 0 && count(EV_STATE, 40, -1) == 0);
+        CHECK(nvg_present_stats(d).import_refused == refused);   /* no import was tried */
+        /* the same surface with the pitch the driver uses: fine */
+        struct nvg_surface_plane wp = one_plane(40, 40, 16, 192, 4);
+        nr = nvg_present_texture_create(d, &nd, &wp, &nt, why, sizeof why);
+        CHECK(nr == 0 && nt);
+        if (nt) nvg_present_texture_destroy(d, nt);
+    }
 
     /* a plane the kernel does not know: the descriptor is refused, the texture with it */
     CHECK(nvg_present_texture_create(d, &t64, &s9, &x, why, sizeof why) == -1 && strstr(why, "no descriptor") && !x);
@@ -334,7 +386,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;
-    CHECK(nvg_present_stats(d).textures == 2 && nvg_present_stats(d).imports == 2 && nvg_present_stats(d).import_refused == 1);
+    CHECK(nvg_present_stats(d).textures == 2 && nvg_present_stats(d).imports == 2 + 5 && nvg_present_stats(d).import_refused == 1);
 
     /* 1. the GPU writes the IOSurface texture: the bytes land in the plane's own memory (zero copy), the hold is opened
      *    and DIRTY sent before the submission, and released once the command buffer completed. Surface 8 is not used:
