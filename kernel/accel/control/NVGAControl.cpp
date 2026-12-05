@@ -4,6 +4,7 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <kern/clock.h>
+#include <kern/sched_prim.h>
 #include <string.h>
 
 extern "C" {
@@ -30,7 +31,8 @@ static uint32_t sys_copy(void *ctx, uint64_t cookie, uint64_t off, volatile void
     IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) cookie;
     if (!md || off + bytes > md->getLength())
         return 1;
-    // va is a write-combined BAR1 kernel mapping: plain stores and loads, no cache maintenance needed (WC is not cached)
+    // va is a write-combined BAR1 kernel mapping (A3), or NVGA's cached, GPU-snooped staging in system memory (the copy
+    // engine, A4): plain stores and loads either way, no cache maintenance needed
     IOByteCount n = to_vram ? md->readBytes(off, (void *) va, bytes) : md->writeBytes(off, (const void *) va, bytes);
     return n == bytes ? 0 : 1;
 }
@@ -50,6 +52,28 @@ static uint64_t sys_now(void *ctx)
 }
 
 static uint64_t now_ns(void) { return sys_now(nullptr); }
+
+// A4 (D-A12): the copy engine's and the holds' waits. wake runs in the RM's notification context (the semaphore
+// surface's waiter callback): thread_wakeup only. sleep: asserting the wait first and then looking at gen loses no
+// wakeup; when gen already moved, the thread wakes its own wait and thread_block returns at once.
+static void sys_wake(void *ctx, volatile uint32_t *gen)
+{
+    (void) ctx;
+    thread_wakeup_prim((event_t) gen, FALSE, THREAD_AWAKENED);
+}
+
+static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t ns)
+{
+    (void) ctx;
+    if (*gen != seen)
+        return;
+    uint64_t us = ns / 1000;
+    assert_wait_timeout((event_t) gen, THREAD_UNINT, (uint32_t) (us ? (us < 0xffffffffull ? us : 0xffffffffull) : 1),
+                        NSEC_PER_USEC);
+    if (*gen != seen)
+        thread_wakeup_prim((event_t) gen, FALSE, THREAD_AWAKENED);
+    thread_block(THREAD_CONTINUE_NULL);
+}
 
 // ---- the service ----
 
@@ -113,7 +137,7 @@ void NVGAControl::openRM(void)
 {
     if (rm_open)
         return;
-    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now };
+    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep };
     open_status = nvga_rm_open(rm, &ptrs, 0, pci_bus, pci_slot, pci_function, &sys);
     rm_open = open_status == 0;
     if (rm_open) {
@@ -280,6 +304,83 @@ void NVGAControl::selftest(task_t task, struct nvga_selftest *t)
     OSSafeReleaseNULL(a);
 }
 
+// A4: the copy engine against BAR1 (nvga_selftest.h, SELFTEST_CE). Under lock.
+static int same(const uint32_t *a, const uint32_t *b, uint64_t words, uint64_t *first)
+{
+    for (uint64_t i = 0; i < words; i++)
+        if (a[i] != b[i]) {
+            if (*first == ~0ull)
+                *first = i * 4;
+            return 0;
+        }
+    return 1;
+}
+
+void NVGAControl::selftestCE(struct nvga_selftest_ce *t)
+{
+    const uint64_t bytes = (uint64_t) t->mib << 20;
+    openRM();
+    t->open_status = open_status;
+    t->first_mismatch = ~0ull;
+    if (!rm_open)
+        return;
+    t->ce_status = nvga_ce_start(rm);
+    t->state = rm->ce.state;
+    t->init_step = rm->ce.init_step;
+    t->init_status = rm->ce.init_status;
+    t->bound = rm->ce.bound;
+    t->host_class = rm->ce.host_class;
+    t->ce_class = rm->ce.ce_class;
+    t->engine = rm->ce.engine;
+    t->class_engine_id = rm->ce.class_engine_id;
+    t->stage_bytes = rm->ce.stage_bytes;
+    t->init_ns = rm->ce.st.init_ns;
+    setProperty("nvga-ce-state", rm->ce.state, 32);
+    setProperty("nvga-ce-init-step", rm->ce.init_step, 32);
+    setProperty("nvga-ce-init-status", rm->ce.init_status, 32);
+    if (t->ce_status == 0)
+        t->callback_status = nvga_ce_test_callback(rm, &t->callback_ns);
+
+    IOBufferMemoryDescriptor *a = IOBufferMemoryDescriptor::withOptions(kIODirectionInOut, bytes, page_size);
+    IOBufferMemoryDescriptor *b = IOBufferMemoryDescriptor::withOptions(kIODirectionInOut, bytes, page_size);
+    uint32_t h = 0;
+    uint64_t granted = 0, t0 = 0;
+    t->alloc_status = a && b ? be.vram_alloc(be.ctx, bytes, NVGA_LAYOUT_PITCH, &h, &granted) : NVGA_ST_LIMIT;
+    if (t->alloc_status == 0) {
+        uint32_t *pa = (uint32_t *) a->getBytesNoCopy(), *pb = (uint32_t *) b->getBytesNoCopy();
+        const uint64_t words = bytes / 4, ca = (uint64_t) (uintptr_t) a, cb = (uint64_t) (uintptr_t) b;
+        for (uint64_t i = 0; i < words; i++)
+            pa[i] = pattern(i), pb[i] = 0;
+        // 3: BAR1 against itself
+        nvga_ce_set_mode(rm, NVGA_COPY_BAR1);
+        t0 = now_ns(), t->bar1_on_status = be.copy(be.ctx, h, ca, bytes, 1), t->bar1_on_ns = now_ns() - t0;
+        t0 = now_ns(), t->bar1_off_status = be.copy(be.ctx, h, cb, bytes, 0), t->bar1_off_ns = now_ns() - t0;
+        t->compare_bar1 = !t->bar1_on_status && !t->bar1_off_status && same(pa, pb, words, &t->first_mismatch);
+        // 4: the copy engine reads what BAR1 wrote
+        for (uint64_t i = 0; i < words; i++)
+            pb[i] = 0;
+        nvga_ce_set_mode(rm, NVGA_COPY_CE);
+        t0 = now_ns(), t->ce_off_status = be.copy(be.ctx, h, cb, bytes, 0), t->ce_off_ns = now_ns() - t0;
+        t->compare_ce_read = !t->bar1_on_status && !t->ce_off_status && same(pa, pb, words, &t->first_mismatch);
+        // 5: BAR1 reads what the copy engine wrote
+        for (uint64_t i = 0; i < words; i++)
+            pa[i] = ~pattern(i), pb[i] = 0;
+        t0 = now_ns(), t->ce_on_status = be.copy(be.ctx, h, ca, bytes, 1), t->ce_on_ns = now_ns() - t0;
+        nvga_ce_set_mode(rm, NVGA_COPY_BAR1);
+        t0 = now_ns(), t->back_status = be.copy(be.ctx, h, cb, bytes, 0), t->back_ns = now_ns() - t0;
+        t->compare_ce_write = !t->ce_on_status && !t->back_status && same(pa, pb, words, &t->first_mismatch);
+        nvga_ce_set_mode(rm, NVGA_COPY_AUTO);
+        be.vram_free(be.ctx, h);
+    }
+    OSSafeReleaseNULL(a);
+    OSSafeReleaseNULL(b);
+    const struct nvga_ce_stats *st = &rm->ce.st;
+    t->submits = st->submits, t->drains = st->drains, t->waits = st->waits;
+    t->wake_callback = st->wake_callback, t->wake_poll = st->wake_poll, t->already = st->already;
+    t->timeouts = st->timeouts, t->register_failed = st->register_failed, t->orphans = st->orphans;
+    setProperty("nvga-ce-state", rm->ce.state, 32);
+}
+
 void NVGAControl::selftestEnd(void)
 {
     if (!st_sys)
@@ -366,6 +467,23 @@ IOReturn NVGAControlUserClient::externalMethod(uint32_t selector, IOExternalMeth
         t.version = NVGA_SELFTEST_VERSION, t.mib = mib, t.client = client;
         IOLockLock(owner->lock);
         owner->selftest(task, &t);
+        IOLockUnlock(owner->lock);
+        bcopy(&t, args->structureOutput, sizeof(t));
+        return kIOReturnSuccess;
+    }
+    case NVGA_SEL_SELFTEST_CE: {
+        if (args->structureInputSize != sizeof(struct nvga_selftest_ce) ||
+            args->structureOutputSize != sizeof(struct nvga_selftest_ce))
+            return kIOReturnBadArgument;
+        struct nvga_selftest_ce t;
+        bcopy(args->structureInput, &t, sizeof(t));
+        if (t.version != NVGA_SELFTEST_CE_VERSION || t.mib == 0 || t.mib > NVGA_SELFTEST_MAX_MIB)
+            return kIOReturnBadArgument;
+        uint32_t mib = t.mib;
+        bzero(&t, sizeof(t));
+        t.version = NVGA_SELFTEST_CE_VERSION, t.mib = mib;
+        IOLockLock(owner->lock);
+        owner->selftestCE(&t);
         IOLockUnlock(owner->lock);
         bcopy(&t, args->structureOutput, sizeof(t));
         return kIOReturnSuccess;
