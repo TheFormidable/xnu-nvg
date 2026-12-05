@@ -343,21 +343,20 @@ bool NVGFramebuffer::start(IOService *provider)
      * IOFramebuffer::stop takes us off: nothing after it may fail. (K1 boot 6: a failing ensureGate here made start
      * return false after registration; IOKit detached us without stop, WindowServer then opened the provider-less
      * framebuffer and IOFramebuffer::open panicked on getProvider()->setProperty.) Everything fallible is above. */
-    if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
+    /* K1 boot 23 (Metal): WindowServer runs before this kext (auxKC) starts and the GPU open takes ~14 s, so CoreDisplay
+     * met a registered framebuffer with no display ("Setting mode 0x0 ... displayID 0x0", "Failed to obtain mode
+     * info") and never made the accelerator's display pipe. With nvgfbearly=1 the GPU is opened and the native mode
+     * lit here, before registration: nothing can reach us yet (no gate exists until IOGraphics' controller opens us,
+     * so thread calls and NVGAccelerator's exports drop out), and WindowServer's first look finds a lit display with
+     * its modes. enableController then finds it open. 8e72a56's thread call could not do this: without a controller
+     * there is no work loop, so it never ran before WindowServer's own open. */
+    if (nvgfbArgIs1("nvgfbearly")) {
+        IOReturn r = gEnable(this, nullptr, nullptr, nullptr, nullptr);
+        FBLOG("nvgfbearly=1: GPU opened before registering: 0x%x, lit %d", r, fLit);
+    }
+    if (!IOFramebuffer::start(provider)) { closeDevice(); return false; }   /* registers; IOFBController opens us later */
     fFbStarted = true;
     FBLOG("started on %s (gpu 0x%x)", provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
-    /* K1 boot 23: WindowServer (with Metal) asked for the current mode with no display behind it ("Setting mode 0x0
-     * ... displayID 0x0") and CoreDisplay never made the accelerator's display pipe. Open the GPU and light the native
-     * mode now, off this thread, as debug.nvgfb_open does, so a display is there before WindowServer's first look.
-     * enableController still opens (or retries) through the gate if this has not finished or failed.
-     * Only with nvgfbearly=1: the first boot with it (8e72a56, with NVGA nvgadesk=1) hung hard ~37 s in, inside the
-     * GPU open's display enumeration (last line the RM's ACPI DDC stub), so the default stays the open from
-     * IOFramebuffer::open that boots 12-23 ran. */
-    if (nvgfbArgIs1("nvgfbearly")) {
-        FBLOG("nvgfbearly=1: opening the GPU from start");
-        fOpenWanted = true;
-        kick(fHotplugCall);
-    }
     return true;
 }
 
