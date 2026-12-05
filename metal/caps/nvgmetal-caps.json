@@ -121,7 +121,7 @@
    ],
    "test": "metaltest:read_write_texture",
    "state": "pending",
-   "reference": "textures package (PR #63) does storage textures in GENERAL; GPU probe tools/nvgmetal_textures not run"
+   "reference": "textures package (PR #63) does storage textures in GENERAL; tools/nvgmetal_textures PASS 82/82 on the RTX (14th K1, out30 = m3 f2d9e12 + rt-109, ~/nullmoth-claude/k1/runs/nvgm14-33): read_write R32Uint in compute (rw, rw-gpu, rw-ng, rw-buf); still needs nvgmetal_caps rw1 (R32Float/R32Sint, fragment) and MetalTest read_write_texture"
   },
   {
    "metal": "readWriteTextureSupport=Tier2",
@@ -283,7 +283,7 @@
    ],
    "test": "metaltest:formats",
    "state": "pending",
-   "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1)",
+   "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1); NVGMetal: tools/nvgmetal_textures section bc PASS on the RTX (BC1, BC7 blocks; 14th K1 out30, nvgm14-33, NVGMETAL_TEXTURES PASS 82/82); still needs MetalTest formats (15 BC formats sampled and filtered)",
    "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise",
    "frontal": "BC"
   },
