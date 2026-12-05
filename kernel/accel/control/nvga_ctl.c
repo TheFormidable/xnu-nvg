@@ -667,7 +667,7 @@ int main(int argc, char **argv)
         return hold();
     if (argc > 1 && !strcmp(argv[1], "publish")) { extern int nvga_ctl_publish(int, char **); return nvga_ctl_publish(argc - 2, argv + 2); }   /* A6 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold | publish [nvgmetal|fork]\n");
+        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold | publish [nvgmetal|fork|applegl|zink]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);

@@ -12,7 +12,7 @@
   do not exist on the normal boot where the auxKC is built; XnuNvgRM is found at run time by class name. On the normal
   boot the probe gates decline (no nvga=1), so the fork's NVAccel keeps the IOAccelerator category.
   No MetalPluginName and no IOGLBundleName here: root arms both after login (nvga_ctl metal on, docs/NVGA-A3m-metal.md;
-  A6: NVGMetal by default, docs/NVGA-A6-publicacion.md), so that WindowServer, at its own start on a K1 boot with no
+  A6: NVGMetal and Apple's OpenGL by default, Zink selectable with nvzink=1, docs/NVGA-A6-publicacion.md), so that WindowServer, at its own start on a K1 boot with no
   other GPU, never asks a headless accelerator for its Metal device.
 -->
 <plist version="1.0">
