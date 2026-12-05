@@ -1,0 +1,19 @@
+#version 450
+// P19 (pb40) of test_pipeline_binary.c: NVGMetal's compute pipeline layout exactly (set 0: binding 640 uniform buffer
+// dynamic, the 31-entry u64 address table; 48 B of push constants, the dispatch region: threads per grid 0-2, thread base
+// 3-5, threadgroup base 6-8, threadgroups per grid 9-11). Every buffer by device address through the table, as NVGMetal
+// binds [[buffer(n)]]: o[g] = i[g]*mul + add with i, o, {mul, add} at table entries 0, 1, 2. SPIR-V here only as the
+// oracle the air2nvvm hook captures (driver GLVC + Lower's layout entries) for derive_resolved.py.
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(buffer_reference, scalar) buffer U { uint v[]; };
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3;
+    if (g >= r0) return;
+    U i = U(t[0]), o = U(t[1]), p = U(t[2]);
+    o.v[g] = i.v[g] * p.v[0] + p.v[1];
+}

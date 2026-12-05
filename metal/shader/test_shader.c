@@ -10,7 +10,8 @@
  *       P11; frag_coord: the live reads of the fragment behind a vertex or mesh stage)
  *   pair <air> <fragment entry> <vertex|mesh> <entry> <x,y,z|->
  *       the render pipeline's order: the fragment (its links and live reads), then the other stage with them:
- *       <prefix>-f.* and <prefix>-v.*, and <prefix>.twin (the twin spec nvg_s3 gets) */
+ *       <prefix>-f.* and <prefix>-v.*, and <prefix>.twin (the twin spec nvg_s3 gets)
+ * NVG_SHADER_LR_RULES and NVG_SHADER_LR_LAYOUT (rules, lower.txt): a kernel's resolved record words from that layout */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -67,6 +68,11 @@ int main(int argc, char **argv) {
                                                         (nvg_s3_getif_fn)dlsym(gc, "nvGetCompilerInterface"));
     struct nvg_shader *s = cc ? nvg_shader_create(cc, argv[2], argv[3], 2) : NULL;
     if (!s) { fprintf(stderr, "compiler refused\n"); return 2; }
+    /* NVG_SHADER_LR_RULES + NVG_SHADER_LR_LAYOUT: nvg_shader_set_compute_layout (kernels' resolved record words) */
+    if (getenv("NVG_SHADER_LR_RULES") && nvg_shader_set_compute_layout(s, getenv("NVG_SHADER_LR_RULES"), getenv("NVG_SHADER_LR_LAYOUT"))) {
+        fprintf(stderr, "nvg_shader_set_compute_layout %s %s\n", getenv("NVG_SHADER_LR_RULES"), getenv("NVG_SHADER_LR_LAYOUT") ? getenv("NVG_SHADER_LR_LAYOUT") : "-");
+        return 2;
+    }
     const char *prefix = argv[4], *mode = argv[5];
     size_t an = 0; uint8_t *air = slurp(argv[6], &an);
     if (!air) { fprintf(stderr, "read %s\n", argv[6]); return 2; }

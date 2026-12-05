@@ -71,6 +71,14 @@ void nvg_shader_twin(const struct air2nvvm_info *frag, const struct nvg_render_s
  * count (1 when it has no color attachment) */
 void nvg_shader_twin_output(const struct nvg_render_state *rs, uint8_t *type, uint8_t *size);
 
+/* The resolved words of a kernel's type records (CONTRACT §11e: where the pipeline layout put each resource) for the
+ * compute pipeline layout every kernel of this nvg_shader uses: rules from tools/derive_resolved.py --no-lower --c-rules
+ * and the ICD's descriptor layout entries of that layout as the air2nvvm hook dumped them (NVG_AIR2NVVM_LOWERDUMP,
+ * N-5-main.lower.txt). A layout whose fingerprint is not one the rules name is refused at compile time; nothing is
+ * guessed. Both NULL: records keep air2nvvm's words (no buffer through the table reaches the GPU then). -1 when a
+ * file cannot be read or parsed. */
+int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const char *lowerdump);
+
 /* A compute pipeline from a kernel: ci's stage module is ignored, ci->pNext NULL; layout: the id of ci->layout. */
 VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci,
                                      const struct nvg_s3_id *layout, const struct nvg_shader_fn *kernel, VkPipeline *out,
