@@ -9,6 +9,8 @@
  *   NVGMTLWindowServer.m  P10 (F4): what WindowServer asks of the device, logged once per request
  *   NVGMTLPipelineCache.m  the app's pipeline cache, binary archives, creation with completion handlers, refusals of
  *                      linked code (package 7)
+ *   NVGMTLParallelRender.m  the parallel render encoder: sub-encoders recorded on the app's threads, replayed into one
+ *                      render encoder (package Angry Birds)
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
  * another file (Objective-C would pick one of them silently). */
@@ -28,6 +30,9 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 - (void)endEncoder:(id)encoder;
 /* the command buffer ends in MTLCommandBufferStatusError with this error at commit (the first one is kept) */
 - (void)failEncoding:(NSError *)error;
+/* insertDebugSignpost: of the open encoder (its MTLCommandBufferEncoderInfo.debugSignposts, when the descriptor's
+ * errorOptions ask for the encoders' execution status) */
+- (void)nvgSignpost:(NSString *)signpost;
 - (NVGMTLDevice *)nvgDevice;
 /* the queue's command buffer: status, waits and handlers; valid for the object's life, also after commit */
 - (struct nvg_cb *)queueCB;

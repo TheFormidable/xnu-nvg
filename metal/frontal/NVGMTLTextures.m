@@ -494,27 +494,33 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
 @end
 
 /* ---- textures over a buffer ----------------------------------------------------------------------------------------- */
-@implementation NVGMTLBuffer (Textures)
-- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
+id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
+                                     NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types)
 {
-    NVGMTLDevice *device = (NVGMTLDevice *)self.device;
+    NVGMTLDevice *device = (NVGMTLDevice *)buffer.device;
     struct nvg_texture_desc td;
     NSError *e = nil;
     if (!package_ready(device) || !NVGMTLTextureDesc(d, &td, &e)) return nil;
-    if (d.storageMode != self.storageMode) {
-        NVGMTLLog("a buffer's texture takes the buffer's storage mode (%lu, not %lu)", (unsigned long)self.storageMode, (unsigned long)d.storageMode);
+    if (d.storageMode != buffer.storageMode) {
+        NVGMTLLog("a buffer's texture takes the buffer's storage mode (%lu, not %lu)", (unsigned long)buffer.storageMode, (unsigned long)d.storageMode);
         return nil;
     }
     struct nvg_texture *t = NULL;
     char why[256];
-    if (nvg_texture_create_on_buffer(device.core, &td, self.core, offset, bpr, &t, why, sizeof why)) {
+    if (nvg_texture_create_on_buffer_ex(device.core, &td, core, offset, bpr, handle_types, &t, why, sizeof why)) {
         NVGMTLLog("newTextureWithDescriptor:offset:%lu bytesPerRow:%lu refused: %s", (unsigned long)offset, (unsigned long)bpr, why);
         return nil;
     }
-    if (self.contents) nvg_texture_set_cpu(t, (uint8_t *)self.contents + offset);   /* replace / getBytes copy directly */
+    if (buffer.contents) nvg_texture_set_cpu(t, (uint8_t *)buffer.contents + offset);   /* replace / getBytes copy directly */
     NVGMTLTexture *r = [[NVGMTLTexture alloc] initWithDevice:device texture:t descriptor:d];
-    [r nvgSetBuffer:self offset:offset bytesPerRow:bpr];
+    [r nvgSetBuffer:buffer offset:offset bytesPerRow:bpr];   /* keeps the buffer (and its memory) alive */
     return r;
+}
+
+@implementation NVGMTLBuffer (Textures)
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
+{
+    return NVGMTLTextureOnBuffer(self, self.core, d, offset, bpr, 0);
 }
 @end
 

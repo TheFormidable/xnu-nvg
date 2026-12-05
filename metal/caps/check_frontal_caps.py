@@ -24,8 +24,9 @@ P6 = {'supportsFamily:', 'argumentBuffersSupport', 'readWriteTextureSupport', 's
 REVIEWED = {
     'supportsInt64': 'nvg_device_create refuses a device without shaderInt64: every NVGMetal device has it',
     'supportsVertexAmplificationCount:': 'YES only for count 1, which is drawing without amplification',
-    'supportsCounterSampling:': 'package Sync: dispatch and blit boundaries only, and only when nvg_sync_clock reports '
-                                'driver timestamps; its GPU probe (tools/nvgmetal_sync) is still pending',
+    'supportsCounterSampling:': 'package Sync: dispatch, blit and draw boundaries (render: nvg_render_break, host test '
+                                'test_render t_break) only when nvg_sync_clock reports driver timestamps; the GPU probe '
+                                '(tools/nvgmetal_sync) is still pending',
 }
 
 CAPABILITY = re.compile(r'^(supports\w*|is\w*Supported|are\w*Supported|\w+Support|maxBufferLength)$')

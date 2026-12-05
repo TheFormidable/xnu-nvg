@@ -12,6 +12,7 @@
 #include "nvg_render.h"
 #include "nvg_device_internal.h"
 #include "nvg_texture.h"
+#include "nvg_sync.h"
 #include <dlfcn.h>
 #include <math.h>
 #include <stdio.h>
@@ -607,6 +608,126 @@ static void t_segments(struct nvg_buffer *zero)
     nvg_render_pipeline_destroy(D, p);
 }
 
+/* 7b. commands of other packages inside the pass (nvg_render_break): the draws before them run first, the pass goes on
+ * with its contents loaded; waitForFence and counter samples land in the primary command buffer, outside the pass */
+static void t_break(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 0, 1, 0.5f, 1, 0, 0, 1);
+    rect(v + 6, 0, -1, 1, 1, 0.5f, 0, 1, 0, 1);
+    struct nvg_buffer *vb = mkbuf(v, sizeof v), *mid = mkbuf(NULL, W * H * 4);
+    struct nvg_counter_buffer *ctr = nvg_counter_buffer_create(D, 4, why, sizeof why);
+    if (!ctr) printf("test_render: counter samples skipped (%s)\n", why);
+    struct nvg_fence f = NVG_FENCE_INIT;
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    /* before any draw: nothing to end, the primary's command comes before the pass */
+    CHECK(nvg_render_break(c, "waitForFence") == 0);
+    CHECK(nvg_cmd_fence_wait(c, &f, nvg_render_stages(NVG_RENDER_STAGE_VERTEX | NVG_RENDER_STAGE_FRAGMENT, 0)) == 0);
+    if (ctr) CHECK(nvg_cmd_sample_counter(c, ctr, 0, 1) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    /* a copy of the half-drawn target in the primary: it sees the left half and nothing of what follows */
+    CHECK(nvg_render_break(c, "sampleCounters") == 0);
+    if (ctr) CHECK(nvg_cmd_sample_counter(c, ctr, 1, 1) == 0);
+    struct nvg_hz_use u[2] = { { rt->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC },
+                               { mid->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    CHECK(nvg_cmd_point(c, u, 2) == 0);
+    VkBufferImageCopy r = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { W, H, 1 } };
+    DF(CmdCopyImageToBuffer)(nvg_cb_vk(nvg_cmd_cb(c)), rt->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, mid->buffer, 1, &r);
+    nvg_fence_update(&f, nvg_render_stages(NVG_RENDER_STAGE_FRAGMENT, 0));
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    CHECK(nvg_render_break(c, "waitForFence") == 0);
+    CHECK(nvg_cmd_fence_wait(c, &f, nvg_render_stages(NVG_RENDER_STAGE_VERTEX, 0)) == 0);
+    if (ctr) CHECK(nvg_cmd_sample_counter(c, ctr, 2, 0) == 0);
+    nvg_render_end(c);
+    struct nvg_render_stats st = nvg_render_stats(c);
+    CHECK(st.segments == 2 && st.draws == 2 && st.breaks == 3);
+    run(c);
+    uint32_t px[W * H];
+    memcpy(px, mid->contents, sizeof px);
+    CHECK_PX(px, 10, 30, RED);
+    CHECK_PX(px, 50, 30, BLACK);
+    readback(rt, px);
+    CHECK_PX(px, 10, 30, RED);     /* loaded, not cleared again, by the pass after the break */
+    CHECK_PX(px, 50, 30, GREEN);
+    if (ctr) {
+        uint64_t t[3] = { 0, 0, 0 };
+        CHECK(nvg_counter_buffer_read(D, ctr, 0, 3, t) == 0);
+        CHECK(t[0] != NVG_COUNTER_ERROR && t[1] != NVG_COUNTER_ERROR && t[2] != NVG_COUNTER_ERROR && t[0] <= t[1] && t[1] <= t[2]);
+        nvg_counter_buffer_destroy(D, ctr);
+    }
+    /* outside an encoder: refused with the call's name */
+    c = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_break(c, "waitForFence:beforeStages:") == -1 && strstr(nvg_cmd_error_text(c), "waitForFence:beforeStages: outside a render encoder"));
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(D, vb);
+    nvg_buffer_destroy(D, mid);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 7c. sub-encoders of a parallel render encoder (nvg_render_reset_state): one pass, each sub-encoder from Metal's
+ * defaults; the argument hooks hear each one end */
+static void t_reset_state(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 1, 1, 0.5f, 1, 0, 0, 1);
+    rect(v + 6, -1, -1, 1, 0, 0.5f, 0, 0, 1, 1);    /* the lower half */
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    /* sub-encoder 1: red everywhere, but scissored to the left half */
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    nvg_render_set_scissor(c, 0, 0, W / 2, H);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    unsigned ends = hookst.ends;
+    hookst.c = c;
+    nvg_render_reset_state(c);
+    CHECK(hookst.ends == ends + 1);
+    /* sub-encoder 2: no scissor of its own (the whole target), blue on the lower half */
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    struct nvg_render_stats st = nvg_render_stats(c);
+    CHECK(st.segments == 1 && st.draws == 2);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 10, 10, RED);
+    CHECK_PX(px, 50, 10, BLACK);
+    CHECK_PX(px, 10, 50, BLUE);
+    CHECK_PX(px, 50, 50, BLUE);
+    /* the next sub-encoder has no pipeline until it sets one */
+    c = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    nvg_render_reset_state(c);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == -1 && nvg_cmd_error(c));
+    nvg_render_end(c);
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
 /* 8. sampling a texture in the fragment stage, after it was a render target in an earlier pass of the same command buffer */
 static void t_texture(struct nvg_buffer *zero)
 {
@@ -947,6 +1068,8 @@ int main(void)
     t_msaa(zero);
     t_stencil(zero);
     t_segments(zero);
+    t_break(zero);
+    t_reset_state(zero);
     t_texture(zero);
     t_features(zero);
     t_refusals(zero);

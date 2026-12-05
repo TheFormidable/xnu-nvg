@@ -494,13 +494,19 @@ int nvg_texture_create_on_memory(struct nvg_device *d, const struct nvg_texture_
 int nvg_texture_create_on_buffer(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b,
                                  uint64_t offset, uint64_t bytes_per_row, struct nvg_texture **out, char *why, size_t why_len)
 {
+    return nvg_texture_create_on_buffer_ex(d, desc, b, offset, bytes_per_row, 0, out, why, why_len);
+}
+int nvg_texture_create_on_buffer_ex(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b,
+                                    uint64_t offset, uint64_t bytes_per_row, VkExternalMemoryHandleTypeFlags handle_types,
+                                    struct nvg_texture **out, char *why, size_t why_len)
+{
     *out = NULL;
     if (!b || offset > b->length) { nvg_say(why, why_len, "offset %llu past the buffer", (unsigned long long)offset); return -1; }
     if (!bytes_per_row) { nvg_say(why, why_len, "bytesPerRow 0"); return -1; }
     uint64_t need = bytes_per_row * (desc->height ? desc->height - 1 : 0) + (uint64_t)desc->width * 1;
     if (need > b->length - offset) { nvg_say(why, why_len, "the texture's rows run past the buffer"); return -1; }
-    int r = nvg_tex_new(d, desc, 0, (VkDeviceMemory)b->al.memory, b->al.offset + offset, b->length - offset, bytes_per_row, 0,
-                        out, why, why_len);
+    int r = nvg_tex_new(d, desc, 0, (VkDeviceMemory)b->al.memory, b->al.offset + offset, b->length - offset, bytes_per_row,
+                        handle_types, out, why, why_len);
     if (!r && b->contents) nvg_texture_set_cpu(*out, (uint8_t *)b->contents + offset);
     return r;
 }

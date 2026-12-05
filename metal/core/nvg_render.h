@@ -157,6 +157,14 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *pass,
 void nvg_render_end(struct nvg_cmd *c);
 /* memoryBarrierWithScope / memoryBarrierWithResources: ends the segment, so the next one's barriers order after it */
 void nvg_render_memory_barrier(struct nvg_cmd *c);
+/* Commands of other packages inside the pass (waitForFence:beforeStages:, sampleCountersInBuffer:atSampleIndex:
+ * withBarrier:): ends the segment when it has draws, so what the caller records next into the primary command buffer
+ * (nvg_cmd_fence_wait, nvg_cmd_sample_counter) runs after the draws before it and before the ones after it. 0, or -1
+ * outside a render encoder or after an error (what names the call in the error). */
+int nvg_render_break(struct nvg_cmd *c, const char *what);
+/* The next sub-encoder of a parallel render encoder: Metal's default state, no buffers, and the packages' per-encoder
+ * bindings (textures, samplers, useResource) forgotten; same pass, same segment. */
+void nvg_render_reset_state(struct nvg_cmd *c);
 /* setColorStoreAction:atIndex: (0-7), setDepthStoreAction: (8), setStencilStoreAction: (9): for an attachment begun
  * with NVG_STORE_UNKNOWN (an Unknown still there at endEncoding stores) */
 #define NVG_RENDER_ATTACHMENT_DEPTH 8u
@@ -213,6 +221,6 @@ int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint
                                      uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset);
 
 /* the render package's statistics for tests: segments begun, argument sets made, draws, bindings not recorded again */
-struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped; };
+struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped, breaks; };
 struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c);
 #endif

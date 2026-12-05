@@ -45,6 +45,10 @@ enum {
 /* supportsFamily: Common1-3, Mac2 (also answered for Mac1 and MacCatalyst1/2, which a Mac2 device reports), Metal3;
  * any other family (Apple*, Metal4, unknown) is NO. */
 int nvg_caps_supports_family(const struct nvg_device_caps *c, const struct nvg_claims *k, int64_t family);
+/* supportsFeatureSet: (MTLFeatureSet, deprecated but still asked, e.g. by Unity): the macOS feature sets as the families
+ * they became: macOS_GPUFamily1_v1-v4 (10000, 10001, 10003, 10004) and macOS_GPUFamily2_v1 (10005) = Mac2's claim,
+ * macOS_ReadWriteTextureTier2 (10002) = readWriteTextureSupport Tier2; iOS and tvOS sets and unknown values NO. */
+int nvg_caps_supports_feature_set(const struct nvg_device_caps *c, const struct nvg_claims *k, int64_t feature_set);
 /* argumentBuffersSupport: MTLArgumentBuffersTier1 (0) or Tier2 (1). Tier 1 is Metal's floor. */
 int nvg_caps_argument_buffers_tier(const struct nvg_device_caps *c, const struct nvg_claims *k);
 /* readWriteTextureSupport: MTLReadWriteTextureTierNone (0), Tier1 (1) or Tier2 (2). */

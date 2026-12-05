@@ -6,12 +6,18 @@
  *    the event's payload (OPAQUE_FD), but an MTLSharedEventHandle is Apple's class with a private encoding (a Mach
  *    port, sent over XPC) and the fd must travel between processes through the kernel (metal/docs/04 §4.5): both are
  *    open, so no handle is made up.
- *  - counters: only the "timestamp" set, at dispatch and blit boundaries (draw boundaries come with the render
- *    encoder, stage boundaries with the pass descriptors' sample buffer attachments).
+ *  - counters: only the "timestamp" set, at dispatch, blit and draw boundaries (stage boundaries would come with the
+ *    pass descriptors' sample buffer attachments, which the render pass refuses).
+ *  - render encoder fences and counter samples (package Angry Birds): the draws before them end their segment
+ *    (nvg_render_break), the barrier or the timestamp goes into the primary command buffer between two parts of the
+ *    pass, which goes on with its attachments loaded. Correct for any order of calls; a wait or a sample in the middle
+ *    of a pass costs one more begin/end of the pass on the GPU.
  *  - an event or fence of another device or class ends the command buffer in error with the reason. */
 #import "NVGMTLInternal.h"
 #import <objc/runtime.h>
 #include "nvg_sync.h"
+#import "NVGMTLRender.h"
+#include "nvg_render.h"
 
 /* ==== fences ======================================================================================================== */
 @interface NVGMTLFence ()
@@ -232,7 +238,8 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
 }
 - (BOOL)supportsCounterSampling:(MTLCounterSamplingPoint)p
 {
-    return (p == MTLCounterSamplingPointAtDispatchBoundary || p == MTLCounterSamplingPointAtBlitBoundary) && [self nvgTimestamps];
+    return (p == MTLCounterSamplingPointAtDispatchBoundary || p == MTLCounterSamplingPointAtBlitBoundary ||
+            p == MTLCounterSamplingPointAtDrawBoundary) && [self nvgTimestamps];
 }
 - (NSArray<id<MTLCounterSet>> *)counterSets
 {
@@ -278,6 +285,32 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
 {
     struct nvg_counter_buffer *b = sample_core(self.nvgCommandBuffer, sb);
     if (b) nvg_cmd_sample_counter(self.core, b, (uint32_t)MIN(index, (NSUInteger)UINT32_MAX), barrier);
+}
+@end
+
+/* inside a render pass: the draws so far run first (their segment ends), then the barrier or the timestamp in the
+ * primary command buffer, then the rest of the pass (nvg_render_break). No mesh stages: the device has none enabled. */
+@implementation NVGMTLRenderCommandEncoder (Sync)
+- (void)updateFence:(id<MTLFence>)fence afterStages:(MTLRenderStages)stages
+{
+    fence_update(self.nvgCommandBuffer, fence, nvg_render_stages((uint32_t)stages, 0));
+}
+- (void)waitForFence:(id<MTLFence>)fence beforeStages:(MTLRenderStages)stages
+{
+    NVGMTLCommandBuffer *cb = self.nvgCommandBuffer;
+    if (!NVGMTLFenceCore(fence) || fence.device != cb.device) {
+        [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"waitForFence:beforeStages: a fence of another device")];
+        return;
+    }
+    if (nvg_render_break(self.core, "waitForFence:beforeStages:")) return;   /* the error is the command buffer's */
+    fence_wait(self.core, cb, fence, nvg_render_stages((uint32_t)stages, 0));
+}
+- (void)sampleCountersInBuffer:(id<MTLCounterSampleBuffer>)sb atSampleIndex:(NSUInteger)index withBarrier:(BOOL)barrier
+{
+    struct nvg_counter_buffer *b = sample_core(self.nvgCommandBuffer, sb);
+    if (!b || nvg_render_break(self.core, "sampleCountersInBuffer:atSampleIndex:withBarrier:")) return;
+    [self.nvgCommandBuffer keep:sb];
+    nvg_cmd_sample_counter(self.core, b, (uint32_t)MIN(index, (NSUInteger)UINT32_MAX), barrier);
 }
 @end
 

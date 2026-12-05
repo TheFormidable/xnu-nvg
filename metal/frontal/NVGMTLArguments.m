@@ -6,6 +6,9 @@
  * Capability answers stay those of M3 until the GPU probe (tools/nvgmetal_args.m) passes on the RTX: argument buffers
  * Tier 1, no function pointers, no dynamic libraries, no indirect command buffers. */
 #import "NVGMTLArguments.h"
+#if __has_include("NVGMTLTextures.h")
+#import "NVGMTLTextures.h"   /* NVGMTLTextureOnBuffer: textures over no-copy buffers */
+#endif
 #import <objc/runtime.h>
 #include <stdatomic.h>
 #include "nvg_args.h"
@@ -93,11 +96,17 @@ static void run_deallocator(void *x)
 - (void)didModifyRange:(NSRange)range { (void)range; }   /* the app's pages, coherent */
 - (void)addDebugMarker:(NSString *)marker range:(NSRange)range { (void)marker; (void)range; }
 - (void)removeAllDebugMarkers {}
+/* a linear texture over the app's pages: the image is made for host-allocation memory, which Vulkan requires to bind it
+ * to the imported pages (package Angry Birds; the driver's refusal is logged with its reason) */
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)r
 {
+#if __has_include("NVGMTLTextures.h")
+    return NVGMTLTextureOnBuffer(self, _b, d, o, r, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT);
+#else
     (void)d; (void)o; (void)r;
-    log_once("a texture over a no-copy buffer is not supported", nil);
+    log_once("a texture over a no-copy buffer needs the textures package", nil);
     return nil;
+#endif
 }
 - (id<MTLBuffer>)newRemoteBufferViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 - (id<MTLBuffer>)remoteStorageBuffer { return nil; }

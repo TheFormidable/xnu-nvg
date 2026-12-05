@@ -17,6 +17,13 @@
 
 /* ==== capabilities (only what nvg_render does) ======================================================================== */
 @implementation NVGMTLDevice (Render)
+/* rasterization rate maps: nvg_render has no variable rate shading (supportsRasterizationRateMapWithLayerCount: is NO,
+ * NVGMTLCaps.m), so no map is made and no MTLRasterizationRateMap method is ever reached; a pass naming one is refused */
+- (id<MTLRasterizationRateMap>)newRasterizationRateMapWithDescriptor:(MTLRasterizationRateMapDescriptor *)d
+{
+    NVGMTLLog("newRasterizationRateMapWithDescriptor (%s): rasterization rate maps are not supported", d.label.UTF8String ?: "no label");
+    return nil;
+}
 - (BOOL)supportsPullModelInterpolation { return NO; }
 - (BOOL)supportsShaderBarycentricCoordinates { return NO; }
 - (BOOL)areProgrammableSamplePositionsSupported { return NO; }
@@ -116,6 +123,10 @@ static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render
     p->has_fragment = d.fragmentFunction != nil;
     p->topology_class = (uint32_t)d.inputPrimitiveTopology;
     p->max_vertex_amplification = (uint32_t)d.maxVertexAmplificationCount;
+    /* tessellation: a post-tessellation vertex function needs patches (drawPatches), which nvg_render does not draw;
+     * the descriptor's tessellation fields mean nothing without one (Metal ignores them too) */
+    if (d.vertexFunction.patchType != MTLPatchTypeNone)
+        return [NSString stringWithFormat:@"%@ is a post-tessellation vertex function: tessellation is not supported", d.vertexFunction.name];
     MTLVertexDescriptor *vd = d.vertexDescriptor;
     if (vd) {
         p->has_vertex_descriptor = 1;
@@ -365,13 +376,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     }
     return e;
 }
-- (id<MTLParallelRenderCommandEncoder>)parallelRenderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d
-{
-    (void)d;
-    NVGMTLLog("parallelRenderCommandEncoderWithDescriptor: not supported yet");
-    [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoders are not supported yet")];
-    return nil;
-}
+/* parallelRenderCommandEncoderWithDescriptor: is the Angry Birds package's (NVGMTLParallelRender.m), over this one */
 @end
 
 /* ==== render encoder ================================================================================================== */
@@ -522,6 +527,42 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
                                      b ? ((NVGMTLBuffer *)b).core : NULL, o);
 }
 
+/* -- tessellation: not supported (no tessellation pipeline can be made). The factors are plain state Metal lets an
+ * encoder set without drawing patches, so setting them refuses nothing; drawing patches fails the command buffer. -- */
+static void tess_state_once(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ NVGMTLLog("render encoder: tessellation factors set; patches are not drawn (tessellation is not supported)"); });
+}
+- (void)setTessellationFactorBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o instanceStride:(NSUInteger)s { (void)b; (void)o; (void)s; tess_state_once(); }
+- (void)setTessellationFactorScale:(float)scale { (void)scale; tess_state_once(); }
+- (void)drawPatches:(NSUInteger)cp patchStart:(NSUInteger)ps patchCount:(NSUInteger)pc patchIndexBuffer:(id<MTLBuffer>)pib
+    patchIndexBufferOffset:(NSUInteger)pio instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
+{
+    (void)ps; (void)pib; (void)pio; (void)ic; (void)bi;
+    [self refuse:[NSString stringWithFormat:@"drawPatches (%lu control points, %lu patches): tessellation is not supported", (unsigned long)cp, (unsigned long)pc]];
+}
+- (void)drawPatches:(NSUInteger)cp patchIndexBuffer:(id<MTLBuffer>)pib patchIndexBufferOffset:(NSUInteger)pio
+     indirectBuffer:(id<MTLBuffer>)ib indirectBufferOffset:(NSUInteger)io
+{
+    (void)pib; (void)pio; (void)ib; (void)io;
+    [self refuse:[NSString stringWithFormat:@"drawPatches indirect (%lu control points): tessellation is not supported", (unsigned long)cp]];
+}
+- (void)drawIndexedPatches:(NSUInteger)cp patchStart:(NSUInteger)ps patchCount:(NSUInteger)pc patchIndexBuffer:(id<MTLBuffer>)pib
+    patchIndexBufferOffset:(NSUInteger)pio controlPointIndexBuffer:(id<MTLBuffer>)cib controlPointIndexBufferOffset:(NSUInteger)cio
+             instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
+{
+    (void)ps; (void)pib; (void)pio; (void)cib; (void)cio; (void)ic; (void)bi;
+    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches (%lu control points, %lu patches): tessellation is not supported", (unsigned long)cp, (unsigned long)pc]];
+}
+- (void)drawIndexedPatches:(NSUInteger)cp patchIndexBuffer:(id<MTLBuffer>)pib patchIndexBufferOffset:(NSUInteger)pio
+   controlPointIndexBuffer:(id<MTLBuffer>)cib controlPointIndexBufferOffset:(NSUInteger)cio indirectBuffer:(id<MTLBuffer>)ib
+      indirectBufferOffset:(NSUInteger)io
+{
+    (void)pib; (void)pio; (void)cib; (void)cio; (void)ib; (void)io;
+    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches indirect (%lu control points): tessellation is not supported", (unsigned long)cp]];
+}
+
 /* -- ordering inside the pass: a barrier ends the segment, the next one's barriers order after it -- */
 - (void)memoryBarrierWithScope:(MTLBarrierScope)scope afterStages:(MTLRenderStages)after beforeStages:(MTLRenderStages)before
 {
@@ -536,7 +577,7 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 }
 - (void)textureBarrier { nvg_render_memory_barrier(_c); }
 
-- (void)insertDebugSignpost:(NSString *)s { (void)s; }
+- (void)insertDebugSignpost:(NSString *)s { [_cb nvgSignpost:s]; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
 - (void)endEncoding
