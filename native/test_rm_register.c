@@ -207,7 +207,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7||a->object==0x9ac8){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
@@ -356,6 +356,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert(a->vaspace==0x89ab&&((a->data.alloc.attr2==9&&a->data.alloc.size==131072)||(a->data.alloc.attr2==5&&a->data.alloc.size==1048576))&&
                a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
         a->data.alloc.memory=a->data.alloc.attr2==5?0x9ac3:0x9ac0;a->data.alloc.offset=0x8000000;a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0x2a800000u){   /* 14th K1: host pointer VA, HOST_CACHED */
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==4&&a->data.alloc.size==0x4000&&
+               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        a->data.alloc.memory=0x9ac8;a->data.alloc.offset=0xd000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
@@ -1242,6 +1247,18 @@ int main(void){
             invalid_ih=ih;invalid_ih.vaspace=0x89ab;
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&invalid_ih)==-1&&*e==95);
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&ih)&&!ih.status&&ih.data.alloc.memory==0x9ac0&&ih.data.alloc.offset==0x8000000);
+            {   /* 14th K1 (nvgmetal_args nocopy): the VA of a host pointer imported into HOST_CACHED memory, CACHED instead of
+                 * WRITE_BACK with attr2 4, one 16 KiB page; the other attr2 4 coherencies stay refused */
+                struct nvg_heap32 hc=ih;hc.data.alloc.memory=0;hc.data.alloc.offset=0;hc.data.alloc.attr=0x2a800000u;hc.data.alloc.attr2=4;hc.data.alloc.size=0x4000;
+                struct nvg_heap32 hcbad=hc;hcbad.data.alloc.attr=0x4a800000u;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)==-1&&*e==95);
+                hcbad=hc;hcbad.data.alloc.size=0x4800;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hc)&&!hc.status&&hc.data.alloc.memory==0x9ac8&&hc.data.alloc.offset==0xd000000);
+                struct nvg_rm_free hcf={.root=a.object,.parent=dc.object,.object=hc.data.alloc.memory};
+                assert(!nvg_guest_root_free(c,&hcf)&&!hcf.status);
+                puts("RM_WORKER_HOSTPTR_CACHED_VA_FIXTURE PASS: 0xa0000 VA with attr 0x2a800000 attr2 4 (16 KiB), WRITE_COMBINE and partial pages refused");
+            }
             struct nvg_heap32 iph={.root=a.object,.parent=dc.object,.function=2};
             iph.data.alloc.owner=0x474c0000u;iph.data.alloc.memory=1;iph.data.alloc.flags=0x400d;
             iph.data.alloc.attr=0xa2000000u;iph.data.alloc.attr2=8;iph.data.alloc.size=131072;
