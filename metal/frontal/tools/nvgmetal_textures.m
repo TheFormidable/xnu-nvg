@@ -83,6 +83,7 @@ static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, N
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* line-buffered: the log interleaves the probe with the runtime's stderr, also on a crash */
     @autoreleasepool {
         if (argc < 3) { fprintf(stderr, "usage: %s NVGMetal.bundle nvgmetal_textures.metallib [service]\n", argv[0]); return 2; }
         const char *svc_name = argc > 3 ? argv[3] : "NVGAccelerator";
