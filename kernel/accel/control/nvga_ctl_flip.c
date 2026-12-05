@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl flip [frames] (A5, docs/NVGA-A5-pantalla.md §7): IOSurfaces on screen through NVGAccelerator's display side
+ * nvga_ctl flip [frames] [BGRA|RGhA|rgb10a2:XXXX] (A5, docs/NVGA-A5-pantalla.md §9; formats P8): IOSurfaces on screen through NVGAccelerator's display side
  * and NVGFramebuffer's flips, without WindowServer's transactions and without Metal. Included by nvga_ctl.c (one
  * translation unit, as control/build_kext.sh builds it); uses its helpers and those of nvga_ctl_cpulock.c. Root (it
  * takes the screen from WindowServer for a few seconds); needs NVGFramebuffer driving the display and NVGAccelerator
@@ -19,6 +19,9 @@
  *      waited for in hardware: from the second frame on, since the RM gives the same
  *      reference for the same semaphore; reported, not required, until the import from a kernel thread is seen working).
  *   5. Back to the framebuffer's own buffer (surface 0): WindowServer's picture returns.
+ *   Formats (P8): BGRA by default; RGhA (Metal RGBA16Float, 8 bytes a pixel); rgb10a2:XXXX names XXXX as the FourCC of
+ *   RGB10A2 surfaces ({"nvga-present": {"rgb10a2-fourcc": "XXXX"}}, kept after the run) and paints with it, red in the
+ *   low bits. A format the head does not offer stops at step 2 (scanout-fourccs in "nvga-present").
  *   6. NVGA's connection closed and the IOSurfaces released: their scan-out memory is forgotten by NVGFramebuffer and
  *      freed (nvgfb-forgets, forget-retried).
  */
@@ -83,11 +86,39 @@ static int present_armed(void)
     return on;
 }
 
+/* P8: the format under test */
+enum flip_kind { FK_BGRA, FK_RGHA, FK_R10 };
+static enum flip_kind fk = FK_BGRA;
+static uint32_t fk_fourcc = 0x42475241u;   /* 'BGRA' */
+static uint32_t fk_bpe(void) { return fk == FK_RGHA ? 8 : 4; }
+
+static uint32_t fourcc_of(const char *c)
+{
+    return strlen(c) == 4 ? (uint32_t) (uint8_t) c[0] << 24 | (uint32_t) (uint8_t) c[1] << 16 | (uint32_t) (uint8_t) c[2] << 8 | (uint8_t) c[3] : 0;
+}
+
+/* {"nvga-present": {"rgb10a2-fourcc": "XXXX"}} */
+static kern_return_t present_rgb10a2(const char *fourcc)
+{
+    io_service_t s = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("NVGAccelerator"));
+    if (!s)
+        return KERN_FAILURE;
+    CFStringRef v = CFStringCreateWithCString(kCFAllocatorDefault, fourcc, kCFStringEncodingASCII);
+    const void *k1 = CFSTR("rgb10a2-fourcc"), *v1 = v;
+    CFDictionaryRef d = CFDictionaryCreate(kCFAllocatorDefault, &k1, &v1, 1, &kCFTypeDictionaryKeyCallBacks,
+                                           &kCFTypeDictionaryValueCallBacks);
+    kern_return_t kr = IORegistryEntrySetCFProperty(s, CFSTR("nvga-present"), d);
+    CFRelease(d);
+    CFRelease(v);
+    IOObjectRelease(s);
+    return kr;
+}
+
 static IOSurfaceRef flip_surface(uint32_t w, uint32_t h, uint32_t bpr)
 {
     CFMutableDictionaryRef d = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
                                                          &kCFTypeDictionaryValueCallBacks);
-    int32_t v[5] = { (int32_t) w, (int32_t) h, 4, (int32_t) bpr, 0x42475241 /* 'BGRA' */ };
+    int32_t v[5] = { (int32_t) w, (int32_t) h, (int32_t) fk_bpe(), (int32_t) bpr, (int32_t) fk_fourcc };
     CFStringRef k[5] = { kIOSurfaceWidth, kIOSurfaceHeight, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow,
                          kIOSurfacePixelFormat };
     for (int i = 0; i < 5; i++) {
@@ -100,16 +131,28 @@ static IOSurfaceRef flip_surface(uint32_t w, uint32_t h, uint32_t bpr)
     return s;
 }
 
-/* dark grey, with a white 240x240 square at x0 (BGRA little-endian words: 0xAARRGGBB) */
+/* dark grey, with a white 240x240 square at x0. BGRA little-endian words 0xAARRGGBB; RGhA half floats R G B A
+ * (0x3c00 = 1.0, 0x2c00 = 0.0625); RGB10A2 words A2 B10 G10 R10 from the top (0x3ff = 1.0, 0x0c0 ~ 0.19). */
 static void paint(IOSurfaceRef s, uint32_t w, uint32_t h, uint32_t x0)
 {
     IOSurfaceLock(s, 0, NULL);
     uint8_t *base = IOSurfaceGetBaseAddress(s);
     const size_t bpr = IOSurfaceGetBytesPerRow(s);
     for (uint32_t y = 0; y < h; y++) {
-        uint32_t *row = (uint32_t *) (base + (size_t) y * bpr);
-        for (uint32_t x = 0; x < w; x++)
-            row[x] = (y >= h / 2 - 120 && y < h / 2 + 120 && x >= x0 && x < x0 + 240) ? 0xffffffffu : 0xff303030u;
+        uint8_t *row = base + (size_t) y * bpr;
+        for (uint32_t x = 0; x < w; x++) {
+            const int white = y >= h / 2 - 120 && y < h / 2 + 120 && x >= x0 && x < x0 + 240;
+            if (fk == FK_RGHA) {
+                const uint16_t c = white ? 0x3c00 : 0x2c00;
+                uint16_t *px = (uint16_t *) (row + (size_t) x * 8);
+                px[0] = px[1] = px[2] = c, px[3] = 0x3c00;
+            } else if (fk == FK_R10) {
+                const uint32_t c = white ? 0x3ffu : 0x0c0u;
+                ((uint32_t *) row)[x] = 3u << 30 | c << 20 | c << 10 | c;
+            } else {
+                ((uint32_t *) row)[x] = white ? 0xffffffffu : 0xff303030u;
+            }
+        }
     }
     IOSurfaceUnlock(s, 0, NULL);
 }
@@ -141,6 +184,18 @@ static int present_stats(io_connect_t nv, uint32_t head, struct nvga_present_sta
 static int flip(int argc, char **argv)
 {
     const uint32_t frames = argc > 0 ? (uint32_t) strtoul(argv[0], NULL, 0) : 240;
+    if (argc > 1) {
+        if (!strcmp(argv[1], "BGRA")) {
+            fk = FK_BGRA;
+        } else if (!strcmp(argv[1], "RGhA")) {
+            fk = FK_RGHA, fk_fourcc = fourcc_of("RGhA");
+        } else if (!strncmp(argv[1], "rgb10a2:", 8) && fourcc_of(argv[1] + 8)) {
+            fk = FK_R10, fk_fourcc = fourcc_of(argv[1] + 8);
+        } else {
+            printf("FAIL  formato: BGRA, RGhA o rgb10a2:XXXX (la FourCC de 4 caracteres de las IOSurfaces RGB10A2)\n");
+            return 1;
+        }
+    }
     if (geteuid() != 0) {
         printf("FAIL  nvga_ctl flip necesita root (sudo): quita la pantalla a WindowServer unos segundos\n");
         return 1;
@@ -169,7 +224,17 @@ static int flip(int argc, char **argv)
         rm_proc_close(&r);
         goto disarm;
     }
-    const uint32_t bpr = (w * 4 + align - 1) / align * align;
+    if (fk == FK_R10) {
+        kern_return_t k10 = present_rgb10a2(argv[1] + 8);
+        pv_settle();
+        step("FourCC de RGB10A2 en NVGA", k10 == KERN_SUCCESS && pv("rgb10a2-fourcc") == fk_fourcc, "kr 0x%x, %s", k10, argv[1] + 8);
+        if (k10 != KERN_SUCCESS)
+            goto disarm;
+    }
+    if (fk != FK_BGRA)
+        printf("INFO  formato %c%c%c%c, %u bytes por píxel, formatos NVKMS de la cabeza 0x%llx\n", (char) (fk_fourcc >> 24),
+               (char) (fk_fourcc >> 16), (char) (fk_fourcc >> 8), (char) fk_fourcc, fk_bpe(), (unsigned long long) pv("formats"));
+    const uint32_t bpr = (w * fk_bpe() + align - 1) / align * align;
     IOSurfaceRef sa = flip_surface(w, h, bpr), sb = flip_surface(w, h, bpr);
     step("dos IOSurfaces del tamaño del modo", sa && sb && IOSurfaceGetBytesPerRow(sa) == bpr && IOSurfaceGetBytesPerRow(sb) == bpr,
          "%ux%u, %u bytes por fila", w, h, bpr);
