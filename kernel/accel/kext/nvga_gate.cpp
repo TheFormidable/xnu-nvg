@@ -538,6 +538,7 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
 void NVGAccelerator::stop(IOService *provider)
 {
     nvgak::rmc_stop(this);   // A8: no RMT open enters any more; the carriers are let go
+    nvgak::fbreg_stop(this);   // A8 (spec 08 §1): no more framebuffer notifications; framebuffers and machine let go
     if (publisher) {   // removeEventSource takes the work loop's gate: no timeout runs after it returns
         IOTimerEventSource *t = (IOTimerEventSource *) publisher;
         t->cancelTimeout();
