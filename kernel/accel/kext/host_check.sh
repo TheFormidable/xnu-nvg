@@ -12,8 +12,14 @@ clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-except
     -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter \
     -I "$A/kext" -I "$A/include" -c "$A/kext/NVGAccelerator.cpp" -o "$T/NVGAccelerator.o"
 clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter -I "$A/kext" -I "$A/include" -c "$A/kext/nvga_wsurf.cpp" -o "$T/nvga_wsurf.o"   # A6
+for c in nvga_fam_ctx; do   # A8: on the host stubs, as NVGAccelerator.cpp
+    clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter -I "$A/kext" -I "$A/include" -c "$A/kext/$c.cpp" -o "$T/$c.o"
+done
 clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -I "$A/src" -I "$A/include" -c "$A/kext/nvga_present_core.c" -o "$T/nvga_present_core.o"   # A5: kernel C, no libc
 clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -c "$A/kext/nvga_event_core.c" -o "$T/nvga_event_core.o"   # P5: kernel C, no libc
+for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc; do   # A8: kernel C, no libc
+    clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -I "$A/src" -I "$A/include" -c "$A/kext/$c.c" -o "$T/$c.o"
+done
 # D-K23: only C++ symbols may be defined (no memset/memcpy/strlen/printf... that the kernel also defines)
 BAD=$(python3 -c "
 import importlib.util, sys
@@ -54,3 +60,16 @@ for J in 24G517:iofam2-24G517 25G342:iofam2-25G342-kdk; do
 done
 python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-24G517.json" "$A/kext/gen/iofam2_24G517.h" | tail -n 1
 echo "A7 KDK tables and headers: PASS"
+# A8: the GL, CL and video contexts (nvga_fam_ctx.cpp), whose vtables are in their own object; and the same D-K23 check
+BAD=$(python3 -c "
+import importlib.util, sys
+s = importlib.util.spec_from_file_location('c', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+o = m.MachO(sys.argv[2])
+print('\\n'.join(x['name'] for x in o.syms if x['type'] & 0x0f == 0x0f and not x['name'].startswith('__Z')))
+" "$A/tools/check_vtable_obj.py" "$T/nvga_fam_ctx.o")
+[ -z "$BAD" ] || { echo "nvga_fam_ctx.o defines non-C++ globals:"; echo "$BAD"; exit 1; }
+CLASSES=$(sed -n '/#define NVGA_FAM_CTX_CLASSES/,/^$/p' "$A/kext/nvga_fam.h" | grep -o '[A-Za-z0-9]*=[A-Za-z0-9]*')
+set --
+for c in $CLASSES; do set -- "$@" --class "$c"; done
+python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/gen/iofam2_25G342.h" \
+    --obj "$T/nvga_fam_ctx.o" "$@"
