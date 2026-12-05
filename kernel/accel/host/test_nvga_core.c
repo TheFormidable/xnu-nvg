@@ -561,7 +561,7 @@ static void test_compositor(void)
     struct nvga_surf_share r = share_req(5, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); CHECK(r.status == NVGA_ST_OK);
     r = share_req(5, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
     struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 5 };
-    nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_NOT_OWNER && G.stats.holds_refused_compositor == 1);
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_COMPOSITOR && G.stats.holds_refused_compositor == 1);
     CHECK(nvga_ready(&G, 5, 0));                                  /* nothing held: the compositor is not stalled */
     h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 5 };
     nvga_hold(&G, TASK_WS, WS_CLIENT, &h); CHECK(h.status == NVGA_ST_OK && h.hold);

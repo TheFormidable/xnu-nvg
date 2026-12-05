@@ -307,7 +307,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
     switch (r->op) {
     case NVGA_HOLD_OPEN:
         if (p->compositor_owned && !is_compositor(g, task)) {
-            g->stats.holds_refused_compositor++; r->status = NVGA_ST_NOT_OWNER; return;
+            g->stats.holds_refused_compositor++; r->status = NVGA_ST_COMPOSITOR; return;
         }
         for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
             if (p->holds[k].id) continue;

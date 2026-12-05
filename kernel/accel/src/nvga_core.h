@@ -168,7 +168,8 @@ void     nvga_dirty(struct nvga *g, uint64_t task, int task_holds_surface, struc
 /* F4: the IOKit side found task to be the compositor (WindowServer, as a system account: uid < 500), or no longer.
  * Only a compositor may hold a plane a compositor first took to the GPU, so no other process can stall what
  * WindowServer composites; any task with a grant may still hold its own planes (an app's drawable, also when
- * WindowServer flips it straight to the display). nvga_task_gone forgets the task too. NVGA_ST_LIMIT when full. */
+ * WindowServer flips it straight to the display); the refusal is NVGA_ST_COMPOSITOR (NOT_OWNER stays "no grant").
+ * nvga_task_gone forgets the task too. NVGA_ST_LIMIT when full. */
 uint32_t nvga_compositor(struct nvga *g, uint64_t task, int on);
 /* NVGA_SEL_HOLD. */
 void     nvga_hold(struct nvga *g, uint64_t task, uint32_t writer_client, struct nvga_hold_req *r);
