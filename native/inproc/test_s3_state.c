@@ -6,7 +6,8 @@
  * nvg_s3_state_graphics). bank0_16 is the export's own +0x68: the compiler's report of it is checked against the SASS
  * separately (nvg_s3_compile.h). The uses are those of the GLSL each variant was made from (pb/oracle/sweep/sweep.txt,
  * the pb/oracle shaders): ctex1hi binds texture 132 (bank 3) and a sampler at 260, outside the layout, which the
- * driver ignored. Also: nvg_s3_nvuc_memory on hand-made NVuc. */
+ * driver ignored. pb43 and pb44's graphics exports (nvg_render's create info) through nvg_s3_state_graphics_mem. Also:
+ * nvg_s3_nvuc_memory on hand-made NVuc. */
 #include "nvg_s3_blob.h"
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +20,9 @@ struct row {
     uint32_t x, y, z, tg; struct nvg_s3_use use; int global, surface_store;
     unsigned n; struct { uint32_t off, v; } w[8];
 };
+/* the stages with an ALD of a[0x2f8] (instance index) or an IPA.CONSTANT (flat input), from pb43's disassembly */
+static const struct { const char *name; int instance_id, flat_input; } io_rows[] = {
+    { "v_inst-0", 1, 0 }, { "v_quad-1", 1, 0 }, { "v_quad-0", 0, 1 } };
 static const struct row rows[] = {
     { "cfetch1-0", 0, 64, 1, 1, 0, { 14, 1, 1, 0, 0, 1 }, 0, 0, 5, { { 0x30, 0x1 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0xe }, { 0x2dc, 0x5 } } },
     { "cheap0-0", 0, 64, 1, 1, 0, { 40, 1, 1, 0, 0, 1 }, 0, 0, 5, { { 0x30, 0x1 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0x28 }, { 0x2dc, 0x5 } } },
@@ -65,6 +69,18 @@ static const struct row rows[] = {
     { "otab-0", 1, 0, 0, 0, 0, { 0 }, 1, 0, 1, { { 0x2dc, 0x5 } } },
     { "otab-1", 2, 0, 0, 0, 0, { 0 }, 1, 0, 1, { { 0x2dc, 0x5 } } },
     { "otex-0", 0, 64, 1, 1, 0, { 14, 1, 1, 0, 0, 1 }, 0, 0, 5, { { 0x30, 0x1 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0xe }, { 0x2dc, 0x5 } } },
+    /* pb43 (nvg_render's create info): depth, stencil and samples change no word; the instance index (vertex) and a
+     * flat input (fragment) do. pb44 (Core Animation's formats and write masks, no blending): no word. */
+#define G(n, k) { n, k, 0, 0, 0, 0, { 0 }, 0, 0, 0, { { 0, 0 } } }
+    G("r_plain-0", 1), G("r_plain-1", 2), G("r_d32-0", 1), G("r_d32-1", 2), G("r_d32s8-0", 1), G("r_d32s8-1", 2),
+    G("r_ms4-0", 1), G("r_ms4-1", 2), G("r_ms4d32-0", 1), G("r_ms4d32-1", 2), G("v_const-0", 2), G("v_const-1", 1),
+    G("v_inst-1", 1),
+    G("c_rgba8-0", 1), G("c_bgra8-0", 1), G("c_bgra8s-0", 1), G("c_rgba16f-0", 1), G("c_bgr10a2-0", 1),
+    G("m_rgb-0", 1), G("m_a-0", 1), G("m_none-0", 1), G("m_none-1", 2),
+#undef G
+    { "v_inst-0", 2, 0, 0, 0, 0, { 0 }, 0, 0, 1, { { 0x000, 0x10000 } } },
+    { "v_quad-1", 2, 0, 0, 0, 0, { 0 }, 0, 0, 1, { { 0x000, 0x10000 } } },
+    { "v_quad-0", 1, 0, 0, 0, 0, { 0 }, 0, 0, 1, { { 0x028, 0x1 } } },
 };
 
 static void wr(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }   /* the test hosts are little-endian, as the driver's */
@@ -75,6 +91,12 @@ static void uc_with(uint8_t *uc, size_t len, const uint32_t *ops, unsigned n) {
     uc[0x10] = NVG_S3_STAGE_COMPUTE; uc[0x12] = 4;
     wr(uc + 0x20, 1); wr(uc + 0x24, 16 * n); wr(uc + 0x28, 0x40);   /* kind 1 at offset 0x40 (normalized) */
     for (unsigned i = 0; i < n; i++) wr(uc + 0x40 + 16 * i, ops[i]);
+}
+
+static void uc_with4(uint8_t *uc, size_t len, const uint32_t (*ins)[4], unsigned n, int stage) {
+    uc_with(uc, len, (const uint32_t[]){ 0 }, 0);
+    uc[0x10] = (uint8_t)stage; wr(uc + 0x24, 16 * n);
+    for (unsigned i = 0; i < n; i++) for (unsigned k = 0; k < 4; k++) wr(uc + 0x40 + 16 * i + 4 * k, ins[i][k]);
 }
 
 int main(void) {
@@ -88,7 +110,10 @@ int main(void) {
             nvg_s3_state_compute_used(got, r->x, r->y, r->z, r->tg, &r->use);
         } else {
             nvg_s3_state_graphics(want);
-            nvg_s3_state_graphics_used(got, r->global, r->kind == 1 && r->surface_store);
+            struct nvg_s3_mem m = { .global_load = r->global, .surface_store = r->surface_store };
+            for (size_t j = 0; j < sizeof io_rows / sizeof io_rows[0]; j++)
+                if (!strcmp(io_rows[j].name, r->name)) { m.instance_id = io_rows[j].instance_id; m.flat_input = io_rows[j].flat_input; }
+            nvg_s3_state_graphics_mem(got, r->kind == 1, &m);
         }
         for (unsigned k = 0; k < r->n; k++) wr(want + r->w[k].off, r->w[k].v);
         int same = !memcmp(want, got, NVG_S3_STATE_SIZE);
@@ -112,6 +137,15 @@ int main(void) {
     uc_with(uc, sizeof uc, d, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.surface_load && m.global_store);
     uc_with(uc, sizeof uc, e, 1); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_UNSUPPORTED && m.unknown_op == 0xfff);
     CHECK(nvg_s3_nvuc_memory((const uint8_t *)"nope", 4, &m) == NVG_S3_BAD_NVUC);
+    /* pb43's instructions as nvdisasm named them: ALD R0, a[0x2f8] / a[0x2fc]; IPA.CONSTANT R0, a[0x80] / IPA.PASS R0, a[0x7c] */
+    static const uint32_t ald_inst[][4] = { { 0xff007321, 0x0002f8ff, 0, 0x000e2200 }, { 0x0000794d, 0, 0, 0 } },
+                          ald_vid[][4] = { { 0xff007321, 0x0002fcff, 0, 0x000e2200 }, { 0x0000794d, 0, 0, 0 } },
+                          ipa_flat[][4] = { { 0x00007326, 0x000000ff, 0x000e4020, 0x000ff000 }, { 0x0000794d, 0, 0, 0 } },
+                          ipa_pass[][4] = { { 0x00007326, 0x000000ff, 0x000e001f, 0x000e3000 }, { 0x0000794d, 0, 0, 0 } };
+    uc_with4(uc, sizeof uc, ald_inst, 2, NVG_S3_STAGE_VERTEX); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.instance_id && !m.flat_input);
+    uc_with4(uc, sizeof uc, ald_vid, 2, NVG_S3_STAGE_VERTEX); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.instance_id);
+    uc_with4(uc, sizeof uc, ipa_flat, 2, NVG_S3_STAGE_FRAGMENT); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.flat_input && !m.instance_id);
+    uc_with4(uc, sizeof uc, ipa_pass, 2, NVG_S3_STAGE_FRAGMENT); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.flat_input);
     printf("%s\n", fails ? "FAIL" : "PASS");
     return fails != 0;
 }

@@ -121,8 +121,14 @@ void nvg_s3_state_graphics_used(uint8_t state[NVG_S3_STATE_SIZE], int global, in
 /* The memory instructions of an NVuc's code, from the opcode classes nvdisasm named (nvg_s3_opclass.h). Returns
  * NVG_S3_OK, NVG_S3_BAD_NVUC, or NVG_S3_UNSUPPORTED with the first opcode the table has never seen in *unknown_op
  * (its class cannot be told, so no state is guessed for it). */
-struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic; uint32_t unknown_op; };
+/* instance_id: an ALD of a[0x2f8] (gl_InstanceIndex, Metal [[instance_id]]); flat_input: an IPA in constant mode (a
+ * flat varying). pb43's exports name both: v_inst and v_quad's vertex (ALD a[0x2f8]) carry +0x000 = 0x10000, v_quad's
+ * fragment (IPA.CONSTANT) +0x028 = 1, and the vertex index alone (v_const, ALD a[0x2fc]) or IPA.PASS change nothing. */
+struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input; uint32_t unknown_op; };
 int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m);
+/* The same from a stage's memory instructions (nvg_s3_nvuc_memory), with pb43's words: +0x000 = 0x10000 for a vertex
+ * stage that reads the instance index, +0x028 = 1 for a fragment stage with a flat input. */
+void nvg_s3_state_graphics_mem(uint8_t state[NVG_S3_STATE_SIZE], int fragment, const struct nvg_s3_mem *m);
 
 /* 1 and the first section kind no export of the NVuc's stage has shown (what makes the builders return
  * NVG_S3_UNSUPPORTED), 0 when every kind is known or the NVuc is not one */
