@@ -494,6 +494,11 @@ VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c,
         struct nvg_s3_use u = { NVG_SHADER_USE_BANK0_16(k.use), (k.use & NVG_SHADER_USE_TABLE) != 0, (k.use & NVG_SHADER_USE_BANK0) != 0,
                                 (k.use & NVG_SHADER_USE_BANK3) != 0, (k.use & NVG_SHADER_USE_BANK4) != 0,
                                 m.global_load || m.global_store };
+        /* a kernel that reads no address table (no device buffer: 0x30 without bit 0, 0x2dc = 2, pb42's cimgonly) ran on
+         * the GPU and its image stores were lost: 14th K1, tex_rw / tex_fstore_ng / tex_sample 0/256 while the same
+         * kernels writing a buffer too (rw-buf, fstore-buf, sample-buf) gave 256/256, the code otherwise the same. Such a
+         * kernel takes the words of the configuration the GPU has run (table bound, 0x2dc = 5), whatever it reads. */
+        if (!u.table) { u.table = 1; u.global = 1; }
         uint8_t st[NVG_S3_STATE_SIZE];
         nvg_s3_state_compute_used(st, k.info.local[0], k.info.local[1], k.info.local[2], k.info.shared_bytes, &u);
         v = nvg_s3_compute_pipeline_state(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, st, out);
