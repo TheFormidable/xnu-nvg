@@ -3,10 +3,11 @@
 #include "nvg_frontal.h"
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include "nvg_shader.h"
 
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
-                     struct nvg_frontal *f, char *why, size_t why_len)
+                     const char *compute_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
     memset(f, 0, sizeof *f);
     PFN_vkGetInstanceProcAddr gipa = NULL;
@@ -20,6 +21,17 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
         snprintf(why, why_len, "NVIDIA's compiler refused to start"); goto fail;
     }
     if (!(f->shader = nvg_shader_create(f->compiler, templates, dp_templates, 2))) { snprintf(why, why_len, "shader compiler: no memory"); goto fail; }
+    if (compute_layout) {
+        char rules[1024], dump[1024];
+        snprintf(rules, sizeof rules, "%s/rules.txt", compute_layout);
+        snprintf(dump, sizeof dump, "%s/layout.txt", compute_layout);
+        int hr = access(rules, R_OK) == 0, hd = access(dump, R_OK) == 0;
+        if (hr != hd) { snprintf(why, why_len, "compute layout: %s without %s", hr ? rules : dump, hr ? dump : rules); goto fail; }
+        if (hr) {
+            if (nvg_shader_set_compute_layout(f->shader, rules, dump)) { snprintf(why, why_len, "compute layout: %s or %s does not parse", rules, dump); goto fail; }
+            f->compute_layout = 1;
+        }
+    }
     if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props, key_cache))) {
         snprintf(why, why_len, "S3 pipeline context refused (pipeline binary entry points or the global key)"); goto fail;
     }

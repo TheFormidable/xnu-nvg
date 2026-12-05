@@ -285,6 +285,12 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
         if (error) *error = NVGMTLError(5, @"%@ is not a kernel", function.name);
         return nil;
     }
+    /* without the measured words of the compute layout a kernel would compile without reaching any buffer: refused */
+    if (!device.computeLayoutMeasured) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"compute pipeline %@: the bundle has no measured compute layout "
+                                        "(Resources/compute-layout/rules.txt and layout.txt)", function.name);
+        return nil;
+    }
     NVGMTLComputePipelineState *p = [NVGMTLComputePipelineState new];
     p->_device = device; p->_function = function; p->_label = label;
     struct kernel_src *k = &p->_src;

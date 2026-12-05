@@ -23,3 +23,6 @@ reflection (`own_shared_bytes`, `max_total_threads`), read with a translation wi
 
 Open before the first run on the GPU: the kernel layout (set 0 binding 640, dynamic uniform buffer; 48 bytes of push)
 needs the record words NVIDIA's compiler resolves for it; the AIR -> NVVM thread is deriving them with two GPU rounds.
+They go in `metal/frontal/compute-layout/` (`rules.txt`, `layout.txt`), which the bundle carries as
+`Resources/compute-layout` and the device hands to `nvg_shader_set_compute_layout`. Until that directory exists the
+device opens but refuses every compute pipeline with that reason (a kernel without those words reaches no buffer).
