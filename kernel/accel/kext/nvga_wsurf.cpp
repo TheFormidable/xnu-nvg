@@ -250,6 +250,7 @@ nvga_ret_t NVGASurface::shapeSurface(unsigned int mask, unsigned short w, unsign
         return 0;
     }
     uint32_t shaped = 0;
+#if !NVGA_HOST_STUBS   // the cloud's host stubs only declare IOAccelResource2 (kext/host_check.sh)
     for (uint32_t i = nvga_geom_next_buffer(mask, 0); i < WSURF_BUFFER_COUNT; i = nvga_geom_next_buffer(mask, i + 1)) {
         OSObject *o = *(OSObject *volatile *) ((uint8_t *) this + WSURF_BUFFERS + 8u * i);
         IOAccelResource2 *r = OSDynamicCast(IOAccelResource2, o);
@@ -258,6 +259,7 @@ nvga_ret_t NVGASurface::shapeSurface(unsigned int mask, unsigned short w, unsign
         r->initSurfaceBuffer(this, w, h, (unsigned int) g.size, g.pitch, 0);
         shaped++;
     }
+#endif
     if (shaped)
         NVGA_SLOT("NVGASurface::shapeSurface (spec 08 §10)");
     return 0;
