@@ -191,6 +191,28 @@ int main(int argc, char **argv)
             }
         }
 
+        /* the same with a Depth32Float texture (no stencil plane): when this one keeps its data and the
+         * Depth32Float_Stencil8 does not, the loss is the combined format's (the runtime's refused unmap comes with it) */
+        printf("d32-create Depth32Float 8x8 Private\n");
+        id<MTLTexture> d32 = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatDepth32Float, 8, 8, 1, 1, 1, R | RT, MTLStorageModePrivate)];
+        id<MTLBuffer> d32in = [d newBufferWithLength:256 options:MTLResourceStorageModeShared];
+        id<MTLBuffer> d32out = [d newBufferWithLength:256 options:MTLResourceStorageModeShared];
+        check(d32 != nil, @"blit-d32: Depth32Float refused");
+        if (d32 && d32in && d32out) {
+            float *dv = d32in.contents;
+            uint32_t want[64];
+            for (uint32_t i = 0; i < 64; i++) { dv[i] = (float)(i + 1) / 128.0f; memcpy(&want[i], &dv[i], 4); }
+            memset(d32out.contents, 0xcd, 256);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
+            [e copyFromBuffer:d32in sourceOffset:0 sourceBytesPerRow:32 sourceBytesPerImage:256 sourceSize:MTLSizeMake(8, 8, 1) toTexture:d32
+             destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+            [e copyFromTexture:d32 sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:d32out
+             destinationOffset:0 destinationBytesPerRow:32 destinationBytesPerImage:256];
+            [e endEncoding];
+            if (commit(cb, @"blit-d32")) compare(d32out.contents, want, 64, @"d32-depth");
+        }
+
         /* ---- views ---- */
         id<MTLTexture> vsrc = [d newTextureWithDescriptor:desc(MTLTextureType2DArray, MTLPixelFormatRGBA8Unorm, 8, 8, 1, 3, 6, R, MTLStorageModeShared)];
         if (vsrc) {
