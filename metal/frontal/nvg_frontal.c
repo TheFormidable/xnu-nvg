@@ -50,3 +50,10 @@ void nvg_frontal_close(struct nvg_frontal *f)
     if (f->runtime) nvg_frontal_runtime_close(f->runtime);
     memset(f, 0, sizeof *f);
 }
+
+/* replaced by the Sync package's definition (metal/core) when it is linked */
+__attribute__((weak)) int nvg_sync_device_init(struct nvg_device *d, char *why, size_t why_len)
+{
+    (void)d; (void)why; (void)why_len;
+    return 0;
+}

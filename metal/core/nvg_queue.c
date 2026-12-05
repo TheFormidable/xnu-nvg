@@ -223,6 +223,13 @@ static void *done_main(void *arg)
             r = pq->vk.WaitSemaphores(pq->dev, &wi, WAIT_SLICE_NS);
             if (r == VK_TIMEOUT) continue;
             if (r == VK_SUCCESS) r = pq->vk.GetSemaphoreCounterValue(pq->dev, pq->timeline, &now);
+            if (r == VK_SUCCESS && now > want) {
+                /* the counter went past what was waited for: a wait for the value read (already reached, so it returns
+                 * at once) makes the later work's completion a host synchronization too, not only a counter read */
+                wi.pValues = &now;
+                VkResult r2 = pq->vk.WaitSemaphores(pq->dev, &wi, 0);
+                if (r2 == VK_TIMEOUT) now = want; else if (r2 != VK_SUCCESS) r = r2;
+            }
         } else {
             r = VK_ERROR_DEVICE_LOST;
         }

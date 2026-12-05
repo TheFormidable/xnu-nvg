@@ -22,6 +22,12 @@
 /* the command buffer ends in MTLCommandBufferStatusError with this error at commit (the first one is kept) */
 - (void)failEncoding:(NSError *)error;
 - (NVGMTLDevice *)nvgDevice;
+/* the queue's command buffer: status, waits and handlers; valid for the object's life, also after commit */
+- (struct nvg_cb *)queueCB;
+@end
+/* package Sync (NVGMTLSync.m): the descriptor's error options (errorOptions, logs) */
+@interface NVGMTLCommandBuffer (Sync)
+- (void)nvgSetErrorOptions:(MTLCommandBufferErrorOption)options;
 @end
 
 @interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>

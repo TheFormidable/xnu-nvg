@@ -27,6 +27,9 @@ struct nvg_frontal {
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, struct nvg_frontal *out, char *why, size_t why_len);
 void nvg_frontal_close(struct nvg_frontal *f);
+/* The packages' per-device start, called by NVGMTLDevice right after nvg_frontal_open; a failure refuses the device.
+ * nvg_frontal.c has a weak one that does nothing: the package's own (nvg-core) replaces it when it is linked. */
+int nvg_sync_device_init(struct nvg_device *d, char *why, size_t why_len);
 
 /* the runtime alone (nvg_frontal_rt.c, the only file that includes nvg_api.h) */
 int nvg_frontal_runtime_open(const char *app, void **runtime, PFN_vkGetInstanceProcAddr *gipa, void **glv_lookup,

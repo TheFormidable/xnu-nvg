@@ -37,6 +37,7 @@ struct nvg_s3_ctx;
 @property (nonatomic, readonly) struct nvg_shader *shaderCompiler;
 @property (nonatomic, readonly) struct nvg_s3_ctx *s3;
 @property (nonatomic, readonly) BOOL computeLayoutMeasured;   /* nvg_frontal.compute_layout */
+@property (nonatomic, readonly) void *runtime;                /* nvg_frontal.runtime (nvg_runtime, NGI accessors) */
 @end
 
 @interface NVGMTLBuffer : NSObject <MTLBuffer>
