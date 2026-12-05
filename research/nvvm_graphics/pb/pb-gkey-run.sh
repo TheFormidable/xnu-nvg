@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshobj|--meshobjs3|--shaders3|--nvgl|--nvgl2|--nvgl3|--oracle|--oracle-sweep|--oracle-render|--oracle-ca|--oracle-derive|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshobj|--meshobjs3|--shaders3|--nvgl|--nvgl2|--nvgl3|--oracle|--oracle-sweep|--oracle-render|--oracle-ca|--oracle-local|--oracle-derive|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -77,6 +77,9 @@ set -u
 # --oracle-ca TAG [SECONDS] (pb44): pb-oracle-run.sh --ca, the same pipelines with Core Animation's color formats, premultiplied
 # blending and write masks (layout_oracle "ca"); then --oracle-derive TAG
 [ "${1:-}" = --oracle-ca ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --ca; }
+# --oracle-local TAG [SECONDS] (pb45): pb-oracle-run.sh --local, local memory in a fragment, a vertex and a kernel
+# (layout_oracle "local"); then --oracle-derive TAG
+[ "${1:-}" = --oracle-local ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --local; }
 [ "${1:-}" = --oracle-derive ] && { shift; exec bash "$(dirname "$0")/pb-oracle-derive.sh" "${1:?tag}"; }
 [ "${1:-}" = --inproc ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --glvc a3t; }
 [ "${1:-}" = --kcache ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --cache ${3:+"$3"}; }
