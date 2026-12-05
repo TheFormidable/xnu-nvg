@@ -94,7 +94,9 @@ nvga_ret_t NVGAccelerator::createKernelGPUTask()   // slot 314
 nvga_ret_t NVGAccelerator::newDisplayMachine()   // slot 320
 {
     NVGA_SLOT("NVGAccelerator::newDisplayMachine");
-    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGADisplayMachine);
+    NVGADisplayMachine *m = OSTypeAlloc(NVGADisplayMachine);
+    nvgak::fbreg_machine(this, m);   // A8 (spec 08 §1): where late framebuffers are registered (nvga_fam_fbreg.cpp)
+    return (nvga_ret_t) (uintptr_t) m;
 }
 
 // A8 (spec 03 §8, D-A10): contexts with no work instead of NULL (nvga_fam.h, nvga_fam_ctx.cpp)
