@@ -134,6 +134,9 @@ int rmt_xnvg_present(void) {
     return n == 1;
 }
 
+/* NVGA's RMT open type (kernel/accel/include/nvga_abi.h NVGA_UC_RMT_KIND, ABI 1.4) */
+#define XNVG_NVGA_RMT_KIND(device) (0x4e470100u + (device))
+
 static int xnvg_open(void *ctx, int device, uintptr_t *conn) {
     if (!conn || (device != 0 && device != 1)) return EINVAL;
     if (geteuid() == 0) return EACCES;
@@ -143,7 +146,19 @@ static int xnvg_open(void *ctx, int device, uintptr_t *conn) {
     io_connect_t c = IO_OBJECT_NULL;
     kern_return_t kr = IOServiceOpen(svc, mach_task_self(), (uint32_t)device, &c);
     IOObjectRelease(svc);
-    if (kr != KERN_SUCCESS || c == IO_OBJECT_NULL) return note(ctx, kr, EACCES);
+    if (kr != KERN_SUCCESS || c == IO_OBJECT_NULL) {
+        /* A sandboxed process (NotificationCenter, the apps WindowServer composes) may not open XnuNvgRMT: the sandbox
+         * admits the IOAccel family's user clients only. NVGA (0.6.0) offers the same RM connection as NVGARMTClient,
+         * an IOAccelSharedUserClient2 that forwards to a real XnuNvgRMT (nvgRmNewClient): same selectors, same RM,
+         * another door. Its open type: NVGA_UC_RMT_KIND(device), 0x4e470100 control, 0x4e470101 GPU. */
+        io_service_t acc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+        kern_return_t kr2 = KERN_FAILURE;
+        if (acc) {
+            kr2 = IOServiceOpen(acc, mach_task_self(), XNVG_NVGA_RMT_KIND((uint32_t)device), &c);
+            IOObjectRelease(acc);
+        }
+        if (kr2 != KERN_SUCCESS || c == IO_OBJECT_NULL) return note(ctx, kr, EACCES);   /* the direct door's status */
+    }
     *conn = (uintptr_t)c;
     return 0;
 }
