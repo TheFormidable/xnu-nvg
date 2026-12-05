@@ -19,6 +19,9 @@
  *               depth-lequal      clear 0.25, LessEqual, no write, z 0.25: red (equal passes)
  *               depth-never       clear 1, Never, z 0.25: black
  *               depth-order       clear 1, Less + write: red z 0.5, green z 0.75 (hidden), blue z 0.25: blue, depth 0.25
+ *             The same at 128x128 and 256x256 (name@128, name@256), and at 128x128 with cube's BGRA8 pipeline (name@128bgra);
+ *             cube-* also print what their depth attachment holds after the draw; cube-zwrite is cube-cull with depth
+ *             writes (Always): the depth the GPU computes for the faces (0.5 - 0.5 z, between 0.07 and 0.93 here).
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -132,7 +135,8 @@ static id<MTLDepthStencilState> zstate(id<MTLDevice> d, MTLCompareFunction cmp, 
     return [d newDepthStencilStateWithDescriptor:x];
 }
 
-static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderPipelineState> zp)
+/* side x side targets, colour RGBA8 or BGRA8 (bgra: the pipeline's format; the expected colour swapped to match) */
+static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderPipelineState> zp, int side, int bgra)
 {
     /* a quad over the whole target (two clockwise triangles in y-up clip space), white: the tint gives the colour */
     const struct vtx Q[6] = { { -1, -1, 0, 1, 1, 1, 1, 1 }, { -1, 1, 0, 1, 1, 1, 1, 1 }, { 1, 1, 0, 1, 1, 1, 1, 1 },
@@ -150,10 +154,13 @@ static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderP
         { "depth-order", 1, 3, { { MTLCompareFunctionLess, YES, 0.5f, { 1, 0, 0 } }, { MTLCompareFunctionLess, YES, 0.75f, { 0, 1, 0 } },
                                  { MTLCompareFunctionLess, YES, 0.25f, { 0, 0, 1 } } }, B, 0.25f },
     };
+    const int n = side * side;
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         const struct zcase *z = &cases[i];
-        NSString *name = @(z->name);
-        id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64), dt = target(d, MTLPixelFormatDepth32Float, 64, 64);
+        NSString *name = side == 64 && !bgra ? @(z->name) : [NSString stringWithFormat:@"%s@%d%s", z->name, side, bgra ? "bgra" : ""];
+        unsigned want = bgra ? (z->want_rgb & 0x00ff00) | (z->want_rgb >> 16 & 0xff) | (z->want_rgb & 0xff) << 16 : z->want_rgb;
+        id<MTLTexture> rt = target(d, bgra ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm, side, side),
+                       dt = target(d, MTLPixelFormatDepth32Float, side, side);
         check(rt && dt, [name stringByAppendingString:@" targets"]);
         if (!rt || !dt) continue;
         MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -185,12 +192,13 @@ static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderP
         const uint32_t *px = cbuf.contents;
         const float *zv = dbuf.contents;
         unsigned bad_c = 0, bad_z = 0;
-        for (int p = 0; p < 64 * 64; p++) {
-            if ((px[p] & 0xffffff) != z->want_rgb || px[p] >> 24 != 255) bad_c++;
+        for (int p = 0; p < n; p++) {
+            if ((px[p] & 0xffffff) != want || px[p] >> 24 != 255) bad_c++;
             if (fabsf(zv[p] - z->want_depth) > 1e-6f) bad_z++;
         }
-        printf("%-16s colour %08x (want %08x), depth %.6g (want %.6g); %u colour and %u depth texels wrong of 4096\n", z->name,
-               px[64 * 32 + 32], 0xff000000u | z->want_rgb, zv[64 * 32 + 32], z->want_depth, bad_c, bad_z);
+        const int mid = side * (side / 2) + side / 2;
+        printf("%-20s colour %08x (want %08x), depth %.6g (want %.6g); %u colour and %u depth texels wrong of %d\n", name.UTF8String,
+               px[mid], 0xff000000u | want, zv[mid], z->want_depth, bad_c, bad_z, n);
         check(!bad_c && !bad_z, [NSString stringWithFormat:@"%@: %u colour, %u depth texels wrong", name, bad_c, bad_z]);
     }
 }
@@ -247,7 +255,9 @@ int main(int argc, char **argv)
         id<MTLDepthStencilState> less = [d newDepthStencilStateWithDescriptor:dsd];
         dsd.depthCompareFunction = MTLCompareFunctionAlways; dsd.depthWriteEnabled = NO;
         id<MTLDepthStencilState> always = [d newDepthStencilStateWithDescriptor:dsd];
-        check(less && always, @"depth-stencil states");
+        dsd.depthWriteEnabled = YES;
+        id<MTLDepthStencilState> always_w = [d newDepthStencilStateWithDescriptor:dsd];   /* cube-zwrite: the depth the GPU computes */
+        check(less && always && always_w, @"depth-stencil states");
 
         const float identity[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
         const float white[4] = { 1, 1, 1, 1 };
@@ -256,7 +266,7 @@ int main(int argc, char **argv)
         if (tri && blend) {
             const struct vtx T[3] = { { 0.5f, -0.5f, 0.5f, 1, 1, 0, 0, 1 }, { -0.5f, -0.5f, 0.5f, 1, 1, 0, 0, 1 }, { 0, 0.5f, 0.5f, 1, 1, 0, 0, 1 } };
             id<MTLBuffer> vb = [d newBufferWithBytes:T length:sizeof T options:MTLResourceStorageModeShared];
-            for (int mode = 0; mode < 2; mode++) {
+            for (int mode = 0; mode < 3; mode++) {   /* depth Less; culling + Always; culling + Always with write */
                 id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
                 check(rt != nil, @"triangle target");
                 if (!rt) break;
@@ -326,7 +336,7 @@ int main(int argc, char **argv)
             mvp[14] = 0.5f; mvp[15] = 1;
             id<MTLBuffer> vb = [d newBufferWithBytes:V length:sizeof V options:MTLResourceStorageModeShared];
             id<MTLBuffer> ib = [d newBufferWithBytes:I length:sizeof I options:MTLResourceStorageModeShared];
-            for (int mode = 0; mode < 2; mode++) {
+            for (int mode = 0; mode < 3; mode++) {   /* depth Less; culling + Always; culling + Always with write */
                 id<MTLTexture> rt = target(d, MTLPixelFormatBGRA8Unorm, 128, 128), dt = target(d, MTLPixelFormatDepth32Float, 128, 128);
                 check(rt && dt, @"cube targets");
                 if (!rt || !dt) break;
@@ -334,12 +344,12 @@ int main(int argc, char **argv)
                 rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
                 rp.colorAttachments[0].storeAction = MTLStoreActionStore; rp.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
                 rp.depthAttachment.texture = dt; rp.depthAttachment.loadAction = MTLLoadActionClear;
-                rp.depthAttachment.storeAction = MTLStoreActionDontCare; rp.depthAttachment.clearDepth = 1;
+                rp.depthAttachment.storeAction = MTLStoreActionStore; rp.depthAttachment.clearDepth = 1;   /* read back below */
                 id<MTLCommandBuffer> cb = [q commandBuffer];
                 id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
                 check(e != nil, @"cube encoder");
                 [e setRenderPipelineState:cube];
-                [e setDepthStencilState:mode ? always : less];
+                [e setDepthStencilState:mode == 2 ? always_w : mode ? always : less];
                 [e setCullMode:mode ? MTLCullModeBack : MTLCullModeNone];
                 [e setFrontFacingWinding:MTLWindingCounterClockwise];
                 [e setVertexBuffer:vb offset:0 atIndex:0];
@@ -347,7 +357,7 @@ int main(int argc, char **argv)
                 [e setFragmentBytes:white length:sizeof white atIndex:0];
                 [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:36 indexType:MTLIndexTypeUInt16 indexBuffer:ib indexBufferOffset:0];
                 [e endEncoding];
-                NSString *name = mode ? @"cube-cull" : @"cube-depth";
+                NSString *name = mode == 2 ? @"cube-zwrite" : mode ? @"cube-cull" : @"cube-depth";
                 if (!commit(cb, name)) continue;
                 id<MTLBuffer> rb = readback(q, rt, name);
                 if (!rb) continue;
@@ -373,6 +383,15 @@ int main(int argc, char **argv)
                     }
                 printf("%-14s %u wrong of %u compared; faces seen %u %u %u %u %u %u\n", name.UTF8String, bad, compared,
                        seen[0], seen[1], seen[2], seen[3], seen[4], seen[5]);
+                id<MTLBuffer> zb = readback(q, dt, [name stringByAppendingString:@" depth"]);
+                if (zb) {   /* what the depth attachment holds: the clear (1) outside, the nearest face inside */
+                    const float *zv = zb.contents;
+                    float lo = INFINITY, hi = -INFINITY;
+                    unsigned ones = 0;
+                    for (int k = 0; k < 128 * 128; k++) { lo = fminf(lo, zv[k]); hi = fmaxf(hi, zv[k]); ones += zv[k] == 1.0f; }
+                    printf("%-14s depth: min %.6g max %.6g, %u texels at 1, centre %.6g, corner %.6g\n", name.UTF8String, lo, hi, ones,
+                           zv[128 * 64 + 64], zv[0]);
+                }
                 check(!bad && compared > 10000, [NSString stringWithFormat:@"%@: %u pixels wrong", name, bad]);
             }
         }
@@ -384,7 +403,14 @@ int main(int argc, char **argv)
         id<MTLRenderPipelineState> zp = [d newRenderPipelineStateWithDescriptor:zd error:&err];
         printf("pipeline depth    %s\n", zp ? "ok" : err.localizedDescription.UTF8String);
         check(zp != nil, @"pipeline depth");
-        if (zp) depth_sections(d, q, zp);
+        if (zp) {
+            depth_sections(d, q, zp, 64, 0);
+            /* 14th K1: every 64x64 section passed while cube-depth (128x128, BGRA8) drew nothing: the size (the
+             * driver's memory kind, compression or fast clear of a larger depth image) or the colour format */
+            depth_sections(d, q, zp, 128, 0);
+            depth_sections(d, q, zp, 256, 0);
+        }
+        if (cube) depth_sections(d, q, cube, 128, 1);   /* cube's own pipeline: BGRA8 + Depth32Float */
         printf("NVGMETAL_RENDER %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed ? 1 : 0;
     }
