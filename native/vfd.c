@@ -1228,6 +1228,7 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_ctx_buffer_size(nvg_vfd fd,struct nvg_rm_control *arg);
 static const char *handle_kind(struct discovery_root *r,uint32_t h);
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
 static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
@@ -2037,6 +2038,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_GR_CTX_BUFFER_SIZE)return worker_ctx_buffer_size(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_NOTIFICATION)return worker_event_notification(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_TRIGGER_FIFO)return worker_event_trigger_fifo(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu||arg->cmd==0x20802210u)return worker_watchdog(fd,arg);
@@ -2743,10 +2745,13 @@ static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_
 static int worker_engine_known(struct discovery_root *r,uint32_t id){
     return id<NVG_ENGINE_MAX&&r->engine_ids[id];
 }
-static int worker_channel_dependency(struct discovery_root *r,uint32_t h){
+/* 'released' names the memory being freed when a TSG channel whose error (or ECC error) memory it is goes with it
+ * (worker_free_dependants): such a channel is no dependency of that free. */
+static int worker_channel_dependency_but(struct discovery_root *r,uint32_t h,uint32_t released){
     if(!h)return 0;
     for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++){
         struct discovery_channel *c=&r->channels[k];
+        if(released&&c->native&&c->parent_guest!=r->device_guest&&(c->error==released||c->ecc==released))continue;
         if(c->native&&(h==c->ring||h==c->ring_phys||h==c->userd||h==c->ctx||h==c->parent_guest||h==c->error||h==c->ecc||h==c->zcull_virt))return 1;
     }
     /* A ZCULL context buffer bound by NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND
@@ -2754,6 +2759,7 @@ static int worker_channel_dependency(struct discovery_root *r,uint32_t h){
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].zcull_virt&&r->tsg[k].zcull_virt==h)return 1;
     return 0;
 }
+static int worker_channel_dependency(struct discovery_root *r,uint32_t h){return worker_channel_dependency_but(r,h,0);}
 /* NVOS03 Context DMA: only an owned physical memory object's range.
  * No arbitrary system addresses or caller-supplied native handles. */
 static struct discovery_notifier *worker_find_notifier(struct discovery_root *r,uint32_t h){
@@ -3203,6 +3209,39 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg){
     if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_PREEMPTION_MODE_REFUSED channel=0x%x flags=0x%x gfxp=%u cilp=%u route=0x%x/0x%llx errno=%d\n",p.channel,p.flags,p.gfxp,p.cilp,p.route_flags,(unsigned long long)p.route,rc);
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NV2080_CTRL_CMD_GR_GET_CTX_BUFFER_SIZE on the owned subdevice for an owned channel: {hChannel in, pad, NvU64
+ * totalBufferSize out}. A read-only query: RM routes GR by the channel's device, finds its graphics context and sums
+ * its buffers with their alignment (subdeviceCtrlCmdKGrGetCtxBufferSize). Only the channel handle is translated;
+ * the size is RM's. libcuda asks it for its TSG channel before scheduling (k1cuctx21). */
+static int worker_ctx_buffer_size(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct {uint32_t channel,pad;uint64_t size;} p={0};
+    _Static_assert(sizeof(p)==16,"NV2080_CTRL_GR_GET_CTX_BUFFER_SIZE_PARAMS");
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_channel *c=worker_find_channel(r,p.channel);
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->subdevice_native||arg->object!=r->subdevice_guest||!c)rc=22;
+        else{
+            struct {uint32_t channel,pad;uint64_t size;} n={.channel=c->native};
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_GR_CTX_BUFFER_SIZE,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_GR_CTX_BUFFER_SIZE||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||
+                q.status==UINT32_MAX||n.channel!=c->native))rc=5;
+            if(rc)o->root_uncertain=1;
+            else{
+                if(!q.status){p.size=n.size;rc=caps_copyout(arg->params+8,&p.size,8);}
+                if(!rc)arg->status=q.status;
+            }
+            fprintf(stderr,"NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=%u rc=%d status=0x%x size=0x%llx\n",c->parent_guest!=r->device_guest,rc,q.status,(unsigned long long)n.size);
+        }
+    }
+    if(rc&&rc!=5)fprintf(stderr,"NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0x%x object=0x%x errno=%d\n",p.channel,arg->object,rc);
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* NV2080_CTRL_CMD_EVENT_SET_NOTIFICATION on the owned subdevice, only for a
  * notify index that an owned event object under that subdevice names.
  * Actions disable/single/repeat; info fields zero. */
@@ -3481,6 +3520,26 @@ static int worker_free_channel(struct object *o,struct discovery_root *r,struct 
     else{*status=q.status;if(!q.status)*c=(struct discovery_channel){0};}
     return rc;
 }
+/* RM makes a channel a dependant of its error and ECC error contexts and of its context share
+ * (kchannelConstruct: refAddDependant), and of the TSG it sits in; freeing one of those frees the channel first.
+ * libcuda relies on it: it frees the error memory, USERD, context share and TSG and never the channel itself
+ * (k1cuctx21). Only channels in a TSG are released this way, through the same ordered release as an explicit free
+ * (events, unschedule, semaphore unbind, engine objects, then the channel). A Device channel (the ICD's) still pins. */
+static int worker_free_dependants(struct object *o,struct discovery_root *r,uint32_t h,const char *what,uint32_t *status){
+    *status=0;
+    if(!h)return 0;
+    for(unsigned k=DISCOVERY_CHANNEL_MAX;k>0;k--){
+        struct discovery_channel *c=&r->channels[k-1];
+        if(!c->native||c->parent_guest==r->device_guest)continue;
+        const int by_tsg=what[0]=='t',by_ctx=what[0]=='c';
+        if(by_tsg?h!=c->parent_guest:by_ctx?h!=c->ctx:(h!=c->error&&h!=c->ecc))continue;
+        const uint32_t guest=c->guest;
+        int rc=worker_free_channel(o,r,c,status);
+        fprintf(stderr,"NVG_CHANNEL_CASCADE_FREE channel=0x%x by=%s object=0x%x rc=%d status=0x%x\n",guest,what,h,rc,*status);
+        if(rc||*status)return rc;
+    }
+    return 0;
+}
 static int worker_free_channels(struct object *o,struct discovery_root *r,uint32_t *status){
     *status=0;
     for(unsigned k=DISCOVERY_CHANNEL_MAX;k>0;k--)if(r->channels[k-1].native){
@@ -3524,6 +3583,7 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
 static int free_discovery_ctx(struct object *o,struct discovery_root *r,struct discovery_tsg *t,struct nvg_rm_free *arg){
     int c=tsg_ctx(t,arg->object);
     if(c<0||arg->parent!=t->guest)return 22;
+    {uint32_t status=0;int rc=worker_free_dependants(o,r,t->ctx_guest[c],"ctxshare",&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     if(worker_channel_dependency(r,t->ctx_guest[c]))return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=t->native,.object=t->ctx_native[c],.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -3536,7 +3596,9 @@ static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct n
     if(arg->parent!=r->device_guest||!arg->object)return 22;
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->object)break;
     if(k==DISCOVERY_TSG_MAX)return 22;
-    if(tsg_has_ctx(&r->tsg[k])||worker_channel_dependency(r,r->tsg[k].guest))return 16;
+    if(tsg_has_ctx(&r->tsg[k]))return 16;   /* checked before the cascade: a refusal leaves everything as it was */
+    {uint32_t status=0;int rc=worker_free_dependants(o,r,r->tsg[k].guest,"tsg",&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+    if(worker_channel_dependency(r,r->tsg[k].guest))return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->tsg[k].native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->tsg[k].native||q.status==UINT32_MAX))rc=5;
@@ -4322,7 +4384,8 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     struct discovery_heap_extra *extra=NULL;
     if(arg->object)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
-    if(worker_channel_dependency(r,arg->object)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
+    const uint32_t cascade=extra&&!extra->virt?arg->object:0;   /* physical memory: a TSG channel's error memory takes the channel with it */
+    if(worker_channel_dependency_but(r,arg->object,cascade)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
     for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object&&worker_channel_dependency(r,r->notifiers[k].guest)){
         fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=live_notifier dependency=0x%x\n",arg->object,r->notifiers[k].guest);return 16;
     }
@@ -4343,6 +4406,11 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(!extra->virt)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].bound_memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
+    }
+    /* Every other pin is checked: now the dependant channels go first, as in RM. */
+    if(cascade){
+        uint32_t status=0;int rc=worker_free_dependants(o,r,cascade,"error_memory",&status);if(rc)return rc;if(status){arg->status=status;return 0;}
+        if(worker_channel_dependency(r,arg->object)){o->root_uncertain=1;return 5;}   /* cannot happen: the cascade took every such channel */
     }
     /* ICD frees backing allocations after destroying channels and only
      * then sends NVOS00 for the legacy Context DMA that used it (observed in

@@ -43,7 +43,7 @@ static const struct nvg_uvm_ops uvm_fake={uvm_open_fake,uvm_bind_fake,uvm_call_f
 static unsigned surf_grants,surf_dirties,surf_dups,dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
-static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes;
+static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes,ctxbuf_sizes;
 static _Alignas(4096) unsigned char heap_map_fixture[524288];
 static _Alignas(4096) unsigned char cuda_vid_fixture[0x200000];
 static _Alignas(4096) unsigned char cuda_sys_fixture[0x2900000];   /* and of its 41 MiB WC sysmem */
@@ -490,6 +490,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         const struct nvg_event_set_notification *n=(const void*)(uintptr_t)q->params;
         assert(q->client==0x1234&&q->object==0x789a&&q->size==20&&n->event==5&&n->action==2&&!n->info32);
         set_notifications++;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_GR_CTX_BUFFER_SIZE){   /* RM's size for the channel's graphics context */
+        struct {uint32_t channel,pad;uint64_t size;} *b=(void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==16&&(b->channel==0xbee04000u||b->channel==0xbee04001u)&&!b->pad&&!b->size);
+        b->size=0x2a3000u+(b->channel&1);ctxbuf_sizes++;q->status=0;return 0;
     }
     if(q->cmd==NVG_GR_PREEMPTION_MODE){
         const struct nvg_gr_preemption_mode *m=(const void*)(uintptr_t)q->params;
@@ -2395,6 +2400,17 @@ int main(void){
                     assert(nvg_guest_root_free(oc,&blocked_notifier)==-1&&*e==16&&!notifier_frees);}
                 struct nvg_channel_control_word w={1};
                 struct nvg_rm_control cq={.client=oroot.object,.object=channel_a.object,.cmd=NVG_CHANNEL_TOKEN,.params=(uintptr_t)&w,.size=4};
+                {   /* GR_GET_CTX_BUFFER_SIZE on the subdevice for an owned channel, bound or not (k1cuctx21) */
+                    struct {uint32_t channel,pad;uint64_t size;} gb={channel_a.object,0x55,0x77};
+                    struct nvg_rm_control gq={.client=oroot.object,.object=osa.object,.cmd=NVG_GR_CTX_BUFFER_SIZE,.params=(uintptr_t)&gb,.size=16};
+                    const unsigned before=ctxbuf_sizes;
+                    gq.size=8;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==95);gq.size=16;
+                    gq.object=oda.object;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22);gq.object=osa.object;   /* a subdevice control */
+                    gb.channel=0xdead;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22);gb.channel=channel_a.object;
+                    gb.channel=group_a.object;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22);gb.channel=channel_a.object;   /* a channel, not its TSG */
+                    assert(ctxbuf_sizes==before);
+                    assert(!nvg_guest_gpu_info(oc,&gq)&&!gq.status&&ctxbuf_sizes==before+1&&gb.channel==channel_a.object&&gb.pad==0x55&&gb.size==0x2a3000u+n);
+                }
                 {   /* before BIND: a TSG channel's token and notifier index go to RM (k1cuctx20), a Device channel's do not */
                     w.value=0;
                     if(n)assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==22);
@@ -2456,6 +2472,7 @@ int main(void){
                     pm.channel=channel_a.object;pq.object=oda.object;assert(nvg_guest_gpu_info(oc,&pq)==-1&&*e==22&&!preempt_modes);
                     pq.object=osa.object;assert(!nvg_guest_gpu_info(oc,&pq)&&!pq.status&&preempt_modes==1&&pm.channel==channel_a.object);
                     pm.channel=group_a.object;assert(!nvg_guest_gpu_info(oc,&pq)&&!pq.status&&preempt_modes==2);
+                    puts("RM_WORKER_GR_CTX_BUFFER_SIZE_FIXTURE PASS: owned channel translation (TSG and Device, before bind), subdevice ownership, exact size, RM's size copied out alone");
                     puts("RM_WORKER_ICD_PREEMPTION_MODE_FIXTURE PASS: owned channel/TSG translation, flag/mode enums, default GR route and subdevice ownership");
                     puts("RM_WORKER_ICD_LG_PROMOTION_FIXTURE PASS: owned channel translation, enum bound, exact size and input-only word");
                     puts("RM_WORKER_ICD_ZCULL_BIND_FIXTURE PASS: owned channel/TSG translation, exact native ZCULL size/alignment mapping, mode and client refusal, single bind and pinned buffer");
@@ -2506,7 +2523,13 @@ int main(void){
                 }
                 struct nvg_rm_free chf={.root=oroot.object,.parent=osa.object,.object=channel_a.object};
                 assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);
-                chf.parent=oda.object;assert(!nvg_guest_root_free(oc,&chf)&&!chf.status);
+                if(n){chf.parent=oda.object;assert(!nvg_guest_root_free(oc,&chf)&&!chf.status);}
+                else{   /* libcuda's teardown (k1cuctx21): the TSG channel goes with its context share, as RM frees a dependant */
+                    const unsigned cf0=channel_frees,ef0=engine_frees;
+                    struct nvg_rm_free ccf={.root=oroot.object,.parent=group_a.object,.object=context_a.object};
+                    assert(!nvg_guest_root_free(oc,&ccf)&&!ccf.status&&channel_frees==cf0+1&&engine_frees>=ef0);
+                    chf.parent=group_a.object;assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);   /* already gone */
+                }
             }
             assert(channel_allocs==2&&channel_frees==2&&engine_allocs==6&&engine_frees==6&&channel_schedules==4&&sem_unbinds==1);
             assert(rm_event_frees==vblank_frees_before+1&&closes==vblank_closes_before+1&&engine_unmaps==2);
@@ -2519,7 +2542,7 @@ int main(void){
             puts("RM_WORKER_MEMORY_MAPPER_FIXTURE PASS: owned semaphore surface and heap status word, queue and alignment bounds, pins and free");
             assert(!nvg_guest_root_free(oc,&sf)&&!sf.status&&sem_frees==1);
             struct nvg_rm_free cf={.root=oroot.object,.parent=group_a.object,.object=context_a.object};
-            assert(!nvg_guest_root_free(oc,&cf)&&!cf.status);
+            assert(nvg_guest_root_free(oc,&cf)==-1&&*e==22);   /* freed with the TSG channel's cascade above */
             struct nvg_rm_free gf={.root=oroot.object,.parent=oda.object,.object=group_a.object};
             assert(!nvg_guest_root_free(oc,&gf)&&!gf.status);
             struct nvg_rm_free rvf={.root=oroot.object,.parent=oda.object,.object=ring_va.data.alloc.memory};

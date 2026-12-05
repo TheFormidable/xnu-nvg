@@ -214,6 +214,7 @@ _Static_assert(sizeof(struct nvg_share_policy)==12,"RS_SHARE_POLICY ABI");
 /* NV2080_CTRL_CMD_GR_SET_CTXSW_PREEMPTION_MODE: flags (CILP bit0, GFXP bit1),
  * hChannel, graphics and compute modes, NV2080_CTRL_GR_ROUTE_INFO. */
 #define NVG_GR_PREEMPTION_MODE 0x20801210u
+#define NVG_GR_CTX_BUFFER_SIZE 0x20801218u   /* NV2080_CTRL_CMD_GR_GET_CTX_BUFFER_SIZE: {hChannel, pad, NvU64 totalBufferSize} */
 struct nvg_gr_preemption_mode {uint32_t flags,channel,gfxp,cilp,route_flags,route_pad;uint64_t route;};
 _Static_assert(sizeof(struct nvg_gr_preemption_mode)==32,"NV2080_CTRL_GR_SET_CTXSW_PREEMPTION_MODE_PARAMS");
 struct nvg_zcull_bind {uint32_t client,channel;uint64_t va;uint32_t mode,pad;};
