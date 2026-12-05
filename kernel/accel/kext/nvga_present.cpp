@@ -1318,6 +1318,8 @@ static IOReturn ps_set_dict(NVGAccelerator *a, OSDictionary *dict)
             return kIOReturnBadArgument;
         IOLog("NVGA: P8: RGB10A2 = FourCC 0x%08x\n", fc);
     }
+    if (OSObject *level = dict->getObject("fbreg"))   // A8 (spec 08 §2): arming level 1..4 (nvga_fam_fbreg.cpp)
+        return nvgak::fbreg_set_property(a, level);
     OSBoolean *arm = OSDynamicCast(OSBoolean, dict->getObject("armed"));
     if (arm)
         return nvgak::present_set_property(a, arm);
