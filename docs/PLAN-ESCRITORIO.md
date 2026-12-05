@@ -68,11 +68,55 @@ Historia y comandos: `/mnt/project-files/k1-boot16/SECUENCIA.md` (secciones 18.�
 Con el escritorio en pantalla, el siguiente paso del hito es un juego Metal (Asphalt 8+, Angry Birds Reloaded) sobre
 la misma pila; el inventario de API está en el P9 de NVG-MTL.
 
+## Plan de cada frente (lo que dejó escrito cada hilo al parar, 07:40 UTC)
+
+Ningún hilo dejó trabajo sin subir. Todo lo de NVG-MTL está en `claude/nvgmetal-m3` @ 0212321.
+
+- **NVG-RMP / K1:** publicar el modo en `start()` de NVG-FBR y NVG-ACC 0.6.4 con `nvgadesk=1`. Resolver el bloqueo de
+  detach de XnuNvgRMT. Validar en el 24.º con `pipe-transactions` > 0, done-ok y el escritorio visible.
+- **NVG-FBR:**
+  1. Confirmar con el log si WindowServer arranca antes de que NVGFB abra la GPU. Si es así, abrir la GPU y encender
+     el head en `start()`.
+  2. Notificador KAPI sin FINISHED: revisar la coherencia y el mapeo de sysmem. No bloquea.
+  3. Validar en la tarjeta el DPMS-off.
+- **NVG-ACC:** compilar 0.6.4 y arrancar con `nvgadesk=1`. El arreglo manual alternativo es `present on` + `metal on`
+  + `sudo killall WindowServer`. Revisar el modo 0x0 y el «stalling for detach». Tras validar la apertura RMT por
+  NVGA: enganchar pixconv/shapeSurface (P7), anunciar `NVGA_CAP_RMT` y sacar #100 de borrador. Pendientes también las
+  pruebas de la spec 08 §1–3 y de PerformanceStatistics.
+- **NVG-MTL, integrador:** siguiente K1 con el bundle desde 0212321 + rt-113. Comprobar 0 imports rechazados y leer en
+  el log los selectores que faltan. Publicar IOAccelTypes/IOAccelIndex/IOAccelRevision en el framebuffer y hacer el
+  scan-out del plano de WindowServer.
+- **NVG-MTL, presentación (D1):**
+  - Pitch LINEAR de 128 B frente a 64 B de la IOSurface: decidir entre pitch explícito o copia (P2).
+  - `presentedTime` 0: cruzarlo con los flips y el vsync de NVGFB.
+  - Sonda `nvgmetal_present` en el próximo K1.
+- **NVG-MTL, texturas:** compilar #139 y #155 en el Mac. En el próximo K1, ws-req y ws-ios BGRA/RGhA/l10r. Verificar
+  las filas compactas de newTextureWithBytesNoCopy.
+- **NVG-MTL, caps/SPI (P6):** censo en CPU de los *SPI de cada objeto NVGMTL* frente a RenderBox, QuartzCore, SkyLight,
+  AppKit, CoreImage, CoreGraphics y WindowServer. Selector de CoreImage del log. PR con respuestas honestas y bits de
+  MTLFPConfig.
+- **NVG-MTL, sync (D6):**
+  - Sección «apple» de nvgmetal_sync en la GPU, para MTLSharedEvent.
+  - Objeto RM que exporta el timeline OPAQUE_FD (NVGA_HOLD_ARM_FD).
+  - signalEvent/waitForEvent de MTL4, sin anunciar.
+- **NVG-MTL, WindowServer (P10):** analizar los registros F4 del 19.º y repartir las causas. Repetir ws_pipelines
+  con el censo real. Actualizar `metal/docs/12-windowserver-f4.md`.
+- **NVG-MTL, instalación (P8):** bundle F4 desde m3 con rt-111/113 (SECUENCIA, «Bundle F4 (wt-f4c)»), y
+  `nvgmetal_install.sh install` con sudo. Comprobar si WindowServer (hardened runtime) acepta la firma ad hoc.
+- **NVG-AIR:**
+  - pb46: tablas de saltos BRX, sección 0x10/4624, que bloquea QuartzCore `fixed_frag`.
+  - Blend premultiplicado desde pb44.
+  - Después, atómicos de threadgroup. Framebuffer fetch: pendiente de decidir.
+- **libnvg_abi, DockHelper (D5):** PR #158 (`claude/nvg-abi-realloc` f962f68, solo host). Se detiene con
+  `NVG_GUEST_HEAP_FATAL`, que nombra el puntero y quién lo llama en el driver. Compilarlo en el Mac y leerlo en el
+  próximo K1. Medir D5 (#133) en la RTX.
+
 ## Ramas con trabajo sin validar (fuera de `main`)
 
 | alias | rama @ commit | qué | falta |
 |---|---|---|---|
 | NVG-ACC | `claude/nvga-a4-fork-reuse` 0.6.1 c23e39d/8921ca6, 0.6.2 8b59844, 0.6.3 026adf0, 0.6.4 f76aeef (PR #50) | shapeSurface, log de perf, diagnóstico de pipes, `nvgadesk=1` | compilar en el Mac y arrancar (24.º) |
 | NVG-MTL | `claude/nvgmetal-m3` después de 24aae5b (0212321…), PR #156 | imports por páginas, aviso de selectores no implementados | 24.º K1 («f4l») |
+| libnvg_abi | `claude/nvg-abi-realloc` f962f68 (PR #158) | diagnóstico de realloc del driver (DockHelper) | compilar en el Mac y K1 |
 | NVG-AIR | `claude/ulp-precision` (PR #20) | precisión de Metal | u9 |
 | NVG-MTL | PR #113 | README de texturas | conflicto con m3 |
