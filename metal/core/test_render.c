@@ -724,6 +724,29 @@ static void t_features(struct nvg_buffer *zero)
         CHECK_PX(px, 32, 38, RED);
         CHECK_PX(px, 32, 10, BLACK);
     }
+    {   /* save and restore around a replay (indirect command buffers): the clipped triangle drawn in between */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        CHECK(nvg_render_save(c) == NULL && strstr(nvg_cmd_error_text(c), "outside a render encoder"));
+        nvg_cmd_release(c);
+        c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        struct nvg_render_saved *sv = nvg_render_save(c);
+        CHECK(sv != NULL);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vf, 0);
+        const float half[4] = { 0.5f, 0.5f, 0.5f, 1 };
+        CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, half, sizeof half) == 0);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_restore(c, sv);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);   /* the saved buffers and tint again */
+        nvg_render_end(c);
+        run(c);
+        uint32_t px[W * H];
+        readback(rt, px);
+        CHECK_PX(px, 32, 38, RED);
+    }
     {   /* an indirect draw without the arguments package linked: the command buffer fails with the reason */
         struct nvg_cmd *c = nvg_cmd_create(D, Q);
         struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
