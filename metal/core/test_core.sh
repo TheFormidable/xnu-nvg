@@ -67,3 +67,14 @@ if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     done
     echo "nvg_frontal: compiles"
 fi
+
+# our own code from the fork's Metal plugin (metal/fork-own, unchanged): its host tests
+n=0
+for t in "$root"/metal/fork-own/tests/test_*.c; do
+    $cc -std=c11 -D_GNU_SOURCE -O1 -g -Wall -Wextra -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -I"$root/metal/fork-own" -o "$out.fork" "$t"
+    "$out.fork" > "$out.fork.log" 2>&1 || { cat "$out.fork.log"; echo "fork-own FAIL: $(basename "$t")"; rm -f "$out.fork" "$out.fork.log"; exit 1; }
+    n=$((n + 1))
+done
+rm -f "$out.fork" "$out.fork.log"
+echo "fork-own: $n tests passed"
