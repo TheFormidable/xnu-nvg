@@ -72,3 +72,28 @@ kernel void tex_size(texture2d<uint, access::write> w [[texture(0)]], texture2d<
     out[2] = rw.get_width(); out[3] = rw.get_height();
     out[4] = r.get_width(); out[5] = r.get_height();
 }
+
+// sample-ng: tex_sample split in two without any size query (dispatched with exactly 16x16). tex_sample_buf samples
+// through the application's sampler into a buffer (no image store); tex_fstore_ng stores floats into a write-only
+// RGBA8Unorm texture (no sampler). Whichever fails names the broken half.
+kernel void tex_sample_buf(texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]], device uint *out [[buffer(0)]],
+                           uint2 gid [[thread_position_in_grid]])
+{
+    float4 c = src.sample(s, (float2(gid) + 0.5) / 16.0);
+    uint4 u = uint4(round(clamp(c, 0.0, 1.0) * 255.0));
+    out[gid.y * 16u + gid.x] = u.x | u.y << 8 | u.z << 16 | u.w << 24;
+}
+kernel void tex_fstore_ng(texture2d<float, access::write> dst [[texture(0)]], uint2 gid [[thread_position_in_grid]])
+{
+    uint v = gid.x | gid.y << 8 | 0x22u << 24 | 0x80000000u;
+    dst.write(float4(float(v & 0xffu), float((v >> 8) & 0xffu), float((v >> 16) & 0xffu), float(v >> 24)) / 255.0, gid);
+}
+
+// rw-ng: tex_rw without the size guard; the value read also goes to a buffer, so a lost read and a lost store differ
+kernel void tex_rw_ng(texture2d<uint, access::read_write> t [[texture(0)]], device uint *out [[buffer(0)]],
+                      uint2 gid [[thread_position_in_grid]])
+{
+    uint v = t.read(gid).r;
+    out[gid.y * 16u + gid.x] = v;
+    t.write(uint4(v * 3u + 1u), gid);
+}
