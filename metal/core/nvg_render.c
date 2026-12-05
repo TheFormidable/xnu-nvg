@@ -407,7 +407,16 @@ struct stage {
     VkDescriptorSet set;              /* the table's set when no package binds anything in the stage */
     VkBuffer set_buffer;              /* the chunk that set points at */
     uint32_t dyn_off;
+    VkDescriptorSet bound;            /* the set bound in the current segment (bind_dirty: none yet) */
+    /* the last set made with the packages' bindings (textures, samplers): reused while their writes and the table's
+     * chunk are the same, which Core Animation's draws mostly are (one texture for many draws) */
+    VkDescriptorSet xset;
+    VkBuffer xset_buffer;
+    uint32_t nsig;
+    struct wsig { uint32_t binding, type; uint64_t a, b, c; } sig[NVG_ARGS_BINDINGS];
 };
+/* groups of dynamic state, recorded only when changed (Core Animation changes the scissor or viewport per draw) */
+enum { DYN_VIEWPORT = 1u, DYN_SCISSOR = 2u, DYN_RASTER = 4u, DYN_BLEND = 8u, DYN_DS = 16u, DYN_REF = 32u, DYN_ALL = 63u };
 struct att {   /* one attachment of the pass as Vulkan begins it */
     struct nvg_texture *tex, *res;
     VkImageView view, res_view;
@@ -442,7 +451,7 @@ struct rcmd {
     VkViewport viewport; VkRect2D scissor;
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
     float bias, slope, bias_clamp, blend[4];
-    int dyn_dirty;
+    uint32_t dyn_dirty;   /* DYN_*: the groups of dynamic state to record before the next draw */
     nvmtl_draw_cache dc;
     struct stage s[NSTAGES];
 };
@@ -735,7 +744,7 @@ static VkCommandBuffer segment(struct rcmd *x)
     x->seg = cb;
     /* nothing carries over from another command buffer: every binding and dynamic state is recorded again */
     x->bound = VK_NULL_HANDLE;
-    x->dyn_dirty = 1;
+    x->dyn_dirty = DYN_ALL;
     nvmtl_dc_invalidate(&x->dc);
     for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
     x->st.segments++;
@@ -834,7 +843,7 @@ void nvg_render_reset_state(struct nvg_cmd *c)
     struct rcmd *x = enc(c, "renderCommandEncoder (parallel)");
     if (!x) return;
     state_defaults(x);
-    x->dyn_dirty = 1;
+    x->dyn_dirty = DYN_ALL;
     nvmtl_dc_invalidate(&x->dc);
     for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
     nvg_cmd_args_encoder_end(c);   /* textures, samplers, useResource/useHeap of the packages: per encoder */
@@ -862,15 +871,15 @@ void nvg_render_set_depth_stencil(struct nvg_cmd *c, const struct nvg_depth_sten
     struct rcmd *x = enc(c, "setDepthStencilState");
     if (!x) return;
     if (ds) x->ds = *ds; else nvg_depth_stencil_default(&x->ds);
-    x->dyn_dirty = 1;
+    x->dyn_dirty |= DYN_DS;
 }
 void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, double h, double zn, double zf)
 {
     struct rcmd *x = enc(c, "setViewport");
     if (!x) return;
     if (!(w > 0) || !(h > 0)) { nvg_cmd_fail(c, -1, "setViewport with width %g and height %g", w, h); return; }
-    x->viewport = (VkViewport){ (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
-    x->dyn_dirty = 1;
+    VkViewport v = { (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
+    if (memcmp(&v, &x->viewport, sizeof v)) { x->viewport = v; x->dyn_dirty |= DYN_VIEWPORT; }
 }
 void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t sx, uint32_t sy, uint32_t w, uint32_t h)
 {
@@ -880,22 +889,22 @@ void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t sx, uint32_t sy, uint32_
         nvg_cmd_fail(c, -1, "setScissorRect (%u, %u, %u, %u) outside the %ux%u render target", sx, sy, w, h, x->extent.width, x->extent.height);
         return;
     }
-    x->scissor = (VkRect2D){ { (int32_t)sx, (int32_t)sy }, { w, h } };
-    x->dyn_dirty = 1;
+    VkRect2D sc = { { (int32_t)sx, (int32_t)sy }, { w, h } };
+    if (memcmp(&sc, &x->scissor, sizeof sc)) { x->scissor = sc; x->dyn_dirty |= DYN_SCISSOR; }
 }
 void nvg_render_set_cull(struct nvg_cmd *c, uint32_t m)
 {
     struct rcmd *x = enc(c, "setCullMode");
     if (!x) return;
     if (m > NVG_CULL_BACK) { nvg_cmd_fail(c, -1, "setCullMode %u", m); return; }
-    x->cull = m; x->dyn_dirty = 1;
+    x->cull = m; x->dyn_dirty |= DYN_RASTER;
 }
 void nvg_render_set_winding(struct nvg_cmd *c, uint32_t w)
 {
     struct rcmd *x = enc(c, "setFrontFacingWinding");
     if (!x) return;
     if (w > NVG_WINDING_COUNTER_CLOCKWISE) { nvg_cmd_fail(c, -1, "setFrontFacingWinding %u", w); return; }
-    x->winding = w; x->dyn_dirty = 1;
+    x->winding = w; x->dyn_dirty |= DYN_RASTER;
 }
 void nvg_render_set_fill(struct nvg_cmd *c, uint32_t m)
 {
@@ -918,19 +927,19 @@ void nvg_render_set_depth_bias(struct nvg_cmd *c, float bias, float slope, float
     struct rcmd *x = enc(c, "setDepthBias");
     if (!x) return;
     if (clamp != 0 && !c->d->caps.depth_bias_clamp) { nvg_cmd_fail(c, -1, "setDepthBias with clamp %g: the device has no depthBiasClamp feature", clamp); return; }
-    x->bias = bias; x->slope = slope; x->bias_clamp = clamp; x->dyn_dirty = 1;
+    x->bias = bias; x->slope = slope; x->bias_clamp = clamp; x->dyn_dirty |= DYN_RASTER;
 }
 void nvg_render_set_blend_color(struct nvg_cmd *c, float r, float g, float b, float a)
 {
     struct rcmd *x = enc(c, "setBlendColor");
     if (!x) return;
-    x->blend[0] = r; x->blend[1] = g; x->blend[2] = b; x->blend[3] = a; x->dyn_dirty = 1;
+    x->blend[0] = r; x->blend[1] = g; x->blend[2] = b; x->blend[3] = a; x->dyn_dirty |= DYN_BLEND;
 }
 void nvg_render_set_stencil_ref(struct nvg_cmd *c, uint32_t front, uint32_t back)
 {
     struct rcmd *x = enc(c, "setStencilReferenceValue");
     if (!x) return;
-    x->ref_front = front; x->ref_back = back; x->dyn_dirty = 1;
+    x->ref_front = front; x->ref_back = back; x->dyn_dirty |= DYN_REF;
 }
 
 static int stage_index(struct nvg_cmd *c, uint32_t stage)
@@ -1030,6 +1039,45 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *v)
 }
 
 /* ---- draws -------------------------------------------------------------------------------------------------------------- */
+/* The set with the packages' bindings for the stage: the last one when their writes (asked without a set: the hooks
+ * only describe what is bound) and the table's chunk are what they were, else a new one (nvg_cmd_args_set). */
+static VkDescriptorSet extra_set(struct rcmd *x, struct stage *st, int L)
+{
+    struct nvg_cmd *c = x->c;
+    struct nvg_device *d = c->d;
+    struct wsig sig[NVG_ARGS_BINDINGS];
+    VkWriteDescriptorSet w[NVG_ARGS_BINDINGS];
+    uint32_t n = 0;
+    int known = 1;   /* every write described (one descriptor each, an image, sampler or buffer) */
+    for (int i = 0; i < NVG_EXT_SLOTS && known; i++) {
+        const struct nvg_args_hook *h = &d->args_hook[i];
+        if (!h->bound || !h->writes || !h->bound(c, L)) continue;
+        int k = h->writes(c, L, VK_NULL_HANDLE, w, NVG_ARGS_BINDINGS);
+        if (k < 0) return VK_NULL_HANDLE;
+        for (int j = 0; j < k && known; j++) {
+            if (n == NVG_ARGS_BINDINGS || w[j].descriptorCount != 1 || w[j].dstArrayElement) { known = 0; break; }
+            struct wsig g = { w[j].dstBinding, (uint32_t)w[j].descriptorType, 0, 0, 0 };
+            if (w[j].pImageInfo) { g.a = (uint64_t)w[j].pImageInfo->sampler; g.b = (uint64_t)w[j].pImageInfo->imageView; g.c = (uint64_t)w[j].pImageInfo->imageLayout; }
+            else if (w[j].pBufferInfo) { g.a = (uint64_t)w[j].pBufferInfo->buffer; g.b = w[j].pBufferInfo->offset; g.c = w[j].pBufferInfo->range; }
+            else if (w[j].pTexelBufferView) g.a = (uint64_t)w[j].pTexelBufferView[0];
+            else { known = 0; break; }
+            sig[n++] = g;
+        }
+    }
+    if (known && st->xset && st->xset_buffer == st->set_buffer && n == st->nsig && !memcmp(sig, st->sig, n * sizeof *sig)) {
+        x->st.sets_reused++;
+        return st->xset;
+    }
+    VkDescriptorSet set = nvg_cmd_args_set(c, L, st->set_buffer);
+    if (!set) return VK_NULL_HANDLE;
+    x->st.sets++;
+    st->xset = known ? set : VK_NULL_HANDLE;
+    st->xset_buffer = st->set_buffer;
+    st->nsig = n;
+    memcpy(st->sig, sig, n * sizeof *sig);
+    return set;
+}
+
 /* the stage's table and argument set, bound in the segment, and the uses of what the stage may touch */
 static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
 {
@@ -1047,24 +1095,21 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         st->dyn_off = (uint32_t)off;
         st->table_dirty = 0; st->bind_dirty = 1;
     }
+    VkDescriptorSet want;
     if (extra) {
-        /* the packages' bindings may have changed since the last draw (they keep no version): a set of its own */
-        VkDescriptorSet set = nvg_cmd_args_set(c, L, st->set_buffer);
-        if (!set) return -1;
-        d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->r->layout, (uint32_t)s, 1, &set, 1, &st->dyn_off);
-        st->set = VK_NULL_HANDLE;   /* the next draw without extra bindings makes a plain one again */
-        st->bind_dirty = 0;
-        x->st.sets++;
+        /* the packages' bindings (they keep no version): the last set if they are the same, else a new one */
+        if (!(want = extra_set(x, st, L))) return -1;
     } else {
         if (!st->set) {
             if (!(st->set = nvg_cmd_args_set(c, L, st->set_buffer))) return -1;
-            st->bind_dirty = 1;
             x->st.sets++;
         }
-        if (st->bind_dirty) {
-            d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->r->layout, (uint32_t)s, 1, &st->set, 1, &st->dyn_off);
-            st->bind_dirty = 0;
-        }
+        want = st->set;
+    }
+    if (st->bind_dirty || want != st->bound) {   /* a new table offset (dynamic), a new segment or another set */
+        d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->r->layout, (uint32_t)s, 1, &want, 1, &st->dyn_off);
+        st->bound = want;
+        st->bind_dirty = 0;
     }
     if (nvg_cmd_args_prepare(c, L, cb, x->r->layout, VK_PIPELINE_BIND_POINT_GRAPHICS)) return -1;
     if (st->uses_dirty) {   /* what the stage's shader may touch through its table */
@@ -1091,40 +1136,49 @@ oom:
 static void dynamic_state(struct rcmd *x, VkCommandBuffer cb)
 {
     struct rdev *r = x->r;
-    /* Metal's clip space has y up: the viewport is flipped (negative height, Vulkan 1.1) so the image is Metal's */
-    VkViewport v = x->viewport;
-    v.y = x->viewport.y + x->viewport.height;
-    v.height = -x->viewport.height;
-    r->CmdSetViewport(cb, 0, 1, &v);
-    r->CmdSetScissor(cb, 0, 1, &x->scissor);
-    r->CmdSetCullMode(cb, (VkCullModeFlags)x->cull);
-    /* Metal's winding is the one seen in its y-up clip space, which the flipped viewport keeps on screen */
-    r->CmdSetFrontFace(cb, x->winding == NVG_WINDING_CLOCKWISE ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
-    int bias = x->bias != 0 || x->slope != 0 || x->bias_clamp != 0;
-    r->CmdSetDepthBiasEnable(cb, bias ? VK_TRUE : VK_FALSE);
-    if (bias) r->CmdSetDepthBias(cb, x->bias, x->bias_clamp, x->slope);
-    r->CmdSetBlendConstants(cb, x->blend);
-    const struct nvg_depth_stencil_desc *ds = &x->ds;
-    int dt = ds->depth_compare != 7 || ds->depth_write;
-    r->CmdSetDepthTestEnable(cb, dt ? VK_TRUE : VK_FALSE);
-    r->CmdSetDepthWriteEnable(cb, ds->depth_write ? VK_TRUE : VK_FALSE);
-    r->CmdSetDepthCompareOp(cb, (VkCompareOp)(ds->depth_compare & 7));
-    int stencil = ds->front_enabled || ds->back_enabled;
-    r->CmdSetStencilTestEnable(cb, stencil ? VK_TRUE : VK_FALSE);
-    const struct nvg_stencil_desc *f = &ds->front, *b = &ds->back;
-    struct nvg_stencil_desc def = { 7, 0, 0, 0, 0xff, 0xff };
-    if (!ds->front_enabled) f = &def;
-    if (!ds->back_enabled) b = &def;
-    r->CmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_BIT, (VkStencilOp)(f->stencil_fail & 7), (VkStencilOp)(f->pass & 7),
-                       (VkStencilOp)(f->depth_fail & 7), (VkCompareOp)(f->compare & 7));
-    r->CmdSetStencilOp(cb, VK_STENCIL_FACE_BACK_BIT, (VkStencilOp)(b->stencil_fail & 7), (VkStencilOp)(b->pass & 7),
-                       (VkStencilOp)(b->depth_fail & 7), (VkCompareOp)(b->compare & 7));
-    r->CmdSetStencilCompareMask(cb, VK_STENCIL_FACE_FRONT_BIT, f->read_mask);
-    r->CmdSetStencilCompareMask(cb, VK_STENCIL_FACE_BACK_BIT, b->read_mask);
-    r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_FRONT_BIT, f->write_mask);
-    r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_BACK_BIT, b->write_mask);
-    r->CmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_BIT, x->ref_front);
-    r->CmdSetStencilReference(cb, VK_STENCIL_FACE_BACK_BIT, x->ref_back);
+    uint32_t g = x->dyn_dirty;
+    if (g & DYN_VIEWPORT) {
+        /* Metal's clip space has y up: the viewport is flipped (negative height, Vulkan 1.1) so the image is Metal's */
+        VkViewport v = x->viewport;
+        v.y = x->viewport.y + x->viewport.height;
+        v.height = -x->viewport.height;
+        r->CmdSetViewport(cb, 0, 1, &v);
+    }
+    if (g & DYN_SCISSOR) r->CmdSetScissor(cb, 0, 1, &x->scissor);
+    if (g & DYN_RASTER) {
+        r->CmdSetCullMode(cb, (VkCullModeFlags)x->cull);
+        /* Metal's winding is the one seen in its y-up clip space, which the flipped viewport keeps on screen */
+        r->CmdSetFrontFace(cb, x->winding == NVG_WINDING_CLOCKWISE ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
+        int bias = x->bias != 0 || x->slope != 0 || x->bias_clamp != 0;
+        r->CmdSetDepthBiasEnable(cb, bias ? VK_TRUE : VK_FALSE);
+        if (bias) r->CmdSetDepthBias(cb, x->bias, x->bias_clamp, x->slope);
+    }
+    if (g & DYN_BLEND) r->CmdSetBlendConstants(cb, x->blend);
+    if (g & DYN_DS) {
+        const struct nvg_depth_stencil_desc *ds = &x->ds;
+        int dt = ds->depth_compare != 7 || ds->depth_write;
+        r->CmdSetDepthTestEnable(cb, dt ? VK_TRUE : VK_FALSE);
+        r->CmdSetDepthWriteEnable(cb, ds->depth_write ? VK_TRUE : VK_FALSE);
+        r->CmdSetDepthCompareOp(cb, (VkCompareOp)(ds->depth_compare & 7));
+        int stencil = ds->front_enabled || ds->back_enabled;
+        r->CmdSetStencilTestEnable(cb, stencil ? VK_TRUE : VK_FALSE);
+        const struct nvg_stencil_desc *f = &ds->front, *b = &ds->back;
+        struct nvg_stencil_desc def = { 7, 0, 0, 0, 0xff, 0xff };
+        if (!ds->front_enabled) f = &def;
+        if (!ds->back_enabled) b = &def;
+        r->CmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_BIT, (VkStencilOp)(f->stencil_fail & 7), (VkStencilOp)(f->pass & 7),
+                           (VkStencilOp)(f->depth_fail & 7), (VkCompareOp)(f->compare & 7));
+        r->CmdSetStencilOp(cb, VK_STENCIL_FACE_BACK_BIT, (VkStencilOp)(b->stencil_fail & 7), (VkStencilOp)(b->pass & 7),
+                           (VkStencilOp)(b->depth_fail & 7), (VkCompareOp)(b->compare & 7));
+        r->CmdSetStencilCompareMask(cb, VK_STENCIL_FACE_FRONT_BIT, f->read_mask);
+        r->CmdSetStencilCompareMask(cb, VK_STENCIL_FACE_BACK_BIT, b->read_mask);
+        r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_FRONT_BIT, f->write_mask);
+        r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_BACK_BIT, b->write_mask);
+    }
+    if (g & DYN_REF) {
+        r->CmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_BIT, x->ref_front);
+        r->CmdSetStencilReference(cb, VK_STENCIL_FACE_BACK_BIT, x->ref_back);
+    }
     x->dyn_dirty = 0;
 }
 

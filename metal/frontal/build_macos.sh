@@ -26,7 +26,7 @@ rm -f "$OUT/objc-warnings.txt"
 objs=
 # every nvg-core source (each package adds its own metal/core/nvg_*.c), the shader compiler, NGI and S3
 core=$(cd "$X" && ls metal/core/nvg_*.c)
-for f in $core metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c \
+for f in $core metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c metal/shader/nvg_shader_recipes.c \
          native/inproc/nvg_ngi.c native/inproc/nvg_s3_pipeline.c native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c \
          native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
          metal/frontal/nvg_frontal.c metal/frontal/nvg_frontal_rt.c; do
