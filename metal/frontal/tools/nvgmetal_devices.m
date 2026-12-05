@@ -59,7 +59,7 @@ static void accelerators(void)
         CFTypeRef pn = IORegistryEntryCreateCFProperty(s, CFSTR("MetalPluginName"), kCFAllocatorDefault, 0);
         CFTypeRef pc = IORegistryEntryCreateCFProperty(s, CFSTR("MetalPluginClassName"), kCFAllocatorDefault, 0);
         printf("accelerator %u: %s registry id 0x%llx MetalPluginName %s MetalPluginClassName %s\n", n++, cls,
-               (unsigned long long)id, pn ? [[(__bridge id)pn description] UTF8String] : "(none)",
+               (unsigned long long)rid, pn ? [[(__bridge id)pn description] UTF8String] : "(none)",
                pc ? [[(__bridge id)pc description] UTF8String] : "(none)");
         if (pn) CFRelease(pn);
         if (pc) CFRelease(pc);
