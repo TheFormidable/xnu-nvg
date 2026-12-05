@@ -48,6 +48,12 @@ int nvg_texture_requirements(struct nvg_device *d, const struct nvg_texture_desc
 /* minimumLinearTextureAlignmentForPixelFormat: the alignment of a linear texture's offset and row pitch, measured on
  * the driver; 0 when the format has no linear image. */
 uint64_t nvg_texture_linear_alignment(struct nvg_device *d, uint32_t pixel_format);
+/* An import of external memory for a linear texture (presentation): the driver's verdict, allocation size, memory
+ * types and row pitch of the exact image nvg_texture_create_on_memory_ex would make; a pitch other than row_bytes is
+ * refused. 0, or -1 (why). */
+int nvg_texture_import_requirements(struct nvg_device *d, const struct nvg_texture_desc *desc, uint64_t row_bytes,
+                                    VkExternalMemoryHandleTypeFlags ht, uint64_t *size, uint32_t *type_bits,
+                                    uint64_t *row_pitch, char *why, size_t n);
 /* A linear 2D texture over a buffer's memory (MTLBuffer newTextureWithDescriptor:offset:bytesPerRow:). The buffer must
  * outlive the texture (the frontal keeps it). Shares nothing with the buffer's hazard tracking: Metal leaves the
  * order between the two views of the memory to the app. */

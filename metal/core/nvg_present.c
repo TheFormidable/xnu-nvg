@@ -22,11 +22,24 @@ struct present_dev {
     struct nvg_surface_texture *list;
     struct nvg_present_stats st;
     uint32_t logged;                   /* kinds of refusal already logged (one line each) */
+    struct own_hold { uint32_t surface, plane, n; } *own;   /* this device's holds still out, by plane */
+    size_t nown, capown;
 };
+
+/* this device's own holds on a plane (under pd->mu): a reader never waits for itself, its queue orders its writes */
+static uint32_t *own_slot(struct present_dev *pd, uint32_t surface, uint32_t plane, int make)
+{
+    for (size_t i = 0; i < pd->nown; i++)
+        if (pd->own[i].surface == surface && pd->own[i].plane == plane) return &pd->own[i].n;
+    if (!make || nvg_grow((void **)&pd->own, &pd->capown, pd->nown + 1, sizeof *pd->own)) return NULL;
+    pd->own[pd->nown] = (struct own_hold){ surface, plane, 0 };
+    return &pd->own[pd->nown++].n;
+}
 
 static void pd_unref(struct present_dev *pd)
 {
     if (atomic_fetch_sub(&pd->refs, 1) != 1) return;
+    free(pd->own);
     pthread_mutex_destroy(&pd->mu);
     free(pd);
 }
@@ -49,7 +62,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
 static struct present_dev *pd_of(struct nvg_device *d, int make) { return nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy); }
 
 enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32, LOG_SEED = 64,
-       LOG_REFRESH_MOVED = 128, LOG_NOT_OWNER = 256, LOG_COMPOSITOR = 512 };
+       LOG_REFRESH_MOVED = 128, LOG_NOT_OWNER = 256, LOG_COMPOSITOR = 512, LOG_READER = 1024 };
 /* one line per kind of refusal, so a frame loop that keeps failing does not flood the log */
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...)
@@ -162,14 +175,10 @@ static VkImageUsageFlags usage_of(uint32_t u)
     return v;
 }
 
-int nvg_present_import_shape(struct nvg_device *d, const struct nvg_texture_desc *desc, uint32_t row_bytes,
-                             uint64_t *alloc_size, uint32_t *memory_type, char *why, size_t why_len)
+/* without the textures package: the requirements of a plain LINEAR image of the format */
+static int legacy_shape(struct nvg_device *d, const struct nvg_texture_desc *desc, uint32_t vk, const char *name,
+                        uint64_t *alloc_size, uint32_t *bits, char *why, size_t why_len)
 {
-    uint32_t vk = 0, bytes = 0, bw = 0, bh = 0;
-    const char *name = NULL;
-    if (nvg_present_format(desc->pixel_format, &vk, &bytes, &bw, &bh, &name) || !vk) {
-        nvg_say(why, why_len, "pixel format %u cannot be placed on an IOSurface plane", desc->pixel_format); return -1;
-    }
     /* an instance-level command: through the instance (vkGetDeviceProcAddr with a null device dereferences it in
      * NVIDIA's ICD: SIGSEGV at [0x108] in the 13th K1's nvgmetal_present; the loader on lavapipe returned NULL) */
     PFN_vkGetPhysicalDeviceImageFormatProperties2 ifp =
@@ -199,7 +208,6 @@ int nvg_present_import_shape(struct nvg_device *d, const struct nvg_texture_desc
             return -1;
         }
     }
-    (void)row_bytes;   /* the texture package places the rows at row_bytes exactly or refuses; the size follows below */
     VkExternalMemoryImageCreateInfo em = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
     VkImageCreateInfo ci = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &em, 0, VK_IMAGE_TYPE_2D, (VkFormat)vk,
                              { desc->width, desc->height, 1 }, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_LINEAR, usage,
@@ -211,9 +219,39 @@ int nvg_present_import_shape(struct nvg_device *d, const struct nvg_texture_desc
         nvg_say(why, why_len, "the driver gave no memory requirements for a LINEAR %s %ux%u", name, desc->width, desc->height);
         return -1;
     }
-    int t = nvg_dev_pick_type(d, mr.memoryRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, 0);
-    if (t < 0) { nvg_say(why, why_len, "no device-local memory type for a LINEAR %s image", name); return -1; }
     *alloc_size = mr.memoryRequirements.size;
+    *bits = mr.memoryRequirements.memoryTypeBits;
+    return 0;
+}
+
+/* The textures package measures the import on the very image it will create (nvg_texture.c). Until it is merged this
+ * weak definition answers -2 and the query below stands in for it. */
+__attribute__((weak)) int nvg_texture_import_requirements(struct nvg_device *d, const struct nvg_texture_desc *desc,
+                                                          uint64_t row_bytes, VkExternalMemoryHandleTypeFlags ht,
+                                                          uint64_t *size, uint32_t *type_bits, uint64_t *row_pitch,
+                                                          char *why, size_t n)
+{
+    (void)d; (void)desc; (void)row_bytes; (void)ht; (void)size; (void)type_bits; (void)row_pitch; (void)why; (void)n;
+    return -2;
+}
+
+int nvg_present_import_shape(struct nvg_device *d, const struct nvg_texture_desc *desc, uint32_t row_bytes,
+                             uint64_t *alloc_size, uint32_t *memory_type, char *why, size_t why_len)
+{
+    uint32_t vk = 0, bytes = 0, bw = 0, bh = 0;
+    const char *name = NULL;
+    if (nvg_present_format(desc->pixel_format, &vk, &bytes, &bw, &bh, &name) || !vk) {
+        nvg_say(why, why_len, "pixel format %u cannot be placed on an IOSurface plane", desc->pixel_format); return -1;
+    }
+    uint64_t size = 0, pitch = 0; uint32_t bits = 0;
+    /* the exact image the texture will be (flags, usage, sRGB format list, tiling): its pitch must be the surface's */
+    const int tr = nvg_texture_import_requirements(d, desc, row_bytes, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, &size,
+                                                   &bits, &pitch, why, why_len);
+    if (tr == -1) return -1;
+    if (tr == -2 && legacy_shape(d, desc, vk, name, &size, &bits, why, why_len)) return -1;
+    int t = nvg_dev_pick_type(d, bits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, 0);
+    if (t < 0) { nvg_say(why, why_len, "no device-local memory type for a LINEAR %s image", name); return -1; }
+    *alloc_size = size;
     *memory_type = (uint32_t)t;
     return 0;
 }
@@ -253,6 +291,16 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     uint64_t alloc = 0; uint32_t type = 0;
     if (nvg_present_import_shape(d, desc, p->bytes_per_row, &alloc, &type, why, why_len)) return -1;
     const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    /* NVGA grants the plane's bytes rounded up to 64 KiB (NVGA_GRANT_ALIGN), no less: an image that needs more would be
+     * mapped past the plane's video memory by the import, so it is refused before anything reaches the kernel */
+    const uint64_t granted = (bytes + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
+    if (alloc > granted) {
+        pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
+        nvg_say(why, why_len, "IOSurface %u plane %u: the driver's LINEAR image needs alloc %llu vs granted %llu (%u bytes a row x %u "
+                "rows, rounded to 64 KiB)", p->surface, p->plane, (unsigned long long)alloc, (unsigned long long)granted,
+                p->bytes_per_row, p->height);
+        return -1;
+    }
     /* the seed before the grant: a CPU write that races with it is granted again at the next commit */
     uint32_t seed = 0;
     if (!p->owner) { nvg_say(why, why_len, "IOSurface %u plane %u: no surface to read its seed from", p->surface, p->plane); return -1; }
@@ -287,8 +335,17 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     st->owner = p->owner; st->seed = seed;
     /* the name of the video memory now: a later DIRTY that names it says MOVED once NVGA moved the plane */
     struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
-    if (!k.surf_state(k.ctx, &s) && s.status == NVGA_ST_OK) st->block = s.block;
+    const int sse = k.surf_state(k.ctx, &s);
+    if (!sse && s.status == NVGA_ST_OK) st->block = s.block;
     else say_once(pd, LOG_STATE, "IOSurface %u plane %u: NVGA gave no block after the import (status 0x%x)", p->surface, p->plane, s.status);
+    /* every import, for the K1 log: what the image takes against what NVGA gave */
+    if (k.log) {
+        char line[200];
+        snprintf(line, sizeof line, "IOSurface %u plane %u imported: alloc %llu vs granted %llu (NVGA says %llu), %u bytes a row",
+                 p->surface, p->plane, (unsigned long long)alloc, (unsigned long long)granted,
+                 (unsigned long long)(!sse && s.status == NVGA_ST_OK ? s.bytes : 0), p->bytes_per_row);
+        k.log(k.ctx, line);
+    }
     pthread_mutex_lock(&pd->mu);
     st->next = pd->list; pd->list = st;
     pd->st.textures++; pd->st.imports++;
@@ -338,6 +395,10 @@ static void release_holds(void *ctx, struct nvg_cb *cb)
         struct nvga_hold_req q = { .op = NVGA_HOLD_CANCEL, .surface = rec->h[i].surface, .plane = rec->h[i].plane,
                                    .hold = rec->h[i].hold, .status = UINT32_MAX };
         const int e = pd->k.hold(pd->k.ctx, &q);
+        pthread_mutex_lock(&pd->mu);
+        uint32_t *own = own_slot(pd, q.surface, q.plane, 0);
+        if (own && *own) (*own)--;   /* released or not, NVGA no longer counts it as this device's write in flight */
+        pthread_mutex_unlock(&pd->mu);
         if (!e && q.status == NVGA_ST_OK) { released++; continue; }
         refused++; last = e ? 0 : q.status;
         say_once(pd, LOG_RELEASE, "IOSurface %u plane %u: NVGA refused to release hold %u (errno %d, status 0x%x); NVGA gives it up "
@@ -459,6 +520,68 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
     return rc;
 }
 
+/* Another task's writes to a plane this command buffer uses (WindowServer sampling an app's drawable): NVGA says the
+ * plane is not ready while a write hold of someone else is out or a CPU lock writes it. The commit waits for it, on
+ * this thread, with a pause that grows from 20 us to 1 ms, up to reader_timeout_ns; then it goes ahead and logs once.
+ * Planes with a hold of this device are skipped: its own queue orders its own writes. Returns the planes waited for. */
+struct wait_plane { uint32_t surface, plane; };
+static uint64_t now_ns(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
+}
+static int plane_ready(struct present_dev *pd, uint32_t surface, uint32_t plane)
+{
+    struct nvga_surf_state s = { .surface = surface, .plane = plane, .status = UINT32_MAX };
+    const int e = pd->k.surf_state(pd->k.ctx, &s);
+    return e || s.status != NVGA_ST_OK || s.ready;   /* no answer: nothing to wait for that NVGA knows of */
+}
+static void wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
+{
+    struct wait_plane *v = NULL; size_t n = 0, cap = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
+        if (st->stale || nvg_hz_written(local, st->tex->rid) < 0) continue;   /* not used by this command buffer */
+        uint32_t *own = own_slot(pd, st->surface, st->plane, 0);
+        if (own && *own) continue;
+        size_t i = 0;
+        while (i < n && !(v[i].surface == st->surface && v[i].plane == st->plane)) i++;
+        if (i < n) continue;
+        if (nvg_grow((void **)&v, &cap, n + 1, sizeof *v)) break;   /* no memory: wait for the planes listed so far */
+        v[n++] = (struct wait_plane){ st->surface, st->plane };
+    }
+    pthread_mutex_unlock(&pd->mu);
+    size_t busy = 0;
+    for (size_t i = 0; i < n; i++)
+        if (!plane_ready(pd, v[i].surface, v[i].plane)) v[busy++] = v[i];
+    if (!busy) { free(v); return; }
+    const uint64_t t0 = now_ns();
+    const uint64_t limit = pd->k.reader_timeout_ns ? pd->k.reader_timeout_ns : NVGA_HOLD_OPEN_TIMEOUT_NS + 500000000ull;
+    uint64_t pause = 20000, timeouts = 0;
+    const uint64_t waited_planes = busy;
+    while (busy) {
+        if (now_ns() - t0 >= limit) {
+            timeouts = busy;
+            say_once(pd, LOG_READER, "IOSurface %u plane %u: another task's write was still out after %llu ms; this command buffer "
+                     "reads it anyway", v[0].surface, v[0].plane, (unsigned long long)(limit / 1000000ull));
+            break;
+        }
+        struct timespec ts = { 0, (long)pause };
+        nanosleep(&ts, NULL);
+        if (pause < 1000000) pause *= 2;
+        size_t still = 0;
+        for (size_t i = 0; i < busy; i++)
+            if (!plane_ready(pd, v[i].surface, v[i].plane)) v[still++] = v[i];
+        busy = still;
+    }
+    const uint64_t dt = now_ns() - t0;
+    pthread_mutex_lock(&pd->mu);
+    pd->st.reader_waits += waited_planes; pd->st.reader_wait_ns += dt; pd->st.reader_timeouts += timeouts;
+    pthread_mutex_unlock(&pd->mu);
+    free(v);
+}
+
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
 {
     struct nvg_device *d = c->d;
@@ -473,6 +596,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     if (!local) return -1;
     const int fr = refresh_used(pd, local, why, why_len);
     if (fr) return fr;
+    wait_foreign_writers(pd, local);   /* after the refresh: a CPU write of another task shows up as not ready too */
     nvmtl_fence_hold *recs = NULL; size_t nrecs = 0, n = 0;
     struct held *h = NULL; uint32_t *blocks = NULL;
     if (collect(pd, local, &recs, &nrecs, &h, &blocks, &n)) { free(recs); return -1; }
@@ -488,6 +612,10 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
         struct held *x = &rec->h[i];
         /* the hold first: from here a reader of the plane waits for this command buffer */
         struct nvga_hold_req q = { .op = NVGA_HOLD_OPEN, .surface = x->surface, .plane = x->plane, .status = UINT32_MAX };
+        pthread_mutex_lock(&pd->mu);
+        uint32_t *own = own_slot(pd, x->surface, x->plane, 1);
+        if (own) (*own)++;            /* counted before NVGA sees it: this device's readers never wait for it */
+        pthread_mutex_unlock(&pd->mu);
         int e = pd->k.hold(pd->k.ctx, &q);
         if (!e && q.status == NVGA_ST_OK && q.hold) { x->hold = q.hold; opened++; }
         else if (!e && (q.status == NVGA_ST_COMPOSITOR || q.status == NVGA_ST_NOT_OWNER)) {
@@ -509,6 +637,11 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
             refused++; if (!e) last = q.status;
             say_once(pd, LOG_OPEN, "IOSurface %u plane %u: NVGA refused a write hold (errno %d, status 0x%x): its readers may see "
                      "the frame before the GPU finished it", x->surface, x->plane, e, q.status);
+        }
+        if (!x->hold) {   /* no hold of this device after all */
+            pthread_mutex_lock(&pd->mu);
+            if ((own = own_slot(pd, x->surface, x->plane, 0)) && *own) (*own)--;
+            pthread_mutex_unlock(&pd->mu);
         }
         /* then the newest copy is the video memory (a CPU lock waits for the hold, then pages it off) */
         struct nvga_surf_share s = { .version = NVGA_SURF_SHARE_VERSION, .surface = x->surface, .plane = x->plane,
