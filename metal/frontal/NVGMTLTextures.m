@@ -789,8 +789,10 @@ static NVGMTLStaticSamplers *static_samplers(NVGMTLDevice *device, NVGMTLFunctio
     NVGMTLStaticSamplers *box = objc_getAssociatedObject(f, kStaticSamplersKey);
     if (box) return box;
     const char *fc = f.fcArgument.UTF8String;
-    const char *argv[4] = { "--entry", f.name.UTF8String };
-    int argc = 2;
+    /* --link-auto: a vertex or fragment function's varyings need locations to translate; only the sampler entries of
+     * the reflection are read here, so whichever locations air2nvvm picks do not matter (nvg_shader links for real) */
+    const char *argv[5] = { "--entry", f.name.UTF8String, "--link-auto" };
+    int argc = 3;
     if (fc) { argv[argc++] = "--fc"; argv[argc++] = fc; }
     struct air2nvvm_out o;
     int r = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);

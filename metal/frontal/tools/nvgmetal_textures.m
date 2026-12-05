@@ -14,14 +14,17 @@
  *   sample-ng tex_sample split, with no size query: tex_sample_buf (sampler into a buffer) and tex_fstore_ng (floats
  *             into a write-only RGBA8Unorm texture)
  *   rw        tex_rw (read_write access), read back by getBytes and by tex_read_u32 (rw-gpu)
+ *   rw-buf    tex_rw_buf: tex_rw (size guard included) that also writes what it read into a buffer
+ *   fstore-buf tex_fstore_ng_buf: tex_fstore_ng that also writes the value into a buffer (a kernel with a buffer reads
+ *             the address table: tells the S3 state of table-less kernels from a broken image store)
  *   rw-ng     tex_rw_ng: tex_rw without the size guard, the value read also into a buffer (rw-ng-read, rw-ng-tex)
  *   store     tex_store: a write-only texture and a buffer from the same thread (store-buf, store-tex); tex_store_ng
  *             without the size guard (store-ng-*); tex_size: get_width/get_height of write, read_write and sampled
  *   linear    a texture over a buffer, read by tex_read_u32 and written by replaceRegion straight into the buffer
  *   heap      automatic heap: a texture and a buffer, copies between them; placement heap at offset 0
- * --only runs the sections named (cpu refuse blit ds d32 view bc sample sample-ng read-array read-3d rw rw-ng store store-ng
- * size linear heap) and prints SKIP for every other one; only their pipelines are made. read-array and read-3d also run
- * cpu-2darr / cpu-3d, which write what they read.
+ * --only runs the sections named (cpu refuse blit ds d32 view bc sample sample-ng fstore-buf read-array read-3d rw rw-ng
+ * rw-buf store store-ng size linear heap) and prints SKIP for every other one; only their pipelines are made.
+ * read-array and read-3d also run cpu-2darr / cpu-3d, which write what they read.
  * Last line: NVGMETAL_TEXTURES PASS n/n, or FAIL. Capability answers (supportsBCTextureCompression,
  * readWriteTextureSupport, ...) flip only after this passes on the GPU. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
@@ -88,7 +91,7 @@ static BOOL section(NSString *n)
     printf("%-10s SKIP (--only)\n", n.UTF8String);
     return NO;
 }
-static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,read-array,read-3d,rw,rw-ng,store,store-ng,size,linear,heap";
+static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap";
 
 static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, NSString *n)
 {
@@ -351,6 +354,25 @@ int main(int argc, char **argv)
                 compare(r, want, 256, @"fstore-ng");
             }
         }
+        /* fstore-buf: tex_fstore_ng with a buffer */
+        id<MTLComputePipelineState> pfb = wants(@"fstore-buf") ? mkpipe(d, lib, @"tex_fstore_ng_buf") : nil;
+        id<MTLTexture> fdst2 = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatRGBA8Unorm, 16, 16, 1, 1, 1, W, MTLStorageModeShared)];
+        if (section(@"fstore-buf") && pfb && fdst2 && ob) {
+            uint32_t r[256], want[256];
+            for (uint32_t i = 0; i < 256; i++) want[i] = px(i % 16, i / 16, 0, 0x33) | 0x80000000u;
+            memset(ob.contents, 0xcd, 1024);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:pfb];
+            [e setTexture:fdst2 atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+            [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+            [e endEncoding];
+            if (commit(cb, @"fstore-buf")) {
+                compare(ob.contents, want, 256, @"fstore-buf-buf");
+                [fdst2 getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
+                compare(r, want, 256, @"fstore-buf-tex");
+            }
+        }
         if (section(@"read-array") && pra && t2a && ob) {   /* t2a: slice 2, level 1 written above (cpu-2darr) */
             uint32_t sl[2] = { 2, 1 };
             id<MTLCommandBuffer> cb = [q commandBuffer];
@@ -424,6 +446,26 @@ int main(int argc, char **argv)
                 compare(ob.contents, a, 256, @"rw-ng-read");
                 [rwn getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
                 compare(r, want, 256, @"rw-ng-tex");
+            }
+        }
+        /* rw-buf: tex_rw with its size guard and a buffer */
+        id<MTLComputePipelineState> prwb = wants(@"rw-buf") ? mkpipe(d, lib, @"tex_rw_buf") : nil;
+        id<MTLTexture> rwb = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 16, 16, 1, 1, 1, R | W, MTLStorageModeShared)];
+        if (section(@"rw-buf") && prwb && rwb && ob) {
+            uint32_t a[256], r[256], want[256];
+            for (uint32_t i = 0; i < 256; i++) { a[i] = i * 11u + 3u; want[i] = a[i] * 3u + 1u; }
+            [rwb replaceRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0 withBytes:a bytesPerRow:64];
+            memset(ob.contents, 0xcd, 1024);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:prwb];
+            [e setTexture:rwb atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+            [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+            [e endEncoding];
+            if (commit(cb, @"rw-buf")) {
+                compare(ob.contents, a, 256, @"rw-buf-read");
+                [rwb getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
+                compare(r, want, 256, @"rw-buf-tex");
             }
         }
         /* store: a write-only R32Uint texture and a buffer from the same thread */
