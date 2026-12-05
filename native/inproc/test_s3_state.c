@@ -42,6 +42,8 @@ static const struct row rows[] = {
     { "ctex4-0", 0, 64, 1, 1, 0, { 14, 1, 1, 0, 0, 1 }, 0, 0, 5, { { 0x30, 0x1 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0xe }, { 0x2dc, 0x5 } } },
     { "ctexnoubo-0", 0, 64, 1, 1, 0, { 14, 0, 1, 0, 0, 1 }, 0, 0, 4, { { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0xe }, { 0x2dc, 0x5 } } },
     { "cubo-0", 0, 64, 1, 1, 0, { 3, 1, 0, 0, 0, 1 }, 0, 0, 6, { { 0x30, 0x1 }, { 0x34, 0x0 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0x3 }, { 0x2dc, 0x5 } } },
+    /* pb45 l_comp: local memory (1056 bytes), push constants and a global store: cpush's words */
+    { "l_comp-0", 0, 64, 1, 1, 0, { 3, 0, 0, 0, 0, 1 }, 0, 0, 5, { { 0x34, 0x0 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0x3 }, { 0x2dc, 0x5 } } },
     { "cubo16-0", 0, 16, 1, 1, 0, { 3, 1, 0, 0, 0, 1 }, 0, 0, 6, { { 0x30, 0x1 }, { 0x34, 0x0 }, { 0x50, 0x100 }, { 0x64, 0x2 }, { 0x68, 0x3 }, { 0x2dc, 0x5 } } },
     { "fbda-0", 1, 0, 0, 0, 0, { 0 }, 1, 0, 1, { { 0x2dc, 0x5 } } },
     { "fbda-1", 2, 0, 0, 0, 0, { 0 }, 0, 0, 0, { { 0, 0 } } },
@@ -77,6 +79,8 @@ static const struct row rows[] = {
     G("v_inst-1", 1),
     G("c_rgba8-0", 1), G("c_bgra8-0", 1), G("c_bgra8s-0", 1), G("c_rgba16f-0", 1), G("c_bgr10a2-0", 1),
     G("m_rgb-0", 1), G("m_a-0", 1), G("m_none-0", 1), G("m_none-1", 2),
+    /* pb45: local memory (NVuc section 0x15) changes no word of a graphics stage */
+    G("l_frag-0", 1), G("l_frag-1", 2), G("l_frag8-0", 1), G("l_frag8-1", 2), G("l_vert-0", 2), G("l_vert-1", 1),
 #undef G
     { "v_inst-0", 2, 0, 0, 0, 0, { 0 }, 0, 0, 1, { { 0x000, 0x10000 } } },
     { "v_quad-1", 2, 0, 0, 0, 0, { 0 }, 0, 0, 1, { { 0x000, 0x10000 } } },
