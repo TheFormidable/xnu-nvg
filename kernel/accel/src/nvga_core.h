@@ -177,5 +177,8 @@ void     nvga_present_vblank(struct nvga *g, uint32_t head); /* the head latched
 /* A5: the flip in flight on head will never latch (the display abandoned it: device closing, head gone). It leaves
  * the queue uncounted as completed; the frame on screen stays what it was. */
 void     nvga_present_flip_failed(struct nvga *g, uint32_t head);
+/* A5: the head went back to the framebuffer's own buffer (NVGA_SEL_PRESENT_SUBMIT with surface 0, latched): nothing of
+ * NVGA is on screen any more. Frames still waiting are dropped. NVGA_ST_BUSY while a flip is in flight. */
+uint32_t nvga_present_off(struct nvga *g, uint32_t head);
 
 #endif

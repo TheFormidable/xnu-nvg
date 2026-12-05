@@ -514,3 +514,14 @@ void nvga_present_flip_failed(struct nvga *g, uint32_t head)
     q_compact(h);
     nvga_present_tick(g, head);
 }
+
+uint32_t nvga_present_off(struct nvga *g, uint32_t head)
+{
+    if (head >= NVGA_MAX_HEADS) return NVGA_ST_INVALID;
+    struct nvga_head *h = &g->heads[head];
+    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state == NVGA_TX_FLIPPED) return NVGA_ST_BUSY;
+    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state) { tx_drop(g, &h->q[k]); h->stats.replaced++; }
+    q_compact(h);
+    if (h->on_screen.state) tx_drop(g, &h->on_screen);
+    return NVGA_ST_OK;
+}
