@@ -61,7 +61,7 @@ no prueba lo que más importa a Asphalt: la reflexión de render y `presentDrawa
    `MTLIOAccelDevice`) y luego por `libraryDataContents`. Las bibliotecas de Asphalt se compilaron con fast math,
    denormales desactivados y framebuffer fetch activado. Queda por comprobar en el Mac que esa ruta funciona sobre
    NVGMTLDevice con las opciones de Asphalt (solo CPU) y cuánto tarda: Asphalt compila 300 o más funciones al cargar,
-   y sin caché S3 persistente (P7, `MTLBinaryArchive`/caché por app) cada arranque las recompila todas por air2nvvm y
+   y hasta que entre la caché de pipelines por app de P7 (PR #78) cada arranque las recompila todas por air2nvvm y
    el compilador de NVIDIA.
 4. **Layout gráfico medido (integrador + AIR→NVVM).** Los pipelines de render se rechazan sin
    `Resources/graphics-layout` (00350a9). Lo que el layout fijo tiene que cubrir para Asphalt:
@@ -114,7 +114,7 @@ Métodos que el juego llama y que NVGMetal no define (o que solo rechazan). List
 4. P4 con NVGA ≥ A4 2b: `nvgmetal_present`, y luego Angry Birds de humo en K1.
 5. P3: fences en el render encoder. P6: `registryID` y `supportsFeatureSet:`. P2: rechazo explícito de teselado y
    `renderCommandEncoder` del parallel encoder.
-6. P7: caché S3 persistente por app, para que Asphalt no recompile 300 o más pipelines en cada arranque.
+6. P7 (PR #78): caché de pipelines por app, para que Asphalt no recompile 300 o más pipelines en cada arranque.
 
 ## Cómo se rehace
 
