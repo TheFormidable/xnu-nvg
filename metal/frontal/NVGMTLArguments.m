@@ -5,7 +5,7 @@
 #import "NVGMTLInternal.h"
 
 @implementation NVGMTLDevice (Arguments)
-- (MTLArgumentBuffersTier)argumentBuffersSupport { return MTLArgumentBuffersTier1; }
+/* argumentBuffersSupport: package P6, NVGMTLCaps.m (Tier 2 once the claim ARGBUF_TIER2 has its GPU run) */
 - (BOOL)supportsDynamicLibraries { return NO; }
 - (BOOL)supportsRenderDynamicLibraries { return NO; }
 - (BOOL)supportsFunctionPointers { return NO; }

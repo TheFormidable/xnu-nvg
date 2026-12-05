@@ -5,9 +5,47 @@
   "'requires' lists driver capabilities as nvg_caps_dump reports them (extension or core feature) and optional modules (module:cuda, module:video).",
   "No MTLGPUFamilyApple* family is ever claimed; functions Apple ties to those families are claimed only through a capability query.",
   "'reference' is what the fork's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal.",
-  "A function the RTX 5050 lacks is 'off' and marked 'absent': true; check_caps.py fails any absent claim in another state. An optional emulation, if Isaac ever enables one, is a separate claim in state 'emulated' with 'default': 'off' and 'opt_in': 'per-app', never folded into the hardware claim and never silent."
+  "A function the RTX 5050 lacks is 'off' and marked 'absent': true; check_caps.py fails any absent claim in another state. An optional emulation, if Isaac ever enables one, is a separate claim in state 'emulated' with 'default': 'off' and 'opt_in': 'per-app', never folded into the hardware claim and never silent.",
+  "A claim with a 'frontal' id is what NVGMetal's MTLDevice answers (metal/core/nvg_caps.c, through nvg_caps_claims.h, which gen_claims.py writes from this file): the answer is YES only when the state is 'on' AND the driver gate of nvg_caps.c passes on nvg_device_caps. 'pending' and 'off' answer NO; a validation run may name pending claims in NVGMETAL_PROBE_CLAIMS to answer them for its own process only, logged, never 'off' ones."
  ],
  "claims": [
+  {
+   "metal": "supportsFamily:MTLGPUFamilyCommon1",
+   "frontal": "FAMILY_COMMON1",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "M3 answered YES before P6 without a GPU run; NVGMetal has not run on the RTX yet (compute waits for pb40c)"
+  },
+  {
+   "metal": "supportsFamily:MTLGPUFamilyCommon2",
+   "frontal": "FAMILY_COMMON2",
+   "requires": [
+    "core:1.3",
+    "drawIndirectFirstInstance"
+   ],
+   "needs": [
+    "FAMILY_COMMON1"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "indirect draws and dispatch: package 5 (PR #62) and render (PR #61), not run on the GPU"
+  },
+  {
+   "metal": "supportsFamily:MTLGPUFamilyCommon3",
+   "frontal": "FAMILY_COMMON3",
+   "requires": [
+    "core:1.3"
+   ],
+   "needs": [
+    "FAMILY_COMMON2"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "indirect command buffers are refused today (package 5): stays pending until they exist and pass"
+  },
   {
    "metal": "supportsFamily:MTLGPUFamilyMac2",
    "requires": [
@@ -15,7 +53,12 @@
    ],
    "test": "metaltest:tests",
    "state": "pending",
-   "reference": "fork proprietary: claimed, 45 PASS"
+   "reference": "fork proprietary: claimed, 45 PASS",
+   "frontal": "FAMILY_MAC2",
+   "needs": [
+    "FAMILY_COMMON3",
+    "BC"
+   ]
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyMetal3",
@@ -25,7 +68,12 @@
    ],
    "test": "metaltest:mesh",
    "state": "pending",
-   "reference": "fork lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)"
+   "reference": "fork lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)",
+   "frontal": "FAMILY_METAL3",
+   "needs": [
+    "FAMILY_MAC2"
+   ],
+   "gate": "nvg_device does not enable VK_EXT_mesh_shader: NO until it does and the mesh test passes"
   },
   {
    "metal": "argumentBuffersSupport=Tier2",
@@ -35,7 +83,35 @@
    ],
    "test": "metaltest:argument_buffer_texture_sampler",
    "state": "pending",
-   "reference": "fork proprietary: PASS"
+   "reference": "fork proprietary: PASS",
+   "frontal": "ARGBUF_TIER2"
+  },
+  {
+   "metal": "readWriteTextureSupport=Tier1",
+   "frontal": "RW_TEXTURE_TIER1",
+   "requires": [
+    "fragmentStoresAndAtomics",
+    "shaderStorageImageReadWithoutFormat",
+    "shaderStorageImageWriteWithoutFormat"
+   ],
+   "test": "metaltest:read_write_texture",
+   "state": "pending",
+   "reference": "textures package (PR #63) does storage textures in GENERAL; GPU probe tools/nvgmetal_textures not run"
+  },
+  {
+   "metal": "readWriteTextureSupport=Tier2",
+   "frontal": "RW_TEXTURE_TIER2",
+   "requires": [
+    "fragmentStoresAndAtomics",
+    "shaderStorageImageReadWithoutFormat",
+    "shaderStorageImageWriteWithoutFormat"
+   ],
+   "needs": [
+    "RW_TEXTURE_TIER1"
+   ],
+   "test": "metaltest:read_write_texture",
+   "state": "pending",
+   "reference": "tier 2 formats (RGBA8, RGBA16F, RGBA32F...) need their storage formats measured on the GPU"
   },
   {
    "metal": "supportsShaderBarycentricCoordinates",
@@ -86,13 +162,34 @@
    "reference": "driver path proved 2026-12-04 by native/inproc/test_sparse_probe.c (windows 1-3: 64 KiB standard shapes, mip tails, binds at nonzero pool offsets, unbind reads zero, 300 tiles in one vkQueueBindSparse through NV00FE, guard clean); NVGMetal test pending. MetalTest gates it by Apple family today (deficiency 7)"
   },
   {
+   "metal": "supportsTextureSampleCount:2",
+   "frontal": "SAMPLES_2",
+   "requires": [
+    "framebufferColorSampleCounts>=2"
+   ],
+   "test": "metaltest:msaa",
+   "state": "pending",
+   "reference": "not measured"
+  },
+  {
+   "metal": "supportsTextureSampleCount:4",
+   "frontal": "SAMPLES_4",
+   "requires": [
+    "framebufferColorSampleCounts>=4"
+   ],
+   "test": "metaltest:msaa",
+   "state": "pending",
+   "reference": "not measured"
+  },
+  {
    "metal": "supportsTextureSampleCount:8",
    "requires": [
     "framebufferColorSampleCounts>=8"
    ],
    "test": "metaltest:msaa",
    "state": "pending",
-   "reference": "not measured"
+   "reference": "not measured",
+   "frontal": "SAMPLES_8"
   },
   {
    "metal": "MTLPixelFormatASTC*",
@@ -103,7 +200,8 @@
    "state": "off",
    "reference": "measured 2026-12-03: textureCompressionASTC_LDR off (features-620.70.06.txt); ASTC_HDR off; no ASTC format has features (n8-icd-caps.json)",
    "absent": true,
-   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (metal/docs/11-astc-sparse-tile.md)."
+   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (metal/docs/11-astc-sparse-tile.md).",
+   "frontal": "ASTC"
   },
   {
    "metal": "sparseTextureTier2 (getTextureAccessCounters)",
@@ -161,7 +259,8 @@
    "test": "metaltest:formats",
    "state": "pending",
    "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1)",
-   "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise"
+   "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise",
+   "frontal": "BC"
   },
   {
    "metal": "MTLSharedEvent (in process)",

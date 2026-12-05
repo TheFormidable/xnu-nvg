@@ -71,6 +71,9 @@ struct nvg_device_caps {
     uint32_t queue_family;                        /* the family of the one queue (graphics and compute) */
     /* VkPhysicalDeviceVulkan12Properties: the update-after-bind limits per stage (the heap's counts fit in them) */
     uint32_t uab_sampled_images, uab_storage_images, uab_samplers, uab_resources;
+    /* what one MTLBuffer can be (nvg_caps_max_buffer_length): VkPhysicalDeviceVulkan13Properties.maxBufferSize,
+     * VkPhysicalDeviceVulkan11Properties.maxMemoryAllocationSize and the heaps of the Private and Shared buffer types */
+    uint64_t max_buffer_size, max_allocation_size, private_heap_bytes, shared_heap_bytes;
 };
 const struct nvg_device_caps *nvg_device_caps(const struct nvg_device *d);
 VkInstance nvg_device_instance(const struct nvg_device *d);
