@@ -26,7 +26,8 @@ struct nvg_cmd;
  * the command buffer's shared table set is used as before. stage: NVG_LAYOUT_*. */
 struct nvg_args_hook {
     int (*bound)(struct nvg_cmd *c, int stage);                                         /* 0: nothing bound */
-    /* hazard uses of what is bound (count <= cap, or -1 after nvg_cmd_fail) */
+    /* hazard uses of what is bound and of what the encoder declared (useResource/useHeap), asked at every
+     * dispatch/draw whether or not bound() said so (count <= cap, or -1 after nvg_cmd_fail) */
     int (*uses)(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap);
     /* the descriptor writes into set (their image/sampler infos must stay valid until the call returns: the device
      * applies them at once); count <= cap, or -1 after nvg_cmd_fail */
@@ -43,6 +44,8 @@ struct nvg_args_hook {
 #define MAX_BYTES_ARG 4096u
 #define MAX_VARIANTS  16u
 #define SETS_PER_POOL 64u
+/* the hazard uses one dispatch or draw can declare: its table and bands plus the hooks' (useResource/useHeap) */
+#define NVG_CMD_USES  (NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS + 8192u)
 
 struct vkd {
     PFN_vkDestroyInstance DestroyInstance;
@@ -181,6 +184,7 @@ struct nvg_cmd {
     VkDescriptorPool *dpools; size_t ndpools, capdpools; uint32_t dpool_left;   /* nvg_cmd_args_set */
     struct commit_hook { int (*fn)(struct nvg_cmd *, void *); void *arg; } *commits; size_t ncommits, capcommits;
     int committed_hooks;              /* nvg_cmd_commit_hooks ran */
+    struct nvg_hz_use *uses;          /* NVG_CMD_USES entries, made at the first dispatch/draw (nvg_cmd_uses) */
     /* the packages' own state of this command buffer (nvg_cmd_ext_set): freed with the command buffer */
     void *ext[NVG_EXT_SLOTS];
     void (*ext_free[NVG_EXT_SLOTS])(struct nvg_cmd *, void *);
@@ -230,6 +234,8 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
  * table written at 640 (table: the chunk buffer, dynamic offset given at bind time) and every hook's writes applied;
  * VK_NULL_HANDLE after nvg_cmd_fail */
 VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table);
+/* the command buffer's array of NVG_CMD_USES hazard uses for one dispatch/draw (NULL after nvg_cmd_fail) */
+struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c);
 /* every hook's prepare for stage (nvg_args_hook.prepare): 0, or -1 */
 int nvg_cmd_args_prepare(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp);
 /* every hook's encoder_end: the render package calls it when a render encoder ends (compute does it itself) */
