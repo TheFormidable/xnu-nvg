@@ -319,7 +319,9 @@ uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, siz
 static void heap_reuse(struct nvg_device *d, void *arg)
 {
     uint32_t v = (uint32_t)(uintptr_t)arg;
-    struct args_dev *a = dev_state(d);
+    /* never makes the state: while the device is destroyed, a package whose slot goes after this one (presentation)
+     * releases its textures after the heap is gone, and there is nothing left to give the index back to */
+    struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
     if (!a) return;
     pthread_mutex_lock(&a->mu);
     struct space *s = (v & REL_SAMPLER) ? &a->smp : &a->tex;
