@@ -237,8 +237,10 @@ static NVGMTLReflectBox *reflect(NVGMTLFunction *f, NSString **why)
     NVGMTLReflectBox *box = objc_getAssociatedObject(f, kReflectKey);
     if (box) return box;
     const char *entry = f.name.UTF8String, *fc = f.fcArgument.UTF8String;
-    const char *argv[4] = { "--entry", entry };
-    int argc = 2;
+    /* --link-auto: a vertex, mesh or fragment function's varyings get locations as the pipeline gives them (nvg_shader);
+     * without it air2nvvm refuses any varying that is not [[user(...)]]-linked ("no --link location") */
+    const char *argv[5] = { "--entry", entry, "--link-auto" };
+    int argc = 3;
     if (fc) { argv[argc++] = "--fc"; argv[argc++] = fc; }
     struct air2nvvm_out o;
     int rr = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);
