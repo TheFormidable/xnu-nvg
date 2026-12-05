@@ -43,8 +43,8 @@ static struct {
     unsigned char vram[64 << 20];          /* what BAR1 maps */
     /* semaphore surfaces */
     uint32_t sem_layout_size, sem_layout_max, sem_has_max, fail_dup;
-    uint32_t dups, dup_parent, dup_src_client, dup_src_obj, dup_new;
-    uint32_t sem_maps, sem_unmaps, freed[16], nfreed;
+    uint32_t dups, dup_parent, dup_src_client, dup_src_obj, dup_new, dup_client;
+    uint32_t sem_maps, sem_unmaps, freed[16], nfreed, free_parent;
     /* export to fd: the last request, and the client and object it was sent on */
     NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS last_export;
     uint32_t exports, export_client, export_object, fail_export;
@@ -91,6 +91,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         R.objects++; a->status = NV_OK; return;
     }
     case NV01_FREE:
+        R.free_parent = o->params.free.hObjectParent;
         if (R.nfreed < 16) R.freed[R.nfreed++] = o->params.free.hObjectOld;
         if (o->params.free.hObjectOld == KCLIENT) { R.client_freed++; R.objects = 0; }
         else R.objects--;
@@ -147,7 +148,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         NVOS55_PARAMETERS *d = &o->params.dupObject;
         R.dups++;
         if (R.fail_dup) { d->status = NV_ERR_INSUFFICIENT_PERMISSIONS; return; }
-        R.dup_parent = d->hParent; R.dup_src_client = d->hClientSrc; R.dup_src_obj = d->hObjectSrc; R.dup_new = d->hObject;
+        R.dup_client = d->hClient; R.dup_parent = d->hParent; R.dup_src_client = d->hClientSrc; R.dup_src_obj = d->hObjectSrc; R.dup_new = d->hObject;
         R.objects++; d->status = NV_OK; return;
     }
     case NV04_SHARE: R.last_share = o->params.share; o->params.share.status = NV_OK; return;
@@ -455,6 +456,43 @@ static void test_semaphore_share(void)
     CHECK(R.client_freed == 1 && R.stacks == 0);
 }
 
+static void test_adopt(void)
+{
+    /* A5: NVKMS's scanout memory (another kernel client) taken into NVGA's table by DUP under NVGA's device */
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    uint32_t h = 0;
+    unsigned live = R.objects;
+    CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0001, 8u << 20, &h) == NV_OK && h);
+    CHECK(R.dups == 1 && R.dup_client == KCLIENT && R.dup_parent == RM.h_device);
+    CHECK(R.dup_src_client == 0xc1d0cafe && R.dup_src_obj == 0xbeef0001 && R.dup_new == h && (h >> 16) == 0x4e47u);
+    CHECK(R.objects == live + 1);
+    /* in the table: share and BAR1 copies work on it, bounded by the bytes given */
+    CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 1) == NV_OK && R.last_share.hObject == h);
+    for (unsigned i = 0; i < (8u << 20); i++) SYS[i] = (unsigned char) (i * 13 + 1);
+    CHECK(be.copy(be.ctx, h, 0x5000, 8u << 20, 1) == NV_OK);
+    CHECK(be.copy(be.ctx, h, 0x5000, (8u << 20) + 4096, 1) == NV_ERR_INVALID_ARGUMENT);
+    /* vram_free frees the duplicate under NVGA's device, once */
+    R.nfreed = 0;
+    be.vram_free(be.ctx, h);
+    CHECK(R.nfreed == 1 && R.freed[0] == h && R.free_parent == RM.h_device && R.objects == live);
+    be.vram_free(be.ctx, h);
+    CHECK(R.nfreed == 1);
+    /* a DUP the RM refuses: its status, nothing in the table */
+    R.fail_dup = 1; h = 0;
+    CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0002, 4096, &h) == NV_ERR_INSUFFICIENT_PERMISSIONS && h == 0);
+    CHECK(RM.last_status == NV_ERR_INSUFFICIENT_PERMISSIONS);
+    R.fail_dup = 0;
+    /* a full table: refused before any RM call */
+    for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++) RM.mem[i].handle = 0x7000 + i;
+    unsigned dups = R.dups;
+    CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0003, 4096, &h) == NV_ERR_INSUFFICIENT_RESOURCES && R.dups == dups);
+    for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++) RM.mem[i].handle = 0;
+    nvga_rm_close(&RM);
+    CHECK(R.client_freed == 1 && R.stacks == 0);
+}
+
 int main(void)
 {
     test_open_close();
@@ -463,6 +501,7 @@ int main(void)
     test_semaphores();
     test_semaphore_fd();
     test_semaphore_share();
+    test_adopt();
     printf("nvga rm: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

@@ -141,6 +141,38 @@ static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32
     return NV_OK;
 }
 
+/* Another kernel client's video memory taken into NVGA's table (A5: the scanout memory NVKMS KAPI allocated for
+ * NVGFramebuffer): a kernel client may DUP any client's object (rs_client.c), under NVGA's device, so that share,
+ * export, copy and vram_free treat it as NVGA's own. The source keeps its own handle; the RM frees the memory when the
+ * last handle goes. */
+uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src, uint64_t bytes, uint32_t *handle)
+{
+    struct nvga_rm_mem *slot = 0;
+    for (uint32_t i = 0; !slot && i < NVGA_RM_MAX_MEM; i++)
+        if (!rm->mem[i].handle)
+            slot = &rm->mem[i];
+    if (!slot)
+        return NV_ERR_INSUFFICIENT_RESOURCES;
+    nvidia_kernel_rmapi_ops_t d;
+    zero(&d, sizeof d);
+    d.op = NV04_DUP_OBJECT;
+    d.params.dupObject.hClient = rm->h_client;
+    d.params.dupObject.hParent = rm->h_device;
+    d.params.dupObject.hObject = new_handle(rm);
+    d.params.dupObject.hClientSrc = h_client_src;
+    d.params.dupObject.hObjectSrc = h_src;
+    call(rm, &d);
+    rm->last_status = d.params.dupObject.status;
+    if (d.params.dupObject.status != NV_OK) {
+        lg(rm, "adopt (dup) failed", ((uint64_t) h_client_src << 32) | h_src, d.params.dupObject.status);
+        return d.params.dupObject.status;
+    }
+    slot->handle = d.params.dupObject.hObject;
+    slot->bytes = bytes;
+    *handle = slot->handle;
+    return NV_OK;
+}
+
 static void be_vram_free(void *ctx, uint32_t rm_memory)
 {
     struct nvga_rm *rm = ctx;
