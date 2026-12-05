@@ -38,6 +38,9 @@
  * retried on another path. Vulkan entry points come from the caller (nvg_runtime_vk), never from a loader. */
 #ifndef NVG_QUEUE_H
 #define NVG_QUEUE_H
+#ifdef __APPLE__
+#include <mach/mach_time.h>
+#endif
 #include <stdint.h>
 #include <vulkan/vulkan_core.h>
 #include <stdatomic.h>
@@ -78,27 +81,23 @@ struct nvg_timeline {
     uint32_t foreign;           /* also signaled outside this device (imported): only its counter is known */
 };
 
-/* The host clock of every time nvg-core reports, in ns: mach_absolute_time's on macOS (the one CACurrentMediaTime and
- * Metal's GPUStartTime use; read through <mach/mach_time.h>, which a unit's _POSIX_C_SOURCE does not hide, unlike
- * CLOCK_UPTIME_RAW); CLOCK_MONOTONIC elsewhere (host tests). */
-#ifdef __APPLE__
-#include <mach/mach_time.h>
+/* The host clock of every time nvg-core reports, in ns: mach_absolute_time's (CLOCK_UPTIME_RAW) on macOS, the one
+ * CACurrentMediaTime and Metal's GPUStartTime use; CLOCK_MONOTONIC elsewhere (host tests). */
 static inline uint64_t nvg_host_ns(void)
 {
-    static mach_timebase_info_data_t tb;          /* per unit; 1/1 on x86_64 */
+#ifdef __APPLE__
+    /* mach_absolute_time is CLOCK_UPTIME_RAW's source and needs no feature macro (a unit with _POSIX_C_SOURCE hides
+     * CLOCK_UPTIME_RAW in the macOS SDK) */
+    static mach_timebase_info_data_t tb;
     if (!tb.denom) mach_timebase_info(&tb);
     uint64_t t = mach_absolute_time();
-    if (tb.numer == tb.denom) return t;
-    return t / tb.denom * tb.numer + t % tb.denom * tb.numer / tb.denom;   /* no overflow for 32-bit numer/denom */
-}
+    return tb.numer == tb.denom ? t : (uint64_t)((__uint128_t)t * tb.numer / tb.denom);
 #else
-static inline uint64_t nvg_host_ns(void)
-{
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
-}
 #endif
+}
 
 /* The frontal tells nvg-core which VkImage and aspect mask a resource id is (for image barriers). */
 typedef int (*nvg_image_lookup_fn)(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect);
