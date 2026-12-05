@@ -442,7 +442,8 @@ static void buffer_release(struct nvg_device *d, struct nvg_buffer *b)
     d->live_buffers--; d->live_bytes -= b->length;
     free(b);
 }
-static void collect_locked(struct nvg_device *d, uint64_t done)
+/* done: nvg_pq_retired (the deferred releases count commits); phys: nvg_pq_completed (the rid table's values) */
+static void collect_locked(struct nvg_device *d, uint64_t done, uint64_t phys)
 {
     size_t w = 0;
     for (size_t i = 0; i < d->ndef; i++) {
@@ -456,7 +457,7 @@ static void collect_locked(struct nvg_device *d, uint64_t done)
         else d->vk.DestroyPipeline(d->dev, x->pipeline, NULL);
     }
     d->ndef = w;
-    nvg_rid_retire(d->rids, done);
+    nvg_rid_retire(d->rids, phys);
 }
 /* the package releases collect_locked found done, each run without d->mu (they may free memory, which takes it) */
 static void run_ready(struct nvg_device *d)
@@ -473,19 +474,22 @@ static void run_ready(struct nvg_device *d)
 }
 void nvg_device_collect(struct nvg_device *d)
 {
-    uint64_t done = nvg_pq_completed(d->pq);
+    uint64_t done = nvg_pq_retired(d->pq), phys = nvg_pq_completed(d->pq);
     pthread_mutex_lock(&d->mu);
-    collect_locked(d, done);
+    collect_locked(d, done, phys);
     pthread_mutex_unlock(&d->mu);
     run_ready(d);
 }
 static int defer(struct nvg_device *d, struct deferred x)
 {
-    x.until = nvg_pq_submitted(d->pq);
+    /* every command buffer committed so far may use it, including ones the submit thread has not reached yet (their
+     * physical value does not exist): wait for their commit numbers to retire, not for the physical timeline */
+    x.until = nvg_pq_committed(d->pq);
     pthread_mutex_lock(&d->mu);
     int r = nvg_grow((void **)&d->def, &d->capdef, d->ndef + 1, sizeof *d->def);
     if (!r) d->def[d->ndef++] = x;
-    collect_locked(d, nvg_pq_completed(d->pq));
+    uint64_t done = nvg_pq_retired(d->pq), phys = nvg_pq_completed(d->pq);
+    collect_locked(d, done, phys);
     pthread_mutex_unlock(&d->mu);
     run_ready(d);
     return r;
@@ -542,7 +546,7 @@ void nvg_device_destroy(struct nvg_device *d)
     if (d->dev) d->vk.DeviceWaitIdle(d->dev);
     if (d->pq) {
         pthread_mutex_lock(&d->mu);
-        collect_locked(d, UINT64_MAX);
+        collect_locked(d, UINT64_MAX, UINT64_MAX);
         pthread_mutex_unlock(&d->mu);
         run_ready(d);
         /* the packages' state, without d->mu (their destroy may free memory), users before what they use: apps and
@@ -562,7 +566,7 @@ void nvg_device_destroy(struct nvg_device *d)
                 d->ext[i] = NULL;
                 any = 1;
                 pthread_mutex_lock(&d->mu);
-                collect_locked(d, UINT64_MAX);
+                collect_locked(d, UINT64_MAX, UINT64_MAX);
                 pthread_mutex_unlock(&d->mu);
                 run_ready(d);
             }
