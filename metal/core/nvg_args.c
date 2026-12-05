@@ -319,7 +319,11 @@ uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, siz
 static void heap_reuse(struct nvg_device *d, void *arg)
 {
     uint32_t v = (uint32_t)(uintptr_t)arg;
-    struct args_dev *a = dev_state(d);
+    /* look up, never make: an index can only come from a heap this state made. When the device is being destroyed
+     * the slots go from the last one down, so a texture another package still held (NVG_EXT_PRESENT keeps the
+     * IOSurface textures the frontal never destroyed) is released after this state is gone; making it again here
+     * leaked it (ASan in test_pkg_present). With the heap gone the index means nothing. */
+    struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
     if (!a) return;
     pthread_mutex_lock(&a->mu);
     struct space *s = (v & REL_SAMPLER) ? &a->smp : &a->tex;
@@ -882,10 +886,39 @@ static uint32_t kind_of(const char *k)
 }
 static uint32_t access_of(const char *a) { return !strcmp(a, "read_write") ? NVG_BIND_READ_WRITE : !strcmp(a, "write") ? NVG_BIND_WRITE : NVG_BIND_READ; }
 
+static void members_free(struct nvg_reflect_member *m, uint32_t n)
+{
+    for (uint32_t i = 0; m && i < n; i++) members_free(m[i].members, m[i].nmembers);
+    free(m);
+}
+/* the members of a struct ("argbuf" or "members"), nested structs' too (depth bounded by the JSON parser's) */
+static int members_parse(const struct jv *m, struct nvg_reflect_member **out, uint32_t *n)
+{
+    *out = NULL; *n = 0;
+    if (!m || m->t != J_ARR || !m->n) return 0;
+    if (!(*out = calloc(m->n, sizeof **out))) return -1;
+    for (size_t j = 0; j < m->n; j++) {
+        const struct jv *e = &m->kid[j];
+        struct nvg_reflect_member *y = &(*out)[(*n)++];
+        char k[24], acc[24];
+        jcpy(e, "name", y->name, sizeof y->name);
+        jcpy(e, "type_name", y->type_name, sizeof y->type_name);
+        jcpy(e, "kind", k, sizeof k); jcpy(e, "access", acc, sizeof acc);
+        y->kind = k[0] ? kind_of(k) : NVG_ARG_DATA; y->access = access_of(acc);
+        y->id = jint(e, "id", -1);
+        y->offset = jnum(e, "offset", 0); y->count = jnum(e, "count", 1); y->size = jnum(e, "size", 0);
+        y->array = jnum(e, "array", 0);
+        y->data_type = nvg_reflect_data_type(y->type_name);
+        y->texture_type = nvg_reflect_texture_type(y->type_name);
+        if (members_parse(jget(e, "members"), &y->members, &y->nmembers)) return -1;
+    }
+    return 0;
+}
+
 void nvg_reflect_free(struct nvg_reflect *r)
 {
     if (!r) return;
-    for (uint32_t i = 0; i < r->nargs; i++) free(r->args[i].members);
+    for (uint32_t i = 0; i < r->nargs; i++) members_free(r->args[i].members, r->args[i].nmembers);
     free(r->args);
     memset(r, 0, sizeof *r);
 }
@@ -927,22 +960,9 @@ int nvg_reflect_parse(const char *json, size_t len, struct nvg_reflect *out, cha
             x->buffer_size = jnum(a, "buffer_size", 0); x->indirect = jnum(a, "indirect", 0);
             x->data_type = nvg_reflect_data_type(x->type_name);
             x->texture_type = nvg_reflect_texture_type(x->type_name);
-            const struct jv *m = jget(a, "argbuf");
-            if (m && m->t == J_ARR && m->n) {
-                if (!(x->members = calloc(m->n, sizeof *x->members))) { nvg_say(why, why_len, "out of memory"); jv_free(&root); nvg_reflect_free(out); return -1; }
-                for (size_t j = 0; j < m->n; j++) {
-                    const struct jv *e = &m->kid[j];
-                    struct nvg_reflect_member *y = &x->members[x->nmembers++];
-                    jcpy(e, "name", y->name, sizeof y->name);
-                    jcpy(e, "type_name", y->type_name, sizeof y->type_name);
-                    jcpy(e, "kind", k, sizeof k); jcpy(e, "access", acc, sizeof acc);
-                    y->kind = kind_of(k); y->access = access_of(acc);
-                    y->id = jint(e, "id", -1);
-                    y->offset = jnum(e, "offset", 0); y->count = jnum(e, "count", 1); y->size = jnum(e, "size", 0);
-                    y->array = jnum(e, "array", 0);
-                    y->data_type = nvg_reflect_data_type(y->type_name);
-                    y->texture_type = nvg_reflect_texture_type(y->type_name);
-                }
+            const struct jv *m = jget(a, "argbuf");   /* an argument buffer's; a plain buffer's struct is "members" */
+            if (members_parse(m && m->t == J_ARR && m->n ? m : jget(a, "members"), &x->members, &x->nmembers)) {
+                nvg_say(why, why_len, "out of memory"); jv_free(&root); nvg_reflect_free(out); return -1;
             }
         }
     }
