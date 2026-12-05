@@ -26,4 +26,12 @@ CLASSES=$(sed -n '/#define NVGA_KEXT_CLASSES/,/^$/p' "$A/kext/NVGAccelerator.h" 
 set --
 for c in $CLASSES; do set -- "$@" --class "$c"; done
 python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/gen/iofam2_25G342.h" \
-    --obj "$T/NVGAccelerator.o" "$@"
+    --obj "$T/NVGAccelerator.o" "$@" | tee "$T/vtables.txt"
+# P5: the family's stamp address table exists only because NVGA's init (slot 35) calls setStampBaseAddress
+# (nvga_event.cpp); without the override the table stays NULL and the first signalStamp dereferences it. The slots
+# P5 must own, in the compiled vtables:
+for s in "NVGAEventMachine slot 35" "NVGAEventMachine slot 72" "NVGAEventMachine slot 73" "NVGAEventMachine slot 18" \
+         "NVGAMemoryMap slot 18"; do
+    grep -q "^$s: NVGA overrides" "$T/vtables.txt" || { echo "P5: $s is not NVGA's own"; exit 1; }
+done
+echo "P5 slots (event machine init 35, stamp interrupts 72/73, free; memory map free): NVGA's own"
