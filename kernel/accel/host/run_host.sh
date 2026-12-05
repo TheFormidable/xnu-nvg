@@ -28,3 +28,12 @@ tail -n 1 "$O/test_plane_range.txt"
 ${CXX:-clang++} -x c++ -std=c++17 -Wall -Wextra -Werror -g -O1 -I "$A/include" -I "$A/fork" "$A/host/fork/test_plane_range.c" -o "$O/test_plane_range_cpp"
 "$O/test_plane_range_cpp" > "$O/test_plane_range_cpp.txt" || { cat "$O/test_plane_range_cpp.txt"; exit 1; }
 tail -n 1 "$O/test_plane_range_cpp.txt"
+# A6: the layout guard (kext/nvga_layout.h) on the generated rows, with sizes that differ; and the fork's pure layout
+# comparisons it is built on (fork/nvrm_layout_pure.h, with the fork's own test)
+XX=${CXX:-c++}
+$XX -std=c++17 -Wall -Wextra -Werror -g -O1 $SAN -I "$A/fork" "$A/host/fork/test_layout_pure.cpp" -o "$O/test_layout_pure"
+"$O/test_layout_pure" > "$O/test_layout_pure.txt" || { cat "$O/test_layout_pure.txt"; exit 1; }
+tail -n 1 "$O/test_layout_pure.txt"
+$XX -std=c++17 -Wall -Wextra -Werror -Wno-overloaded-virtual -g -O1 $SAN -I "$A/kext" "$A/host/test_nvga_layout.cpp" -o "$O/test_nvga_layout"
+"$O/test_nvga_layout" > "$O/test_nvga_layout.txt" || { cat "$O/test_nvga_layout.txt"; exit 1; }
+tail -n 1 "$O/test_nvga_layout.txt"
