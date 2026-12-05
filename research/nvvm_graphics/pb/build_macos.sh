@@ -17,7 +17,7 @@ if [ "${NVG_PB_SHADER:-0}" = 1 ]; then
   o=$(mktemp -d); objs=
   for f in test_pipeline_binary.c ../../../native/inproc/nvg_s3_keys.c ../../../native/inproc/nvg_s3_blob.c ../../../native/inproc/nvg_s3_twin.c \
            ../../../native/inproc/nvg_s3_pipeline.c ../../../native/inproc/nvg_s3_keycache.c ../../../native/inproc/nvg_s3_compile.c \
-           ../../../metal/shader/nvg_shader.c ../../../metal/core/nvg_glvc_state.c ../../../metal/core/nvg_rules.c ../../../metal/core/nvg_sparse.c; do
+           ../../../metal/shader/nvg_shader.c ../../../metal/shader/nvg_shader_cache.c ../../../metal/core/nvg_glvc_state.c ../../../metal/core/nvg_rules.c ../../../metal/core/nvg_sparse.c; do
     xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -DNVG_PB_SHADER \
       -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -I../../../native/inproc -I../../../metal/core \
       -I../../../metal/shader -I../air2nvvm -c "$f" -o "$o/$(basename "$f" .c).o"

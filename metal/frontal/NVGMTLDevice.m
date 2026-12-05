@@ -6,12 +6,14 @@
  * same classes); this file and the shared headers belong to the integrator. */
 #import "NVGMTLInternal.h"
 #import "NVGMTLArguments.h"
+#import "NVGMTLPipelineCache.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <stdarg.h>
 #include <syslog.h>
 #include <unistd.h>
 #include "nvg_frontal.h"
+#include "nvg_shader_cache.h"
 
 void NVGMTLLog(const char *fmt, ...)
 {
@@ -51,6 +53,9 @@ static NSString *key_cache_path(void)
     struct nvg_frontal _f;
     struct nvg_device *_core;
     NSString *_name;
+    struct nvg_shader_cache *_appCache;   /* package 7: every stage compiled, kept for the app's next launch */
+    struct nvg_sc_id _cacheId;
+    BOOL _hasCacheId;
 }
 
 - (instancetype)initWithAcceleratorPort:(mach_port_t)port
@@ -82,6 +87,8 @@ static NSString *key_cache_path(void)
     }
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
+    /* the pipeline cache (NVGMTLPipelineCache.m): without it pipelines are compiled every time, nothing else changes */
+    if ((_appCache = NVGMTLAppCacheOpen(_core, tpl, dpt, cl, &_cacheId, &_hasCacheId))) nvg_shader_set_cache(_f.shader, _appCache);
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);
@@ -93,7 +100,11 @@ static NSString *key_cache_path(void)
     return self;
 }
 
-- (void)dealloc { nvg_frontal_close(&_f); }
+- (void)dealloc
+{
+    nvg_frontal_close(&_f);
+    nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
+}
 
 - (struct nvg_device *)core { return _core; }
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
@@ -101,6 +112,7 @@ static NSString *key_cache_path(void)
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
 - (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
 - (void *)runtime { return _f.runtime; }
+- (const struct nvg_sc_id *)pipelineCacheIdentity { return _hasCacheId ? &_cacheId : NULL; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
 - (NSString *)name { return _name; }
@@ -197,6 +209,8 @@ static uint32_t storage_of(MTLResourceOptions o)
 /* Metal source: Apple's compiler (through _MTLDevice) makes the AIR; its container is what NVGMetal reads */
 - (id<MTLLibrary>)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options error:(NSError **)error
 {
+    NSString *refused = NVGMTLCompileOptionsRefusal(options);
+    if (refused) { if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithSource: %@", refused); return nil; }
     struct objc_super sup = { self, [MTLIOAccelDevice class] };
     id apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, source, options, error);
     if (!apple) return nil;
@@ -235,7 +249,11 @@ static uint32_t storage_of(MTLResourceOptions o)
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", function.name);
         return nil;
     }
+    /* no archives here: with MTLPipelineOptionFailOnBinaryArchiveMiss every stage misses, as Metal does */
+    NVGMTLArchiveScope as;
+    if (!NVGMTLArchiveScopeBegin(&as, self, nil, options, error)) return nil;
     id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)function, nil, 0, error);
+    NVGMTLArchiveScopeEnd(&as);
     /* BindingInfo and ArgumentInfo are the same bit; nil when air2nvvm gives no arguments */
     if (p && reflection && (options & MTLPipelineOptionBindingInfo))
         *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)function, NULL);
@@ -251,21 +269,26 @@ static uint32_t storage_of(MTLResourceOptions o)
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", f.name);
         return nil;
     }
-    if (desc.linkedFunctions.functions.count || desc.preloadedLibraries.count) {
-        if (error) *error = NVGMTLError(4, @"linked functions and preloaded libraries are not supported yet");
+    NSString *refused = NVGMTLComputeLinkingRefusal(desc);
+    if (refused) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"compute pipeline %@: %@", desc.label ?: f.name, refused);
         return nil;
     }
+    /* the descriptor's binary archives first (package 7), then the app cache */
+    NVGMTLArchiveScope as;
+    if (!NVGMTLArchiveScopeBegin(&as, self, desc.binaryArchives, options, error)) return nil;
     id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)f, desc.label, desc.maxTotalThreadsPerThreadgroup, error);
+    NVGMTLArchiveScopeEnd(&as);
     if (p && reflection && (options & MTLPipelineOptionBindingInfo))
         *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)f, NULL);
     return p;
 }
 - (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function completionHandler:(MTLNewComputePipelineStateCompletionHandler)handler
 {
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    NVGMTLCompileAsync(^{   /* NVGMTLPipelineCache.h: compile queue, handler on a global queue */
         NSError *e = nil;
         id<MTLComputePipelineState> p = [self newComputePipelineStateWithFunction:function error:&e];
-        handler(p, e);
+        NVGMTLDeliver(^{ handler(p, e); });
     });
 }
 
