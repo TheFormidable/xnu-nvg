@@ -65,6 +65,29 @@ pantalla espere al semáforo en hardware, sin CPU en el camino; con un único ho
 
 Duplicados y planos por superficie: `nvmtl_fence_hold` del fork (16 superficies por registro; la 17.ª abre otro).
 
+## D1: WindowServer de punta a punta (05-dic)
+
+- **Import exacto.** `nvg_texture_import_requirements` (paquete de texturas) mide la imagen LINEAR que se va a crear
+  de verdad, con sus flags, su usage, la lista sRGB y el tiling, antes de pedir nada al kernel. Si su pitch no es el
+  `bytesPerRow` de la IOSurface, se rechaza ahí. Si necesita más memoria de la que NVGA concede (`bytesPerRow × alto`
+  redondeado a 64 KiB), se rechaza con «alloc X vs granted Y». Cada import registra alloc, granted y el tamaño que
+  da NVGA.
+- **Entre procesos.** Al hacer commit, cada plano que el command buffer usa y en el que este dispositivo no tiene hold
+  propio se consulta a NVGA (`SURF_STATE`). Mientras no esté listo, el commit espera: pausas de 20 µs a 1 ms, hasta
+  `reader_timeout_ns`, que por defecto son 2,5 s. Así WindowServer no compone el drawable de una app antes de que la
+  GPU de la app termine. Estadísticas: `reader_waits`, `reader_wait_ns` y `reader_timeouts`. v2 (hold armado con el
+  timeline) quitará la espera de la CPU.
+- **Formatos de CA/WS:** BGRA8 y BGRA8_sRGB sobre 'BGRA', vistas sRGB, RGBA16Float sobre 'RGhA', BGR10A2 sobre 'l10r',
+  R8 y RG8 sobre 'L008', '2C08' y los planos de '420v'/'420f'.
+- **Recetas de pipelines** (`metal/shader/nvg_shader_recipes.h`). Cada etapa compilada se anota una vez en
+  `pipelines/<app>/recipes.nvgrc`, que sobrevive al cambio de identidad. Al abrir el dispositivo, las recetas de la
+  ejecución anterior se compilan otra vez en segundo plano, entre las compilaciones de la app. Tras instalar un
+  NVGMetal o un driver nuevos, los pipelines de WindowServer ya están cuando los pide.
+- **Pruebas de host:** `test_present` 125/125. `test_present_xproc`: dos procesos con un plano; la escritura de la app
+  sigue en vuelo 300 ms, la lectura de «WindowServer» espera y ve exactamente el verde de la app; sin espera por holds
+  propios; timeout. `test_shader_cache` 102/102.
+- **Sonda** `nvgmetal_present`: secciones `formats` y `xproc` (ver arriba).
+
 ## Qué rechaza (nil + NSError con el motivo, nunca se finge)
 
 - Sin NVGAccelerator (no hay conexión o el runtime no da el token): ninguna textura IOSurface.

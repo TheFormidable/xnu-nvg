@@ -72,6 +72,13 @@ void nvg_shader_stage_free(struct nvg_shader_stage *st);
 #define NVG_SHADER_USE_UNMEASURED 0x10u
 #define NVG_SHADER_USE_BANK0_16(u) ((u) >> 16)
 
+/* Called after a stage was translated and compiled here (not served from an archive or the app cache), with the inputs
+ * nvg_shader_stage_nvuc got. NVGMetal records them (nvg_shader_recipes.h) so that a new NVGMetal or driver compiles
+ * them again before the app asks (WindowServer's first frames). NULL turns it off. */
+typedef void (*nvg_shader_compiled_fn)(void *ctx, int stage, const struct nvg_shader_fn *fn, const struct nvg_render_state *rs,
+                                       const struct nvg_fragment_reads *reads, const char *link);
+void nvg_shader_on_compiled(struct nvg_shader *s, nvg_shader_compiled_fn fn, void *ctx);
+
 /* One function to NVuc. stage: the AIR2NVVM_* the caller expects (refused otherwise). rs: the render pipeline (graphics
  * stages; NULL for a kernel); reads: the fragment's live reads (vertex and mesh stages); link: the --link of the
  * varyings already placed (NULL: none), every other varying placed by --link-auto. */

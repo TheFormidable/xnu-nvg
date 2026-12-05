@@ -39,6 +39,9 @@ Claim `ICB` = phase 1; `FAMILY_COMMON3` also needs `ICB_GPU` (phase 2), so it st
 `cpu-modified-after-encode`, `refusals`), then `NVGMETAL_ICB PASS k/n`. `gpu-encode` and `gpu-range` print
 `FAIL 0/0 phase 2` outside the total. The run is never skipped because of what the device answers.
 
+`ICB` is **on** since nvgm14-35 (14th K1 boot, 05-dic): out30 = m3 f2d9e12 + runtime rt-109, `NVGMETAL_ICB PASS 39/39`,
+rc 0, no Xid, with pixel readback in `cpu-render`. `ICB_GPU`, Common3 and Mac2 stay NO.
+
 Run (GPU window, after the bundle is built): `nvgmetal_icb OUT/NVGMetal.bundle OUT/nvgmetal_icb.metallib`; with `-`
 instead of the bundle it runs on Apple's driver as the reference.
 

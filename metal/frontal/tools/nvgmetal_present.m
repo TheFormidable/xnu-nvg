@@ -9,6 +9,15 @@
  *   render-clear    a render pass clears the texture to a colour: read back by the GPU and by an IOSurface lock
  *   nv12            a two-plane '420v' surface: R8 on plane 0, RG8 on plane 1, each written by the GPU, each read back
  *                   by a lock at its own offset
+ *   formats         every format CoreAnimation and WindowServer put on IOSurfaces (D1): 'BGRA' as BGRA8Unorm and as
+ *                   BGRA8Unorm_sRGB, an sRGB view of a 'BGRA' texture, 'RGhA' as RGBA16Float, 'l10r' as BGR10A2Unorm,
+ *                   'L008' as R8Unorm, '2C08' as RG8Unorm and both planes of '420f': CPU write -> GPU read, GPU write ->
+ *                   lock read, byte for byte
+ *   xproc           two processes on one IOSurface, as an app and WindowServer: a child process (this binary again)
+ *                   renders green into a global IOSurface with a command buffer that waits for a shared event it
+ *                   signals 300 ms after the commit; the parent reads the surface on the GPU as soon as the child
+ *                   committed. The parent's commit must wait for the child's write hold (NVGA SURF_STATE) and read green
+ *                   (the surface starts zeroed). Prints how long the commit waited.
  *   window          a window with a CAMetalLayer on this device presents N frames (default 240) cycling red, green,
  *                   blue and white every 60 frames; each drawable's texture is an IOSurface texture, every 30th frame
  *                   is read back and checked, and the presented handler must report a presentation time for the frames.
@@ -22,6 +31,9 @@
 #import <IOSurface/IOSurfaceRef.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 static int checks, failed;
 static void check(int ok, NSString *what)
@@ -304,14 +316,195 @@ static void window_test(id<MTLDevice> d, id<MTLCommandQueue> q, NSUInteger frame
     [w close];
 }
 
+/* ---- formats (D1) ------------------------------------------------------------------------------------------------ */
+static void cpu_fill(IOSurfaceRef s, size_t plane, int planar, uint32_t gen, NSUInteger w, NSUInteger h, NSUInteger bpp)
+{
+    IOSurfaceLock(s, 0, NULL);
+    uint8_t *base = planar ? IOSurfaceGetBaseAddressOfPlane(s, plane) : IOSurfaceGetBaseAddress(s);
+    const size_t row = planar ? IOSurfaceGetBytesPerRowOfPlane(s, plane) : IOSurfaceGetBytesPerRow(s);
+    for (NSUInteger y = 0; y < h; y++)
+        for (NSUInteger x = 0; x < w * bpp; x++) base[y * row + x] = pat(gen, y * w * bpp + x);
+    IOSurfaceUnlock(s, 0, NULL);
+}
+static long data_compare(NSData *got, uint32_t gen)
+{
+    if (!got) return -2;
+    for (NSUInteger i = 0; i < got.length; i++) if (((const uint8_t *)got.bytes)[i] != pat(gen, i)) return (long)i;
+    return -1;
+}
+/* one plane: CPU write -> GPU read, then GPU write -> lock read */
+static void format_case(id<MTLDevice> d, id<MTLCommandQueue> q, IOSurfaceRef s, size_t plane, int planar, MTLPixelFormat pf,
+                        NSUInteger w, NSUInteger h, NSUInteger bpp, NSString *name)
+{
+    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:pf width:w height:h mipmapped:NO];
+    td.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+    td.storageMode = MTLStorageModeShared;
+    id<MTLTexture> t = [d newTextureWithDescriptor:td iosurface:s plane:plane];
+    check(t != nil, [NSString stringWithFormat:@"formats %@: texture%@", name, t ? @"" : @" (see the NVGMetal log)"]);
+    if (!t) return;
+    cpu_fill(s, plane, planar, 11, w, h, bpp);
+    long bad = data_compare(gpu_read(q, t, bpp, name), 11);
+    check(bad == -1, [NSString stringWithFormat:@"formats %@: the GPU reads what the CPU wrote (first wrong byte %ld)", name, bad]);
+    if (gpu_write(q, t, bpp, 12, name)) {
+        bad = lock_compare(s, plane, planar, 12, w, h, bpp);
+        check(bad == -1, [NSString stringWithFormat:@"formats %@: a lock reads what the GPU wrote (first wrong byte %ld)", name, bad]);
+    }
+}
+static void formats(id<MTLDevice> d, id<MTLCommandQueue> q)
+{
+    const struct { uint32_t fourcc, bpe; MTLPixelFormat pf; const char *name; } f[] = {
+        { 'BGRA', 4, MTLPixelFormatBGRA8Unorm, "BGRA/BGRA8Unorm" },
+        { 'BGRA', 4, MTLPixelFormatBGRA8Unorm_sRGB, "BGRA/BGRA8Unorm_sRGB" },
+        { 'RGhA', 8, MTLPixelFormatRGBA16Float, "RGhA/RGBA16Float" },
+        { 'l10r', 4, MTLPixelFormatBGR10A2Unorm, "l10r/BGR10A2Unorm" },
+        { 'L008', 1, MTLPixelFormatR8Unorm, "L008/R8Unorm" },
+        { '2C08', 2, MTLPixelFormatRG8Unorm, "2C08/RG8Unorm" },
+    };
+    const uint32_t W = 200, H = 96;   /* a width whose rows are not a power of two */
+    for (size_t i = 0; i < sizeof f / sizeof f[0]; i++) {
+        IOSurfaceRef s = make_surface(W, H, f[i].fourcc, f[i].bpe);
+        NSString *name = @(f[i].name);
+        check(s != NULL, [NSString stringWithFormat:@"formats %@: IOSurfaceCreate %ux%u (%zu bytes a row)", name, W, H,
+                          s ? IOSurfaceGetBytesPerRow(s) : 0]);
+        if (!s) continue;
+        format_case(d, q, s, 0, 0, f[i].pf, W, H, f[i].bpe, name);
+        CFRelease(s);
+    }
+    /* an sRGB view of a 'BGRA' texture (CoreAnimation's drawables in sRGB): the same bytes through the view */
+    IOSurfaceRef s = make_surface(W, H, 'BGRA', 4);
+    if (s) {
+        MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:W height:H mipmapped:NO];
+        td.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget | MTLTextureUsagePixelFormatView;
+        td.storageMode = MTLStorageModeShared;
+        id<MTLTexture> t = [d newTextureWithDescriptor:td iosurface:s plane:0];
+        id<MTLTexture> v = [t newTextureViewWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB];
+        check(t && v, @"formats BGRA sRGB view: texture and view");
+        if (v) {
+            cpu_fill(s, 0, 0, 13, W, H, 4);
+            long bad = data_compare(gpu_read(q, v, 4, @"sRGB view"), 13);
+            check(bad == -1, [NSString stringWithFormat:@"formats BGRA sRGB view: the view reads the surface's bytes (first wrong byte %ld)", bad]);
+        }
+        CFRelease(s);
+    }
+    /* '420f' (full range): the planes are R8 and RG8 like '420v' */
+    {
+        const size_t r0 = IOSurfaceAlignProperty(kIOSurfacePlaneBytesPerRow, 128), s0 = r0 * 64, s1 = r0 * 32;
+        NSDictionary *y = @{ (id)kIOSurfacePlaneWidth: @128, (id)kIOSurfacePlaneHeight: @64, (id)kIOSurfacePlaneBytesPerElement: @1,
+                             (id)kIOSurfacePlaneBytesPerRow: @(r0), (id)kIOSurfacePlaneOffset: @0, (id)kIOSurfacePlaneSize: @(s0) };
+        NSDictionary *c = @{ (id)kIOSurfacePlaneWidth: @64, (id)kIOSurfacePlaneHeight: @32, (id)kIOSurfacePlaneBytesPerElement: @2,
+                             (id)kIOSurfacePlaneBytesPerRow: @(r0), (id)kIOSurfacePlaneOffset: @(s0), (id)kIOSurfacePlaneSize: @(s1) };
+        NSDictionary *p = @{ (id)kIOSurfaceWidth: @128, (id)kIOSurfaceHeight: @64, (id)kIOSurfacePixelFormat: @((uint32_t)'420f'),
+                             (id)kIOSurfacePlaneInfo: @[ y, c ], (id)kIOSurfaceAllocSize: @(s0 + s1) };
+        IOSurfaceRef f420 = IOSurfaceCreate((__bridge CFDictionaryRef)p);
+        check(f420 != NULL, @"formats 420f: IOSurfaceCreate 128x64");
+        if (f420) {
+            format_case(d, q, f420, 0, 1, MTLPixelFormatR8Unorm, 128, 64, 1, @"420f plane 0/R8Unorm");
+            format_case(d, q, f420, 1, 1, MTLPixelFormatRG8Unorm, 64, 32, 2, @"420f plane 1/RG8Unorm");
+            CFRelease(f420);
+        }
+    }
+}
+
+/* ---- two processes (D1) ------------------------------------------------------------------------------------------ */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   /* global IOSurfaces: the simplest way to share one in a probe */
+static int xproc_child(id<MTLDevice> d, uint32_t sid)
+{
+    IOSurfaceRef s = IOSurfaceLookup(sid);
+    if (!s) { printf("xproc-child: IOSurfaceLookup(%u) failed\n", sid); return 3; }
+    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                width:IOSurfaceGetWidth(s) height:IOSurfaceGetHeight(s) mipmapped:NO];
+    td.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+    td.storageMode = MTLStorageModeShared;
+    id<MTLTexture> t = [d newTextureWithDescriptor:td iosurface:s plane:0];
+    id<MTLSharedEvent> ev = [d newSharedEvent];
+    id<MTLCommandQueue> q = [d newCommandQueue];
+    if (!t || !ev || !q) { printf("xproc-child: texture %p event %p\n", (__bridge void *)t, (__bridge void *)ev); return 4; }
+    id<MTLCommandBuffer> cb = [q commandBuffer];
+    [cb encodeWaitForEvent:ev value:1];          /* the write stays in flight until the CPU signals */
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    rp.colorAttachments[0].texture = t;
+    rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+    rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+    rp.colorAttachments[0].clearColor = MTLClearColorMake(0.0, 1.0, 0.0, 1.0);
+    id<MTLRenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:rp];
+    [re endEncoding];
+    [cb commit];
+    printf("xproc-child: committed\n");
+    fflush(stdout);
+    usleep(300000);
+    ev.signaledValue = 1;
+    [cb waitUntilCompleted];
+    printf("xproc-child: status %ld\n", (long)cb.status);
+    CFRelease(s);
+    return cb.status == MTLCommandBufferStatusCompleted ? 0 : 5;
+}
+static void xproc(id<MTLDevice> d, id<MTLCommandQueue> q, const char *self, const char *bundle, const char *svc)
+{
+    const uint32_t W = 256, H = 128;
+    NSDictionary *p = @{ (id)kIOSurfaceWidth: @(W), (id)kIOSurfaceHeight: @(H), (id)kIOSurfaceBytesPerElement: @4,
+                         (id)kIOSurfacePixelFormat: @((uint32_t)'BGRA'), (id)kIOSurfaceIsGlobal: @YES,
+                         (id)kIOSurfaceBytesPerRow: @(IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, (size_t)W * 4)) };
+    IOSurfaceRef s = IOSurfaceCreate((__bridge CFDictionaryRef)p);
+    check(s != NULL, @"xproc: global IOSurface");
+    if (!s) return;
+    IOSurfaceLock(s, 0, NULL);
+    memset(IOSurfaceGetBaseAddress(s), 0, IOSurfaceGetAllocSize(s));
+    IOSurfaceUnlock(s, 0, NULL);
+    NSTask *child = [NSTask new];
+    char abs[PATH_MAX];
+    child.executableURL = [NSURL fileURLWithPath:@(realpath(self, abs) ? abs : self)];
+    child.arguments = @[ @(bundle), @(svc), @"--xproc-child", [NSString stringWithFormat:@"%u", IOSurfaceGetID(s)] ];
+    NSPipe *out = [NSPipe pipe];
+    child.standardOutput = out;
+    NSError *err = nil;
+    if (![child launchAndReturnError:&err]) { check(0, [NSString stringWithFormat:@"xproc: child: %@", err.localizedDescription]); CFRelease(s); return; }
+    /* wait for "committed" */
+    NSMutableString *said = [NSMutableString string];
+    NSFileHandle *fh = out.fileHandleForReading;
+    while (![said containsString:@"committed"] && ![said containsString:@"failed"] && child.running) {
+        NSData *chunk = [fh availableData];
+        if (!chunk.length) break;
+        [said appendString:[[NSString alloc] initWithData:chunk encoding:NSUTF8StringEncoding] ?: @""];
+    }
+    const int committed = [said containsString:@"committed"];
+    check(committed, [NSString stringWithFormat:@"xproc: the child committed its write (%@)",
+                      [said stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet]]);
+    if (committed) {
+        MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:W height:H mipmapped:NO];
+        td.usage = MTLTextureUsageShaderRead;
+        td.storageMode = MTLStorageModeShared;
+        id<MTLTexture> t = [d newTextureWithDescriptor:td iosurface:s plane:0];
+        const CFTimeInterval t0 = CACurrentMediaTime();
+        NSData *got = t ? gpu_read(q, t, 4, @"xproc") : nil;
+        const double ms = (CACurrentMediaTime() - t0) * 1000.0;
+        long bad = -1;
+        for (NSUInteger i = 0; got && i < got.length; i += 4) {
+            const uint8_t *px = (const uint8_t *)got.bytes + i;
+            if (px[0] != 0 || px[1] != 0xff || px[2] != 0 || px[3] != 0xff) { bad = (long)i; break; }
+        }
+        printf("xproc: the read took %.1f ms (the child's write was in flight for ~300 ms)\n", ms);
+        check(got && bad < 0, [NSString stringWithFormat:@"xproc: the parent's GPU read sees the child's green (first wrong byte %ld)", bad]);
+        check(ms >= 150.0, [NSString stringWithFormat:@"xproc: the parent's commit waited for the child's write hold (%.1f ms)", ms]);
+    }
+    [child waitUntilExit];
+    NSData *rest = [fh readDataToEndOfFile];
+    if (rest.length) printf("%s", [[NSString alloc] initWithData:rest encoding:NSUTF8StringEncoding].UTF8String ?: "");
+    check(child.terminationStatus == 0, [NSString stringWithFormat:@"xproc: the child ended with %d", child.terminationStatus]);
+    CFRelease(s);
+}
+#pragma clang diagnostic pop
+
 int main(int argc, char **argv)
 {
     @autoreleasepool {
         if (argc < 2) { fprintf(stderr, "usage: %s NVGMetal.bundle [service] [--frames N] [--no-window]\n", argv[0]); return 2; }
         const char *svc_name = "NVGAccelerator";
         NSUInteger frames = 240; int window = 1;
+        long child_surface = -1;
         for (int i = 2; i < argc; i++) {
             if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = (NSUInteger)strtoul(argv[++i], NULL, 10);
+            else if (!strcmp(argv[i], "--xproc-child") && i + 1 < argc) child_surface = strtol(argv[++i], NULL, 10);
             else if (!strcmp(argv[i], "--no-window")) window = 0;
             else svc_name = argv[i];
         }
@@ -324,9 +517,12 @@ int main(int argc, char **argv)
         id<MTLDevice> d = [[cls alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
         IOObjectRelease(svc);
         if (!d) { printf("NVGMETAL_PRESENT FAIL NVGMTLDevice refused (see the NVGMetal lines of the log)\n"); return 1; }
+        if (child_surface >= 0) return xproc_child(d, (uint32_t)child_surface);
         printf("device %s on %s\n", d.name.UTF8String, svc_name);
         id<MTLCommandQueue> q = [d newCommandQueue];
         surface_tests(d, q);
+        formats(d, q);
+        xproc(d, q, argv[0], argv[1], svc_name);
         layer_formats(d);
         if (window && frames) window_test(d, q, frames);
         if (failed) printf("NVGMETAL_PRESENT FAIL %d/%d failed\n", failed, checks);

@@ -19,6 +19,7 @@
 #include <unistd.h>
 #include "nvg_shader.h"
 #include "nvg_shader_cache.h"
+#include "nvg_shader_recipes.h"
 #include "nvg_s3_blob.h"
 #include "nvg_s3_compile.h"
 
@@ -97,6 +98,7 @@ void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) NEVER(
 void nvg_s3_state_compute_used(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t sh,
                                const struct nvg_s3_use *u) NEVER()
 void nvg_s3_state_graphics_used(uint8_t st[NVG_S3_STATE_SIZE], int g, int s) NEVER()
+void nvg_s3_state_graphics_mem(uint8_t st[NVG_S3_STATE_SIZE], int f, const struct nvg_s3_mem *m) NEVER()
 int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) NEVER()
 VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *l,
                                         const uint8_t *v, size_t vl, const uint8_t *f, size_t fl, const struct nvg_s3_twin_spec *t,
@@ -104,6 +106,7 @@ VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPi
 #pragma GCC diagnostic pop
 
 /* ==== helpers ======================================================================================================= */
+static int stop_after_two(void *ctx) { return ++*(int *)ctx > 2; }
 static void p11(struct nvg_render_state *rs, uint32_t write_mask) {
     memset(rs, 0, sizeof *rs);
     rs->color_count = 1; rs->color[0].pixel_format = 53; rs->color[0].write_mask = write_mask;
@@ -370,6 +373,72 @@ int main(int argc, char **argv) {
     nvg_shader_stage_free(&b);
     nvg_shader_cache_stats(tiny, &ss);
     CHECK(ss.failed_stores == 1 && ss.stores == 0);
+
+    /* ---- recipes (D1): what was compiled is compiled again for a new identity before anyone asks --------------- */
+    {
+        char jp[4400], rdir[4400];
+        snprintf(jp, sizeof jp, "%s/recipes.nvgrc", app);
+        struct nvg_recipes *rj = nvg_recipes_open(jp);
+        CHECK(rj && nvg_recipes_count(rj) == 0);
+        struct nvg_shader_cache *rc = nvg_shader_cache_create(&id, dir, 0);
+        struct nvg_shader *rs1 = nvg_shader_create((struct nvg_s3_compiler *)1, "/bundle/templates", "/bundle/dp", 2);
+        nvg_shader_set_cache(rs1, rc);
+        nvg_shader_on_compiled(rs1, nvg_recipes_note, rj);
+        struct nvg_render_state r11;
+        p11(&r11, 0xf);
+        const unsigned t0 = n_translate, c0 = n_compile;
+        CHECK(stage(rs1, "0 kernel R1", AIR2NVVM_KERNEL, NULL, NULL, "3=7", &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(stage(rs1, "1 vertex R2", AIR2NVVM_VERTEX, &r11, "2 fragment R3", NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(stage(rs1, "2 fragment R3", AIR2NVVM_FRAGMENT, &r11, NULL, NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(n_compile == c0 + 3 && nvg_recipes_count(rj) == 3);
+        CHECK(stage(rs1, "0 kernel R1", AIR2NVVM_KERNEL, NULL, NULL, "3=7", &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(n_compile == c0 + 3 && nvg_recipes_count(rj) == 3);   /* a hit records nothing */
+        nvg_recipes_close(rj);
+        rj = nvg_recipes_open(jp);                                   /* another process: the journal's recipes are known */
+        CHECK(rj && nvg_recipes_count(rj) == 3);
+        nvg_shader_on_compiled(rs1, nvg_recipes_note, rj);
+        CHECK(stage(rs1, "2 fragment R3", AIR2NVVM_FRAGMENT, &r11, NULL, "9=1", &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(nvg_recipes_count(rj) == 4);
+        nvg_recipes_close(rj);
+        nvg_shader_destroy(rs1); nvg_shader_cache_destroy(rc);
+        /* a new NVGMetal (identity id2): its cache is empty, the journal survives the old identity's removal */
+        char d2[4400];
+        CHECK(!nvg_shader_cache_app_dir(app, &id2, d2, sizeof d2));
+        CHECK(count_files(dir, ".nvgsc") <= 0 && stat(jp, &st) == 0);   /* the old identity's directory is gone */
+        snprintf(rdir, sizeof rdir, "%s", d2);
+        struct nvg_shader_cache *rc2 = nvg_shader_cache_create(&id2, rdir, 0);
+        struct nvg_shader *rs2 = nvg_shader_create((struct nvg_s3_compiler *)1, "/bundle/templates", "/bundle/dp", 2);
+        nvg_shader_set_cache(rs2, rc2);
+        rj = nvg_recipes_open(jp);
+        nvg_shader_on_compiled(rs2, nvg_recipes_note, rj);
+        struct nvg_recipes_warm_stats ws;
+        const unsigned c1 = n_compile;
+        CHECK(nvg_recipes_warm(jp, rs2, NULL, NULL, NULL, NULL, &ws) == 0);
+        CHECK(ws.recipes == 4 && ws.done == 4 && !ws.failed && !ws.skipped && !ws.stopped);
+        CHECK(n_compile == c1 + 4 && count_files(rdir, ".nvgsc") == 4 && nvg_recipes_count(rj) == 4);
+        /* the app's own requests are hits now */
+        const unsigned t1 = n_translate;
+        CHECK(stage(rs2, "1 vertex R2", AIR2NVVM_VERTEX, &r11, "2 fragment R3", NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(stage(rs2, "0 kernel R1", AIR2NVVM_KERNEL, NULL, NULL, "3=7", &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(n_translate == t1 && n_compile == c1 + 4);
+        /* warming again compiles nothing */
+        CHECK(nvg_recipes_warm(jp, rs2, NULL, NULL, NULL, NULL, &ws) == 0 && ws.done == 4 && n_compile == c1 + 4);
+        (void)t0;
+        /* stop() between recipes */
+        int calls = 0;
+        CHECK(nvg_recipes_warm(jp, rs2, NULL, NULL, stop_after_two, &calls, &ws) == 0 && ws.stopped && ws.done == 2);
+        /* a journal of a build with other struct sizes is not replayed, and is started anew when opened */
+        nvg_recipes_close(rj);
+        FILE *jf = fopen(jp, "r+b");
+        uint32_t other = 1; fseek(jf, 8, SEEK_SET); fwrite(&other, 4, 1, jf); fclose(jf);
+        CHECK(nvg_recipes_warm(jp, rs2, NULL, NULL, NULL, NULL, &ws) == 0 && ws.skipped == 4 && ws.done == 0);
+        rj = nvg_recipes_open(jp);
+        CHECK(rj && nvg_recipes_count(rj) == 0);
+        nvg_recipes_close(rj);
+        /* no journal: nothing to read */
+        CHECK(nvg_recipes_warm("/nonexistent/recipes.nvgrc", rs2, NULL, NULL, NULL, NULL, &ws) == -1);
+        nvg_shader_destroy(rs2); nvg_shader_cache_destroy(rc2);
+    }
 
     nvg_shader_stage_free(&a);
     nvg_shader_destroy(s); nvg_shader_destroy(s2);

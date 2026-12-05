@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+// pb45 (layout_oracle local): a dynamically indexed private array, which NVIDIA's compiler puts in local memory (NVuc section 0x15)
+#version 450
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(location = 0) in vec4 col;
+layout(location = 0) out vec4 o;
+void main() {
+    vec4 a[8];
+    for (int i = 0; i < 8; i++) a[i] = col * float(i + int(r1));
+    o = a[int(r0) & 7] + a[int(col.x * 7.0) & 7];
+}

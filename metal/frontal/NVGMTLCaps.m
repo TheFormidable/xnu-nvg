@@ -39,6 +39,22 @@ static const struct nvg_claims *claims(void)
     return &k;
 }
 
+/* D8: what the compositor asks. In WindowServer (NVGMTLIsCompositor) each capability question is logged once per
+ * argument with the answer given, so the K1 boot that runs WindowServer on NVGMetal shows which answers it read:
+ *   log show --last boot --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal: ws caps"' */
+static long long ws(const char *sel, long long arg, long long answer)
+{
+    if (!NVGMTLIsCompositor()) return answer;
+    static NSMutableSet<NSString *> *seen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
+    NSString *key = [NSString stringWithFormat:@"%s(%lld)", sel, arg];
+    BOOL first = NO;
+    @synchronized (seen) { if (seen.count < 1024 && ![seen containsObject:key]) { [seen addObject:key]; first = YES; } }
+    if (first) NVGMTLLog("ws caps %s = %lld", key.UTF8String, answer);
+    return answer;
+}
+
 void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     char rep[4096];
@@ -48,27 +64,39 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 }
 
 @implementation NVGMTLDevice (Caps)
-- (BOOL)supportsFamily:(MTLGPUFamily)family { return nvg_caps_supports_family(nvg_device_caps(self.core), claims(), (int64_t)family); }
+- (BOOL)supportsFamily:(MTLGPUFamily)family
+{
+    return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(nvg_device_caps(self.core), claims(), (int64_t)family));
+}
 - (MTLArgumentBuffersTier)argumentBuffersSupport
 {
-    return nvg_caps_argument_buffers_tier(nvg_device_caps(self.core), claims()) ? MTLArgumentBuffersTier2 : MTLArgumentBuffersTier1;
+    int t2 = nvg_caps_argument_buffers_tier(nvg_device_caps(self.core), claims());
+    return (MTLArgumentBuffersTier)ws("argumentBuffersSupport", 0, t2 ? MTLArgumentBuffersTier2 : MTLArgumentBuffersTier1);
 }
 - (MTLReadWriteTextureTier)readWriteTextureSupport
 {
+    MTLReadWriteTextureTier t;
     switch (nvg_caps_read_write_texture_tier(nvg_device_caps(self.core), claims())) {
-    case 2: return MTLReadWriteTextureTier2;
-    case 1: return MTLReadWriteTextureTier1;
-    default: return MTLReadWriteTextureTierNone;
+    case 2: t = MTLReadWriteTextureTier2; break;
+    case 1: t = MTLReadWriteTextureTier1; break;
+    default: t = MTLReadWriteTextureTierNone; break;
     }
+    return (MTLReadWriteTextureTier)ws("readWriteTextureSupport", 0, t);
 }
-- (BOOL)supportsTextureSampleCount:(NSUInteger)n { return nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n); }
-- (BOOL)supportsBCTextureCompression { return nvg_caps_supports_bc(nvg_device_caps(self.core), claims()); }
-- (NSUInteger)maxBufferLength { return (NSUInteger)nvg_caps_max_buffer_length(nvg_device_caps(self.core)); }
+- (BOOL)supportsTextureSampleCount:(NSUInteger)n
+{
+    return (BOOL)ws("supportsTextureSampleCount", (long long)n, nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n));
+}
+- (BOOL)supportsBCTextureCompression { return (BOOL)ws("supportsBCTextureCompression", 0, nvg_caps_supports_bc(nvg_device_caps(self.core), claims())); }
+- (NSUInteger)maxBufferLength { return (NSUInteger)ws("maxBufferLength", 0, (long long)nvg_caps_max_buffer_length(nvg_device_caps(self.core))); }
 /* package Angry Birds: what Unity asks besides the families. MTLFeatureSet is deprecated but still asked: answered as
  * the family or tier each macOS set became (nvg_caps_supports_feature_set), never more. */
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"   /* MTLFeatureSet: deprecated since macOS 13, still asked */
-- (BOOL)supportsFeatureSet:(MTLFeatureSet)fs { return nvg_caps_supports_feature_set(nvg_device_caps(self.core), claims(), (int64_t)fs); }
+- (BOOL)supportsFeatureSet:(MTLFeatureSet)fs
+{
+    return (BOOL)ws("supportsFeatureSet", (long long)fs, nvg_caps_supports_feature_set(nvg_device_caps(self.core), claims(), (int64_t)fs));
+}
 #pragma clang diagnostic pop
 /* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */
 - (BOOL)supportsRasterizationRateMapWithLayerCount:(NSUInteger)n { (void)n; return NO; }
