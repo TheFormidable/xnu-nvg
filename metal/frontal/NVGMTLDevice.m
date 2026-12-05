@@ -73,6 +73,30 @@ static NSString *key_cache_path(void)
     NVGMTLArchitecture *_arch;
 }
 
+/* Metal's device list (MTLCopyAllDevices -> MTLIOAccelService -> MTLAddDevice, the path of every AppKit window) asserts
+ * that a driver's device conforms to MTLDeviceSPI as well as MTLDevice (19th K1: SecurityAgent aborted there). Apple's
+ * drivers declare it on their concrete class; the protocol is not in the public SDK, so it is added from Metal's own
+ * runtime metadata. MTLAddDevice then calls -initLimits, -initFeatureQueries and -initWorkarounds: what _MTLDevice
+ * implements is inherited; one it lacks gets a method that does nothing (no feature queries or workarounds of Apple's
+ * GPUs apply to this device), logged so the census sees it. */
+static void nvg_noop_init(id self, SEL _cmd)
+{
+    (void)self;
+    NVGMTLLog("%s: not implemented by Metal's base class, nothing to do for this device", sel_getName(_cmd));
+}
+
++ (void)load
+{
+    Protocol *spi = objc_getProtocol("MTLDeviceSPI");
+    if (!spi) NVGMTLLog("Metal has no MTLDeviceSPI protocol: MTLCopyAllDevices may refuse NVGMTLDevice");
+    else if (!class_conformsToProtocol(self, spi) && !class_addProtocol(self, spi)) NVGMTLLog("cannot add MTLDeviceSPI to NVGMTLDevice");
+    const char *inits[] = { "initLimits", "initFeatureQueries", "initWorkarounds" };
+    for (unsigned i = 0; i < sizeof inits / sizeof *inits; i++) {
+        SEL s = sel_registerName(inits[i]);
+        if (!class_respondsToSelector(self, s)) class_addMethod(self, s, (IMP)nvg_noop_init, "v@:");
+    }
+}
+
 - (instancetype)initWithAcceleratorPort:(mach_port_t)port
 {
     /* super first: returning nil before it would free an object whose base was never initialised (Metal's device list
