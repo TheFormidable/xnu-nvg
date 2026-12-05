@@ -197,6 +197,13 @@ int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t primitive, uint32_t inde
 VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *index_buffer,
                                         uint64_t index_offset, uint32_t index_type);
 
+/* The encoder's pipeline and both stages' buffers (setBuffer, setBytes): saved before an indirect command buffer that
+ * changes them is replayed (executeCommandsInBuffer:withRange:), restored after it. nvg_render_save: NULL after
+ * nvg_cmd_fail (outside an encoder, no memory). nvg_render_restore reapplies the state and frees s (NULL: nothing). */
+struct nvg_render_saved;
+struct nvg_render_saved *nvg_render_save(struct nvg_cmd *c);
+void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *s);
+
 /* drawPrimitives:indirectBuffer:indirectBufferOffset: and drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:
  * indirectBuffer:indirectBufferOffset:: the indirect buffer's use joins the segment, then nvg_render_prepare_draw and
  * the arguments package's nvg_args_draw_indirect / nvg_args_draw_indexed_indirect (nvg_args.h). Without that package

@@ -38,4 +38,13 @@ enum { NVG_S3_COMPILE_OK = 0, NVG_S3_COMPILE_BAD_GLVC = 1, NVG_S3_COMPILE_DESERI
  * compiler's thread safety outside the ICD's own locking has not been measured. */
 int nvg_s3_compile(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len);
 
+/* What the compiler reports besides the NVuc, which the S3 state block needs (nvg_s3_blob.h nvg_s3_state_compute_used).
+ * bank0_16: how much of constant bank 0 the code reads, in 16-byte units: the word the compiler leaves at +0x90 of the
+ * compile request (0 before the compile). It is ceil(end of the highest bank-0 read / 16) in all 43 MetalTest kernels
+ * checked against their SASS (nvdisasm), and the driver's own exports carry that value at state +0x68 (pb40c, pb41,
+ * pb42: 3 with push word 3 at c[0x0][0x2c], 4 with word 4, 0xe with a texture handle at c[0x0][0xd0]). */
+struct nvg_s3_compile_info { uint32_t bank0_16; };
+int nvg_s3_compile_info(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
+                        struct nvg_s3_compile_info *info);
+
 #endif

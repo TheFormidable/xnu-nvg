@@ -5,6 +5,7 @@
  * never approximated by a neighbour mode. */
 #include "nvg_texture_pkg.h"
 #include <float.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -217,4 +218,138 @@ int nvg_sampler_with_lod_clamp(struct nvg_device *d, const struct nvg_sampler *s
     if (!has) { nvg_say(why, n, "lod clamps on a sampler that was not made from a MTLSamplerDescriptor"); return -1; }
     m.lod_min = lod_min; m.lod_max = lod_max;
     return nvg_sampler_from_metal(d, &m, out, why, n);
+}
+
+/* ---- constexpr samplers ------------------------------------------------------------------------------------------- */
+/* AIR's __air_sampler_state, word 0 (measured with Apple's metal compiler on 25G342, 05-dic, one function per value:
+ * metal/frontal/tools/constexpr-samplers/):
+ *   bits  0-2   s address      0 clamp_to_zero or clamp_to_border (the border color says which), 1 clamp_to_edge,
+ *   bits  3-5   t address        2 repeat, 3 mirrored_repeat
+ *   bits  6-8   r address
+ *   bits  9-10  mag filter     0 nearest, 1 linear
+ *   bits 11-12  min filter
+ *   bits 13-14  mip filter     0 none, 1 nearest, 2 linear
+ *   bit  15     coord::pixel
+ *   bits 16-19  compare        1 less, 2 less_equal, 3 greater, 4 greater_equal, 5 equal, 6 not_equal, 7 always,
+ *                              8 never (also what a sampler without compare_func gets: MSL has no compare_func::none)
+ *   bits 20-23  max_anisotropy - 1
+ *   bits 24-39  lod_clamp min  as a half
+ *   bits 40-55  lod_clamp max  as a half (0x7bff, the largest half, when not given)
+ *   bits 56-57  border color   0 transparent black, 1 opaque black, 2 opaque white
+ * Word 1 was 0 in every one of them. Any value outside these, or any other bit set, is refused: it is not measured. */
+static float half_to_float(uint16_t h)   /* exact: every half is a float */
+{
+    uint32_t sign = (uint32_t)(h >> 15) << 31, e = (h >> 10) & 31u, f = h & 1023u, bits;
+    if (e == 31) bits = sign | 0x7f800000u | (f << 13);                    /* inf, nan */
+    else if (e) bits = sign | ((e + 112u) << 23) | (f << 13);              /* normal */
+    else if (!f) bits = sign;                                                /* zero */
+    else {                                                                   /* subnormal: normalize */
+        e = 113;
+        while (!(f & 1024u)) { f <<= 1; e--; }
+        bits = sign | (e << 23) | ((f & 1023u) << 13);
+    }
+    float v;
+    memcpy(&v, &bits, sizeof v);
+    return v;
+}
+int nvg_sampler_desc_from_air(uint64_t w0, uint64_t w1, struct nvg_sampler_desc *m, char *why, size_t n)
+{
+    static const uint32_t addr[4] = { 4 /* ClampToZero, or ClampToBorderColor: below */, 0 /* ClampToEdge */, 2 /* Repeat */,
+                                      3 /* MirrorRepeat */ };
+    static const uint32_t cmp[9] = { UINT32_MAX, 1 /* Less */, 3 /* LessEqual */, 4 /* Greater */, 6 /* GreaterEqual */,
+                                     2 /* Equal */, 5 /* NotEqual */, 7 /* Always */, 0 /* Never */ };
+    memset(m, 0, sizeof *m);
+    nvg_say(why, n, "ok");
+    uint32_t s = w0 & 7, t = (w0 >> 3) & 7, r = (w0 >> 6) & 7, mag = (w0 >> 9) & 3, min = (w0 >> 11) & 3, mip = (w0 >> 13) & 3;
+    uint32_t c = (w0 >> 16) & 15, an = (uint32_t)((w0 >> 20) & 15) + 1, border = (w0 >> 56) & 3;
+    if (w1 || (w0 >> 58)) {
+        nvg_say(why, n, "constexpr sampler 0x%016llx 0x%016llx: bits nobody measured (only word 0, bits 0-57, are known)",
+                (unsigned long long)w0, (unsigned long long)w1);
+        return -1;
+    }
+    if (s > 3 || t > 3 || r > 3) { nvg_say(why, n, "constexpr sampler 0x%016llx: address mode %u not measured", (unsigned long long)w0, s > 3 ? s : t > 3 ? t : r); return -1; }
+    if (mag > 1 || min > 1) { nvg_say(why, n, "constexpr sampler 0x%016llx: filter %u (bicubic or unknown) is not supported", (unsigned long long)w0, mag > 1 ? mag : min); return -1; }
+    if (mip > 2) { nvg_say(why, n, "constexpr sampler 0x%016llx: mip filter %u not measured", (unsigned long long)w0, mip); return -1; }
+    if (c == 0 || c > 8) { nvg_say(why, n, "constexpr sampler 0x%016llx: compare function %u not measured", (unsigned long long)w0, c); return -1; }
+    if (border > 2) { nvg_say(why, n, "constexpr sampler 0x%016llx: border color %u not measured", (unsigned long long)w0, border); return -1; }
+    m->s = addr[s]; m->t = addr[t]; m->r = addr[r];
+    if (border) {   /* clamp_to_border with a color that is not transparent black */
+        if (!s) m->s = 5;
+        if (!t) m->t = 5;
+        if (!r) m->r = 5;
+    }
+    m->border = border;
+    m->mag_filter = mag; m->min_filter = min; m->mip_filter = mip;
+    m->normalized = !((w0 >> 15) & 1);
+    m->compare = cmp[c];
+    m->max_anisotropy = an;
+    uint16_t lo = (uint16_t)(w0 >> 24), hi = (uint16_t)(w0 >> 40);
+    m->lod_min = half_to_float(lo);
+    m->lod_max = hi == 0x7bff ? FLT_MAX : half_to_float(hi);   /* not given: Metal's FLT_MAX, no clamp */
+    return 0;
+}
+
+/* the value of "key": in one reflection object [o, e) (a number, or the first one of an array) */
+static int json_u64(const char *o, const char *e, const char *key, unsigned idx, uint64_t *v)
+{
+    char k[32];
+    snprintf(k, sizeof k, "\"%s\":", key);
+    const char *p = strstr(o, k);
+    if (!p || p >= e) return -1;
+    p += strlen(k);
+    if (*p == '[') {
+        p++;
+        for (unsigned i = 0; i < idx; i++) { p = strchr(p, ','); if (!p || p >= e) return -1; p++; }
+    } else if (idx) return -1;
+    char *end;
+    *v = strtoull(p, &end, 10);
+    return end == p || end > e ? -1 : 0;
+}
+int nvg_static_samplers_from_reflection(struct nvg_device *d, const char *json, struct nvg_static_samplers *out, char *why,
+                                        size_t n)
+{
+    memset(out, 0, sizeof *out);
+    nvg_say(why, n, "ok");
+    const char *rs = json ? strstr(json, "\"resources\":[") : NULL;
+    if (!rs) { nvg_say(why, n, "the reflection has no resources"); return -1; }
+    /* inside an object an array ("words") ends with "]}"; the list ends with "]," and the next key, or "]}" at the end */
+    const char *re = strstr(rs, "],\"");
+    if (!re) re = strrchr(rs, ']');
+    if (!re) { nvg_say(why, n, "the reflection's resources do not end"); return -1; }
+    for (const char *o = rs; (o = strstr(o, "{\"kind\":\"")) && o < re; o++) {
+        const char *e = strchr(o, '}');
+        if (!e || e > re) { nvg_say(why, n, "a resource of the reflection does not end"); goto fail; }
+        if (strncmp(o + 9, "sampler\"", 8)) continue;
+        uint64_t slot, binding, w0, w1;
+        if (json_u64(o, e, "slot", 0, &slot) || json_u64(o, e, "binding", 0, &binding)) {
+            nvg_say(why, n, "a sampler of the reflection has no slot or binding"); goto fail;
+        }
+        if (slot < NVG_STATIC_SAMPLER_FIRST) continue;   /* a [[sampler(n)]] argument: the app binds it */
+        if (slot >= NVG_BIND_SAMPLER_COUNT || binding != NVG_BIND_SAMPLER_FIRST + slot) {
+            nvg_say(why, n, "constexpr sampler %llu at binding %llu: past the %u sampler bindings of a stage", (unsigned long long)(slot - NVG_STATIC_SAMPLER_FIRST),
+                    (unsigned long long)binding, NVG_BIND_SAMPLER_COUNT - NVG_STATIC_SAMPLER_FIRST);
+            goto fail;
+        }
+        if (json_u64(o, e, "words", 0, &w0) || json_u64(o, e, "words", 1, &w1)) { nvg_say(why, n, "a constexpr sampler without its words"); goto fail; }
+        struct nvg_sampler_desc m;
+        if (nvg_sampler_desc_from_air(w0, w1, &m, why, n)) goto fail;
+        struct nvg_sampler *sm;
+        char sub[200];
+        int r = nvg_sampler_from_metal(d, &m, &sm, sub, sizeof sub);
+        if (r) { nvg_say(why, n, "constexpr sampler 0x%016llx: %s", (unsigned long long)w0, sub); goto fail; }
+        out->e[out->n].slot = (uint32_t)slot;
+        out->e[out->n].s = sm;
+        out->e[out->n].air = w0;
+        out->n++;
+        if (out->n == NVG_BIND_SAMPLER_COUNT - NVG_STATIC_SAMPLER_FIRST) break;
+    }
+    return 0;
+fail:
+    nvg_static_samplers_release(d, out);
+    return -1;
+}
+void nvg_static_samplers_release(struct nvg_device *d, struct nvg_static_samplers *ss)
+{
+    for (uint32_t i = 0; i < ss->n; i++) nvg_sampler_destroy(d, ss->e[i].s);
+    memset(ss, 0, sizeof *ss);
 }

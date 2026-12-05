@@ -34,17 +34,42 @@
    "reference": "indirect draws and dispatch: package 5 (PR #62) and render (PR #61), not run on the GPU"
   },
   {
+   "metal": "indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)",
+   "frontal": "ICB",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "nvgmetal_icb:cpu",
+   "state": "pending",
+   "reference": "ICB thread, phase 1: replayed at encode through the normal draw/dispatch paths; CPU changes after encoding and before commit fail the command buffer"
+  },
+  {
+   "metal": "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:",
+   "frontal": "ICB_GPU",
+   "requires": [
+    "VK_EXT_device_generated_commands"
+   ],
+   "needs": [
+    "ICB"
+   ],
+   "test": "nvgmetal_icb:gpu",
+   "state": "pending",
+   "reference": "VK_EXT_device_generated_commands is announced by the 620.70.06 ICD (phase 2 of the ICB thread, needs air2nvvm); refused with a reason until then"
+  },
+  {
    "metal": "supportsFamily:MTLGPUFamilyCommon3",
    "frontal": "FAMILY_COMMON3",
    "requires": [
     "core:1.3"
    ],
    "needs": [
-    "FAMILY_COMMON2"
+    "FAMILY_COMMON2",
+    "ICB",
+    "ICB_GPU"
    ],
    "test": "metaltest:tests",
    "state": "pending",
-   "reference": "indirect command buffers are refused today (package 5): stays pending until they exist and pass"
+   "reference": "indirect command buffers: Apple's family queries on Mac2 report familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 with no separate query for GPU encoding or the GPU-read range (family-answers-run2-proprietary.json), so an app on Common3/Mac2 may use both: both are needed"
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyMac2",
