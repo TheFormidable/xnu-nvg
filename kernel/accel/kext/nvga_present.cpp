@@ -248,8 +248,9 @@ static void *op_kalloc(void *ctx, uint64_t bytes)
             }
     }
     IOLockUnlock(g_ps.lock);
-    if (!best)
-        ps_kick();   // the pool makes one for the next plane of that size
+    // a miss: the pool makes one for the next plane of that size. A hit (0.5.12, 19th K1): the pool refills, and the
+    // pass publishes scan-allocs (the grant runs on the caller's thread; without a pass ioreg kept the old count)
+    ps_kick();
     return best ? best->mem : nullptr;
 }
 
