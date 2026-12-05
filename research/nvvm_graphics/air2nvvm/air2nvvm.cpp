@@ -98,6 +98,73 @@ static std::string afterStr(const MDNode *n, StringRef key) {
     if (mdstr(n->getOperand(i)) == key) return mdstr(n->getOperand(i + 1));
   return "";
 }
+static std::string jsonEsc(const std::string &s);
+// "arguments" of the reflection: the entry's resource arguments as Apple's AIR declares them, for MTLFunction.arguments
+// and newArgumentEncoderWithBufferIndex: (NVGMetal). Builtins and stage_in are left out. Types are AIR's own spellings
+// (type_name); mapping them to MTLDataType / MTLTextureType is the runtime's, with the SDK's enums. An argument buffer
+// (air.struct_type_info) lists its members: struct_type_info is (offset, element size, array length or 0, type, name)
+// per member, then its attributes; a member with air.indirect_argument is a resource whose [[id(n)]] is that node's
+// air.location_index, a plain data member has id -1.
+static std::string argReflection(const MDNode *args) {
+  std::string j = "[";
+  bool first = true;
+  for (const MDOperand &op : args->operands()) {
+    auto *n = dyn_cast<MDNode>(op);
+    if (!n || n->getNumOperands() < 2) continue;
+    std::string k = mdstr(n->getOperand(1)), kind;
+    int64_t as = after(n, "air.address_space", -1);
+    if (k == "air.buffer" || k == "air.indirect_buffer") kind = as == 3 ? "threadgroup" : "buffer";
+    else if (k == "air.threadgroup") kind = "threadgroup";
+    else if (k == "air.texture") kind = "texture";
+    else if (k == "air.sampler") kind = "sampler";
+    else continue;
+    int64_t loc = after(n, "air.location_index", -1), count = 1;
+    for (unsigned i = 0; i + 2 < n->getNumOperands(); ++i)
+      if (mdstr(n->getOperand(i)) == "air.location_index" && isInt(n->getOperand(i + 2))) count = mdint(n->getOperand(i + 2));
+    std::string access = has(n, "air.read_write") ? "read_write" : has(n, "air.write") ? "write" : "read";
+    j += std::string(first ? "" : ",") + "{\"name\":\"" + jsonEsc(afterStr(n, "air.arg_name")) + "\",\"kind\":\"" + kind +
+         "\",\"index\":" + std::to_string(loc) + ",\"count\":" + std::to_string(count) + ",\"access\":\"" + access +
+         "\",\"type_name\":\"" + jsonEsc(afterStr(n, "air.arg_type_name")) + "\",\"address_space\":" + std::to_string(as) +
+         ",\"data_size\":" + std::to_string(after(n, "air.arg_type_size", 0)) +
+         ",\"alignment\":" + std::to_string(after(n, "air.arg_type_align_size", 0)) +
+         ",\"buffer_size\":" + std::to_string(after(n, "air.buffer_size", 0)) +
+         ",\"indirect\":" + (k == "air.indirect_buffer" ? "true" : "false");
+    first = false;
+    const MDNode *st = nullptr;
+    for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
+      if (mdstr(n->getOperand(i)) == "air.struct_type_info") st = dyn_cast<MDNode>(n->getOperand(i + 1));
+    if (st && k == "air.indirect_buffer") {
+      j += ",\"argbuf\":[";
+      bool f2 = true;
+      for (unsigned i = 0; i + 4 < st->getNumOperands();) {
+        if (!isInt(st->getOperand(i)) || !isInt(st->getOperand(i + 1)) || !isInt(st->getOperand(i + 2))) { ++i; continue; }
+        int64_t off = mdint(st->getOperand(i)), esz = mdint(st->getOperand(i + 1)), alen = mdint(st->getOperand(i + 2));
+        std::string ty = mdstr(st->getOperand(i + 3)), nm = mdstr(st->getOperand(i + 4)), mk;
+        int64_t id = -1; std::string macc;
+        i += 5;
+        while (i + 1 < st->getNumOperands() && !isInt(st->getOperand(i))) {   // this member's attributes
+          std::string a = mdstr(st->getOperand(i));
+          if (a == "air.indirect_argument")
+            if (auto *ia = dyn_cast<MDNode>(st->getOperand(i + 1))) {
+              id = after(ia, "air.location_index", -1);
+              std::string ik = ia->getNumOperands() > 1 ? mdstr(ia->getOperand(1)) : "";
+              mk = ik == "air.buffer" ? "buffer" : ik == "air.texture" ? "texture" : ik == "air.sampler" ? "sampler" : ik;
+              if (ik != "air.sampler") macc = has(ia, "air.read_write") ? "read_write" : has(ia, "air.write") ? "write" : "read";
+            }
+          i += 2;
+        }
+        j += std::string(f2 ? "" : ",") + "{\"name\":\"" + jsonEsc(nm) + "\",\"id\":" + std::to_string(id) + ",\"kind\":\"" +
+             (mk.empty() ? "data" : mk) + "\",\"access\":\"" + (macc.empty() ? "read" : macc) + "\",\"offset\":" + std::to_string(off) + ",\"type_name\":\"" + jsonEsc(ty) +
+             "\",\"count\":" + std::to_string(alen ? alen : 1) + ",\"array\":" + (alen ? "true" : "false") +
+             ",\"size\":" + std::to_string(esz) + "}";
+        f2 = false;
+      }
+      j += "]";
+    }
+    j += "}";
+  }
+  return j + "]";
+}
 static std::string jsonEsc(const std::string &s) {
   std::string o;
   for (char c : s) { if (c == '"' || c == '\\') o += '\\'; if ((unsigned char)c >= 0x20) o += c; }
@@ -3278,7 +3345,8 @@ static int run(int argc, const char *const *argv, Io *io) {
          << ",\"slot\":" << r.slot << ",\"bytes\":" << r.bytes << ",\"dim\":\"" << r.dim << "\",\"comp\":\"" << r.comp << "\",\"depth\":"
          << (r.depth ? "true" : "false") << ",\"readonly\":" << (r.readonly ? "true" : "false") << ",\"words\":[" << r.words[0] << "," << r.words[1] << "]}";
     }
-    js << "],\"air_intrinsics\":[";
+    js << "],\"arguments\":" << argReflection(cast<MDNode>(desc->getOperand(2)));
+    js << ",\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
     js << "]";
     if (linkAuto) {   // the locations of the varyings this function uses, in the order it declares them
