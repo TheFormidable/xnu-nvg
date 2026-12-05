@@ -144,6 +144,12 @@ void nvg_pq_destroy(struct nvg_pq *pq);
  * handed to the driver. */
 uint64_t nvg_pq_completed(struct nvg_pq *pq);
 uint64_t nvg_pq_submitted(struct nvg_pq *pq);
+/* Commit order, for releases that must outlive every command buffer committed so far: nvg_pq_committed is the number
+ * of the last commit; nvg_pq_retired the highest n such that commits 1..n have all finished (completed or failed). A
+ * committed command buffer counts from its commit on, before the submit thread gives it a physical value (it may be
+ * held behind cq's enqueue order or an event, and physical values do not follow commit order then). */
+uint64_t nvg_pq_committed(struct nvg_pq *pq);
+uint64_t nvg_pq_retired(struct nvg_pq *pq);
 int nvg_pq_lost(struct nvg_pq *pq);
 /* Hazard tracking of this queue (nvg_exec.h). Resources are registered and removed under nvg_pq_hazards_lock; a
  * command buffer's first uses are resolved against it by the submit thread, in submission order, and run as a
