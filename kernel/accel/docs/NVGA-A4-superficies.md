@@ -391,3 +391,90 @@ el K1 los vea.
 `host_check.sh` PASS y `run_host.sh` (modelo 20823/20823, con `nvga_level_offset`). **En la tarjeta:** las ranuras
 60 y 61 no tienen llamador en la familia. Las demás se ven en `nvga-slots` durante `nvga_ctl surf`, `hold` y `cpulock`
 (§9.5).
+
+## 12. P5: eventos de la familia sobre los semáforos de los escritores, y mapas de GPU reales
+
+Rama `claude/nvga-events` sobre `claude/nvga-a4-fork-reuse` 4b14912. Código: `kext/nvga_event_core.c` (C de kernel puro,
+probado en host), `kext/nvga_event.cpp` (IOKit, solo SDK del Mac), `rm/nvga_vamap.c` (RM, probado con su doble). Ni ABI
+ni núcleo ni `struct nvga_backend`: el RM gana `nvga_rm_sem_retain`/`nvga_rm_sem_unref` y `nvga_vamap_*`.
+
+### 12.1 Lo que dice el KC (25G342, IOAcceleratorFamily2 487.4.4)
+
+- `IOAccelEvent` son 8 pares de 64 bits: índice de sello abajo, valor arriba; `0xffffffff` es un par vacío
+  (`initEvent` `0x14b95092`). Un par está completo cuando `(int32)(valor - palabra) <= 0`, con la palabra del sello en
+  la memoria de sellos (`testEventUnlocked` `0x14b95414`), leída por la tabla de direcciones del event machine (+0x28).
+- Esa tabla solo la construye `setStampBaseAddress` (ranura 38, `0x14b778be`), y solo la llama el `init` de un
+  proveedor. **NVGA no la llamaba**: la tabla quedaba NULL y el primer `signalStamp` o `waitForStamp` la habría
+  desreferenciado. P5 sobrescribe `init` (ranura 35); `host_check.sh` exige que la ranura sea de NVGA.
+- El número de sellos es `IOAccelConfig+0x18` (acelerador +0xca0, lo lee `createEventMachine` `0x14ba3863`; la familia
+  admite 1..128). NVGA pasa de 8 a 64.
+- `waitForStamp` (`0x14b77954`) duerme 1 s cada vez; el primer esperador de un sello llama `enableStampInterrupt`
+  (ranura 72), el último `disableStampInterrupt` (73), ambas vacías en la familia. `signalStamp` (69) despierta.
+  `finishEvent` espera **con el lock de la familia**. Si la palabra no se mueve en `waitForGPUTimeoutSeconds`
+  (`IOAccelConfig+0x68`, acelerador +0xcf0; `initializeConfigStructure` `0x14b9f36a` pone 5), `waitForStamp` devuelve
+  `kIOReturnTimeout` y `finishEvent` llama `handleFinishChannelRestart` (`finishEventUnlocked`, `signalHardwareError`).
+- El lock de CPU de una IOSurface (`deviceCacheControl` `0x14ba3d8c`) hace primero `pageoffIfNeeded` (`0x14ba4057`, el
+  page-off de NVGA) y **después** `finishEvent(gartEvent)` (`0x14ba4063`/`0x14ba407b`) con el lock tomado.
+- `IOAccelMemoryMap::commit_pte` (`0x14bb77d0`) llama la ranura 46 y espera `true`; `update_pte` (`0x14bb7834`) espera el
+  evento del mapa y llama la 48; `release_pte` (`0x14bb7488`) la 47. La dirección de GPU sale de los rangos de la tarea
+  (`IOAccelTask::allocate` `0x14b9e2a2`: rango `map+0x78`, longitud ranura 45, alineación `map+0x80`), o del usuario
+  (`reserveGPUVirtualAddress`, bandera 0x4000, longitud `+0xc8`).
+
+### 12.2 Lo que hace NVGA
+
+- **Sellos [0, 8)** siguen siendo de la familia (`writeStamp` por CPU, como en A3m). **Sellos [8, 64)** son espejos: cada
+  uno sigue el semáforo de un escritor (un `sem_ref` del RM, retenido por el espejo con `nvga_rm_sem_retain`).
+  `palabra(v) = inicio + (u32)(v - base)`; la base solo se mueve cuando no queda nada pendiente, así que una palabra
+  nunca retrocede, tampoco entre enlaces. Valores a 2^30 o más de la base se rechazan.
+- Al armar un hold (`NVGA_HOLD_ARM`/`ARM_FD` con `NVGA_ST_OK`, bajo el lock de la familia), los holds armados del plano
+  pasan a pares `(sello, palabra(valor))` en el `gartEvent` (ranura 78) del recurso de caché del plano. Si el evento ya
+  espera 8 sellos pendientes, no se añade (contado `merge-full`).
+- Un **hilo bomba** con lock propio lee los semáforos, adelanta las palabras y llama `signalStamp`. **Nunca toma el lock
+  de la familia ni llama a nada de NVGA que lo tome**: `finishEvent` espera un sello con ese lock tomado, y sería un
+  interbloqueo. Duerme en `rm->gen` (las llamadas de vuelta de REGISTER_WAITER con `nvgace=1`) con respaldo de 16 ms,
+  o sondea cada 1 ms sin llamadas de vuelta, y solo mientras hay un valor pendiente. `signalStamp` y el RM se llaman
+  fuera de su lock (`waitForStamp` llama `enableStampInterrupt`, que toma ese lock, con el lock del event machine).
+- **Un valor que el semáforo no alcanza en 2 s se da por perdido** (la palabra salta a él, contado `abandoned`). Son los
+  mismos 2 s que el page-off espera a los holds con el lock suelto (`NVGA_PO_UNLOCKED_WAIT_NS`, `static_assert`): así
+  la espera de `finishEvent(gartEvent)` que viene después no retiene el lock de la familia cuando el page-off ya dio
+  al escritor por perdido (paso D de `nvga_ctl cpulock`, 1,9–4 s, igual que sin P5), y llega mucho antes de los 5 s en
+  que la familia reiniciaría el canal.
+- Un espejo sin nada pendiente ni esperadores durante 1 s se suelta (waiter del RM retirado, referencia devuelta).
+- **Mapas de memoria.** Los 32 rangos de la familia, que antes cubrían todos `[0, 1 TiB)` (como en el fork), son ahora
+  `[2^45 + i·2^40, +2^40)`: no se solapan. `commitIntoGPUPageTable` mapea de verdad la VRAM de un plano (la
+  `NVGAVidMemory` de su caché) en la dirección del mapa, en el espacio de VA de NVGA en el RM: la ventana `i` se reserva
+  (NV50_MEMORY_VIRTUAL en su dirección fija) en el primer mapa, y el mapa es NV04_MAP_MEMORY_DMA con
+  `DMA_OFFSET_FIXED` (dirección absoluta, `dma.c`) y páginas de 4 KiB; la respuesta del RM se comprueba. `update` sigue a
+  la VRAM actual del plano; `release` y `free` desmapean. La **memoria de sistema se rechaza** (contada
+  `map-refused-sysmem`): su objeto RM (NV01_MEMORY_LIST_SYSTEM sobre las páginas de la IOAccelMemory) es el siguiente
+  paso. Ningún canal de la familia lleva aún trabajo de GPU: estos mapas existen para el día que lo lleve.
+- `stop()`: `ev_stop` antes de `present_stop` para la bomba, da por perdidos los valores pendientes, suelta los espejos
+  y libera las ventanas (y con ellas los mapas). Los esperadores que quedaran ven la palabra en ≤ 1 s.
+- Telemetría: `nvga-events` en ioreg (espejos, pares, adelantos, abandonos, armados, mapas, ventanas).
+
+### 12.3 Fuera de P5
+
+- Eventos compartidos entre procesos (`MTLSharedEvent` por handle, `IOSurfaceSharedEvent`, el camino
+  `IOAccelSharedEventFence` de `deviceCacheControl` op 9): siguen rechazados como en NVGMetal (paquete 3).
+- Mapas de memoria de sistema (arriba) y canales de la familia con trabajo de GPU.
+
+### 12.4 Lo que necesita la tarjeta (K1)
+
+Kext de esta rama compilado en el Mac e instalado en la auxKC (sudo de Isaac, por el coordinador), arranque K1 con
+`nvga=1 nvgaccel=1` (y, para probar las llamadas de vuelta, `nvgace=1`), sin sudo:
+
+1. `ioreg -r -c NVGAccelerator -l | grep -A3 nvga-slots`: `NVGAEventMachine::init` debe aparecer con 1 llamada; si no
+   hay event machine, la familia no arranca y el registro del kernel dice por qué (`NVGA: P5: …`).
+2. `nvga_ctl hold` y `nvga_ctl cpulock` como en §9.5. Esperado: C ≥ 250 ms y ve C; D entre 1,9 y 4 s.
+3. `ioreg -r -c NVGAccelerator -l | grep -A45 nvga-events`: `holds-merged` > 0, `advanced` > 0, `abandoned` = 1 (el
+   hold de D), `signals` > 0, `family-writes-refused` = 0, `pump-failed` = 0. Con `nvgace=1`, `arms` > 0.
+4. Ningún `handleFinishChannelRestart`/`signalHardwareError` en
+   `log show --last 5m --predicate 'eventMessage CONTAINS "IOAccel"'`.
+5. Mapas: solo se verán con una carga que mapee planos por la familia (`map-commits`, `va-windows`); en este K1 lo
+   esperable es `map-*` a 0.
+
+**Comprobado en la nube:** núcleo de eventos 154/154 (ASan/UBSan, `-Wconversion`), RM 128/128 (con retain/unref), CE
+3338/3338, vamap 34/34, `run_host.sh` completo, `host_check.sh` PASS (ranuras 35, 72, 73 y 18 de `NVGAEventMachine` y 18
+de `NVGAMemoryMap` propias de NVGA), y `nvga_event.cpp`, `nvga_gate.cpp`, `nvga_surf.cpp`, `nvga_cache.cpp`,
+`NVGAccelerator.cpp`, `nvga_event_core.c`, `nvga_vamap.c` compilados contra `Kernel.framework` de MacOSX11.3.sdk sin
+instrucciones SSE y con solo KPI públicos sin resolver.
