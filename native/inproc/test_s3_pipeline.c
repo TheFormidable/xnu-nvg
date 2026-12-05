@@ -3,7 +3,8 @@
  * pNext chain of every vkCreateGraphicsPipelines. NVGMetal's pipelines use dynamic rendering (renderPass
  * VK_NULL_HANDLE + VkPipelineRenderingCreateInfo in pNext): the donation (behind the capture flags) and the creation
  * from binaries (behind VkPipelineBinaryInfoKHR) must both carry it, or the pipeline has no attachments and its keys
- * cover other formats (14th K1: msaa-N and rw-fragment refused with "pNext"). Any other pNext is refused, named.
+ * cover other formats (14th K1: msaa-N and rw-fragment refused with "pNext"). Any other pNext is refused, named. The
+ * key cache keeps pipelines with and without a depth/stencil attachment apart (pb43), and not by sample count.
  * usage: test_s3_pipeline <NVuc>  (pb6's z1.nvuc; its stage word is set to vertex and fragment: the fake driver never
  * reads the code) */
 #include "nvg_s3_pipeline.h"
@@ -107,12 +108,17 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL f_gdpa(VkDevice d, const char *n
 static uint8_t *vs, *fs;
 static size_t uc_len;
 
-static VkResult make(const void *next, VkSampleCountFlagBits samples, const char **why)
+static struct nvg_s3_ctx *new_ctx(void)
 {
     VkPhysicalDeviceProperties props; memset(&props, 0, sizeof props);
     struct nvg_s3_ctx *c = nvg_s3_ctx_create((VkDevice)(uintptr_t)0x10, f_gdpa, &props, NULL);
     CHECK(c != NULL, "nvg_s3_ctx_create");
-    if (!c) return VK_ERROR_INITIALIZATION_FAILED;
+    return c;
+}
+
+/* one pipeline in context c (the vertex and fragment of every call are the same: only the create info differs) */
+static VkResult make_in(struct nvg_s3_ctx *c, const void *next, VkSampleCountFlagBits samples, const char **why)
+{
     memset(&donation, 0, sizeof donation); memset(&creation, 0, sizeof creation);
     VkPipelineShaderStageCreateInfo st[2] = {
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, VK_NULL_HANDLE, "v", NULL },
@@ -129,9 +135,19 @@ static VkResult make(const void *next, VkSampleCountFlagBits samples, const char
     static char w[256];
     snprintf(w, sizeof w, "%s", s.why ? s.why : "");
     *why = w;
+    return r;
+}
+
+static VkResult make(const void *next, VkSampleCountFlagBits samples, const char **why)
+{
+    struct nvg_s3_ctx *c = new_ctx();
+    if (!c) return VK_ERROR_INITIALIZATION_FAILED;
+    VkResult r = make_in(c, next, samples, why);
     nvg_s3_ctx_destroy(c);
     return r;
 }
+
+static unsigned donations(struct nvg_s3_ctx *c) { struct nvg_s3_stats s; nvg_s3_ctx_stats(c, &s); return s.donations; }
 
 int main(int argc, char **argv)
 {
@@ -176,6 +192,29 @@ int main(int argc, char **argv)
     r = make(&chained, VK_SAMPLE_COUNT_1_BIT, &why);
     CHECK(r == VK_ERROR_INITIALIZATION_FAILED && strstr(why, "its own pNext") && donation.calls == 0,
           "rendering info with a pNext: %d '%s'", (int)r, why);
+
+    /* the cache entry: the same shaders with and without a depth attachment are two entries (pb43: the fragment key
+     * changes with depth), D32 and D32S8 two more; the sample count is not (pb43: the keys do not change with it) */
+    struct nvg_s3_ctx *c = new_ctx();
+    if (c) {
+        VkPipelineRenderingCreateInfo plain = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &rgba8, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
+        VkPipelineRenderingCreateInfo d32 = plain, d32s8 = plain;
+        d32.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
+        d32s8.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT_S8_UINT; d32s8.stencilAttachmentFormat = VK_FORMAT_D32_SFLOAT_S8_UINT;
+        r = make_in(c, &plain, VK_SAMPLE_COUNT_1_BIT, &why);
+        CHECK(r == VK_SUCCESS && donations(c) == 1, "plain: %d, %u donations", (int)r, donations(c));
+        r = make_in(c, &d32, VK_SAMPLE_COUNT_1_BIT, &why);
+        CHECK(r == VK_SUCCESS && donations(c) == 2 && donation.calls == 1, "d32 reused the plain entry: %d, %u donations", (int)r, donations(c));
+        r = make_in(c, &d32s8, VK_SAMPLE_COUNT_1_BIT, &why);
+        CHECK(r == VK_SUCCESS && donations(c) == 3, "d32s8 reused another entry: %d, %u donations", (int)r, donations(c));
+        r = make_in(c, &d32, VK_SAMPLE_COUNT_1_BIT, &why);
+        CHECK(r == VK_SUCCESS && donations(c) == 3 && donation.calls == 0 && creation.calls == 1, "d32 again: %u donations", donations(c));
+        r = make_in(c, &plain, VK_SAMPLE_COUNT_4_BIT, &why);
+        CHECK(r == VK_SUCCESS && donations(c) == 3 && donation.calls == 0, "4 samples donated again: %u donations", donations(c));
+        r = make_in(c, NULL, VK_SAMPLE_COUNT_1_BIT, &why);   /* no rendering info: the plain entry */
+        CHECK(r == VK_SUCCESS && donations(c) == 3, "no pNext donated again: %u donations", donations(c));
+        nvg_s3_ctx_destroy(c);
+    }
 
     free(vs); free(fs);
     printf("test_s3_pipeline: %d checks, %d failures\n", checks, failures);
