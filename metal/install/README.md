@@ -68,7 +68,8 @@ bundle de desarrollo.
 
 ## Pruebas
 
-`metal/install/test_install.sh` corre en el host Linux, sin root, con `otool` y `codesign` sustituidos por shims.
+`metal/install/test_install.sh` (y `metal/core/test_pkg_install.sh`, que lo llama desde `test_core.sh` y la CI) corre en el
+host Linux, sin root, con `otool` y `codesign` sustituidos por shims.
 Cubre:
 - empaquetado desde un enlace a otro enlace;
 - un fichero enlazado dentro del cierre;
@@ -81,7 +82,10 @@ Cubre:
 - un bundle roto rechazado sin cambios;
 - que el bundle del fork queda intacto y que no se borra ninguna copia.
 
-En el Mac, la prueba real sin root es `make_bundle.sh` más `check` sobre una compilación.
+En el Mac, la prueba real sin root es `make_bundle.sh` más `check` sobre una compilación. Primera vez (05-dic, 779247b
+sobre c1b5b4a): `NVGMETAL_PACK PASS` y `NVGMETAL_CHECK PASS`, 1,6 GB (el cierre entero, `32/` incluido), ningún enlace,
+`codesign` válido y `otool` solo del sistema. La carpeta del cierre en el Mac es privada (`drwx------`): `make_bundle.sh`
+deja el bundle legible por todos y `nvgb_verify` lo exige.
 
 ## Lo que queda por ver en la tarjeta
 

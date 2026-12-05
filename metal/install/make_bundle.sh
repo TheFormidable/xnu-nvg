@@ -53,6 +53,9 @@ cp -RL "$VEND" "$DST/Contents/vendor-local/$drv"
   echo "facade_sha256 $(nvgb_sha "$DST/Contents/MacOS/libnvg_vulkan.dylib")"
   echo "closure_manifest_sha256 $(awk '$1 == "END" { print $2; exit }' "$DST/Contents/MacOS/nvg-closure-$drv.manifest")"
 } > "$DST/Contents/Resources/nvgmetal-install.txt"
+# every process that asks Metal for the device reads it (WindowServer as _windowserver, apps as their user): readable
+# by all, writable by none but the owner (the closure's own folder may be private, as it is on the Mac)
+chmod -R u+rwX,go+rX,go-w "$DST"
 # ad-hoc signature: every file next to the frontal first (the dylibs, and the manifests the loader reads from there:
 # codesign takes a file in Contents/MacOS for nested code), then the bundle, which seals them and every other file
 for f in "$DST"/Contents/MacOS/*; do

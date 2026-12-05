@@ -55,6 +55,10 @@ nvgb_verify() {
   local links
   links=$(find "$B" -type l -print)
   [ -z "$links" ] || bad "symbolic links: $(echo "$links" | tr '\n' ' ')"
+  # 2b. every process that asks Metal for the device reads it: nothing private, nothing writable by others
+  local priv
+  priv=$( { find "$B" -type f ! -perm -004 -print; find "$B" -type d ! -perm -005 -print; find "$B" -perm -002 -print; } | head -5)
+  [ -z "$priv" ] || bad "not readable by every process, or writable by others: $(echo "$priv" | tr '\n' ' ')"
   # 3. the frontal, the facade and the closure manifest
   [ -f "$M/NVGMetal" ] || bad "no Contents/MacOS/NVGMetal"
   for f in $NVGB_FACADE; do [ -f "$M/$f" ] || bad "no Contents/MacOS/$f"; done
