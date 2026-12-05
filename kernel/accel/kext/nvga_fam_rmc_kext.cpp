@@ -15,8 +15,9 @@
 //     rm->callPlatformFunction("nvgRmNewClient", false, task, (void *)(uintptr_t) kind, &uc, securityID);
 //
 // kIOReturnSuccess and uc: an XnuNvgRMT made for `task` and RM kind `kind` (0 control, 1 GPU), initialised with
-// initWithTask, neither attached nor started (the reference is the caller's). Any other result is NVGRM's refusal,
-// passed on to the opener as it is (spec 02 §2 step 2). The NVGRM of this tree does not answer "nvgRmNewClient" yet,
+// initWithTask, neither attached nor started (the reference is the caller's). Without an output pointer: nothing done,
+// kIOReturnBadArgument (start() probes the call so, "nvga-rmc-rm"). Any other result is NVGRM's refusal, passed on to
+// the opener as it is (spec 02 §2 step 2). The NVGRM of this tree does not answer "nvgRmNewClient" yet,
 // and its XnuNvgRMT::start accepts only XnuNvgRM as provider: until both change (the proposal is in
 // docs/NVGA-A8-sala-limpia.md §8), every RMT open is refused with what the call answers (kIOReturnUnsupported from the
 // providers' chain), never faked.
@@ -51,6 +52,7 @@ OSDefineMetaClassAndStructors(NVGARMCarrier, IOService)
 static struct nvga_rmc g_rmc;
 static IOLock *g_lock;
 static NVGAccelerator *g_owner;   // the accelerator whose carriers the table holds; NULL when none
+static bool g_rm_answers;         // NVGRM answered the probe of nvgRmNewClient at start (rmc_available)
 static volatile uint32_t g_logged;
 
 static void op_lock(void *) { IOLockLock(g_lock); }
@@ -93,6 +95,26 @@ static int op_attach(void *, void *uc, void *c) { return ((IOUserClient *) uc)->
 static int op_start(void *, void *uc, void *c) { return ((IOUserClient *) uc)->start((IOService *) c); }
 static void op_detach(void *, void *uc, void *c) { ((IOUserClient *) uc)->detach((IOService *) c); }
 static void op_release(void *, void *uc) { ((IOUserClient *) uc)->release(); }
+
+// The contract's probe: without an output pointer NVGRM must answer kIOReturnBadArgument and do nothing. Any other
+// answer (kIOReturnUnsupported from the providers' chain when NVGRM does not know the name) means RMT opens will be
+// refused. Published as "nvga-rmc-rm"; it decides nothing by itself: every open asks NVGRM again.
+static bool probe_rm(NVGAccelerator *a)
+{
+    void *rm = op_find_rm(a);
+    if (!rm)
+        return false;
+    const IOReturn r = ((IOService *) rm)->callPlatformFunction(NVGA_RMC_RM_FUNCTION, false, nullptr, nullptr,
+                                                                nullptr, nullptr);
+    op_put_rm(a, rm);
+    return r == kIOReturnBadArgument;
+}
+
+bool nvgak::rmc_available()
+{
+    NVGAccelerator *a = __atomic_load_n(&g_owner, __ATOMIC_ACQUIRE);
+    return a && g_rm_answers && g_rmc.count;
+}
 
 bool nvgak::rmc_type(unsigned int type)
 {
@@ -171,6 +193,8 @@ void nvgak::rmc_start(NVGAccelerator *a)
         made++;
     }
     a->setProperty("nvga-rmc-carriers", (unsigned long long) made, 32);
+    g_rm_answers = probe_rm(a);
+    a->setProperty("nvga-rmc-rm", g_rm_answers ? NVGA_RMC_RM_FUNCTION : "sin " NVGA_RMC_RM_FUNCTION);
     __atomic_store_n(&g_owner, a, __ATOMIC_RELEASE);
 }
 
