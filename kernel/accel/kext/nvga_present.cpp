@@ -1474,6 +1474,22 @@ IOReturn nvgak::present_set_property(NVGAccelerator *a, OSObject *value)
     return ps_arm(a, arm);
 }
 
+bool nvgak::present_table_ready(NVGAccelerator *a, void *fb)
+{
+    if (__atomic_load_n(&g_ps.have_table, __ATOMIC_ACQUIRE))
+        return true;
+    if (!fb || !ps_setup(a))
+        return false;
+    struct nvga_pipe_state *s = (struct nvga_pipe_state *) IOMalloc(sizeof(*s));   // big (recs): not on the stack
+    if (!s)
+        return false;
+    bzero(s, sizeof(*s));
+    s->fb = (IOService *) fb;
+    ps_ask_table(s);
+    IOFree(s, sizeof(*s));
+    return __atomic_load_n(&g_ps.have_table, __ATOMIC_ACQUIRE);
+}
+
 // 0.6.4 (nvgadesk=1): armed from the kernel; NVGFramebuffer may open its device after its publication, so its table is
 // asked again for up to 30 s (from a thread call: sleeping is allowed)
 IOReturn nvgak::present_arm_kernel(NVGAccelerator *a)

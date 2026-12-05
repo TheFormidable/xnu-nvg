@@ -259,14 +259,40 @@ static volatile uint32_t g_desk_once;
 static void fr_desk_call(thread_call_param_t, thread_call_param_t)
 {
     NVGAccelerator *a = nullptr;
+    IOService *fb = nullptr;
     IOLockLock(g_fr.lock);
     if (!g_fr.stopping && g_fr.a) {
         a = g_fr.a;
         a->retain();
+        for (uint32_t h = 0; !fb && h < NVGA_FBREG_HEADS; h++)
+            if ((fb = (IOService *) g_fr.r.slot[h].fb))
+                fb->retain();
     }
     IOLockUnlock(g_fr.lock);
-    if (!a)
+    if (!a || !fb) {
+        if (fb)
+            fb->release();
+        if (a)
+            a->release();
         return;
+    }
+    // 0.6.5 (24.º K1: hard hang ~37 s into the boot with 0.6.4): nothing is armed, no rescan and no mode change reach
+    // the family's display machine, until NVGFramebuffer has finished opening its device (its export table answers
+    // with it); asked every 100 ms for up to 60 s, then 1 s more. Without it, nvgadesk gives up and arms nothing.
+    unsigned t = 0;
+    while (t < 600 && !g_fr.stopping && !nvgak::present_table_ready(a, fb)) {
+        IOSleep(100);
+        t++;
+    }
+    fb->release();
+    if (t >= 600 || g_fr.stopping) {
+        IOLog("NVGA: 0.6.5 nvgadesk: NVGFramebuffer sin dispositivo tras 60 s; no se arma nada\n");
+        a->setProperty("nvga-desk", "gave up: no NVGFramebuffer device in 60 s");
+        a->release();
+        return;
+    }
+    IOLog("NVGA: 0.6.5 nvgadesk: NVGFramebuffer listo tras %u ms; armando en 1 s\n", t * 100);
+    IOSleep(1000);
     nvgak::metal_arm_kernel(a);   // first: the processes WindowServer starts get NVGMetal
     (void) nvgak::present_arm_kernel(a);   // arms, registers the framebuffer (level 3) and publishes the capabilities
     a->setProperty("nvga-desk", "armed at boot (nvgadesk=1)");

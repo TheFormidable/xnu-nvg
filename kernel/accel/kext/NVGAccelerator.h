@@ -83,6 +83,8 @@ void present_wake(void);
 // capabilities when it builds its GPU at its own start (CoreDisplay maps the IOFramebuffer to its pipe only then;
 // a relogin does not restart WindowServer, 23.º K1). The Metal half is nvga_gate.cpp's.
 IOReturn present_arm_kernel(NVGAccelerator *a);
+// 0.6.5: NVGFramebuffer's export table asked of fb (no pipe yet, nothing armed); true once it answered with its device
+bool present_table_ready(NVGAccelerator *a, void *fb);
 void metal_arm_kernel(NVGAccelerator *a);
 }
 
