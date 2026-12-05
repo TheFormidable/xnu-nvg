@@ -14,6 +14,7 @@ A8 implementa, a partir **solo** de la especificación de comportamiento de NVAc
 | 4 | Ranuras NOT_YET de `NVGAccelerator` (las tres fábricas de contextos) | 03 §8 | `kext/NVGAccelerator.cpp` | sí |
 | 5 | Conversión de píxeles de la ruta de copia | 08 §4.3–§8 | `kext/nvga_fam_pixconv.{c,h}` | no: API para P7 (ruta de copia de la superficie heredada) |
 | 6 | Forma de los búferes de `shapeSurface` | 08 §10 | `kext/nvga_fam_geom.{c,h}` | no: API para P7 (`nvga_wsurf.cpp`) |
+| 11 | Registro tardío de framebuffers, armado y `enableAccelerator` | 08 §1–§3, 01 §3 7.10–7.13 | `kext/nvga_fam_fbreg_core.{c,h}` (núcleo), `kext/nvga_fam_fbreg.cpp` (kext) | sí; el registro espera a los campos de la familia (§11.6, H7) |
 
 `kext/nvga_fam_ioreturn.h` da a los núcleos en C los valores de `IOReturn` que la spec exige en cada rechazo;
 `nvga_fam_rmc_kext.cpp` los comprueba contra el SDK con `static_assert`.
@@ -256,3 +257,146 @@ El bloque RMT pasa a `include/nvga_abi.h` como ABI 1.4: `NVGA_UC_RMT_KIND(k) = N
 k 0..255 (`NVGA_UC_RMT_COUNT`); `NVGA_UC_RMT_CTL` y `NVGA_UC_RMT_GPU` no cambian. `NVGA_CAP_RMT` sigue sin
 anunciarse en `NVGA_SEL_CAPS` (caps = 0 en A4) hasta que un arranque K1 valide una apertura RMT real con
 `nvgRmNewClient` de NVGRM; `rmc_available()` es la condición necesaria, no suficiente.
+
+## 11. Registro tardío de framebuffers, armado y `enableAccelerator` (spec 08 §1–§3)
+
+Rama `claude/nvaccel-cr-fbreg`, sobre `claude/nvaccel-cr` (`bb3345a`, PR #92).
+
+### 11.1 Qué se hizo
+
+La familia busca framebuffers una sola vez, en `IOAccelDisplayMachine::start(pci)`, y NVGFramebuffer publica el suyo
+después del `start` del acelerador: sin registro tardío la familia no crea nunca un display pipe para la pantalla de
+NVGFB y WindowServer no usa transacciones.
+
+| Fichero | Líneas | Qué |
+|---|---|---|
+| `kext/nvga_fam_fbreg_core.h` | 139 | API del núcleo: tabla de cabezas, estados, `struct nvga_fbreg_ops` (la familia detrás de punteros) |
+| `kext/nvga_fam_fbreg_core.c` | 204 | §1.1 guardar por índice, §1.2 recorrido con sus paradas y vuelta atrás de la cuenta, §2 decisión y niveles 1–4 |
+| `kext/nvga_fam_fbreg.cpp` | 430 | notificación, lock de registro, la familia (ranuras 267, 281–283), `enableAccelerator`, `nvga-fbreg` en ioreg |
+| `host/test_nvga_fam_fbreg.c` | 459 | prueba de host sobre un modelo de la display machine (152/152) |
+| `kext/nvga_fam.h` | +18 | entradas `nvgak::fbreg_*` |
+
+**§1.1, publicación.** `addMatchingNotification(gIOFirstPublishNotification, serviceMatching("NVGFramebuffer"))`
+(el `IOClass` de NVGFramebuffer, que es subclase de `IOFramebuffer`; los ya publicados llegan al instalarla). Índice =
+`IOFBDependentIndex` (número, 0 si no hay). NVGFramebuffer F1 maneja una cabeza y no publica propiedad de cabeza
+propia, así que hoy su framebuffer es la cabeza 0, la primaria. Índice ≥ 4 (`NVGA_MAX_HEADS`) → no se guarda ("sin
+pipe"); ranura ocupada → se queda el primero; el mismo framebuffer otra vez → nada. Se guarda retenido y se marca
+"publicada". Después de armar, una cabeza nueva solo se marca: su pipe llega al volver a escribir el nivel 3.
+
+**§1.2, registro** (bajo el lock de registro), ranuras 0..3 en orden:
+
+| Caso | Qué hace | Estado (`nvga-fbreg` → `status`) |
+|---|---|---|
+| sin display machine / sin cabeza 0 | nada | `no-machine` / `no-primary` |
+| la cuenta no se puede leer | no se llama a `found_framebuffer` | `count-unknown` |
+| ranura vacía | fin del recorrido (ninguna cabeza posterior coge el número de pipe de otra) | `done` |
+| ya registrada | siguiente | — |
+| `found_framebuffer` no sube la cuenta | parar; se volverá a ofrecer | `count-stuck` |
+| sube otra cosa que +1 | parar; marcada registrada (no se ofrece dos veces) | `count-jump` |
+| pipe NULL | escribir la cuenta anterior en el campo de la familia, releerla y parar; no queda registrada | `pipe-null` |
+| pipe NULL y la cuenta no se puede escribir (o no se lee igual) | parar y **envenenar**: nada más se registra y NVGA no entrega más cambios de modo | `rollback-refused` |
+| el pipe no maneja este framebuffer | parar; el pipe se conserva; registrada sin "con pipe" | `pipe-other-fb` |
+| todo bien | bits "registrada" y "con pipe" | — |
+
+La tabla de pipes o el framebuffer del pipe sin leer tras una llamada que sí contó también paran (`pipe-unknown`
+envenena, porque un NULL no se podría ver; `pipe-fb-unknown` no).
+
+**§2, armado.** Si la cuenta creció y no hay envenenamiento: `display_mode_will_change(0)` y
+`display_mode_did_change(0)` de la display machine (ranuras 281 y 282) y "armado". Una vez por registro que hace crecer
+la cuenta. `MetalPluginName`/`IOGLBundleName` (pasos 3–4) siguen siendo de A6: los publica root con `nvga_ctl metal on`
+(`nvga_gate.cpp`); NVGA no retira `MetalPluginName` de su personality, así que no hay nada "guardado" que volver a
+publicar al armar, y no se duplica esa publicación.
+
+**§3, habilitación.** `IOGraphicsAccelerator2::enableAccelerator()` (por su símbolo, como `lock_busy` en
+`nvga_surf.cpp`) en `start` (origen `start`) y en cada `NVGADisplayMachine::displayModeDidChange` (origen
+`displayModeDidChange`). Se publican `nvga-enabled-from` (cadena) y `nvga-enable-count` (32 bits), los equivalentes
+de `NVAccelEnabledFrom`/`NVAccelEnableCount`. Los cambios de modo que lleguen durante el `start` de la familia, antes de
+`fbreg_start`, no se cuentan: el de `start` viene justo después.
+
+### 11.2 Niveles: correspondencia con el armado de NVGA
+
+Sin sysctl: la vía root que ya existe, `setProperties {"nvga-present": ...}` (A5, armado persistente de P8; root lo
+comprueba `present_set_property` antes de mirar el diccionario).
+
+| Nivel spec 08 §2 | NVGA | Qué hace |
+|---|---|---|
+| 1 | `{"nvga-present": {"fbreg": 1}}` | registrar pendientes; si la cuenta crece, armar |
+| 2 | `{"nvga-present": {"fbreg": 2}}` | con cuenta 0, `IOAccelDisplayMachine::start(pci)` otra vez (ranura 267); si crece, armar |
+| 3 | `{"nvga-present": true}` (`sudo nvga_ctl present on`, o `{"armed": true}`), o `{"fbreg": 3}` | el armado de NVGA es la compuerta de scanout (publica `IOAccelDisplayPipeCapabilities` y abre los flips); tras él, registrar pendientes; si nada nuevo, volver a entregar el cambio de modo |
+| 4 | `{"nvga-present": {"fbreg": 4}}` | como 3: NVGA no tiene compuerta de apertura que abrir (D-A4; spec 04 §2, la apertura se rechaza por diseño) |
+
+Lectura: `ioreg -r -c NVGAccelerator -l | grep -A30 nvga-fbreg` → `heads-published`, `heads-registered`,
+`heads-piped` (bits por cabeza), `count-before`/`count-after` del último recorrido, `status`, `level`, `armed`,
+`poisoned`, `machine`, `family-fields` y contadores (`publications`, `found-calls`, `rollbacks`, `arms`,
+`redeliveries`…). `nvga_ctl flip` también arma, así que también ejecuta el nivel 3.
+
+### 11.3 Locks
+
+El lock de registro es el más externo de NVGA: se tiene durante `found_framebuffer`, el barrido y el cambio de modo,
+que toman el lock de la familia por su cuenta (NVGA-A5 §4). Por eso nunca se toma con el lock de la familia tomado ni
+desde una llamada de la familia; la notificación lo toma solo alrededor de la tabla. Orden: registro → `fam_lock` →
+`kapi_lock` → `lock`. Nada de este paquete llama a NVGFramebuffer (el pipe nuevo pregunta por su tabla en su `init`, sin
+locks, como siempre). `enableAccelerator` y el registro no toman ningún lock de NVGA desde `displayModeDidChange`.
+
+### 11.4 Ganchos en ficheros de otros (un commit cada uno)
+
+| Fichero | Commit | Gancho |
+|---|---|---|
+| `NVGAccelerator.cpp` | `80ec161` | `newDisplayMachine` pasa la máquina a `fbreg_machine` (retenida hasta `fbreg_stop`) |
+| `nvga_gate.cpp` | `1a70d1d` | `start`: `fbreg_start` tras `registerService()` |
+| `nvga_gate.cpp` | `d3f7f14` | `stop`: `fbreg_stop` tras `rmc_stop`, antes de `present_stop` |
+| `nvga_present.cpp` | `a8c9a86` | include de `nvga_fam.h`; `displayModeDidChange` → `fbreg_enable("displayModeDidChange")` |
+| `nvga_present.cpp` | `3a052e2` | final de `present_set_property`: armado → `fbreg_present_armed` (nivel 3) |
+| `nvga_present.cpp` | `6050916` | `ps_set_dict`: clave `fbreg` → `fbreg_set_property` |
+
+No se tocan `nvga_abi.h`, `src/nvga_core.*` ni `struct nvga_backend`.
+
+### 11.5 Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| `host/test_nvga_fam_fbreg.c` (en `run_host.sh`, ASan/UBSan; la cabecera también como C++) | 152/152: publicación (índice 0, último, fuera de rango y 2^32, repetido, el mismo otra vez, primaria solo cabeza 0); aceptación 1 (un monitor, nivel 3: publicada = con pipe = 1, cuenta 1, armado, orden exacto de llamadas); aceptación 2 (segundo monitor tras armar: bit publicada en el acto, pipe con el siguiente nivel 3); aceptación 3 (pipe NULL: cuenta devuelta, releída, y el cambio de modo siguiente no ve ningún NULL; con cabezas ya registradas vuelve a 2, no a 0); vuelta atrás imposible o mentirosa (envenenado en los cuatro niveles, sin cambio de modo); parada en ranura vacía; cuenta desconocida (nunca `found_framebuffer`); cuenta que no sube, que salta, pipe de otro framebuffer, tabla o framebuffer del pipe desconocidos, cuenta perdida tras la llamada; nivel 2 (barrido solo con cuenta 0); niveles fuera de 1..4; sin máquina; un armado por crecimiento. El modelo comprueba en cada cambio de modo que no hay pipes NULL en la tabla |
+| mutaciones del núcleo (no parar en la ranura vacía, no releer la cuenta, armar envenenado, aceptar saltos) | la prueba falla en cada una |
+| `kext/host_check.sh` | PASS (el núcleo como C de kernel freestanding; `NVGAccelerator.cpp` con el gancho, vtables iguales) |
+| `run_host.sh` entero | verde |
+| Modo SDK (MacOSX11.3.sdk, `-mkernel -DKERNEL -nostdinc`, banderas de `build_kext.sh`, `-Wall -Werror`) | compilan `nvga_fam_fbreg.cpp` (también con los cuatro offsets definidos de prueba, para la rama con campos), `nvga_fam_fbreg_core.c`, `NVGAccelerator.cpp`, `nvga_gate.cpp` y el resto de unidades de A8; 0 instrucciones x87/SSE; `check_vtable_obj.py --obj NVGAccelerator.o` PASS; todos los `nvgak::fbreg_*` referenciados están definidos; `check_kpi.py` sobre la unión: nada nuevo fuera de KPI salvo símbolos propios y `enableAccelerator` (clase de la familia) |
+| `nvga_present.cpp` | no se compila en la nube (necesita las cabeceras de NVKMS de ogkm): con una `nvkms-kapi.h` vacía da exactamente los mismos errores antes y después de los ganchos |
+
+### 11.6 TODO y huecos
+
+| Id | Hueco | Qué se hizo |
+|---|---|---|
+| H7 | spec 08 §1: la cuenta de framebuffers y la tabla de pipes de la display machine, y el framebuffer del pipe, son campos de IOAcceleratorFamily2, que no tiene dSYM: no están en `iofam2_25G342_fields.h` ni en `iofam2_25G342.h`; `getFramebufferCount()` no está en la tabla de ranuras y la spec no da su clase ni si es `const` | `TODO(spec 08 §1)` en `nvga_fam_fbreg.cpp`: con `NVGA_IOFAM_DM_FB_COUNT_OFF` (uint32), `NVGA_IOFAM_DM_PIPES_OFF` + `NVGA_IOFAM_DM_PIPES_N` (punteros) y `NVGA_IOFAM_PIPE_FB_OFF` (puntero), los cuatro, de una tabla [C] leída en el KC, el código lee y escribe (con `static_assert` de límites). Sin ellos la cuenta es "desconocida": **no se llama a `found_framebuffer` y no se escribe nada** (`status` = `count-unknown`, `family-fields` = `unknown`). Es lo que hay que añadir antes del K1 de este paquete |
+| H8 | spec 08 §3 nombra `IOGraphicsAccelerator2::enableAccelerator()` sin tipo de retorno ni `const` | se llama por `__ZN22IOGraphicsAccelerator217enableAcceleratorEv` y se ignora el resultado; la comprobación de `kmutil libraries` de `build_kext.sh` lo demuestra en el Mac [H hasta entonces] |
+| H9 | spec 08 §2 pasos 3–4 publican Metal y GL al armar | decisión: siguen en A6 (root, `nvga_ctl metal on`); NVGA no guarda `MetalPluginName` de su personality. Si el integrador quiere publicarlo al armar, es un gancho en `nvga_gate.cpp` |
+| H10 | la spec no dice qué hacer si un framebuffer guardado termina | la ranura lo mantiene retenido hasta `stop`; el pipe recibe `framebuffer_terminated` de la familia como siempre |
+| H11 | multi-GPU (spec 01 §6, secundario): la notificación no comprueba que el NVGFramebuffer sea de la misma GPU | una GPU en esta máquina; anotado |
+| H12 | spec 08 §1.3 arma si la cuenta creció, también tras un salto de más de 1 | se sigue la spec al pie de la letra (`count-jump` arma) |
+| H13 | nivel 2: la spec pide volver a ejecutar `IOAccelDisplayMachine::start(pci)` sobre una máquina ya arrancada | se hace tal cual, solo con la cuenta conocida y a 0 |
+
+### 11.7 Pruebas de aceptación de la spec 08 que quedan para un K1
+
+Requisito previo: H7 resuelto (si no, `nvga-fbreg` dirá `count-unknown` y solo se verá `nvga-enable-count`).
+
+1. Arranque con un monitor (`nvga=1 nvgaccel=1 nvgfb=1`): antes del login `nvga-fbreg` muestra `heads-published` = 1,
+   `heads-piped` = 0, `machine` = true; `nvga-enabled-from` = `start`. Tras `sudo nvga_ctl present on` (nivel 3):
+   `heads-registered` = `heads-piped` = 1, `count-after` = 1, `armed` = true, `nvga-enable-count` ≥ 2 con
+   `nvga-enabled-from` = `displayModeDidChange`; tras cerrar sesión y volver a entrar, `pipe-transactions` de
+   `nvga-present` crece (WindowServer por el pipe de NVGA).
+2. Segundo monitor después del armado (cuando NVGFramebuffer maneje dos cabezas): su bit en `heads-published` al
+   conectarlo; su bit en `heads-piped` tras `sudo nvga_ctl present on` otra vez; compuesto tras reiniciar WindowServer.
+3. Pipe NULL forzado (un `newDisplayPipe` de prueba que devuelva NULL, solo en una build de diagnóstico): `status` =
+   `pipe-null`, `rollbacks` = 1, `count-after` = `count-before`, y ningún pánico en el siguiente cambio de modo.
+4. `{"nvga-present": {"fbreg": 2}}` con cuenta 0: `rescans` = 1; `{"fbreg": 5}` → `kIOReturnBadArgument`.
+
+Las pruebas 4–12 de la spec 08 son de la ruta de copia, los flips y `shapeSurface` (P7, A5, §5–§6).
+
+### 11.8 Procedencia
+
+Escrito a partir de: (a) la especificación de la sala limpia, `nvaccel-sala-limpia/spec/` 00, 01 (§3, paso 7.13; §8;
+§10) y 08 §1–§3 (con 04 §2 y §4 para las compuertas); (b) el código y los documentos de xnu-nvg de esta rama
+(`kernel/accel`: README, NVGA-A5, A6, A8, `nvga_present.cpp`, `nvga_gate.cpp`, la capa generada y sus campos) y
+NVGFramebuffer de la rama `main` de este repositorio (`kernel/nvgfb/src/NVGFramebuffer.cpp` y su `Info.plist.in`, para
+la clase publicada y sus propiedades); (c) las cabeceras públicas de Kernel.framework del MacOSX11.3.sdk, para compilar
+y para `kIOFBDependentIndexKey`. No se ha leído, buscado ni descargado código de NullMoth ni del fork
+(`nvidia-macos-driver`, `nvrm-accel.cpp`, `iofam/`, `re/`, ni `kernel/accel/fork/`), ni se ha usado el Mac.
