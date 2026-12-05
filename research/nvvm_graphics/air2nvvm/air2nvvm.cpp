@@ -1086,7 +1086,27 @@ struct Lower {
     // llvm.fptoui.sat.i1 (its compiler aborts on one: CoreImage solverConstraints, 2026-12-04)
     if (T->getScalarSizeInBits() == 1)
       return from == "f" ? B.CreateFCmpUNE(v, Constant::getNullValue(v->getType())) : B.CreateICmpNE(v, Constant::getNullValue(v->getType()));
-    if (from == "f") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+    if (from == "f") {
+      if (X.stage != "vertex") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+      // vertex shaders: NVIDIA's compiler returns success without an NVuc for llvm.fpto[su]i.sat (any width: QuartzCore's
+      // path_stroke_curve_vert, reduced to its one llvm.fptoui.sat.i16.f32; the same with i8, i16 and i32, unsigned or
+      // signed), as for llvm.sin/cos there. The same saturation, spelled out: NaN gives 0, below the range its minimum,
+      // at or above 2^N (2^(N-1) signed) its maximum; half is widened to float first so the bounds stay exact.
+      bool sg = to == "s";
+      unsigned n = T->getScalarSizeInBits();
+      if (v->getType()->getScalarType()->isHalfTy()) {
+        Type *ft = B.getFloatTy();
+        if (auto *vt = dyn_cast<VectorType>(v->getType())) ft = VectorType::get(ft, vt->getElementCount());
+        v = B.CreateFPExt(v, ft);
+      }
+      Type *F = v->getType();
+      Constant *lo = ConstantFP::get(F, sg ? -std::ldexp(1.0, (int)n - 1) : 0.0), *hi = ConstantFP::get(F, std::ldexp(1.0, sg ? (int)n - 1 : (int)n));
+      Value *c = B.CreateBinaryIntrinsic(Intrinsic::maxnum, v, lo);   // NaN -> lo
+      Value *r = sg ? B.CreateFPToSI(B.CreateSelect(B.CreateFCmpOGE(c, hi), lo, c), T) : B.CreateFPToUI(B.CreateSelect(B.CreateFCmpOGE(c, hi), lo, c), T);
+      r = B.CreateSelect(B.CreateFCmpOGE(v, hi), ConstantInt::get(T, sg ? APInt::getSignedMaxValue(n) : APInt::getMaxValue(n)), r);
+      if (sg) r = B.CreateSelect(B.CreateFCmpUNO(v, v), Constant::getNullValue(T), r);
+      return r;
+    }
     if (sat) {
       unsigned tb = T->getScalarSizeInBits(), fb = v->getType()->getScalarSizeInBits();
       bool ss = from == "s", ts = to == "s";
