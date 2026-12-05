@@ -428,11 +428,13 @@ int main(void)
         CHECK(F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config.surface == D.buf[0].surf);
         CHECK(nvgfb_flip_occurred(&D, 0, 0, 99) == 1 && dones == 5 && last_status == 0 && last_ns == 99);
         CHECK(D.flip.front == 0 && D.ext_front == NULL && D.home.done == NULL);
-        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK);   /* already home: still a real flip */
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK);   /* already home: no commit, done at a vblank */
         nvgfb_flip_abandon(&D);                                             /* display gone before it latched */
         CHECK(!nvgfb_flip_pending(&D) && dones == 6 && last_status == -1 && D.home.done == NULL);
-        F.refuse_commit = 1;                                                /* refused: error, done() not called */
-        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_ERR_COMMIT && dones == 6 && D.home.done == NULL);
+        F.refuse_commit = 1;   /* already home: nothing is committed (K1 boot 16), so a refusal cannot happen */
+        int c1 = F.commits;
+        CHECK(nvgfb_flip_home(&D, NULL, NULL, NV_FALSE) == NVGFB_OK && D.flip.nocommit && F.commits == c1);
+        CHECK(nvgfb_flip_vblank(&D, 0) == 1 && !nvgfb_flip_pending(&D) && dones == 6);
         F.refuse_commit = 0;
         /* K1 boot 15: a flip with no done. Notifier witness, stale events, cancel, hard abandon after a cancel */
         D.notif = f_notif; D.notif_ctx = NULL;
@@ -471,6 +473,17 @@ int main(void)
         CHECK(dropped && dones == 9 && last_status == -1 && D.flip.hard_abandons == 1 && !nvgfb_flip_pending(&D));
         CHECK(D.ext_front && nvgfb_forget_memory(&D, acc) == NVGFB_ERR_SURFACE_BUSY);
         CHECK(nvgfb_flip_cancel(&D) == NVGFB_OK && D.flip.cancels == 2);   /* nothing pending: no-op */
+        /* K1 boot 16: home while buffer 0 is already on screen sends nothing to NVKMS; done at the next vblank */
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK);
+        nf_fin = 1;
+        CHECK(nvgfb_flip_vblank(&D, 20) == 1 && D.flip.front == 0 && D.ext_front == NULL);
+        int commits0 = F.commits;
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D) && dones == 9);
+        CHECK(F.commits == commits0 && D.flip.nocommits >= 2);              /* nothing committed */
+        nf_fin = 0;                                                         /* no notifier, no event will come */
+        CHECK(nvgfb_flip_event(&D, 21) == 0 && nvgfb_flip_pending(&D));
+        CHECK(nvgfb_flip_vblank(&D, 22) == 1 && dones == 10 && last_status == 0 && last_ns == 22 && !D.flip.nocommit);
+        CHECK(!nvgfb_flip_pending(&D) && D.flip.front == 0);
         D.notif = NULL;
         /* back to our own buffer; then the accelerator's memory can be forgotten */
         CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && nvgfb_flip_occurred(&D, 0, 0, 0) == 1 && D.ext_front == NULL);
