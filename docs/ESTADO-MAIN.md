@@ -1,4 +1,4 @@
-# Estado de `main` (actualizado 2026-12-05, 05:40 UTC)
+# Estado de `main` (actualizado 2026-12-05, 06:30 UTC)
 
 Isaac pidió (2026-12-04 22:03 UTC) traer a `main` todo lo que funciona de forma estable. Este documento dice qué
 entró, en qué commit de cada rama, con qué validación, cómo se activa y qué quedó fuera.
@@ -19,11 +19,17 @@ en el 14.º y 15.º arranque K1:
 
 | alias | contenido | rama @ commit | validación en la tarjeta | cómo se activa |
 |---|---|---|---|---|
-| NVG-MTL + NVG-AIR | NVGMetal M3 (F1) y lo fusionado encima (#72–#143): modelo de ejecución, colas y command buffers, sincronización, texturas, render, ICB, composición de Core Animation, presentación de WindowServer (D1–D8), caché de pipelines, arreglos de air2nvvm y S3 | `claude/nvgmetal-m3` (PR #43) | 15.º K1: sync 37/37, cómputo 20/20, texturas 82/82 + WS 190/190, render 231/231, ICB 39/39, composición 1733/1738 | NVGMetal se instala aparte con vuelta atrás (`metal/`); no toca el sistema por sí mismo |
+| NVG-MTL + NVG-AIR | NVGMetal M3 (F1) y lo fusionado encima (#72–#143): modelo de ejecución, colas y command buffers, sincronización, texturas, render, ICB, composición de Core Animation, presentación de WindowServer (D1–D8), caché de pipelines, arreglos de air2nvvm y S3 | `claude/nvgmetal-m3` @ 7269cb9 (PR #43, entra por `claude/main-auto-3`) | 15.º K1: sync 37/37, cómputo 20/20, texturas 82/82 + WS 190/190, render 231/231, ICB 39/39, composición 1733/1738 | NVGMetal se instala aparte con vuelta atrás (`metal/`); no toca el sistema por sí mismo |
 | NVG-RMP (vfd) | bind de imagen dentro de un bloque de memoria compartido (NVOS46 con desplazamiento físico) | #125, dentro de `claude/nvgmetal-m3` | 15.º K1 con NVGMetal | runtime de usuario |
 | NVG-ACC | NVGAccelerator 0.5.7: A3m, A4 (superficies, holds), A8 en sala limpia, P5/P9, copy engine para page-off (D-A12) | 1bc1664 | `nvga_ctl all`, etapa `ce` PASS en el 14.º y 15.º K1 | auxKC; inerte salvo `nvga=1` y `nvgaccel=1` |
 | NVG-FBR | apagar el head en reposo de pantalla (doze) y encenderlo al despertar | `claude/nvgfb-dpms` 14a93cd (PR #51) | reposo/despertar en la tarjeta | auxKC + `nvgfb=N` |
 | NVG-AIR | cobertura de los shaders de WindowServer y `--fc` por nombre | `claude/air2nvvm-cobertura` (PR #49, fusionado 00:20 UTC) | solo pruebas de host (122/0) | herramienta de compilación |
+
+**Corrección (06:30 UTC).** La fusión de #144 (591dd5f) llevó una copia vieja de `claude/nvgmetal-m3` (66967b4, la
+sonda F1) porque el clon de integración solo traía `main` y la referencia local de m3 estaba desactualizada. El
+contenido real de m3 (#72–#149, más #128 del plan de WindowServer en CPU) entra con `claude/main-auto-3`. Lo de m3
+posterior al 15.º K1 (#145–#149: usage Unknown, lock de composite, presented handlers, `--heap-index raw`, sonda nil)
+tiene pruebas de host y CI en verde, pero aún no se ha validado en la tarjeta.
 
 Queda fuera hasta el 16.º K1: NVGA 0.5.10, NVGFB #142 (testigo del flip y `nvgfb_cancel`), F4 (relogin de
 WindowServer sobre NVGA) y NVGRM D-K40 (#30).
