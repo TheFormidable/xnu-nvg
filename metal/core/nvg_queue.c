@@ -26,7 +26,8 @@ struct nvg_cb {
     uint64_t value;                  /* logical timeline value */
     uint64_t pvalue;                 /* physical timeline value */
     atomic_int refs;
-    int committed;
+    int committed;                   /* written once by -commit (the caller's thread); read by it and under cq->mu */
+    int run_prologue;                /* the submit thread's: run the prologue first */
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
     VkSemaphoreSubmitInfo *waits, *signals;
@@ -257,7 +258,7 @@ static void *submit_main(void *arg)
         while (*link) {
             struct nvg_cb *cb = *link;
             int pro = lost ? 0 : prepare(pq, cb);
-            cb->committed = pro ? 2 : 1;          /* 2: run the prologue first */
+            cb->run_prologue = pro;
             if (!lost && cb->prep != VK_SUCCESS) { *link = cb->next; cb->next = failed; failed = cb; continue; }
             link = &cb->next;
         }
@@ -291,7 +292,7 @@ static void *submit_main(void *arg)
             sigs[i][cb->nsignals] = lt;
             sigs[i][cb->nsignals + 1] = pt;
             uint32_t ncb = 0;
-            if (cb->committed == 2)
+            if (cb->run_prologue)
                 cbis[2 * i + ncb++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL,
                                                                    cb->prologue, 0 };
             cbis[2 * i + ncb++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, cb->vk, 0 };
