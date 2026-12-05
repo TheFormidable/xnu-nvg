@@ -7,6 +7,7 @@
 #include "nvg_core.h"
 #include "nvg_shader.h"
 #include "../../research/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
+#include "nvg_s3_blob.h"   /* nvg_s3_state_compute_table */
 
 struct nvg_shader {
     struct nvg_s3_compiler *cc;
@@ -132,6 +133,7 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     }
     a[n++] = "--templates"; a[n++] = s->templates; a[n++] = "--dp-templates"; a[n++] = s->dp_templates;
     a[n++] = "--opt"; a[n++] = s->opt;
+    a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
 
@@ -150,6 +152,8 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         return NVG_SHADER_WRONG_STAGE;
     }
     if (stage == AIR2NVVM_KERNEL) {   /* a compute GLVC keeps the template's state keys (pb28, pb33) */
+        const char *bm = t.reflect ? strstr(t.reflect, "\"buffer_mask\":") : NULL;
+        out->reads_table = bm && strtoul(bm + 14, NULL, 10) != 0;
         out->glvc = t.glvc; out->glvc_len = t.glvc_len; t.glvc = NULL;
         if (s->has_layout) {   /* the records' resolved words from the compute layout (CONTRACT §11e) */
             const uint8_t *z = out->glvc_len > 24 ? memchr(out->glvc + 24, 0, out->glvc_len - 24) : NULL;
@@ -229,7 +233,21 @@ VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c,
     struct nvg_shader_stage k;
     int r = nvg_shader_stage_nvuc(s, kernel, AIR2NVVM_KERNEL, NULL, NULL, NULL, &k);
     if (r) { VkResult v = fail_with(error, &k, r); nvg_shader_stage_free(&k); return v; }
-    VkResult v = nvg_s3_compute_pipeline(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, k.info.shared_bytes, out);
+    VkResult v;
+    if (s->has_layout) {
+        /* the state block of the compute layout (pb40b: the storage-buffer state on the table layout faulted, Xid 13;
+         * pb40c measured the table layout's): only a layout whose state an export has shown */
+        uint64_t fp = lr_fp(&s->layout);
+        if (fp != NVG_S3_TABLE_LAYOUT_FP) {
+            if (error) *error = fmt("nvg_shader: no measured S3 compute state for layout %016llx (pb40c measured %016llx)",
+                                    (unsigned long long)fp, (unsigned long long)NVG_S3_TABLE_LAYOUT_FP);
+            nvg_shader_stage_free(&k);
+            return VK_ERROR_INITIALIZATION_FAILED;
+        }
+        uint8_t st[NVG_S3_STATE_SIZE];
+        nvg_s3_state_compute_table(st, k.info.local[0], k.info.local[1], k.info.local[2], k.info.shared_bytes, k.reads_table);
+        v = nvg_s3_compute_pipeline_state(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, st, out);
+    } else v = nvg_s3_compute_pipeline(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, k.info.shared_bytes, out);
     if (v && error) {
         struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);
         *error = fmt("nvg_s3_compute_pipeline %d: %s", (int)v, sst.why ? sst.why : "?");

@@ -226,3 +226,19 @@ GLVC and Lower's layout entries, from which `derive_resolved.py --no-lower --c-r
 one lower.txt becomes payload/nvgl/layout.txt. Round 2 runs fixtures/metal-src/nvgl.ll's nvglTable and nvglTableShared
 through nvg_shader_compute_pipeline with them: every dispatch must be 4096/4096. P19 mode 1 passes on lavapipe
 (NVG_PB_ANY_DEVICE=1: 4096/4096 both).
+Round 1 passed (both 4096/4096 with and without the hook; 156 rule pairs). Round 2 (pb40b, 31fd8f1) created nvglTable's
+pipeline (rc 0, one donation) and its first dispatch faulted: Xid 13, MMU fault on 4 SMs, fence -4, RM recovered and
+WindowServer was untouched. The NVuc has the driver's nvgl section layout (kinds 3, 69, 1, 33, 57) and its SASS reads
+the table from c[0x2][0x0..0x10] as the driver's does; the state block is nvg_s3_state_compute's, derived from exports
+whose shaders used storage buffers only, and nothing in it binds constant bank 2 (the dynamic uniform buffer), so the
+kernel's table loads read whatever that bank holds. Round 3 (`pb-gkey-run.sh --nvgl3 pb40c 60`, NVG_PB_NVGL=3: mode 1
+with CAPTURE_DATA, nothing of ours on the GPU) exports the driver's nvgl, nvgls and the compute donor in this layout
+(e1/<name>-0.{key,bin}); `tools/pb_blob.py split` of each against nvg_s3_state_compute gives the words a uniform buffer
+binding sets. No AIR round on this layout until nvg_s3 writes them.
+Round 3 (pb40c, 6e1bf72) passed (nvgl, nvgls 4096/4096; donor created, not dispatched) and exported the three. Against
+nvg_s3_state_compute, every pipeline of the layout has 0x34 = 0 and 0x50 = 0x100 (the donor too); the two that read the
+table add 0x30 = 1, 0x64 = 2, 0x68 = 3 and 0x2dc = 5; nvgls (256 B of threadgroup memory) 0x54 = 0x1000000 and
+0x58 = 0x100, as pb8's s1/s2. nvg_s3_state_compute_table writes them (host check: equal to each export with hash and
+tail words zeroed, all 187 words), and nvg_shader_compute_pipeline uses it for a kernel of this layout (lr_fp
+6fc0f39f6161cb8a; any other layout is refused until its state is measured), the bank words only when the kernel's
+buffer_mask is not 0. Round 2 again with that: `pb-gkey-run.sh --nvgl2 pb40d 60`.

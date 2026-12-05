@@ -155,7 +155,22 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const char *want[12]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
-    if ((d->caps.external_semaphore_fd = has_ext(ext, ne, "VK_KHR_external_semaphore_fd"))) want[nw++] = "VK_KHR_external_semaphore_fd";
+    if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
+        /* only when a timeline semaphore (the only kind nvg-core makes) can be exported and imported as OPAQUE_FD:
+         * some implementations have the extension for binary semaphores alone */
+        PFN_vkGetPhysicalDeviceExternalSemaphoreProperties esp = (PFN_vkGetPhysicalDeviceExternalSemaphoreProperties)
+            info->gipa(d->instance, "vkGetPhysicalDeviceExternalSemaphoreProperties");
+        VkSemaphoreTypeCreateInfo ty = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, NULL, VK_SEMAPHORE_TYPE_TIMELINE, 0 };
+        VkPhysicalDeviceExternalSemaphoreInfo ei = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO, &ty,
+                                                     VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkExternalSemaphoreProperties ep = { .sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES };
+        if (esp) esp(d->phys, &ei, &ep);
+        const VkExternalSemaphoreFeatureFlags both = VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT | VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT;
+        if ((ep.externalSemaphoreFeatures & both) == both && (ep.exportFromImportedHandleTypes & VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT)) {
+            d->caps.external_semaphore_fd = 1;
+            want[nw++] = "VK_KHR_external_semaphore_fd";
+        }
+    }
     if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
@@ -605,7 +620,6 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
                       VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | \
                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT)
 
-static int buffer_register(struct nvg_device *d, struct nvg_buffer *b);
 int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, struct nvg_buffer **out)
 {
     *out = NULL;
@@ -618,7 +632,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
     if (r) { free(b); return r; }
     if (storage == NVG_STORAGE_PRIVATE) b->contents = NULL;   /* mapped on a unified-memory device; Metal gives none */
     if (b->contents) memset(b->contents, 0, length);   /* suballocated: an earlier buffer's bytes may be there */
-    if ((r = buffer_register(d, b))) return r;
+    if ((r = nvg_dev_buffer_register(d, b))) return r;
     /* Private memory is not mapped: a range reused from an earlier buffer of this process keeps its bytes. Metal does
      * not promise zeroed Private buffers, and nothing of another process can be there (new driver memory is zero). */
     *out = b;
@@ -626,7 +640,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
 }
 
 /* the rid and hazard entry of a new buffer; on failure the buffer and (unless foreign) its memory are released */
-static int buffer_register(struct nvg_device *d, struct nvg_buffer *b)
+int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b)
 {
     uint64_t length = b->length;
     pthread_mutex_lock(&d->mu);
@@ -672,7 +686,7 @@ int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uin
     VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
     b->address = d->vk.GetBufferDeviceAddress(d->dev, &ai);
     b->contents = storage == NVG_STORAGE_PRIVATE ? NULL : map;
-    if ((r = buffer_register(d, b))) return r;
+    if ((r = nvg_dev_buffer_register(d, b))) return r;
     *out = b;
     return 0;
 }
@@ -802,7 +816,7 @@ static void cmd_free(struct nvg_cmd *c)
         else d->free_dpools[d->nfree_dpools++] = c->dpools[i];
         pthread_mutex_unlock(&d->mu);
     }
-    free(c->dpools); free(c->commits);
+    free(c->dpools); free(c->commits); free(c->uses);
     pthread_mutex_lock(&d->mu);
     while (c->chunks) { struct chunk *k = c->chunks; c->chunks = k->next; k->used = 0; k->next = d->free_chunks; d->free_chunks = k; }
     pthread_mutex_unlock(&d->mu);
@@ -926,12 +940,18 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
 {
     for (int i = 0; i < NVG_EXT_SLOTS; i++) {
         const struct nvg_args_hook *h = &c->d->args_hook[i];
-        if (!h->bound || !h->uses || !h->bound(c, stage)) continue;
+        if (!h->uses) continue;   /* asked whether or not bound(): useResource/useHeap live outside the argument set */
         int k = h->uses(c, stage, u + n, cap - n);
         if (k < 0) return -1;
         n += (size_t)k;
     }
     return (int)n;
+}
+struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c)
+{
+    if (!c->uses && !(c->uses = malloc(NVG_CMD_USES * sizeof *c->uses)))
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "hazard uses");
+    return c->uses;
 }
 int nvg_cmd_args_prepare(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp)
 {
@@ -1115,7 +1135,8 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
         }
     }
     /* hazards: every bound buffer is read and written by this dispatch, and whatever the packages bound */
-    struct nvg_hz_use u[NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS];
+    struct nvg_hz_use *u = nvg_cmd_uses(c);
+    if (!u) return -1;
     size_t nu = 0;
     int extra = nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE);
     for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++)
@@ -1123,8 +1144,8 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
         }
-    if (extra) {
-        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, sizeof u / sizeof u[0]);
+    {
+        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, NVG_CMD_USES);
         if (n2 < 0) return -1;
         nu = (size_t)n2;
     }

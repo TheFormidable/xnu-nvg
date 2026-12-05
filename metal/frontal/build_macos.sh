@@ -36,7 +36,7 @@ for f in $(cd "$here" && ls NVGMTL*.m); do   # the integrator's files and one pe
   ob=$o/$(basename "$f" .m).o
   # protocol methods NVGMetal does not offer yet are left out on purpose (logged when asked): not an error here
   # ...but a warning that means wrong code (an ivar hidden by self/_cmd, a pointer of another type) is an error
-  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
+  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-method-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
     $inc -c "$here/$f" -o "$ob" 2>> "$OUT/objc-warnings.txt"; objs="$objs $ob"
 done
 B=$OUT/NVGMetal.bundle; rm -rf "$B"
@@ -72,7 +72,7 @@ for m in "$here"/tools/nvgmetal_*.m; do
       xcrun -sdk macosx metallib "$o/$n.air" -o "$OUT/$n.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB $n failed"; exit 2; }
   fi
   xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
-    "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -o "$OUT/$n" \
+    "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "$OUT/$n" \
     2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE $n failed"; exit 2; }
 done
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)

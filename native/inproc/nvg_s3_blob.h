@@ -67,6 +67,19 @@ int nvg_s3_nvuc_normalize(uint8_t *uc, size_t len, size_t *size);
 /* The compute state block every compute export of 620.70.06 seen so far has, with local size x, y, z. */
 void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z);
 
+/* The compute state of NVGMetal's table layout (metal/core/nvg_device.c: set 0 = binding 640 uniform buffer dynamic,
+ * the address table, and 48 B of push constants), whose fingerprint (layout_resolve.h lr_fp, model 5) is
+ * NVG_S3_TABLE_LAYOUT_FP. pb40b ran a kernel of that layout with nvg_s3_state_compute's block, measured on storage
+ * buffer layouts only, and faulted (Xid 13, MMU) reading the table from constant bank 2; pb40c exported the driver's
+ * own pipelines of the layout (nvgl, nvgls: SPIR-V reading the table, 4096/4096; the compute donor, reading nothing):
+ *   every pipeline of the layout   0x34 = 0 (0x10000 in the storage buffer exports), 0x50 = 0x100
+ *   reading the table (bank 2)     0x30 = 1, 0x64 = 2, 0x68 = 3, 0x2dc = 5 (the donor: 0, 0, 0, 2)
+ *   threadgroup memory             0x44 = bytes, 0x54 = 0x1000000, 0x58 = 0x100 (nvgls; pb8's s1 and s2 the same)
+ * reads_table: the kernel loads the address table (air2nvvm's buffer_mask is not 0). */
+#define NVG_S3_TABLE_LAYOUT_FP 0x6fc0f39f6161cb8aull
+void nvg_s3_state_compute_table(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t threadgroup_bytes,
+                                int reads_table);
+
 /* The state block of pb12's vertex and fragment exports (hash and tail words zero); pb31's mesh exports (mt, mt2) and
  * the fragment exports of their pipelines have it too. */
 void nvg_s3_state_graphics(uint8_t state[NVG_S3_STATE_SIZE]);
