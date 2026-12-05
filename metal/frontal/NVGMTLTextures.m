@@ -129,7 +129,14 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (id<MTLTexture>)parentTexture { return _parent; }
 - (NSUInteger)parentRelativeLevel { return _parentLevel; }
 - (NSUInteger)parentRelativeSlice { return _parentSlice; }
-- (id<MTLResource>)rootResource { return _parent ? _parent.rootResource : (_buffer ? _buffer : self); }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+- (id<MTLResource>)rootResource   /* deprecated in Metal, still answered */
+{
+    if (_parent) return _parent.rootResource;
+    return _buffer ? (id<MTLResource>)_buffer : (id<MTLResource>)self;
+}
+#pragma clang diagnostic pop
 - (id<MTLBuffer>)buffer { return _buffer; }
 - (NSUInteger)bufferOffset { return _bufferOffset; }
 - (NSUInteger)bufferBytesPerRow { return _bufferBPR; }

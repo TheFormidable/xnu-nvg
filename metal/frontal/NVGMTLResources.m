@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
 #import "NVGMetal.h"
+#import "NVGMTLArguments.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <pthread.h>
@@ -79,11 +80,7 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
 - (NSArray<MTLVertexAttribute *> *)vertexAttributes { return nil; }
 - (NSArray<MTLAttribute *> *)stageInputAttributes { return nil; }
 - (NSDictionary<NSString *, MTLFunctionConstant *> *)functionConstantsDictionary { return @{}; }
-- (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i
-{
-    NVGMTLLog("argument encoders are not supported yet (buffer %lu of %s)", (unsigned long)i, _name.UTF8String);
-    return nil;
-}
+- (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i { return NVGMTLArgsFunctionEncoder(self, i); }
 /* MTLFunction still declares this method with the deprecated MTLArgument type */
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
