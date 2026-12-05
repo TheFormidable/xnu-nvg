@@ -1053,6 +1053,24 @@ int nvgd_display_ptrs_fill(struct nvgd_display_ptrs *p)
     return 1;
 }
 
+int nvgd_display_flip_notifier_fill(struct nvgd_display_flip_notifier *n)
+{
+    if (n == NULL || n->abi != NVGD_DISPLAY_FLIP_NOTIFIER_ABI)
+        return 0;
+    n->fn = (void *)nvg_display_flip_notifier;
+    return 1;
+}
+
+int nvgd_display_mem_rm_fill(struct nvgd_display_mem_rm *a)
+{
+    NvU32 c, m;
+    if (a == NULL || !nvg_display_mem_rm((struct NvKmsKapiDevice *)a->device, (struct NvKmsKapiMemory *)a->memory, &c, &m))
+        return 0;
+    a->h_client = c;
+    a->h_memory = m;
+    return 1;
+}
+
 NvU32 nvKmsKapiF16ToF32(NvU16 a)                       { return nvKmsKapiF16ToF32Internal(a); }
 NvU16 nvKmsKapiF32ToF16(NvU32 a)                       { return nvKmsKapiF32ToF16Internal(a); }
 NvU32 nvKmsKapiF32Mul(NvU32 a, NvU32 b)                { return nvKmsKapiF32MulInternal(a, b); }

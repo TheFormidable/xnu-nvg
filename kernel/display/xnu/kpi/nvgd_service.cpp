@@ -97,6 +97,17 @@ IOReturn NVGDisplayDevice::callPlatformFunction(const OSSymbol *functionName, bo
             return kIOReturnNotReady;
         return nvgd_display_ptrs_fill((struct nvgd_display_ptrs *)param1) ? kIOReturnSuccess : kIOReturnUnsupported;
     }
+    if (functionName != nullptr && functionName->isEqualTo("nvgDisplayFlipNotifier")) {   /* flip completion */
+        if (!module_started || param1 == nullptr)
+            return kIOReturnNotReady;
+        return nvgd_display_flip_notifier_fill((struct nvgd_display_flip_notifier *)param1) ? kIOReturnSuccess
+                                                                                          : kIOReturnUnsupported;
+    }
+    if (functionName != nullptr && functionName->isEqualTo("nvgDisplayMemRM")) {   /* RM handles of KAPI memory */
+        if (!module_started)
+            return kIOReturnNotReady;
+        return nvgd_display_mem_rm_fill((struct nvgd_display_mem_rm *)param1) ? kIOReturnSuccess : kIOReturnBadArgument;
+    }
     return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2, param3, param4);
 }
 
