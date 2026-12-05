@@ -1,0 +1,636 @@
+{
+ "angry": {
+  "app": "AngryBirdsReloaded.app",
+  "ficheros": 286,
+  "info_plist": {
+   "CFBundleExecutable": "AngryBirdsReloaded",
+   "CFBundleIdentifier": "com.rovio.abreloaded",
+   "CFBundleName": "AngryBirdsReloaded",
+   "CFBundleShortVersionString": "4.2.25508",
+   "CFBundleSupportedPlatforms": [
+    "MacOSX"
+   ],
+   "CFBundleVersion": "25508",
+   "DTCompiler": "com.apple.compilers.llvm.clang.1_0",
+   "DTPlatformName": "macosx",
+   "DTPlatformVersion": "26.2",
+   "DTSDKName": "macosx26.2",
+   "DTXcode": "2620",
+   "DTXcodeBuild": "17C52",
+   "GCSupportsControllerUserInteraction": true,
+   "LSApplicationCategoryType": "public.app-category.games",
+   "LSMinimumSystemVersion": "11.0"
+  },
+  "macho": {
+   "Contents/Frameworks/UnityPlayer.dylib": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+       "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+       "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+       "/System/Library/Frameworks/IOSurface.framework/Versions/A/IOSurface",
+       "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+       "/System/Library/Frameworks/SecurityFoundation.framework/Versions/A/SecurityFoundation",
+       "/System/Library/Frameworks/GameController.framework/Versions/A/GameController",
+       "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
+       "/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit",
+       "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+       "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+       "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+       "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+       "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL",
+       "/System/Library/Frameworks/Quartz.framework/Versions/A/Quartz",
+       "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+       "/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+       "/usr/lib/libobjc.A.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "13.1.0",
+      "tipo": "dylib"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+       "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+       "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+       "/System/Library/Frameworks/IOSurface.framework/Versions/A/IOSurface",
+       "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+       "/System/Library/Frameworks/SecurityFoundation.framework/Versions/A/SecurityFoundation",
+       "/System/Library/Frameworks/GameController.framework/Versions/A/GameController",
+       "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
+       "/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit",
+       "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+       "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+       "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+       "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+       "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL",
+       "/System/Library/Frameworks/Quartz.framework/Versions/A/Quartz",
+       "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+       "/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+       "/usr/lib/libobjc.A.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "13.1.0",
+      "tipo": "dylib"
+     }
+    },
+    "talla": 60430048
+   },
+   "Contents/Frameworks/libMonoPosixHelper.dylib": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/usr/lib/libSystem.B.dylib",
+       "/usr/lib/libz.1.dylib",
+       "/usr/lib/libiconv.2.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "11.0.0",
+      "tipo": "dylib"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/usr/lib/libSystem.B.dylib",
+       "/usr/lib/libz.1.dylib",
+       "/usr/lib/libiconv.2.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": null,
+      "sdk": null,
+      "tipo": "dylib"
+     }
+    },
+    "talla": 566208
+   },
+   "Contents/Frameworks/libmono-native.dylib": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/GSS.framework/Versions/A/GSS",
+       "/usr/lib/libiconv.2.dylib",
+       "/usr/lib/libSystem.B.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "11.0.0",
+      "tipo": "dylib"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/GSS.framework/Versions/A/GSS",
+       "/usr/lib/libiconv.2.dylib",
+       "/usr/lib/libSystem.B.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": null,
+      "sdk": null,
+      "tipo": "dylib"
+     }
+    },
+    "talla": 1662624
+   },
+   "Contents/Frameworks/libmonobdwgc-2.0.dylib": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libz.1.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/usr/lib/libiconv.2.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "11.0.0",
+      "tipo": "dylib"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libz.1.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/usr/lib/libiconv.2.dylib",
+       "/usr/lib/libobjc.A.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": null,
+      "sdk": null,
+      "tipo": "dylib"
+     }
+    },
+    "talla": 7019888
+   },
+   "Contents/MacOS/AngryBirdsReloaded": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "@executable_path/../Frameworks/UnityPlayer.dylib",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/libSystem.B.dylib"
+      ],
+      "cryptid": null,
+      "firma": false,
+      "minos": "11.0.0",
+      "sdk": "26.2.0",
+      "tipo": "ejecutable"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "@executable_path/../Frameworks/UnityPlayer.dylib",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/libSystem.B.dylib"
+      ],
+      "cryptid": null,
+      "firma": false,
+      "minos": "11.0.0",
+      "sdk": "26.2.0",
+      "tipo": "ejecutable"
+     }
+    },
+    "talla": 82192
+   },
+   "Contents/PlugIns/AppleCoreNativeMac.bundle/Contents/MacOS/AppleCoreNativeMac": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/swift/libswiftCore.dylib",
+       "/usr/lib/swift/libswiftCoreFoundation.dylib (weak)",
+       "/usr/lib/swift/libswiftDarwin.dylib (weak)",
+       "/usr/lib/swift/libswiftDispatch.dylib (weak)",
+       "/usr/lib/swift/libswiftIOKit.dylib (weak)",
+       "/usr/lib/swift/libswiftObjectiveC.dylib (weak)",
+       "/usr/lib/swift/libswiftXPC.dylib (weak)",
+       "/usr/lib/swift/libswiftFoundation.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "26.0.0",
+      "tipo": "bundle"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/swift/libswiftCore.dylib",
+       "/usr/lib/swift/libswiftCoreFoundation.dylib (weak)",
+       "/usr/lib/swift/libswiftDarwin.dylib (weak)",
+       "/usr/lib/swift/libswiftDispatch.dylib (weak)",
+       "/usr/lib/swift/libswiftIOKit.dylib (weak)",
+       "/usr/lib/swift/libswiftObjectiveC.dylib (weak)",
+       "/usr/lib/swift/libswiftXPC.dylib (weak)",
+       "/usr/lib/swift/libswiftFoundation.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "10.15.0",
+      "sdk": "26.0.0",
+      "tipo": "bundle"
+     }
+    },
+    "talla": 259408
+   },
+   "Contents/PlugIns/CloudKitBridgeMac.bundle/Contents/MacOS/CloudKitBridgeMac": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "12.1.0",
+      "tipo": "bundle"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "12.1.0",
+      "tipo": "bundle"
+     }
+    },
+    "talla": 294416
+   },
+   "Contents/PlugIns/FairPlayBundleWrapper.bundle/Contents/MacOS/FairPlayBundleWrapper": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/StoreKit.framework/Versions/A/StoreKit",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "12.0.0",
+      "tipo": "bundle"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/StoreKit.framework/Versions/A/StoreKit",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "12.0.0",
+      "tipo": "bundle"
+     }
+    },
+    "talla": 417088
+   },
+   "Contents/PlugIns/GameControllerWrapperMac.bundle/Contents/MacOS/GameControllerWrapperMac": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/GameController.framework/Versions/A/GameController"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "14.2.0",
+      "tipo": "bundle"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/GameController.framework/Versions/A/GameController"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "14.2.0",
+      "tipo": "bundle"
+     }
+    },
+    "talla": 176800
+   },
+   "Contents/PlugIns/GameKitWrapper.bundle/Contents/MacOS/GameKitWrapper": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/swift/libswiftCore.dylib",
+       "/usr/lib/swift/libswiftCoreFoundation.dylib (weak)",
+       "/usr/lib/swift/libswiftCoreImage.dylib (weak)",
+       "/usr/lib/swift/libswiftDarwin.dylib (weak)",
+       "/usr/lib/swift/libswiftDispatch.dylib (weak)",
+       "/usr/lib/swift/libswiftGLKit.dylib (weak)",
+       "/usr/lib/swift/libswiftGameplayKit.dylib (weak)",
+       "/usr/lib/swift/libswiftIOKit.dylib (weak)",
+       "/usr/lib/swift/libswiftMetal.dylib (weak)",
+       "/usr/lib/swift/libswiftMetalKit.dylib (weak)",
+       "/usr/lib/swift/libswiftModelIO.dylib (weak)",
+       "/usr/lib/swift/libswiftOSLog.dylib (weak)",
+       "/usr/lib/swift/libswiftObjectiveC.dylib",
+       "/usr/lib/swift/libswiftQuartzCore.dylib (weak)",
+       "/usr/lib/swift/libswiftSceneKit.dylib (weak)",
+       "/usr/lib/swift/libswiftSpatial.dylib (weak)",
+       "/usr/lib/swift/libswiftSpriteKit.dylib (weak)",
+       "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib (weak)",
+       "/usr/lib/swift/libswiftXPC.dylib (weak)",
+       "/usr/lib/swift/libswiftos.dylib (weak)",
+       "/usr/lib/swift/libswiftsimd.dylib (weak)",
+       "/usr/lib/swift/libswiftFoundation.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "26.0.0",
+      "tipo": "bundle"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/swift/libswiftCore.dylib",
+       "/usr/lib/swift/libswiftCoreFoundation.dylib (weak)",
+       "/usr/lib/swift/libswiftCoreImage.dylib (weak)",
+       "/usr/lib/swift/libswiftDarwin.dylib (weak)",
+       "/usr/lib/swift/libswiftDispatch.dylib (weak)",
+       "/usr/lib/swift/libswiftGLKit.dylib (weak)",
+       "/usr/lib/swift/libswiftGameplayKit.dylib (weak)",
+       "/usr/lib/swift/libswiftIOKit.dylib (weak)",
+       "/usr/lib/swift/libswiftMetal.dylib (weak)",
+       "/usr/lib/swift/libswiftMetalKit.dylib (weak)",
+       "/usr/lib/swift/libswiftModelIO.dylib (weak)",
+       "/usr/lib/swift/libswiftOSLog.dylib (weak)",
+       "/usr/lib/swift/libswiftObjectiveC.dylib",
+       "/usr/lib/swift/libswiftQuartzCore.dylib (weak)",
+       "/usr/lib/swift/libswiftSceneKit.dylib (weak)",
+       "/usr/lib/swift/libswiftSpatial.dylib (weak)",
+       "/usr/lib/swift/libswiftSpriteKit.dylib (weak)",
+       "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib (weak)",
+       "/usr/lib/swift/libswiftXPC.dylib (weak)",
+       "/usr/lib/swift/libswiftos.dylib (weak)",
+       "/usr/lib/swift/libswiftsimd.dylib (weak)",
+       "/usr/lib/swift/libswiftFoundation.dylib"
+      ],
+      "cryptid": null,
+      "firma": true,
+      "minos": "10.15.0",
+      "sdk": "26.0.0",
+      "tipo": "bundle"
+     }
+    },
+    "talla": 1357648
+   },
+   "Contents/PlugIns/lib_burst_generated.bundle": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [],
+      "cryptid": null,
+      "firma": true,
+      "minos": "11.0.0",
+      "sdk": "11.0.0",
+      "tipo": "dylib"
+     },
+     "x86_64": {
+      "bibliotecas": [],
+      "cryptid": null,
+      "firma": true,
+      "minos": null,
+      "sdk": null,
+      "tipo": "dylib"
+     }
+    },
+    "talla": 301472
+   }
+  },
+  "motor": "Unity 6000.0.64f1",
+  "prueba": "Contents/Frameworks/UnityPlayer.dylib y la cabecera de Contents/Resources/Data/data.unity3d (UnityFS 5.x.x 6000.0.64f1)",
+  "talla_por_extension": {
+   "(sin extensión)": 4302780,
+   ".aspx": 181725,
+   ".bundle": 301472,
+   ".config": 146099,
+   ".dll": 18195968,
+   ".dylib": 69678768,
+   ".icns": 590408,
+   ".ini": 311984,
+   ".mp4": 207748468,
+   ".pdb": 5349452,
+   ".plist": 8249,
+   ".resource": 136521032,
+   ".unity3d": 436448552,
+   ".wav": 563596,
+   ".xml": 25817
+  },
+  "talla_total": 880407963
+ },
+ "asphalt": {
+  "app": "Asphalt 8+.app",
+  "bibliotecas_de_fuente": [
+   "CELib",
+   "ClaraLoader",
+   "Curl",
+   "GaiaV2",
+   "GinLoader",
+   "JTL",
+   "Jet",
+   "OnlineFramework",
+   "OnlineLibsDefaults",
+   "OnlineLibsPlatform",
+   "OnlineLibsUtils",
+   "Particles",
+   "glwebtools",
+   "lzham",
+   "social_framework"
+  ],
+  "ficheros": 17533,
+  "info_plist": {
+   "CFBundleExecutable": "Asphalt8",
+   "CFBundleIdentifier": "com.gameloft.asphalt8arcade",
+   "CFBundleName": "Asphalt 8+",
+   "CFBundleShortVersionString": "3.0.0",
+   "CFBundleSupportedPlatforms": [
+    "MacOSX"
+   ],
+   "CFBundleVersion": "6.0.124",
+   "DTCompiler": "com.apple.compilers.llvm.clang.1_0",
+   "DTPlatformName": "macosx",
+   "DTPlatformVersion": "26.5",
+   "DTSDKName": "macosx26.5",
+   "DTXcode": "2660",
+   "DTXcodeBuild": "17F113",
+   "GCSupportsControllerUserInteraction": true,
+   "LSApplicationCategoryType": "public.app-category.games",
+   "LSMinimumSystemVersion": "11.0"
+  },
+  "macho": {
+   "Contents/MacOS/Asphalt8": {
+    "arquitecturas": {
+     "arm64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/AdSupport.framework/Versions/A/AdSupport (weak)",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+       "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+       "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+       "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+       "/System/Library/Frameworks/MediaPlayer.framework/Versions/A/MediaPlayer",
+       "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+       "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+       "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+       "/System/Library/Frameworks/StoreKit.framework/Versions/A/StoreKit",
+       "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+       "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+       "/System/Library/Frameworks/GameController.framework/Versions/A/GameController"
+      ],
+      "cryptid": null,
+      "firma": false,
+      "minos": "11.0.0",
+      "sdk": "26.5.0",
+      "tipo": "ejecutable"
+     },
+     "x86_64": {
+      "bibliotecas": [
+       "/System/Library/Frameworks/AdSupport.framework/Versions/A/AdSupport (weak)",
+       "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+       "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+       "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+       "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+       "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+       "/System/Library/Frameworks/GameKit.framework/Versions/A/GameKit",
+       "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+       "/System/Library/Frameworks/MediaPlayer.framework/Versions/A/MediaPlayer",
+       "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+       "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+       "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+       "/System/Library/Frameworks/StoreKit.framework/Versions/A/StoreKit",
+       "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+       "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+       "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+       "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
+       "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+       "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+       "/usr/lib/libobjc.A.dylib",
+       "/usr/lib/libc++.1.dylib",
+       "/usr/lib/libSystem.B.dylib",
+       "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+       "/System/Library/Frameworks/GameController.framework/Versions/A/GameController"
+      ],
+      "cryptid": null,
+      "firma": false,
+      "minos": "11.0.0",
+      "sdk": "26.5.0",
+      "tipo": "ejecutable"
+     }
+    },
+    "talla": 47341744
+   }
+  },
+  "motor": "Jet (motor propio de Gameloft)",
+  "prueba": "rutas de fuente .../game/libs/Jet/src/... y macros JET_* en las cadenas del ejecutable; shaders en XML con funciones jet* (Resources/shaders)",
+  "talla_por_extension": {
+   "(sin extensión)": 47562922,
+   ".anim": 14540072,
+   ".bgin": 86500782,
+   ".coll": 16048309,
+   ".ghost": 15605328,
+   ".jpk": 85284369,
+   ".mp4": 24518189,
+   ".mpc": 169020013,
+   ".pig": 735178390,
+   ".texts": 42725712,
+   ".tga": 2199258254,
+   ".ttf": 30158716,
+   ".vxn": 10160390,
+   ".vxvs": 46618536,
+   ".wav": 46799178
+  },
+  "talla_total": 3591837108
+ }
+}
