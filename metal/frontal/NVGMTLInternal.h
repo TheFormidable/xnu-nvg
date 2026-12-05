@@ -5,6 +5,7 @@
  *   NVGMTLSync.m       fences, events and shared events, GPU timestamps and counters
  *   NVGMTLPresent.m    IOSurface textures, drawables and presentDrawable
  *   NVGMTLArguments.m  argument buffers, indirect command buffers and indirect work, no-copy buffers, reflection
+ *   NVGMTLCaps.m       capability answers (families, tiers, sample counts, BC, maxBufferLength) through nvg_caps
  *   NVGMTLWindowServer.m  P10 (F4): what WindowServer asks of the device, logged once per request
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
@@ -12,6 +13,9 @@
 #ifndef NVGMTL_INTERNAL_H
 #define NVGMTL_INTERNAL_H
 #import "NVGMetal.h"
+
+/* package P6 (NVGMTLCaps.m): logs what the device announces and why, one line per claim */
+void NVGMTLCapsLog(NVGMTLDevice *device);
 
 /* ==== command buffers and encoders (NVGMTLCommands.m) ================================================================ */
 @interface NVGMTLCommandBuffer : NSObject <MTLCommandBuffer>
