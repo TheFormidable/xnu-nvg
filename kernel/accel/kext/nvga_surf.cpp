@@ -328,6 +328,16 @@ uint64_t nvgak::a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr)
     return d.bytes;
 }
 
+uint64_t nvgak::a4_plane_offset(OSObject *surf, uint32_t plane)
+{
+    IOMemoryDescriptor *md;
+    uint64_t off;
+    struct nvga_plane_desc d;
+    if (!surf || plane_geometry(surf, plane, &md, &off, &d) != NVGA_ST_OK)
+        return 0;
+    return off;
+}
+
 // Under the family's lock, RM open. The plane `plane` (an index, NVGA_PLANE_RANGED stripped) of the IOSurface `surf`
 // (looked up for the caller) in the core: registered now if it is not yet. NVGA_ST_OK or the refusal. keep: NVGA
 // holds the IOSurface while the plane is registered (a plane no device cache owns, increment 1).
