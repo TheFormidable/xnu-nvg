@@ -789,10 +789,26 @@ int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
 {
     struct nvg_hz *h = nvg_cb_hazards(c->cb);
     if (!h) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "hazard tracker"); return -1; }
+    /* image layout transitions need room for their barriers: try with a small array, grow to what the point needs */
+    struct nvg_hz_image_barrier small[8], *img = small;
     struct nvg_hz_barriers b = { 0 };
+    b.image = small; b.image_cap = sizeof small / sizeof small[0];
     int r = nvg_hz_point(h, u, n, &b);
-    if (r) { nvg_cmd_fail(c, -1, "hazards: a resource the device does not know (%d)", r); return -1; }
-    if (nvg_cb_barrier(c->cb, &b)) { nvg_cmd_fail(c, -1, "barrier"); return -1; }
+    if (r == 1) {
+        size_t need = b.image_needed;
+        if (!(img = malloc(need * sizeof *img))) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "image barriers"); return -1; }
+        b = (struct nvg_hz_barriers){ 0 };
+        b.image = img; b.image_cap = need;
+        r = nvg_hz_point(h, u, n, &b);
+    }
+    if (r) {
+        if (img != small) free(img);
+        nvg_cmd_fail(c, -1, "hazards: a resource the device does not know (%d)", r);
+        return -1;
+    }
+    int e = nvg_cb_barrier(c->cb, &b);
+    if (img != small) free(img);
+    if (e) { nvg_cmd_fail(c, -1, "barrier"); return -1; }
     return 0;
 }
 
