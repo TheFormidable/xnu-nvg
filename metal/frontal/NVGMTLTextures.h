@@ -40,4 +40,13 @@ id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *co
 - (void)nvgForEachRid:(void (^)(uint64_t rid))block;
 - (uint64_t)nvgRid;   /* 0: the heap is not a tracked resource itself */
 @end
+
+/* ---- constexpr samplers ------------------------------------------------------------------------------------------
+ * The samplers a function declares itself do not come through the Metal API: air2nvvm binds constexpr sampler k at
+ * slot 16 + k of the stage's sampler band and lists its AIR state in the reflection. The pipeline constructors call
+ * NVGMTLAttachStaticSamplers for each stage's function (NO with *error when one cannot be expressed: the pipeline is
+ * refused), and setComputePipelineState / setRenderPipelineState call NVGMTLBindStaticSamplers for each stage. The
+ * samplers are made once per function and live as long as it (each pipeline keeps its functions). stage: NVG_LAYOUT_*. */
+BOOL NVGMTLAttachStaticSamplers(id pipeline, int stage, NVGMTLDevice *device, NVGMTLFunction *function, NSError **error);
+void NVGMTLBindStaticSamplers(struct nvg_cmd *c, int stage, id pipeline);
 #endif

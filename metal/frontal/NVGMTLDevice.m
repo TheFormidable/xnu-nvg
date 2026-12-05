@@ -310,6 +310,7 @@ static uint32_t storage_of(MTLResourceOptions o)
     if (!NVGMTLArchiveScopeBegin(&as, self, desc.binaryArchives, options, error)) return nil;
     id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)f, desc.label, desc.maxTotalThreadsPerThreadgroup, error);
     NVGMTLArchiveScopeEnd(&as);
+    if (p) ((NVGMTLComputePipelineState *)p).supportIndirectCommandBuffers = desc.supportIndirectCommandBuffers;
     if (p && reflection && (options & MTLPipelineOptionBindingInfo))
         *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)f, NULL);
     return p;

@@ -74,8 +74,11 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 - Rendimiento del secundario por segmento frente a grabar directamente en el primario.
 - `per_sample` de `nvg_render_state` sale a 0 hasta que la reflexión de air2nvvm diga si el fragmento lee
   `sample_id` (las claves de la GLVC quedan en el lado conservador sin optimización de blend).
-- Reflexión de pipelines (`MTLPipelineOptionArgumentInfo`): la da el paquete de argumentos. Hasta entonces sale nil y
-  queda en el log.
+- Reflexión de pipelines (`MTLPipelineOptionBindingInfo`/`BufferTypeInfo`, síncrona y con completion handler):
+  `vertexBindings`/`fragmentBindings` y `vertexArguments`/`fragmentArguments` (MTLArgument, que lee Asphalt 8+), con
+  `bufferStructType` cuando air2nvvm da los miembros del struct (`"members"` de `--reflect`, recursivo). Si se pide y no
+  se puede dar, el pipeline se rechaza con el motivo (nunca reflexión vacía). Sin probar todavía con AIR real de
+  Asphalt: los miembros dependen de que air2nvvm los emita (rama de AIR→NVVM, 86f51b5).
 - Fences (`updateFence`/`waitForFence`) y contadores en el encoder de render: los aporta el paquete de sincronización
   (`nvg_sync.h`). Hasta entonces no se responden y quedan en el log.
 

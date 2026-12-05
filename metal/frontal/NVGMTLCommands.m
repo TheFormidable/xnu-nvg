@@ -5,6 +5,7 @@
  * one timeline per MTLCommandQueue, completion in submission order). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLArguments.h"
+#import "NVGMTLTextures.h"
 
 @implementation NVGMTLComputeCommandEncoder {
     NVGMTLCommandBuffer *_cb;
@@ -28,6 +29,7 @@
 {
     [_cb keep:state];
     nvg_compute_set_kernel(_c, ((NVGMTLComputePipelineState *)state).kernel);
+    NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_COMPUTE, state);   /* its constexpr samplers at slots 16-31 */
 }
 - (void)setBuffer:(id<MTLBuffer>)buffer offset:(NSUInteger)offset atIndex:(NSUInteger)index
 {
