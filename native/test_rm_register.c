@@ -341,6 +341,12 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x400000&&a->data.alloc.width==1024&&a->data.alloc.height==1024);
         a->data.alloc.offset=0x14000000;a->status=0;return 0;
     }
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==1){   /* typed multisample DEPTH attachment (14th K1) */
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
+               (a->data.alloc.attr==0x1160014u||a->data.alloc.attr==0x1160024u||a->data.alloc.attr==0x1160054u)&&a->data.alloc.attr2==4&&
+               a->data.alloc.alignment==65536&&a->data.alloc.size==0x10000&&a->data.alloc.width==64&&a->data.alloc.height==64);
+        a->data.alloc.offset=0x15000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.attr==0x1000000u){
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac6&&a->data.alloc.attr2==4&&
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x20000);
@@ -1387,14 +1393,22 @@ int main(void){
                     txbad=tx;txbad.data.alloc.width=40000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     txbad=tx;txbad.data.alloc.height=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     txbad=tx;txbad.data.alloc.type=0;txbad.data.alloc.attr=0x9000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
-                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160034u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160074u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160044u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx)&&!tx.status&&tx.data.alloc.offset==0x14000000);
                     struct nvg_rm_free txf={.root=a.object,.parent=dc.object,.object=0x9ac7};
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
                     struct nvg_heap32 tx4=tx;tx4.data.alloc.offset=0;tx4.data.alloc.attr=0x9020034u;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx4)&&!tx4.status&&tx4.data.alloc.offset==0x14000000);
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
-                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; virtual/16-sample, over-limit or lone extent, untyped extent and sampled DEPTH refused; free");
+                    /* 14th K1 (nvgmetal_caps msaa-2/4/8): the multisample depth attachment, DEPTH 2, 4 and 8 samples, 64 KiB */
+                    for(unsigned k=0;k<3;k++){
+                        struct nvg_heap32 dm=tx;dm.data.alloc.offset=0;dm.data.alloc.type=1;dm.data.alloc.attr=k==0?0x1160014u:k==1?0x1160024u:0x1160054u;
+                        dm.data.alloc.size=0x10000;dm.data.alloc.width=64;dm.data.alloc.height=64;
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&dm)&&!dm.status&&dm.data.alloc.offset==0x15000000);
+                        assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    }
+                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; multisample DEPTH 2/4/8; virtual/6-sample, over-limit or lone extent and untyped extent refused; free");
                 }
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
