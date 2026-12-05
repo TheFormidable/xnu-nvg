@@ -62,5 +62,12 @@ ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
 bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
 [ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }
 codesign -s - --force "$B" > /dev/null 2>&1 || echo "note: ad-hoc signature failed"
+# the F1 probe (tools/nvgmetal_compute.m): its kernels compiled by Apple's Metal compiler (CPU), the program against
+# public Metal only; it loads the bundle by path, nothing is installed
+xcrun -sdk macosx metal -c "$here/tools/nvgmetal_compute.metal" -o "$o/probe.air" && \
+  xcrun -sdk macosx metallib "$o/probe.air" -o "$OUT/nvgmetal_compute.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB failed"; exit 2; }
+xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
+  "$here/tools/nvgmetal_compute.m" -framework Foundation -framework Metal -framework IOKit -o "$OUT/nvgmetal_compute" \
+  2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE failed"; exit 2; }
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
 echo "NVGMETAL_BUILD PASS $(shasum -a256 "$B/Contents/MacOS/NVGMetal" | cut -c1-16) $B (MTLIOAccelDevice import: $und)"
