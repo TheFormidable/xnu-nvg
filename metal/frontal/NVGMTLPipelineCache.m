@@ -51,7 +51,7 @@ static NSString *app_id(void)
     for (NSUInteger i = 0; i < n.length && i < 128; i++) {
         unichar c = [n characterAtIndex:i];
         BOOL ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
-        [s appendFormat:@"%C", ok ? c : (unichar)'_'];
+        [s appendFormat:@"%C", (unichar)(ok ? c : '_')];
     }
     return s.length && ![s isEqualToString:@"."] && ![s isEqualToString:@".."] ? s : @"_";
 }
