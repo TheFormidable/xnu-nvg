@@ -74,6 +74,14 @@ struct nvga_backend {
                           uint32_t sem_ref, uint64_t value);
     uint64_t (*now_ns)(void *ctx);
     void     (*log)(void *ctx, const char *what, uint32_t surface, uint32_t plane, uint64_t a, uint64_t b);
+    /* A4 (D-A12), optional (NULL: holds are only polled). Ask the backend to wake whoever waits for the core (rm->gen
+     * and sys.wake in the RM backend) when the semaphore of sem_ref reaches value, by an RM callback. 0: armed;
+     * nonzero (reached already, no callback, no free waiter): not armed, and the core polls as it always did.
+     * Readiness is still decided by sem_read: the wake-up only says when to look. sem_disarm takes one armed
+     * waiter of sem_ref for value back; the core calls it when the hold ends, before its sem_unref, also when
+     * sem_ref is lent to a flip_wait flip that drops it later (the waiter belongs to the hold, not to the flip). Disarming a waiter that already fired is a no-op. */
+    uint32_t (*sem_arm)(void *ctx, uint32_t sem_ref, uint64_t value);
+    void     (*sem_disarm)(void *ctx, uint32_t sem_ref, uint64_t value);
 };
 
 struct nvga_hold {
@@ -83,6 +91,7 @@ struct nvga_hold {
     uint32_t armed, sem_ref;
     uint64_t value, t_open, t_arm;
     uint32_t lent;         /* A5: a flip_wait flip uses sem_ref; the flip's end drops it, not the hold          */
+    uint32_t waiting;      /* A4: sem_arm took it: the backend's waiter for value is registered until sem_disarm */
 };
 
 struct nvga_grant { uint32_t client; int32_t fd; uint64_t task; };   /* client: DUP grant; fd: export (client 0) */
@@ -118,6 +127,7 @@ struct nvga_head {
 
 struct nvga_stats {
     uint64_t grants, grant_refused, exports, export_refused, pageon, pageoff, moved, holds_given_up, holds_timed_out, evictions;
+    uint64_t holds_armed_callback, holds_polled;   /* A4: arms the backend took (sem_arm 0), and those it did not */
     uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) copied with a write still outstanding */
 };
 
