@@ -298,11 +298,14 @@ static void two_devices(struct nvg_device *d1, struct nvg_device *d2, struct nvg
     nvg_cb_retain(kb); nvg_cb_commit(kb); nvg_cmd_release(c); nvg_cb_wait_completed(kb); nvg_cb_release(kb);
     int fd = -1;
     VkResult r = nvg_event_export_fd(s1, &fd);
-    if (!nvg_device_caps(d1)->external_semaphore_fd) {
-        CHECK(r == VK_ERROR_FEATURE_NOT_PRESENT && fd == -1 && !nvg_event_exportable(s1), "not exportable without the extension");
-        CHECK(nvg_event_import_fd(d2, 0, why, sizeof why) == NULL && strstr(why, "external_semaphore_fd"), "import refused: %s", why);
-        printf("test_sync: this device has no VK_KHR_external_semaphore_fd: export/import between processes checked as refusals "
-               "only (test_queue covers the foreign-timeline holds; the GPU probe covers the driver)\n");
+    if (!nvg_event_exportable(s1)) {
+        /* no VK_KHR_external_semaphore_fd, or the driver does not export a timeline as OPAQUE_FD (CI's lavapipe) */
+        CHECK(r == VK_ERROR_FEATURE_NOT_PRESENT && fd == -1, "not exportable: export refused");
+        struct nvg_event *im = nvg_event_import_fd(d2, -1, why, sizeof why);
+        CHECK(im == NULL, "import refused: %s", why);
+        printf("test_sync: this device does not export timeline semaphores as OPAQUE_FD (external_semaphore_fd %u): "
+               "export/import between processes checked as refusals only (test_queue covers the foreign-timeline holds; "
+               "the GPU probe covers the driver)\n", nvg_device_caps(d1)->external_semaphore_fd);
         nvg_event_release(s1);
         return;
     }

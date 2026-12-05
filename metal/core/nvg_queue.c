@@ -51,6 +51,7 @@ struct nvg_cb {
     atomic_int refs;
     int committed;                   /* written once by -commit (the caller's thread); read by it and under cq->mu */
     int run_prologue;                /* the submit thread's: run the prologue first */
+    int settled;                     /* under pq->mu: completed handlers ran and the commit reference is dropped */
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
     struct nvg_hz *hz;               /* local tracker, created on first use */
@@ -181,6 +182,9 @@ static void amax(_Atomic uint64_t *a, uint64_t v)
 
 /* ---- completion ---------------------------------------------------------------------------------------------- */
 static void cb_unref(struct nvg_cb *cb);
+static void cb_recycle(struct nvg_cb *cb);
+/* the command buffer whose completed handlers this thread is running (a handler may wait for its own buffer) */
+static _Thread_local struct nvg_cb *finishing;
 
 static void read_ticks(struct nvg_pq *pq, struct nvg_cb *cb)
 {
@@ -202,8 +206,19 @@ static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
     atomic_store(&cb->status, err == VK_SUCCESS ? NVG_CB_COMPLETED : NVG_CB_ERROR);
     pthread_cond_broadcast(&pq->state);
     pthread_mutex_unlock(&pq->mu);
+    struct nvg_cb *outer = finishing;
+    finishing = cb;
     run(cb->done, cb->ndone, cb);
-    cb_unref(cb);                    /* the reference commit took */
+    finishing = outer;
+    /* waitUntilCompleted returns once the handlers ran and the reference commit took is gone (so the buffer's slot is
+     * free again when the waiter releases it). settled is written before the drop, under pq->mu, where waiters read
+     * it: a waiter holds its own reference, so the buffer is still alive here unless this drop is the last. */
+    pthread_mutex_lock(&pq->mu);
+    cb->settled = 1;
+    int last = atomic_fetch_sub(&cb->refs, 1) == 1;
+    pthread_cond_broadcast(&pq->state);
+    pthread_mutex_unlock(&pq->mu);
+    if (last) cb_recycle(cb);
 }
 
 static void *done_main(void *arg)
@@ -681,11 +696,11 @@ static void *submit_main(void *arg)
         pthread_cond_broadcast(&pq->state);
         pthread_mutex_unlock(&pq->mu);
         /* pvalue order = order of the last parts in the batch = order of sched (built in entry order) */
-        for (struct nvg_cb *cb = sched, *nx; cb; cb = nx) {
-            nx = cb->next_cb;
-            run(cb->sched, cb->nsched, cb);
+        /* every scheduled handler of the batch runs before any of it can complete */
+        for (struct nvg_cb *cb = sched; cb; cb = cb->next_cb) run(cb->sched, cb->nsched, cb);
+        if (sched) {
             pthread_mutex_lock(&pq->mu);
-            push(&pq->fly_head, &pq->fly_tail, cb);
+            for (struct nvg_cb *cb = sched, *nx; cb; cb = nx) { nx = cb->next_cb; push(&pq->fly_head, &pq->fly_tail, cb); }
             pthread_cond_broadcast(&pq->work);
             pthread_mutex_unlock(&pq->mu);
         }
@@ -916,7 +931,10 @@ VkSemaphore nvg_cq_timeline(struct nvg_cq *cq) { return cq->timeline; }
 /* ---- command buffers ----------------------------------------------------------------------------------------- */
 static void cb_unref(struct nvg_cb *cb)
 {
-    if (atomic_fetch_sub(&cb->refs, 1) != 1) return;
+    if (atomic_fetch_sub(&cb->refs, 1) == 1) cb_recycle(cb);
+}
+static void cb_recycle(struct nvg_cb *cb)
+{
     struct nvg_cq *cq = cb->cq;
     pthread_mutex_lock(&cq->mu);
     cb->next_cb = cq->free;
@@ -1004,7 +1022,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     atomic_store(&cb->refs, 1);
     cb->error = VK_SUCCESS;
     cb->value = cb->pvalue = 0;
-    cb->committed = cb->run_prologue = 0;
+    cb->committed = cb->run_prologue = cb->settled = 0;
     cb->next = cb->inbatch = 0;
     cb->split = cb->ready0 = 0;
     cb->ticks_ok = 0;
@@ -1196,7 +1214,8 @@ static void wait_for(struct nvg_cb *cb, int target)
     pthread_mutex_lock(&pq->mu);
     for (;;) {
         int s = atomic_load(&cb->status);
-        if (s >= target) break;      /* NVG_CB_ERROR (5) is past every target */
+        /* NVG_CB_ERROR (5) is past every target; completion also waits for the handlers (not from inside one) */
+        if (s >= target && (target < NVG_CB_COMPLETED || cb->settled || finishing == cb)) break;
         pthread_cond_wait(&pq->state, &pq->mu);
     }
     pthread_mutex_unlock(&pq->mu);
