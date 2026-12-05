@@ -185,8 +185,10 @@ ws)
   [ "$B" = "$(cd "$TARGET" 2>/dev/null && pwd)" ] || wsl INFO "checking $B as if it were $TARGET"
   if ws_check "$B"; then published=0; else published=1; fi
   if [ $ws_fail -ne 0 ]; then echo "NVGMETAL_WS FAIL $ws_fail"; exit 1; fi
-  if [ $published = 1 ]; then echo "NVGMETAL_WS PASS: WindowServer loads it at its next start (relogin)"
-  else echo "NVGMETAL_WS READY: the bundle is in place; WindowServer loads it once NVGAccelerator publishes it and WindowServer restarts"; fi
+  if [ $published = 1 ] && [ "$B" = "$(cd "$TARGET" 2>/dev/null && pwd)" ]; then echo "NVGMETAL_WS PASS: WindowServer loads it at its next start (relogin)"
+  elif [ $published = 1 ]; then echo "NVGMETAL_WS READY: NVGAccelerator publishes NVGMetal; install $B for WindowServer to load it"
+  elif [ "$B" = "$(cd "$TARGET" 2>/dev/null && pwd)" ]; then echo "NVGMETAL_WS READY: the bundle is in place; WindowServer loads it once NVGAccelerator publishes it and WindowServer restarts"
+  else echo "NVGMETAL_WS READY: $B is loadable once installed and NVGAccelerator publishes it; nothing installed is checked"; fi
   ;;
 status)
   if [ -e "$TARGET" ]; then
