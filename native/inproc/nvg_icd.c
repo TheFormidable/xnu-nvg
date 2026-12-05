@@ -70,6 +70,15 @@ EXPORT int nvg_surface_dirty_v1(uint32_t surface, uint32_t plane, uint32_t block
         (int (*)(uint32_t, uint32_t, uint32_t, uint32_t *))nvg_inproc_abi_symbol("nvg_guest_surface_dirty");
     return f ? f(surface, plane, block, status) : -1;
 }
+/* nvg_surface_refresh_v1: the grant again for a reader whose IOSurface seed moved (the kernel first brings the plane's
+ * video memory up to date with the CPU's writes). *status as above, *block the video memory's name (another one: it
+ * moved, the import is stale). Returns 0 when the escape was sent. */
+EXPORT int nvg_surface_refresh_v1(uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block) {
+    if (!status || !block || nvg_inproc_load()) return -1;
+    int (*f)(uint32_t, uint32_t, uint64_t, uint32_t *, uint32_t *) =
+        (int (*)(uint32_t, uint32_t, uint64_t, uint32_t *, uint32_t *))nvg_inproc_abi_symbol("nvg_guest_surface_refresh");
+    return f ? f(surface, plane, bytes, status, block) : -1;
+}
 EXPORT int nvg_backend_errno_v1(void) {
     int *(*f)(void) = (int *(*)(void))nvg_inproc_abi_symbol("nvg_errno_location");
     return f ? *f() : 0;

@@ -18,7 +18,11 @@
  *    device is made with NVG_DEV_EXPORTABLE_TIMELINE) once the first K1 with NVGMetal measured which object the ICD
  *    exports for a timeline; until then nothing here depends on it.
  *  - Which planes a command buffer wrote: every live IOSurface texture its own hazard tracker saw written
- *    (nvg_hz_written). A command buffer that only reads a surface asks the kernel nothing.
+ *    (nvg_hz_written). A command buffer that only reads a surface asks the kernel nothing, unless the CPU wrote it.
+ *  - CPU writes (NVGA-A4-superficies.md §9.3): NVGA does not hear of them; the next grant uploads them. So at commit,
+ *    before anything else, every IOSurface plane the command buffer reads or writes whose seed (IOSurfaceGetSeed)
+ *    moved since its last grant is granted again (struct nvg_present_kernel.refresh). A refused refresh fails the
+ *    command buffer with the reason: it would read old pixels.
  *
  * Bookkeeping reused from the fork's plugin, unchanged (metal/fork-own): nvmtl_fence.h (the surfaces of one command
  * buffer and their planes) and nvmtl_plane_alias.h (which plane geometry the texture header can express).
@@ -48,6 +52,12 @@ struct nvg_present_kernel {
     int (*surf_state)(void *ctx, struct nvga_surf_state *s);    /* NVGA_SEL_SURF_STATE */
     int (*surf_dirty)(void *ctx, struct nvga_surf_share *r);    /* NVGA_SEL_SURF_DIRTY */
     int (*hold)(void *ctx, struct nvga_hold_req *r);            /* NVGA_SEL_HOLD */
+    /* The plane's seed now (IOSurfaceGetSeed of struct nvg_surface_plane.owner): 0, or an errno. */
+    int (*seed)(void *ctx, void *owner, uint32_t *seed);
+    /* The grant again, for a plane whose seed moved: the kernel brings its video memory up to date with the CPU's
+     * writes first. *status NVGA's answer, *block the video memory's name (another one: the plane moved). In NVGMetal
+     * the runtime's nvg_surface_refresh_v1 (SURF_VRAM on the client the import granted to). */
+    int (*refresh)(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
     void (*log)(void *ctx, const char *line);                  /* optional: one line per kind of refusal */
 };
 /* The device's kernel side: once, before any IOSurface texture (a second call with other functions is refused, -1).
@@ -58,6 +68,8 @@ int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k)
  * offset: the plane's byte offset in the surface's allocation (IOSurfaceGetBaseAddressOfPlane - base; for a surface
  * of one plane, 0); alloc: IOSurfaceGetAllocSize. element_w/h: the pixels one element covers. */
 struct nvg_surface_plane {
+    void *owner;                   /* the IOSurface (IOSurfaceRef in NVGMetal), for struct nvg_present_kernel.seed; the
+                                    * texture's owner keeps it alive as long as the texture */
     uint32_t surface;              /* IOSurfaceID */
     uint32_t plane, planes;        /* index, and IOSurfaceGetPlaneCount (0 for a surface without planes = 1) */
     uint32_t width, height, bytes_per_row, bytes_per_element, element_w, element_h;
@@ -94,6 +106,8 @@ struct nvg_surface_texture {
     uint32_t block;                /* NVGA's name of the plane's video memory when imported (0: not known) */
     uint64_t bytes;                /* bytes_per_row x height */
     int stale;                     /* NVGA answered MOVED: the plane's VRAM is no longer the memory imported */
+    void *owner;                   /* struct nvg_surface_plane.owner */
+    uint32_t seed;                 /* the plane's seed as of its last grant (read before it) */
     struct nvg_surface_texture *next;   /* the device's list (internal) */
 };
 /* newTextureWithDescriptor:iosurface:plane:. 0, or a VkResult (< 0), or -1 for a refusal (why). */
@@ -103,18 +117,20 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st);
 
 /* ---- holds -------------------------------------------------------------------------------------------------------- */
-/* Before nvg_cb_commit of the command buffer: opens a hold on and marks DIRTY every IOSurface plane the command buffer
- * wrote, and releases the holds when it completed (or ended in error). nvg_present_attach registers it as the device's
+/* Before nvg_cb_commit of the command buffer: grants again every IOSurface plane it uses whose seed moved, opens a hold
+ * on and marks DIRTY every plane it wrote, and releases the holds when it completed (or ended in error). nvg_present_attach registers it as the device's
  * commit hook (nvg_dev_commit_hook, slot NVG_EXT_PRESENT), so the frontal's nvg_cmd_commit_hooks runs it for every
  * command buffer. Returns the number of planes held, or -1 (no memory: nothing was opened; the hook then fails the
- * command buffer). A refusal of the kernel is counted and logged once per kind (nvg_present_stats), never retried; the
+ * command buffer), or -2 when a refresh was refused (why: the hook fails the command buffer with it; nothing was
+ * opened). A refusal of a hold or a DIRTY is counted and logged once per kind (nvg_present_stats), never retried; the
  * frame is still drawn. */
-int nvg_present_commit(struct nvg_cmd *c);
+int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 
 struct nvg_present_stats {
     uint64_t textures, imports, import_refused;
     uint64_t holds_opened, holds_refused, holds_released, release_refused;
     uint64_t dirty, dirty_refused, moved, overflow_records;
+    uint64_t refreshed, refresh_refused;   /* grants again after a CPU write (seed moved) */
     uint32_t last_status;          /* the last NVGA status that was not OK */
 };
 struct nvg_present_stats nvg_present_stats(struct nvg_device *d);
