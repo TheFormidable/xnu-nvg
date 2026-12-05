@@ -1053,6 +1053,14 @@ int nvgd_display_ptrs_fill(struct nvgd_display_ptrs *p)
     return 1;
 }
 
+int nvgd_display_flip_notifier_fill(struct nvgd_display_flip_notifier *n)
+{
+    if (n == NULL || n->abi != NVGD_DISPLAY_FLIP_NOTIFIER_ABI)
+        return 0;
+    n->fn = (void *)nvg_display_flip_notifier;
+    return 1;
+}
+
 int nvgd_display_mem_rm_fill(struct nvgd_display_mem_rm *a)
 {
     NvU32 c, m;

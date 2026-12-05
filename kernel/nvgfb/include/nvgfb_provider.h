@@ -64,6 +64,16 @@ struct nvgfb_display_ptrs {
  * NVGDisplayDevice answers callPlatformFunction("nvgDisplayMemRM", false, &a, 0, 0, 0) with kIOReturnSuccess and
  * a.h_client = NVKMS's RM client of device, a.h_memory = memory's handle in it; kIOReturnBadArgument for NULLs.
  * An NVGDisplay without it answers kIOReturnUnsupported (IOService's default). */
+/* K1 boot 15 (an accepted flip never reported done; 620.70.06's KAPI has no getFlipPendingStatus): NVGDisplayDevice
+ * answers callPlatformFunction("nvgDisplayFlipNotifier", false, &n, 0, 0, 0) with n.fn = its reader of KAPI's
+ * per-layer completion notifiers, int fn(void *ctx, NvKmsKapiDevice *, head, layer, op, NvU64 *ts) as
+ * nvgfb_notif_fn (nvgfb_core.h). Unsupported from an NVGDisplay without it: flips then rely on FLIP_OCCURRED. */
+#define NVGFB_DISPLAY_FLIP_NOTIFIER_FN  "nvgDisplayFlipNotifier"
+#define NVGFB_DISPLAY_FLIP_NOTIFIER_ABI 1u
+struct nvgfb_display_flip_notifier {
+    unsigned int abi;
+    void        *fn;
+};
 #define NVGFB_DISPLAY_MEMRM_FN      "nvgDisplayMemRM"
 struct nvgfb_display_mem_rm {
     struct NvKmsKapiDevice *device;

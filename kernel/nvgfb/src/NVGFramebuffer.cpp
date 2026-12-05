@@ -63,6 +63,9 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiFunctionsTable fTable = {};
     IOCommandGate *fGate = nullptr;
     thread_call_t fHotplugCall = nullptr, fFlipCall = nullptr, fVblCall = nullptr, fSemCall = nullptr;
+    thread_call_t fPollCall = nullptr;              /* K1 boot 15: per-vblank look at the pending flip's notifier */
+    volatile SInt64 fSemCallbacks = 0;              /* producer callbacks (RM semaphore surface waiters) received */
+    nvgfb_notif_fn fNotif = nullptr;                /* NVGDisplay's notifier reader, NULL with an older NVGDisplay */
     thread_call_t fDiagCall = nullptr;              /* K1 boot 10 (lit, HDMI 800x600 on the OSD, all black): scanout probe */
     SInt64 fDiagVbl0 = 0;
     volatile bool fStopping = false;
@@ -106,12 +109,16 @@ class NVGFramebuffer : public IOFramebuffer {
     static void vblFire(thread_call_param_t p, thread_call_param_t);
     static void semFire(thread_call_param_t p, thread_call_param_t);
     static void semDefer(void *ctx, NvU32 sem_index);
+    static void pollFire(thread_call_param_t p, thread_call_param_t);
+    static IOReturn gPoll(OSObject *o, void *, void *, void *, void *);
+    void publishFlipStats();
     static IOReturn gSem(OSObject *o, void *, void *, void *, void *);
     void closeDevice();
 
 public:   /* F3 exports (nvgfb_export.h) run these on the gate */
     static IOReturn gFlipExt(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gForget(OSObject *o, void *mem, void *, void *, void *);
+    static IOReturn gCancel(OSObject *o, void *head, void *, void *, void *);
     static IOReturn gMemRM(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gHeadInfo(OSObject *o, void *args, void *, void *, void *);
     /* NVGFB_EXPORT_PTRS_FN: the export table for a client that does not link against us (nvgfb_export.h) */
@@ -251,6 +258,14 @@ bool NVGFramebuffer::getTable(IOService *provider)
         FBLOG(NVGFB_DISPLAY_PTRS_FN " 0x%x", r); return false;
     }
     fDisp = p;
+    {   /* optional (NVGDisplay with nvgDisplayFlipNotifier): the flip's completion notifier as a second witness */
+        struct nvgfb_display_flip_notifier n = {};
+        n.abi = NVGFB_DISPLAY_FLIP_NOTIFIER_ABI;
+        const OSSymbol *nf = OSSymbol::withCString(NVGFB_DISPLAY_FLIP_NOTIFIER_FN);
+        IOReturn nr = nf ? provider->callPlatformFunction(nf, false, &n, nullptr, nullptr, nullptr) : kIOReturnNoMemory;
+        if (nf) nf->release();
+        fNotif = (nr == kIOReturnSuccess && n.fn) ? (nvgfb_notif_fn)n.fn : nullptr;
+    }
     fTable.versionString = NVGFB_KAPI_VERSION;
     if (!fDisp.get_functions_table(&fTable)) {
         FBLOG("nvKmsKapiGetFunctionsTable refused: NVGDisplay is %s, NVGFramebuffer wants " NVGFB_KAPI_VERSION,
@@ -305,7 +320,8 @@ bool NVGFramebuffer::start(IOService *provider)
     fVblCall = thread_call_allocate(vblFire, this);
     fSemCall = thread_call_allocate(semFire, this);
     fDiagCall = thread_call_allocate(diagFire, this);
-    if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall) return false;
+    fPollCall = thread_call_allocate(pollFire, this);
+    if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall || !fPollCall) return false;
     fStartLock = IOLockAlloc();
     if (!fStartLock) return false;
     fWait = (args & NVGFB_ARG_WAIT) != 0;
@@ -359,7 +375,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall);
 #if !NVGFB_KAPI_ABI_NULLMOTH
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
 #endif
@@ -375,6 +391,7 @@ void NVGFramebuffer::free()
     if (fVblCall) { thread_call_free(fVblCall); fVblCall = nullptr; }
     if (fSemCall) { thread_call_free(fSemCall); fSemCall = nullptr; }
     if (fDiagCall) { thread_call_free(fDiagCall); fDiagCall = nullptr; }
+    if (fPollCall) { thread_call_free(fPollCall); fPollCall = nullptr; }
     if (fAperture) { fAperture->release(); fAperture = nullptr; }
     if (fD) { IOFree(fD, sizeof *fD); fD = nullptr; }
     if (fStartLock) { IOLockFree(fStartLock); fStartLock = nullptr; }
@@ -409,6 +426,58 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
     OSIncrementAtomic64(&fb->fVblCount);
     fb->fVblStampNs = timestamp;
     if (fb->fVblOn && fb->fVblProc) fb->kick(fb->fVblCall);
+    if (fb->fD && fb->fD->flip.queued != NVGFB_NO_INDEX) fb->kick(fb->fPollCall);   /* a hint; gPoll decides */
+}
+
+void NVGFramebuffer::pollFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gPoll);
+    fb->release();
+}
+
+IOReturn NVGFramebuffer::gPoll(OSObject *o, void *, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fOpened) return kIOReturnSuccess;
+    const NvU64 by_notif = fb->fD->flip.by_notifier, hard = fb->fD->flip.hard_abandons;
+    if (nvgfb_flip_vblank(fb->fD, fb->fVblStampNs)) {
+        const struct nvgfb_flip *f = &fb->fD->flip;
+        if (f->hard_abandons != hard)
+            FBLOG("flip: cancelled flip had no witness after %u vblanks: dropped, its memory stays busy", NVGFB_CANCEL_VBLANKS);
+        else if (f->by_notifier != by_notif && (f->by_notifier <= 8 || !(f->by_notifier & 63)))
+            FBLOG("flip: latched by notifier (%llu by notifier, %llu by event, %llu events, %llu stale)",
+                  f->by_notifier, f->by_event, f->events, f->stale_events);
+        fb->publishFlipStats();
+    } else if (fb->fD->flip.waited_vblanks && !(fb->fD->flip.waited_vblanks % 60)) {
+        FBLOG("flip: pending for %u vblanks (queued %u, ext sem %u index %u released %u, producer callbacks %lld, cancelled %u)",
+              fb->fD->flip.waited_vblanks, fb->fD->flip.queued, fb->fD->ext.sem_used, fb->fD->ext.sem_index,
+              fb->fD->ext.sem_released, (long long)fb->fSemCallbacks, fb->fD->flip.cancelled);
+        fb->publishFlipStats();
+    }
+    return kIOReturnSuccess;
+}
+
+/* ioreg "nvgfb-flips": what witnessed each flip (K1 boot 15 left one without a done). Gate only. */
+void NVGFramebuffer::publishFlipStats()
+{
+    const struct nvgfb_flip *f = &fD->flip;
+    OSDictionary *d = OSDictionary::withCapacity(16);
+    if (!d) return;
+    struct { const char *k; unsigned long long v; } kv[] = {
+        { "submitted", f->submitted }, { "completed", f->completed }, { "events", f->events },
+        { "by-event", f->by_event }, { "by-notifier", f->by_notifier }, { "stale-events", f->stale_events },
+        { "producer-callbacks", (unsigned long long)fSemCallbacks }, { "sem-signals", f->sem_signals },
+        { "sem-stale", f->sem_stale }, { "cancels", f->cancels }, { "hard-abandons", f->hard_abandons },
+        { "pending", f->queued != NVGFB_NO_INDEX }, { "waited-vblanks", f->waited_vblanks },
+        { "notifier", fNotif != nullptr }, { "vblanks", (unsigned long long)fVblCount },
+    };
+    for (unsigned i = 0; i < sizeof kv / sizeof kv[0]; i++) {
+        OSNumber *n = OSNumber::withNumber(kv[i].v, 64);
+        if (n) { d->setObject(kv[i].k, n); n->release(); }
+    }
+    setProperty("nvgfb-flips", d);
+    d->release();
 }
 
 void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
@@ -440,7 +509,8 @@ IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
     SInt32 n = OSAddAtomic(0, &fb->fFlipEvents);
     while (n-- > 0) {
         OSDecrementAtomic(&fb->fFlipEvents);
-        nvgfb_flip_occurred(fb->fD, fb->fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, fb->fVblStampNs);
+        if (fb->fOpened && nvgfb_flip_event(fb->fD, fb->fVblStampNs) && fb->fD->flip.by_event <= 8)
+            FBLOG("flip: latched by FLIP_OCCURRED event (%llu)", fb->fD->flip.by_event);
     }
     return kIOReturnSuccess;
 }
@@ -530,6 +600,7 @@ void NVGFramebuffer::closeDevice()
 void NVGFramebuffer::semDefer(void *ctx, NvU32 sem_index)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)ctx;   /* NVKMS semaphore-surface callback context: no KAPI here */
+    OSIncrementAtomic64(&fb->fSemCallbacks);
     if (sem_index < 32) OSBitOrAtomic(1u << sem_index, &fb->fSemPending);
     fb->kick(fb->fSemCall);
 }
@@ -545,7 +616,7 @@ IOReturn NVGFramebuffer::gSem(OSObject *o, void *, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
     UInt32 bits = OSBitAndAtomic(0, &fb->fSemPending);
-    for (NvU32 i = 0; i < 32; i++) if ((bits & (1u << i)) && fb->fOpened) nvgfb_sem_signal(fb->fD, i);
+    for (NvU32 i = 0; i < 32; i++) if ((bits & (1u << i)) && fb->fOpened) nvgfb_sem_deferred(fb->fD, i);
     return kIOReturnSuccess;
 }
 
@@ -620,6 +691,21 @@ IOReturn NVGFramebuffer::gHeadInfo(OSObject *o, void *args, void *, void *, void
     return kIOReturnSuccess;
 }
 
+IOReturn NVGFramebuffer::gCancel(OSObject *o, void *head, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fOpened || (uint32_t)(uintptr_t)head != fb->fD->head) return kIOReturnBadArgument;
+    const bool pending = fb->fD->flip.queued != NVGFB_NO_INDEX;
+    nvgfb_flip_cancel(fb->fD);
+    if (pending) {
+        FBLOG("flip: cancel on head %u after %u vblanks (queued %u, ext sem %u released %u, producer callbacks %lld)",
+              fb->fD->head, fb->fD->flip.waited_vblanks, fb->fD->flip.queued, fb->fD->ext.sem_used,
+              fb->fD->ext.sem_released, (long long)fb->fSemCallbacks);
+        fb->publishFlipStats();
+    }
+    return kIOReturnSuccess;
+}
+
 extern "C" struct NvKmsKapiDevice *nvgfb_kapi_device(uint32_t gpu_id)
 {
     NVGFramebuffer *fb = gFB;
@@ -657,6 +743,13 @@ extern "C" int nvgfb_forget(struct NvKmsKapiMemory *mem)
     return fb->gate()->runAction(NVGFramebuffer::gForget, mem) == kIOReturnSuccess ? 0 : NVGFB_ERR_SURFACE_BUSY;
 }
 
+extern "C" int nvgfb_cancel(uint32_t head)
+{
+    NVGFramebuffer *fb = gFB;
+    if (!fb || !fb->gate()) return NVGFB_ERR_ARGS;
+    return fb->gate()->runAction(NVGFramebuffer::gCancel, (void *)(uintptr_t)head) == kIOReturnSuccess ? 0 : NVGFB_ERR_ARGS;
+}
+
 extern "C" int nvgfb_memory_rm(struct NvKmsKapiMemory *mem, uint32_t *h_client, uint32_t *h_memory)
 {
     NVGFramebuffer *fb = gFB;
@@ -690,7 +783,8 @@ IOReturn NVGFramebuffer::callPlatformFunction(const OSSymbol *functionName, bool
 {
     if (functionName && functionName->isEqualTo(NVGFB_EXPORT_PTRS_FN)) {
         struct nvgfb_export_table *t = (struct nvgfb_export_table *)p1;
-        if (!t || t->abi != NVGFB_EXPORT_TABLE_ABI || t->size != sizeof *t) return kIOReturnUnsupported;
+        if (!t || t->abi != NVGFB_EXPORT_TABLE_ABI || (t->size != sizeof *t && t->size != NVGFB_EXPORT_TABLE_SIZE_V2))
+            return kIOReturnUnsupported;
         if (gFB != this) return kIOReturnNotReady;   /* not opened yet, or another GPU's framebuffer */
         t->gpu_id = fD->gpu_id;
         t->kapi_device = nvgfb_kapi_device;
@@ -700,6 +794,7 @@ IOReturn NVGFramebuffer::callPlatformFunction(const OSSymbol *functionName, bool
         t->forget = nvgfb_forget;
         t->memory_rm = nvgfb_memory_rm;
         t->head_info = nvgfb_head_info;
+        if (t->size >= sizeof *t) t->cancel = nvgfb_cancel;   /* a caller built before cancel passes the shorter size */
         return kIOReturnSuccess;
     }
     return IOFramebuffer::callPlatformFunction(functionName, waitForFunction, p1, p2, p3, p4);
@@ -728,6 +823,8 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     if (s != NVGFB_OK) { FBLOG("open: %s at %s", nvgfb_status_name(s), fb->fD->last_step); return kIOReturnNoDevice; }
     fb->fOpened = true;
     fb->fD->defer = semDefer; fb->fD->defer_ctx = fb;
+    fb->fD->notif = fb->fNotif; fb->fD->notif_ctx = nullptr;
+    FBLOG("flip witnesses: FLIP_OCCURRED events%s", fb->fNotif ? " + completion notifier (NVGDisplay)" : " only (NVGDisplay has no notifier reader)");
     nvgfbRegister(fb);
     const struct nvgfb_caps *c = &fb->fD->caps;
     FBLOG("device: heads %u connectors %u pitch %u max %ux%u vidmem %u primary formats 0x%llx vtfb 0x%llx+%llu",
