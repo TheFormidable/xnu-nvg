@@ -53,10 +53,41 @@ uint32_t nvga_plane_add(struct nvga *g, uint32_t surface, uint32_t plane, uint64
     return NVGA_ST_LIMIT;
 }
 
+/* A5: the transaction a flip_wait flip lent h's semaphore reference to (queued or on screen), or NULL. */
+static struct nvga_tx *tx_with_sem(struct nvga *g, uint32_t sem_ref)
+{
+    for (unsigned hd = 0; hd < NVGA_MAX_HEADS; hd++) {
+        struct nvga_head *x = &g->heads[hd];
+        for (unsigned k = 0; k < NVGA_PRESENT_Q; k++)
+            if (x->q[k].state && x->q[k].sem_ref == sem_ref && !x->q[k].sem_owner) return &x->q[k];
+        if (x->on_screen.state && x->on_screen.sem_ref == sem_ref && !x->on_screen.sem_owner) return &x->on_screen;
+    }
+    return NULL;
+}
+
 static void hold_free(struct nvga *g, struct nvga_hold *h)
 {
-    if (h->armed && g->be->sem_unref) g->be->sem_unref(g->be->ctx, h->sem_ref);
+    struct nvga_tx *t;
+    if (h->armed && h->lent && (t = tx_with_sem(g, h->sem_ref)) != NULL) t->sem_owner = 1;   /* the flip drops it */
+    else if (h->armed && g->be->sem_unref) g->be->sem_unref(g->be->ctx, h->sem_ref);
     memset(h, 0, sizeof *h);
+}
+
+/* A5: a transaction that flipped with flip_wait is done with the semaphore: drop the reference if the hold that
+ * lent it is gone, else give it back to that hold. */
+static void tx_sem_release(struct nvga *g, struct nvga_tx *t)
+{
+    if (!t->sem_ref) return;
+    if (t->sem_owner) {
+        if (g->be->sem_unref) g->be->sem_unref(g->be->ctx, t->sem_ref);
+    } else {
+        for (uint32_t i = 0; i < g->nplanes; i++)
+            for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
+                struct nvga_hold *h = &g->planes[i].holds[k];
+                if (h->id && h->lent && h->sem_ref == t->sem_ref) h->lent = 0;
+            }
+    }
+    t->sem_ref = 0; t->sem_owner = 0;
 }
 
 static void vram_release(struct nvga *g, struct nvga_plane *p)
@@ -115,7 +146,9 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
         if (g->vram_used + p->desc.bytes > g->vram_budget) nvga_evict(g, g->vram_used + p->desc.bytes - g->vram_budget);
         if (g->vram_used + p->desc.bytes > g->vram_budget) { lg(g, "budget: no video memory left for surfaces", p, g->vram_used, g->vram_budget); return NVGA_ST_NO_VRAM; }
         uint32_t h = 0; uint64_t got = 0;
-        uint32_t st = g->be->vram_alloc(g->be->ctx, p->desc.bytes, p->desc.layout, &h, &got);
+        uint32_t st = g->be->vram_alloc_plane
+                    ? g->be->vram_alloc_plane(g->be->ctx, &p->desc, p->desc.bytes, p->desc.layout, &h, &got)
+                    : g->be->vram_alloc(g->be->ctx, p->desc.bytes, p->desc.layout, &h, &got);
         if (st || !h || got < p->desc.bytes) {
             if (!st && h) g->be->vram_free(g->be->ctx, h);
             lg(g, "vram_alloc refused", p, p->desc.bytes, st);
@@ -376,6 +409,7 @@ uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane)
 
 static void tx_drop(struct nvga *g, struct nvga_tx *t)
 {
+    tx_sem_release(g, t);
     struct nvga_plane *p = find(g, t->surface, t->plane);
     if (p && p->scanout) p->scanout--;
     memset(t, 0, sizeof *t);
@@ -431,7 +465,20 @@ void nvga_present_tick(struct nvga *g, uint32_t head)
     if (t->state != NVGA_TX_WAITING) return;
     struct nvga_plane *p = find(g, t->surface, t->plane);
     if (!p) { tx_drop(g, t); q_compact(h); return; }
-    if (!plane_ready(g, p)) return;
+    if (!plane_ready(g, p)) {
+        /* A5: one armed writer left and nothing else: flip now and let the display wait for its semaphore. */
+        struct nvga_hold *only = NULL;
+        unsigned n = 0;
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) { n++; only = &p->holds[k]; }
+        if (!g->be->flip_wait || n != 1 || !only->armed || only->lent) return;
+        t->t_ready = now(g);
+        if (g->be->flip_wait(g->be->ctx, head, p->rm_memory, &p->desc, only->sem_ref, only->value)) return;   /* waits for ready */
+        only->lent = 1; t->sem_ref = only->sem_ref; t->sem_owner = 0;
+        t->state = NVGA_TX_FLIPPED; t->t_flip = now(g);
+        h->stats.flipped++;
+        h->stats.last_ready_ns = t->t_ready; h->stats.last_flip_ns = t->t_flip;
+        return;
+    }
     t->t_ready = now(g);
     if (g->be->flip(g->be->ctx, head, p->rm_memory, &p->desc)) {
         lg(g, "flip refused by the display, transaction dropped", p, head, 0);
@@ -448,9 +495,33 @@ void nvga_present_vblank(struct nvga *g, uint32_t head)
     struct nvga_head *h = &g->heads[head];
     if (h->q[0].state != NVGA_TX_FLIPPED) return;
     if (h->on_screen.state) tx_drop(g, &h->on_screen);
+    tx_sem_release(g, &h->q[0]);   /* latched: the display's wait on the writer's semaphore is over */
     h->on_screen = h->q[0];
     memset(&h->q[0], 0, sizeof h->q[0]);
     q_compact(h);
     h->stats.completed++; h->stats.last_vblank_ns = now(g);
     nvga_present_tick(g, head);
+}
+
+void nvga_present_flip_failed(struct nvga *g, uint32_t head)
+{
+    if (head >= NVGA_MAX_HEADS) return;
+    struct nvga_head *h = &g->heads[head];
+    if (h->q[0].state != NVGA_TX_FLIPPED) return;
+    struct nvga_plane *p = find(g, h->q[0].surface, h->q[0].plane);
+    lg(g, "flip abandoned by the display, transaction dropped", p, head, 0);
+    tx_drop(g, &h->q[0]);
+    q_compact(h);
+    nvga_present_tick(g, head);
+}
+
+uint32_t nvga_present_off(struct nvga *g, uint32_t head)
+{
+    if (head >= NVGA_MAX_HEADS) return NVGA_ST_INVALID;
+    struct nvga_head *h = &g->heads[head];
+    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state == NVGA_TX_FLIPPED) return NVGA_ST_BUSY;
+    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state) { tx_drop(g, &h->q[k]); h->stats.replaced++; }
+    q_compact(h);
+    if (h->on_screen.state) tx_drop(g, &h->on_screen);
+    return NVGA_ST_OK;
 }
