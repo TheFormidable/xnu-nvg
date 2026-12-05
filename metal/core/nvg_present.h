@@ -119,7 +119,8 @@ int nvg_texture_create_on_memory_ex(struct nvg_device *d, const struct nvg_textu
 
 /* ---- IOSurface textures ------------------------------------------------------------------------------------------- */
 struct nvg_surface_texture {
-    struct nvg_texture *tex;       /* the texture Metal sees (its memory is the plane's VRAM) */
+    struct nvg_texture *tex;       /* the texture Metal sees (its memory is the plane's VRAM); NULL for a buffer */
+    struct nvg_buffer *buf;        /* or the buffer Metal sees (nvg_present_buffer_create); NULL for a texture */
     VkDeviceMemory memory;
     uint32_t surface, plane;
     uint32_t block;                /* NVGA's name of the plane's video memory when imported (0: not known) */
@@ -135,6 +136,23 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
 /* The texture goes now; its memory when the GPU is done with everything submitted so far. */
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st);
 
+/* ---- IOSurface buffers ------------------------------------------------------------------------------------------
+ * -newBufferWithIOSurface: (SkyLight's PolyDeviceBlitBuffer::EnsureBuffer, F4): an MTLBuffer on the plane's video
+ * memory, by the same grant and import as an IOSurface texture (OPAQUE_FD, NVGA SURF_GRANT) and with the same holds,
+ * DIRTY, CPU-write refresh and cross-process reader wait (the buffer is in the device's list like a texture; the
+ * command buffer's tracker says whether it was written or read). Only a surface of one plane: NVGA keeps each plane's
+ * video memory apart, so a buffer across planes is not one import (refused, why). length is bytes_per_row x height,
+ * the bytes NVGA brings up to date both ways (page-on/off copy exactly those); IOSurfaceGetAllocSize may be larger by
+ * its page rounding, and those tail bytes are not in the buffer. contents: the CPU address the frontal gives
+ * (IOSurfaceGetBaseAddress: Metal's rule, the CPU sees GPU writes after an IOSurface lock), stored as the buffer's
+ * contents, Shared storage. Destroy with nvg_present_texture_destroy. 0, a VkResult (< 0), or -1 (why). */
+int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_plane *p, void *contents,
+                              struct nvg_surface_texture **out, char *why, size_t why_len);
+/* For an owner that destroys the buffer itself (NVGMetal's NVGMTLBuffer, whose dealloc calls nvg_buffer_destroy):
+ * takes st out of the device's list and frees the imported memory once the GPU is done; st->buf is left to the owner,
+ * who destroys it right after. st is freed. */
+void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture *st);
+
 /* ---- holds -------------------------------------------------------------------------------------------------------- */
 /* Before nvg_cb_commit of the command buffer: grants again every IOSurface plane it uses whose seed moved, opens a hold
  * on and marks DIRTY every plane it wrote, and releases the holds when it completed (or ended in error). nvg_present_attach registers it as the device's
@@ -146,7 +164,8 @@ void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_textur
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 
 struct nvg_present_stats {
-    uint64_t textures, imports, import_refused;
+    uint64_t textures, imports, import_refused;   /* textures and buffers over IOSurface planes */
+    uint64_t buffers;              /* of textures: buffers (nvg_present_buffer_create) */
     uint64_t holds_opened, holds_refused, holds_released, release_refused;
     uint64_t holds_compositor;     /* NVGA_ST_COMPOSITOR (ABI 1.3): WindowServer's plane, held only by it (NVGA F4) */
     uint64_t holds_not_owner;      /* NVGA_ST_NOT_OWNER: a grant that is gone (or, before NVGA ABI 1.3, WindowServer's plane) */

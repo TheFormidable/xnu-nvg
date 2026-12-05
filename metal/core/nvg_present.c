@@ -36,6 +36,9 @@ static uint32_t *own_slot(struct present_dev *pd, uint32_t surface, uint32_t pla
     return &pd->own[pd->nown++].n;
 }
 
+/* the resource id the command buffer's tracker knows the texture or buffer by */
+static nvg_rid rid_of(const struct nvg_surface_texture *st) { return st->tex ? st->tex->rid : st->buf->rid; }
+
 static void pd_unref(struct present_dev *pd)
 {
     if (atomic_fetch_sub(&pd->refs, 1) != 1) return;
@@ -363,24 +366,187 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
 
 static void free_memory(struct nvg_device *d, void *arg) { d->vk.FreeMemory(d->dev, (VkDeviceMemory)arg, NULL); }
 
-void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
+/* ---- IOSurface buffers ------------------------------------------------------------------------------------------ */
+#define PRESENT_BUFFER_USAGE (VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | \
+                              VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | \
+                              VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT)
+
+int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_plane *p, void *contents,
+                              struct nvg_surface_texture **out, char *why, size_t why_len)
 {
-    if (!st) return;
-    struct present_dev *pd = pd_of(d, 0);
-    if (pd) {
-        pthread_mutex_lock(&pd->mu);
-        for (struct nvg_surface_texture **pp = &pd->list; *pp; pp = &(*pp)->next)
-            if (*pp == st) { *pp = st->next; pd->st.textures--; break; }
-        pthread_mutex_unlock(&pd->mu);
+    *out = NULL;
+    struct present_dev *pd = pd_of(d, 1);
+    if (!pd) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    pthread_mutex_lock(&pd->mu);
+    const int attached = pd->attached;
+    const struct nvg_present_kernel k = pd->k;
+    pthread_mutex_unlock(&pd->mu);
+    if (!attached) { nvg_say(why, why_len, "no NVGAccelerator: IOSurface video memory is reached only through it"); return -1; }
+    if (!d->caps.external_memory_fd) { nvg_say(why, why_len, "the driver lacks VK_KHR_external_memory_fd"); return -1; }
+    if (p->planes > 1) {
+        nvg_say(why, why_len, "IOSurface %u has %u planes: NVGA keeps each plane's video memory apart, so a buffer over the "
+                "whole surface is not one import", p->surface, p->planes);
+        return -1;
     }
-    nvg_texture_destroy(d, st->tex);   /* its image and views by the textures package's deferred release */
-    /* queued after the texture's release, so it runs after it: the memory outlives the image bound to it */
+    const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    if (!bytes || p->plane) { nvg_say(why, why_len, "IOSurface %u: no bytes in plane %u", p->surface, p->plane); return -1; }
+    if (!p->owner) { nvg_say(why, why_len, "IOSurface %u: no surface to read its seed from", p->surface); return -1; }
+    /* the driver must import an opaque fd into a buffer of these usages (the same question the image path asks) */
+    PFN_vkGetPhysicalDeviceExternalBufferProperties ebp =
+        (PFN_vkGetPhysicalDeviceExternalBufferProperties)nvg_dev_iproc(d, "vkGetPhysicalDeviceExternalBufferProperties");
+    if (!ebp) { nvg_say(why, why_len, "the driver has no vkGetPhysicalDeviceExternalBufferProperties"); return -1; }
+    {
+        VkPhysicalDeviceExternalBufferInfo ei = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO, NULL, 0,
+                                                  PRESENT_BUFFER_USAGE, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkExternalBufferProperties ep = { VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES, NULL, { 0, 0, 0 } };
+        ebp(nvg_device_physical(d), &ei, &ep);
+        if (!(ep.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT)) {
+            nvg_say(why, why_len, "the driver cannot import an opaque fd into a buffer (features 0x%x)",
+                    ep.externalMemoryProperties.externalMemoryFeatures);
+            return -1;
+        }
+    }
+    struct nvg_buffer *b = calloc(1, sizeof *b);   /* freed by the device's buffer release (foreign) */
+    if (!b) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    /* the buffer names the handle type its memory is imported with (VUID-vkBindBufferMemory-memory-02727) */
+    VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL,
+                                            VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, bytes, PRESENT_BUFFER_USAGE,
+                              VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    VkResult r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer);
+    if (r) { free(b); nvg_say(why, why_len, "vkCreateBuffer of %llu bytes: %d", (unsigned long long)bytes, r); return r; }
+    VkMemoryRequirements mr;
+    d->vk.GetBufferMemoryRequirements(d->dev, b->buffer, &mr);
+    const int type = nvg_dev_pick_type(d, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, 0);
+    if (type < 0) {
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
+        nvg_say(why, why_len, "no device-local memory type for a buffer (bits 0x%x)", mr.memoryTypeBits);
+        return -1;
+    }
+    const uint64_t alloc = mr.size;
+    const uint64_t need = ((alloc > bytes ? alloc : bytes) + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
+    {
+        struct nvga_surf_state s0 = { .surface = p->surface, .plane = 0, .status = UINT32_MAX };
+        if (!k.surf_state(k.ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
+            d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
+            pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
+            nvg_say(why, why_len, "IOSurface %u: the buffer needs alloc %llu vs granted %llu (made at that size by an earlier "
+                    "grant)", p->surface, (unsigned long long)alloc, (unsigned long long)s0.bytes);
+            return -1;
+        }
+    }
+    uint32_t seed = 0;
+    const int se0 = k.seed(k.ctx, p->owner, &seed);
+    if (se0) {
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
+        nvg_say(why, why_len, "IOSurface %u: its seed cannot be read (errno %d)", p->surface, se0);
+        return -1;
+    }
+    int fd = -1;
+    const int e = k.vram_fd(k.ctx, p->surface, 0, need, alloc, (uint32_t)type, &fd);
+    if (e || fd < 0) {
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
+        pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
+        nvg_say(why, why_len, "IOSurface %u: no descriptor for its video memory (errno %d)", p->surface, e);
+        return -1;
+    }
+    /* a buffer's gpuAddress needs memory allocated with the device-address flag: nvg_present_import_fd has none */
+    VkImportMemoryFdInfoKHR imp = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fd };
+    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &imp, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
+    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, alloc, (uint32_t)type };
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    if ((r = d->vk.AllocateMemory(d->dev, &ai, NULL, &mem))) {
+        k.vram_fd_close(k.ctx, fd);
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
+        struct nvga_surf_state s = { .surface = p->surface, .plane = 0 };
+        const int se = k.surf_state(k.ctx, &s);
+        pthread_mutex_lock(&pd->mu); pd->st.import_refused++; if (!se && s.status) pd->st.last_status = s.status; pthread_mutex_unlock(&pd->mu);
+        nvg_say(why, why_len, "IOSurface %u: the driver refused the import of its video memory as a buffer (%d; NVGA status 0x%x; "
+                "alloc %llu vs granted %llu, asked %llu)", p->surface, r, se ? 0u : s.status, (unsigned long long)alloc,
+                (unsigned long long)(se ? 0 : s.bytes), (unsigned long long)need);
+        return r;
+    }
+    if ((r = d->vk.BindBufferMemory(d->dev, b->buffer, mem, 0))) {
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b); d->vk.FreeMemory(d->dev, mem, NULL);
+        nvg_say(why, why_len, "IOSurface %u: vkBindBufferMemory: %d", p->surface, r);
+        return r;
+    }
+    VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
+    b->address = d->vk.GetBufferDeviceAddress(d->dev, &bai);
+    b->contents = contents;
+    b->length = bytes;
+    b->storage = NVG_STORAGE_SHARED;
+    b->foreign = 1;
+    b->al.memory = (uint64_t)mem; b->al.offset = 0; b->al.size = alloc; b->al.memory_type = (uint32_t)type;
+    if ((r = nvg_dev_buffer_register(d, b))) {   /* on failure it destroyed the VkBuffer and freed b */
+        d->vk.FreeMemory(d->dev, mem, NULL);
+        nvg_say(why, why_len, "out of resource ids");
+        return r;
+    }
+    struct nvg_surface_texture *st = calloc(1, sizeof *st);
+    if (!st) {
+        nvg_buffer_destroy(d, b);
+        if (nvg_dev_defer_fn(d, free_memory, (void *)mem)) { d->vk.DeviceWaitIdle(d->dev); free_memory(d, (void *)mem); }
+        nvg_say(why, why_len, "no memory");
+        return VK_ERROR_OUT_OF_HOST_MEMORY;
+    }
+    st->buf = b; st->memory = mem; st->surface = p->surface; st->plane = 0; st->bytes = bytes;
+    st->owner = p->owner; st->seed = seed;
+    struct nvga_surf_state s = { .surface = p->surface, .plane = 0 };
+    const int sse = k.surf_state(k.ctx, &s);
+    if (!sse && s.status == NVGA_ST_OK) st->block = s.block;
+    else say_once(pd, LOG_STATE, "IOSurface %u plane 0: NVGA gave no block after the import (status 0x%x)", p->surface, s.status);
+    if (k.log) {
+        char line[200];
+        snprintf(line, sizeof line, "IOSurface %u imported as a buffer of %llu bytes: alloc %llu vs granted %llu (NVGA says %llu)",
+                 p->surface, (unsigned long long)bytes, (unsigned long long)alloc, (unsigned long long)need,
+                 (unsigned long long)(!sse && s.status == NVGA_ST_OK ? s.bytes : 0));
+        k.log(k.ctx, line);
+    }
+    pthread_mutex_lock(&pd->mu);
+    st->next = pd->list; pd->list = st;
+    pd->st.textures++; pd->st.buffers++; pd->st.imports++;
+    pthread_mutex_unlock(&pd->mu);
+    *out = st;
+    return 0;
+}
+
+
+/* out of the device's list (the commit hook no longer sees it), then its resource, then the memory after it */
+static void st_unlink(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    struct present_dev *pd = pd_of(d, 0);
+    if (!pd) return;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture **pp = &pd->list; *pp; pp = &(*pp)->next)
+        if (*pp == st) { *pp = st->next; pd->st.textures--; if (st->buf) pd->st.buffers--; break; }
+    pthread_mutex_unlock(&pd->mu);
+}
+static void st_free_memory(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    /* queued after the resource's release, so it runs after it: the memory outlives what is bound to it */
     if (nvg_dev_defer_fn(d, free_memory, (void *)st->memory)) {
         /* no memory for the entry: the GPU may still use the memory, so it goes once the device is idle */
         d->vk.DeviceWaitIdle(d->dev);
         free_memory(d, (void *)st->memory);
     }
     free(st);
+}
+
+void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    if (!st) return;
+    st_unlink(d, st);
+    if (st->buf) nvg_buffer_destroy(d, st->buf);   /* foreign: the device's deferred release leaves the memory alone */
+    else nvg_texture_destroy(d, st->tex);   /* its image and views by the textures package's deferred release */
+    st_free_memory(d, st);
+}
+
+void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    if (!st) return;
+    st_unlink(d, st);
+    st_free_memory(d, st);   /* the owner's nvg_buffer_destroy comes next; vkFreeMemory first is valid, both after the GPU */
 }
 
 /* ---- holds ---------------------------------------------------------------------------------------------------------- */
@@ -426,7 +592,7 @@ static int collect(struct present_dev *pd, struct nvg_hz *local, nvmtl_fence_hol
     *out = NULL; *blocks = NULL; *n = 0; *recs = NULL; *nrecs = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (nvg_hz_written(local, st->tex->rid) != 1) continue;   /* not written by this command buffer */
+        if (nvg_hz_written(local, rid_of(st)) != 1) continue;   /* not written by this command buffer */
         /* the fork's record of one command buffer's surfaces (16 a record): a 17th surface starts another record */
         size_t r = 0;
         for (; r < *nrecs; r++) {
@@ -482,7 +648,7 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
     int rc = 0, seed_err = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (st->stale || nvg_hz_written(local, st->tex->rid) < 0) continue;   /* not used by this command buffer */
+        if (st->stale || nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
         size_t i = 0;
         while (i < n && !(v[i].surface == st->surface && v[i].plane == st->plane)) i++;
         if (i < n) continue;
@@ -549,7 +715,7 @@ static void wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     struct wait_plane *v = NULL; size_t n = 0, cap = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (st->stale || nvg_hz_written(local, st->tex->rid) < 0) continue;   /* not used by this command buffer */
+        if (st->stale || nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
         uint32_t *own = own_slot(pd, st->surface, st->plane, 0);
         if (own && *own) continue;
         size_t i = 0;
