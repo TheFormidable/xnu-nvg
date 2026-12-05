@@ -21,9 +21,9 @@ puede hacer para cualquier build que tenga KDK.
   `kext/gen/iofam2_24G517.h` solo difiere de la de 25G342 en las cadenas de build (§7).
 - **DWARF.** El KDK trae dSYM del kernel y de IOGraphicsFamily, pero **no de IOAcceleratorFamily2** ni de los drivers
   de GPU. Hay layout de campos para las raíces (OSMetaClassBase, OSObject, IORegistryEntry, IOService, IOUserClient e
-  IOAccelerator), pero no para las clases IOAccel\*: de ellas solo se conoce el tamaño, como antes. El DWARF de las
-  raíces confirma sus vtables ranura a ranura y los 26 tipos de retorno de `ROOT_RET` que declara. Además, permite
-  comparar el SDK con el kernel real (§6).
+  IOAccelerator), pero no para las clases IOAccel\*: de ellas solo se conoce el tamaño, como antes, salvo los tres
+  campos que A8 necesita, que salen de su código (§12). El DWARF de las raíces confirma sus vtables ranura a ranura y
+  los 26 tipos de retorno de `ROOT_RET` que declara. Además, permite comparar el SDK con el kernel real (§6).
 
 ## 2. Sala limpia
 
@@ -173,8 +173,9 @@ que es la del Mac real: así `kext/gen/iofam2_25G342.h` no cambia.
   bit-fields, acceso y tipo;
 - un `NVGA_IOFAM_OFF_<Clase>_<miembro>` por cada miembro que no es bit-field.
 
-Son solo constantes y compilan en C y en C++. Por ahora NVGA no las incluye: sirven de referencia y alimentan
-`check_fields_sdk.py`. Las de 24G517 y 25G342 solo difieren en la procedencia.
+Son solo constantes y compilan en C y en C++. Las de las raíces sirven de referencia y alimentan
+`check_fields_sdk.py`. Al final van los campos de IOAcceleratorFamily2 sacados de su código (§12), que
+`nvga_fam_fbreg.cpp` incluye. Las de 24G517 y 25G342 solo difieren en la procedencia.
 
 `tools/check_fields_sdk.py TABLE --sdk MacOSX11.3.sdk` calcula con clang (`-fdump-record-layouts`) el layout que da el
 SDK a cada raíz y lo compara por nombre con el del DWARF. Resultado, igual en las dos builds: **PASS**.
@@ -312,8 +313,103 @@ SDK usado en la nube: `MacOSX11.3.sdk.tar.xz` del espejo público phracker/MacOS
 - `tools/gen_fields_header.py`: genera la cabecera de campos.
 - `tools/check_fields_sdk.py`: compara los campos con el SDK.
 - `tools/kdk_kpi.py`: comprobación de importaciones contra una build.
+- `tools/iofam_fields_asm.py`: campos de IOAcceleratorFamily2 desde su código (§12).
 - `tools/gen_family_headers.py`: cambia la línea de procedencia (KC o KDK) y añade la comprobación de `ROOT_RET`
   contra el DWARF. Su salida para la tabla del KC no cambia.
 - `interop/iofam2-24G517.json` e `interop/iofam2-25G342-kdk.json`.
 - `kext/gen/iofam2_24G517.h`, `kext/gen/iofam2_24G517_fields.h` y `kext/gen/iofam2_25G342_fields.h`.
 - `kext/host_check.sh`: pasos de A7.
+
+## 12. Campos de IOAcceleratorFamily2 desde su código (A8 H7)
+
+Sin dSYM de la familia, sus clases solo tienen tamaño y vtable. El registro tardío de framebuffers de A8
+(`nvga_fam_fbreg.cpp`, NVGA-A8 §11, hueco H7) necesita tres campos suyos. `tools/iofam_fields_asm.py` los saca del
+código máquina de la familia, que en el KDK viene sin strip (cada método tiene su símbolo):
+
+| Campo (nombre de NVGA) | Qué es | Macros de `kext/gen/iofam2_<build>_fields.h` |
+|---|---|---|
+| `IOAccelDisplayMachine.framebuffer_count` | `uint32_t`, lo que devuelve `getFramebufferCount()` | `NVGA_IOFAM_DM_FB_COUNT_OFF` |
+| `IOAccelDisplayMachine.display_pipes` | `IOAccelDisplayPipe *[N]`, la tabla de pipes por índice de framebuffer | `NVGA_IOFAM_DM_PIPES_OFF`, `NVGA_IOFAM_DM_PIPES_N` |
+| `IOAccelDisplayPipe.framebuffer` | `IOFramebuffer *`, el framebuffer que maneja el pipe | `NVGA_IOFAM_PIPE_FB_OFF` |
+
+### 12.1 Método
+
+1. **Desensamblado.** `llvm-objdump -d --x86-asm-syntax=intel` del binario del KDK. Antes se comprueba que su SHA-256
+   es el que la tabla (`binaries`) registra para esa build. Nada del KDK se ejecuta.
+2. **Qué hace cada método con `this`.** Un recorrido lineal de cada método sigue los registros: `rdi` es `this` al
+   entrar (y los argumentos, `rsi`, `rdx`, `rcx`…); las copias `mov reg, reg` lo propagan; una llamada borra los
+   registros volátiles. Así se ve cada acceso a `[this + d]` y `[this + 8*i + d]` (tamaño, lectura, escritura,
+   incremento, comparación), qué valor se pasa como `this` a cada llamada y qué ranura de vtable llama una llamada
+   virtual. La ranura se nombra con la tabla de la build (por ejemplo, `call [rax + 0x908]` sobre el acelerador es la
+   ranura 289 de IOGraphicsAccelerator2, `createDisplayPipe`).
+3. **Reglas.** Cada campo necesita al menos dos funciones independientes que lo usen de forma coherente:
+   - **cuenta:** `getFramebufferCount` es exactamente `mov eax, dword ptr [this + X]; ret`; en `found_framebuffer`
+     ese dword es el índice donde se guarda el pipe nuevo y se incrementa después; y es el límite (`cmp i, cuenta`) de
+     los recorridos de la tabla en `display_mode_will_change`/`did_change`, `found_framebuffer` (de las dos clases)…;
+   - **tabla de pipes:** `found_framebuffer` guarda en `[this + 8*cuenta + P]` el resultado de `createDisplayPipe`
+     del acelerador (el que `IOAccelDisplayMachine::init(IOGraphicsAccelerator2 *)` guarda en `[this + 0x128]`), y
+     busca el framebuffer con `IOAccelDisplayPipe::getFramebuffer(tabla[i])`; los demás métodos llaman sobre
+     `tabla[i]` ranuras que la vtable de IOAccelDisplayPipe nombra (`displayModeWillChange`, `displayModeDidChange`,
+     `framebuffer_will_power_off`, `framebuffer_did_power_on`, `framebuffer_terminated`);
+   - **longitud de la tabla:** `found_framebuffer` no compara con una constante, sino con un dword de la configuración
+     del acelerador (`[acelerador + 0xcb0]`, que `IOGraphicsAccelerator2::initializeConfigStructure` pone a 1), así
+     que la longitud sale del layout, por dos vías que tienen que coincidir: (a) en los 39 métodos de
+     IOAccelDisplayMachine e IOAccelLegacyDisplayMachine, ningún acceso a `this` cae entre el principio de la tabla y
+     la cuenta, salvo los indexados de la propia tabla, y el primer campo después de la tabla es la cuenta; (b)
+     IOAccelLegacyDisplayMachine copia la tabla entrada a entrada (`safeMetaCast` a IOAccelLegacyDisplayPipe) en una
+     tabla suya que empieza en `sizeof(IOAccelDisplayMachine)` y llega, sin ningún otro campo, hasta
+     `sizeof(IOAccelLegacyDisplayMachine)`;
+   - **framebuffer del pipe:** `IOAccelDisplayPipe::getFramebuffer` es exactamente `mov rax, qword ptr [this + F];
+     ret`; `IOAccelDisplayPipe::init(…, IOFramebuffer *, …)` guarda su argumento `IOFramebuffer *` (`rcx`) en
+     `[this + F]`; y `found_framebuffer` compara `getFramebuffer(tabla[i])` con su argumento `IOFramebuffer *`.
+4. **Límites.** Cada campo cae dentro de la parte propia de su clase (después de IOService, `0x88`, y dentro del
+   tamaño de `sizes_all`); la cuenta y la tabla no se solapan, y ningún otro acceso de los métodos de IOAccelDisplayPipe
+   cae dentro del puntero al framebuffer.
+
+Si una regla no se cumple, la herramienta para y no escribe nada: el campo sigue desconocido. Se probó que falla
+cambiando en una copia de la tabla el tamaño de IOAccelLegacyDisplayMachine (las dos longitudes dejan de coincidir) o
+el de IOAccelDisplayMachine (la tabla espejo deja de empezar donde acaba la clase), y con el binario de otra build.
+
+### 12.2 Salida
+
+- **Tabla.** Una clave nueva, `family_fields`, al final de `interop/iofam2-25G342-kdk.json` y
+  `interop/iofam2-24G517.json`: herramienta, binario y su SHA-256, y por campo clase, nombre, offset, tamaño, tipo,
+  número de elementos y la evidencia (función, dirección, instrucción y uso). El resto de la tabla queda byte a byte
+  igual: `compare_tables.py --strict` sigue dando 0 diferencias (KC frente a KDK y 25G342 frente a 24G517), y ahora
+  también compara `family_fields` cuando las dos tablas lo tienen. La tabla del KC (`iofam2-25G342.json`) no cambia, y
+  `kext/gen/iofam2_25G342.h` tampoco.
+- **Cabecera.** `gen_fields_header.py` añade al final de `kext/gen/iofam2_<build>_fields.h` la macro
+  `NVGA_IOFAM_FAMILY_FIELD_ROWS(X)` (clase, miembro, offset, tamaño, elementos, tamaño de la clase, tipo) y las cuatro
+  macros de `nvga_fam_fbreg.cpp`; aborta si un campo no cabe en su clase.
+- **`kdk_fetch.sh`** ejecuta la herramienta con `--write` tras `kdk_contract.py`. Repetido sobre los KDK ya extraídos,
+  `kdk_contract.py` + `iofam_fields_asm.py --write` reproducen byte a byte las dos tablas del repositorio, y
+  `gen_fields_header.py` las dos cabeceras.
+- **`host_check.sh`** comprueba que las cabeceras de campos están al día (diff con la regenerada), que las cuatro
+  macros existen en las dos builds y, compilando con la cabecera de vtables de cada build en modo host, que el tamaño
+  de clase de cada fila es su `sizeof`, que cada campo está en la parte propia de su clase y que la tabla y la cuenta
+  no se solapan.
+
+### 12.3 Resultado
+
+| Campo | 25G342 (487.4.4) | 24G517 (485) |
+|---|---|---|
+| `NVGA_IOFAM_DM_FB_COUNT_OFF` | `0x108` | `0x108` |
+| `NVGA_IOFAM_DM_PIPES_OFF` | `0x88` | `0x88` |
+| `NVGA_IOFAM_DM_PIPES_N` | 16 | 16 |
+| `NVGA_IOFAM_PIPE_FB_OFF` | `0x98` | `0x98` |
+
+Coinciden en las dos builds; solo cambian las direcciones de las funciones. La evidencia, dirección a dirección, está
+en NVGA-A8 §11.9 y en `family_fields` de cada tabla.
+
+### 12.4 Reproducir
+
+```sh
+python3 -I kernel/accel/tools/iofam_fields_asm.py \
+    <KDK>/System/Library/Extensions/IOAcceleratorFamily2.kext/Contents/MacOS/IOAcceleratorFamily2 \
+    kernel/accel/interop/iofam2-25G342-kdk.json            # imprime la evidencia y comprueba family_fields
+#   ... --write                                             # la añade o la reemplaza
+python3 -I kernel/accel/tools/gen_fields_header.py kernel/accel/interop/iofam2-25G342-kdk.json \
+    kernel/accel/kext/gen/iofam2_25G342_fields.h
+```
+
+Necesita `llvm-objdump` (paquete `llvm`; se probó con LLVM 18).
