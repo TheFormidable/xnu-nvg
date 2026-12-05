@@ -2,6 +2,8 @@
  * Host test of nvg_s3_keycache (no GPU): ids, the cache, the file and its identity. usage: test_s3_keycache <dir> */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_s3_keycache.h"
+#include "nvg_s3_keys.h"
+#include "nvg_s3_donor_spv.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -187,6 +189,35 @@ int main(int argc, char **argv) {
 
     nvg_s3_kc_free(&kc); nvg_s3_kc_free(&k2); nvg_s3_kc_free(&k3); nvg_s3_kc_free(&pa); nvg_s3_kc_free(&pb);
     nvg_s3_kc_free(&pc_); nvg_s3_kc_free(&pd); nvg_s3_kc_free(&pe); free(buf);
+    /* nvgm-c3: an id per distinct binary set, and salted donors that differ from each other and from the plain one */
+    {
+        static const uint8_t b1[] = { 1, 2, 3 }, b2[] = { 1, 2, 4 };
+        const uint8_t *p1[2] = { b1, b2 }, *p2[2] = { b2, b1 }; size_t sz[2] = { 3, 3 };
+        struct nvg_s3_id x1, x2, x3, x4;
+        nvg_s3_binary_id(NULL, 1, p1, sz, &x1); nvg_s3_binary_id(NULL, 1, p2, sz, &x2);
+        nvg_s3_binary_id(&w1, 2, p1, sz, &x3); nvg_s3_binary_id(&w1, 2, p2, sz, &x4);
+        CHECK(!same(&x1, &x2) && !same(&x3, &x4) && !same(&x1, &x3));
+        nvg_s3_binary_id(&w1, 2, p1, sz, &x2); CHECK(same(&x2, &x3));
+        x4 = w1; nvg_s3_binary_id(&x4, 2, p1, sz, &x4); CHECK(same(&x4, &x3));   /* base and out the same */
+        static const uint32_t none[] = { 0x07230203, 0x10000, 0, 1, 0 };
+        CHECK(nvg_s3_spv_salt(none, 5, 1, NULL, 0) == 0);   /* no function */
+        CHECK(nvg_s3_spv_salt(none, 3, 1, NULL, 0) == 0);
+        const struct { const char *n; const uint32_t *w; size_t len; } d[] = {
+            { "c", nvg_s3_donor_c, sizeof nvg_s3_donor_c / 4 }, { "v", nvg_s3_donor_v, sizeof nvg_s3_donor_v / 4 },
+            { "f", nvg_s3_donor_f, sizeof nvg_s3_donor_f / 4 }, { "m", nvg_s3_donor_m, sizeof nvg_s3_donor_m / 4 },
+            { "t", nvg_s3_donor_t, sizeof nvg_s3_donor_t / 4 } };
+        for (size_t i = 0; i < sizeof d / sizeof d[0]; i++) {
+            size_t need = nvg_s3_spv_salt(d[i].w, d[i].len, 0x1122334455667788ull, NULL, 0);
+            CHECK(need == d[i].len + 8 || need == d[i].len + 12);
+            uint32_t *a = calloc(need, 4), *b = calloc(need, 4);
+            CHECK(a && b && nvg_s3_spv_salt(d[i].w, d[i].len, 0x1122334455667788ull, a, need) == need);
+            CHECK(nvg_s3_spv_salt(d[i].w, d[i].len, 0x1122334455667789ull, b, need) == need);
+            CHECK(a && b && memcmp(a, b, need * 4) && a[3] > d[i].w[3]);
+            char sp[600]; snprintf(sp, sizeof sp, "%s/salted-%s.spv", argv[1], d[i].n);
+            FILE *f = fopen(sp, "wb"); CHECK(f && fwrite(a, 4, need, f) == need); if (f) fclose(f);
+            free(a); free(b);
+        }
+    }
     if (fails) { fprintf(stderr, "KEYCACHE FAIL (%d)\n", fails); return 1; }
     printf("KEYCACHE PASS\n");
     return 0;
