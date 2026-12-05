@@ -143,6 +143,13 @@ estático, `AIR2NVVM_BUILD PASS`), sobre la base 5d9286f. A cada función se le 
 Detalle: `cobertura.md`, `cobertura.tsv` y `cobertura.json`. La salida completa de cada ejecución está en
 `p9-juegos/air2nvvm/`.
 
+## Reflexión (segunda tanda)
+
+`reflexion.md` y `reflexion.json` (script `metal/tools/juegos/reflexion_air.py`) recogen, función por función, la
+metadata del AIR con la que se construye la reflexión de render: buffers con su struct_type_info, texturas, samplers,
+atributos de vértice, salidas del fragment, framebuffer fetch y function constants. También comparan esa metadata con
+los "arguments" de air2nvvm y prueban `--fc rp_output_remap_mask=0` y `=15` en los fragment de Unity.
+
 ## Lo que no se pudo leer o no se miró
 
 - No hay `~/Library/Containers` ni `~/Library/Group Containers` de ninguno de los dos: no tienen sandbox. No hubo
