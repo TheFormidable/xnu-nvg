@@ -301,7 +301,8 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     uint64_t need = ((alloc > bytes ? alloc : bytes) + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
     {
         struct nvga_surf_state s0 = { .surface = p->surface, .plane = p->plane, .status = UINT32_MAX };
-        if (!k.surf_state(k.ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
+        const int s0e = k.surf_state(k.ctx, &s0);
+        if (!s0e && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
             pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
             nvg_say(why, why_len, "IOSurface %u plane %u: the driver's LINEAR image needs alloc %llu vs granted %llu (the plane's video "
                     "memory was made at that size by an earlier grant; %u bytes a row x %u rows)", p->surface, p->plane,
@@ -310,7 +311,7 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
         }
         /* a plane an earlier grant (another process, NVGA's CPU cache) already made at least as large as the image needs is
          * asked at exactly that size: NVGA does not grow or shrink a reservation (23rd K1: asked 65536 vs 28672 refused) */
-        if (!k.surf_state(k.ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes >= alloc) need = s0.bytes;
+        if (!s0e && s0.status == NVGA_ST_OK && s0.bytes >= alloc) need = s0.bytes;
     }
     const uint64_t granted = need;
     /* the seed before the grant: a CPU write that races with it is granted again at the next commit */
@@ -430,7 +431,8 @@ int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_pla
     uint64_t need = ((alloc > bytes ? alloc : bytes) + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
     {
         struct nvga_surf_state s0 = { .surface = p->surface, .plane = 0, .status = UINT32_MAX };
-        if (!k.surf_state(k.ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
+        const int s0e = k.surf_state(k.ctx, &s0);
+        if (!s0e && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
             d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
             pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
             nvg_say(why, why_len, "IOSurface %u: the buffer needs alloc %llu vs granted %llu (made at that size by an earlier "
@@ -439,7 +441,7 @@ int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_pla
         }
         /* a plane an earlier grant (another process, NVGA's CPU cache) already made at least as large as the image needs is
          * asked at exactly that size: NVGA does not grow or shrink a reservation (23rd K1: asked 65536 vs 28672 refused) */
-        if (!k.surf_state(k.ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes >= alloc) need = s0.bytes;
+        if (!s0e && s0.status == NVGA_ST_OK && s0.bytes >= alloc) need = s0.bytes;
     }
     uint32_t seed = 0;
     const int se0 = k.seed(k.ctx, p->owner, &seed);
