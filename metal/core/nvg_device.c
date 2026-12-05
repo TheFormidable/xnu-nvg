@@ -196,7 +196,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     DPA(DestroyDevice); DPA(DeviceWaitIdle); DPA(GetDeviceQueue); DPA(AllocateMemory); DPA(FreeMemory); DPA(MapMemory);
     DPA(CreateBuffer); DPA(DestroyBuffer); DPA(GetBufferMemoryRequirements); DPA(GetDeviceBufferMemoryRequirements); DPA(BindBufferMemory); DPA(GetBufferDeviceAddress);
     DPA(CreateDescriptorSetLayout); DPA(DestroyDescriptorSetLayout); DPA(CreatePipelineLayout); DPA(DestroyPipelineLayout);
-    DPA(CreateDescriptorPool); DPA(DestroyDescriptorPool); DPA(AllocateDescriptorSets); DPA(UpdateDescriptorSets);
+    DPA(CreateDescriptorPool); DPA(DestroyDescriptorPool); DPA(AllocateDescriptorSets); DPA(UpdateDescriptorSets); DPA(ResetDescriptorPool);
     DPA(DestroyPipeline); DPA(CmdBindPipeline); DPA(CmdBindDescriptorSets); DPA(CmdPushConstants); DPA(CmdDispatch);
     DPA(CmdCopyBuffer); DPA(CmdFillBuffer);
     QPA(CreateSemaphore); QPA(DestroySemaphore); QPA(GetSemaphoreCounterValue); QPA(WaitSemaphores); QPA(QueueSubmit2);
@@ -249,14 +249,31 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         nvg_say(why, why_len, "out of memory"); goto fail;
     }
 
-    /* the compute layout of Binding ABI v2 (buffers through the address table) */
-    d->set0_binding = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1,
-                                                      VK_SHADER_STAGE_COMPUTE_BIT, NULL };
-    d->set0_info = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &d->set0_binding };
+    /* the fixed layouts of Binding ABI v2 (nvg_device.h): every band, one binding per index, one set per stage */
+    static const VkShaderStageFlags stage_bit[NVG_LAYOUT_STAGES] = { VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_STAGE_VERTEX_BIT,
+                                                                     VK_SHADER_STAGE_FRAGMENT_BIT };
+    for (int s = 0; s < NVG_LAYOUT_STAGES; s++) {
+        VkDescriptorSetLayoutBinding *b = d->args_binding[s];
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < NVG_BIND_TEXTURE_COUNT; i++)
+            b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_TEXTURE_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, stage_bit[s], NULL };
+        for (uint32_t i = 0; i < NVG_BIND_SAMPLER_COUNT; i++)
+            b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_SAMPLER_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLER, 1, stage_bit[s], NULL };
+        for (uint32_t i = 0; i < NVG_BIND_STORAGE_COUNT; i++)
+            b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, stage_bit[s], NULL };
+        b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, stage_bit[s], NULL };
+        d->set_info[s] = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, n, b };
+        if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->set_info[s], NULL, &d->set_layout[s]))) {
+            nvg_say(why, why_len, "set layout %d: %d", s, r); goto fail;
+        }
+    }
+    d->set0 = d->set_layout[NVG_LAYOUT_COMPUTE];
     d->push = (VkPushConstantRange){ VK_SHADER_STAGE_COMPUTE_BIT, 0, NVG_PUSH_CONSTANT_BYTES };
-    if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->set0_info, NULL, &d->set0))) { nvg_say(why, why_len, "set layout: %d", r); goto fail; }
+    d->gpush = (VkPushConstantRange){ VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, NVG_PUSH_CONSTANT_BYTES };
     VkPipelineLayoutCreateInfo pli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &d->set0, 1, &d->push };
     if ((r = d->vk.CreatePipelineLayout(d->dev, &pli, NULL, &d->layout))) { nvg_say(why, why_len, "pipeline layout: %d", r); goto fail; }
+    VkPipelineLayoutCreateInfo gli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 2, &d->set_layout[NVG_LAYOUT_VERTEX], 1, &d->gpush };
+    if ((r = d->vk.CreatePipelineLayout(d->dev, &gli, NULL, &d->glayout))) { nvg_say(why, why_len, "graphics layout: %d", r); goto fail; }
     return d;
 fail:
     nvg_device_destroy(d);
@@ -396,14 +413,16 @@ void nvg_device_destroy(struct nvg_device *d)
     }
     if (d->dev) {
         for (size_t i = 0; i < d->npools; i++) d->vk.DestroyDescriptorPool(d->dev, d->pools[i], NULL);
+        for (size_t i = 0; i < d->nfree_dpools; i++) d->vk.DestroyDescriptorPool(d->dev, d->free_dpools[i], NULL);
         if (d->layout) d->vk.DestroyPipelineLayout(d->dev, d->layout, NULL);
-        if (d->set0) d->vk.DestroyDescriptorSetLayout(d->dev, d->set0, NULL);
+        if (d->glayout) d->vk.DestroyPipelineLayout(d->dev, d->glayout, NULL);
+        for (int s = 0; s < NVG_LAYOUT_STAGES; s++) if (d->set_layout[s]) d->vk.DestroyDescriptorSetLayout(d->dev, d->set_layout[s], NULL);
     }
     if (d->alloc) nvg_allocator_destroy(d->alloc);
     if (d->rids) nvg_rid_table_destroy(d->rids);
     if (d->dev) d->vk.DestroyDevice(d->dev, NULL);
     if (d->instance) d->vk.DestroyInstance(d->instance, NULL);
-    free(d->pools); free(d->maps); free(d->def); free(d->ready);
+    free(d->pools); free(d->maps); free(d->def); free(d->ready); free(d->free_dpools);
     pthread_mutex_destroy(&d->mu);
     free(d);
 }
@@ -417,9 +436,20 @@ struct nvg_pq *nvg_device_queue(struct nvg_device *d) { return d->pq; }
 VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo **set0,
                                            const VkPushConstantRange **push)
 {
-    if (set0) *set0 = &d->set0_info;
+    if (set0) *set0 = &d->set_info[NVG_LAYOUT_COMPUTE];
     if (push) *push = &d->push;
     return d->layout;
+}
+VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[2],
+                                            const VkPushConstantRange **push)
+{
+    if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; }
+    if (push) *push = &d->gpush;
+    return d->glayout;
+}
+VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stage)
+{
+    return stage >= 0 && stage < NVG_LAYOUT_STAGES ? d->set_layout[stage] : VK_NULL_HANDLE;
 }
 
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
@@ -605,6 +635,16 @@ static void cmd_free(struct nvg_cmd *c)
 {
     struct nvg_device *d = c->d;
     for (int i = NVG_EXT_SLOTS; i-- > 0;) if (c->ext[i] && c->ext_free[i]) c->ext_free[i](c, c->ext[i]);
+    /* the argument sets' pools: the GPU is done with them (completed) or never saw them (never committed) */
+    for (size_t i = 0; i < c->ndpools; i++) {
+        d->vk.ResetDescriptorPool(d->dev, c->dpools[i], 0);
+        pthread_mutex_lock(&d->mu);
+        if (nvg_grow((void **)&d->free_dpools, &d->capfree_dpools, d->nfree_dpools + 1, sizeof *d->free_dpools))
+            d->vk.DestroyDescriptorPool(d->dev, c->dpools[i], NULL);
+        else d->free_dpools[d->nfree_dpools++] = c->dpools[i];
+        pthread_mutex_unlock(&d->mu);
+    }
+    free(c->dpools);
     pthread_mutex_lock(&d->mu);
     while (c->chunks) { struct chunk *k = c->chunks; c->chunks = k->next; k->used = 0; k->next = d->free_chunks; d->free_chunks = k; }
     pthread_mutex_unlock(&d->mu);
@@ -663,8 +703,12 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
             k->map = map;
             pthread_mutex_lock(&d->mu);
             if (!d->pool_left) {
-                VkDescriptorPoolSize ps = { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, SETS_PER_POOL };
-                VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, SETS_PER_POOL, 1, &ps };
+                /* room for whole argument sets: the chunk writes only its table, a package may write the rest */
+                VkDescriptorPoolSize ps[4] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, SETS_PER_POOL },
+                                               { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS_PER_POOL * NVG_BIND_TEXTURE_COUNT },
+                                               { VK_DESCRIPTOR_TYPE_SAMPLER, SETS_PER_POOL * NVG_BIND_SAMPLER_COUNT },
+                                               { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, SETS_PER_POOL * NVG_BIND_STORAGE_COUNT } };
+                VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, SETS_PER_POOL, 4, ps };
                 VkDescriptorPool p;
                 if ((r = d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) == VK_SUCCESS) {
                     if (!nvg_grow((void **)&d->pools, &d->cappools, d->npools + 1, sizeof *d->pools)) {
@@ -705,6 +749,81 @@ int nvg_cmd_upload(struct nvg_cmd *c, uint32_t size, uint32_t align, void **cpu,
     if (offset) *offset = off;
     if (address) *address = k->address + off;
     return 0;
+}
+
+/* ---- argument sets of the packages' hooks (nvg_device_internal.h) ---------------------------------------------------- */
+void nvg_dev_set_args_hook(struct nvg_device *d, int slot, const struct nvg_args_hook *h)
+{
+    if (slot < 0 || slot >= NVG_EXT_SLOTS) return;
+    pthread_mutex_lock(&d->mu);
+    if (h) d->args_hook[slot] = *h; else memset(&d->args_hook[slot], 0, sizeof d->args_hook[slot]);
+    pthread_mutex_unlock(&d->mu);
+}
+int nvg_cmd_args_bound(struct nvg_cmd *c, int stage)
+{
+    for (int i = 0; i < NVG_EXT_SLOTS; i++)
+        if (c->d->args_hook[i].bound && c->d->args_hook[i].bound(c, stage)) return 1;
+    return 0;
+}
+int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t n, size_t cap)
+{
+    for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+        const struct nvg_args_hook *h = &c->d->args_hook[i];
+        if (!h->bound || !h->uses || !h->bound(c, stage)) continue;
+        int k = h->uses(c, stage, u + n, cap - n);
+        if (k < 0) return -1;
+        n += (size_t)k;
+    }
+    return (int)n;
+}
+static VkDescriptorPool make_pool(struct nvg_device *d)
+{
+    VkDescriptorPoolSize ps[4] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, SETS_PER_POOL },
+                                   { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS_PER_POOL * NVG_BIND_TEXTURE_COUNT },
+                                   { VK_DESCRIPTOR_TYPE_SAMPLER, SETS_PER_POOL * NVG_BIND_SAMPLER_COUNT },
+                                   { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, SETS_PER_POOL * NVG_BIND_STORAGE_COUNT } };
+    VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, SETS_PER_POOL, 4, ps };
+    VkDescriptorPool p = VK_NULL_HANDLE;
+    if (d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) return VK_NULL_HANDLE;
+    return p;
+}
+VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
+{
+    struct nvg_device *d = c->d;
+    if (stage < 0 || stage >= NVG_LAYOUT_STAGES) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
+    if (!c->dpool_left) {
+        VkDescriptorPool p = VK_NULL_HANDLE;
+        pthread_mutex_lock(&d->mu);
+        if (d->nfree_dpools) p = d->free_dpools[--d->nfree_dpools];
+        pthread_mutex_unlock(&d->mu);
+        if (!p && !(p = make_pool(d))) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "descriptor pool"); return VK_NULL_HANDLE; }
+        if (nvg_grow((void **)&c->dpools, &c->capdpools, c->ndpools + 1, sizeof *c->dpools)) {
+            d->vk.DestroyDescriptorPool(d->dev, p, NULL);
+            nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "descriptor pool list"); return VK_NULL_HANDLE;
+        }
+        c->dpools[c->ndpools++] = p;
+        c->dpool_left = SETS_PER_POOL;
+    }
+    VkDescriptorSet set;
+    VkDescriptorSetAllocateInfo ai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, c->dpools[c->ndpools - 1], 1, &d->set_layout[stage] };
+    VkResult r = d->vk.AllocateDescriptorSets(d->dev, &ai, &set);
+    if (r) { nvg_cmd_fail(c, r, "argument set: %d", r); return VK_NULL_HANDLE; }
+    c->dpool_left--;
+    VkWriteDescriptorSet w[NVG_ARGS_BINDINGS];
+    VkDescriptorBufferInfo bi = { table, 0, TABLE_BYTES };
+    w[0] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_ADDRESS_TABLE, 0, 1,
+                                   VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
+    size_t n = 1;
+    for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+        const struct nvg_args_hook *h = &d->args_hook[i];
+        if (!h->bound || !h->writes || !h->bound(c, stage)) continue;
+        int k = h->writes(c, stage, set, w + n, NVG_ARGS_BINDINGS - n);
+        if (k < 0) return VK_NULL_HANDLE;
+        /* each hook applies its own writes before the next one reuses its info storage */
+        d->vk.UpdateDescriptorSets(d->dev, (uint32_t)k, w + n, 0, NULL);
+    }
+    d->vk.UpdateDescriptorSets(d->dev, (uint32_t)n, w, 0, NULL);
+    return set;
 }
 
 /* ---- compute encoder ----------------------------------------------------------------------------------------------- */
@@ -774,21 +893,29 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
             return -1;
         }
     }
-    /* hazards: every bound buffer is read and written by this dispatch */
-    struct nvg_hz_use u[NVG_ADDRESS_TABLE_ENTRIES];
+    /* hazards: every bound buffer is read and written by this dispatch, and whatever the packages bound */
+    struct nvg_hz_use u[NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS];
     size_t nu = 0;
+    int extra = nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE);
     for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++)
         if (c->buf[i]) {
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
         }
+    if (extra) {
+        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, sizeof u / sizeof u[0]);
+        if (n2 < 0) return -1;
+        nu = (size_t)n2;
+    }
     if (nvg_cmd_point(c, u, nu)) return -1;
     struct chunk *k; uint32_t off;
     int r = upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &k, &off);
     if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
     memcpy(k->map + off, c->addr, sizeof c->addr);
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
-    d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &k->set, 1, &off);
+    VkDescriptorSet set = k->set;
+    if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, k->buffer))) return -1;
+    d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &set, 1, &off);
     for (unsigned i = 0; i < nr; i++) {
         if (pipe[i] != c->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe[i]); c->bound = pipe[i]; }
         uint32_t w[12];

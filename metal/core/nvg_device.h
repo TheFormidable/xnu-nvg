@@ -93,10 +93,24 @@ struct nvg_buffer_stats nvg_buffer_stats(struct nvg_device *d);
 #define NVG_TG_SLOTS 31u
 typedef VkResult (*nvg_kernel_build_fn)(void *ctx, VkPipelineLayout layout, const uint32_t local[3],
                                        const uint32_t tg_len[NVG_TG_SLOTS], VkPipeline *out);
-/* The layout every kernel is built against: set 0 = { 640: uniform buffer dynamic, compute }, 48 bytes of push. The
- * create infos are given so the caller can hash them (nvg_s3_layout_id). */
+/* The fixed pipeline layouts (integrator's; measured on the GPU per layout by the AIR -> NVVM thread, whose rules are
+ * tied to each layout's fingerprint). One argument set per stage, always with every band of nvg_binding_abi.h, one
+ * binding per index, whatever the shader uses:
+ *   textures 32+n (n < 128) SAMPLED_IMAGE, samplers 160+n (n < 32) SAMPLER, storage textures 480+n (n < 128)
+ *   STORAGE_IMAGE, 640 UNIFORM_BUFFER_DYNAMIC (the u64 address table of [[buffer(n)]], 256 bytes); no flags.
+ *   compute:  set 0 (COMPUTE), push 48 bytes COMPUTE
+ *   graphics: set 0 = vertex (VERTEX), set 1 = fragment (FRAGMENT), push 48 bytes VERTEX|FRAGMENT
+ * The [[buffer(n)]] bindings 0..31 are not in the layout: air2nvvm passes every buffer through the table (native
+ * storage buffers gave Xid). Argument buffers (set 2, the heap) are not in it yet: adding them is a new layout. */
+#define NVG_ARGS_BINDINGS (128u + 32u + 128u + 1u)
+enum { NVG_LAYOUT_COMPUTE = 0, NVG_LAYOUT_VERTEX = 1, NVG_LAYOUT_FRAGMENT = 2, NVG_LAYOUT_STAGES = 3 };
+/* The create infos are given so the caller can hash them (nvg_s3_layout_id). */
 VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo **set0,
                                            const VkPushConstantRange **push);
+VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[2],
+                                            const VkPushConstantRange **push);
+/* the argument set layout of a stage (NVG_LAYOUT_*), for the packages that allocate their own sets */
+VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stage);
 struct nvg_kernel;
 /* local: the kernel's threadgroup size (maxTotalThreadsPerThreadgroup's shape for dispatches that give one; Metal
  * gives the size per dispatch, so the size of the first dispatch builds the first variant). The build callback and

@@ -24,11 +24,6 @@
 - (NVGMTLDevice *)nvgDevice;
 @end
 
-/* ==== compute encoder =============================================================================================== */
-@interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
-- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
-@end
-
 @interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
 - (struct nvg_cmd *)core;

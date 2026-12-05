@@ -63,12 +63,17 @@ ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
 bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
 [ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }
 codesign -s - --force "$B" > /dev/null 2>&1 || echo "note: ad-hoc signature failed"
-# the F1 probe (tools/nvgmetal_compute.m): its kernels compiled by Apple's Metal compiler (CPU), the program against
-# public Metal only; it loads the bundle by path, nothing is installed
-xcrun -sdk macosx metal -c "$here/tools/nvgmetal_compute.metal" -o "$o/probe.air" && \
-  xcrun -sdk macosx metallib "$o/probe.air" -o "$OUT/nvgmetal_compute.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB failed"; exit 2; }
-xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
-  "$here/tools/nvgmetal_compute.m" -framework Foundation -framework Metal -framework IOKit -o "$OUT/nvgmetal_compute" \
-  2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE failed"; exit 2; }
+# the GPU probes (tools/nvgmetal_*.m, one per package): kernels/shaders of the same name compiled by Apple's Metal
+# compiler (CPU), each program against public Metal only; they load the bundle by path, nothing is installed
+for m in "$here"/tools/nvgmetal_*.m; do
+  n=$(basename "$m" .m)
+  if [ -f "$here/tools/$n.metal" ]; then
+    xcrun -sdk macosx metal -c "$here/tools/$n.metal" -o "$o/$n.air" && \
+      xcrun -sdk macosx metallib "$o/$n.air" -o "$OUT/$n.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB $n failed"; exit 2; }
+  fi
+  xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
+    "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -o "$OUT/$n" \
+    2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE $n failed"; exit 2; }
+done
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
 echo "NVGMETAL_BUILD PASS $(shasum -a256 "$B/Contents/MacOS/NVGMetal" | cut -c1-16) $B (MTLIOAccelDevice import: $und)"
