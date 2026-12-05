@@ -295,6 +295,37 @@ static void test_flip_wait(void)
     CHECK(K.flips == 4);
 }
 
+/* The RM may hand the same reference back for the same timeline (one slot per writer semaphore): NVKMS's import is
+ * made once and kept while any holder of the reference lives. */
+static void test_sem_shared(void)
+{
+    reset();
+    nvga_plane_add(&G, 1, 0, TASK_WS, &D1080, 1);
+    nvga_plane_add(&G, 2, 0, TASK_WS, &D1080, 2);
+    grant(1); grant(2);
+    struct nvga_hold_req h1 = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h1);
+    struct nvga_hold_req a1 = { .op = NVGA_HOLD_ARM, .surface = 1, .hold = h1.hold, .sem_client = WS_CLIENT, .sem_object = 7, .sem_index = 2, .value = 1 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a1);
+    struct nvga_hold_req h2 = { .op = NVGA_HOLD_OPEN, .surface = 2 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h2);
+    struct nvga_hold_req a2 = { .op = NVGA_HOLD_ARM, .surface = 2, .hold = h2.hold, .sem_client = WS_CLIENT, .sem_object = 7, .sem_index = 2, .value = 2 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a2);
+    CHECK(a1.status == NVGA_ST_OK && a2.status == NVGA_ST_OK);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK);
+    uint32_t refs[2], idx[2];
+    CHECK(nvga_pres_imports_to_do(&P, refs, idx, 2) == 1 && refs[0] == 107 && idx[0] == 2);
+    K.ss_live[0] = 1; nvga_pres_imported(&P, 107, &K.ss_live[0]);
+    nvga_present_tick(&G, 0);
+    CHECK(K.flips == 1 && K.last_ss == &K.ss_live[0] && K.last_value == 1);
+    LOG[0] = 0;
+    R.sem[7] = 1; nvga_ready(&G, 1, 0); nvga_present_vblank(&G, 0);   /* frame 1 done: one holder left */
+    CHECK(K.ss_live[0] == 1 && strstr(LOG, "ss_free") == NULL && strstr(LOG, "rm_sem_unref:107") != NULL);
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK);   /* frame 2, same timeline: no new import */
+    CHECK(K.flips == 2 && K.last_ss == &K.ss_live[0] && K.last_value == 2 && nvga_pres_imports_to_do(&P, refs, idx, 2) == 0);
+    LOG[0] = 0;
+    R.sem[7] = 2; nvga_ready(&G, 2, 0); nvga_present_vblank(&G, 0);
+    CHECK(K.ss_live[0] == 0 && strcmp(LOG, "ss_free rm_sem_unref:107 ") == 0);
+}
+
 static void test_invalidate(void)
 {
     reset();
@@ -327,7 +358,7 @@ static void test_invalidate(void)
 
 int main(void)
 {
-    test_formats(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_invalidate();
+    test_formats(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
