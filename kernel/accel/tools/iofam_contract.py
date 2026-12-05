@@ -25,7 +25,10 @@ kcv = importlib.util.module_from_spec(spec); spec.loader.exec_module(kcv)
 FAMILY = 'com.apple.iokit.IOAcceleratorFamily2'
 BASES = ['IOGraphicsAccelerator2', 'IOAccelResource2', 'IOAccelVidMemory', 'IOAccelSysMemory', 'IOAccelMemoryMap',
          'IOAccelTask', 'IOAccelEventMachineFast2', 'IOAccelLegacyDisplayMachine', 'IOAccelLegacyDisplayPipe',
-         'IOAccelLegacySurface', 'IOAccelGLContext2', 'IOAccel2DContext2', 'IOAccelCLContext2', 'IOAccelVideoContext2']
+         'IOAccelLegacySurface', 'IOAccelGLContext2', 'IOAccel2DContext2', 'IOAccelCLContext2', 'IOAccelVideoContext2',
+         # A4: the user clients the family makes through a factory NVGA overrides (newDevice, newSharedUserClient,
+         # newCommandQueue), subclassed only to count their selectors (nvga-selectors)
+         'IOAccelDevice2', 'IOAccelSharedUserClient2', 'IOAccelCommandQueue']
 # Family classes between a base and its root (their own vtables say which slots each one introduces or overrides).
 INTERMEDIATE = ['IOAccelMemory', 'IOAccelEventMachine2', 'IOAccelDisplayMachine', 'IOAccelDisplayPipe', 'IOAccelSurface',
                 'IOAccelContext2', 'IOAccelSubmitter2']
