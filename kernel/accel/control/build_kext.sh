@@ -39,6 +39,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 # 1 -------------------------------------------------------------------------------------------------------------------
 "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$A/src/nvga_core.c" -o "$O/obj/nvga_core.o" >> "$LOG" 2>&1 || die "nvga_core.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_rm.c" -o "$O/obj/nvga_rm.o" >> "$LOG" 2>&1 || die "nvga_rm.c (build.log)"
+"${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_ce.c" -o "$O/obj/nvga_ce.o" >> "$LOG" 2>&1 || die "nvga_ce.c (build.log)"
 "${KCC[@]/clang/clang++}" -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext "${INC[@]}" \
   -c "$X/NVGAControl.cpp" -o "$O/obj/NVGAControl.o" >> "$LOG" 2>&1 || die "NVGAControl.cpp (build.log)"
 cat > "$O/kmod_info.c" <<EOC
@@ -105,7 +106,7 @@ say "largest stack frames (bytes): $(tr '\n' ' ' < "$O/frames.txt")"
 
 # 4 -------------------------------------------------------------------------------------------------------------------
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -O2 -Wall -Werror -I "$X" -I "$A/include" "${NV[@]}" \
-  "$X/nvga_ctl_publish.c" \
+  "$X/nvga_ctl_publish.c" "$X/nvga_ctl_ce.c" \
   "$X/nvga_ctl.c" -framework IOKit -framework CoreFoundation -framework IOSurface -o "$O/nvga_ctl" >> "$LOG" 2>&1 || die "nvga_ctl (build.log)"
 (cd "$O" && shasum -a 256 NVGAControl.kext/Contents/MacOS/NVGAControl NVGAControl.kext/Contents/Info.plist nvga_ctl > SHA256SUMS)
 say "nvga_ctl: built"
