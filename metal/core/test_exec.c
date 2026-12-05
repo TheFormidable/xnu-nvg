@@ -105,6 +105,8 @@ static void test_hazards_images(void)
           ib[0].base_layer == 0 && ib[0].layer_count == 6 && ib[0].mip_count == 1 && ib[0].src_stages == 0, "transition range");
     CHECK(nvg_hz_layout(h, 200, 0, 5) == NVG_LAYOUT_COLOR_ATTACHMENT && nvg_hz_layout(h, 200, 1, 0) == NVG_LAYOUT_UNDEFINED,
           "layouts after");
+    CHECK(nvg_hz_written(h, 200) == 1 && nvg_hz_written(h, 4242) == -1 &&
+          (nvg_hz_access(h, 200) & NVG_ACCESS_COLOR_ATTACHMENT_WRITE) && nvg_hz_access(h, 4242) == 0, "written/access query");
     /* sample everything: mip 0 goes COLOR->SHADER_READ with the write as source; mips 1-3 UNDEFINED->SHADER_READ */
     struct nvg_hz_use rd = img(200, 0, 4, 0, 6, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ,
                                NVG_LAYOUT_SHADER_READ_ONLY);
@@ -197,6 +199,7 @@ static void test_hazards_local(void)
     CHECK(nvg_hz_point(c2, &b2, 1, &o) == 0 && o.src_stages == 0, "cb2 second read (no local write) deferred too");
     struct nvg_hz_use unknown = buf(999, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ);
     CHECK(nvg_hz_point(c2, &unknown, 1, &o) == -1, "unknown resource in a command buffer");
+    CHECK(nvg_hz_written(c2, 301) == 0 && (nvg_hz_access(c2, 301) & NVG_ACCESS_SHADER_READ), "cb2 only read 301");
 
     /* submit cb1: prologue = the transition UNDEFINED -> COLOR of mip 0; the buffer had no write before */
     CHECK(nvg_hz_resolve(q, c1, &o) == 0 && o.image_count == 1 && o.src_stages == 0, "cb1 prologue");

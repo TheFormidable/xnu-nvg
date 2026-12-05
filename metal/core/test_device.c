@@ -308,8 +308,32 @@ static void deferred(struct nvg_device *d, void *arg)
     free(arg);
     deferred_ran++;
 }
+static int prepared, ended, committed;
+static int hook_prepare(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp)
+{
+    (void)c; CHECK(stage == NVG_LAYOUT_COMPUTE && cb && layout && bp == VK_PIPELINE_BIND_POINT_COMPUTE);
+    prepared++; return 0;
+}
+static void hook_end(struct nvg_cmd *c) { (void)c; ended++; }
+static const struct nvg_args_hook test_hook = { .prepare = hook_prepare, .encoder_end = hook_end };
+static int on_commit(struct nvg_cmd *c, void *arg) { (void)c; committed += *(int *)arg; return 0; }
+static int dev_commits;
+static int dev_commit(struct nvg_cmd *c) { (void)c; dev_commits++; return 0; }
+static int on_commit_fail(struct nvg_cmd *c, void *arg) { (void)arg; nvg_cmd_fail(c, -1, "test refusal"); return -1; }
 static void ext_tests(struct nvg_device *d, struct nvg_cq *q)
 {
+    /* the pipeline layouts: compute { args, empty, heap }, graphics { vertex, fragment, heap } */
+    const VkDescriptorSetLayoutCreateInfo *cs[NVG_PIPELINE_SETS], *gs[NVG_PIPELINE_SETS]; const VkPushConstantRange *pc;
+    CHECK(nvg_device_compute_layout(d, cs, &pc) && nvg_device_graphics_layout(d, gs, &pc) && nvg_device_heap_layout(d));
+    CHECK(cs[0]->bindingCount == NVG_ARGS_BINDINGS && cs[1]->bindingCount == 0 && cs[2] == gs[2] &&
+          cs[2]->bindingCount == NVG_HEAP_BINDINGS && cs[2]->pBindings[0].descriptorCount == NVG_HEAP_SAMPLED_IMAGES &&
+          cs[2]->pBindings[4].descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER &&
+          (cs[2]->flags & VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT));
+    CHECK(nvg_dev_iproc(d, "vkGetPhysicalDeviceFormatProperties2") != NULL);
+    /* The validation layer of the CI (1.3.275) does not follow host waits on timeline semaphores (syncval learned them
+     * in 1.3.290): memory that device_tests released after its timeline wait, reused below, would read as a hazard.
+     * An idle wait is the synchronization that layer understands. */
+    ((PFN_vkDeviceWaitIdle)nvg_device_gdpa(d)(nvg_device_vk(d), "vkDeviceWaitIdle"))(nvg_device_vk(d));
     void *e = nvg_dev_ext(d, NVG_EXT_TEXTURE, ext_make, ext_destroy);
     CHECK(e && nvg_dev_ext(d, NVG_EXT_TEXTURE, ext_make, ext_destroy) == e && ext_made == 1);
     CHECK(nvg_dev_ext(d, NVG_EXT_SLOTS, ext_make, ext_destroy) == NULL);
@@ -322,7 +346,33 @@ static void ext_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_cmd_upload(c, 16, 3, &cpu, &vb, &off, &va) != 0);
     struct nvg_allocation *al = malloc(sizeof *al);
     CHECK(al && nvg_dev_alloc_memory(d, nvg_dev_storage_type(d, NVG_STORAGE_SHARED), 65536, 256, al, &cpu) == 0 && cpu);
+    /* a buffer on the caller's memory: the GPU fills it, its release leaves the memory alone */
+    struct nvg_buffer *fb = NULL;
+    uint64_t rs = 0, ra = 0;
+    CHECK(nvg_buffer_requirements(d, 4096, &rs, &ra) == 0);
+    uint64_t fo = (al->offset + ra - 1) & ~(ra - 1);
+    CHECK(fo + 4096 <= al->offset + al->size);
+    CHECK(nvg_buffer_create_on_memory(d, (VkDeviceMemory)al->memory, fo, 4096, NVG_STORAGE_SHARED,
+                                      (uint8_t *)cpu + (fo - al->offset), &fb) == 0 && fb && fb->foreign && fb->address);
+    nvg_buffer_destroy(d, fb);
+    CHECK(nvg_buffer_create_on_memory(d, VK_NULL_HANDLE, 0, 4096, NVG_STORAGE_SHARED, NULL, &fb) == -1 && fb == NULL);
+    struct nvg_buffer *fb2 = NULL;
+    CHECK(nvg_buffer_create_on_memory(d, (VkDeviceMemory)al->memory, fo, 4096, NVG_STORAGE_SHARED,
+                                      (uint8_t *)cpu + (fo - al->offset), &fb2) == 0);
+    CHECK(nvg_blit_fill_buffer(c, fb2, 0, 4096, 0x5a) == 0);
+    int one = 1, two = 2;
+    CHECK(nvg_cmd_on_commit(c, on_commit, &one) == 0 && nvg_cmd_on_commit(c, on_commit, &two) == 0);
+    nvg_dev_commit_hook(d, NVG_EXT_PRESENT, dev_commit);
+    CHECK(nvg_cmd_commit_hooks(c) == 0 && committed == 3 && dev_commits == 1 && nvg_cmd_commit_hooks(c) == 0 &&
+          committed == 3 && dev_commits == 1);
+    nvg_dev_commit_hook(d, NVG_EXT_PRESENT, NULL);
     run(d, q, c);
+    CHECK(((uint8_t *)fb2->contents)[0] == 0x5a && ((uint8_t *)fb2->contents)[4095] == 0x5a);
+    nvg_buffer_destroy(d, fb2);
+    struct nvg_cmd *cf = nvg_cmd_create(d, q);
+    CHECK(nvg_cmd_on_commit(cf, on_commit_fail, NULL) == 0 && nvg_cmd_commit_hooks(cf) == -1 &&
+          nvg_cmd_error(cf) && strstr(nvg_cmd_error_text(cf), "test refusal"));
+    nvg_cmd_release(cf);
     CHECK(cmd_ext_freed == 1 || cmd_ext_freed == 0);   /* freed when the completion handler drops the last reference */
     CHECK(nvg_dev_defer_fn(d, deferred, al) == 0);
     nvg_device_collect(d);
@@ -344,7 +394,17 @@ int main(void)
         printf("test_device: no Vulkan 1.3 device here (%s): device tests skipped, %d checks, %d failures\n", why, checks, failures);
         return failures != 0;
     }
+    const struct nvg_device_caps *cp = nvg_device_caps(d);
+    printf("optional: anisotropy %u, cube array %u, BC %u, storage read/write w/o format %u/%u, storage MS %u, mirror clamp %u, "
+           "minmax %u, divisor %u (zero %u), memory host %u (align %llu), drm modifier %u, calibrated %u\n",
+           cp->sampler_anisotropy, cp->image_cube_array, cp->texture_bc, cp->storage_read_without_format,
+           cp->storage_write_without_format, cp->storage_multisample, cp->mirror_clamp_to_edge, cp->filter_minmax,
+           cp->vertex_divisor, cp->vertex_divisor_zero, cp->external_memory_host,
+           (unsigned long long)cp->host_pointer_alignment, cp->drm_format_modifier, cp->calibrated_timestamps);
+    nvg_dev_set_args_hook(d, NVG_EXT_APPS, &test_hook);
     device_tests(d);
+    CHECK(prepared > 0 && ended > 0);
+    nvg_dev_set_args_hook(d, NVG_EXT_APPS, NULL);
     {
         VkResult vr;
         struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
