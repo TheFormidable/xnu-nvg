@@ -33,7 +33,9 @@
  * pb45 (second argument "local"): a dynamically indexed private array in local memory (NVuc section 0x15, 14th K1:
  * WindowServer's blurs and window shadows refused): l_frag (1056 bytes), l_frag8 (160 bytes), l_vert (vertex) with
  * nvg_render's create info, and l_comp (compute), for the S3 state words that follow the local memory size.
- * usage: layout_oracle <ICD library> [sweep|render|ca|local]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb46 (second argument "switch"): a switch over 11 cases, which NVIDIA's compiler makes a BRX jump table (NVuc sections
+ * 0x10 and 4624, the table read from c[0x1]; QuartzCore's fixed_frag with fc_generic refused): s_frag, s_vert and s_comp.
+ * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -48,6 +50,7 @@
 #include "oracle/sweep/sweep_spv.h"
 #include "oracle/render/render_spv.h"
 #include "oracle/local/local_spv.h"
+#include "oracle/switch/switch_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -286,6 +289,17 @@ int main(int argc, char **argv) {
         L("l_vert", lc_lvert_vert, rd_fnone_frag);
 #undef L
         bad |= compute(cl, "l_comp", lc_lcomp_comp, sizeof lc_lcomp_comp);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[2], "switch")) {
+#define S(n, vs, fs) bad |= render_variant(gl, n, vs, sizeof vs, fs, sizeof fs, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, \
+                                           VK_SAMPLE_COUNT_1_BIT, VK_FORMAT_R8G8B8A8_UNORM, 0, ALL)
+        S("s_frag", rd_gv_vert, sw_sfrag_frag);
+        S("s_vert", sw_svert_vert, rd_fnone_frag);
+#undef S
+        bad |= compute(cl, "s_comp", sw_scomp_comp, sizeof sw_scomp_comp);
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;
