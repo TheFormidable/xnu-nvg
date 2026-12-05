@@ -21,7 +21,13 @@
  * pb42 (second argument "sweep"): instead, oracle/sweep's variants (gen_sweep.py: one resource factor at a time,
  * compute on the compute layout, gv.vert + a fragment variant on the graphics layout), created and exported only, so
  * the state words that follow a kernel's resources can be fitted (tools/s3_states.py).
- * usage: layout_oracle <ICD library> [sweep]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb43 (second argument "render"): graphics pipelines with nvg_render's own create info (metal/core/nvg_render.c
+ * build_variant: dynamic rendering, its 17 dynamic states, depth/stencil state with a depth attachment), exported only:
+ * r_plain (RGBA8, 1 sample), r_d32 (+ D32_SFLOAT), r_d32s8 (+ D32_SFLOAT_S8_UINT), r_ms4 (4 samples), r_ms4d32 (4
+ * samples + D32), for the S3 state words that follow the depth attachment and the sample count (14th K1: cube-depth
+ * and MSAA wrong on the GPU); and v_inst / v_const / v_quad (gl_InstanceIndex, a constant array by vertex index, both
+ * as caps_quad_vertex), for the vertex NVuc's section kind 23 (14th K1: caps quads refused).
+ * usage: layout_oracle <ICD library> [sweep|render]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -34,6 +40,7 @@
 #include "nvg_s3_donor_spv.h"
 #include "oracle/oracle_spv.h"
 #include "oracle/sweep/sweep_spv.h"
+#include "oracle/render/render_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -148,6 +155,52 @@ static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, s
     return bad;
 }
 
+/* pb43: a pipeline with nvg_render.c build_variant's create info (key 1: triangles, fill, no clamp) */
+static int render_variant(VkPipelineLayout pl, const char *name, const uint32_t *vs, size_t vbytes, const uint32_t *fs,
+                          size_t fbytes, VkFormat depth, VkFormat stencil, VkSampleCountFlagBits samples) {
+    printf("ORACLE render %s depth %d stencil %d samples %d\n", name, (int)depth, (int)stencil, (int)samples);
+    VkShaderModule v = module(vs, vbytes), f = module(fs, fbytes);
+    if (!v || !f) FAIL("%s shader modules", name);
+    VkPipelineShaderStageCreateInfo st[2] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, v, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, f, "main", NULL } };
+    VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
+    VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
+                                                  VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_FALSE };
+    VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
+    VkPipelineRasterizationStateCreateInfo rz = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, NULL, 0,
+        VK_FALSE, VK_FALSE, VK_POLYGON_MODE_FILL, VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE, VK_FALSE, 0, 0, 0, 1.0f };
+    VkPipelineMultisampleStateCreateInfo ms = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, NULL, 0, samples, VK_FALSE, 0,
+                                                NULL, VK_FALSE, VK_FALSE };
+    VkPipelineDepthStencilStateCreateInfo dss = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+    dss.minDepthBounds = 0; dss.maxDepthBounds = 1;
+    VkPipelineColorBlendAttachmentState cba = { 0 };
+    cba.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE,
+                                               VK_LOGIC_OP_COPY, 1, &cba, { 0, 0, 0, 0 } };
+    static const VkDynamicState dyn[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE,
+        VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_BLEND_CONSTANTS,
+        VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
+        VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
+        VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
+        VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE };   /* nvg_render.c build_variant's, in its order */
+    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, sizeof dyn / sizeof *dyn, dyn };
+    VkFormat color = VK_FORMAT_R8G8B8A8_UNORM;
+    VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color, depth, stencil };
+    VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
+                                               capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0 };
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vp, &rz, &ms,
+                                        (depth || stencil) ? &dss : NULL, &cb, &dy, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
+    VkPipeline p = VK_NULL_HANDLE;
+    VkResult r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &ci, NULL, &p);
+    DestroyShaderModule(dev, v, NULL); DestroyShaderModule(dev, f, NULL);
+    if (r) FAIL("%s render pipeline %d", name, r);
+    printf("ORACLE %s created\n", name);
+    int bad = export_all(name, p);
+    DestroyPipeline(dev, p, NULL);
+    return bad;
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);   /* the hook's stderr lines interleave in the order they happen */
     if (argc < 2) FAIL("usage: layout_oracle <ICD library>");
@@ -195,6 +248,21 @@ int main(int argc, char **argv) {
                gs[s] ? gs[s]->bindingCount : 0);
 
     int bad = 0;
+    if (argc > 2 && !strcmp(argv[2], "render")) {
+#define R(n, vs, fs, d, s, m) bad |= render_variant(gl, n, vs, sizeof vs, fs, sizeof fs, d, s, m)
+        R("r_plain", rd_gv_vert, rd_fnone_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        R("r_d32", rd_gv_vert, rd_fnone_frag, VK_FORMAT_D32_SFLOAT, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        R("r_d32s8", rd_gv_vert, rd_fnone_frag, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_SAMPLE_COUNT_1_BIT);
+        R("r_ms4", rd_gv_vert, rd_fnone_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_4_BIT);
+        R("r_ms4d32", rd_gv_vert, rd_fnone_frag, VK_FORMAT_D32_SFLOAT, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_4_BIT);
+        R("v_inst", rd_vinst_vert, rd_fnone_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        R("v_const", rd_vconst_vert, rd_fnone_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        R("v_quad", rd_vquad_vert, rd_fflat_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+#undef R
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "sweep")) {
         for (size_t i = 0; i < sizeof sweep_variants / sizeof sweep_variants[0]; i++) {
             const struct sweep_variant *v = &sweep_variants[i];
