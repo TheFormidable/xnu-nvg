@@ -705,10 +705,24 @@ struct Lower {
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(48 | dimCode(t.dim)), h, B.getInt32(0)});
       if (name.starts_with("air.get_num_samples_"))
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(64 | dimCode(t.dim)), h, B.getInt32(0)});
-      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
-      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       unsigned c = name.starts_with("air.get_width_") ? 0 : name.starts_with("air.get_height_") ? 1 :
                    name.starts_with("air.get_depth_") ? 2 : spatial(t.dim) == 1 ? 1 : 2;  // array size after the spatial size
+      if (t.storage && t.dim != "buffer") {
+        // a write / read_write texture's size is the image's, as NVIDIA lowers GLSL imageSize: nv.glv.image.size on the
+        // storage handle with 0x90000000 | array 0x40000 | multisample 0x100 | dimension (the driver's lowering of
+        // unformatted images, CPU 05-dic). TXQ on a storage descriptor gave 0: nvgm-s3c/d (13th K1), every thread of
+        // tex_store / tex_rw / sample left at the get_width guard and nothing was written. Levels other than 0 cannot be
+        // written (write_texture refuses them), so the lod is not asked.
+        unsigned k = (t.dim == "cube" || t.dim == "cubearray" ? 2 : spatial(t.dim)) + (isArray(t.dim) ? 1 : 0);
+        Type *rt = k == 1 ? (Type *)I32 : FixedVectorType::get(I32, k);
+        uint32_t code = 0x90000000u | (isArray(t.dim) ? 0x40000u : 0) | (StringRef(t.dim).starts_with("2dms") ? 0x100u : 0) | dimCode(t.dim);
+        Value *q = B.CreateCall(X.decl(std::string("nv.glv.image.size_") + (k == 1 ? "i" : k == 2 ? "v2i" : "v3i"), rt, {I64, I32, I32, I32}),
+                                {h, B.getInt32((int32_t)code), B.getInt32(0), B.getInt32(0)});
+        if (c >= k) fail("resource", "texture query of a component the storage texture does not have");
+        return B.CreateZExtOrTrunc(k == 1 ? q : B.CreateExtractElement(q, c), ci->getType());
+      }
+      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
+      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       return B.CreateZExtOrTrunc(B.CreateExtractElement(q, c), ci->getType());
     }
     if (name.starts_with("air.write_texture_")) {
