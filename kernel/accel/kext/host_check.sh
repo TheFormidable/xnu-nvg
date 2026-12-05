@@ -26,3 +26,22 @@ set --
 for c in $CLASSES; do set -- "$@" --class "$c"; done
 python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/gen/iofam2_25G342.h" \
     --obj "$T/NVGAccelerator.o" "$@"
+# A7 (docs/NVGA-A7-cabeceras-kdk.md): the tables made from the Kernel Debug Kits. 25G342's must say what the Mac's
+# kernel collections say, slot for slot; the headers made from them are current; the 24G517 (macOS 15.7.4) layer
+# passes the same probe; the DWARF field headers compile as C and as C++ and stay within each root's size (a
+# zero-length marker may sit at the end).
+python3 -I "$A/tools/compare_tables.py" "$A/interop/iofam2-25G342.json" "$A/interop/iofam2-25G342-kdk.json" --strict \
+    > "$T/kc-vs-kdk.txt" || { cat "$T/kc-vs-kdk.txt"; echo "25G342: the KDK table differs from the KC table"; exit 1; }
+tail -n 1 "$T/kc-vs-kdk.txt"
+python3 -I "$A/tools/gen_family_headers.py" "$A/interop/iofam2-24G517.json" "$T/iofam2_24G517.h" >/dev/null
+diff -u "$A/kext/gen/iofam2_24G517.h" "$T/iofam2_24G517.h" || { echo "kext/gen/iofam2_24G517.h is stale"; exit 1; }
+for J in 24G517:iofam2-24G517 25G342:iofam2-25G342-kdk; do
+    python3 -I "$A/tools/gen_fields_header.py" "$A/interop/${J#*:}.json" "$T/iofam2_${J%%:*}_fields.h" >/dev/null
+    diff -u "$A/kext/gen/iofam2_${J%%:*}_fields.h" "$T/iofam2_${J%%:*}_fields.h" || { echo "fields header ${J%%:*} is stale"; exit 1; }
+    printf '#include "gen/iofam2_%s_fields.h"\n#define S(c, d, m) enum { c##_size = d };\nNVGA_IOFAM_ROOT_SIZES(S)\n#define F(c, n, o, bo, bs, a, t) _Static_assert(o <= c##_size, #c "::" #n);\nNVGA_IOFAM_FIELD_ROWS(F)\n' \
+        "${J%%:*}" > "$T/fields_${J%%:*}.c"
+    clang -std=c11 -Wall -Werror -I "$A/kext" -fsyntax-only "$T/fields_${J%%:*}.c"
+    clang++ -x c++ -std=c++17 -Wall -Werror -I "$A/kext" -fsyntax-only "$T/fields_${J%%:*}.c"
+done
+python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-24G517.json" "$A/kext/gen/iofam2_24G517.h" | tail -n 1
+echo "A7 KDK tables and headers: PASS"
