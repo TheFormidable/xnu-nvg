@@ -1737,8 +1737,13 @@ int main(void){
                 im.object=0x7778;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==22&&surf_grants==2&&surf_dups==1);
                 /* an export from a token holds nothing to export: refused as any non-export */
                 uint32_t st=UINT32_MAX;assert(!nvg_guest_surface_dirty(77,0,0,&st)&&!st&&surf_dirties==1);
+                /* a reader's refresh: the grant again on the same root, no token and no dup; a refusal carries no block */
+                uint32_t blk=UINT32_MAX;st=UINT32_MAX;
+                assert(!nvg_guest_surface_refresh(77,0,0x7e9000,&st,&blk)&&!st&&blk==9&&surf_grants==3&&surf_dups==1);
+                assert(!nvg_guest_surface_refresh(78,0,0x7e9000,&st,&blk)&&st==0x80000003u&&!blk&&surf_grants==4);
+                assert(nvg_guest_surface_refresh(77,0,0,&st,&blk)==-1&&*e==22&&surf_grants==4);
                 assert(!nvg_guest_close(t1)&&!nvg_guest_close(t2));
-                puts("RM_WORKER_SURFACE_IMPORT_FIXTURE PASS: token, SURF_VRAM grant, translated dup, one import per token, kernel refusal, SURF_DIRTY");
+                puts("RM_WORKER_SURFACE_IMPORT_FIXTURE PASS: token, SURF_VRAM grant, translated dup, one import per token, kernel refusal, SURF_DIRTY, refresh");
             }
             calls=1;closes=0;
             puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");

@@ -67,6 +67,7 @@ struct nvg_device_caps {
     uint32_t calibrated_timestamps;               /* 0 none, 1 VK_KHR_calibrated_timestamps, 2 the EXT */
     uint32_t independent_blend, dual_src_blend, fill_mode_non_solid, depth_clamp, depth_bias_clamp, alpha_to_one;
     uint32_t multi_viewport, draw_indirect_first_instance;
+    uint32_t fragment_stores, vertex_stores;      /* fragment/vertexPipelineStoresAndAtomics (write textures, buffers) */
     uint32_t queue_family;                        /* the family of the one queue (graphics and compute) */
     /* VkPhysicalDeviceVulkan12Properties: the update-after-bind limits per stage (the heap's counts fit in them) */
     uint32_t uab_sampled_images, uab_storage_images, uab_samplers, uab_resources;

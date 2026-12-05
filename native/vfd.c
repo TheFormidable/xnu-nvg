@@ -3955,6 +3955,34 @@ int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* SURF_VRAM again, without a token or a dup, on the root SURF_DIRTY uses (the one the import granted to: one root per
+ * process). The kernel answers it as the grant it already holds (NVGA: no second share for the same client) after it
+ * brought the plane's video memory up to date with what the CPU wrote since (NVGA-A4-superficies.md §9.3): a reader
+ * calls it when IOSurfaceGetSeed moved. The answer's block names the video memory: another one means it moved. */
+int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32_t *status,uint32_t *block){
+    if(!status||!block)return 14;
+    if(!surface||!size)return 22;
+    pthread_mutex_lock(&lock);
+    int rc=95;
+    if(ready&&surface_share){
+        rc=19;
+        for(unsigned j=0;rc==19&&j<OBJECT_MAX;j++){
+            struct object *o=&objects[j];
+            if(!o->refs||o->device||o->root_uncertain||!o->card_known)continue;
+            for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
+                struct discovery_root *r=&o->roots[k];
+                if(!r->handle||!root_access(r)||!r->device_native)continue;
+                struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=surface,.plane=plane,.client=r->handle,
+                    .size=size,.status=UINT32_MAX};
+                rc=surface_share(context,o->cookie,NVG_ESC_SURF_VRAM,&g);
+                if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=surface||g.client!=r->handle||g.status==UINT32_MAX))rc=5;
+                if(!rc){*status=g.status;*block=g.status?0:g.block;}
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (620.70.06 os.c cliresCtrlCmdOsUnixImportObjectFromFd_IMPL):
  * RM takes the object an earlier export left on the open file `fd` names and dups it into the calling client under
  * hParent with the new name hObject. Stage 145 (zero-copy): vkAllocateMemory with VkImportMemoryFdInfoKHR(OPAQUE_FD).
