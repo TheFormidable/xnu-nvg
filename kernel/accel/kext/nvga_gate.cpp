@@ -460,6 +460,7 @@ bool NVGAccelerator::start(IOService *provider)
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
           ptrs.version ? ptrs.version : "?");
     registerService();
+    nvgak::fbreg_start(this);   // A8 (spec 01 §3 7.10-7.13, 08 §1-§3): enableAccelerator, late framebuffer registration
     return true;
 }
 
