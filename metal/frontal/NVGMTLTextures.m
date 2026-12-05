@@ -897,3 +897,42 @@ void NVGMTLBindStaticSamplers(struct nvg_cmd *c, int stage, id pipeline)
     nvg_stage_set_static_samplers(c, stage, box ? &box->ss : NULL);
 }
 
+
+/* ---- diagnostics for the GPU probe (nvgmetal_textures --only ws-req) ------------------------------------------------ */
+/* The driver's verdict on the linear images IOSurface planes become: for each CA format, two widths, five heights and
+ * the tight / 64 / 128 / 256-byte row pitches, the allocation size and row pitch the exact image would need
+ * (nvg_texture_import_requirements, OPAQUE_FD import). Changes nothing; looked up by the probe with dlsym. */
+__attribute__((visibility("default"))) NSString *NVGMTLLinearRequirementsReport(id<MTLDevice> device)
+{
+    if (![device isKindOfClass:[NVGMTLDevice class]]) return nil;
+    struct nvg_device *d = ((NVGMTLDevice *)device).core;
+    NSMutableString *s = [NSMutableString string];
+    [s appendFormat:@"ws-req    caps.drm_format_modifier %u, textures use it %d\n", nvg_device_caps(d)->drm_format_modifier,
+                    nvg_texture_drm_modifier(d)];
+    static const struct { uint32_t fmt, bpp; const char *name; } f[] = {
+        { 80, 4, "BGRA8" }, { 81, 4, "BGRA8s" }, { 115, 8, "RGBA16F" }, { 94, 4, "BGR10A2" }, { 10, 1, "R8" }, { 30, 2, "RG8" } };
+    static const uint32_t widths[] = { 1920, 200 }, heights[] = { 96, 1080, 1440, 2160, 1001 }, aligns[] = { 1, 64, 128, 256 };
+    for (size_t i = 0; i < sizeof f / sizeof *f; i++)
+        for (size_t w = 0; w < sizeof widths / sizeof *widths; w++)
+            for (size_t h = 0; h < sizeof heights / sizeof *heights; h++) {
+                uint64_t last = 0;
+                for (size_t a = 0; a < sizeof aligns / sizeof *aligns; a++) {
+                    uint64_t tight = (uint64_t)widths[w] * f[i].bpp, bpr = (tight + aligns[a] - 1) / aligns[a] * aligns[a];
+                    if (bpr == last) continue;
+                    last = bpr;
+                    struct nvg_texture_desc td = { NVG_TEX_2D, f[i].fmt, widths[w], heights[h], 1, 1, 1, 1,
+                                                   NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_PIXEL_FORMAT_VIEW,
+                                                   NVG_STORAGE_SHARED, 0 };
+                    uint64_t size = 0, pitch = 0;
+                    uint32_t bits = 0;
+                    char why[256] = "";
+                    int r = nvg_texture_import_requirements(d, &td, bpr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, &size, &bits,
+                                                            &pitch, why, sizeof why);
+                    [s appendFormat:@"ws-req    %-7s %4ux%-4u bpr %5llu (align %3u): size %9llu = %llu rows of the pitch, pitch %5llu, types 0x%x, %s%s\n",
+                                    f[i].name, widths[w], heights[h], (unsigned long long)bpr, aligns[a], (unsigned long long)size,
+                                    pitch ? (unsigned long long)((size + pitch - 1) / pitch) : 0ull, (unsigned long long)pitch, bits,
+                                    r ? "REFUSED: " : "ok", r ? why : ""];
+                }
+            }
+    return s;
+}
