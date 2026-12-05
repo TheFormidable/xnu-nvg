@@ -707,7 +707,10 @@ struct Lower {
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(64 | dimCode(t.dim)), h, B.getInt32(0)});
       unsigned c = name.starts_with("air.get_width_") ? 0 : name.starts_with("air.get_height_") ? 1 :
                    name.starts_with("air.get_depth_") ? 2 : spatial(t.dim) == 1 ? 1 : 2;  // array size after the spatial size
-      if (t.storage && t.dim != "buffer") {
+      // 14th K1 (out22, the right slot after PR #101): the image.size form below gave 1 for every write / read_write
+      // texture (header words 0 at c[0x0][0x2d0] + handle * 32), so a storage texture's size takes TXQ on its own slot
+      // again, as sampled textures do (right in every run); the old 0 was the slot of binding 482 (PR #101).
+      if (false && t.storage && t.dim != "buffer") {
         // a write / read_write texture's size is the image's, as NVIDIA lowers GLSL imageSize: nv.glv.image.size on the
         // storage handle with 0x90000000 | array 0x40000 | multisample 0x100 | dimension (the driver's lowering of
         // unformatted images, CPU 05-dic). TXQ on a storage descriptor gave 0: nvgm-s3c/d (13th K1), every thread of
