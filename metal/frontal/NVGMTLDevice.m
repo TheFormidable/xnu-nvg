@@ -89,6 +89,33 @@ static void nvg_noop_init(id self, SEL _cmd)
 /* every NVGMetal class names the selector it lacks before Objective-C aborts the process: the crash reports of
  * Metal's clients (iconservicesagent, CoreImage, 23rd K1) carry no "-[class selector]" text. The behaviour is
  * unchanged: the original -doesNotRecognizeSelector: still raises. */
+/* MTLResourceSPI / MTLCommandBufferSPI / encoder protectionOptions (SkyLight MetalContext::SetProtectionOptions and
+ * EnsureCurrentProtectionOptions call them without respondsToSelector: when WindowServer enforces content protection;
+ * census on 26.x, P6). NVGMetal has no protected memory: the answer is always 0, and a nonzero request is logged and
+ * not kept, so nobody is told content is protected when it is not. */
+static NSUInteger nvg_protection_get(id self, SEL _cmd) { (void)self; (void)_cmd; return 0; }
+static void nvg_protection_set(id self, SEL _cmd, NSUInteger o)
+{
+    (void)_cmd;
+    if (o) NVGMTLLog("-[%s setProtectionOptions:0x%lx]: no protected memory in NVGMetal, the value stays 0",
+                     object_getClassName(self), (unsigned long)o);
+}
+static void nvg_add_protection_options(void)
+{
+    static const char *const classes[] = {
+        "NVGMTLCommandBuffer", "NVGMTLTexture", "NVGMTLSurfaceTexture", "NVGMTLBuffer", "NVGMTLHeap",
+        "NVGMTLRenderCommandEncoder", "NVGMTLComputeCommandEncoder", "NVGMTLBlitCommandEncoder",
+        "NVGMTLParallelRenderCommandEncoder",
+    };
+    SEL get = sel_registerName("protectionOptions"), set = sel_registerName("setProtectionOptions:");
+    for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
+        Class c = objc_getClass(classes[i]);
+        if (!c) { NVGMTLLog("protectionOptions: class %s not found", classes[i]); continue; }
+        if (!class_respondsToSelector(c, get)) class_addMethod(c, get, (IMP)nvg_protection_get, "Q16@0:8");
+        if (!class_respondsToSelector(c, set)) class_addMethod(c, set, (IMP)nvg_protection_set, "v24@0:8Q16");
+    }
+}
+
 static IMP nvg_dnrs_super;
 static void nvg_dnrs(id self, SEL _cmd, SEL missing)
 {
@@ -114,6 +141,7 @@ static void nvg_name_missing_selectors(void)
 + (void)load
 {
     nvg_name_missing_selectors();
+    nvg_add_protection_options();
     Protocol *spi = objc_getProtocol("MTLDeviceSPI");
     if (!spi) NVGMTLLog("Metal has no MTLDeviceSPI protocol: MTLCopyAllDevices may refuse NVGMTLDevice");
     else if (!class_conformsToProtocol(self, spi) && !class_addProtocol(self, spi)) NVGMTLLog("cannot add MTLDeviceSPI to NVGMTLDevice");
