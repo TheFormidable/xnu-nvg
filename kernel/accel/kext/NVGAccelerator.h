@@ -11,6 +11,7 @@
 #include "nvga_env.h"
 
 struct nvga_rm;
+struct nvga;
 struct nvga_a4;
 struct nvg_rm_ptrs;
 class NVGAccelerator;
@@ -33,6 +34,15 @@ bool a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, ui
 void a4_stop(NVGAccelerator *a);
 // an IOServiceOpen of a type 0x4e47xxxx (nvga_abi.h): NVGA_UC_CONTROL is served, the RMT types are not yet
 IOReturn new_client(NVGAccelerator *a, task *owner, void *security, unsigned int type, IOUserClient **handler);
+// The family's lock (IOGraphicsAccelerator2 +0x88), taken and given back as the family does it; false: no lock (the
+// family is not started or is going away). Every call below that names it needs it held.
+bool fam_lock(NVGAccelerator *a);
+void fam_unlock(NVGAccelerator *a);
+// Under the family's lock: the nvga core of the accelerator, NULL while NVGA's RM client is not open.
+struct nvga *a4_core(NVGAccelerator *a);
+// Under the family's lock: the plane `plane` of an IOSurface object (not looked up for a task: the family handed it)
+// registered in the core, NVGA's RM opened if needed. NVGA_ST_OK and *surface_id, or the refusal.
+uint32_t a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id);
 }
 
 // The externalMethod of every user client NVGA subclasses: the family's own, unchanged, counted by selector and result.
