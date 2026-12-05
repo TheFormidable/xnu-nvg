@@ -69,8 +69,6 @@
 /* a serial encoder orders every dispatch already (each is a barrier point of everything bound) */
 - (void)memoryBarrierWithScope:(MTLBarrierScope)scope { (void)scope; }
 - (void)memoryBarrierWithResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n { (void)r; (void)n; }
-- (void)updateFence:(id<MTLFence>)fence { (void)fence; }
-- (void)waitForFence:(id<MTLFence>)fence { (void)fence; }
 - (void)insertDebugSignpost:(NSString *)s { (void)s; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
@@ -109,8 +107,6 @@
 }
 /* Managed buffers are coherent (nvg_buffer_create): nothing to copy back */
 - (void)synchronizeResource:(id<MTLResource>)resource { (void)resource; }
-- (void)updateFence:(id<MTLFence>)fence { (void)fence; }
-- (void)waitForFence:(id<MTLFence>)fence { (void)fence; }
 - (void)insertDebugSignpost:(NSString *)s { (void)s; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
@@ -150,6 +146,7 @@
     nvg_cb_release(_cb);
 }
 - (struct nvg_cmd *)cmd { return _nvcmd; }
+- (struct nvg_cb *)queueCB { return _cb; }
 - (void)keep:(id)object { if (_retained && object) [_kept addObject:object]; }
 - (void)endEncoder:(id)encoder { if (_encoder == encoder) _encoder = nil; }
 - (void)failEncoding:(NSError *)error { if (!_encodeError) _encodeError = error; }
@@ -167,8 +164,6 @@
 - (id<MTLDevice>)device { return _device; }
 - (id<MTLCommandQueue>)commandQueue { return _queue; }
 - (BOOL)retainedReferences { return _retained; }
-- (MTLCommandBufferErrorOption)errorOptions { return MTLCommandBufferErrorOptionNone; }
-- (id<MTLLogContainer>)logs { return nil; }
 
 - (id<MTLComputeCommandEncoder>)computeCommandEncoderWithDispatchType:(MTLDispatchType)type
 {
@@ -222,6 +217,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
         _committed = YES;
     }
     if (_encoder) { NVGMTLLog("commit with an open encoder: ended"); [_encoder endEncoding]; }
+    nvg_cmd_commit_hooks(_nvcmd);   /* the packages' last work before submission (a failure is the command buffer's error) */
     if (nvg_cmd_error(_nvcmd) && !_encodeError)
         _encodeError = NVGMTLError(MTLCommandBufferErrorInvalidResource, @"command buffer %@: %s", _label ?: @"", nvg_cmd_error_text(_nvcmd));
     nvg_cb_on_scheduled(_cb, on_scheduled, (__bridge void *)self);
@@ -286,7 +282,9 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 }
 - (id<MTLCommandBuffer>)commandBufferWithDescriptor:(MTLCommandBufferDescriptor *)d
 {
-    return [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:_cq retained:d.retainedReferences];
+    NVGMTLCommandBuffer *cb = [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:_cq retained:d.retainedReferences];
+    if (cb && [cb respondsToSelector:@selector(nvgSetErrorOptions:)]) [cb nvgSetErrorOptions:d.errorOptions];
+    return cb;
 }
 - (void)insertDebugCaptureBoundary {}
 @end
