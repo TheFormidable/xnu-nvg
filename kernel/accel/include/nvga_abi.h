@@ -28,7 +28,8 @@
 #include <stdint.h>
 
 #define NVGA_ABI_MAJOR 1u
-#define NVGA_ABI_MINOR 0u
+#define NVGA_ABI_MINOR 4u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR;
+                               4: NVGA_UC_RMT_KIND block */
 
 /* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the fork's 'N' 'V'. */
 #define NVGA_UC_TYPE_MASK 0xffff0000u
@@ -36,6 +37,10 @@
 #define NVGA_UC_CONTROL   0x4e470001u
 #define NVGA_UC_RMT_CTL   0x4e470100u
 #define NVGA_UC_RMT_GPU   0x4e470101u
+/* ABI 1.4: the RMT block, NVGA_UC_RMT_CTL + RM kind for kinds 0..255 (CTL is kind 0, GPU kind 1). NVGA hands every
+ * kind of the block to NVGRM, which answers for the kinds it knows. */
+#define NVGA_UC_RMT_COUNT 0x100u
+#define NVGA_UC_RMT_KIND(k) (NVGA_UC_RMT_CTL + (uint32_t) (k))
 
 /* NVGA_UC_CONTROL selectors (IOConnectCallMethod). */
 enum nvga_selector {
@@ -46,6 +51,7 @@ enum nvga_selector {
     NVGA_SEL_SURF_STATE = 4,  /* in/out: struct nvga_surf_state (readiness, residency, block; for tests too) */
     NVGA_SEL_PRESENT_STATS = 5, /* in: head; out: struct nvga_present_stats                                  */
     NVGA_SEL_SURF_EXPORT = 6, /* in/out: struct nvga_surf_export (RM object export to an fd, NVGA-D3)       */
+    NVGA_SEL_PRESENT_SUBMIT = 7, /* root only; in/out: struct nvga_present_submit (A5: flip a plane, no WS) */
     NVGA_SEL_COUNT
 };
 
@@ -60,6 +66,7 @@ enum nvga_selector {
 #define NVGA_ST_LIMIT        0x80000007u  /* a per-surface or per-task limit (grants, holds, bytes)                  */
 #define NVGA_ST_UNSUPPORTED  0x80000008u  /* layout, format or plane this version cannot share                       */
 #define NVGA_ST_RM           0x80000009u  /* the RM failed an operation that should not fail; logged with its code  */
+#define NVGA_ST_COMPOSITOR   0x8000000au  /* F4 (ABI 1.3): a hold on a plane the compositor owns, from another task  */
 
 #define NVGA_CAP_SURF_GRANT    0x0001u  /* NVGA_SEL_SURF_GRANT / DIRTY                                     */
 #define NVGA_CAP_HOLDS         0x0002u  /* NVGA_SEL_HOLD with semaphore-surface wake-ups (no polling)      */
@@ -115,16 +122,24 @@ _Static_assert(sizeof(struct nvga_surf_export) == 32, "nvga_surf_export");
  * with the value its semaphore surface will reach when that work is done. Readers (WindowServer, a capture, a CPU
  * lock, the display pipe) see the plane ready when every armed hold has reached its value. An open hold that is
  * never armed is given up after NVGA_HOLD_OPEN_TIMEOUT_NS, counted, and logged with the writer's pid: a reader is
- * never blocked forever by a process that died or forgot. */
-enum nvga_hold_op { NVGA_HOLD_OPEN = 1, NVGA_HOLD_ARM = 2, NVGA_HOLD_CANCEL = 3 };
+ * never blocked forever by a process that died or forgot.
+ *
+ * NVGA_HOLD_ARM_FD arms a hold from a timeline the writer exported (NVGMetal: VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD
+ * of its physical timeline) instead of naming RM handles it does not know: sem_client is the caller's RMT connection
+ * index the timeline was exported to (int32), sem_object must be 0, sem_index and value as for NVGA_HOLD_ARM. The
+ * kernel imports the object into its own RM client (NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD) and accepts it only
+ * if it is an NV_SEMAPHORE_SURFACE (class 0x00da); anything else is NVGA_ST_UNSUPPORTED, and the class it found is
+ * logged. The connection keeps its export: the caller closes it when it wants. */
+enum nvga_hold_op { NVGA_HOLD_OPEN = 1, NVGA_HOLD_ARM = 2, NVGA_HOLD_CANCEL = 3, NVGA_HOLD_ARM_FD = 4 };
 #define NVGA_HOLD_OPEN_TIMEOUT_NS  2000000000ull   /* 2 s: longer than any frame, shorter than a user's patience */
 #define NVGA_HOLD_ARMED_TIMEOUT_NS 10000000000ull  /* 10 s: the GPU did not reach the value (hang or Xid)         */
 struct nvga_hold_req {
     uint32_t op;               /* enum nvga_hold_op                                                      */
     uint32_t surface, plane;
     uint32_t hold;             /* out of OPEN, in of ARM/CANCEL                                          */
-    uint32_t sem_client;       /* ARM: the caller's RM client holding the semaphore surface             */
-    uint32_t sem_object;       /* ARM: its NV_SEMAPHORE_SURFACE (class 0x00da) object                   */
+    uint32_t sem_client;       /* ARM: the caller's RM client holding the semaphore surface; ARM_FD: the   */
+                               /* caller's RMT connection index holding the exported timeline              */
+    uint32_t sem_object;       /* ARM: its NV_SEMAPHORE_SURFACE (class 0x00da) object; ARM_FD: 0        */
     uint32_t sem_index;        /* ARM: which semaphore of the surface                                   */
     uint32_t status;
     uint64_t value;            /* ARM: the value that means "written"                                    */
@@ -155,5 +170,17 @@ struct nvga_present_stats {
     uint64_t last_commit_ns, last_ready_ns, last_flip_ns, last_vblank_ns;
 };
 _Static_assert(sizeof(struct nvga_present_stats) == 80, "nvga_present_stats");
+
+/* NVGA_SEL_PRESENT_SUBMIT (ABI 1.2, A5): queue one plane of an IOSurface the caller holds for scan-out on a display
+ * head, as WindowServer's display pipe transactions do (docs/NVGA-A5-pantalla.md). Root only: it takes the screen
+ * from WindowServer. For nvga_ctl flip. surface 0 hands the head back to the framebuffer's own buffer. */
+struct nvga_present_submit {
+    uint32_t head;             /* in: display head (nvgfb head_info)                                         */
+    uint32_t surface, plane;   /* in: IOSurface id and plane index                                           */
+    uint32_t vsync;            /* in: 1 FIFO, 0 mailbox (a newer frame replaces one still waiting)            */
+    uint32_t status;           /* out: NVGA_ST_*                                                              */
+    uint32_t pad;              /* 0                                                                           */
+};
+_Static_assert(sizeof(struct nvga_present_submit) == 24, "nvga_present_submit");
 
 #endif

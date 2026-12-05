@@ -1,0 +1,178 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * NVGAccelerator A4, increment 2b: the decisions of NVGAResource::pageoff (slots 56/57) as a pure model, so that the
+ * host test (host/test_cache_model.c) drives every path and order of events that the kext can meet.
+ *
+ * The family calls the page-off of an IOSurface's device cache resource from pageoffIfNeeded (slot 76), with its lock
+ * held (deviceCacheControl op 0: a CPU lock of the IOSurface) or without it (op 4: the device cache goes away). The
+ * page-off has to leave the IOSurface's own pages with the newest content of the plane, and the newest content may
+ * still be in flight: a writer (NVGMetal, or WindowServer through it) opened a hold and its semaphore has not reached
+ * the value. The page-off waits for those holds first:
+ *
+ *  - with the lock let go, for 2 s at most, when the current thread holds the lock at one level and has not pinned it
+ *    (nvga_lock_owner.h). The writer's next step may need the lock (a hold, a dirty mark), so a wait with the lock held
+ *    could stall the very write it waits for;
+ *  - with the lock held, for 100 ms at most, otherwise (NVGA's own user client pinned it, or the thread does not hold
+ *    it at one level). Those are the bounds the fork's NVAccel kept for its surface fence (2 s without the lock, 100 ms
+ *    with it).
+ *
+ * While the lock was free, anything may have happened: another page-off of the same plane, a dirty mark, the plane
+ * given back. With the lock back the page-off reads everything again and decides with the rules the fork wrote for the
+ * same problem (fork/nvaccel_pageoff_recheck.h, reused unchanged): a copy that began after this wait ended has made
+ * this page-off's copy; one that began before may have read too early, so this one copies again.
+ *
+ * What it decides, the caller does: NVGA_PO_COPY is nvga_cpu_pageoff(force 0); NVGA_PO_FORCED is nvga_cpu_pageoff(force
+ * 1) after the bound ran out with holds left (counted and logged with the writer, as 2.9 and the fork carried on after
+ * their bound); every other result copies nothing. Plain C, valid C++, no kernel header.
+ */
+#ifndef NVGA_CACHE_MODEL_H
+#define NVGA_CACHE_MODEL_H
+#include <stdint.h>
+#include "../fork/nvaccel_pageoff_recheck.h"
+
+#define NVGA_PO_UNLOCKED_WAIT_NS 2000000000ull   /* 2 s with the family's lock let go                   */
+#define NVGA_PO_LOCKED_WAIT_NS   100000000ull    /* 100 ms with it held                                 */
+
+enum nvga_po_path {
+    NVGA_PO_NOTHING = 1,   /* the plane's system memory is already current: nothing to copy, report done           */
+    NVGA_PO_COPY,          /* no write in flight: copy now                                                         */
+    NVGA_PO_DONE_BY_OTHER, /* while the lock was free, another page-off made this one's copy (or a newer): done     */
+    NVGA_PO_FORCED,        /* the bound ran out with holds left: copy what the video memory holds now, counted     */
+    NVGA_PO_GONE           /* while the lock was free the resource stopped naming the plane: the caller reads again */
+};
+
+/* What the model reads and does through the kext. Every call but pause and now_ns is made with the lock held. */
+struct nvga_po_ops {
+    void *ctx;
+    int (*ready)(void *ctx);         /* no write outstanding on the plane (nvga_ready: also retires reached holds)  */
+    int (*sys_current)(void *ctx);   /* the plane's system memory holds its newest content (NVGA_VALID_SYS)         */
+    int (*same)(void *ctx);          /* the resource still names the plane, and the plane the same video memory     */
+    void (*unlock)(void *ctx);       /* let the family's lock go (the family's way: will_unlock, unlock)            */
+    void (*lock)(void *ctx);         /* take it back (lock, did_lock)                                               */
+    void (*pause)(void *ctx, int locked);   /* about 1 ms                                                           */
+    uint64_t (*now_ns)(void *ctx);
+};
+
+struct nvga_po_stats {
+    uint64_t runs, nothing, copies, unlocked_waits, locked_pinned, locked_not_owner, timeouts_unlocked, timeouts_locked,
+        already, recopied, changed;
+    uint64_t max_unlocked_wait_ns;
+};
+
+/* Lock held on entry and on return. may_release: nvga_owner_may_release for the current thread. pinned:
+ * nvga_owner_pinned_by (only for the counters). */
+static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvaccel_pageoff_copies *c, int may_release,
+                                               int pinned, struct nvga_po_stats *st)
+{
+    st->runs++;
+    if (o->sys_current(o->ctx)) {
+        st->nothing++;
+        return NVGA_PO_NOTHING;
+    }
+    if (o->ready(o->ctx))
+        return NVGA_PO_COPY;
+    if (!may_release) {
+        if (pinned)
+            st->locked_pinned++;
+        else
+            st->locked_not_owner++;
+        const uint64_t t0 = o->now_ns(o->ctx);
+        int r = 0;
+        while (!(r = o->ready(o->ctx)) && o->now_ns(o->ctx) - t0 < NVGA_PO_LOCKED_WAIT_NS)
+            o->pause(o->ctx, 1);
+        if (r)
+            return o->sys_current(o->ctx) ? NVGA_PO_NOTHING : NVGA_PO_COPY;
+        st->timeouts_locked++;
+        return o->sys_current(o->ctx) ? NVGA_PO_NOTHING : NVGA_PO_FORCED;
+    }
+    /* What the copy would act on, as it stood with the lock held. was_current is 0 here (sys_current said so). */
+    const int was_current = 0;
+    const unsigned long long copies0 = nvaccel_pageoff_copies_started(c);
+    const uint64_t t0 = o->now_ns(o->ctx);
+    st->unlocked_waits++;
+    o->unlock(o->ctx);
+    int r = 0;
+    unsigned long long copies1;
+    for (;;) {
+        o->pause(o->ctx, 0);
+        /* read before the lock is back: a copy that begins from here on reads the video memory after this wait ended */
+        copies1 = nvaccel_pageoff_copies_started(c);
+        o->lock(o->ctx);
+        if (!o->same(o->ctx))
+            break;
+        if ((r = o->ready(o->ctx)) || o->now_ns(o->ctx) - t0 >= NVGA_PO_UNLOCKED_WAIT_NS)
+            break;
+        o->unlock(o->ctx);
+    }
+    const uint64_t waited = o->now_ns(o->ctx) - t0;
+    if (waited > st->max_unlocked_wait_ns)
+        st->max_unlocked_wait_ns = waited;
+    if (!o->same(o->ctx)) {
+        st->changed++;
+        return NVGA_PO_GONE;
+    }
+    const int current_now = o->sys_current(o->ctx);
+    if (nvaccel_pageoff_already_done(c, was_current, current_now, copies0, copies1)) {
+        st->already++;
+        return NVGA_PO_DONE_BY_OTHER;
+    }
+    if (current_now && nvaccel_pageoff_copied_after(c, copies0))
+        st->recopied++;
+    if (r)
+        return NVGA_PO_COPY;
+    st->timeouts_unlocked++;
+    return NVGA_PO_FORCED;
+}
+
+/* The bit of the family's validity words this resource uses (the device cache resource of one plane has one level):
+ * the one bit set in either word, or bit 0 for a fresh resource; 0 when more than one bit is set (not understood: the
+ * words are then left alone). Same rule as nvaccel_valid_bit of the fork's plane range rules. */
+static inline uint16_t nvga_po_valid_bit(uint16_t sys_valid, uint16_t vram_valid)
+{
+    const uint16_t m = (uint16_t) (sys_valid | vram_valid);
+    if (!m)
+        return 1;
+    return (uint16_t) ((m & (m - 1)) ? 0 : m);
+}
+
+/* The family's words for one plane after NVGA's own state (NVGA_VALID_VRAM = 1, NVGA_VALID_SYS = 2, nvga_abi.h):
+ * w[0] says system memory is current, w[6] that video memory is. requirePageoff (25G342) is true exactly when some
+ * w[i + 6] bit is not in w[i], which is what makes an IOSurface CPU lock reach NVGA's page-off. */
+static inline void nvga_po_words(volatile uint16_t *w, uint16_t bit, uint32_t valid)
+{
+    if (!w || !bit)
+        return;
+    if (valid & 2u)
+        w[0] = (uint16_t) (w[0] | bit);
+    else
+        w[0] = (uint16_t) (w[0] & ~bit);
+    if (valid & 1u)
+        w[6] = (uint16_t) (w[6] | bit);
+    else
+        w[6] = (uint16_t) (w[6] & ~bit);
+}
+
+/* A CPU writer may have changed the IOSurface since NVGA last made its video memory current: the IOSurface's two
+ * counters (shared page +0xc, bumped by processorDataUpdated and set_current_device_cache, and +0x10, bumped by
+ * unlockSurface; 25G342) are not what NVGA saw. Read without the IOSurface's lock: a torn or racing read only makes
+ * NVGA page on once more. */
+static inline int nvga_po_cpu_may_have_written(uint64_t seen, int seen_valid, uint64_t now)
+{
+    return !seen_valid || seen != now;
+}
+
+/* P6: getLevelOffset (slot 60) and getBackingLevelOffset (61) of a plane NVGA owns. A plane is one face and one
+ * level, pitch-linear: face 0, level 0 starts at 0 in the video memory and at sys_off in the IOSurface's memory, with
+ * bpr bytes per row. Anything else, or no plane (bound 0), is refused: offset 0, *pitch 0. ok says which. */
+static inline uint64_t nvga_level_offset(int bound, uint64_t bpr, uint64_t sys_off, unsigned face, unsigned level,
+                                         int backing, int32_t *pitch, int *ok)
+{
+    const int good = bound && bpr && bpr <= 0x7fffffffull && face == 0 && level == 0;
+    if (pitch)
+        *pitch = good ? (int32_t) bpr : 0;
+    if (ok)
+        *ok = good;
+    return good && backing ? sys_off : 0;
+}
+
+#endif

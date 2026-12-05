@@ -452,6 +452,7 @@ struct IOAccelContextConfig;
 struct IOAccelContextGetDataBufferIn;
 struct IOAccelContextGetDataBufferOut;
 struct IOAccelDeviceRegion;
+struct IOAccelDeviceShmem;
 struct IOAccelDisplayPipeScaler;
 struct IOAccelDisplayPipeTransaction2;
 struct IOAccelDrawable2;
@@ -459,8 +460,11 @@ struct IOAccelEvent;
 struct IOAccelEventFence;
 struct IOAccelEventQueue;
 struct IOAccelGetResourceInfoReturnData;
+struct IOAccelKernelCommand;
 struct IOAccelNewResourceArgs;
 struct IOAccelResourcePrivate;
+struct IOAccelSegmentResourceList;
+struct IOAccelSegmentResourceListHeader;
 struct IOAccelShared2;
 struct IOAccelSidebandBufferHeader;
 struct IOAccelSurfaceInformation;
@@ -469,6 +473,7 @@ struct vendevtBarrierRec;
 struct vendevtCommandRec;
 enum IOAccelStereoMode : int {};
 enum eDoSwap : int {};
+enum eIOAccelCommandQueuePriority : int {};
 enum eIOAccelSurfaceShapeBits : int {};
 enum eLockType : int {};
 class IOGraphicsAccelerator2;
@@ -492,6 +497,9 @@ class IOAccelGLContext2;
 class IOAccel2DContext2;
 class IOAccelCLContext2;
 class IOAccelVideoContext2;
+class IOAccelDevice2;
+class IOAccelSharedUserClient2;
+class IOAccelCommandQueue;
 
 class IOGraphicsAccelerator2 : public IOAccelerator {
     OSDeclareDefaultStructors(IOGraphicsAccelerator2)
@@ -1314,6 +1322,101 @@ private:
 };
 static_assert(sizeof(IOAccelVideoContext2) == 0x10e8, "IOAccelVideoContext2 size on macOS 25G342");
 
+class IOAccelDevice2 : public IOUserClient {
+    OSDeclareDefaultStructors(IOAccelDevice2)
+public:
+    virtual void free() override;                                                                                  //  18 override
+    virtual bool requestTerminate(IOService*, unsigned int) override;                                              // 127 override
+    virtual bool didTerminate(IOService*, unsigned int, bool*) override;                                           // 129 override
+    virtual bool start(IOService*) override;                                                                       // 184 override
+    virtual void stop(IOService*) override;                                                                        // 185 override
+    virtual IOReturn externalMethod(unsigned int, IOExternalMethodArguments*, IOExternalMethodDispatch*, OSObject*, void*) override; // 266 override
+    virtual IOReturn clientClose() override;                                                                       // 286 override
+    virtual IOExternalMethod * getTargetAndMethodForIndex(IOService**, unsigned int) override;                     // 296 override
+    virtual nvga_ret_t deviceStart();                                                                              // 300 new
+    virtual nvga_ret_t deviceStop();                                                                               // 301 new
+    virtual nvga_ret_t orphanClientMappings(OSSet*);                                                               // 302 new
+    virtual nvga_ret_t _RESERVEDIOAccelDevice0();                                                                  // 303 new
+    virtual nvga_ret_t _RESERVEDIOAccelDevice1();                                                                  // 304 new
+    virtual nvga_ret_t _RESERVEDIOAccelDevice2();                                                                  // 305 new
+    virtual nvga_ret_t _RESERVEDIOAccelDevice3();                                                                  // 306 new
+    virtual nvga_ret_t _RESERVEDIOAccelDevice4();                                                                  // 307 new
+    virtual nvga_ret_t _RESERVEDIOAccelDevice5();                                                                  // 308 new
+private:
+    uint8_t _nvga_opaque_IOAccelDevice2[0x188 - sizeof(IOUserClient)];
+};
+static_assert(sizeof(IOAccelDevice2) == 0x188, "IOAccelDevice2 size on macOS 25G342");
+
+class IOAccelSharedUserClient2 : public IOUserClient {
+    OSDeclareDefaultStructors(IOAccelSharedUserClient2)
+public:
+    virtual void free() override;                                                                                  //  18 override
+    virtual bool requestTerminate(IOService*, unsigned int) override;                                              // 127 override
+    virtual bool didTerminate(IOService*, unsigned int, bool*) override;                                           // 129 override
+    virtual bool start(IOService*) override;                                                                       // 184 override
+    virtual void stop(IOService*) override;                                                                        // 185 override
+    virtual IOReturn externalMethod(unsigned int, IOExternalMethodArguments*, IOExternalMethodDispatch*, OSObject*, void*) override; // 266 override
+    virtual IOReturn clientClose() override;                                                                       // 286 override
+    virtual IOReturn connectClient(IOUserClient*) override;                                                        // 291 override
+    virtual IOExternalMethod * getTargetAndMethodForIndex(IOService**, unsigned int) override;                     // 296 override
+    virtual nvga_ret_t _RESERVEDIOAccelSharedUserClient0();                                                        // 300 new
+    virtual nvga_ret_t _RESERVEDIOAccelSharedUserClient1();                                                        // 301 new
+    virtual nvga_ret_t _RESERVEDIOAccelSharedUserClient2();                                                        // 302 new
+    virtual nvga_ret_t _RESERVEDIOAccelSharedUserClient3();                                                        // 303 new
+    virtual nvga_ret_t _RESERVEDIOAccelSharedUserClient4();                                                        // 304 new
+    virtual nvga_ret_t _RESERVEDIOAccelSharedUserClient5();                                                        // 305 new
+    virtual nvga_ret_t sharedStart();                                                                              // 306 new
+    virtual nvga_ret_t sharedStop();                                                                               // 307 new
+private:
+    uint8_t _nvga_opaque_IOAccelSharedUserClient2[0x168 - sizeof(IOUserClient)];
+};
+static_assert(sizeof(IOAccelSharedUserClient2) == 0x168, "IOAccelSharedUserClient2 size on macOS 25G342");
+
+class IOAccelCommandQueue : public IOAccelSubmitter2 {
+    OSDeclareDefaultStructors(IOAccelCommandQueue)
+public:
+    virtual void free() override;                                                                                  //  18 override
+    virtual bool start(IOService*) override;                                                                       // 184 override
+    virtual void stop(IOService*) override;                                                                        // 185 override
+    virtual bool finalize(unsigned int) override;                                                                  // 193 override
+    virtual bool attach(IOService*) override;                                                                      // 206 override
+    virtual IOReturn externalMethod(unsigned int, IOExternalMethodArguments*, IOExternalMethodDispatch*, OSObject*, void*) override; // 266 override
+    virtual IOReturn clientClose() override;                                                                       // 286 override
+    virtual IOReturn connectClient(IOUserClient*) override;                                                        // 291 override
+    virtual nvga_ret_t getOwningTask() const override;                                                             // 300 override private
+    virtual nvga_ret_t getGPUTask() const override;                                                                // 301 override private
+    virtual nvga_ret_t getOwningTaskPid() const override;                                                          // 302 override private
+    virtual nvga_ret_t affectedByHardwareReset(bool, unsigned int) override;                                       // 303 override private
+    virtual nvga_ret_t retireCommandBuffer(IOAccelEventFence*) override;                                           // 304 override
+    virtual nvga_ret_t shouldHardwareCommandNooped() override;                                                     // 305 override private
+    virtual nvga_ret_t setSubmissionError(unsigned int) override;                                                  // 308 override
+    virtual nvga_ret_t isOpportunisticWorkload() const override;                                                   // 315 override
+    virtual nvga_ret_t commandQueueStart();                                                                        // 316 new
+    virtual nvga_ret_t commandQueueStop();                                                                         // 317 new
+    virtual nvga_ret_t parseSegmentList(IOAccelShared2*, IOAccelSegmentResourceListHeader const*);                 // 318 new
+    virtual nvga_ret_t processSegment(IOAccelSegmentResourceList*, IOAccelKernelCommand const*, IOAccelKernelCommand const*); // 319 new
+    virtual nvga_ret_t processSegmentKernelCommands(IOAccelSegmentResourceList*, IOAccelKernelCommand const*, IOAccelKernelCommand const*); // 320 new
+    virtual nvga_ret_t processSegmentKernelCommand(IOAccelSegmentResourceList*, IOAccelKernelCommand const*, IOAccelKernelCommand const*); // 321 new
+    virtual nvga_ret_t beginCoalescedSegment();                                                                    // 322 new
+    virtual nvga_ret_t endCoalescedSegment();                                                                      // 323 new
+    virtual nvga_ret_t processCommandBuffer(unsigned int, unsigned int);                                           // 324 new
+    virtual nvga_ret_t setPriority(eIOAccelCommandQueuePriority);                                                  // 325 new
+    virtual nvga_ret_t parseSegmentList(IOAccelShared2*, IOAccelSegmentResourceListHeader const*, IOAccelDeviceShmem*); // 326 new
+    virtual nvga_ret_t processKernelCommands(IOAccelKernelCommand const*, IOAccelKernelCommand const*);            // 327 new
+    virtual nvga_ret_t processKernelCommand(IOAccelKernelCommand const*, IOAccelKernelCommand const*);             // 328 new
+    virtual nvga_ret_t _RESERVEDIOAccelCommandQueue0();                                                            // 329 new
+    virtual nvga_ret_t _RESERVEDIOAccelCommandQueue1();                                                            // 330 new
+    virtual nvga_ret_t _RESERVEDIOAccelCommandQueue2();                                                            // 331 new
+    virtual nvga_ret_t _RESERVEDIOAccelCommandQueue3();                                                            // 332 new
+    virtual nvga_ret_t _RESERVEDIOAccelCommandQueue4();                                                            // 333 new
+    virtual nvga_ret_t _RESERVEDIOAccelCommandQueue5();                                                            // 334 new
+    virtual nvga_ret_t canSubmitCommandBuffer();                                                                   // 335 new private
+    virtual nvga_ret_t pauseSubmitCommandBuffer();                                                                 // 336 new private
+private:
+    uint8_t _nvga_opaque_IOAccelCommandQueue[0x6a8 - sizeof(IOAccelSubmitter2)];
+};
+static_assert(sizeof(IOAccelCommandQueue) == 0x6a8, "IOAccelCommandQueue size on macOS 25G342");
+
 // Overrides for the slots whose family symbol is not exported (D-A2): put the macro of the direct base in
 // the NVGA class. Requires -fapple-kext (Base::m() then loads the slot from __ZTV<Base>).
 #define NVGA_IOFAM_FORWARD_IOGraphicsAccelerator2 \
@@ -1408,6 +1511,19 @@ static_assert(sizeof(IOAccelVideoContext2) == 0x10e8, "IOAccelVideoContext2 size
     nvga_ret_t invalidate() override { return IOAccelVideoContext2::invalidate(); } /* slot 341 */ \
     nvga_ret_t getFrameDelimiter() override { return IOAccelVideoContext2::getFrameDelimiter(); } /* slot 342 */
 
+#define NVGA_IOFAM_FORWARD_IOAccelDevice2
+
+#define NVGA_IOFAM_FORWARD_IOAccelSharedUserClient2
+
+#define NVGA_IOFAM_FORWARD_IOAccelCommandQueue \
+    nvga_ret_t getOwningTask() const override { return IOAccelCommandQueue::getOwningTask(); } /* slot 300 */ \
+    nvga_ret_t getGPUTask() const override { return IOAccelCommandQueue::getGPUTask(); } /* slot 301 */ \
+    nvga_ret_t getOwningTaskPid() const override { return IOAccelCommandQueue::getOwningTaskPid(); } /* slot 302 */ \
+    nvga_ret_t affectedByHardwareReset(bool a0, unsigned int a1) override { return IOAccelCommandQueue::affectedByHardwareReset(a0, a1); } /* slot 303 */ \
+    nvga_ret_t shouldHardwareCommandNooped() override { return IOAccelCommandQueue::shouldHardwareCommandNooped(); } /* slot 305 */ \
+    nvga_ret_t canSubmitCommandBuffer() override { return IOAccelCommandQueue::canSubmitCommandBuffer(); } /* slot 335 */ \
+    nvga_ret_t pauseSubmitCommandBuffer() override { return IOAccelCommandQueue::pauseSubmitCommandBuffer(); } /* slot 336 */
+
 // The slots still pure in each base: the NVGA class declares them with this macro and defines every one.
 #define NVGA_IOFAM_PURE_IOGraphicsAccelerator2 \
     nvga_ret_t getStampMemory(unsigned int*) override; /* slot 271 */ \
@@ -1485,4 +1601,63 @@ static_assert(sizeof(IOAccelVideoContext2) == 0x10e8, "IOAccelVideoContext2 size
 #define NVGA_IOFAM_PURE_IOAccelCLContext2
 
 #define NVGA_IOFAM_PURE_IOAccelVideoContext2
+
+#define NVGA_IOFAM_PURE_IOAccelDevice2
+
+#define NVGA_IOFAM_PURE_IOAccelSharedUserClient2
+
+#define NVGA_IOFAM_PURE_IOAccelCommandQueue
+
+// A6 layout guard (kext/nvga_layout.cpp): X(class, base, size, vtable slots) for every class of the layer, as
+// macOS 25G342 registers it. probe() refuses to attach if the running kernel says another size for any of them.
+#define NVGA_IOFAM_LAYOUT_ROWS(X) \
+    X(IOService, IORegistryEntry, 0x88, 266) \
+    X(IOUserClient, IOService, 0xd8, 300) \
+    X(IOAccelerator, IOService, 0x88, 266) \
+    X(IOGraphicsAccelerator2, IOAccelerator, 0xdd8, 350) \
+    X(IOAccelResource2, OSObject, 0x180, 79) \
+    X(IOAccelMemory, OSObject, 0xb0, 60) \
+    X(IOAccelVidMemory, IOAccelMemory, 0x110, 69) \
+    X(IOAccelSysMemory, IOAccelMemory, 0x198, 66) \
+    X(IOAccelMemoryMap, OSObject, 0x118, 57) \
+    X(IOAccelTask, OSObject, 0x258, 51) \
+    X(IOAccelEventMachine2, OSObject, 0xf0, 84) \
+    X(IOAccelEventMachineFast2, IOAccelEventMachine2, 0xd30, 95) \
+    X(IOAccelDisplayMachine, IOService, 0x178, 284) \
+    X(IOAccelLegacyDisplayMachine, IOAccelDisplayMachine, 0x1f8, 298) \
+    X(IOAccelDisplayPipe, IOService, 0x318, 306) \
+    X(IOAccelLegacyDisplayPipe, IOAccelDisplayPipe, 0x380, 318) \
+    X(IOAccelSurface, IOUserClient, 0x1338, 327) \
+    X(IOAccelLegacySurface, IOAccelSurface, 0x13b0, 334) \
+    X(IOAccelSubmitter2, IOUserClient, 0x568, 316) \
+    X(IOAccelContext2, IOAccelSubmitter2, 0x10a8, 360) \
+    X(IOAccelGLContext2, IOAccelContext2, 0x1238, 373) \
+    X(IOAccel2DContext2, IOAccelContext2, 0x1100, 368) \
+    X(IOAccelCLContext2, IOAccelContext2, 0x10e8, 366) \
+    X(IOAccelVideoContext2, IOAccelContext2, 0x10e8, 366) \
+    X(IOAccelDevice2, IOUserClient, 0x188, 309) \
+    X(IOAccelSharedUserClient2, IOUserClient, 0x168, 308) \
+    X(IOAccelCommandQueue, IOAccelSubmitter2, 0x6a8, 337)
+
+// X(class, vtable symbol, vtable slots): the vtables the guard reads (length only, reported, never refuses):
+// IOService for calibration, and every family base of the table; all of them exported.
+#define NVGA_IOFAM_LAYOUT_VTABLES(X) \
+    X(IOService, "__ZTV9IOService", 266) \
+    X(IOGraphicsAccelerator2, "__ZTV22IOGraphicsAccelerator2", 350) \
+    X(IOAccelResource2, "__ZTV16IOAccelResource2", 79) \
+    X(IOAccelVidMemory, "__ZTV16IOAccelVidMemory", 69) \
+    X(IOAccelSysMemory, "__ZTV16IOAccelSysMemory", 66) \
+    X(IOAccelMemoryMap, "__ZTV16IOAccelMemoryMap", 57) \
+    X(IOAccelTask, "__ZTV11IOAccelTask", 51) \
+    X(IOAccelEventMachineFast2, "__ZTV24IOAccelEventMachineFast2", 95) \
+    X(IOAccelLegacyDisplayMachine, "__ZTV27IOAccelLegacyDisplayMachine", 298) \
+    X(IOAccelLegacyDisplayPipe, "__ZTV24IOAccelLegacyDisplayPipe", 318) \
+    X(IOAccelLegacySurface, "__ZTV20IOAccelLegacySurface", 334) \
+    X(IOAccelGLContext2, "__ZTV17IOAccelGLContext2", 373) \
+    X(IOAccel2DContext2, "__ZTV17IOAccel2DContext2", 368) \
+    X(IOAccelCLContext2, "__ZTV17IOAccelCLContext2", 366) \
+    X(IOAccelVideoContext2, "__ZTV20IOAccelVideoContext2", 366) \
+    X(IOAccelDevice2, "__ZTV14IOAccelDevice2", 309) \
+    X(IOAccelSharedUserClient2, "__ZTV24IOAccelSharedUserClient2", 308) \
+    X(IOAccelCommandQueue, "__ZTV19IOAccelCommandQueue", 337)
 
