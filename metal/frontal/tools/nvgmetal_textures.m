@@ -71,7 +71,7 @@ static void roundtrip(id<MTLTexture> t, NSUInteger level, NSUInteger slice, MTLR
     compare(b.bytes, av, n, name);
 }
 
-static id<MTLComputePipelineState> pipe(id<MTLDevice> d, id<MTLLibrary> lib, NSString *n)
+static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, NSString *n)
 {
     NSError *err = nil;
     id<MTLFunction> f = [lib newFunctionWithName:n];
@@ -210,8 +210,8 @@ int main(int argc, char **argv)
         }
 
         /* ---- sample / read / rw / linear / heap: the compute kernels ---- */
-        id<MTLComputePipelineState> ps = pipe(d, lib, @"tex_sample"), pr = pipe(d, lib, @"tex_read_u32"),
-                                    pra = pipe(d, lib, @"tex_read_array"), pr3 = pipe(d, lib, @"tex_read_3d"), prw = pipe(d, lib, @"tex_rw");
+        id<MTLComputePipelineState> ps = mkpipe(d, lib, @"tex_sample"), pr = mkpipe(d, lib, @"tex_read_u32"),
+                                    pra = mkpipe(d, lib, @"tex_read_array"), pr3 = mkpipe(d, lib, @"tex_read_3d"), prw = mkpipe(d, lib, @"tex_rw");
         MTLSamplerDescriptor *sd = [MTLSamplerDescriptor new];
         sd.minFilter = MTLSamplerMinMagFilterNearest; sd.magFilter = MTLSamplerMinMagFilterNearest;
         id<MTLSamplerState> smp = [d newSamplerStateWithDescriptor:sd];
