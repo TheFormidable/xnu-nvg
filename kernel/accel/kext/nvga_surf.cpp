@@ -49,6 +49,7 @@ uint64_t nvga_ios_bpr(const OSObject *s) __asm__("__ZNK9IOSurface14getBytesPerRo
 uint64_t nvga_ios_alloc(const OSObject *s) __asm__("__ZNK9IOSurface12getAllocSizeEv");
 uint32_t nvga_ios_planes(const OSObject *s) __asm__("__ZNK9IOSurface13getPlaneCountEv");
 uint32_t nvga_ios_cache(const OSObject *s) __asm__("__ZNK9IOSurface12getCacheModeEv");
+uint32_t nvga_ios_id(const OSObject *s) __asm__("__ZNK9IOSurface12getSurfaceIDEv");
 uint64_t nvga_ios_plane_off(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSurface14getPlaneOffsetEj");
 uint64_t nvga_ios_plane_size(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSurface12getPlaneSizeEj");
 uint64_t nvga_ios_plane_w(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSurface13getPlaneWidthEj");
@@ -85,7 +86,7 @@ struct nvga_a4 {
 // As the family's own lockers do it (IOAccelSharedUserClient2 and the others, read in the KC): count the waiter, take
 // the lock, lock_busy, acceleratorDidLock; and the reverse. The fork's NVAccel takes it the same way (nvFamLock).
 
-static bool fam_lock(NVGAccelerator *a)
+static bool family_lock(NVGAccelerator *a)
 {
     uint8_t *b = (uint8_t *) a;
     IOLock *lk = *(IOLock *volatile *) (b + 0x88);
@@ -99,7 +100,7 @@ static bool fam_lock(NVGAccelerator *a)
     return true;
 }
 
-static void fam_unlock(NVGAccelerator *a)
+static void family_unlock(NVGAccelerator *a)
 {
     a->acceleratorWillUnlock("NVGA", 0);
     nvga_fam_unlock_busy(a);
@@ -314,14 +315,14 @@ static void a4_sweep_plane(struct nvga_a4 *s, uint32_t id, uint32_t plane)
 static void a4_task_gone(NVGAccelerator *a, task_t task)
 {
     struct nvga_a4 *s = a->a4;
-    if (!s || !fam_lock(a))
+    if (!s || !family_lock(a))
         return;
     if (s->rm_open) {
         nvga_task_gone(&s->core, (uint64_t) (uintptr_t) task);
         for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
             a4_sweep(s, k, false);
     }
-    fam_unlock(a);
+    family_unlock(a);
 }
 
 void nvgak::a4_stop(NVGAccelerator *a)
@@ -329,7 +330,7 @@ void nvgak::a4_stop(NVGAccelerator *a)
     struct nvga_a4 *s = a->a4;
     if (!s)
         return;
-    bool locked = fam_lock(a);
+    bool locked = family_lock(a);
     if (s->rm_open) {
         for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
             a4_sweep(s, k, true);
@@ -337,7 +338,7 @@ void nvgak::a4_stop(NVGAccelerator *a)
         s->rm_open = false;
     }
     if (locked)
-        fam_unlock(a);
+        family_unlock(a);
     __atomic_store_n(&g_a4, (struct nvga_a4 *) nullptr, __ATOMIC_RELEASE);
     a->a4 = nullptr;
     if (s->root)
@@ -467,14 +468,14 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         if (!sizes(args, sizeof(h), sizeof(h)))
             return kIOReturnBadArgument;
         bcopy(args->structureInput, &h, sizeof(h));
-        if (!fam_lock(accel_)) {
+        if (!family_lock(accel_)) {
             h.status = NVGA_ST_BUSY;
         } else {
             if (s->rm_open)
                 nvga_hold(&s->core, (uint64_t) (uintptr_t) task_, (uint32_t) proc_selfpid(), &h);
             else
                 h.status = NVGA_ST_NO_SURFACE;   // nothing granted yet on this boot
-            fam_unlock(accel_);
+            family_unlock(accel_);
         }
         if (h.status != NVGA_ST_OK && h.op == NVGA_HOLD_OPEN)
             h.hold = 0;
@@ -513,7 +514,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
     OSObject *surf = root && id ? nvga_ios_lookup(root, id, task_) : nullptr;   // retained
     const uint64_t task = (uint64_t) (uintptr_t) task_;
     uint32_t fail = 0;
-    if (!fam_lock(accel_)) {
+    if (!family_lock(accel_)) {
         fail = NVGA_ST_BUSY;
     } else {
         if (!a4_open(accel_, s)) {
@@ -544,7 +545,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                 break;
             }
         }
-        fam_unlock(accel_);
+        family_unlock(accel_);
     }
     if (surf)
         surf->release();
@@ -568,4 +569,42 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
     }
     bcopy(&r, args->structureOutput, size);
     return kIOReturnSuccess;
+}
+
+// ---- for the other parts of NVGA (nvga_present.cpp, nvga_cache.cpp): the family's lock, the core, a plane from an
+// IOSurface object (the family hands objects, not ids, to performTransaction and the device cache) ----
+
+bool nvgak::fam_lock(NVGAccelerator *a)
+{
+    return family_lock(a);
+}
+
+void nvgak::fam_unlock(NVGAccelerator *a)
+{
+    family_unlock(a);
+}
+
+struct nvga *nvgak::a4_core(NVGAccelerator *a)
+{
+    struct nvga_a4 *s = a ? a->a4 : nullptr;
+    return s && s->rm_open ? &s->core : nullptr;
+}
+
+uint32_t nvgak::a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id)
+{
+    struct nvga_a4 *s = a ? a->a4 : nullptr;
+    if (surface_id)
+        *surface_id = 0;
+    if (!s || !surf)
+        return NVGA_ST_NO_SURFACE;
+    if (!a4_open(a, s))
+        return NVGA_ST_RM;
+    const uint32_t id = nvga_ios_id(surf);
+    if (!id)
+        return NVGA_ST_NO_SURFACE;
+    // accounted to the task that calls: WindowServer for a display-pipe transaction
+    const uint32_t st = a4_plane(s, surf, id, plane & 0xffffu, current_task());
+    if (st == NVGA_ST_OK && surface_id)
+        *surface_id = id;
+    return st;
 }
