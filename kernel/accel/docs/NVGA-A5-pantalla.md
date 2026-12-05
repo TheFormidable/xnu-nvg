@@ -59,6 +59,10 @@ nada solo por cancelar: el forget sigue aparcado hasta que NVGFB lo suelte. iore
 En el 15.º la causa más probable es la espera del semáforo del productor, porque el timeline de nvga_ctl murió. Queda pendiente comprobar
 que un SET_VALUE sobre el objeto original dispara el waiter que NVKMS registra sobre su import (`producer-callbacks` en `nvgfb-flips`).
 
+**0.5.11 (16.º K1):** desde 0.5.9 el núcleo pide max(plano, `nvga_vram_min`), que a 1080p son 8847360 B, pero el pool de reservas de
+NVKMS seguía dimensionado con el modo (8294400). Así ningún plano tomaba reserva (`scan-allocs` 0, `pool-misses` 2) y flip no tenía
+scanout. Ahora `ps_pool_size` dimensiona el pool igual que `ensure_vram`.
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |
