@@ -180,7 +180,7 @@ int nvg_shader_cache_identity(const void *build_id, size_t build_id_len, const c
 {
     struct nvg_sha256 s;
     nvg_sha256_init(&s);
-    nvg_sha256_field(&s, "NVGMetal pipeline cache identity 2", 34);
+    nvg_sha256_field(&s, "NVGMetal pipeline cache identity 3", 34);
     nvg_sha256_field(&s, build_id, build_id ? build_id_len : 0);
     if (nvg_sha256_tree(&s, templates) || nvg_sha256_tree(&s, dp_templates) || nvg_sha256_tree(&s, compute_layout)) return -1;
     nvg_sha256_u32(&s, vendor); nvg_sha256_u32(&s, device); nvg_sha256_u32(&s, driver_version);
