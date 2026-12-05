@@ -146,6 +146,11 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
     if (ff && ff.functionType != MTLFunctionTypeFragment) { if (error) *error = pipe_error(label, @"%@ is not a fragment function", ff.name); return nil; }
     /* nvg_shader builds vertex + fragment: the fragment's interface gives the vertex stage's outputs and the twin */
     if (!ff) { if (error) *error = pipe_error(label, @"a render pipeline without a fragment function (depth-only or rasterization disabled) is not supported yet"); return nil; }
+    /* without the measured words of the graphics layout a vertex stage would compile without reaching its table */
+    if (!device.graphicsLayoutMeasured) {
+        if (error) *error = pipe_error(label, @"the bundle has no measured graphics layout (Resources/graphics-layout/rules.txt, vertex.txt, fragment.txt)");
+        return nil;
+    }
     if (d.binaryArchives.count) NVGMTLLog("render pipeline %s: binary archives are ignored (compiled from AIR)", (label ?: @"").UTF8String);
     struct nvg_render_pipeline_desc pd;
     NSString *bad = pipeline_desc(d, &pd);

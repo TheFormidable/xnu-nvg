@@ -242,3 +242,22 @@ table add 0x30 = 1, 0x64 = 2, 0x68 = 3 and 0x2dc = 5; nvgls (256 B of threadgrou
 tail words zeroed, all 187 words), and nvg_shader_compute_pipeline uses it for a kernel of this layout (lr_fp
 6fc0f39f6161cb8a; any other layout is refused until its state is measured), the bank words only when the kernel's
 buffer_mask is not 0. Round 2 again with that: `pb-gkey-run.sh --nvgl2 pb40d 60`.
+
+pb41 (`pb-gkey-run.sh --oracle pb41 60`, pb-oracle-run.sh, layout_oracle.c): NVGMetal's fixed pipeline layouts
+(metal/core/nvg_device.h, eba69bd: per stage one argument set with every band of nvg_binding_abi.h, 289 bindings;
+compute {set 0, empty, heap}, graphics {vertex set, fragment set, heap}; the heap set 2 with five update-after-bind
+arrays; 48 B of push constants). The probe links NVGMetal's device layer and takes the layouts from
+nvg_device_compute_layout / nvg_device_graphics_layout, so nothing is rebuilt. Under the hook in capture mode with
+LOWERDUMP it creates the driver's own SPIR-V pipelines (oracle/: table, threadgroup memory, sampled texture and
+sampler, storage texture, the five heap arrays; vertex and fragment with table, texture, sampler and heap; a fragment
+storage texture when the device has fragmentStoresAndAtomics; the compute and graphics donors) with CAPTURE_DATA and
+exports every binary; nothing is dispatched or drawn. From it: rules per model (derive_resolved.py), each layout's
+layout.txt and S3 state block, for nvg_shader. Self-test: LAYOUT_ORACLE_ANY_DEVICE=1 on lavapipe creates every pipeline
+(no exports there).
+
+pb42 (`pb-gkey-run.sh --oracle-sweep pb42 60`, then `--oracle-derive pb42`): pb41 showed state words that follow a
+kernel's resources (0x30, 0x34, 0x64, 0x68, 0x2dc; 0x5c in a fragment stage), one export each. layout_oracle's sweep
+mode creates and exports oracle/sweep's variants (gen_sweep.py: push-only and table buffers, 1/2/4 sampled textures
+with and without samplers, a high band index, storage textures, each heap binding alone, a mix; fragment stages with
+table, buffer device address, texture, storage texture) on NVGMetal's fixed layouts, with no hook and nothing run;
+s3_states.py gives each one's words, to fit the rule nvg_s3 needs before nvg_shader takes such kernels.
