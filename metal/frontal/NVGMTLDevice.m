@@ -18,7 +18,7 @@
 
 void NVGMTLLog(const char *fmt, ...)
 {
-    char t[768];
+    char t[1280];
     va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
     syslog(LOG_NOTICE, "NVGMetal: %s", t);
 }
@@ -81,7 +81,7 @@ static NSString *key_cache_path(void)
     if (!self) { NVGMTLLog("MTLIOAccelDevice refused accelerator port %u", port); return nil; }
     NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *gl = resource(@"graphics-layout"), *kc = key_cache_path();
     if (!tpl || !dpt) { NVGMTLLog("no device: the bundle lacks templates or dp-templates"); return nil; }
-    char why[256];
+    char why[1024];   /* the facade's reason (nvg_ngi.c) fits whole */
     if (nvg_frontal_open(getprogname(), tpl.fileSystemRepresentation, dpt.fileSystemRepresentation, kc.fileSystemRepresentation,
                          cl.fileSystemRepresentation, gl.fileSystemRepresentation, &_f, why, sizeof why)) {
         NVGMTLLog("no device for %s: %s", getprogname(), why);
