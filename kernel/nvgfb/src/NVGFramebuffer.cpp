@@ -467,6 +467,7 @@ void NVGFramebuffer::publishFlipStats()
     struct { const char *k; unsigned long long v; } kv[] = {
         { "submitted", f->submitted }, { "completed", f->completed }, { "events", f->events },
         { "by-event", f->by_event }, { "by-notifier", f->by_notifier }, { "stale-events", f->stale_events },
+        { "event-only", f->event_only },
         { "producer-callbacks", (unsigned long long)fSemCallbacks }, { "sem-signals", f->sem_signals },
         { "sem-stale", f->sem_stale }, { "cancels", f->cancels }, { "hard-abandons", f->hard_abandons },
         { "pending", f->queued != NVGFB_NO_INDEX }, { "nocommits", f->nocommits }, { "waited-vblanks", f->waited_vblanks },
@@ -705,10 +706,11 @@ IOReturn NVGFramebuffer::gCancel(OSObject *o, void *head, void *, void *, void *
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
     if (!fb->fOpened || (uint32_t)(uintptr_t)head != fb->fD->head) return kIOReturnBadArgument;
     const bool pending = fb->fD->flip.queued != NVGFB_NO_INDEX;
+    const unsigned waited = fb->fD->flip.waited_vblanks;   /* the cancel restarts the count */
     nvgfb_flip_cancel(fb->fD);
     if (pending) {
         FBLOG("flip: cancel on head %u after %u vblanks (queued %u, ext sem %u released %u, producer callbacks %lld)",
-              fb->fD->head, fb->fD->flip.waited_vblanks, fb->fD->flip.queued, fb->fD->ext.sem_used,
+              fb->fD->head, waited, fb->fD->flip.queued, fb->fD->ext.sem_used,
               fb->fD->ext.sem_released, (long long)fb->fSemCallbacks);
         fb->publishFlipStats();
     }

@@ -452,8 +452,9 @@ int main(void)
                              ss, 7, 50, ext_done, &dc, NV_FALSE) == NVGFB_OK && nf_arms == arms0 + 1);
         NvU32 si = D.ext.sem_index;
         int sig0 = S.signalled[si];
-        CHECK(nvgfb_flip_vblank(&D, 10) == 0 && D.flip.waited_vblanks == 1 && nvgfb_flip_pending(&D));
-        CHECK(nvgfb_flip_event(&D, 11) == 0 && D.flip.stale_events == 1 && nvgfb_flip_pending(&D) && dones == 6);
+        CHECK(D.flip.waited_vblanks == 0 && nvgfb_flip_pending(&D));
+        /* an event before the first poll is held to that poll */
+        CHECK(nvgfb_flip_event(&D, 11) == 0 && D.flip.stale_events == 1 && D.flip.ev_seen && nvgfb_flip_pending(&D) && dones == 6);
         CHECK(nvgfb_flip_cancel(&D) == NVGFB_OK && D.flip.cancelled && S.unregistered == unreg1 + 1 &&
               S.signalled[si] == sig0 + 1 && D.ext.sem_released);
         nvgfb_sem_deferred(&D, si);                                        /* the producer's callback lost the race */
@@ -471,6 +472,16 @@ int main(void)
         CHECK(S.signalled[si] == sig0 + 1 && D.flip.sem_signals == 1 && D.flip.sem_stale == 2);
         nf_fin = 1;
         CHECK(nvgfb_flip_event(&D, 14) == 1 && dones == 8 && last_status == 0 && D.flip.by_event == 1);
+        /* K1 boot 18: the notifier never reads finished; the event alone witnesses the flip */
+        nf_fin = 0;
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 54, ext_done, &dc, NV_FALSE) == NVGFB_OK);
+        CHECK(nvgfb_flip_vblank(&D, 15) == 0 && nvgfb_flip_pending(&D));
+        CHECK(nvgfb_flip_event(&D, 16) == 1 && dones == 9 && last_status == 0 && last_ns == 16 && D.flip.event_only == 1);
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 53, ext_done, &dc, NV_FALSE) == NVGFB_OK);
+        CHECK(nvgfb_flip_event(&D, 17) == 0 && nvgfb_flip_pending(&D) && dones == 9);   /* before the first poll */
+        CHECK(nvgfb_flip_vblank(&D, 18) == 1 && dones == 10 && last_status == 0 && D.flip.event_only == 2 && !D.flip.ev_seen);
         /* nothing ever witnesses it: cancel, then dropped after NVGFB_CANCEL_VBLANKS; the memory stays busy */
         CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
                              ss, 7, 52, ext_done, &dc, NV_FALSE) == NVGFB_OK && nf_fin == 0);
@@ -478,7 +489,7 @@ int main(void)
         CHECK(nvgfb_flip_cancel(&D) == NVGFB_OK);
         int dropped = 0;
         for (NvU32 v = 0; v < NVGFB_CANCEL_VBLANKS && !dropped; v++) dropped = nvgfb_flip_vblank(&D, v);
-        CHECK(dropped && dones == 9 && last_status == -1 && D.flip.hard_abandons == 1 && !nvgfb_flip_pending(&D));
+        CHECK(dropped && dones == 11 && last_status == -1 && D.flip.hard_abandons == 1 && !nvgfb_flip_pending(&D));
         CHECK(D.ext_front && nvgfb_forget_memory(&D, acc) == NVGFB_ERR_SURFACE_BUSY);
         CHECK(nvgfb_flip_cancel(&D) == NVGFB_OK && D.flip.cancels == 2);   /* nothing pending: no-op */
         /* K1 boot 16: home while buffer 0 is already on screen sends nothing to NVKMS; done at the next vblank */
@@ -486,11 +497,11 @@ int main(void)
         nf_fin = 1;
         CHECK(nvgfb_flip_vblank(&D, 20) == 1 && D.flip.front == 0 && D.ext_front == NULL);
         int commits0 = F.commits;
-        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D) && dones == 9);
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D) && dones == 11);
         CHECK(F.commits == commits0 && D.flip.nocommits >= 2);              /* nothing committed */
         nf_fin = 0;                                                         /* no notifier, no event will come */
         CHECK(nvgfb_flip_event(&D, 21) == 0 && nvgfb_flip_pending(&D));
-        CHECK(nvgfb_flip_vblank(&D, 22) == 1 && dones == 10 && last_status == 0 && last_ns == 22 && !D.flip.nocommit);
+        CHECK(nvgfb_flip_vblank(&D, 22) == 1 && dones == 12 && last_status == 0 && last_ns == 22 && !D.flip.nocommit);
         CHECK(!nvgfb_flip_pending(&D) && D.flip.front == 0);
         D.notif = NULL;
         /* back to our own buffer; then the accelerator's memory can be forgotten */

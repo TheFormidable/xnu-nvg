@@ -141,10 +141,13 @@ struct nvgfb_flip {
      * writes itself and NVGDisplay reads (nvgfb_notif_fn), polled on every vblank while a flip is pending. */
     NvU64 events;                /* FLIP_OCCURRED events delivered */
     NvU64 by_event, by_notifier; /* completions credited to each witness */
-    NvU64 stale_events;          /* events while the pending flip's notifier was not finished (an older flip's) */
+    NvU64 stale_events;          /* events while the pending flip's notifier did not read finished */
+    NvU64 event_only;            /* K1 boot 18: completions witnessed by the event alone, the notifier never reading
+                                    finished (the CPU view of KAPI's sysmem notifier surface stays at "not begun") */
     NvU64 sem_signals, sem_stale;/* producer callbacks that released the display semaphore / that came too late */
     NvU64 cancels, hard_abandons;
     NvU32 waited_vblanks;        /* vblanks seen with the current flip pending */
+    NvU8  ev_seen;               /* an event came before the first vblank poll of this flip: complete at that poll */
     NvU8  cancelled;             /* nvgfb_flip_cancel ran on the pending flip: done() reports NVGFB_DONE_CANCELLED */
     NvU8  nocommit;              /* K1 boot 16: the pending "flip" asked for what is already on screen. NVKMS sends
                                     no update then (no notifier write, no event), so none was committed: it completes
