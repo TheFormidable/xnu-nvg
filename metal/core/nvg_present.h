@@ -99,7 +99,8 @@ int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surf
 /* A grant asks NVGA for the larger of the plane's bytes (bytes_per_row x height) and the driver's LINEAR image size,
  * rounded up to this; NVGA grants at least that. A plane whose video memory an earlier grant made smaller than the
  * image needs is refused before the import ("alloc X vs granted Y"). */
-#define NVG_PRESENT_GRANT_ALIGN 65536ull
+#define NVG_PRESENT_GRANT_ALIGN 4096ull   /* a page: NVGA rounds its own reservation (64 KiB); asking 64 KiB for a small plane
+                                            * exceeded NVGA's 2x limit (23rd K1, status 0x80000002) */
 
 /* ---- import of an opaque fd (the part a host can prove) ----------------------------------------------------------
  * VkImportMemoryFdInfoKHR(OPAQUE_FD) of `size` bytes of `memory_type`: 0, or a VkResult. The driver owns fd on success

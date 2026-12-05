@@ -156,7 +156,7 @@ static int k_vram_fd(void *ctx, uint32_t s, uint32_t p, uint64_t bytes, uint64_t
     struct plane_k *x = find(s, p);
     int e = 0;
     K.last_grant = bytes;
-    if (!x || !bytes || bytes < alloc || bytes % 65536) e = 2;   /* the grant covers the image, in 64 KiB */
+    if (!x || !bytes || bytes < alloc || bytes % 4096) e = 2;   /* the grant covers the image, in pages (NVGA rounds its own reservation) */
     else {
         VkDevice dev = nvg_device_vk(K.d);
         if (!x->memory) {
@@ -386,7 +386,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     int r = nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why);
     if (r) fprintf(stderr, "  create: %s\n", why);
     CHECK(r == 0 && a && a->tex && a->memory && a->surface == 7 && a->block == find(7, 0)->block && a->bytes == 256u * 32);
-    CHECK(K.last_grant == 65536);   /* the image's size (8192) rounded to 64 KiB, asked of NVGA */
+    CHECK(K.last_grant == 8192);   /* the image's size (8192), page-rounded, asked of NVGA */
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;
@@ -579,7 +579,7 @@ static void buffer_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane unknown = one_plane(63, 4096, 4, 4096, 1);
     CHECK(nvg_present_buffer_create(d, &unknown, cpu, &x, why, sizeof why) == -1 && !x && strstr(why, "no descriptor"));
 
-    /* a buffer surface of 4 rows of 4096 bytes: the buffer is those 16384 bytes, granted in 64 KiB */
+    /* a buffer surface of 4 rows of 4096 bytes: the buffer is those 16384 bytes, granted in pages */
     k_surface(60, 0);
     struct nvg_surface_plane bp = one_plane(60, 4096, 4, 4096, 1);
     struct nvg_surface_texture *sb = NULL;
@@ -589,7 +589,7 @@ static void buffer_tests(struct nvg_device *d, struct nvg_cq *q)
     if (!sb) return;
     struct nvg_buffer *b = sb->buf;
     CHECK(b->length == 16384 && b->contents == cpu && b->address && b->storage == NVG_STORAGE_SHARED && b->foreign);
-    CHECK(sb->block == find(60, 0)->block && K.last_grant == 65536);
+    CHECK(sb->block == find(60, 0)->block && K.last_grant == 16384);
     struct nvg_present_stats s1 = nvg_present_stats(d);
     CHECK(s1.buffers == s0.buffers + 1 && s1.textures == s0.textures + 1 && s1.imports == s0.imports + 1);
 
