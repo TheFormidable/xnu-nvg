@@ -612,7 +612,11 @@ struct Lower {
     if (auto *ci = dyn_cast<CallInst>(v))
       if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
         return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
-    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && X.texHeap) {
+    // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
+    // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
+    // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
+    // here; read / write of one still stop below, never read binding 0 as a storage image.
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw)) {
       auto it = dyn.find(ld);
       if (it != dyn.end()) return it->second;
       TexInfo t; t.dyn = ld; t.heap = !sampler;
