@@ -108,6 +108,30 @@ static void run_deallocator(void *x)
     return nil;
 #endif
 }
+/* The host-imported buffer is a separate class, not a subclass of NVGMTLBuffer.
+ * Mirror the private linear-texture contract without losing its external handle type. */
+- (id<MTLTexture>)newLinearTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o
+                                   bytesPerRow:(NSUInteger)r bytesPerImage:(NSUInteger)bpi
+{
+    if (d.depth > 1 || d.arrayLength > 1) {
+        NVGMTLLog("no-copy newLinearTextureWithDescriptor: %lux%lux%lu, %lu layers: only one image (bytesPerImage %lu)",
+                  (unsigned long)d.width, (unsigned long)d.height, (unsigned long)d.depth,
+                  (unsigned long)d.arrayLength, (unsigned long)bpi);
+        return nil;
+    }
+    return [self newTextureWithDescriptor:d offset:o bytesPerRow:r];
+}
+/* K1 30: do not abort the process through doesNotRecognizeSelector.
+ * The tiled layout is NOT established; never silently reinterpret it as linear.
+ * This is an explicit refusal, matching the existing ordinary buffer contract. */
+- (id<MTLTexture>)newTiledTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)r
+{
+    log_once("no-copy newTiledTextureWithDescriptor refused (tiled layout not established)",
+             [NSString stringWithFormat:@"format %lu, %lux%lu, offset %lu, bpr %lu, length %lu",
+              (unsigned long)d.pixelFormat, (unsigned long)d.width, (unsigned long)d.height,
+              (unsigned long)o, (unsigned long)r, (unsigned long)self.length]);
+    return nil;
+}
 - (id<MTLBuffer>)newRemoteBufferViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 - (id<MTLBuffer>)remoteStorageBuffer { return nil; }
 @end
