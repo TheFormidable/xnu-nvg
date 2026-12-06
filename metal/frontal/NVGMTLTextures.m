@@ -683,12 +683,17 @@ static struct nvg_texture *core_texture(NVGMTLCommandBuffer *cb, id<MTLTexture> 
 }
 static struct nvg_buffer *core_buffer(NVGMTLCommandBuffer *cb, id<MTLBuffer> b, const char *what)
 {
-    if (![(id)b isKindOfClass:[NVGMTLBuffer class]]) {
-        [cb failEncoding:NVGMTLError(21, @"%s: a buffer NVGMetal did not make", what)];
+    /* NoCopyBuffer owns its host import separately, but implements the
+     * same core-buffer contract. Accept it without accepting arbitrary
+     * Objective-C objects or a buffer owned by another device. */
+    Class nc = objc_getClass("NVGMTLNoCopyBuffer");
+    if (!b || (![(id)b isKindOfClass:[NVGMTLBuffer class]] && !(nc && [(id)b isKindOfClass:nc])) ||
+        b.device != cb.device || ![(NVGMTLBuffer *)b core]) {
+        [cb failEncoding:NVGMTLError(21, @"%s: invalid or foreign NVGMetal buffer", what)];
         return NULL;
     }
     [cb keep:b];
-    return ((NVGMTLBuffer *)b).core;
+    return [(NVGMTLBuffer *)b core];
 }
 static const struct nvg_sampler *core_sampler(NVGMTLCommandBuffer *cb, id<MTLSamplerState> s, const char *what)
 {

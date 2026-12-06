@@ -17,6 +17,7 @@
 #include <kern/thread_call.h>
 #include <kern/clock.h>
 #include <libkern/OSAtomic.h>
+#include <libkern/c++/OSBoolean.h>
 #include <pexpert/pexpert.h>
 #include <sys/sysctl.h>
 
