@@ -81,6 +81,7 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
+    unsigned fPixelRejectLogs = 0;
     unsigned fNotReadyLogs = 0;                     /* K1 boot 23: answers with no display, logged a few times */
     void logNotReady(const char *who);
     bool fPMWoken = false;   /* IOFramebuffer has reached wake (2) once: doze before that is boot, not display sleep */
@@ -1108,7 +1109,13 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
 IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth, IOPixelAperture ap, IOPixelInformation *pi)
 {
     NvU32 mi = modeIndex(mode);
-    if (mi == NVGFB_NO_INDEX || depth != 0 || ap != kIOFBSystemAperture || !pi) return kIOReturnBadArgument;
+    if (mi == NVGFB_NO_INDEX || depth != 0 || ap != kIOFBSystemAperture || !pi) {
+        if (__atomic_fetch_add(&fPixelRejectLogs, 1u, __ATOMIC_RELAXED) < 16)
+            FBLOG("getPixelInformation refused: mode 0x%x depth %u aperture %u info %s opened %d lit %d active %d current %d",
+                  (unsigned)mode, (unsigned)depth, (unsigned)ap, pi ? "yes" : "no", fOpened, fLit,
+                  fD ? (int)fD->active_disp : -2, fD ? (int)fD->mode : -2);
+        return kIOReturnBadArgument;
+    }
     const struct nvgfb_mode *m = &activeDisplay()->modes[mi];
     bzero(pi, sizeof *pi);
     NvU32 sw = 0;

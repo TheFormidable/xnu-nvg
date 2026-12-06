@@ -598,7 +598,9 @@ static void nocopy_tests(struct nvg_device *d, struct nvg_cq *q)
         printf("no-copy: the device cannot import host memory: refusal checked\n");
         return;
     }
-    size_t al = (size_t)caps->host_pointer_alignment, len = 4 * al;
+    /* Five pages rather than four: K1-31 Standin requested 20480 bytes
+     * on a 4096-byte-alignment device. Exercise a non-power-of-two size. */
+    size_t al = (size_t)caps->host_pointer_alignment, len = 5 * al;
     uint8_t *mem = aligned_alloc(al, len);
     CHECK(mem != NULL);
     memset(mem, 0x11, len);
