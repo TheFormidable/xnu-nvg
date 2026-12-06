@@ -458,10 +458,19 @@ static void t_indexed(void)
     CHECK(nvg_render_draw_indexed(c, NVG_PRIM_TRIANGLE, 6, NVG_INDEX_UINT16, ib16, 0, 2, 8, 1) == 0);
     /* instances 3 and 4 as a strip of uint32 indices at offset 8 */
     CHECK(nvg_render_draw_indexed(c, NVG_PRIM_TRIANGLE_STRIP, 4, NVG_INDEX_UINT32, ib32, 8, 2, 8, 3) == 0);
-    /* refused: misaligned offset, reads past the buffer */
+    /* K1-31 SecurityAgent draw shape: uint16 triangle strip, 4 indices,
+     * 512-byte offset in a 1032-byte shared index buffer, one instance.
+     * Shift the vertex bindings so baseVertex/baseInstance are both zero. */
+    uint16_t k1_indices[516] = {0};
+    k1_indices[256] = 0; k1_indices[257] = 1;
+    k1_indices[258] = 2; k1_indices[259] = 3;
+    struct nvg_buffer *ib_k1 = mkbuf(k1_indices, sizeof k1_indices);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 8 * sizeof(struct vtx));
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, ob, 2 * sizeof(float));
+    CHECK(nvg_render_draw_indexed(c, NVG_PRIM_TRIANGLE_STRIP, 4, NVG_INDEX_UINT16, ib_k1, 512, 1, 0, 0) == 0);
     nvg_render_end(c);
     struct nvg_render_stats st = nvg_render_stats(c);
-    CHECK(st.draws == 2 && st.segments == 1);
+    CHECK(st.draws == 3 && st.segments == 1);
     run(c);
     uint32_t px[W * H];
     readback(rt, px);
@@ -514,6 +523,7 @@ static void t_indexed(void)
     nvg_render_end(e);
     nvg_cmd_release(e);
     nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, ob); nvg_buffer_destroy(D, ib16); nvg_buffer_destroy(D, ib32);
+    nvg_buffer_destroy(D, ib_k1);
     nvg_render_pipeline_destroy(D, p);
 }
 

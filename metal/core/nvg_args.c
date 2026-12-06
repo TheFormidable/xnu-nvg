@@ -707,9 +707,9 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     }
     VkMemoryRequirements mr;
     d->vk.GetBufferMemoryRequirements(d->dev, b->buffer, &mr);
-    int type = nvg_dev_pick_type(d, mr.memoryTypeBits & hp.memoryTypeBits,
-                                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                                 VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
+    uint32_t candidates = mr.memoryTypeBits & hp.memoryTypeBits;
+    const VkMemoryPropertyFlags required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    int type = nvg_dev_pick_type(d, candidates, required, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
     if (type < 0 || mr.size > length || (mr.alignment && (uintptr_t)p % mr.alignment)) {
         d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(n); free(b);
         nvg_say(why, why_len, "no coherent memory type can hold this buffer over the imported pages");
@@ -719,9 +719,24 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
                                            VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, p };
     VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &im, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, length, (uint32_t)type };
-    if ((r = d->vk.AllocateMemory(d->dev, &ai, NULL, &n->memory))) {
+    /* A compatible memory type can reject an import with OUT_OF_DEVICE_MEMORY
+     * even when another compatible coherent type can import the same pages.
+     * Retry only that error, never broaden the memory type or pointer contract. */
+    uint32_t tried = 0;
+    for (;;) {
+        ai.memoryTypeIndex = (uint32_t)type;
+        tried |= UINT32_C(1) << (unsigned)type;
+        r = d->vk.AllocateMemory(d->dev, &ai, NULL, &n->memory);
+        if (r != VK_ERROR_OUT_OF_DEVICE_MEMORY) break;
+        int next = nvg_dev_pick_type(d, candidates & ~tried, required, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
+        if (next < 0) break;
+        type = next;
+    }
+    if (r) {
         d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(n); free(b);
-        nvg_say(why, why_len, "importing the pages: %d", r); return r;
+        nvg_say(why, why_len, "importing the pages: %d (host mask 0x%x, buffer mask 0x%x, tried 0x%x, bytes %llu)",
+                r, hp.memoryTypeBits, mr.memoryTypeBits, tried, (unsigned long long)length);
+        return r;
     }
     if ((r = d->vk.BindBufferMemory(d->dev, b->buffer, n->memory, 0))) {
         d->vk.DestroyBuffer(d->dev, b->buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n); free(b);
