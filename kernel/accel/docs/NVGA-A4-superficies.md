@@ -555,3 +555,9 @@ Kext de esta rama compilado en el Mac e instalado en la auxKC (sudo de Isaac, po
 de `NVGAMemoryMap` propias de NVGA), y `nvga_event.cpp`, `nvga_gate.cpp`, `nvga_surf.cpp`, `nvga_cache.cpp`,
 `NVGAccelerator.cpp`, `nvga_event_core.c`, `nvga_vamap.c` compilados contra `Kernel.framework` de MacOSX11.3.sdk sin
 instrucciones SSE y con solo KPI públicos sin resolver.
+
+**0.6.6 (28.º K1):** pánico "Attempt to remove resource not on the resident list" (IOAccelListMachine.cpp:818) al podar
+SecurityAgent sus cachés de dispositivo huérfanas. `deviceCacheForIOSurface` pone el recurso nuevo en la lista de residentes del
+acelerador (accel+0xb00, `IOAccelResourceList::addResource`, sin lock propio) y la familia solo la llama con su lock tomado
+(`newResourceWithIOSurface`, `set_transaction_args`, 25G342). NVGA la llamaba en GRANT/EXPORT antes del lock, en carrera con
+cualquier otro cambio de la lista. Ahora va dentro del lock de la familia; `allocPhysical` ya lo toma solo si no está tomado.

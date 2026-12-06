@@ -681,14 +681,20 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
     const uint64_t task = (uint64_t) (uintptr_t) task_;
     uint32_t fail = 0;
     // A4 2b: a grant or an export goes through the IOSurface's device cache for NVGA (made on first use, with the
-    // plane bound to its resource and in video memory), also before the family's lock; the dirty mark reaches it
-    // from the plane, under the lock. After the lock it is made the IOSurface's current cache.
+    // plane bound to its resource and in video memory); the dirty mark reaches it from the plane, under the lock.
+    // After the lock it is made the IOSurface's current cache.
+    // 0.6.6 (28.º K1, panic "Attempt to remove resource not on the resident list" when SecurityAgent's orphaned
+    // device caches were pruned): deviceCacheForIOSurface puts the new resource on the accelerator's resident list
+    // (accel+0xb00, IOAccelResourceList::addResource, unlocked list code), and the family calls it only with its lock
+    // held (newResourceWithIOSurface, set_transaction_args). NVGA called it before the lock, racing every other list
+    // change. Now under the family's lock, the family's own order (accelerator lock, then IOSurface's locks);
+    // allocPhysical takes the lock only if it is not already held (lock_if_needed).
     OSObject *cache = nullptr;
-    if (surf && (selector == NVGA_SEL_SURF_GRANT || selector == NVGA_SEL_SURF_EXPORT))
-        cache = nvgak::cache_get(accel_, surf, plane & 0xffffu);
     if (!family_lock(accel_)) {
         fail = NVGA_ST_BUSY;
     } else {
+        if (surf && (selector == NVGA_SEL_SURF_GRANT || selector == NVGA_SEL_SURF_EXPORT))
+            cache = nvgak::cache_get(accel_, surf, plane & 0xffffu);
         if (!a4_open(accel_, s)) {
             fail = NVGA_ST_RM;
         } else {

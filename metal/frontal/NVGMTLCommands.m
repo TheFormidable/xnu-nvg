@@ -183,7 +183,7 @@
 - (void)dealloc
 {
     if (_nvcmd) nvg_cmd_release(_nvcmd);   /* never committed */
-    nvg_cb_release(_cb);
+    if (_cb) nvg_cb_release(_cb);          /* NULL when init failed before the queue made it (29th K1, SecurityAgent) */
 }
 - (struct nvg_cmd *)cmd { return _nvcmd; }
 - (struct nvg_cb *)queueCB { return _cb; }
@@ -287,14 +287,19 @@ static void on_scheduled(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge NVGMTLCommandBuffer *)ctx;
-    for (MTLCommandBufferHandler h in me->_scheduled) h(me);
+    dispatch_queue_t q = [me->_queue nvgCompletionQueue];
+    if (!q) { for (MTLCommandBufferHandler h in me->_scheduled) h(me); return; }
+    /* MTLCommandQueueSPI completionQueue: the handlers run on the caller's queue (SkyLight CompositorMetal sets one) */
+    NVGMTLCommandBuffer *keep = me;
+    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in keep->_scheduled) h(keep); });
 }
 static void on_completed(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge_transfer NVGMTLCommandBuffer *)ctx;   /* the reference commit took */
-    for (MTLCommandBufferHandler h in me->_completed) h(me);
-    [me->_kept removeAllObjects];
+    dispatch_queue_t q = [me->_queue nvgCompletionQueue];
+    if (!q) { for (MTLCommandBufferHandler h in me->_completed) h(me); [me->_kept removeAllObjects]; return; }
+    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in me->_completed) h(me); [me->_kept removeAllObjects]; });
 }
 
 - (void)enqueue { if (!_committed) nvg_cb_enqueue(_cb); }
@@ -372,12 +377,19 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     struct nvg_cq *_cq;
     NSString *_label;
     unsigned int _gpuPriority, _bgGpuPriority;
+    dispatch_queue_t _completionQueue;   /* MTLCommandQueueSPI: where scheduled/completed handlers run (nil: our own thread) */
+    dispatch_queue_t _submissionQueue;   /* MTLCommandQueueSPI: kept and returned (see -setSubmissionQueue:) */
+    NSUInteger _maxCommandBufferCount;
+    unsigned long long _qosLevel;
+    int _backgroundTrackingPID;
+    BOOL _openGLQueue;
 }
 @synthesize label = _label;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n
 {
     if (!(self = [super init])) return nil;
     _device = device;
+    _maxCommandBufferCount = n ? n : 64;   /* nvg_cq_create's own default for 0 */
     VkResult r;
     if (!(_cq = nvg_cq_create(nvg_device_queue(device.core), (uint32_t)MIN(n, (NSUInteger)UINT32_MAX), &r))) {
         NVGMTLLog("command queue: %d", r);
@@ -409,4 +421,43 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 - (void)setGPUPriority:(unsigned int)p { _gpuPriority = p; }
 - (unsigned int)getBackgroundGPUPriority { return _bgGpuPriority; }
 - (void)setBackgroundGPUPriority:(unsigned int)p { _bgGpuPriority = p; }
+/* MTLCommandQueueSPI completionQueue (26th K1: SkyLight CompositorMetal::new_compositor sets it, WindowServer aborted
+ * on the missing selector). The command buffers of this queue deliver their scheduled and completed handlers there, in
+ * order (dispatch_async from the queue's completion thread); nil restores delivery on that thread. */
+- (dispatch_queue_t)completionQueue { @synchronized(self) { return _completionQueue; } }
+- (void)setCompletionQueue:(dispatch_queue_t)q { @synchronized(self) { _completionQueue = q; } }
+- (dispatch_queue_t)nvgCompletionQueue { return [self completionQueue]; }
+/* The rest of MTLCommandQueueSPI (27th K1: CompositorMetal::new_compositor sets submissionQueue right after
+ * completionQueue). Values that only describe the queue are kept and returned. Features this queue does not have
+ * (profiling, statistics, skip-render, disabled execution) stay off: a request to turn one on is logged and the getter
+ * keeps saying off, so nobody is told it happened. */
+- (dispatch_queue_t)submissionQueue { @synchronized(self) { return _submissionQueue; } }
+- (void)setSubmissionQueue:(dispatch_queue_t)q
+{
+    /* Submission runs on the physical queue's submit thread, in commit order (nvg_queue). The caller's queue is kept so
+     * the getter answers what was set; commit does not move to it. */
+    @synchronized(self) { _submissionQueue = q; }
+}
+- (NSUInteger)maxCommandBufferCount { return _maxCommandBufferCount; }
+- (unsigned long long)qosLevel { return _qosLevel; }
+- (void)setQosLevel:(unsigned long long)q { _qosLevel = q; }
+- (int)backgroundTrackingPID { return _backgroundTrackingPID; }
+- (void)setBackgroundTrackingPID:(int)pid { _backgroundTrackingPID = pid; }
+- (BOOL)isOpenGLQueue { return _openGLQueue; }
+- (void)setIsOpenGLQueue:(BOOL)v { _openGLQueue = v; }
+- (void)setOpenGLQueue:(BOOL)v { _openGLQueue = v; }
+- (BOOL)isProfilingEnabled { return NO; }
+- (BOOL)profilingEnabled { return NO; }
+- (void)setProfilingEnabled:(BOOL)v { if (v) NVGMTLLog("command queue: profiling is not available, it stays off"); }
+- (NSDictionary *)profilingResults { return nil; }
+- (BOOL)isStatEnabled { return NO; }
+- (BOOL)statEnabled { return NO; }
+- (void)setStatEnabled:(BOOL)v { if (v) NVGMTLLog("command queue: GPU statistics are not available, they stay off"); }
+- (unsigned long long)statOptions { return 0; }
+- (void)setStatOptions:(unsigned long long)o { if (o) NVGMTLLog("command queue: GPU statistics are not available (options 0x%llx ignored)", o); }
+- (BOOL)skipRender { return NO; }
+- (void)setSkipRender:(BOOL)v { if (v) NVGMTLLog("command queue: skipRender is not available, commands still run"); }
+- (BOOL)executionEnabled { return YES; }
+- (BOOL)isExecutionEnabled { return YES; }
+- (void)setExecutionEnabled:(BOOL)v { if (!v) NVGMTLLog("command queue: disabling execution is not available, commands still run"); }
 @end

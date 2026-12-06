@@ -134,9 +134,8 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
 }
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name { return [self functionNamed:name fc:nil]; }
 
-/* One constant value as air2nvvm's --fc takes it (a decimal integer, or a float), for the scalar types air2nvvm folds;
- * nil for any other type (vectors and structs are refused by air2nvvm too). */
-static NSString *fc_value(NSUInteger type, const void *data)
+/* One scalar component as air2nvvm's --fc takes it (a decimal integer, or a float); nil for a type that is not scalar */
+static NSString *fc_scalar(NSUInteger type, const void *data)
 {
     switch (type) {
     case MTLDataTypeBool: return *(const uint8_t *)data ? @"1" : @"0";
@@ -152,6 +151,37 @@ static NSString *fc_value(NSUInteger type, const void *data)
     case MTLDataTypeHalf: return [NSString stringWithFormat:@"%.5g", (double)*(const _Float16 *)data];
     default: return nil;
     }
+}
+
+/* One constant value as air2nvvm's --fc takes it: a scalar, or a vector as x:y:z:w (air2nvvm builds the vector from the
+ * components, 28th K1: QuartzCore's uchar4 fc_color_opcodes0). Components are packed in the value's bytes, as
+ * setConstantValue:type: copied them. nil for any other type (structs, arrays, matrices, resources). */
+static NSString *fc_value(NSUInteger type, const void *data)
+{
+    static const struct { MTLDataType vec, scalar; unsigned n, size; } vectors[] = {
+        { MTLDataTypeBool2, MTLDataTypeBool, 2, 1 }, { MTLDataTypeBool3, MTLDataTypeBool, 3, 1 }, { MTLDataTypeBool4, MTLDataTypeBool, 4, 1 },
+        { MTLDataTypeChar2, MTLDataTypeChar, 2, 1 }, { MTLDataTypeChar3, MTLDataTypeChar, 3, 1 }, { MTLDataTypeChar4, MTLDataTypeChar, 4, 1 },
+        { MTLDataTypeUChar2, MTLDataTypeUChar, 2, 1 }, { MTLDataTypeUChar3, MTLDataTypeUChar, 3, 1 }, { MTLDataTypeUChar4, MTLDataTypeUChar, 4, 1 },
+        { MTLDataTypeShort2, MTLDataTypeShort, 2, 2 }, { MTLDataTypeShort3, MTLDataTypeShort, 3, 2 }, { MTLDataTypeShort4, MTLDataTypeShort, 4, 2 },
+        { MTLDataTypeUShort2, MTLDataTypeUShort, 2, 2 }, { MTLDataTypeUShort3, MTLDataTypeUShort, 3, 2 }, { MTLDataTypeUShort4, MTLDataTypeUShort, 4, 2 },
+        { MTLDataTypeHalf2, MTLDataTypeHalf, 2, 2 }, { MTLDataTypeHalf3, MTLDataTypeHalf, 3, 2 }, { MTLDataTypeHalf4, MTLDataTypeHalf, 4, 2 },
+        { MTLDataTypeInt2, MTLDataTypeInt, 2, 4 }, { MTLDataTypeInt3, MTLDataTypeInt, 3, 4 }, { MTLDataTypeInt4, MTLDataTypeInt, 4, 4 },
+        { MTLDataTypeUInt2, MTLDataTypeUInt, 2, 4 }, { MTLDataTypeUInt3, MTLDataTypeUInt, 3, 4 }, { MTLDataTypeUInt4, MTLDataTypeUInt, 4, 4 },
+        { MTLDataTypeFloat2, MTLDataTypeFloat, 2, 4 }, { MTLDataTypeFloat3, MTLDataTypeFloat, 3, 4 }, { MTLDataTypeFloat4, MTLDataTypeFloat, 4, 4 },
+        { MTLDataTypeLong2, MTLDataTypeLong, 2, 8 }, { MTLDataTypeLong3, MTLDataTypeLong, 3, 8 }, { MTLDataTypeLong4, MTLDataTypeLong, 4, 8 },
+        { MTLDataTypeULong2, MTLDataTypeULong, 2, 8 }, { MTLDataTypeULong3, MTLDataTypeULong, 3, 8 }, { MTLDataTypeULong4, MTLDataTypeULong, 4, 8 },
+    };
+    for (size_t i = 0; i < sizeof vectors / sizeof vectors[0]; i++) {
+        if (vectors[i].vec != type) continue;
+        NSMutableArray<NSString *> *c = [NSMutableArray arrayWithCapacity:vectors[i].n];
+        for (unsigned k = 0; k < vectors[i].n; k++) {
+            NSString *v = fc_scalar(vectors[i].scalar, (const uint8_t *)data + k * vectors[i].size);
+            if (!v) return nil;
+            [c addObject:v];
+        }
+        return [c componentsJoinedByString:@":"];
+    }
+    return fc_scalar(type, data);
 }
 
 /* MTLFunctionConstantValues has no public getter: its values are read through the arrays Metal itself builds
