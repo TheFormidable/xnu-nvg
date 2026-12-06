@@ -43,6 +43,8 @@
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurface.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
+#include <stdlib.h>
 #include <dlfcn.h>
 
 static int checks, failed;
@@ -373,6 +375,23 @@ static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> l
                     compare(got, expected, w*h, name);
                 }
                 check(tiled(buf, sel, td, length-16, pitch) == nil, [name stringByAppendingString:@" range"]);
+                /* The compositor also uses imported buffers as blit sources.
+                 * Copy into a distinct GPU texture and read back the result. */
+                id<MTLTexture> dst = [d newTextureWithDescriptor:td];
+                check(dst != nil, [name stringByAppendingString:@" blit target"]);
+                if (dst) {
+                    id<MTLCommandBuffer> cmd = [q commandBuffer];
+                    id<MTLBlitCommandEncoder> be = [cmd blitCommandEncoder];
+                    [be copyFromBuffer:buf sourceOffset:0 sourceBytesPerRow:pitch sourceBytesPerImage:pitch*h
+                           sourceSize:MTLSizeMake(w,h,1) toTexture:dst destinationSlice:0 destinationLevel:0
+                      destinationOrigin:MTLOriginMake(0,0,0)];
+                    [be endEncoding];
+                    if (commit(cmd, [name stringByAppendingString:@" blit"])) {
+                        memset(got, 0, sizeof got);
+                        [dst getBytes:got bytesPerRow:w*4 fromRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0];
+                        compare(got, expected, w*h, [name stringByAppendingString:@" blit pixels"]);
+                    }
+                }
             }
         }
     }

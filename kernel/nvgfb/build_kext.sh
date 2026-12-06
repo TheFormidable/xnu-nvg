@@ -8,7 +8,7 @@ set -euo pipefail
 V=$1; T=$(cd "$2" && pwd); mkdir -p "$3"; O=$(cd "$3" && pwd)
 X=$(cd "$(dirname "$0")" && pwd)
 [ "$(uname -s)" = Darwin ] || { echo "build_kext.sh: macOS only (the host tests run anywhere: host/run_host_tests.sh)"; exit 2; }
-VERSION=0.1.0
+VERSION=0.1.1
 case "$V" in
   target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000; ABI=0
           KAPI="$T/src/nvidia-modeset/kapi/interface"; EXTRA=""
