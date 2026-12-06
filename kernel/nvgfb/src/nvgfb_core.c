@@ -282,7 +282,7 @@ NvU32 nvgfb_pick_display(const struct nvgfb_dev *d)
     return best;
 }
 
-enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
+static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvBool guarded, NvBool confirm_offline)
 {
     NvKmsKapiDisplay handles[NVGFB_MAX_DISPLAYS];
     NvU32 n = 0, i, ch = 0;
@@ -294,6 +294,9 @@ enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
     if (changed) *changed = 0;
     if (!d || !d->dev) return NVGFB_ERR_ARGS;
     if (d->active_disp != NVGFB_NO_INDEX) active = d->disp[d->active_disp].handle;
+    /* Build privately so even a slow query does not expose a zero mode list. */
+    struct nvgfb_display *list = d->pending_disp;
+    cp(list, d->disp, sizeof d->disp);
 
     if (!d->k->getDisplays(d->dev, &n, 0)) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays(count)");
     if (n > NVGFB_MAX_DISPLAYS) n = NVGFB_MAX_DISPLAYS;
@@ -301,7 +304,7 @@ enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
     if (n > NVGFB_MAX_DISPLAYS) n = NVGFB_MAX_DISPLAYS;
 
     for (i = 0; i < n; i++) {
-        struct nvgfb_display *p = &d->disp[i];
+        struct nvgfb_display *p = &list[i];
         NvU8 was_conn = (i < d->ndisplays && p->handle == handles[i]) ? p->connected : 0;
         NvU16 old_len = (i < d->ndisplays && p->handle == handles[i]) ? p->edid_len : 0;
         NvU32 old_sum = 0, new_sum = 0, b;
@@ -339,16 +342,50 @@ enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
         if (old_len != p->edid_len || old_sum != new_sum) ch |= NVGFB_CHANGED_EDID;
     }
     if (n != d->ndisplays) ch |= NVGFB_CHANGED_CONNECTION;
-    d->ndisplays = n;
-
+    NvU32 still = NVGFB_NO_INDEX;
     if (active != NVGFB_NO_INDEX) {
-        NvU32 still = NVGFB_NO_INDEX;
-        for (i = 0; i < n; i++) if (d->disp[i].handle == active && d->disp[i].connected) still = i;
-        if (still == NVGFB_NO_INDEX) { d->active_disp = NVGFB_NO_INDEX; ch |= NVGFB_CHANGED_ACTIVE; }
-        else d->active_disp = still;
+        for (i = 0; i < n; i++)
+            if (list[i].handle == active && list[i].connected && (!guarded || list[i].nmodes)) still = i;
+        if (still == NVGFB_NO_INDEX) {
+            if (guarded) {
+                /* As in the reference lifecycle, ask the known handle even
+                 * when getDisplays omitted it. Failure is not offline. */
+                z(dd, sizeof *dd);
+                dd->handle = active;
+                if (!d->k->getDynamicDisplayInfo(d->dev, dd) || dd->connected || !confirm_offline) {
+                    if (changed) *changed = NVGFB_CHANGED_PENDING;
+                    return NVGFB_OK;
+                }
+            }
+            ch |= NVGFB_CHANGED_ACTIVE;
+        } else if (guarded) {
+            /* Keep the currently programmed timing at its real index. A
+             * transient incomplete list cannot redefine a live mode ID. */
+            const struct nvgfb_display *old = &d->disp[d->active_disp];
+            if (d->mode >= list[still].nmodes || d->mode >= old->nmodes ||
+                !same(&old->modes[d->mode].kmode.timings, &list[still].modes[d->mode].kmode.timings,
+                      sizeof old->modes[d->mode].kmode.timings)) {
+                if (changed) *changed = NVGFB_CHANGED_PENDING;
+                return NVGFB_OK;
+            }
+        }
     }
+    /* Identical reprobes do not mutate published storage. */
+    if (!same(d->disp, list, sizeof d->disp)) cp(d->disp, list, sizeof d->disp);
+    d->ndisplays = n;
+    if (active != NVGFB_NO_INDEX) d->active_disp = still;
     if (changed) *changed = ch;
     return NVGFB_OK;
+}
+
+enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
+{
+    return enumerate_impl(d, changed, NV_FALSE, NV_TRUE);
+}
+
+enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, NvBool confirm_offline)
+{
+    return enumerate_impl(d, changed, NV_TRUE, confirm_offline);
 }
 
 /* ---- surfaces ---------------------------------------------------------------------------------------------- */

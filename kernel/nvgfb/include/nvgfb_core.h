@@ -176,6 +176,8 @@ struct nvgfb_dev {
     struct nvgfb_caps caps;
     NvU32  ndisplays;            /* handles from getDisplays */
     struct nvgfb_display disp[NVGFB_MAX_DISPLAYS];
+    /* Scratch enumeration: never erase the published modes on a transient HPD. */
+    struct nvgfb_display pending_disp[NVGFB_MAX_DISPLAYS];
     /* the one pipe this phase drives */
     NvU32  active_disp;          /* index into disp, NVGFB_NO_INDEX if none */
     NvU32  head;
@@ -229,6 +231,12 @@ void nvgfb_close(struct nvgfb_dev *d);
 #define NVGFB_CHANGED_EDID       2u
 #define NVGFB_CHANGED_ACTIVE     4u   /* the display being driven went away */
 enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed);
+/* A hotplug caller may commit a confirmed offline answer only after its
+ * debounce deadline. PENDING means the existing published list is untouched.
+ * Failed queries, or a connected handle absent from the list, never prove
+ * disconnection. The caller schedules another probe without holding the gate. */
+#define NVGFB_CHANGED_PENDING 8u
+enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, NvBool confirm_offline);
 
 /* First phase policy: one display. Internal panel first, then the lowest physical connector index; MST last. */
 NvU32 nvgfb_pick_display(const struct nvgfb_dev *d);
