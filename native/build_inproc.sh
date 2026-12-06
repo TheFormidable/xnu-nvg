@@ -11,7 +11,14 @@ for lib in libnvg_abi libnvg_tls; do
 done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden -dynamiclib \
   -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
-(cd .. && python3 inproc_manifest.py --output build/nvg-closure-620.70.06.manifest)
+# Worktrees do not contain generated ELF inventories. Regenerate from the actual
+# pinned vendor files rather than depending on another checkout's reports.
+bash prepare_inproc_inventory.sh
+(cd .. && python3 inproc_manifest.py \
+  --inventory build/inproc-inventory/icd-report.json \
+  --extra-inventory build/inproc-inventory/eglcore-report.json \
+  --extra-inventory build/inproc-inventory/glvkspirv-report.json \
+  --output build/nvg-closure-620.70.06.manifest)
 # Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest, link id 37), a host module loaded on the guest's first
 # dlopen of that name. nvml_tables.h is generated from the pinned NVIDIA NVML (gen_nvml_tables.py checks its sha256).
 if [[ -f ../vendor-local/620.70.06/libnvidia-ml.so.620.70.06 ]]; then
