@@ -486,6 +486,26 @@ static void t_indexed(void)
     CHECK(strstr(nvg_cmd_error_text(e), "past the index buffer") != NULL);
     nvg_render_end(e);
     nvg_cmd_release(e);
+    /* Wraparound used to make a nonempty direct draw at UINT64_MAX-1 look in range. */
+    e = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(e, p);
+    CHECK(nvg_render_draw_indexed(e, NVG_PRIM_TRIANGLE, 2, NVG_INDEX_UINT16, ib16, UINT64_MAX - 1, 1, 0, 0) == -1);
+    CHECK(strstr(nvg_cmd_error_text(e), "past the index buffer") != NULL);
+    nvg_render_end(e); nvg_cmd_release(e);
+    /* Reject the indirect index binding before recording any Vulkan command. */
+    e = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(e, p);
+    CHECK(nvg_render_draw_indexed_indirect(e, NVG_PRIM_TRIANGLE, NVG_INDEX_UINT32, ib32, 2, ib32, 0) == -1);
+    CHECK(strstr(nvg_cmd_error_text(e), "multiple of 4") != NULL);
+    nvg_render_end(e); nvg_cmd_release(e);
+    e = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(e, p);
+    CHECK(nvg_render_draw_indexed_indirect(e, NVG_PRIM_TRIANGLE, NVG_INDEX_UINT16, ib16, UINT64_MAX - 1, ib16, 0) == -1);
+    CHECK(strstr(nvg_cmd_error_text(e), "past the index buffer") != NULL);
+    nvg_render_end(e); nvg_cmd_release(e);
     e = nvg_cmd_create(D, Q);   /* the vertex descriptor's buffer not set */
     CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
     nvg_render_set_pipeline(e, p);
