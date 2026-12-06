@@ -585,6 +585,66 @@ id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *co
     return texture_on_buffer(buffer, core, d, offset, bpr, handle_types, 0, NO, "newTextureWithDescriptor:offset:bytesPerRow:");
 }
 
+/* TiledBacking requests may describe linear client pixels from which the
+ * driver must make a texture. Fable's behavior is a reference for this API,
+ * not a claim that Apple or NVIDIA tiled byte layouts are interchangeable.
+ * Restrict the non-aliasing fallback to explicitly sampled, single-level
+ * color data. The core upload reports failure instead of returning blank data. */
+id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d,
+                                  NSUInteger offset, NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types)
+{
+    if (!d || !core || !buffer) return nil;
+    id<MTLTexture> alias = NVGMTLTextureOnBuffer(buffer, core, d, offset, bpr, handle_types);
+    if (alias) return alias;
+
+    const NSUInteger allowed = MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView;
+    const void *base = buffer.contents;
+    struct nvg_texfmt f;
+    if (!base || d.textureType != MTLTextureType2D || d.depth != 1 || d.arrayLength != 1 ||
+        d.sampleCount != 1 || d.mipmapLevelCount != 1 || !d.width || !d.height ||
+        d.width > UINT32_MAX || d.height > UINT32_MAX ||
+        !(d.usage & MTLTextureUsageShaderRead) || (d.usage & ~allowed) ||
+        nvg_texfmt_get((uint32_t)d.pixelFormat, &f) || !f.vk ||
+        f.block_w != 1 || f.block_h != 1 || !f.bytes_per_block ||
+        (f.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL))) {
+        NVGMTLLog("tiled backing: alias refused, unsupported snapshot (fmt %lu usage %#lx %lux%lu mips %lu)",
+                  (unsigned long)d.pixelFormat, (unsigned long)d.usage, (unsigned long)d.width,
+                  (unsigned long)d.height, (unsigned long)d.mipmapLevelCount);
+        return nil;
+    }
+    /* Last row needs its texels, not the unused padding at the end. */
+    const uint64_t row = (uint64_t)d.width * f.bytes_per_block;
+    if (offset > buffer.length || row > buffer.length - offset || bpr < row ||
+        (d.height - 1) > (buffer.length - offset - row) / bpr) {
+        NVGMTLLog("tiled backing: source range exceeds buffer");
+        return nil;
+    }
+    MTLTextureDescriptor *desc = [d copy];
+    desc.storageMode = MTLStorageModeShared;
+    NVGMTLDevice *device = (NVGMTLDevice *)buffer.device;
+    struct nvg_texture_desc td;
+    NSError *e = nil;
+    if (!NVGMTLTextureDesc(desc, &td, &e)) return nil;
+    struct nvg_texture *t = NULL;
+    char why[256];
+    int rc = nvg_texture_create(device.core, &td, &t, why, sizeof why);
+    if (!rc) {
+        const uint32_t origin[3] = {0, 0, 0}, size[3] = {(uint32_t)d.width, (uint32_t)d.height, 1};
+        rc = nvg_texture_replace(device.core, t, 0, 0, origin, size,
+                                 (const uint8_t *)base + offset, bpr, 0, why, sizeof why);
+    }
+    if (rc) {
+        if (t) nvg_texture_destroy(device.core, t);
+        NVGMTLLog("tiled backing: upload refused (%d): %s", rc, why);
+        return nil;
+    }
+    NVGMTLTexture *result = [[NVGMTLTexture alloc] initWithDevice:device texture:t descriptor:desc];
+    if (!result) { nvg_texture_destroy(device.core, t); return nil; }
+    NVGMTLLog("tiled backing: independent sampled texture %lux%lu, source pitch %lu (not a buffer alias)",
+              (unsigned long)d.width, (unsigned long)d.height, (unsigned long)bpr);
+    return result;
+}
+
 @implementation NVGMTLBuffer (Textures)
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
 {
@@ -602,13 +662,10 @@ id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *co
     }
     return NVGMTLTextureOnBuffer(self, self.core, d, offset, bpr, 0);
 }
-/* MTLBufferSPI (SkyLight MetalTiledBacking): Apple GPU tiled layouts; NVGMetal makes linear textures only */
+/* MTLBufferSPI (SkyLight MetalTiledBacking). */
 - (id<MTLTexture>)newTiledTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
 {
-    NVGMTLLog("newTiledTextureWithDescriptor: %lux%lu at %lu: tiled textures on a buffer are not supported (linear only)",
-              (unsigned long)d.width, (unsigned long)d.height, (unsigned long)offset);
-    (void)bpr;
-    return nil;
+    return NVGMTLTiledBacking(self, self.core, d, offset, bpr, 0);
 }
 @end
 

@@ -24,7 +24,12 @@ def main():
         print(result.stdout)
         if "0x0000002004047897" not in result.stdout.lower():
             raise SystemExit("K1_SASS_ORACLE: captured instruction not present in output")
-        print("K1_SASS_ORACLE: captured encoding decoded; review mnemonic before changing opclass")
+        if "UIADD3.64 UR4, UPT, UPT, UR4, 0x20, URZ" not in result.stdout:
+            raise SystemExit("K1_SASS_ORACLE: unexpected mnemonic or operands")
+        header = pathlib.Path(__file__).resolve().parents[3] / "native/inproc/nvg_s3_opclass.h"
+        if "{ 0x897, 0 },   /* UIADD3 */" not in header.read_text():
+            raise SystemExit("K1_SASS_ORACLE: verified classification missing")
+        print("K1_SASS_ORACLE PASS: UIADD3.64, arithmetic class 0")
 
 if __name__ == "__main__":
     main()

@@ -29,6 +29,11 @@ BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *out, NS
 id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
                                      NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types);
 
+/* Private tiled-backing SPI: checked linear alias first, then an independent
+ * uploaded read-only 2D texture. No writeback or Apple-specific tiling claim. */
+id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d,
+                                  NSUInteger offset, NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types);
+
 @interface NVGMTLSamplerState : NSObject <MTLSamplerState>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device sampler:(struct nvg_sampler *)s label:(NSString *)label;
 - (struct nvg_sampler *)core;

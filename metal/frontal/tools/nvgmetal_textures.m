@@ -42,6 +42,7 @@
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurface.h>
+#import <objc/message.h>
 #include <dlfcn.h>
 
 static int checks, failed;
@@ -104,7 +105,7 @@ static BOOL section(NSString *n)
     printf("%-10s SKIP (--only)\n", n.UTF8String);
     return NO;
 }
-static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,nil,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap,ws-fmt,ws-view,ws-size,ws-linear,ws-mip,ws-smp,ws-ios,ws-perf,ws-req";
+static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,nil,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap,ws-fmt,ws-view,ws-size,ws-linear,ws-tiled,ws-mip,ws-smp,ws-ios,ws-perf,ws-req";
 
 static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, NSString *n)
 {
@@ -331,6 +332,48 @@ static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> l
                        toBuffer:ob destinationOffset:0 destinationBytesPerRow:w * 4 destinationBytesPerImage:w * h * 4];
             [be endEncoding];
             if (commit(cb, @"ws-linear")) same_bytes(ob.contents, a.bytes, w * h * 4, @"ws-linear blit");
+        }
+    }
+    /* K1-31 shape: 28x40 BGRA8, pitch 128, buffer 8192. Check all
+     * texels and an out-of-range request, for both regular and no-copy buffers. */
+    if (section(@"ws-tiled")) {
+        const NSUInteger w = 28, h = 40, pitch = 128, length = 8192;
+        SEL sel = sel_registerName("newTiledTextureWithDescriptor:offset:bytesPerRow:");
+        typedef id<MTLTexture> (*tiled_fn)(id, SEL, MTLTextureDescriptor *, NSUInteger, NSUInteger);
+        tiled_fn tiled = (tiled_fn)objc_msgSend;
+        MTLTextureDescriptor *td = desc(MTLTextureType2D, MTLPixelFormatBGRA8Unorm, w, h, 1, 1, 1,
+                                        MTLTextureUsageShaderRead, MTLStorageModeShared);
+        uint32_t expected[28*40], got[28*40];
+        for (int kind = 0; kind < 2; kind++) {
+            @autoreleasepool {
+                id<MTLBuffer> buf = nil;
+                if (!kind) buf = [d newBufferWithLength:length options:MTLResourceStorageModeShared];
+                else {
+                    void *pages = NULL;
+                    if (!posix_memalign(&pages, 4096, length)) {
+                        buf = [d newBufferWithBytesNoCopy:pages length:length options:MTLResourceStorageModeShared
+                                            deallocator:^(void *p, NSUInteger n) { (void)n; free(p); }];
+                        if (!buf) free(pages);
+                    }
+                }
+                NSString *name = kind ? @"ws-tiled no-copy" : @"ws-tiled shared";
+                check(buf && buf.contents && [buf respondsToSelector:sel], name);
+                if (!buf || !buf.contents || ![buf respondsToSelector:sel]) continue;
+                memset(buf.contents, 0x5a, length);
+                for (NSUInteger y = 0; y < h; y++) for (NSUInteger x = 0; x < w; x++) {
+                    uint32_t v = px((uint32_t)x, (uint32_t)y, 0x42, 0xff);
+                    expected[y*w+x] = v;
+                    ((uint32_t *)((uint8_t *)buf.contents+y*pitch))[x] = v;
+                }
+                id<MTLTexture> t = tiled(buf, sel, td, 0, pitch);
+                check(t != nil, [name stringByAppendingString:@" create"]);
+                if (t) {
+                    memset(got, 0, sizeof got);
+                    [t getBytes:got bytesPerRow:w*4 fromRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0];
+                    compare(got, expected, w*h, name);
+                }
+                check(tiled(buf, sel, td, length-16, pitch) == nil, [name stringByAppendingString:@" range"]);
+            }
         }
     }
     /* ws-mip: generateMipmaps of BGRA8 and RGBA16Float; level 1 of 2x2-uniform blocks is exact */
