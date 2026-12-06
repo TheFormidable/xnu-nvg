@@ -546,6 +546,7 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
     FBLOG("hotplug: %s, changed 0x%x, displays %u", nvgfb_status_name(s), changed, fb->fD->ndisplays);
     if (changed & NVGFB_CHANGED_ACTIVE) {
         nvgfb_flip_abandon(fb->fD);              /* the head is gone: its pending flip will never latch */
+        fb->setProperty("NVGFBScanoutReady", kOSBooleanFalse);
         fb->vblankUnregister(); fb->fLit = false; fb->fHead = -1;
     }
     if (!fb->fLit) {                             /* dark (unplugged, or nothing connected at enable): light what is there */
@@ -601,6 +602,7 @@ static void nvgfbRegister(NVGFramebuffer *fb) { OSCompareAndSwapPtr(nullptr, fb,
 
 void NVGFramebuffer::closeDevice()
 {
+    setProperty("NVGFBScanoutReady", kOSBooleanFalse);
     vblankUnregister();
     if (!fOpened) return;
     if (gFB == this) {
@@ -885,6 +887,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
 
 IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 {
+    setProperty("NVGFBScanoutReady", kOSBooleanFalse);
     vblankUnregister();
     /* Same buffer (relight after a hotplug bounce, same size): keep the BAR1 range WindowServer already mapped and
      * its contents. A new size reallocates: nvgfb_light frees the old memory, so its BAR1 mapping goes first. */
@@ -911,6 +914,9 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     else FBLOG("same scanout buffer: aperture and contents kept");
     if (fTable.framebufferConsoleDisabled) fTable.framebufferConsoleDisabled(fD->dev);   /* GOP console no longer shown */
     vblankRegister();
+    /* Device exports exist before EDID enumeration/modeset. Only signal
+     * readiness after a successful mode and the real BAR1 aperture exist. */
+    setProperty("NVGFBScanoutReady", kOSBooleanTrue);
     if (fDiagCall && !fStopping) {   /* the same probe again 500 ms later: vblanks counted, flip state, readback */
         uint64_t dl;
         clock_interval_to_deadline(500, kMillisecondScale, &dl);

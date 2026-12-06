@@ -1,0 +1,9 @@
+# K1-32 reference-informed changes
+
+Baseline b28984f (host tests and SASS oracle passed). Reference inspected: TheFormidable/nvidia-macos-driver branch fable, NVMTLObjects.m blob a944c1a5eea7897c1867ddf9908ca20e2c5a00fa and nvrm-accel.cpp blob 60f8f5f0f662836e85abccb20a2ff9c55791097f. PolyForm Noncommercial source is used for behavioral comparison; no source blocks imported. New implementation uses existing xnu-nvg resource API.
+
+* SASS opcode 0x897 is UIADD3.64, verified from exact K1-31 words by NVIDIA nvdisasm 13.5.37, Actions run 47626170132. Arithmetic class 0, sorted table. Other unclassified instructions still fail closed.
+* Tiled SPI: use a validated linear alias when possible; otherwise an explicitly read-only, uncompressed, 2D, single-mip snapshot with checked source range and checked upload. No pretend alias or writeback. NVGMTLNoCopyBuffer retains its host handle type. Physical probe ws-tiled reproduces 28x40 BGRA8, 128 B pitch, 8192 B allocation and verifies 1120 texels, normal and no-copy buffers.
+* Display: existing reference registers the pipe before making Metal visible. K1-31 had NVAccelHeadless=Yes even after the family created the pipe. Require actual successful modeset/aperture and register/arm before Metal, remove headless marker on success. The headless marker is not proven to be the reason CoreDisplay failed. No new private offsets or fake modes. Both kexts must be updated together.
+* Earlier changes retry compatible coherent host imports, test indexed-strip shape, and record rejected framebuffer mode arguments. No proof of Standin, Xid69 or pipe fix on hardware. Reference itself rejects mapping system pages through its family memory map when it has no video-memory RM handle; do not copy that refusal as a solution.
+* Still open: physical confirmation, system-page RM ownership, mutable tiled aliases, incompatible IOSurface pitches, private linked functions, unresolved AIR constant initializers.

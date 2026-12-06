@@ -121,16 +121,15 @@ static void run_deallocator(void *x)
     }
     return [self newTextureWithDescriptor:d offset:o bytesPerRow:r];
 }
-/* K1 30: do not abort the process through doesNotRecognizeSelector.
- * The tiled layout is NOT established; never silently reinterpret it as linear.
- * This is an explicit refusal, matching the existing ordinary buffer contract. */
+/* Preserve host-allocation handle type for an alias. A restricted snapshot
+ * can still work when the driver's linear-image requirements refuse it. */
 - (id<MTLTexture>)newTiledTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)r
 {
-    log_once("no-copy newTiledTextureWithDescriptor refused (tiled layout not established)",
-             [NSString stringWithFormat:@"format %lu, %lux%lu, offset %lu, bpr %lu, length %lu",
-              (unsigned long)d.pixelFormat, (unsigned long)d.width, (unsigned long)d.height,
-              (unsigned long)o, (unsigned long)r, (unsigned long)self.length]);
-    return nil;
+#if __has_include("NVGMTLTextures.h")
+    return NVGMTLTiledBacking(self, _b, d, o, r, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT);
+#else
+    (void)d; (void)o; (void)r; return nil;
+#endif
 }
 - (id<MTLBuffer>)newRemoteBufferViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 - (id<MTLBuffer>)remoteStorageBuffer { return nil; }

@@ -280,7 +280,8 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
     // the family's display machine, until NVGFramebuffer has finished opening its device (its export table answers
     // with it); asked every 100 ms for up to 60 s, then 1 s more. Without it, nvgadesk gives up and arms nothing.
     unsigned t = 0;
-    while (t < 600 && !g_fr.stopping && !nvgak::present_table_ready(a, fb)) {
+    while (t < 600 && !g_fr.stopping &&
+           (fb->getProperty("NVGFBScanoutReady") != kOSBooleanTrue || !nvgak::present_table_ready(a, fb))) {
         IOSleep(100);
         t++;
     }
@@ -291,11 +292,20 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
         a->release();
         return;
     }
-    IOLog("NVGA: 0.6.5 nvgadesk: NVGFramebuffer listo tras %u ms; armando en 1 s\n", t * 100);
-    IOSleep(1000);
-    nvgak::metal_arm_kernel(a);   // first: the processes WindowServer starts get NVGMetal
-    (void) nvgak::present_arm_kernel(a);   // arms, registers the framebuffer (level 3) and publishes the capabilities
-    a->setProperty("nvga-desk", "armed at boot (nvgadesk=1)");
+    IOLog("NVGA: K1 nvgadesk: scanout ready after %u ms; register display before Metal\n", t * 100);
+    const IOReturn arm = nvgak::present_arm_kernel(a);
+    IOLockLock(g_fr.lock);
+    const bool ready = !g_fr.stopping && g_fr.a == a && !g_fr.r.poisoned && g_fr.r.armed && g_fr.r.piped != 0;
+    IOLockUnlock(g_fr.lock);
+    if (arm == kIOReturnSuccess && ready) {
+        // As in the working display-backed path: this accelerator is not headless.
+        a->removeProperty("NVAccelHeadless");
+        nvgak::metal_arm_kernel(a);
+        a->setProperty("nvga-desk", "display registered before Metal (nvgadesk=1)");
+    } else {
+        IOLog("NVGA: K1 nvgadesk: display registration incomplete (%#x); Metal withheld\n", arm);
+        a->setProperty("nvga-desk", "display registration incomplete; Metal withheld");
+    }
     a->release();
 }
 
