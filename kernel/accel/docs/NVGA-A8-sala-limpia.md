@@ -200,6 +200,15 @@ for (uint32_t i = nvga_geom_next_buffer(mask, 0); i < 32; i = nvga_geom_next_buf
 `private_mode` (el modo privado de la superficie) y el array de búferes son campos de `IOAccelSurface` cuyos offsets
 salen del KDK. bpp = bits 16–19 + 1, 4 fuera de 4..16; pitch = w·bpp redondeado a 256; tamaño = pitch·h.
 
+### 6.3 0.6.1: conectado (21.º K1)
+
+WindowServer pidió una superficie heredada en el 21.º y vio el NOT_YET. `NVGASurface::shapeSurface` ya hace lo de
+§6.2. Lo llama `IOAccelLegacySurface::update_shape` (25G342 0x17cf4), que antes desengancha los búferes viejos de la
+máscara y engancha un recurso nuevo y vacío por cada uno. Los offsets salen de esa función: búferes en +0x11c0 (13),
+modo privado nuevo en el qword +0x11b0. Cada búfer recibe `initSurfaceBuffer(superficie, w, h, tamaño, pitch, 0)`. Si
+pitch·h no cabe en 32 bits, no se trunca: se deja sin forma y queda NOT_YET. La ranura 307 devuelve 0, como dice la
+spec, y ya no figura como NOT_YET.
+
 ## 7. Pruebas
 
 | Prueba | Resultado |

@@ -29,6 +29,11 @@
 - (BOOL)supportsShaderBarycentricCoordinates { return NO; }
 - (BOOL)areProgrammableSamplePositionsSupported { return NO; }
 - (BOOL)areRasterOrderGroupsSupported { return NO; }
+/* tile shaders, imageblocks and framebuffer reads are Apple GPU features (the families Apple8-10 are NO): QuartzCore
+ * takes its other path when these are NO (26th/27th K1 census, P6) */
+- (BOOL)supportsTileShaders { return NO; }
+- (BOOL)isFramebufferReadSupported { return NO; }
+- (BOOL)supportsImageBlocks { return NO; }
 - (BOOL)supportsVertexAmplificationCount:(NSUInteger)n { return n == 1; }
 @end
 
@@ -574,6 +579,17 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
             indexBufferOffset:(NSUInteger)io instanceCount:(NSUInteger)ic baseVertex:(NSInteger)bv baseInstance:(NSUInteger)bi
 {
     [_cb keep:ib];
+    /* 29th K1: a Xid 69 on the 3D class's indexed draw (DRAW_INDEX_BUFFER_BEGIN_END_B, count 4) in SecurityAgent.
+     * The first indexed draws of each process are logged with everything that reaches the class, to find which one. */
+    static int logged;
+    if (__atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 32) {
+        struct nvg_buffer *core = ib && [(id)ib respondsToSelector:@selector(core)] ? [(NVGMTLBuffer *)ib core] : NULL;
+        NVGMTLLog("drawIndexed: prim %lu, %lu indices of type %lu at offset %lu (%%4 = %lu), buffer %s length %lu storage %lu, "
+                  "instances %lu, baseVertex %ld, baseInstance %lu, core %s",
+                  (unsigned long)t, (unsigned long)n, (unsigned long)it, (unsigned long)io, (unsigned long)(io % 4),
+                  ib ? object_getClassName(ib) : "nil", (unsigned long)ib.length, (unsigned long)ib.storageMode,
+                  (unsigned long)ic, (long)bv, (unsigned long)bi, core ? "yes" : "NO");
+    }
     nvg_render_draw_indexed(_c, (uint32_t)t, (uint32_t)n, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io, (uint32_t)ic,
                             (int32_t)bv, (uint32_t)bi);
 }

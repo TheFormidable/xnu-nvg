@@ -120,6 +120,8 @@ struct plane_k {
     uint32_t surface, plane;
     VkDeviceMemory memory;       /* the plane's video memory (the device's own, exported) */
     uint64_t size; uint32_t type;
+    uint64_t reserved;           /* a reservation another grant made before this process (0: none): SURF_STATE says it,
+                                  * and a grant of any other size is refused (NVGA does not grow or shrink one) */
     uint32_t block, granted, dirty, holds[8], valid_vram;
     uint32_t seed, refreshed;    /* IOSurfaceGetSeed (a CPU write moves it); grants again */
     uint32_t compositor;         /* WindowServer took it first (NVGA F4): holds from anyone else are refused, 1: COMPOSITOR (ABI 1.3), 2: NOT_OWNER (older) */
@@ -156,7 +158,8 @@ static int k_vram_fd(void *ctx, uint32_t s, uint32_t p, uint64_t bytes, uint64_t
     struct plane_k *x = find(s, p);
     int e = 0;
     K.last_grant = bytes;
-    if (!x || !bytes || bytes < alloc || bytes % 65536) e = 2;   /* the grant covers the image, in 64 KiB */
+    if (!x || !bytes || bytes < alloc || bytes % 4096) e = 2;   /* the grant covers the image, in pages (NVGA rounds its own reservation) */
+    else if (x->reserved && bytes != x->reserved) e = 2;           /* 23rd K1: asked 65536 of a plane reserved at 28672 */
     else {
         VkDevice dev = nvg_device_vk(K.d);
         if (!x->memory) {
@@ -183,11 +186,11 @@ static int k_state(void *ctx, struct nvga_surf_state *r)
     (void)ctx;
     pthread_mutex_lock(&K.mu);
     struct plane_k *x = find(r->surface, r->plane);
-    if (!x || !x->memory) r->status = NVGA_ST_NO_SURFACE;
+    if (!x || (!x->memory && !x->reserved)) r->status = NVGA_ST_NO_SURFACE;
     else {
         r->status = NVGA_ST_OK; r->block = x->block; r->grants = x->granted;
         r->holds_open = 0; for (unsigned i = 0; i < 8; i++) if (x->holds[i]) r->holds_open++;
-        r->bytes = x->size;
+        r->bytes = x->reserved ? x->reserved : x->size;
         r->ready = r->holds_open == 0; r->valid = x->valid_vram ? NVGA_VALID_VRAM : (NVGA_VALID_VRAM | NVGA_VALID_SYS);
     }
     note(EV_STATE, r->surface, r->plane, r->status);
@@ -386,11 +389,24 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     int r = nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why);
     if (r) fprintf(stderr, "  create: %s\n", why);
     CHECK(r == 0 && a && a->tex && a->memory && a->surface == 7 && a->block == find(7, 0)->block && a->bytes == 256u * 32);
-    CHECK(K.last_grant == 65536);   /* the image's size (8192) rounded to 64 KiB, asked of NVGA */
+    CHECK(K.last_grant == 8192);   /* the image's size (8192), page-rounded, asked of NVGA */
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;
     CHECK(nvg_present_stats(d).textures == 2 && nvg_present_stats(d).imports == 2 + 5 && nvg_present_stats(d).import_refused == 1);
+
+    /* a plane another grant already reserved larger than the image needs (23rd K1: WindowServer's planes, 28672 for an
+     * alloc of 26624): the grant asks exactly that reservation, which NVGA accepts; anything else it refuses */
+    {
+        k_surface(64, 0);
+        find(64, 0)->reserved = 28672;
+        struct nvg_surface_plane rp = one_plane(64, 64, 32, 256, 4);
+        struct nvg_surface_texture *rt = NULL;
+        r = nvg_present_texture_create(d, &t64, &rp, &rt, why, sizeof why);
+        if (r) fprintf(stderr, "  reserved: %s\n", why);
+        CHECK(r == 0 && rt && K.last_grant == 28672);   /* not the image's 8192 */
+        if (rt) nvg_present_texture_destroy(d, rt);
+    }
 
     /* 1. the GPU writes the IOSurface texture: the bytes land in the plane's own memory (zero copy), the hold is opened
      *    and DIRTY sent before the submission, and released once the command buffer completed. Surface 8 is not used:
@@ -579,7 +595,7 @@ static void buffer_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane unknown = one_plane(63, 4096, 4, 4096, 1);
     CHECK(nvg_present_buffer_create(d, &unknown, cpu, &x, why, sizeof why) == -1 && !x && strstr(why, "no descriptor"));
 
-    /* a buffer surface of 4 rows of 4096 bytes: the buffer is those 16384 bytes, granted in 64 KiB */
+    /* a buffer surface of 4 rows of 4096 bytes: the buffer is those 16384 bytes, granted in pages */
     k_surface(60, 0);
     struct nvg_surface_plane bp = one_plane(60, 4096, 4, 4096, 1);
     struct nvg_surface_texture *sb = NULL;
@@ -589,7 +605,7 @@ static void buffer_tests(struct nvg_device *d, struct nvg_cq *q)
     if (!sb) return;
     struct nvg_buffer *b = sb->buf;
     CHECK(b->length == 16384 && b->contents == cpu && b->address && b->storage == NVG_STORAGE_SHARED && b->foreign);
-    CHECK(sb->block == find(60, 0)->block && K.last_grant == 65536);
+    CHECK(sb->block == find(60, 0)->block && K.last_grant == 16384);
     struct nvg_present_stats s1 = nvg_present_stats(d);
     CHECK(s1.buffers == s0.buffers + 1 && s1.textures == s0.textures + 1 && s1.imports == s0.imports + 1);
 

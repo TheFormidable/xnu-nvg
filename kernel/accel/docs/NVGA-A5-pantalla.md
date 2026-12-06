@@ -63,6 +63,26 @@ que un SET_VALUE sobre el objeto original dispara el waiter que NVKMS registra s
 NVKMS seguía dimensionado con el modo (8294400). Así ningún plano tomaba reserva (`scan-allocs` 0, `pool-misses` 2) y flip no tenía
 scanout. Ahora `ps_pool_size` dimensiona el pool igual que `ensure_vram`. Además, la vuelta a casa (flip home) también se cancela tras 1 s sin done (en el 16.º una quedó pendiente más de 2700 vblanks).
 
+**0.6.3 (23.º K1):** WindowServer compone pero CoreDisplay dice "Unable to find display pipe for IOFB service" y no abre
+ningún cliente de display pipe. La pipe de la familia no es un IOService (no sale en ioreg); `IOAccelDisplayPipe::init`
+(25G342 0x49358, al que llama el init heredado) escribe en el IOFramebuffer `IOAccelTypes` (ruta del acelerador en el plano
+IOService), `IOAccelIndex` (índice de la pipe) e `IOAccelRevision` 2, y copia `IOCFPlugInTypes` del acelerador. `nvga-present`
+publica ahora `pipes` (por pipe: clase, proveedor y regid del framebuffer y esas propiedades tal como están), `accel-path`,
+`pipe-no-surface` y `pipe-full`. Solo lectura.
+
+**0.6.4 (23.º K1, causa del blanco):** WindowServer construye su GPU una sola vez, al arrancar (en el 23.º, a las 02:16, sin pipe
+ni capacidades), y CoreDisplay solo entonces mapea cada IOFramebuffer a su display pipe: "Unable to find display pipe for IOFB
+service" para la pipe creada después por `present on`. Un relogin no reinicia WindowServer. Con el boot-arg `nvgadesk=1`, la
+primera publicación de NVGFramebuffer arma Metal y la pantalla desde el kernel (thread call, una vez por arranque): el mismo
+camino que `nvga_ctl metal on` y `present on` sin la comprobación de root, con la tabla de NVGFramebuffer pedida otra vez hasta
+30 s. ioreg `nvga-desk` en el acelerador. Sin el boot-arg no cambia nada.
+
+**0.6.5 (24.º K1):** con 0.6.4 + `nvgadesk=1` + NVGFB 8e72a56 el arranque se colgó a los ~37 s, sin pánico ni líneas de NVGA.
+El thread call de 0.6.4 armaba en cuanto se publicaba NVGFramebuffer, con su apertura todavía en curso, y el barrido y el
+cambio de modo de la familia podían cruzarse con ella. Ahora no se arma nada hasta que la tabla de exportación de NVGFramebuffer
+responde con su dispositivo (se pregunta cada 100 ms, hasta 60 s); después espera 1 s más. Si no responde, se rinde y no arma
+(`nvga-desk` = "gave up"). Es una hipótesis: el arranque sin `nvgadesk` separa las causas.
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |

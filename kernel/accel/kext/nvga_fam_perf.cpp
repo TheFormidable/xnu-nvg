@@ -198,6 +198,9 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
     IOLockUnlock(p->lock);
     log_first(lt, "Temperature(C)", vt, tv == NVGA_PERF_OK ? p->rm.temp.status : p->rm.info.status);
     log_first(lu, "la utilización", vu, p->rm.util.status);
+    if (lu && vu == NVGA_PERF_BAD_RING)   // 0.6.2 (21st K1): what the RM answered, to fix the ring's reading
+        IOLog("NVGA: perf: utilización del RM: tracker %u, count %u (ring %u)\n", p->rm.util.tracker, p->rm.util.count,
+              NVGA_PERF_RING);
     log_first(lf, "la VRAM", vf, p->rm.fb.status);
     if (full)
         publish_diag(p, "open");

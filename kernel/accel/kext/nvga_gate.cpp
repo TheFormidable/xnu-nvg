@@ -537,6 +537,15 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
     return kIOReturnSuccess;
 }
 
+// 0.6.4 (nvgadesk=1, NVGAccelerator.h): {"nvga-metal": true} from the kernel, with the plugin and GL already chosen
+void nvgak::metal_arm_kernel(NVGAccelerator *a)
+{
+    nvga_publish_metal(a, true);
+    a->metal_armed = true;
+    a->setProperty("nvga-metal", kOSBooleanTrue);
+    IOLog("NVGA: 0.6.4 nvgadesk: Metal armado desde el kernel (antes de WindowServer)\n");
+}
+
 void NVGAccelerator::stop(IOService *provider)
 {
     nvgak::perf_stop(this);   // A8: PerformanceStatistics' timers and RM client, before NVGA's own client (a4_stop)
