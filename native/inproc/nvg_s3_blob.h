@@ -124,7 +124,7 @@ void nvg_s3_state_graphics_used(uint8_t state[NVG_S3_STATE_SIZE], int global, in
 /* instance_id: an ALD of a[0x2f8] (gl_InstanceIndex, Metal [[instance_id]]); flat_input: an IPA in constant mode (a
  * flat varying). pb43's exports name both: v_inst and v_quad's vertex (ALD a[0x2f8]) carry +0x000 = 0x10000, v_quad's
  * fragment (IPA.CONSTANT) +0x028 = 1, and the vertex index alone (v_const, ALD a[0x2fc]) or IPA.PASS change nothing. */
-struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input; uint32_t unknown_op; };
+struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input; uint32_t unknown_op, unknown_words[4]; };
 int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m);
 /* The same from a stage's memory instructions (nvg_s3_nvuc_memory), with pb43's words: +0x000 = 0x10000 for a vertex
  * stage that reads the instance index, +0x028 = 1 for a fragment stage with a flat input. */

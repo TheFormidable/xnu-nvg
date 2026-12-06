@@ -141,6 +141,7 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
             while (lo < hi) { size_t mid = (lo + hi) / 2; if (nvg_s3_opclass[mid].op < op) lo = mid + 1; else hi = mid; }
             if (lo == sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0] || nvg_s3_opclass[lo].op != op) {
                 m->unknown_op = op;
+                for (unsigned w = 0; w < 4; w++) m->unknown_words[w] = rd32(c + at + 4*w);
                 return NVG_S3_UNSUPPORTED;
             }
             switch (nvg_s3_opclass[lo].cls) {

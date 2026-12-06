@@ -37,6 +37,13 @@ int main(int argc, const char *argv[])
                 printf("%s %s %s\n", ok ? "PASS" : "FAIL", classes[i], methods[j].name);
             }
         }
+        Method standin = class_getInstanceMethod(objc_getClass("NVGMTLBuffer"),
+            sel_registerName("initStandinWithDevice:bytesNoCopy:length:deallocator:"));
+        char standin_type[16] = {0};
+        if (standin) method_getReturnType(standin, standin_type, sizeof standin_type);
+        int standin_ok = standin && standin_type[0] == '@' && method_getNumberOfArguments(standin) == 6;
+        total++; pass += standin_ok;
+        printf("%s NVGMTLBuffer initStandinWithDevice:bytesNoCopy:length:deallocator:\n", standin_ok ? "PASS" : "FAIL");
         printf("BUFFER_SPI %s %u/%u (selector ABI only; no GPU or tiled layout validation)\n",
                pass == total ? "PASS" : "FAIL", pass, total);
         return pass == total ? 0 : 1;
