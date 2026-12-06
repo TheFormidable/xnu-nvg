@@ -83,6 +83,7 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
     unsigned fPixelRejectLogs = 0;
+    uint64_t fHotplugDeadline = 0;  /* on the framebuffer gate; 0 = no pending disconnect */
     unsigned fNotReadyLogs = 0;                     /* K1 boot 23: answers with no display, logged a few times */
     void logNotReady(const char *who);
     bool fPMWoken = false;   /* IOFramebuffer has reached wake (2) once: doze before that is boot, not display sleep */
@@ -543,8 +544,37 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
         return r;
     }
     NvU32 changed = 0;
-    enum nvgfb_status s = nvgfb_enumerate(fb->fD, &changed);
+    uint64_t now;
+    clock_interval_to_deadline(0, kMillisecondScale, &now);
+    const bool pending = fb->fHotplugDeadline != 0;
+    const bool confirm = pending && now >= fb->fHotplugDeadline;
+    enum nvgfb_status s = nvgfb_enumerate_guarded(fb->fD, &changed, confirm ? NV_TRUE : NV_FALSE);
     FBLOG("hotplug: %s, changed 0x%x, displays %u", nvgfb_status_name(s), changed, fb->fD->ndisplays);
+    if (s != NVGFB_OK) return kIOReturnError;
+    if (changed & NVGFB_CHANGED_PENDING) {
+        /* K1-32: the monitor returned after 1.282 s. Preserve the last
+         * real timing and aperture until offline is confirmed after 2 s.
+         * Do not sleep with the IOGraphics gate held. */
+        if (!pending || confirm) clock_interval_to_deadline(2000, kMillisecondScale, &fb->fHotplugDeadline);
+        fb->setProperty("NVGFBHotplugPending", kOSBooleanTrue);
+        if (fb->fHotplugCall && !fb->fStopping) {
+            fb->retain();
+            if (thread_call_enter_delayed(fb->fHotplugCall, fb->fHotplugDeadline)) fb->release();
+        }
+        FBLOG("hotplug: keeping last real mode; confirmation pending");
+        return kIOReturnSuccess;
+    }
+    fb->fHotplugDeadline = 0;
+    fb->setProperty("NVGFBHotplugPending", kOSBooleanFalse);
+    if (pending && !(changed & NVGFB_CHANGED_ACTIVE) && fb->fLit &&
+        fb->fD->flip.front == 0 && fb->fD->flip.queued == NVGFB_NO_INDEX) {
+        /* Reassert the existing real timing on a recovered cable, but do
+         * not tear down a live external scanout or abandon pending flips. */
+        IOReturn r = fb->lightMode(fb->fD->active_disp, fb->fD->mode);
+        FBLOG("hotplug: recovered within confirmation window, relight %#x", r);
+        if (r != kIOReturnSuccess) return r;
+        changed |= NVGFB_CHANGED_CONNECTION;
+    }
     if (changed & NVGFB_CHANGED_ACTIVE) {
         nvgfb_flip_abandon(fb->fD);              /* the head is gone: its pending flip will never latch */
         fb->setProperty("NVGFBScanoutReady", kOSBooleanFalse);
@@ -648,7 +678,7 @@ IOReturn NVGFramebuffer::gFlipExt(OSObject *o, void *args, void *, void *, void 
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
     struct nvgfb_flip_args *a = (struct nvgfb_flip_args *)args;
-    if (!fb->fOpened || !fb->fLit) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
+    if (!fb->fOpened || !fb->fLit || fb->fHotplugDeadline) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
     if (a->head != fb->fD->head) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
     if (!a->mem) {   /* NVGAccelerator stops presenting: back to buffer 0, in whatever mode is current now */
         a->result = (int)nvgfb_flip_home(fb->fD, a->done, a->ctx, NV_FALSE);
@@ -1115,7 +1145,10 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
 
 IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth, IOPixelAperture ap, IOPixelInformation *pi)
 {
-    NvU32 mi = modeIndex(mode);
+    /* The family's initial mode-0 query means current here, but only if a
+     * real mode has already been programmed. Never allow mode 0 to set one. */
+    NvU32 mi = mode == 0 && activeDisplay() && fD->mode < activeDisplay()->nmodes
+             ? fD->mode : modeIndex(mode);
     if (mi == NVGFB_NO_INDEX || depth != 0 || ap != kIOFBSystemAperture || !pi) {
         if (__atomic_fetch_add(&fPixelRejectLogs, 1u, __ATOMIC_RELAXED) < 16)
             FBLOG("getPixelInformation refused: mode 0x%x depth %u aperture %u info %s opened %d lit %d active %d current %d",

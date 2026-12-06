@@ -23,6 +23,7 @@ struct fake_surf { struct NvKmsKapiCreateSurfaceParams p; };
 static struct {
     int dev_allocs, dev_frees, owner, events_mask;
     int connected[3];
+    int dynamic_fail;   /* 1 + index of handle whose query fails */
     struct NvKmsKapiDisplayMode modes[8]; NvBool pref[8]; NvBool valid[8]; int nmodes;
     int applies, commits, last_commit_flag;
     struct NvKmsKapiRequestedModeSetConfig last_cfg;
@@ -73,7 +74,7 @@ static NvBool f_static(struct NvKmsKapiDevice *d, NvKmsKapiDisplay h, struct NvK
 }
 static NvBool f_dynamic(struct NvKmsKapiDevice *d, struct NvKmsKapiDynamicDisplayParams *p)
 {
-    (void)d; int i = idx_of(p->handle); if (i < 0) return NV_FALSE;
+    (void)d; int i = idx_of(p->handle); if (i < 0 || F.dynamic_fail == i + 1) return NV_FALSE;
     p->connected = (NvU32)F.connected[i];
     if (p->connected) {
         p->edid.bufferSize = 256;
@@ -515,9 +516,22 @@ int main(void)
     CHECK(!F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive && F.last_cfg.headRequestedConfig[0].modeSetConfig.numDisplays == 1);
     CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
 
-    /* hotplug: the driven display goes away; a re-plug with the same EDID is a connection change only */
+    /* K1-32: a transient disconnect must not erase published modes, even
+     * if the direct query reports offline. Failed queries cannot confirm. */
+    NvU32 old_mode = D.mode, old_count = D.disp[0].nmodes;
     F.connected[0] = 0;
-    CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
+    CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK);
+    CHECK(changed == NVGFB_CHANGED_PENDING && D.active_disp == 0 && D.mode == old_mode &&
+          D.disp[0].nmodes == old_count && D.disp[0].connected);
+    F.dynamic_fail = 1;
+    CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_TRUE) == NVGFB_OK);
+    CHECK(changed == NVGFB_CHANGED_PENDING && D.active_disp == 0 && D.disp[0].nmodes == old_count);
+    F.dynamic_fail = 0; F.connected[0] = 1;
+    CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0);
+    CHECK(D.active_disp == 0 && D.mode == old_mode && D.disp[0].nmodes == old_count);
+    /* Sustained disconnect: caller has reached its confirmation deadline. */
+    F.connected[0] = 0;
+    CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_TRUE) == NVGFB_OK);
     CHECK((changed & NVGFB_CHANGED_ACTIVE) && (changed & NVGFB_CHANGED_CONNECTION) && D.active_disp == NVGFB_NO_INDEX);
     F.connected[0] = 1;
     CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
