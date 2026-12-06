@@ -22,15 +22,26 @@ snap() {  # snap TAG
     printf '%s=' "$k"; plutil -extract "0.$k" raw -o - "$d/nvgd.plist" 2>/dev/null; echo
   done > "$d/nvgd-state.txt"
   ioreg -l -w0 -r -c NVGAControl > "$d/ioreg-nvga.txt" 2>&1
+  ioreg -l -w0 -r -c NVGAccelerator > "$d/ioreg-nvgaccelerator.txt" 2>&1
   ioreg -l -w0 -r -c IOFramebuffer > "$d/ioreg-framebuffers.txt" 2>&1
   ioreg -l -w0 -r -c IODisplayConnect > "$d/ioreg-displays.txt" 2>&1
   nvram -p 2>/dev/null | grep -i xnvg > "$d/nvram-xnvg.txt"
   log show --last boot --style compact --predicate \
     'eventMessage CONTAINS[c] "NVRM" OR eventMessage CONTAINS[c] "XnuNvg" OR eventMessage CONTAINS[c] "nvkms" OR eventMessage CONTAINS[c] "nvgd" OR eventMessage CONTAINS[c] "NVGA" OR eventMessage CONTAINS[c] "NVGDisplay" OR eventMessage CONTAINS "10de" OR eventMessage CONTAINS "kConfigOp" OR eventMessage CONTAINS "saveDeviceState" OR eventMessage CONTAINS[c] "panic"' \
     > "$d/log.txt" 2>&1
+  log show --last boot --style compact --predicate '(process == "WindowServer" OR process == "SecurityAgent" OR process == "DockHelper") AND (eventMessage CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "IOSurface" OR eventMessage CONTAINS[c] "display pipe" OR eventMessage CONTAINS[c] "fixed_vert" OR eventMessage CONTAINS[c] "VTMTS")' > "$d/log-presentation.txt" 2>&1
   chmod -R a+rX "$d"
 }
 up() { echo $(( $(date +%s) - ${boot:-0} )); }
+# Fast early snapshots only: avoid waiting on the unified-log store during login.
+for t in 15 30; do
+  n=$(up); [ "$n" -lt "$t" ] && sleep $(( t - n ))
+  d="$O/t$t"; mkdir -p "$d"
+  date -u +%FT%TZ > "$d/when.txt"
+  ioreg -l -w0 -r -c NVGAccelerator > "$d/ioreg-nvgaccelerator.txt" 2>&1
+  ioreg -l -w0 -r -c IOFramebuffer > "$d/ioreg-framebuffers.txt" 2>&1
+  chmod -R a+rX "$d"
+done
 for t in 45 120 300; do
   n=$(up); [ "$n" -lt "$t" ] && sleep $(( t - n ))
   snap "t$t"

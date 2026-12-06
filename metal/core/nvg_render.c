@@ -1274,7 +1274,8 @@ int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t prim, uint32_t count, ui
     if (itype > NVG_INDEX_UINT32) { nvg_cmd_fail(c, -1, "index type %u", itype); return -1; }
     uint32_t isz = itype == NVG_INDEX_UINT32 ? 4 : 2;
     if (ib_off % isz) { nvg_cmd_fail(c, -1, "index buffer offset %llu is not a multiple of %u", (unsigned long long)ib_off, isz); return -1; }
-    if (ib_off + (uint64_t)count * isz > ib->length) { nvg_cmd_fail(c, -1, "%u indices at offset %llu read past the index buffer", count, (unsigned long long)ib_off); return -1; }
+    /* Subtraction avoids wrapping the offset plus the index span. */
+    if (ib_off > ib->length || (uint64_t)count > (ib->length - ib_off) / isz) { nvg_cmd_fail(c, -1, "%u indices at offset %llu read past the index buffer", count, (unsigned long long)ib_off); return -1; }
     if (!count || !instances) return 0;
     VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, ib, ib_off, itype);
     if (!cb) return -1;
@@ -1331,5 +1332,12 @@ int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint
                                      uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset)
 {
     if (!index_buffer) { nvg_cmd_fail(c, -1, "drawIndexedPrimitives:indirectBuffer: without an index buffer"); return -1; }
+    /* Indirect counts are GPU data; the binding itself still has a statically checkable type and range. */
+    if (index_type > NVG_INDEX_UINT32) { nvg_cmd_fail(c, -1, "index type %u", index_type); return -1; }
+    const uint32_t isz = index_type == NVG_INDEX_UINT32 ? 4 : 2;
+    if (index_offset % isz) { nvg_cmd_fail(c, -1, "index buffer offset %llu is not a multiple of %u", (unsigned long long)index_offset, isz); return -1; }
+    if (index_offset >= index_buffer->length || index_buffer->length - index_offset < isz) {
+        nvg_cmd_fail(c, -1, "indirect index binding reads past the index buffer"); return -1;
+    }
     return indirect_draw(c, primitive, index_type, index_buffer, index_offset, indirect, offset);
 }

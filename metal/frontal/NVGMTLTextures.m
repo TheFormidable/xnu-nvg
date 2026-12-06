@@ -960,5 +960,25 @@ __attribute__((visibility("default"))) NSString *NVGMTLLinearRequirementsReport(
                                     r ? "REFUSED: " : "ok", r ? why : ""];
                 }
             }
+    /* K1 28/29 SecurityAgent: exact recorded shapes and aligned comparison, with the actual usage 0x5.
+     * Only queries image creation/requirements; no memory import or submit. */
+    static const struct { uint32_t w, h, bpr; } k1[] = {
+        {13, 16, 64}, {263, 110, 1088}
+    };
+    for (size_t i = 0; i < sizeof k1 / sizeof *k1; i++) {
+        for (unsigned aligned = 0; aligned < 2; aligned++) {
+            const uint32_t bpr = aligned ? (k1[i].bpr + 127u) & ~127u : k1[i].bpr;
+            struct nvg_texture_desc td = { NVG_TEX_2D, 94, k1[i].w, k1[i].h, 1, 1, 1, 1,
+                                           NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_SHARED, 0 };
+            uint64_t size = 0, pitch = 0;
+            uint32_t bits = 0;
+            char why[256] = "";
+            int r = nvg_texture_import_requirements(d, &td, bpr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
+                                                    &size, &bits, &pitch, why, sizeof why);
+            [s appendFormat:@"ws-req-k1 BGR10A2 %ux%u usage 0x5 asked %u pitch %llu alloc %llu types 0x%x %s%s\n",
+                            k1[i].w, k1[i].h, bpr, (unsigned long long)pitch, (unsigned long long)size,
+                            bits, r ? "REFUSED: " : "ok", r ? why : ""];
+        }
+    }
     return s;
 }
