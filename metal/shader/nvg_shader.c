@@ -554,7 +554,10 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
                     : mf.global_store ? "a fragment stage that stores to device memory"
                     : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
     if (why) {
-        if (error) *error = a || b ? fmt("nvg_shader: graphics S3 state: %s, 0x%03x", why, a ? mv.unknown_op : mf.unknown_op)
+        const struct nvg_s3_mem *bad = a ? &mv : &mf;
+        if (error) *error = a || b ? fmt("nvg_shader: graphics S3 state: %s, 0x%03x stage=%s words=%08x,%08x,%08x,%08x",
+                                      why, bad->unknown_op, a ? "vertex" : "fragment",
+                                      bad->unknown_words[0], bad->unknown_words[1], bad->unknown_words[2], bad->unknown_words[3])
                                    : fmt("nvg_shader: no S3 export has shown the graphics state of %s", why);
         res = VK_ERROR_FEATURE_NOT_PRESENT;
         goto fail;

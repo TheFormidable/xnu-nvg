@@ -29,7 +29,22 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
     _device = device; _b = b; _options = options;
     return self;
 }
-- (void)dealloc { nvg_buffer_destroy(_device.core, _b); }   /* released once the GPU is done with it */
+/* SkyLight's private stand-in constructor (K1-30). Reuse the real host-page
+ * import, including its alignment, lifetime and deallocator checks; never make
+ * an apparently valid buffer without backing memory. The private caller's
+ * contract still needs a physical validation. */
+- (instancetype)initStandinWithDevice:(id<MTLDevice>)device bytesNoCopy:(void *)bytes
+                               length:(NSUInteger)length deallocator:(void (^)(void *, NSUInteger))deallocator
+{
+    if (!(self = [super init])) return nil;
+    if (![device isKindOfClass:[NVGMTLDevice class]]) {
+        NVGMTLLog("initStandinWithDevice: refused foreign device %s", device ? object_getClassName(device) : "nil");
+        return nil;
+    }
+    NVGMTLLog("initStandinWithDevice: importing %lu bytes through Shared no-copy", (unsigned long)length);
+    return (id)[device newBufferWithBytesNoCopy:bytes length:length options:MTLResourceStorageModeShared deallocator:deallocator];
+}
+- (void)dealloc { if (_b) nvg_buffer_destroy(_device.core, _b); }   /* released once the GPU is done with it */
 - (struct nvg_buffer *)core { return _b; }
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)length { return (NSUInteger)_b->length; }
