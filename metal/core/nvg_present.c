@@ -656,7 +656,12 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
     int rc = 0, seed_err = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (st->stale || nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
+        if (nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
+        if (st->stale) {
+            nvg_say(why, why_len, "IOSurface %u plane %u: stale import; recreate the resource", st->surface, st->plane);
+            rc = -2;
+            break;
+        }
         size_t i = 0;
         while (i < n && !(v[i].surface == st->surface && v[i].plane == st->plane)) i++;
         if (i < n) continue;
@@ -687,7 +692,9 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
             say_once(pd, LOG_REFRESH_MOVED, "IOSurface %u plane %u: NVGA moved the plane's video memory (block %u, now %u): "
                      "its textures read memory that is no longer the surface; they must be made again", v[i].surface,
                      v[i].plane, v[i].block, block);
-            continue;
+            nvg_say(why, why_len, "IOSurface %u plane %u: VRAM moved; recreate the resource", v[i].surface, v[i].plane);
+            rc = -2;
+            break;
         }
         pthread_mutex_lock(&pd->mu);
         for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
@@ -789,6 +796,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     memcpy(rec->h, h, n * sizeof *h);
     free(h);
     uint64_t opened = 0, refused = 0, not_owner = 0, compositor = 0, dirty = 0, dirty_refused = 0; uint32_t last = 0;
+    int moved = 0;
     for (size_t i = 0; i < n; i++) {
         struct held *x = &rec->h[i];
         /* the hold first: from here a reader of the plane waits for this command buffer */
@@ -833,6 +841,9 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
             mark_stale(pd, x->surface, x->plane);
             say_once(pd, LOG_MOVED, "IOSurface %u plane %u: NVGA moved the plane's video memory (block %u is gone): this command "
                      "buffer's writes do not reach the surface; its textures must be made again", x->surface, x->plane, blocks[i]);
+            nvg_say(why, why_len, "IOSurface %u plane %u: VRAM moved; recreate the resource", x->surface, x->plane);
+            moved = 1;
+            break;
         } else {
             dirty_refused++; if (!e) last = s.status;
             say_once(pd, LOG_DIRTY, "IOSurface %u plane %u: NVGA refused DIRTY (errno %d, status 0x%x)", x->surface, x->plane, e, s.status);
@@ -844,6 +855,10 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     if (last) pd->st.last_status = last;
     pthread_mutex_unlock(&pd->mu);
     atomic_fetch_add(&pd->refs, 1);
+    if (moved) {
+        release_holds(rec, cb);  /* no submission: unwind every opened hold immediately */
+        return -2;
+    }
     if (nvg_cb_on_completed(cb, release_holds, rec)) {
         release_holds(rec, cb);   /* the command buffer takes no more handlers: let go of the holds now */
         return -1;

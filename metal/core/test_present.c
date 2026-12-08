@@ -469,15 +469,18 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     to_buffer(nvg_cb_vk(nvg_cmd_cb(c)), a->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, out->buffer, 1, &region);
     CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0 && count(EV_REFRESH, 7, -1) == 1);
 
-    /* 3. NVGA moved the plane: DIRTY with the old block answers MOVED, the texture is marked stale, the hold is still
-     *    opened and released (the readers wait for this command buffer anyway) */
+    /* 3. NVGA moved the plane: reject the command before submission and unwind holds. */
     find(7, 0)->block = ++K.next_block;
     c = nvg_cmd_create(d, q);
     use_image(c, a->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
     clear(nvg_cb_vk(nvg_cmd_cb(c)), a->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
-    CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 1);
-    wait_released(7, 0);
+    CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "VRAM moved"));
+    nvg_cmd_release(c);
     CHECK(a->stale == 1 && nvg_present_stats(d).moved == 1 && holds_out(7, 0) == 0);
+    c = nvg_cmd_create(d, q);
+    use_image(c, a->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "stale import"));
+    nvg_cmd_release(c);
 
     /* 4. the kernel refuses a hold (its per-plane limit): counted and logged, the frame is still drawn */
     K.hold_limit = 0;

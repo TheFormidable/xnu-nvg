@@ -198,13 +198,13 @@ static void test_one_monitor(void)
     CHECK(x.before == 0 && x.after == 1 && f.count == 1);
     CHECK(x.did == (NVGA_FBREG_DID_REGISTER | NVGA_FBREG_DID_ARM));
     CHECK(r.published == 1 && r.piped == 1 && r.armed == 1 && f.mode_changes == 1 && r.st.arms == 1);
-    CHECK(strcmp(f.log, "count found count pipe pipefb mode") == 0);
+    CHECK(strcmp(f.log, "count found count pipe pipefb count pipe pipefb mode") == 0);
     /* writing 3 again: nothing new to register, so the mode change is delivered again, and nothing is re-registered */
     f.log[0] = 0;
     x = nvga_fbreg_level(&r, &ops, 3, 1);
     CHECK(x.did == (NVGA_FBREG_DID_REGISTER | NVGA_FBREG_DID_REDELIVER) && x.before == 1 && x.after == 1);
     CHECK(f.found_calls == 1 && f.mode_changes == 2 && r.st.arms == 1 && r.st.redeliveries == 1);
-    CHECK(strcmp(f.log, "count mode") == 0);
+    CHECK(strcmp(f.log, "count count pipe pipefb mode") == 0);
     /* level 1 with nothing new: no mode change at all */
     x = nvga_fbreg_level(&r, &ops, 1, 1);
     CHECK(x.did == NVGA_FBREG_DID_REGISTER && f.mode_changes == 2);
@@ -444,8 +444,37 @@ static void test_levels(void)
     CHECK(!nvga_fbreg_should_arm(&z, 0, 1));
 }
 
+static void test_broadcast_revalidation(void)
+{
+    struct fam f; struct nvga_fbreg_ops ops; struct nvga_fbreg r;
+    fam_init(&f, &ops, &r);
+    nvga_fbreg_publish(&r, FB(0), 0);
+    nvga_fbreg_publish(&r, FB(1), 1);
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).status == NVGA_FBREG_DONE);
+    CHECK(f.mode_changes == 1);
+    f.pipes[1] = NULL;
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).status == NVGA_FBREG_PIPE_NULL);
+    CHECK(f.mode_changes == 1);
+    f.pipes[1] = &pipe_objs[1];
+    f.pipe_drives[1] = FB(0);
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).status == NVGA_FBREG_PIPE_OTHER_FB);
+    CHECK(f.mode_changes == 1);
+    f.pipe_drives[1] = FB(1);
+    f.count = 1;
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).status == NVGA_FBREG_PIPE_OTHER_FB);
+    CHECK(f.mode_changes == 1);
+    f.count = 2;
+    f.pipes_known = 0;
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).status == NVGA_FBREG_PIPE_UNKNOWN);
+    CHECK(f.mode_changes == 1);
+    f.pipes_known = 1;
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).did & NVGA_FBREG_DID_REDELIVER);
+    CHECK(f.mode_changes == 2 && f.found_calls == 2);
+}
+
 int main(void)
 {
+    test_broadcast_revalidation();
     test_publish();
     test_one_monitor();
     test_second_monitor();
