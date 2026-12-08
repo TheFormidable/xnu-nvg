@@ -709,6 +709,8 @@ struct rm_card { uint8_t valid, pad0[3]; uint32_t domain; uint8_t bus, slot, fun
 _Static_assert(sizeof(struct rm_card) == 72 && sizeof(struct rm_version) == 72, "RM preflight ABI");
 static struct rm_card g_card; static char g_rm_version[64];
 static int rm_start(void) {
+    int (*independent)(void) = dlsym(M.abi, "nvg_nvrm_independent_transport_v1");
+    if (!independent || independent() != 1) REFUSE("independent NVGRM transport required; replace legacy libnvg_abi");
     int (*start)(void) = dlsym(M.abi, "nvg_nvrm_start_worker_roots");
     int (*op)(const char *, int) = dlsym(M.abi, "nvg_guest_open_control");
     int (*cl)(int) = dlsym(M.abi, "nvg_guest_close");
@@ -720,6 +722,8 @@ static int rm_start(void) {
     int *(*eloc)(void) = dlsym(M.abi, "nvg_errno_location");
     if (!start || !op || !cl || !ver || !card || !caps || !index || !ns || !eloc) REFUSE("RM bridge exports missing");
     int rc = start(); if (rc) REFUSE("RM backend start refused: %d", rc);
+    const char *(*adapter)(void) = dlsym(M.abi, "nvg_nvrm_adapter_name");
+    if (!adapter || !adapter() || strcmp(adapter(), "xnvg-v1")) REFUSE("unexpected RM transport");
     int ctl = op("/dev/nvidiactl", 0x80002);
     if (ctl < 3) REFUSE("RM open nvidiactl: %d", *eloc());
     struct rm_version v = { .cmd = 50 }; uint64_t c = 0; uint32_t idx = 0; int dev = -1;

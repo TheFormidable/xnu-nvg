@@ -120,6 +120,11 @@ EXPORT nvg_result nvg_runtime_open(const nvg_runtime_open_info *info, nvg_runtim
     rt->gipa = (PFN_icd_gipa)dlsym(rt->lib, "vk_icdGetInstanceProcAddr");
     const char *(*identity)(void) = (const char *(*)(void))dlsym(rt->lib, "nvg_backend_identity_v1");
     if (!neg || !rt->gipa || !identity) { free(rt); return fail(NULL, NVG_E_REFUSED, "facade lacks the ICD or identity exports%s", NULL); }
+    int (*independent)(void) = (int (*)(void))dlsym(rt->lib, "nvg_backend_independent_transport_v1");
+    if (!independent || independent() != 1) {
+        dlclose(rt->lib); free(rt);
+        return fail(NULL, NVG_E_REFUSED, "legacy facade refused: independent NVGRM transport required%s", NULL);
+    }
     rt->identity_json = identity();
     char v[32] = "";
     if (!json_field(rt->identity_json, "backend", v, sizeof v) || strcmp(v, "nvidia-proprietary")) {
@@ -216,7 +221,7 @@ EXPORT nvg_result nvg_runtime_identity(nvg_runtime *rt, nvg_identity *out) {
     out->h = (nvg_header){ NVG_STRUCT_IDENTITY, size };
     json_field(rt->identity_json, "manifest_sha256", out->manifest_sha256, sizeof out->manifest_sha256);
     json_field(rt->identity_json, "driver", out->driver_version, sizeof out->driver_version);
-    snprintf(out->rmt_adapter, sizeof out->rmt_adapter, "fable-v0");   /* the only adapter that exists today */
+    snprintf(out->rmt_adapter, sizeof out->rmt_adapter, "xnvg-v1");
     char pci[16];
     if (json_field(rt->identity_json, "pci", pci, sizeof pci)) sscanf(pci, "%x:%x", &out->pci_vendor, &out->pci_device);
     out->rmt_version = 0;                                                 /* RMT not extracted yet (design 08 M1) */

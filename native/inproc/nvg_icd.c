@@ -36,6 +36,8 @@ EXPORT int nvg_backend_owner_v1(const void *address, const char **module, uint64
     return nvg_inproc_owner(address, module, offset);
 }
 EXPORT const char *nvg_backend_error_v1(void) { return nvg_inproc_error(); }
+/* This facade requires a new NVGRM-only ABI before it starts the vendor ICD. */
+EXPORT int nvg_backend_independent_transport_v1(void) { return 1; }
 /* S3: an exported entry point of a mapped vendor module (NVIDIA's compiler, called as the ICD calls it:
  * native/inproc/nvg_s3_compile.h); NULL for a module not mapped or a name it does not export. */
 EXPORT void *nvg_backend_vendor_symbol_v1(const char *module, const char *symbol) {
