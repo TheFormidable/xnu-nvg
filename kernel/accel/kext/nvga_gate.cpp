@@ -428,7 +428,13 @@ bool NVGAccelerator::start(IOService *provider)
     }
     nvga_stay_loaded(this);
     setProperty("nvga-layout", nvgak::layout_text());
-    g_gl_family = getProperty("IOGLBundleName") != nullptr;
+    OSString *inherited_gl = OSDynamicCast(OSString, getProperty("IOGLBundleName"));
+    g_gl_family = inherited_gl && inherited_gl->isEqualTo(nvga_gl_bundles[0].name);
+    if (!g_gl_family)
+        removeProperty("IOGLBundleName");
+    // Never publish a plugin inherited from another driver or stale personality.
+    removeProperty("MetalPluginName");
+    removeProperty("MetalPluginClassName");
     setProperty("nvga-gl", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->key);
     setProperty("nvga-metal-plugin", __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE)->key);
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
@@ -465,10 +471,20 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
     OSBoolean *arm = d ? OSDynamicCast(OSBoolean, d->getObject("nvga-metal")) : nullptr;
     OSString *which = d ? OSDynamicCast(OSString, d->getObject("nvga-metal-plugin")) : nullptr;
     OSString *gl = d ? OSDynamicCast(OSString, d->getObject("nvga-gl")) : nullptr;
-    if (!arm && !which && !gl)
+    const bool requested = d && (d->getObject("nvga-metal") ||
+                                  d->getObject("nvga-metal-plugin") || d->getObject("nvga-gl"));
+    if (!requested)
         return IOGraphicsAccelerator2::setProperties(properties);
+    if ((d->getObject("nvga-metal") && !arm) ||
+        (d->getObject("nvga-metal-plugin") && !which) ||
+        (d->getObject("nvga-gl") && !gl))
+        return kIOReturnBadArgument;
     if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
         return kIOReturnNotPrivileged;
+    // Validate all choices before mutating any property.
+    if ((gl && !gl->isEqualTo(nvga_gl_bundles[0].key)) ||
+        (which && !which->isEqualTo(nvga_metal_plugins[0].key)))
+        return kIOReturnBadArgument;
     if (gl) {
         const struct nvga_gl_bundle *g = nullptr;
         for (const struct nvga_gl_bundle &c : nvga_gl_bundles)

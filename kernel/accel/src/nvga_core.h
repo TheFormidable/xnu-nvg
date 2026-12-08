@@ -121,6 +121,7 @@ struct nvga_plane {
     uint32_t block;               /* name of the current video memory; never 0 while rm_memory != 0              */
     uint32_t valid;               /* NVGA_VALID_*                                                                */
     uint32_t cpu_locks, cpu_write;
+    uint32_t kernel_pins;        /* transient native RM operation; excludes internal budget eviction */
     uint32_t scanout;             /* heads scanning it out, or holding it as the next flip                       */
     struct nvga_grant grants[NVGA_MAX_GRANTS];
     struct nvga_hold holds[NVGA_MAX_HOLDS];
@@ -205,7 +206,7 @@ uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);
 
 /* P7 (docs/NVGA-P7-legado.md): the kext's own access to a plane's video memory, for WindowServer's legacy blits.
  * Contract: nvga_kernel_access, the kext's copy into or out of rm_memory, and nvga_kernel_wrote all happen under ONE
- * hold of the family's lock, so that nobody evicts, moves or pages the plane in between; a blit that failed before
+ * hold of the family's lock, and pin resolved handles across any later allocation that can evict them; a blit that failed before
  * writing anything is not followed by nvga_kernel_wrote, so the plane's validity stays what it was.
  * nvga_kernel_access: write 1 (destination) is NVGA_ST_BUSY while a writer is outstanding or any CPU lock is held;
  * write 0 (source) while a writer is outstanding or a CPU lock writes. Otherwise the video memory holds the newest
@@ -215,6 +216,9 @@ uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);
  * nvga_kernel_wrote: the video memory is now the only newest copy (NVGA_VALID_VRAM), counted in kernel_writes. */
 uint32_t nvga_kernel_access(struct nvga *g, uint32_t surface, uint32_t plane, int write, uint32_t *rm_memory,
                             struct nvga_plane_desc *desc);
+/* Under the family lock, protect an already-resolved allocation against nested eviction. */
+uint32_t nvga_kernel_pin(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t rm_memory);
+void     nvga_kernel_unpin(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t rm_memory);
 void     nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
 
 /* Memory pressure: give back the video memory of planes nobody holds (no grant, hold, CPU lock or scanout),

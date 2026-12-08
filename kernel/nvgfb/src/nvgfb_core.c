@@ -658,8 +658,10 @@ void nvgfb_build_head_off(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 hea
 enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequestedModeSetConfig *cfg,
                               enum NvKmsFlipResult *flip_result)
 {
-    struct NvKmsKapiModeSetReplyConfig *reply = &d->reply;
     if (flip_result) *flip_result = NV_KMS_FLIP_RESULT_INVALID_PARAMS;
+    if (!d || !cfg || !d->k || !d->dev || !d->k->applyModeSetConfig)
+        return NVGFB_ERR_ARGS;
+    struct NvKmsKapiModeSetReplyConfig *reply = &d->reply;
     z(reply, sizeof *reply);
     if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_FALSE)) {
         if (flip_result) *flip_result = reply->flipResult;
@@ -703,13 +705,13 @@ int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
-    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
     struct nvgfb_display *p;
     struct nvgfb_mode *m;
     NvU32 head;
     enum nvgfb_status s;
 
     if (!d || di >= d->ndisplays) return NVGFB_ERR_ARGS;
+    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
     p = &d->disp[di];
     if (!p->connected || mi >= p->nmodes) return fail(d, NVGFB_ERR_NO_MODE, "light: mode index");
     m = &p->modes[mi];
