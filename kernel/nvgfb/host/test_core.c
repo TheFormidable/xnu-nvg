@@ -544,7 +544,9 @@ int main(void)
         CHECK(hp.state == NVGFB_HP_DEGRADED && !nvgfb_hp_can_flip(&hp));
         CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0);
         CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0);
-        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == NVGFB_HP_RETRY_MS && nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == 0 && nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0 && !nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == 0 && nvgfb_hp_can_flip(&hp));
         CHECK(nvgfb_hp_step(&hp, 0, NV_TRUE) == 0 && hp.state == NVGFB_HP_READY && !hp.retries);
     }
     /* Real active timing remains, another advertised mode is absent. */

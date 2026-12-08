@@ -570,11 +570,10 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *notification, void *, void 
     enum nvgfb_status s = nvgfb_enumerate_guarded(fb->fD, &changed, confirm ? NV_TRUE : NV_FALSE);
     FBLOG("hotplug: %s, changed 0x%x, displays %u", nvgfb_status_name(s), changed, fb->fD->ndisplays);
     if (s != NVGFB_OK) changed = NVGFB_CHANGED_PENDING;
-    if ((changed & NVGFB_CHANGED_PENDING) && !fb->fHotplugDeadline)
+    if ((changed & (NVGFB_CHANGED_PENDING | NVGFB_CHANGED_STALE)) && !fb->fHotplugDeadline)
         clock_interval_to_deadline(NVGFB_HP_DEBOUNCE_MS, kMillisecondScale, &fb->fHotplugDeadline);
     NvU32 delay = nvgfb_hp_step(&fb->fHP, changed, confirm ? NV_TRUE : NV_FALSE);
     if (changed & (NVGFB_CHANGED_PENDING | NVGFB_CHANGED_STALE)) {
-        if (changed & NVGFB_CHANGED_STALE) fb->fHotplugDeadline = 0;
         fb->setProperty("NVGFBHotplugPending", kOSBooleanTrue);
         fb->setProperty("NVGFBHotplugState", (unsigned long long)fb->fHP.state, 32);
         fb->setProperty("NVGFBHotplugRetries", (unsigned long long)fb->fHP.retries, 32);
