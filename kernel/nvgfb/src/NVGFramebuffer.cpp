@@ -992,6 +992,7 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 
 void NVGFramebuffer::clearFront()
 {
+    if (fD->flip.front >= NVGFB_NUM_BUFFERS) return;
     struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
     void *va = b->kva;
     IOMemoryMap *map = nullptr;
@@ -999,11 +1000,17 @@ void NVGFramebuffer::clearFront()
         map = fAperture->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
         va = map ? (void *)map->getVirtualAddress() : nullptr;
     }
-    if (!va) { FBLOG("scanout not cleared: no CPU mapping"); return; }
+    if (!va || !nvgfb_scanout_span(b->pitch, b->width, b->height, b->size,
+                                   map ? map->getLength() : b->size)) {
+        if (map) map->release();
+        FBLOG("scanout not cleared: missing or invalid CPU mapping");
+        return;
+    }
     int pattern = 0;
     pattern = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
     const struct nvgfb_display *p = activeDisplay();
-    const bool modeOk = p && fD->mode < p->nmodes;
+    const bool modeOk = p && fD->mode < p->nmodes &&
+        p->modes[fD->mode].width <= b->width && p->modes[fD->mode].height <= b->height;
     if (pattern && modeOk) {
         bzero(va, (size_t)b->pitch * b->height);
         nvgfb_pattern(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height);   /* the visible rectangle */
@@ -1015,18 +1022,20 @@ void NVGFramebuffer::clearFront()
     scanoutProbe("after draw");
 }
 
-/* Reads the front buffer back through a fresh CPU mapping of the published BAR1 range: if the CPU's writes reach
- * VRAM, three probe points return what was drawn (pattern or zero) and a marker written to the buffer's last word
- * reads back; 0xffffffff everywhere means the BAR1 read goes nowhere, other values mean another memory. Logs only. */
+/* Read-only diagnostic: never modify a live compositor surface. */
 void NVGFramebuffer::scanoutProbe(const char *when)
 {
     struct nvgfb_buffer *b = &fD->buf[0];
     const struct nvgfb_display *p = activeDisplay();
-    if (!fAperture || !p || fD->mode >= p->nmodes || !b->pitch) { FBLOG("probe %s: nothing to read", when); return; }
+    if (!fAperture || !p || fD->mode >= p->nmodes || fD->flip.front != 0 ||
+        fD->flip.queued != NVGFB_NO_INDEX) { FBLOG("probe %s: no stable local scanout", when); return; }
     IOMemoryMap *map = fAperture->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
     if (!map) { FBLOG("probe %s: no CPU mapping of the aperture", when); return; }
     volatile UInt32 *va = (volatile UInt32 *)map->getVirtualAddress();
     const NvU32 w = p->modes[fD->mode].width, h = p->modes[fD->mode].height;
+    if (!va || w > b->width || h > b->height || !nvgfb_scanout_span(b->pitch, w, h, b->size, map->getLength())) {
+        map->release(); FBLOG("probe %s: invalid scanout span", when); return;
+    }
     const bool pat = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
     const NvU32 px[3][2] = { { w / 16, h / 6 }, { w / 2, h / 3 }, { w / 2, (h * 5) / 6 } };
     UInt32 got[3], want[3];
@@ -1034,16 +1043,9 @@ void NVGFramebuffer::scanoutProbe(const char *when)
         got[i] = va[((NvU64)px[i][1] * b->pitch) / 4 + px[i][0]];
         want[i] = pat ? nvgfb_pattern_pixel(px[i][0], px[i][1], w, h) : 0;
     }
-    const NvU64 last = (b->size / 4) - 1;   /* past the visible rectangle when the mode is smaller than the buffer */
-    const UInt32 old = va[last];
-    va[last] = 0x5a17c0deu;
-    __asm__ volatile("mfence" ::: "memory");
-    const UInt32 back = va[last];
-    va[last] = old;
-    FBLOG("probe %s: vblanks +%lld, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, marker 0x%08x (was 0x%08x)",
+    FBLOG("probe %s: vblanks +%lld, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x",
           when, (long long)(fVblCount - fDiagVbl0),
-          px[0][0], px[0][1], got[0], want[0], px[1][0], px[1][1], got[1], want[1], px[2][0], px[2][1], got[2], want[2],
-          back, old);
+          px[0][0], px[0][1], got[0], want[0], px[1][0], px[1][1], got[1], want[1], px[2][0], px[2][1], got[2], want[2]);
     map->release();
 }
 
@@ -1070,7 +1072,9 @@ IOReturn NVGFramebuffer::gDiag(OSObject *o, void *, void *, void *, void *)
 
 bool NVGFramebuffer::publishAperture()
 {
+    if (fD->flip.front >= NVGFB_NUM_BUFFERS) return false;
     struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
+    if (!b->mem || !b->size || !nvgfb_scanout_span(b->pitch, b->width, b->height, b->size, b->size)) return false;
     NvU64 phys = 0;
 #if NVGFB_KAPI_ABI_NULLMOTH
     if (!b->kva || !fPhysForVa) return false;
@@ -1085,7 +1089,7 @@ bool NVGFramebuffer::publishAperture()
     fApertureMem = b->mem;
     if (len < b->size) { FBLOG("BAR1 range %llu < scanout %llu", len, b->size); releaseAperture(); return false; }
 #endif
-    if (!phys) { releaseAperture(); return false; }
+    if (!phys || b->size - 1 > ~(NvU64)0 - phys) { releaseAperture(); return false; }
     fAperture = IODeviceMemory::withRange((IOPhysicalAddress)phys, (IOPhysicalLength)b->size);
     if (!fAperture) { releaseAperture(); return false; }
     FBLOG("aperture: BAR1 0x%llx + %llu", phys, b->size);

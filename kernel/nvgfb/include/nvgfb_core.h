@@ -267,6 +267,7 @@ NvU32 nvgfb_refresh_mhz(const struct NvKmsKapiDisplayModeTimings *t);
 NvU32 nvgfb_bytes_per_pixel(enum NvKmsSurfaceMemoryFormat f);
 NvU32 nvgfb_pitch(NvU32 width, NvU32 bpp, NvU32 align);
 NvU64 nvgfb_surface_bytes(NvU32 pitch, NvU32 height);
+NvBool nvgfb_scanout_span(NvU32 pitch, NvU32 w, NvU32 h, NvU64 size, NvU64 mapped);
 
 enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
                                      enum NvKmsSurfaceMemoryFormat fmt, NvBool map_kernel);

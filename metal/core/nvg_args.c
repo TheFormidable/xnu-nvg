@@ -682,7 +682,7 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
         nvg_say(why, why_len, "the device cannot import host memory (VK_EXT_external_memory_host)"); return -1;
     }
     uint64_t al = c->host_pointer_alignment;
-    if (!p || !length || ((uintptr_t)p % al) || (length % al)) {
+    if (!p || !length || length - 1 > UINTPTR_MAX - (uintptr_t)p || ((uintptr_t)p % al) || (length % al)) {
         nvg_say(why, why_len, "pointer %p and length %llu must be multiples of %llu bytes (a page)", p,
                 (unsigned long long)length, (unsigned long long)al);
         return -1;

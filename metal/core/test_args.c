@@ -606,6 +606,7 @@ static void nocopy_tests(struct nvg_device *d, struct nvg_cq *q)
     memset(mem, 0x11, len);
     CHECK(nvg_args_buffer_nocopy(d, mem + 1, len - al, &b, &nc, why, sizeof why) == -1 && strstr(why, "multiples"));
     CHECK(nvg_args_buffer_nocopy(d, mem, len - 1, &b, &nc, why, sizeof why) == -1 && !b);
+    CHECK(nvg_args_buffer_nocopy(d, (void *)(uintptr_t)(UINTPTR_MAX - (al - 1)), 2 * al, &b, &nc, why, sizeof why) == -1 && !b && !nc);
     CHECK(nvg_args_buffer_nocopy(d, mem, len, &b, &nc, why, sizeof why) == 0 && b && nc);
     if (!b) { free(mem); return; }
     CHECK(b->contents == mem && b->length == len && b->address && b->storage == NVG_STORAGE_SHARED);

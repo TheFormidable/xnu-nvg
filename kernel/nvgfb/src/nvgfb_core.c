@@ -480,7 +480,16 @@ NvU32 nvgfb_pitch(NvU32 width, NvU32 bpp, NvU32 align)
 NvU64 nvgfb_surface_bytes(NvU32 pitch, NvU32 height)
 {
     NvU64 s = (NvU64)pitch * height;
+    if (!s || s > ~(NvU64)0 - 0xffffu) return 0;
     return (s + 0xffffu) & ~(NvU64)0xffffu;              /* 64 KiB: the big-page size of vidmem allocations */
+}
+
+/* Check whole-row CPU access against the allocation and actual mapping. */
+NvBool nvgfb_scanout_span(NvU32 pitch, NvU32 w, NvU32 h, NvU64 size, NvU64 mapped)
+{
+    NvU64 rows = (NvU64)pitch * h;
+    return w && h && pitch && !(pitch & 3u) && (NvU64)w * 4u <= pitch &&
+           rows <= size && rows <= mapped ? NV_TRUE : NV_FALSE;
 }
 
 enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
@@ -494,10 +503,12 @@ enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b
     if (!bpp || !(d->caps.primary_formats & (1ull << fmt))) return fail(d, NVGFB_ERR_FORMAT, "format");
     if (!w || !h || (d->caps.max_w && w > d->caps.max_w) || (d->caps.max_h && h > d->caps.max_h))
         return fail(d, NVGFB_ERR_SIZE, "surface size");
+    NvU32 pitch = nvgfb_pitch(w, bpp, d->caps.pitch_align);
+    NvU64 size = nvgfb_surface_bytes(pitch, h);
+    if (!pitch || !size) return fail(d, NVGFB_ERR_SIZE, "surface pitch/size overflow");
     nvgfb_buffer_free(d, b);
     b->width = w; b->height = h; b->format = fmt;
-    b->pitch = nvgfb_pitch(w, bpp, d->caps.pitch_align);
-    b->size = nvgfb_surface_bytes(b->pitch, h);
+    b->pitch = pitch; b->size = size;
 
     /* pitch-linear, uncompressed, in VRAM, not display-cached: the CPU (and later the accelerator) writes it
      * while it is on screen, as nvidia-drm's dumb buffers */

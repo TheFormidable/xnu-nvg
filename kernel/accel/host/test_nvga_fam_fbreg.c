@@ -265,12 +265,12 @@ static void test_count_unknown(void)
     CHECK(x.status == NVGA_FBREG_COUNT_UNKNOWN && f.found_calls == 0 && f.mode_changes == 0 && !r.armed);
     x = nvga_fbreg_level(&r, &ops, 2, 1);
     CHECK(x.status == NVGA_FBREG_COUNT_UNKNOWN && f.rescans == 0 && f.mode_changes == 0);
-    /* level 3: nothing new registered, so the mode change goes again (the family's table is untouched) */
+    /* Unknown count is not authority to broadcast. */
     x = nvga_fbreg_level(&r, &ops, 3, 1);
-    CHECK(x.status == NVGA_FBREG_COUNT_UNKNOWN && x.did == (NVGA_FBREG_DID_REGISTER | NVGA_FBREG_DID_REDELIVER));
-    CHECK(f.found_calls == 0 && f.mode_changes == 1 && !r.armed && !r.poisoned);
+    CHECK(x.status == NVGA_FBREG_COUNT_UNKNOWN && x.did == NVGA_FBREG_DID_REGISTER);
+    CHECK(f.found_calls == 0 && f.mode_changes == 0 && !r.armed && !r.poisoned);
     x = nvga_fbreg_level(&r, &ops, 4, 1);
-    CHECK(x.did == (NVGA_FBREG_DID_REGISTER | NVGA_FBREG_DID_REDELIVER) && f.mode_changes == 2 && r.last_level == 4);
+    CHECK(x.did == NVGA_FBREG_DID_REGISTER && f.mode_changes == 0 && r.last_level == 4);
 }
 
 /* spec 08, acceptance 3: newDisplayPipe gives NULL; the count goes back and the next mode change finds no NULL pipe */
@@ -347,8 +347,8 @@ static void test_walk_stops(void)
     struct nvga_fbreg_result x = nvga_fbreg_level(&r, &ops, 1, 1);
     CHECK(x.status == NVGA_FBREG_COUNT_JUMP && x.before == 0 && x.after == 2 && r.slot[0].registered);
     CHECK(r.piped == 0 && f.found_calls == 1 && r.st.jumps == 1);
-    CHECK((x.did & NVGA_FBREG_DID_ARM) && r.armed);   /* the count grew: spec 08 §1.3 arms */
-    CHECK(nvga_fbreg_register(&r, &ops, 1, &b, &a) == NVGA_FBREG_DONE && f.found_calls == 2 && r.piped == 2u);
+    CHECK(x.did == NVGA_FBREG_DID_REGISTER && !r.armed && r.poisoned);
+    CHECK(nvga_fbreg_register(&r, &ops, 1, &b, &a) == NVGA_FBREG_POISONED && f.found_calls == 1);
 
     fam_init(&f, &ops, &r);
     nvga_fbreg_publish(&r, FB(0), 0);
@@ -356,7 +356,7 @@ static void test_walk_stops(void)
     f.next[f.nnext++] = FAM_OTHER_FB;
     CHECK(nvga_fbreg_register(&r, &ops, 1, &b, &a) == NVGA_FBREG_PIPE_OTHER_FB && b == 0 && a == 1);
     CHECK(r.slot[0].registered && r.piped == 0 && f.pipes[0] != NULL && f.set_calls == 0);   /* the pipe stays */
-    CHECK(nvga_fbreg_should_arm(&r, b, a));
+    CHECK(!nvga_fbreg_should_arm(&r, b, a));
     /* the next walk does not offer head 0 again and goes on with head 1 */
     CHECK(nvga_fbreg_register(&r, &ops, 1, &b, &a) == NVGA_FBREG_DONE && b == 1 && a == 2 && r.piped == 2u);
     CHECK(f.found_calls == 2 && r.st.other_fb == 1);
@@ -390,9 +390,9 @@ static void test_level2(void)
     f.sweep_finds = 1;
     struct nvga_fbreg_result x = nvga_fbreg_level(&r, &ops, 2, 1);   /* no primary needed: it is the family's sweep */
     CHECK(x.status == NVGA_FBREG_DONE && x.before == 0 && x.after == 1 && f.rescans == 1);
-    CHECK(x.did == (NVGA_FBREG_DID_RESCAN | NVGA_FBREG_DID_ARM) && r.armed && f.mode_changes == 1 && f.found_calls == 0);
+    CHECK(x.did == NVGA_FBREG_DID_RESCAN && !r.armed && f.mode_changes == 0 && f.found_calls == 0);
     x = nvga_fbreg_level(&r, &ops, 2, 1);   /* count 1: no sweep, no arming */
-    CHECK(x.did == 0 && f.rescans == 1 && f.mode_changes == 1 && x.before == 1 && x.after == 1);
+    CHECK(x.did == 0 && f.rescans == 1 && f.mode_changes == 0 && x.before == 1 && x.after == 1);
     fam_init(&f, &ops, &r);
     x = nvga_fbreg_level(&r, &ops, 2, 1);   /* the sweep finds nothing */
     CHECK(x.did == NVGA_FBREG_DID_RESCAN && f.rescans == 1 && f.mode_changes == 0 && !r.armed);
@@ -422,8 +422,8 @@ static void test_levels(void)
     /* level 3 without the primary: nothing registered, the mode change delivered again */
     fam_init(&f, &ops, &r);
     struct nvga_fbreg_result x = nvga_fbreg_level(&r, &ops, 3, 1);
-    CHECK(x.status == NVGA_FBREG_NO_PRIMARY && x.did == (NVGA_FBREG_DID_REGISTER | NVGA_FBREG_DID_REDELIVER));
-    CHECK(f.found_calls == 0 && f.mode_changes == 1 && !r.armed);
+    CHECK(x.status == NVGA_FBREG_NO_PRIMARY && x.did == NVGA_FBREG_DID_REGISTER);
+    CHECK(f.found_calls == 0 && f.mode_changes == 0 && !r.armed);
     /* arming happens once per registration that grows the count: four heads one at a time, four arms */
     fam_init(&f, &ops, &r);
     for (uint32_t h = 0; h < NVGA_FBREG_HEADS; h++) {
@@ -436,6 +436,8 @@ static void test_levels(void)
     /* should_arm alone */
     struct nvga_fbreg z;
     memset(&z, 0, sizeof(z));
+    CHECK(!nvga_fbreg_should_arm(&z, 0, 1));
+    z.piped = 1u;
     CHECK(nvga_fbreg_should_arm(&z, 0, 1) && nvga_fbreg_should_arm(&z, 1, 3));
     CHECK(!nvga_fbreg_should_arm(&z, 1, 1) && !nvga_fbreg_should_arm(&z, 2, 1));
     z.poisoned = 1;

@@ -116,6 +116,23 @@ static int attach(NVGMTLDevice *d, char *why, size_t n)
     return 0;
 }
 
+/* Reject values that cannot be represented in the C bridge before
+ * narrowing geometry, including the caller's plane index. */
+static bool surface_geometry_fits(IOSurfaceRef s, NSUInteger plane)
+{
+    size_t count = IOSurfaceGetPlaneCount(s);
+    if (count > 2 || plane >= (count ? count : 1)) return false;
+    if (!count)
+        return IOSurfaceGetWidth(s) <= UINT32_MAX && IOSurfaceGetHeight(s) <= UINT32_MAX &&
+            IOSurfaceGetBytesPerRow(s) <= UINT32_MAX && IOSurfaceGetBytesPerElement(s) <= UINT32_MAX &&
+            IOSurfaceGetElementWidth(s) <= UINT32_MAX && IOSurfaceGetElementHeight(s) <= UINT32_MAX;
+    for (size_t i = 0; i < count; ++i)
+        if (IOSurfaceGetWidthOfPlane(s, i) > UINT32_MAX || IOSurfaceGetHeightOfPlane(s, i) > UINT32_MAX ||
+            IOSurfaceGetBytesPerRowOfPlane(s, i) > UINT32_MAX || IOSurfaceGetBytesPerElementOfPlane(s, i) > UINT32_MAX ||
+            IOSurfaceGetElementWidthOfPlane(s, i) > UINT32_MAX || IOSurfaceGetElementHeightOfPlane(s, i) > UINT32_MAX) return false;
+    return true;
+}
+
 /* MTLTextureDescriptor -> nvg_texture_desc (the fields nvg_present checks; the textures package reads the rest) */
 static struct nvg_texture_desc tex_desc(MTLTextureDescriptor *t)
 {
@@ -225,6 +242,12 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 #else
     char why[320];
     if (attach(self, why, sizeof why)) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u: %s", IOSurfaceGetID(surface), why); return nil; }
+    if (!surface_geometry_fits(surface, plane) || desc.width > UINT32_MAX || desc.height > UINT32_MAX ||
+        desc.depth > UINT32_MAX || desc.mipmapLevelCount > UINT32_MAX || desc.arrayLength > UINT32_MAX ||
+        desc.sampleCount > UINT32_MAX || desc.pixelFormat > UINT32_MAX || desc.usage > UINT32_MAX ||
+        desc.textureType > UINT32_MAX || desc.storageMode > UINT32_MAX) {
+        NVGMTLLog("IOSurface texture: geometry or plane not representable"); return nil;
+    }
     const struct nvg_texture_desc d = tex_desc(desc);
     {   /* which usage CoreAnimation and WindowServer ask for (0 = MTLTextureUsageUnknown, any use): once per value */
         static _Atomic uint32_t seen;   /* bit per usage value below 32 */
@@ -253,6 +276,7 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 #else
     char why[320];
     if (attach(self, why, sizeof why)) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u: %s", IOSurfaceGetID(surface), why); return nil; }
+    if (!surface_geometry_fits(surface, 0)) { NVGMTLLog("IOSurface buffer: geometry not representable"); return nil; }
     const struct nvg_surface_plane p = surface_plane(surface, 0);
     struct nvg_surface_texture *st = NULL;
     const int r = nvg_present_buffer_create(self.core, &p, IOSurfaceGetBaseAddress(surface), &st, why, sizeof why);

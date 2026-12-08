@@ -69,6 +69,7 @@ static uint32_t register_head(struct nvga_fbreg *r, const struct nvga_fbreg_ops 
     if (n1 != n0 + 1) {                /* the family counted it somehow: never offered again */
         r->st.jumps++;
         s->registered = 1;
+        r->poisoned = 1; /* unverified additional table entries */
         return NVGA_FBREG_COUNT_JUMP;
     }
     void *pipe = 0;
@@ -145,7 +146,7 @@ uint32_t nvga_fbreg_register(struct nvga_fbreg *r, const struct nvga_fbreg_ops *
 
 int nvga_fbreg_should_arm(const struct nvga_fbreg *r, uint32_t before, uint32_t after)
 {
-    return !r->poisoned && after > before;
+    return !r->poisoned && after > before && (r->piped & 1u) != 0;
 }
 
 struct nvga_fbreg_result nvga_fbreg_level(struct nvga_fbreg *r, const struct nvga_fbreg_ops *ops, uint32_t level,
@@ -190,12 +191,14 @@ struct nvga_fbreg_result nvga_fbreg_level(struct nvga_fbreg *r, const struct nvg
         res.status = nvga_fbreg_register(r, ops, 1, &res.before, &res.after);
         res.did |= NVGA_FBREG_DID_REGISTER;
     }
-    if (nvga_fbreg_should_arm(r, res.before, res.after)) {
+    /* Count growth alone does not prove a usable display pipe. */
+    const int verified = res.status == NVGA_FBREG_DONE || res.status == NVGA_FBREG_PIPE_NULL;
+    if (verified && nvga_fbreg_should_arm(r, res.before, res.after)) {
         ops->mode_change(ops->ctx);
         r->armed = 1;
         r->st.arms++;
         res.did |= NVGA_FBREG_DID_ARM;
-    } else if (level >= 3 && !r->poisoned) {
+    } else if (level >= 3 && verified && !r->poisoned && (r->piped & 1u) && r->armed) {
         ops->mode_change(ops->ctx);
         r->st.redeliveries++;
         res.did |= NVGA_FBREG_DID_REDELIVER;
