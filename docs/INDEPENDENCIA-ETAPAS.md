@@ -31,3 +31,9 @@ No se ha compilado ni ejecutado ninguna prueba de K1-38. No afirmar 100% todaví
 - The control tool accepts and checks only these independent selections. Old comparison tests that expect the fork selection will need revision in the later test stage.
 - The facade and ABI carry versioned independent-transport markers; NGI rejects an old facade before requesting its identity, and the facade rejects an old ABI before starting RM. NGI now reports xnvg-v1 rather than fable-v0. This is a compatibility guard, not cryptographic attestation.
 - No compilation or tests executed; other comparison tools and nonproduction reference source are not removed yet.
+
+## K1-40: framebuffer target only and transactional allocation
+
+- The production framebuffer no longer contains the NullMoth provider ABI, nvDisplayPointers path, or bridge build target. NVGDisplayDevice and official KAPI are the sole provider. Historical comparison utilities are not part of production.
+- Allocate a candidate scanout, commit its modeset, then release the previous allocation. On rejected commit, release only the candidate and keep the previous core state. The IOKit path attempts to republish a former home aperture after failure. Refuse switching a still-active head in the single-head core; genuine multi-head support remains outstanding. Mapping lifetime across WindowServer clients, hardware commit semantics and error recovery are not established by source review.
+- No build or test run. Old bridge-specific instructions and test fixtures still require an inventory and later revision.
