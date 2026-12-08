@@ -290,7 +290,7 @@ static int po_same(void *x)
 {
     po_ctx *c = (po_ctx *) x;
     struct nvga_plane *p = po_plane(c);
-    return c->r->nv.id == c->id && p && p->block == c->block;
+    return c->r->nv.id == c->id && c->r->nv.plane == c->plane && p && p->block == c->block;
 }
 static void po_unlock(void *x) { nvgak::fam_unlock_unpinned(((po_ctx *) x)->a); }
 static void po_lock(void *x)
@@ -315,7 +315,7 @@ static bool pageoff_bound(NVGAResource *r)
         }
         took = true;
     }
-    bool ok = true;
+    bool ok = false;  // a vanished plane or exhausted retry budget is not a completed copy
     for (int round = 0; round < 4 && r->nv.id; round++) {
         struct nvga_plane *p = core_plane(nvgak::a4_core(a), r->nv.id, r->nv.plane);
         if (!p)
@@ -334,13 +334,16 @@ static bool pageoff_bound(NVGAResource *r)
             continue;
         }
         if (path == NVGA_PO_NOTHING) {
+            ok = true;
             NVGA_SLOT("NVGAResource::pageoff: system memory already current");
         } else if (path == NVGA_PO_DONE_BY_OTHER) {
+            ok = true;
             NVGA_SLOT("NVGAResource::pageoff: copied by another page-off during the wait");
         } else {
             const unsigned long long n = nvaccel_pageoff_copy_begin(&r->nv.copies);
             const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, path == NVGA_PO_FORCED);
             if (st == NVGA_ST_OK) {
+                ok = true;
                 nvaccel_pageoff_copy_end(&r->nv.copies, n);
                 if (path == NVGA_PO_FORCED)
                     NVGA_NOT_YET("NVGAResource::pageoff: forced after the wait for the holds ran out");
@@ -355,6 +358,8 @@ static bool pageoff_bound(NVGAResource *r)
         }
         break;
     }
+    if (!ok)
+        NVGA_NOT_YET("NVGAResource::pageoff: no completed copy");
     nvgak::cache_words(a, r);
     if (took)
         nvgak::fam_unlock_unpinned(a);
