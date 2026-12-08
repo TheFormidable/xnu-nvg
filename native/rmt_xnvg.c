@@ -119,7 +119,7 @@ void rmt_xnvg_count_forget(uintptr_t conn) {
 #define XNVG_VERSION_QUERY 50u   /* '2': NV_RM_API_VERSION_CMD_QUERY */
 
 static int note(void *ctx, kern_return_t kr, int rc) {
-    if (ctx) ((struct rmt_fable_ctx *)ctx)->status = (uint32_t)kr;
+    if (ctx) ((struct rmt_io_ctx *)ctx)->status = (uint32_t)kr;
     return rc;
 }
 
@@ -172,7 +172,7 @@ static int xnvg_close(void *ctx, uintptr_t conn) {
 
 static int xnvg_rm(void *ctx, uintptr_t conn, uint32_t escape, void *arg, size_t size) {
     if (!conn || !arg) return EINVAL;
-    if (!rmt_fable_escape_entry(escape, size)) return EPERM;     /* the same allowlist: never reaches the kernel */
+    if (!rmt_escape_entry(escape, size)) return EPERM;     /* the same allowlist: never reaches the kernel */
     uint64_t in[3] = { escape, (uint64_t)(uintptr_t)arg, size }, err = 0;
     uint32_t n = 1;
     kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, XNVG_SEL_RM, in, 3, &err, &n);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 146: name every VkBool32 of the probe's FEATURES lines, from the vulkan_core.h it was built with."""
 import os,re,sys
-H=os.environ.get('NVG_VULKAN_HEADER',os.path.expanduser('~/nullmoth-claude/build2/build/gpu-src/mesa/include/vulkan/vulkan_core.h'))
+H=os.environ.get('NVG_VULKAN_HEADER',str(__import__('pathlib').Path(__file__).resolve().parents[1] / 'vendor-local/Vulkan-Headers/include/vulkan/vulkan_core.h'))
 src=open(H).read()
 def fields(name):
     m=re.search(r'typedef struct %s \{(.*?)\} %s;'%(name,name),src,re.S)

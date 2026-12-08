@@ -5,13 +5,13 @@
 set -euo pipefail
 [ "$(uname -s)" = Darwin ] || { echo "build_uvmprobe.sh: macOS only"; exit 2; }
 X=$(cd "$(dirname "$0")/../../.." && pwd)
-OGKM=${1:-$HOME/nullmoth-claude/deps/ogkm620}
+OGKM=${1:-$X/vendor-local/ogkm620}
 [ -f "$OGKM/kernel-open/nvidia-uvm/uvm_ioctl.h" ] || { echo "build_uvmprobe.sh: no 620.70.06 tree at $OGKM"; exit 2; }
 mkdir -p "$X/build"
 xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
   -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
   -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$OGKM/kernel-open/nvidia-uvm" -I "$X/include" \
-  "$X/kernel/uvm/u4/uvmprobe.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+  "$X/kernel/uvm/u4/uvmprobe.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_table.c" \
   -framework IOKit -framework CoreFoundation -o "$X/build/uvmprobe"
 shasum -a 256 "$X/build/uvmprobe"
 echo "UVMPROBE BUILD PASS"

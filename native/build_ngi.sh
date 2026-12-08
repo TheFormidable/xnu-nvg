@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [[ $(uname -s) == Darwin && $(uname -m) == x86_64 ]] || { echo "x86_64 macOS required" >&2; exit 2; }
-inc="${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}"
+inc="${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}"
 [[ -f "$inc/vulkan/vulkan.h" ]] || { echo "vulkan.h not found under $inc (set NVG_VULKAN_INCLUDE)" >&2; exit 2; }
 mkdir -p ../build
 cflags=(-arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -I"$inc" -I../include)

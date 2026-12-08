@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 X=$(cd ../../.. && pwd)
 mkdir -p "$X/build"
 xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -pthread \
-  -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -I"$X/metal/core" -I"$X/native/inproc" \
+  -I"${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}" -I"$X/metal/core" -I"$X/native/inproc" \
   layout_oracle.c "$X/metal/core/nvg_device.c" "$X/metal/core/nvg_queue.c" "$X/metal/core/nvg_exec.c" \
   "$X/native/inproc/nvg_s3_keycache.c" "$X/native/inproc/nvg_s3_blob.c" -o "$X/build/layout_oracle"
 echo "ORACLE_BUILD PASS $X/build/layout_oracle $(shasum -a256 "$X/build/layout_oracle" | cut -c1-16)"

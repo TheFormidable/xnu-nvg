@@ -5,7 +5,7 @@
 # (run it with the same environment as test_inproc_icd; libnvg_vulkan.dylib comes from native/build_inproc.sh)
 set -euo pipefail
 cd "$(dirname "$0")"
-inc=${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}
+inc=${NVG_VULKAN_INCLUDE:-$(cd ../.. && pwd)/vendor-local/Vulkan-Headers/include}
 [ -f "$inc/vulkan/vulkan_core.h" ] || { echo "no vulkan/vulkan_core.h under $inc (set NVG_VULKAN_INCLUDE)" >&2; exit 2; }
 mkdir -p ../../build/icd_caps_gen
 python3 gen_icd_caps.py "$inc/vulkan/vulkan_core.h" ../../build/icd_caps_gen/icd_caps_tables.h
