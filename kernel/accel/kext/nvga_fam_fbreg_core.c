@@ -149,6 +149,39 @@ int nvga_fbreg_should_arm(const struct nvga_fbreg *r, uint32_t before, uint32_t 
     return !r->poisoned && after > before && (r->piped & 1u) != 0;
 }
 
+/* The family can change its table after registration. Re-read every entry
+ * immediately before our broadcast; the caller holds the registration lock.
+ * This cannot serialize independent family mutations outside that lock. */
+static uint32_t verify_broadcast(struct nvga_fbreg *r, const struct nvga_fbreg_ops *ops, uint32_t expected)
+{
+    uint32_t count = 0, seen = 0;
+    if (ops->count(ops->ctx, &count) < 0)
+        return NVGA_FBREG_COUNT_UNKNOWN;
+    if (count != expected || count == 0)
+        return NVGA_FBREG_COUNT_JUMP;
+    for (uint32_t i = 0; i < count; i++) {
+        void *pipe = 0, *fb = 0;
+        /* pipe_at checks the actual family's table capacity. */
+        if (ops->pipe_at(ops->ctx, i, &pipe) < 0)
+            return NVGA_FBREG_PIPE_UNKNOWN;
+        if (!pipe)
+            return NVGA_FBREG_PIPE_NULL;
+        if (ops->pipe_fb(ops->ctx, pipe, &fb) < 0)
+            return NVGA_FBREG_PIPE_FB_UNKNOWN;
+        if (!fb)
+            return NVGA_FBREG_PIPE_OTHER_FB;
+        for (uint32_t h = 0; h < NVGA_FBREG_HEADS; h++) {
+            if (r->slot[h].fb != fb) continue;
+            if (seen & (1u << h))
+                return NVGA_FBREG_PIPE_OTHER_FB;
+            seen |= 1u << h;
+        }
+    }
+    if (!(seen & 1u) || (seen & r->piped) != r->piped)
+        return NVGA_FBREG_PIPE_OTHER_FB;
+    return NVGA_FBREG_DONE;
+}
+
 struct nvga_fbreg_result nvga_fbreg_level(struct nvga_fbreg *r, const struct nvga_fbreg_ops *ops, uint32_t level,
                                           int have_machine)
 {
@@ -193,12 +226,21 @@ struct nvga_fbreg_result nvga_fbreg_level(struct nvga_fbreg *r, const struct nvg
     }
     /* Count growth alone does not prove a usable display pipe. */
     const int verified = res.status == NVGA_FBREG_DONE || res.status == NVGA_FBREG_PIPE_NULL;
-    if (verified && nvga_fbreg_should_arm(r, res.before, res.after)) {
+    const int arm = verified && nvga_fbreg_should_arm(r, res.before, res.after);
+    const int redeliver = level >= 3 && verified && !r->poisoned && (r->piped & 1u) && r->armed;
+    if (arm || redeliver) {
+        const uint32_t check = verify_broadcast(r, ops, res.after);
+        if (check != NVGA_FBREG_DONE) {
+            r->last_status = res.status = check;
+            return res;
+        }
+    }
+    if (arm) {
         ops->mode_change(ops->ctx);
         r->armed = 1;
         r->st.arms++;
         res.did |= NVGA_FBREG_DID_ARM;
-    } else if (level >= 3 && verified && !r->poisoned && (r->piped & 1u) && r->armed) {
+    } else if (redeliver) {
         ops->mode_change(ops->ctx);
         r->st.redeliveries++;
         res.did |= NVGA_FBREG_DID_REDELIVER;
