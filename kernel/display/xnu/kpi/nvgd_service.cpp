@@ -28,6 +28,7 @@ public:
 
 private:
     unsigned int fGpuId;
+    bool fReady;
 };
 
 OSDefineMetaClassAndStructors(NVGDisplayDevice, IOService)
@@ -73,9 +74,13 @@ bool NVGDisplayDevice::start(IOService *provider)
         return false;
     }
     fGpuId = gpu_id;
-    setProperty("nvg-gpu-id", (unsigned long long)gpu_id, 32);
-    setProperty("nvg-kapi-version", nvgd_kapi_version());
-    setProperty("nvg-display-abi", (unsigned long long)NVGD_DISPLAY_ABI, 32);
+    if (!setProperty("nvg-gpu-id", (unsigned long long)gpu_id, 32) ||
+        !setProperty("nvg-kapi-version", nvgd_kapi_version()) ||
+        !setProperty("nvg-display-abi", (unsigned long long)NVGD_DISPLAY_ABI, 32)) {
+        IOService::stop(provider);
+        return false;
+    }
+    __atomic_store_n(&fReady, true, __ATOMIC_RELEASE);
     registerService();
     /* D-D14: NVKMS's console restore, on the console thread (it opens the GPU) */
     setProperty("nvg-console", (unsigned long long)nvgd_console_start(gpu_id), 32);
@@ -84,6 +89,7 @@ bool NVGDisplayDevice::start(IOService *provider)
 
 void NVGDisplayDevice::stop(IOService *provider)
 {
+    __atomic_store_n(&fReady, false, __ATOMIC_RELEASE);
     IOService::stop(provider);
 }
 
@@ -93,18 +99,21 @@ IOReturn NVGDisplayDevice::callPlatformFunction(const OSSymbol *functionName, bo
                                                 void *param1, void *param2, void *param3, void *param4)
 {
     if (functionName != nullptr && functionName->isEqualTo("nvgDisplayPointers")) {
-        if (!module_started || param1 == nullptr)
+        if (!param1) return kIOReturnBadArgument;
+        if (!module_started || !__atomic_load_n(&fReady, __ATOMIC_ACQUIRE))
             return kIOReturnNotReady;
         return nvgd_display_ptrs_fill((struct nvgd_display_ptrs *)param1) ? kIOReturnSuccess : kIOReturnUnsupported;
     }
     if (functionName != nullptr && functionName->isEqualTo("nvgDisplayFlipNotifier")) {   /* flip completion */
-        if (!module_started || param1 == nullptr)
+        if (!param1) return kIOReturnBadArgument;
+        if (!module_started || !__atomic_load_n(&fReady, __ATOMIC_ACQUIRE))
             return kIOReturnNotReady;
         return nvgd_display_flip_notifier_fill((struct nvgd_display_flip_notifier *)param1) ? kIOReturnSuccess
                                                                                           : kIOReturnUnsupported;
     }
     if (functionName != nullptr && functionName->isEqualTo("nvgDisplayMemRM")) {   /* RM handles of KAPI memory */
-        if (!module_started)
+        if (!param1) return kIOReturnBadArgument;
+        if (!module_started || !__atomic_load_n(&fReady, __ATOMIC_ACQUIRE))
             return kIOReturnNotReady;
         return nvgd_display_mem_rm_fill((struct nvgd_display_mem_rm *)param1) ? kIOReturnSuccess : kIOReturnBadArgument;
     }
@@ -120,6 +129,8 @@ bool NVGDisplayDevice::serializeProperties(OSSerialize *s) const
     struct nvgd_stats st;
     char *buf;
 
+    if (!__atomic_load_n(&fReady, __ATOMIC_ACQUIRE))
+        return IOService::serializeProperties(s);
     self->setProperty("nvg-console", (unsigned long long)nvgd_console_state(fGpuId), 32);
     nvgd_get_stats(&st);
     self->setProperty("nvg-rm-calls", st.rm_calls, 64);

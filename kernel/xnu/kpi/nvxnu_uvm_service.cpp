@@ -184,6 +184,7 @@ IOReturn XnuNvgUVMC::clientClose(void)
     bool was_open;
 
     IOLockLock(lock);
+    if (closing) { IOLockUnlock(lock); return kIOReturnSuccess; }
     closing = true;
     while (busy != 0)
         IOLockSleep(lock, &busy, THREAD_UNINT);
@@ -220,6 +221,9 @@ IOReturn XnuNvgUVMC::externalMethod(uint32_t selector, IOExternalMethodArguments
     (void)dispatch;
     (void)target;
     (void)reference;
+    if (!args || (args->scalarInputCount && !args->scalarInput) ||
+        (args->scalarOutputCount && !args->scalarOutput))
+        return kIOReturnBadArgument;
     if (args->structureInputSize != 0 || args->structureOutputSize != 0 || args->structureInputDescriptor != nullptr ||
         args->structureOutputDescriptor != nullptr)
         return kIOReturnBadArgument;

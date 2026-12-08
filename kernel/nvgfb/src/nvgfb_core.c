@@ -1124,8 +1124,10 @@ void nvgfb_dt_from_kapi(const struct NvKmsKapiDisplayModeTimings *t, struct nvgf
 int nvgfb_dt_to_kapi(const struct nvgfb_dt *i, struct NvKmsKapiDisplayModeTimings *t)
 {
     NvU64 tot;
-    if (!i->h_active || !i->v_active || !i->pixel_clock_hz || i->pixel_clock_hz > 0xffffffffull) return 0;
-    if (i->h_sync_offset + i->h_sync_width > i->h_blank || i->v_sync_offset + i->v_sync_width > i->v_blank) return 0;
+    if (!i || !t || !i->h_active || !i->v_active || !i->pixel_clock_hz || i->pixel_clock_hz > 0xffffffffull) return 0;
+    if (i->h_blank > 0xffffffffu - i->h_active || i->v_blank > 0xffffffffu - i->v_active ||
+        i->h_sync_offset > i->h_blank || i->h_sync_width > i->h_blank - i->h_sync_offset ||
+        i->v_sync_offset > i->v_blank || i->v_sync_width > i->v_blank - i->v_sync_offset) return 0;
     z(t, sizeof *t);
     t->pixelClockHz = (NvU32)i->pixel_clock_hz;
     t->hVisible = i->h_active; t->hSyncStart = i->h_active + i->h_sync_offset;
@@ -1135,7 +1137,11 @@ int nvgfb_dt_to_kapi(const struct nvgfb_dt *i, struct NvKmsKapiDisplayModeTiming
     t->flags.hSyncPos = i->h_sync_positive ? 1 : 0; t->flags.hSyncNeg = i->h_sync_positive ? 0 : 1;
     t->flags.vSyncPos = i->v_sync_positive ? 1 : 0; t->flags.vSyncNeg = i->v_sync_positive ? 0 : 1;
     tot = (NvU64)t->hTotal * t->vTotal;
-    t->refreshRate = (NvU32)(((NvU64)t->pixelClockHz * 1000u + tot / 2) / tot);
+    {
+        NvU64 refresh = ((NvU64)t->pixelClockHz * 1000u + tot / 2) / tot;
+        if (!refresh || refresh > 0xffffffffull) { z(t, sizeof *t); return 0; }
+        t->refreshRate = (NvU32)refresh;
+    }
     return 1;
 }
 
@@ -1145,8 +1151,8 @@ NvU32 nvgfb_edid_block(const struct nvgfb_display *p, NvU32 block, NvU8 *out, Nv
 {
     NvU32 off;
     if (!p || !out || block == 0 || out_len < 128) return 0;
+    if (block > p->edid_len / 128u || p->edid_len > sizeof p->edid) return 0;
     off = (block - 1) * 128u;
-    if (off + 128u > p->edid_len) return 0;
     cp(out, p->edid + off, 128);
     return 128;
 }
@@ -1155,7 +1161,8 @@ NvU32 nvgfb_edid_block(const struct nvgfb_display *p, NvU32 block, NvU8 *out, Nv
 int nvgfb_edid_equal(const struct nvgfb_display *a, const struct nvgfb_display *b);
 int nvgfb_edid_equal(const struct nvgfb_display *a, const struct nvgfb_display *b)
 {
-    return a->edid_len == b->edid_len && same(a->edid, b->edid, a->edid_len);
+    return a && b && a->edid_len <= sizeof a->edid && b->edid_len <= sizeof b->edid &&
+           a->edid_len == b->edid_len && same(a->edid, b->edid, a->edid_len);
 }
 
 /* ---- diagnostic test pattern ---------------------------------------------------------------------------------- */
@@ -1173,7 +1180,7 @@ NvU32 nvgfb_pattern_pixel(NvU32 x, NvU32 y, NvU32 w, NvU32 h)
 void nvgfb_pattern(void *dst, NvU32 pitch, NvU32 w, NvU32 h)
 {
     NvU32 x, y;
-    if (!dst || pitch < w * 4u) return;
+    if (!dst || !w || !h || (NvU64)pitch < (NvU64)w * 4u) return;
     for (y = 0; y < h; y++) {
         NvU32 *row = (NvU32 *)(void *)((NvU8 *)dst + (NvU64)y * pitch);
         for (x = 0; x < w; x++) row[x] = nvgfb_pattern_pixel(x, y, w, h);

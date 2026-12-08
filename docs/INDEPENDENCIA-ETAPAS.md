@@ -65,3 +65,7 @@ Replace the hardcoded vertex format exclusion with vkGetPhysicalDeviceFormatProp
 ## K1-47 — native GPU occlusion query counting
 
 Add precise occlusion query capability negotiation, Vulkan query pool creation and lifetime, GPU-side query reset/begin/end/copy to a retained Metal visibility buffer, and transfer hazard registration. Supports distinct 64-bit Counting result offsets per render pass, explicitly rejects Boolean, repeated offset accumulation and active queries crossing a segment barrier. Query pools are owned by the command buffer until retirement. No tests or build. Boolean normalization, accumulation and shader atomics/ICB/AIR coverage remain pending.
+
+## K1-48 — parallel native kext source pass
+
+NVGRM: owner-task enforcement on RMT scalar methods, range overflow guards and single-owner close. NVGUVM: single-owner connection close, validate scalar pointers, checked physical/DMA range arithmetic and coherent mask fallback. NVGDisplay: validate service publication, gate native KAPI table access on readiness, clear memory-handle output on failure. NVGFramebuffer: checked detailed timings, EDID indexing and pattern pitch. NVGAccelerator: undo incorrect fixed VA mapping with its original RM DMA object rather than deriving a window from the wrong address; accurate rollback statistics. All changes remain source-only. Full device teardown/recovery and concurrent publication/withdrawal, hardware timings, DMA and VA mapping contracts require later validation. No builds or tests.
