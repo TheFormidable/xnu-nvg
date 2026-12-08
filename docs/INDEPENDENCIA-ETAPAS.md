@@ -53,3 +53,7 @@ Pin the destination RM allocation across source residency resolution (internal b
 ## K1-44 — native surface retirement and producer ownership
 
 Reap detached caches on the existing publisher work loop, retire completed holds during VRAM eviction, refuse page-on across outstanding producers, serialize foreign writer hold allocation under the family lock, clear refused surface-state records, and publish cache-current only after successful requests. Record CPU seeds at successful acquisition rather than after releasing the family lock. Same-task independent queues, cross-process reader acquisition, verified RM recovery and stop remain unresolved. This is stage-1 source work, not a hardware result.
+
+## K1-45 — Metal texture acceleration over the native proprietary Vulkan ICD
+
+Revised image and buffer-image transfer encoding: explicit usage guards, depth/stencil aspect separation, overlapping same-image view rejection, dimension/format checks, bounds-safe pitch and staging size arithmetic, cube layer count validation and safe mip shifts. All transfer operations still dispatch directly through the runtime Vulkan table, with no NVK or Mesa dependency introduced. This is source implementation only; texture atomics, GPU-encoded indirect command buffers, shader compiler coverage and cross-process read acquisition remain pending. No build or tests.
