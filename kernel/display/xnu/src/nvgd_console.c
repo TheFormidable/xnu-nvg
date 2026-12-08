@@ -157,14 +157,15 @@ static void console_work(void *arg)
         con_log(NVKMS_LOG_LEVEL_ERROR, c->gpu_id, "allocateDevice failed (GPU open, RM objects or NVKMS device)");
         return;
     }
-    c->device = dev;
     if (!con.kapi.grabOwnership(dev)) {
+        con.kapi.freeDevice(dev);
         __atomic_store_n(&c->state, NVGD_CONSOLE_FAILED, __ATOMIC_RELEASE);
         con_log(NVKMS_LOG_LEVEL_ERROR, c->gpu_id, "grabOwnership failed (another owner?)");
         return;
     }
     /* NVKMS ReleaseModesetOwnership -> RestoreConsole -> nvEvoRestoreConsole */
     con.kapi.releaseOwnership(dev);
+    c->device = dev;
     __atomic_store_n(&c->state, NVGD_CONSOLE_RESTORED, __ATOMIC_RELEASE);
     con_log(NVKMS_LOG_LEVEL_INFO, c->gpu_id, "ownership released: NVKMS ran its console restore");
     console_report(c, dev);

@@ -133,18 +133,20 @@ uint32_t nvga_vamap_map(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_mem
     return NV_OK;
 }
 
-void nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va)
+uint32_t nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va)
 {
     uint32_t w = 0;
-    if (!v->open || window_of(va, 0x1000, &w) != NV_OK || !v->h_window[w])
-        return;                                      /* closed: the windows' free took their mappings along */
+    if (!v->open) return NV_OK; /* windows' free took their mappings along */
+    if (!h_memory || window_of(va, 0x1000, &w) != NV_OK || !v->h_window[w])
+        return NV_ERR_INVALID_ARGUMENT;
     const uint32_t status = unmap_window(rm, v, w, h_memory, va);
     if (status != NV_OK) {
         v->st.unmap_failed++;                        /* the memory went first: its free took the mapping along */
         nvga_lg(rm, "vamap: unmap failed", va, status);
-        return;
+        return status;
     }
     v->st.unmaps++;
+    return NV_OK;
 }
 
 void nvga_vamap_open(struct nvga_vamap *v)

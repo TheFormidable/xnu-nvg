@@ -423,7 +423,7 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
     NVGFramebuffer *fb = (NVGFramebuffer *)(uintptr_t)data;   /* NVKMS lock held: no KAPI calls here */
     OSIncrementAtomic64(&fb->fVblCount);
     fb->fVblStampNs = timestamp;
-    if (fb->fVblOn && fb->fVblProc) fb->kick(fb->fVblCall);
+    if (__atomic_load_n(&fb->fVblOn, __ATOMIC_ACQUIRE)) fb->kick(fb->fVblCall);
     if (fb->fD && fb->fD->flip.queued != NVGFB_NO_INDEX) fb->kick(fb->fPollCall);   /* a hint; gPoll decides */
 }
 
@@ -482,8 +482,17 @@ void NVGFramebuffer::publishFlipStats()
 void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    IOFBInterruptProc proc = fb->fVblProc;
-    if (!fb->fStopping && fb->fVblOn && proc) proc(fb->fVblTarget, fb->fVblRef);
+    IOFBInterruptProc proc = nullptr; OSObject *target = nullptr; void *ref = nullptr;
+    if (fb->fConnLock && !fb->fStopping) {
+        IOLockLock(fb->fConnLock);
+        if (__atomic_load_n(&fb->fVblOn, __ATOMIC_ACQUIRE) && fb->fVblProc) {
+            proc = fb->fVblProc; target = fb->fVblTarget; ref = fb->fVblRef;
+            if (target) target->retain();
+        }
+        IOLockUnlock(fb->fConnLock);
+    }
+    if (proc && !fb->fStopping) proc(target, ref);
+    if (target) target->release();
     fb->release();   /* the retain kick() took */
 }
 
@@ -1434,7 +1443,12 @@ IOReturn NVGFramebuffer::registerForInterruptType(IOSelect type, IOFBInterruptPr
 {
     if (type == kIOFBVBLInterruptType) {
         if (!fTable.registerVblankIntrCallback) return kIOReturnUnsupported;   /* never a timer posing as vblank */
-        fVblProc = proc; fVblTarget = target; fVblRef = ref; fVblOn = true;
+        if (!proc || !fConnLock || fStopping) return kIOReturnBadArgument;
+        IOLockLock(fConnLock);
+        if (fVblProc) { IOLockUnlock(fConnLock); return kIOReturnBusy; }
+        fVblProc = proc; fVblTarget = target; fVblRef = ref;
+        __atomic_store_n(&fVblOn, true, __ATOMIC_RELEASE);
+        IOLockUnlock(fConnLock);
         if (iref) *iref = (void *)&fVblProc;
         return kIOReturnSuccess;
     }
@@ -1453,7 +1467,12 @@ IOReturn NVGFramebuffer::registerForInterruptType(IOSelect type, IOFBInterruptPr
 
 IOReturn NVGFramebuffer::unregisterInterrupt(void *iref)
 {
-    if (iref == (void *)&fVblProc) { fVblOn = false; fVblProc = nullptr; return kIOReturnSuccess; }
+    if (iref == (void *)&fVblProc && fConnLock) {
+        IOLockLock(fConnLock);
+        __atomic_store_n(&fVblOn, false, __ATOMIC_RELEASE);
+        fVblProc = nullptr; fVblTarget = nullptr; fVblRef = nullptr;
+        IOLockUnlock(fConnLock); return kIOReturnSuccess;
+    }
     if (iref == (void *)&fConnProc && fConnLock) {
         IOLockLock(fConnLock); fConnOn = false; fConnProc = nullptr; fConnTarget = nullptr; fConnRef = nullptr;
         IOLockUnlock(fConnLock); return kIOReturnSuccess;
@@ -1463,7 +1482,12 @@ IOReturn NVGFramebuffer::unregisterInterrupt(void *iref)
 
 IOReturn NVGFramebuffer::setInterruptState(void *iref, UInt32 state)
 {
-    if (iref == (void *)&fVblProc) { fVblOn = state != 0; return kIOReturnSuccess; }
+    if (iref == (void *)&fVblProc && fConnLock) {
+        IOLockLock(fConnLock);
+        if (!fVblProc) { IOLockUnlock(fConnLock); return kIOReturnNotReady; }
+        __atomic_store_n(&fVblOn, state != 0, __ATOMIC_RELEASE);
+        IOLockUnlock(fConnLock); return kIOReturnSuccess;
+    }
     if (iref == (void *)&fConnProc && fConnLock) {
         IOLockLock(fConnLock); fConnOn = state != 0; bool owed = fConnOn && fConnOwed; IOLockUnlock(fConnLock);
         if (owed) kick(fHotplugCall);

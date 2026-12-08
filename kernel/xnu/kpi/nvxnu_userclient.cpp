@@ -222,12 +222,17 @@ uint64_t XnuNvgRMT::mapRM(uint64_t length, uint64_t flags, uint64_t *address)
         if (m->umap == nullptr) {  /* the pages one by one, as before */
             IOLog("XnuNvgRM: mapping %llu bytes of system memory through its buffer failed; mapping its pages\n",
                   (unsigned long long)len);
-            (void)nvxnu_rmt_map_ranges(rm, len);
+            const int rc = nvxnu_rmt_map_ranges(rm, len);
+            if (rc != 0) {
+                nvxnu_rmt_map_put(rm);
+                IOFree(m, sizeof(*m));
+                return (uint64_t)(-rc);
+            }
         } else if (OSCompareAndSwap(0, 1, &memMapLogged)) {  /* once per boot: the new path is in use */
             IOLog("XnuNvgRM: system memory mapped through its buffer (first: %llu bytes)\n", (unsigned long long)len);
         }
     }
-    if (m->umap == nullptr && rm->mem == nullptr)
+    if (m->umap == nullptr && rm->mem == nullptr && rm->ranges != nullptr && rm->count != 0)
         m->umap = nvxnu_kpi_map_user(task, (const unsigned long long *)rm->ranges, rm->count, rm->cache,
                                      rm->read_only || (flags & RMT_MAP_READ_ONLY), (unsigned long long *)&m->address);
     if (m->umap == nullptr) {

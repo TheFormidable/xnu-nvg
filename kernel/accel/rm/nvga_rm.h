@@ -193,7 +193,7 @@ void     nvga_vamap_open(struct nvga_vamap *v);
  * RM's status. */
 uint32_t nvga_vamap_map(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va, uint64_t bytes);
 /* Undo a map. After nvga_vamap_close, nothing (the windows' free took the mappings along). */
-void     nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va);
+uint32_t nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va);
 /* Free the windows (and every mapping in them), before the RM client closes. */
 void     nvga_vamap_close(struct nvga_rm *rm, struct nvga_vamap *v);
 #ifdef __cplusplus

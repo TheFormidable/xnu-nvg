@@ -415,6 +415,7 @@ static uint32_t map_target(NVGAccelerator *a, NVGAMemoryMap *m, uint32_t *h, uin
         return MAP_NO_PLANE;
     const uint32_t flags = *(const volatile uint32_t *) ((const uint8_t *) m + MAP_FLAGS);
     uint64_t len = (flags & MAP_RESERVED) ? (uint64_t) m->getAssignedGPUVirtualAddressLength() : (uint64_t) m->getLength();
+    if (len > UINT64_MAX - 0xfffu) return MAP_SIZE;
     len = (len + 0xfffu) & ~0xfffull;
     if (!len || len > p->vram_bytes)
         return MAP_SIZE;   // more GPU addresses than the plane has memory: refused, never a partial map
@@ -438,8 +439,15 @@ nvga_ret_t NVGAMemoryMap::commitIntoGPUPageTable()   // slot 46: true when commi
     const uint32_t why = rm ? map_target(a, this, &h, &va, &bytes) : (uint32_t) MAP_NO_PLANE;
     uint32_t st = why;
     if (why == MAP_OK) {
-        if (nv.committed)
-            nvga_vamap_unmap(rm, &g_ev.va, nv.h_memory, nv.va);   // committed again: the old mapping goes first
+        if (nv.committed && h == nv.h_memory && va == nv.va && bytes == nv.bytes) {
+            if (took) nvgak::fam_unlock(a);
+            return 1;
+        }
+        if (nv.committed && nvga_vamap_unmap(rm, &g_ev.va, nv.h_memory, nv.va) != 0) {
+            g_ev.st.commit_failed++;
+            if (took) nvgak::fam_unlock(a);
+            return 0;
+        }
         nv.committed = 0;
         if (!g_ev.va.open && !__atomic_load_n(&g_ev.stop, __ATOMIC_ACQUIRE))
             nvga_vamap_open(&g_ev.va);
@@ -502,7 +510,11 @@ nvga_ret_t NVGAMemoryMap::updateGPUPageTable()   // slot 48
     uint64_t va = 0, bytes = 0;
     const uint32_t why = rm ? map_target(a, this, &h, &va, &bytes) : (uint32_t) MAP_NO_PLANE;
     if (rm && nv.committed && (why != MAP_OK || h != nv.h_memory || va != nv.va || bytes != nv.bytes)) {
-        nvga_vamap_unmap(rm, &g_ev.va, nv.h_memory, nv.va);
+        if (nvga_vamap_unmap(rm, &g_ev.va, nv.h_memory, nv.va) != 0) {
+            g_ev.st.commit_failed++;
+            if (took) nvgak::fam_unlock(a);
+            return 0;
+        }
         nv.committed = 0;
         if (why == MAP_OK && nvga_vamap_map(rm, &g_ev.va, h, va, bytes) == 0) {
             nv.h_memory = h, nv.va = va, nv.bytes = bytes, nv.committed = 1;

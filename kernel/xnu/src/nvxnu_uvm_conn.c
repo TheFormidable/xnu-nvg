@@ -39,17 +39,19 @@ void nvxnu_uvm_conn_close(struct nvxnu_uvm_conn *c)
 enum nvxnu_uvmc_status nvxnu_uvm_conn_call(struct nvxnu_uvm_conn *c, unsigned int selector, const unsigned long long *in,
                                            unsigned int nin, unsigned long long *out, unsigned int nout)
 {
-    if (c->file == 0)
+    if (!c || c->file == 0)
         return NVXNU_UVMC_NOT_OPEN;
     if (selector == NVXNU_UVM_SELECTOR_SET_FD) {
         int rc;
 
         /* native/uvm_fd.c: IOConnectCallScalarMethod(conn, SET_FD, &fd, 1, 0, 0) */
-        if (nin != 1 || nout != 0 || in[0] > 0x7fffffffu)
+        if (nin != 1 || nout != 0 || !in || in[0] > 0x7fffffffu)
             return NVXNU_UVMC_BAD_ARGUMENT;
-        if (c->fd >= 0)
-            return NVXNU_UVMC_BUSY;  /* the guest sets it once, at open */
+        int expected = -1;
+        if (!__atomic_compare_exchange_n(&c->fd, &expected, -2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            return NVXNU_UVMC_BUSY; /* -2: a bind is in progress, -1: unbound */
         rc = nvxnu_uvm_bind_fd(c->file, c->task, (int)in[0]);
+        __atomic_store_n(&c->fd, rc == 0 ? (int)in[0] : -1, __ATOMIC_RELEASE);
         if (rc == -UVMC_EBUSY)
             return NVXNU_UVMC_BUSY;
         if (rc == -UVMC_ENOMEM)
@@ -58,12 +60,13 @@ enum nvxnu_uvmc_status nvxnu_uvm_conn_call(struct nvxnu_uvm_conn *c, unsigned in
             return NVXNU_UVMC_BAD_ARGUMENT;
         if (rc != 0)
             return NVXNU_UVMC_ERROR;
-        c->fd = (int)in[0];
         return NVXNU_UVMC_OK;
     }
     /* native/uvm_fd.c: IOConnectCallScalarMethod(conn, cmd, &arg, 1, &out, &n) with n == 1 */
-    if (nin != 1 || nout != 1)
+    if (nin != 1 || nout != 1 || !in || !out)
         return NVXNU_UVMC_BAD_ARGUMENT;
+    if (__atomic_load_n(&c->fd, __ATOMIC_ACQUIRE) == -2)
+        return NVXNU_UVMC_BUSY;
     out[0] = (unsigned long long)(long long)nvxnu_uvm_ioctl(c->file, selector, in[0]);
     return NVXNU_UVMC_OK;
 }

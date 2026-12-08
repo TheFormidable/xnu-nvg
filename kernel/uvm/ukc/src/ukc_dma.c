@@ -130,7 +130,12 @@ void dma_unmap_page_attrs(struct device *dev, dma_addr_t addr, size_t size, enum
                           unsigned long attrs)
 {
     (void)dir; (void)attrs;
-    unmap(dev, addr & PAGE_MASK, PAGE_ALIGN((addr & ~PAGE_MASK) + size), "dma_unmap_page");
+    size_t first = addr & ~PAGE_MASK;
+    if (!size || size > (size_t)-1 - first || first + size > (size_t)-1 - (PAGE_SIZE - 1)) {
+        WARN_ONCE(1, "ukc: invalid DMA unmap span");
+        return;
+    }
+    unmap(dev, addr & PAGE_MASK, PAGE_ALIGN(first + size), "dma_unmap_page");
 }
 
 phys_addr_t dma_to_phys(struct device *dev, dma_addr_t addr)
@@ -172,13 +177,18 @@ void *dma_alloc_attrs(struct device *dev, size_t size, dma_addr_t *handle, gfp_t
 
 void dma_free_attrs(struct device *dev, size_t size, void *cpu, dma_addr_t handle, unsigned long attrs)
 {
-    unsigned int order = get_order(size);
+    unsigned int order;
     struct page *p;
     (void)attrs;
-    if (!cpu) return;
-    unmap(dev, handle, PAGE_SIZE << order, "dma_free_attrs");
+    if (!cpu || !dev || !size || size > (size_t)-1 - (PAGE_SIZE - 1)) return;
+    order = get_order(size);
+    if (order >= sizeof(size_t) * 8 - PAGE_SHIFT) return;
     p = ukc_virt_to_page(cpu);
-    if (!p) { WARN(1, "ukc: dma_free_attrs(%p): not from dma_alloc_attrs\n", cpu); return; }
+    if (!p || page_address(p) != cpu || dma_to_phys(dev, handle) != page_to_phys(p)) {
+        WARN(1, "ukc: dma_free_attrs(%p): CPU/DMA mapping mismatch\n", cpu);
+        return;
+    }
+    unmap(dev, handle, PAGE_SIZE << order, "dma_free_attrs");
     __free_pages(p, order);
 }
 
