@@ -285,6 +285,12 @@ int main(void)
     /* pitch / sizes */
     CHECK(nvgfb_pitch(2560, 4, 256) == 10240);
     CHECK(nvgfb_pitch(1366, 4, 256) == 5632);
+    CHECK(nvgfb_pitch(0xffffffffu, 4, 256) == 0);
+    CHECK(nvgfb_scanout_span(7680, 1920, 1080, 8294400, 8294400));
+    CHECK(!nvgfb_scanout_span(7680, 1920, 1080, 8294400, 8294399));
+    CHECK(!nvgfb_scanout_span(7679, 1920, 1080, 8294400, 8294400));
+    CHECK(!nvgfb_scanout_span(4, 0xffffffffu, 1, 4, 4));
+    CHECK(!nvgfb_scanout_span(0, 1, 1, 4, 4));
     CHECK(nvgfb_surface_bytes(10240, 1440) % 65536 == 0 && nvgfb_surface_bytes(10240, 1440) >= 10240ull * 1440);
     CHECK(nvgfb_bytes_per_pixel(NvKmsSurfaceMemoryFormatR16G16B16A16) == 8);
 
