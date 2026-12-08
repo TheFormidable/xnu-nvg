@@ -71,7 +71,7 @@ uint32_t cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf);
 // without which the family never pages it off on a CPU lock (25G342). Never from allocPhysical (wire calls it).
 uint32_t cache_wire(NVGAResource *res);
 // Without the family's lock: make NVGA's cache the IOSurface's current one, so that the next CPU lock of the
-// IOSurface pages it off (IOSurfaceDeviceCache::setCurrent), and remember the IOSurface's counters after it.
+// IOSurface pages it off (IOSurfaceDeviceCache::setCurrent). Counters are captured in cache_acquire only.
 void cache_current(OSObject *cache, OSObject *surf);
 // The family's lock: NVGA's own paths pin it (a page-off they cause may not let it go under them).
 void owner_pin();

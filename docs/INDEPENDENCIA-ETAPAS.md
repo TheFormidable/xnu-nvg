@@ -49,3 +49,7 @@ Revised hold cancellation, expiry, task close, readiness, CPU-write gating, scan
 ## K1-43 — native RM blit lifetime and independent publication
 
 Pin the destination RM allocation across source residency resolution (internal budget eviction can invalidate a handle even under one family lock), with explicit unpin on all post-acquisition paths. Remove inherited foreign GL and Metal plugin names and validate all requested plugin values before mutation. Reject invalid framebuffer apply/light arguments before dereferencing the device. Source changes only; unresolved modeset commit rollback, recovery and full fence/ABI coverage remain. No builds or tests.
+
+## K1-44 — native surface retirement and producer ownership
+
+Reap detached caches on the existing publisher work loop, retire completed holds during VRAM eviction, refuse page-on across outstanding producers, serialize foreign writer hold allocation under the family lock, clear refused surface-state records, and publish cache-current only after successful requests. Record CPU seeds at successful acquisition rather than after releasing the family lock. Same-task independent queues, cross-process reader acquisition, verified RM recovery and stop remain unresolved. This is stage-1 source work, not a hardware result.

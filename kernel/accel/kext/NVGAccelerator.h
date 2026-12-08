@@ -34,6 +34,8 @@ void count_call(unsigned kind, uint32_t selector, IOReturn rc);
 bool a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, uint32_t slot, uint32_t function);
 // before the family stops: every plane paged off if its video memory is the newest copy, then freed; RM closed
 void a4_stop(NVGAccelerator *a);
+// Publisher work loop: retire detached planes once outstanding work is complete.
+void a4_reap_detached(NVGAccelerator *a);
 // an IOServiceOpen of a type 0x4e47xxxx (nvga_abi.h): NVGA_UC_CONTROL is served, the RMT types are not yet
 IOReturn new_client(NVGAccelerator *a, task *owner, void *security, unsigned int type, IOUserClient **handler);
 // The family's lock (IOGraphicsAccelerator2 +0x88), taken and given back as the family does it; false: no lock (the

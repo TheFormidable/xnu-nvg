@@ -159,6 +159,8 @@ void nvga_plane_remove(struct nvga *g, uint32_t surface, uint32_t plane)
     memset(p, 0, sizeof *p);
 }
 
+static int plane_ready(struct nvga *g, struct nvga_plane *p);
+
 static int pinned(const struct nvga_plane *p)
 {
     if (p->cpu_locks || p->scanout || p->kernel_pins) return 1;
@@ -172,8 +174,9 @@ uint64_t nvga_evict(struct nvga *g, uint64_t want)
     uint64_t freed = 0;
     for (uint32_t i = 0; i < g->nplanes && freed < want; i++) {
         struct nvga_plane *p = &g->planes[i];
-        if (!p->surface || !p->rm_memory || pinned(p)) continue;
+        if (!p->surface || !p->rm_memory || !plane_ready(g, p) || pinned(p)) continue;
         if (!(p->valid & NVGA_VALID_SYS)) {
+            if (!(p->valid & NVGA_VALID_VRAM)) continue;
             if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "evict: page-off failed, kept", p, 0, 0); continue; }
             p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
         }
@@ -187,7 +190,11 @@ uint64_t nvga_evict(struct nvga *g, uint64_t want)
 /* Video memory holding the newest content of the plane. */
 static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
 {
+    // A residency request must not upload over an outstanding producer.
+    if (p->cpu_write || (!(p->valid & NVGA_VALID_VRAM) && !plane_ready(g, p)))
+        return NVGA_ST_BUSY;
     if (!p->rm_memory) {
+        if (!(p->valid & NVGA_VALID_SYS)) return NVGA_ST_INVALID;
         if (p->desc.layout != NVGA_LAYOUT_PITCH) return NVGA_ST_UNSUPPORTED;
         const uint64_t want = p->desc.vram_min > p->desc.bytes ? p->desc.vram_min : p->desc.bytes;   /* 0.5.9 */
         if (want > g->vram_budget || g->vram_used > g->vram_budget)
@@ -326,7 +333,14 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
     if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
     switch (r->op) {
     case NVGA_HOLD_OPEN:
-        if (p->cpu_locks) { r->status = NVGA_ST_BUSY; return; }
+        if (p->cpu_locks || p->kernel_pins) { r->status = NVGA_ST_BUSY; return; }
+        // Serialize foreign producers in the same lock as hold allocation.
+        // Same-task queue ordering is still the responsibility of the ICD.
+        (void)plane_ready(g, p);
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++)
+            if (p->holds[k].id && p->holds[k].task != task) {
+                r->status = NVGA_ST_BUSY; return;
+            }
         if (p->compositor_owned && !is_compositor(g, task)) {
             g->stats.holds_refused_compositor++; r->status = NVGA_ST_COMPOSITOR; return;
         }
@@ -407,7 +421,11 @@ int nvga_ready(struct nvga *g, uint32_t surface, uint32_t plane)
 void nvga_state(struct nvga *g, struct nvga_surf_state *s)
 {
     struct nvga_plane *p = find(g, s->surface, s->plane);
-    if (!p) { s->status = NVGA_ST_NO_SURFACE; return; }
+    if (!p) {
+        const uint32_t surface = s->surface, plane = s->plane;
+        memset(s, 0, sizeof *s);
+        s->surface = surface; s->plane = plane; s->status = NVGA_ST_NO_SURFACE; return;
+    }
     s->ready = (uint32_t)(plane_ready(g, p) && !p->cpu_write);
     s->valid = p->valid; s->block = p->block; s->bytes = p->desc.bytes; s->scanout = p->scanout ? 1 : 0;
     s->grants = s->holds_open = s->holds_armed = 0;

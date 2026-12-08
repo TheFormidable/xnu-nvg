@@ -327,6 +327,7 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         g_wsurf_published = ws;
     }
     nvgak::ev_publish(a);   // P5: "nvga-events"
+    nvgak::a4_reap_detached(a);
     if (timer)
         timer->setTimeoutMS(2000);
 }

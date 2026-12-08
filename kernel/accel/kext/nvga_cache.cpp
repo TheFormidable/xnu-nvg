@@ -191,6 +191,7 @@ uint32_t nvgak::cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *su
         if (st == NVGA_ST_BUSY) {
             // the CPU wrote while a GPU write is outstanding: the writer's hold decides what the plane holds
             NVGA_NOT_YET("cache: CPU write while a GPU write is outstanding (video memory kept)");
+            return st;
         } else if (st != NVGA_ST_OK) {
             IOLog("NVGA: A4: superficie %u plano %u: page-on tras escritura de CPU 0x%x\n", res->nv.id, res->nv.plane, st);
             return st;
@@ -198,6 +199,14 @@ uint32_t nvgak::cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *su
             NVGA_SLOT("cache: page-on after a CPU write");
         }
     }
+    // Record only counters actually covered by successful residency acquisition,
+    // not a new CPU write observed after dropping the family lock.
+    if (ios_counters(surf) != now) {
+        __atomic_store_n(&res->nv.seen_valid, 0u, __ATOMIC_RELEASE);
+        return NVGA_ST_BUSY;
+    }
+    __atomic_store_n(&res->nv.seen, now, __ATOMIC_RELAXED);
+    __atomic_store_n(&res->nv.seen_valid, 1u, __ATOMIC_RELEASE);
     nvgak::cache_words(a, res);
     return NVGA_ST_OK;
 }
@@ -208,11 +217,7 @@ void nvgak::cache_current(OSObject *cache, OSObject *surf)
         return;
     nvga_ios_cache_set_current(cache);
     NVGA_SLOT("cache: IOSurfaceDeviceCache::setCurrent");
-    NVGAResource *res = nvgak::cache_resource(cache);
-    if (res && surf) {
-        __atomic_store_n(&res->nv.seen, ios_counters(surf), __ATOMIC_RELAXED);
-        __atomic_store_n(&res->nv.seen_valid, 1u, __ATOMIC_RELEASE);
-    }
+    (void)surf;   // seed is captured by cache_acquire, never by publication
 }
 
 // ---- NVGAResource: the device cache's resource ----
