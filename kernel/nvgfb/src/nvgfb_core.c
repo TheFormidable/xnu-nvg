@@ -717,15 +717,33 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     if (head == NVGFB_NO_INDEX) return fail(d, NVGFB_ERR_NO_DISPLAY, "light: no head");
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "light: flip pending");
 
-    if (nvgfb_light_reallocates(d, di, mi)) {   /* sized for the display's largest mode: one BAR1 range for all */
+    /* Single-head core: never free the scanout of a different still-active head. */
+    if (d->head_on && head != d->head)
+        return fail(d, NVGFB_ERR_FLIP_BUSY, "light: another head is active");
+
+    const int replace = nvgfb_light_reallocates(d, di, mi);
+    struct nvgfb_buffer candidate;
+    z(&candidate, sizeof candidate);
+    struct nvgfb_buffer *next = &d->buf[0];
+    if (replace) {
         NvU32 sw, sh;
         nvgfb_scanout_dims(p, &sw, &sh);
-        s = nvgfb_buffer_alloc(d, &d->buf[0], sw, sh, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
+        s = nvgfb_buffer_alloc(d, &candidate, sw, sh, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
         if (s != NVGFB_OK) return s;
+        next = &candidate;
     }
-    nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);
+    nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, m->width, m->height, NV_TRUE);
     s = nvgfb_apply(d, cfg, 0);
-    if (s != NVGFB_OK) return s;
+    if (s != NVGFB_OK) {
+        if (replace) nvgfb_buffer_free(d, &candidate);
+        return s;
+    }
+    if (replace) {
+        /* The caller dropped its old aperture before entry. Only a successful
+         * modeset may replace the buffer owned by this core. */
+        nvgfb_buffer_free(d, &d->buf[0]);
+        d->buf[0] = candidate;
+    }
     d->active_disp = di; d->head = head; d->mode = mi; d->head_on = 1;
     d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX; d->ext_front = 0;
     return NVGFB_OK;

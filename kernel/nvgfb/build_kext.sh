@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # Builds NVGFramebuffer.kext on the Mac (Kernel.framework from the SDK). Compiles and links only: nothing is
-# installed or loaded. Two builds, never mixed:
-#   target: provider NVGDisplayDevice, official nvkms-kapi.h, NVGDisplay's entry points from the nub (no link)
-#   bridge: provider NVRMDisplay (fork's NVRM), fork-patched header copy, for the USB validation entry only
-# usage: build_kext.sh target|bridge <ogkm-620.70.06 tree> <out> [nullmoth fork tree (bridge)]
+# installed or loaded. Only NVGDisplayDevice and the official NVIDIA KAPI are supported.
+# usage: build_kext.sh target <ogkm-620.70.06 tree> <out>
 set -euo pipefail
 V=$1; T=$(cd "$2" && pwd); mkdir -p "$3"; O=$(cd "$3" && pwd)
 X=$(cd "$(dirname "$0")" && pwd)
 [ "$(uname -s)" = Darwin ] || { echo "build_kext.sh: macOS only (the host tests run anywhere: host/run_host_tests.sh)"; exit 2; }
 VERSION=0.1.4
 case "$V" in
-  target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000; ABI=0
+  target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000
           KAPI="$T/src/nvidia-modeset/kapi/interface"; EXTRA=""
           # K1 boot only (-nvoff xnvg=1 nvgfb=1): keeps the fork's NVRMBootFB off the card; see NVGFramebufferClaim
           PERS=$'\t\t<key>NVGFramebufferClaim</key>\n\t\t<dict>\n'
@@ -21,16 +19,13 @@ case "$V" in
           PERS+=$'\t\t\t<key>IOPCIClassMatch</key>\n\t\t\t<string>0x03000000&amp;0xff000000</string>\n'
           PERS+=$'\t\t\t<key>IOMatchCategory</key>\n\t\t\t<string>IOFramebuffer</string>\n'
           PERS+=$'\t\t\t<key>IOProbeScore</key>\n\t\t\t<integer>35000</integer>\n\t\t</dict>\n' ;;
-  bridge) [ $# -ge 4 ] || { echo "bridge needs the fork tree"; exit 2; }
-          ID=com.theformidable.xnu-nvg.NVGFramebufferBridge; PROVIDER=NVRMDisplay; PROBE=900; ABI=1
-          KAPI=$(bash "$X/host/prep_fork_header.sh" "$T" "$4" "$O/forkabi"); EXTRA=""; PERS="" ;;
-  *) echo "usage: build_kext.sh target|bridge ..."; exit 2 ;;
+  *) echo "usage: build_kext.sh target ..."; exit 2 ;;
 esac
 KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"
 NVI=(-isystem "$KAPI" -isystem "$T/src/nvidia-modeset/interface" -isystem "$T/src/common/inc"
      -isystem "$T/src/common/sdk/nvidia/inc" -isystem "$T/kernel-open/common/inc"
      -isystem "$T/src/common/unix/common/inc" -isystem "$T/src/common/shared/inc")
-COMMON=(-arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -DNVGFB_KAPI_ABI_NULLMOTH=$ABI
+COMMON=(-arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL
         -isystem "$KH" -I "$X/include" "${NVI[@]}" -Wall -Werror -Wno-unused-command-line-argument)
 mkdir -p "$O/obj-$V"
 xcrun clang "${COMMON[@]}" -std=gnu11 -c "$X/src/nvgfb_core.c" -o "$O/obj-$V/nvgfb_core.o"
@@ -38,7 +33,7 @@ xcrun clang "${COMMON[@]}" -std=gnu11 -DNVGFB_BUNDLE_ID="$ID" -DNVGFB_VERSION="\
     -c "$X/src/nvgfb_kmod.c" -o "$O/obj-$V/nvgfb_kmod.o"
 xcrun clang++ "${COMMON[@]}" -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext \
     -c "$X/src/NVGFramebuffer.cpp" -o "$O/obj-$V/NVGFramebuffer.o"
-KN=NVGFramebuffer; [ "$V" = bridge ] && KN=NVGFramebufferBridge
+KN=NVGFramebuffer
 B="$O/$V/$KN.kext/Contents"
 mkdir -p "$B/MacOS"
 xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -lkmod -lkmodc++ -lcc_kext \
