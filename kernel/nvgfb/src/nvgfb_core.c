@@ -287,34 +287,45 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
     NvKmsKapiDisplay handles[NVGFB_MAX_DISPLAYS];
     NvU32 n = 0, i, ch = 0;
     NvKmsKapiDisplay active = NVGFB_NO_INDEX;
-    struct NvKmsKapiDynamicDisplayParams *dd = &d->scratch.dd;
+    struct NvKmsKapiDynamicDisplayParams *dd;
     struct NvKmsKapiStaticDisplayInfo si;
     struct NvKmsKapiConnectorInfo ci;
 
     if (changed) *changed = 0;
-    if (!d || !d->dev) return NVGFB_ERR_ARGS;
+    if (!d || !d->dev || !d->pending_disp || d->ndisplays > NVGFB_MAX_DISPLAYS ||
+        (d->active_disp != NVGFB_NO_INDEX && d->active_disp >= d->ndisplays)) return NVGFB_ERR_ARGS;
+    dd = &d->scratch.dd;
     if (d->active_disp != NVGFB_NO_INDEX) active = d->disp[d->active_disp].handle;
-    /* Build privately so even a slow query does not expose a zero mode list. */
+    /* Separate preallocated scratch: fill only returned entries. */
     struct nvgfb_display *list = d->pending_disp;
-    cp(list, d->disp, sizeof d->disp);
 
     if (!d->k->getDisplays(d->dev, &n, 0)) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays(count)");
-    if (n > NVGFB_MAX_DISPLAYS) n = NVGFB_MAX_DISPLAYS;
+    if (n > NVGFB_MAX_DISPLAYS) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays capacity");
     if (n && !d->k->getDisplays(d->dev, &n, handles)) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays");
-    if (n > NVGFB_MAX_DISPLAYS) n = NVGFB_MAX_DISPLAYS;
+    if (n > NVGFB_MAX_DISPLAYS) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays returned capacity");
 
     for (i = 0; i < n; i++) {
         struct nvgfb_display *p = &list[i];
-        NvU8 was_conn = (i < d->ndisplays && p->handle == handles[i]) ? p->connected : 0;
-        NvU16 old_len = (i < d->ndisplays && p->handle == handles[i]) ? p->edid_len : 0;
+        const struct nvgfb_display *old = 0;
+        for (NvU32 j = 0; j < d->ndisplays; j++) if (d->disp[j].handle == handles[i]) { old = &d->disp[j]; break; }
+        NvU8 was_conn = old ? old->connected : 0;
+        NvU16 old_len = old ? old->edid_len : 0;
         NvU32 old_sum = 0, new_sum = 0, b;
-        for (b = 0; b < old_len; b++) old_sum = old_sum * 31u + p->edid[b];
+        for (b = 0; b < old_len; b++) old_sum = old_sum * 31u + old->edid[b];
+        z(p, sizeof *p);
+        p->native = NVGFB_NO_INDEX;
 
         z(dd, sizeof *dd);
         dd->handle = handles[i];
-        if (!d->k->getDynamicDisplayInfo(d->dev, dd)) { p->handle = handles[i]; p->connected = 0; p->nmodes = 0; continue; }
+        if (!d->k->getDynamicDisplayInfo(d->dev, dd)) {
+            if (guarded) { if (changed) *changed = NVGFB_CHANGED_PENDING; return NVGFB_OK; }
+            p->handle = handles[i]; continue;
+        }
         z(&si, sizeof si);
-        if (dd->connected && !d->k->getStaticDisplayInfo(d->dev, handles[i], &si)) dd->connected = 0;
+        if (dd->connected && !d->k->getStaticDisplayInfo(d->dev, handles[i], &si)) {
+            if (guarded) { if (changed) *changed = NVGFB_CHANGED_PENDING; return NVGFB_OK; }
+            dd->connected = 0;
+        }
 
         p->handle = handles[i];
         p->connected = dd->connected ? 1 : 0;
@@ -359,19 +370,52 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
             }
             ch |= NVGFB_CHANGED_ACTIVE;
         } else if (guarded) {
-            /* Keep the currently programmed timing at its real index. A
-             * transient incomplete list cannot redefine a live mode ID. */
+            /* Verify the current timing independently of its new index.
+             * Never substitute a different timing for a published mode ID. */
             const struct nvgfb_display *old = &d->disp[d->active_disp];
-            if (d->mode >= list[still].nmodes || d->mode >= old->nmodes ||
-                !same(&old->modes[d->mode].kmode.timings, &list[still].modes[d->mode].kmode.timings,
-                      sizeof old->modes[d->mode].kmode.timings)) {
+            struct nvgfb_display *p = &list[still];
+            NvBool current = NV_FALSE;
+            if (d->mode < old->nmodes && d->head < 32u &&
+                (p->head_mask & (1u << d->head)) && p->connector == old->connector) {
+                for (i = 0; i < p->nmodes; i++)
+                    if (same(&old->modes[d->mode].kmode.timings, &p->modes[i].kmode.timings,
+                             sizeof p->modes[i].kmode.timings)) { current = NV_TRUE; break; }
+            }
+            if (!current) {
                 if (changed) *changed = NVGFB_CHANGED_PENDING;
                 return NVGFB_OK;
             }
+            /* Exact membership: restore old ID order, including when the
+             * preferred mode changes. Otherwise retain old metadata and
+             * allow only the verified current timing (no new modeset). */
+            if (p->nmodes != old->nmodes) {
+                if (changed) *changed = NVGFB_CHANGED_STALE;
+                return NVGFB_OK;
+            }
+            for (i = 0; i < old->nmodes; i++) {
+                NvU32 j;
+                for (j = i; j < p->nmodes; j++)
+                    if (same(&old->modes[i].kmode.timings, &p->modes[j].kmode.timings,
+                             sizeof p->modes[j].kmode.timings)) break;
+                if (j == p->nmodes) {
+                    if (changed) *changed = NVGFB_CHANGED_STALE;
+                    return NVGFB_OK;
+                }
+                if (j != i) {
+                    struct nvgfb_mode tmp = p->modes[i];
+                    p->modes[i] = p->modes[j]; p->modes[j] = tmp;
+                }
+            }
+            p->native = NVGFB_NO_INDEX;
+            for (i = 0; i < p->nmodes; i++) if (p->modes[i].native) p->native = i;
         }
     }
-    /* Identical reprobes do not mutate published storage. */
-    if (!same(d->disp, list, sizeof d->disp)) cp(d->disp, list, sizeof d->disp);
+    /* Commit only populated, changed entries under the caller's gate. */
+    for (i = 0; i < n; i++) if (!same(&d->disp[i], &list[i], sizeof list[i])) {
+        if (i == still) ch |= NVGFB_CHANGED_EDID; /* active metadata changed; notify family */
+        cp(&d->disp[i], &list[i], sizeof list[i]);
+    }
+    for (i = n; i < d->ndisplays; i++) z(&d->disp[i], sizeof d->disp[i]);
     d->ndisplays = n;
     if (active != NVGFB_NO_INDEX) d->active_disp = still;
     if (changed) *changed = ch;
@@ -386,6 +430,32 @@ enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
 enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, NvBool confirm_offline)
 {
     return enumerate_impl(d, changed, NV_TRUE, confirm_offline);
+}
+
+/* Bounded policy: no busy retry and no false offline. After the finite
+ * automatic attempts, a genuine HPD or explicit probe can recover. */
+NvU32 nvgfb_hp_step(struct nvgfb_hp *hp, NvU32 changed, NvBool expired)
+{
+    if (changed & NVGFB_CHANGED_PENDING) {
+        if (hp->state == NVGFB_HP_READY || hp->state == NVGFB_HP_STALE) {
+            hp->state = NVGFB_HP_DEBOUNCE; hp->retries = 0;
+        }
+        if (hp->state == NVGFB_HP_DEBOUNCE && !expired) return NVGFB_HP_DEBOUNCE_MS;
+        hp->state = NVGFB_HP_DEGRADED;
+    } else if (changed & NVGFB_CHANGED_STALE) {
+        if (hp->state != NVGFB_HP_STALE) hp->retries = 0;
+        hp->state = NVGFB_HP_STALE;
+    } else {
+        hp->state = NVGFB_HP_READY; hp->retries = 0; return 0;
+    }
+    if (hp->retries >= NVGFB_HP_RETRIES) return 0;
+    hp->retries++;
+    return NVGFB_HP_RETRY_MS;
+}
+
+NvBool nvgfb_hp_can_flip(const struct nvgfb_hp *hp)
+{
+    return hp->state == NVGFB_HP_READY || hp->state == NVGFB_HP_STALE ? NV_TRUE : NV_FALSE;
 }
 
 /* ---- surfaces ---------------------------------------------------------------------------------------------- */

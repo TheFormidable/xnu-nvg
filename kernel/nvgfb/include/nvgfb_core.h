@@ -177,7 +177,7 @@ struct nvgfb_dev {
     NvU32  ndisplays;            /* handles from getDisplays */
     struct nvgfb_display disp[NVGFB_MAX_DISPLAYS];
     /* Scratch enumeration: never erase the published modes on a transient HPD. */
-    struct nvgfb_display pending_disp[NVGFB_MAX_DISPLAYS];
+    struct nvgfb_display *pending_disp; /* caller-owned NVGFB_MAX_DISPLAYS entries; set after open */
     /* the one pipe this phase drives */
     NvU32  active_disp;          /* index into disp, NVGFB_NO_INDEX if none */
     NvU32  head;
@@ -236,6 +236,18 @@ enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed);
  * Failed queries, or a connected handle absent from the list, never prove
  * disconnection. The caller schedules another probe without holding the gate. */
 #define NVGFB_CHANGED_PENDING 8u
+#define NVGFB_CHANGED_STALE 16u /* current timing verified, other published mode IDs retained */
+
+/* Bounded retry policy, independent of IOKit and clocks. An unknown link
+ * never becomes offline by timeout alone. STALE permits only the verified
+ * existing scanout, not arbitrary modesets. */
+enum nvgfb_hp_state { NVGFB_HP_READY, NVGFB_HP_DEBOUNCE, NVGFB_HP_DEGRADED, NVGFB_HP_STALE };
+#define NVGFB_HP_RETRIES 3u
+#define NVGFB_HP_DEBOUNCE_MS 2000u
+#define NVGFB_HP_RETRY_MS 5000u
+struct nvgfb_hp { enum nvgfb_hp_state state; NvU32 retries; };
+NvU32 nvgfb_hp_step(struct nvgfb_hp *hp, NvU32 changed, NvBool expired); /* delay ms; 0 = event only */
+NvBool nvgfb_hp_can_flip(const struct nvgfb_hp *hp);
 enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, NvBool confirm_offline);
 
 /* First phase policy: one display. Internal panel first, then the lowest physical connector index; MST last. */

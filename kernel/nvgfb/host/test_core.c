@@ -173,6 +173,7 @@ static void setup_modes(void)
 }
 
 static struct nvgfb_dev D;   /* large: static, as in the kext */
+static struct nvgfb_display Pending[NVGFB_MAX_DISPLAYS];
 static void ext_done(void *c, NvU32 h, NvU64 ns, int st)
 {
     struct done_ctx { int *n; int *st; NvU64 *ns; } *dc = c;
@@ -215,6 +216,8 @@ int main(void)
     CHECK(D.caps.num_heads == 4 && D.caps.pitch_align == 256 && D.caps.vtfb_size == (8u << 20));
     CHECK(F.cb == on_event && F.priv == &D);
 
+    CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_ERR_ARGS); /* missing scratch fails closed */
+    D.pending_disp = Pending;
     /* enumerate: DP at 0x100 and DP at 0x400 connected, HDMI not */
     setup_modes();
     F.connected[0] = 1; F.connected[1] = 0; F.connected[2] = 1;
@@ -529,6 +532,33 @@ int main(void)
     F.dynamic_fail = 0; F.connected[0] = 1;
     CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0);
     CHECK(D.active_disp == 0 && D.mode == old_mode && D.disp[0].nmodes == old_count);
+    /* Finite uncertainty policy: no invented offline, no repeated 2s deadline. */
+    {
+        struct nvgfb_hp hp = {0};
+        CHECK(nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_FALSE) == NVGFB_HP_DEBOUNCE_MS);
+        CHECK(!nvgfb_hp_can_flip(&hp) && hp.state == NVGFB_HP_DEBOUNCE);
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_FALSE) == NVGFB_HP_DEBOUNCE_MS && hp.retries == 0);
+        for (NvU32 i = 0; i < NVGFB_HP_RETRIES; i++)
+            CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == NVGFB_HP_RETRY_MS);
+        CHECK(hp.state == NVGFB_HP_DEGRADED && !nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0);
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0);
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == NVGFB_HP_RETRY_MS && nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, 0, NV_TRUE) == 0 && hp.state == NVGFB_HP_READY && !hp.retries);
+    }
+    /* Real active timing remains, another advertised mode is absent. */
+    {
+        int saved = F.nmodes;
+        NvBool valid[8]; memcpy(valid, F.valid, sizeof valid);
+        for (int i = 0; i < F.nmodes; i++)
+            if (memcmp(&F.modes[i].timings, &D.disp[0].modes[old_mode].kmode.timings,
+                       sizeof F.modes[i].timings)) F.valid[i] = NV_FALSE;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_TRUE) == NVGFB_OK);
+        CHECK(changed == NVGFB_CHANGED_STALE && D.mode == old_mode && D.disp[0].nmodes == old_count);
+        memcpy(F.valid, valid, sizeof valid); F.nmodes = saved;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_TRUE) == NVGFB_OK && changed == 0);
+    }
     /* Sustained disconnect: caller has reached its confirmation deadline. */
     F.connected[0] = 0;
     CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_TRUE) == NVGFB_OK);
@@ -571,6 +601,7 @@ int main(void)
     }
 
     printf("nvgfb core: %d/%d checks passed\n", checks - fails, checks);
+    printf("storage: sizeof nvgfb_dev=%zu display=%zu scratch=%zu bytes\n", sizeof D, sizeof Pending[0], sizeof Pending);
     printf("abi: sizeof RequestedModeSetConfig=%zu HeadModeSetConfig=%zu LayerConfig=%zu ResourcesInfo=%zu\n",
            sizeof(struct NvKmsKapiRequestedModeSetConfig), sizeof(struct NvKmsKapiHeadModeSetConfig),
            sizeof(struct NvKmsKapiLayerConfig), sizeof(struct NvKmsKapiDeviceResourcesInfo));
