@@ -191,13 +191,16 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
     if (!p->rm_memory) {
         if (p->desc.layout != NVGA_LAYOUT_PITCH) return NVGA_ST_UNSUPPORTED;
         const uint64_t want = p->desc.vram_min > p->desc.bytes ? p->desc.vram_min : p->desc.bytes;   /* 0.5.9 */
-        if (g->vram_used + want > g->vram_budget) nvga_evict(g, g->vram_used + want - g->vram_budget);
-        if (g->vram_used + want > g->vram_budget) { lg(g, "budget: no video memory left for surfaces", p, g->vram_used, g->vram_budget); return NVGA_ST_NO_VRAM; }
+        if (want > g->vram_budget || g->vram_used > g->vram_budget)
+            return NVGA_ST_NO_VRAM;
+        if (want > g->vram_budget - g->vram_used)
+            nvga_evict(g, want - (g->vram_budget - g->vram_used));
+        if (want > g->vram_budget - g->vram_used) { lg(g, "budget: no video memory left for surfaces", p, g->vram_used, g->vram_budget); return NVGA_ST_NO_VRAM; }
         uint32_t h = 0; uint64_t got = 0;
         uint32_t st = g->be->vram_alloc_plane
                     ? g->be->vram_alloc_plane(g->be->ctx, &p->desc, want, p->desc.layout, &h, &got)
                     : g->be->vram_alloc(g->be->ctx, want, p->desc.layout, &h, &got);
-        if (st || !h || got < want) {
+        if (st || !h || got < want || got > g->vram_budget - g->vram_used) {
             if (!st && h) g->be->vram_free(g->be->ctx, h);
             lg(g, "vram_alloc refused", p, p->desc.bytes, st);
             return NVGA_ST_NO_VRAM;
@@ -207,6 +210,7 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
         p->block = g->next_block;
     }
     if (!(p->valid & NVGA_VALID_VRAM)) {
+        if (!(p->valid & NVGA_VALID_SYS)) return NVGA_ST_INVALID;
         if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on failed", p, 0, 0); return NVGA_ST_RM; }
         p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
     }
@@ -224,13 +228,16 @@ static uint32_t request_size(struct nvga *g, struct nvga_plane *p, uint32_t plan
     if (!len || off + len < off) return NVGA_ST_INVALID;
     if (ranged || len <= p->desc.bytes) return off + len > p->desc.bytes ? NVGA_ST_INVALID : NVGA_ST_OK;
     const uint64_t want = p->desc.vram_min > p->desc.bytes ? p->desc.vram_min : p->desc.bytes;
-    if (len > 2 * want) { lg(g, "size: more than twice the plane's video memory", p, len, want); return NVGA_ST_INVALID; }
+    if (len > want && len - want > want) { lg(g, "size: more than twice the plane's video memory", p, len, want); return NVGA_ST_INVALID; }
     if (p->rm_memory) {
         if (len <= p->vram_bytes) return NVGA_ST_OK;
         lg(g, "size: more than the video memory already shared", p, len, p->vram_bytes);
         return NVGA_ST_LIMIT;
     }
-    if (len > p->desc.vram_min) p->desc.vram_min = (len + 0xffffull) & ~0xffffull;
+    if (len > p->desc.vram_min) {
+        if (len > UINT64_MAX - 0xffffull) return NVGA_ST_INVALID;
+        p->desc.vram_min = (len + 0xffffull) & ~0xffffull;
+    }
     return NVGA_ST_OK;
 }
 
@@ -417,21 +424,26 @@ void nvga_task_gone(struct nvga *g, uint64_t task)
     }
 }
 
-/* Bring system memory up to date. Without force a writer still outstanding makes it NVGA_ST_BUSY; with force the
- * copy goes ahead anyway (the caller waited its bound for the holds), which is counted and logged with the writer,
- * but never while a head scans the plane out or holds it as the next flip. */
+/* CPU visibility requires completed GPU writes. A wait deadline is not a fence.
+ * The historical force argument now records a refused forced read, never authorizes it. */
 static uint32_t pageoff(struct nvga *g, struct nvga_plane *p, int force)
 {
-    if (p->valid & NVGA_VALID_SYS) return NVGA_ST_OK;
-    if (!p->rm_memory) { lg(g, "page-off: no copy is valid", p, p->valid, 0); return NVGA_ST_INVALID; }
     if (!plane_ready(g, p)) {
-        if (!force) return NVGA_ST_BUSY;
-        if (p->scanout) return NVGA_ST_BUSY;
-        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++)
-            if (p->holds[k].id) { lg(g, "page-off forced with a write outstanding (writer pid, armed)", p, p->holds[k].writer, p->holds[k].armed); break; }
-        g->stats.pageoff_forced++;
+        if (force) {
+            g->stats.pageoff_forced++;
+            lg(g, "page-off deadline: outstanding GPU write, refused", p, 0, 0);
+        }
+        return NVGA_ST_BUSY;
     }
-    if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "page-off failed", p, 0, 0); return NVGA_ST_RM; }
+    if (p->valid & NVGA_VALID_SYS) return NVGA_ST_OK;
+    if (!p->rm_memory || !(p->valid & NVGA_VALID_VRAM)) {
+        lg(g, "page-off: no copy is valid", p, p->valid, 0);
+        return NVGA_ST_INVALID;
+    }
+    if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) {
+        lg(g, "page-off failed", p, 0, 0);
+        return NVGA_ST_RM;
+    }
     p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
     return NVGA_ST_OK;
 }

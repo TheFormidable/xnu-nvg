@@ -284,7 +284,7 @@ static int po_ready(void *x)
 static int po_sys_current(void *x)
 {
     struct nvga_plane *p = po_plane((po_ctx *) x);
-    return !p || (p->valid & NVGA_VALID_SYS);
+    return p && (p->valid & NVGA_VALID_SYS) && nvga_ready(nvgak::a4_core(((po_ctx *) x)->a), p->surface, p->plane);
 }
 static int po_same(void *x)
 {
@@ -339,21 +339,24 @@ static bool pageoff_bound(NVGAResource *r)
         } else if (path == NVGA_PO_DONE_BY_OTHER) {
             ok = true;
             NVGA_SLOT("NVGAResource::pageoff: copied by another page-off during the wait");
+        } else if (path == NVGA_PO_FORCED) {
+            // Recheck under the lock; a timeout is not authorization for DMA.
+            const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, 1);
+            ok = st == NVGA_ST_OK;
+            if (!ok)
+                NVGA_NOT_YET("NVGAResource::pageoff: GPU write still outstanding");
         } else {
             const unsigned long long n = nvaccel_pageoff_copy_begin(&r->nv.copies);
-            const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, path == NVGA_PO_FORCED);
+            const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, 0);
             if (st == NVGA_ST_OK) {
                 ok = true;
                 nvaccel_pageoff_copy_end(&r->nv.copies, n);
-                if (path == NVGA_PO_FORCED)
-                    NVGA_NOT_YET("NVGAResource::pageoff: forced after the wait for the holds ran out");
-                else
-                    NVGA_SLOT("NVGAResource::pageoff: copied");
+                NVGA_SLOT("NVGAResource::pageoff: copied");
             } else {
                 ok = false;
                 NVGA_NOT_YET("NVGAResource::pageoff: copy refused (CPU reads stale pixels)");
                 IOLog("NVGA: A4: superficie %u plano %u: page-off 0x%x (%s)\n", c.id, c.plane, st,
-                      path == NVGA_PO_FORCED ? "forzado" : "sin escritor");
+                      "sin escritor");
             }
         }
         break;
