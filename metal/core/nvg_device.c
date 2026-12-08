@@ -1211,12 +1211,18 @@ void nvg_compute_set_kernel(struct nvg_cmd *c, struct nvg_kernel *k) { c->kernel
 void nvg_compute_set_buffer(struct nvg_cmd *c, uint32_t i, const struct nvg_buffer *b, uint64_t offset)
 {
     if (i >= NVG_ADDRESS_TABLE_ENTRIES) { nvg_cmd_fail(c, -1, "buffer index %u is past the table (%u entries)", i, NVG_ADDRESS_TABLE_ENTRIES); return; }
+    if (b && (offset > b->length || offset > UINT64_MAX - b->address)) {
+        nvg_cmd_fail(c, -1, "buffer offset exceeds allocation"); return;
+    }
     c->buf[i] = b; c->off[i] = offset;
     c->addr[i] = b ? b->address + offset : 0;
 }
 void nvg_compute_set_offset(struct nvg_cmd *c, uint32_t i, uint64_t offset)
 {
     if (i >= NVG_ADDRESS_TABLE_ENTRIES || !c->buf[i]) { nvg_cmd_fail(c, -1, "setBufferOffset on index %u with no buffer", i); return; }
+    if (offset > c->buf[i]->length || offset > UINT64_MAX - c->buf[i]->address) {
+        nvg_cmd_fail(c, -1, "buffer offset exceeds allocation"); return;
+    }
     c->off[i] = offset; c->addr[i] = c->buf[i]->address + offset;
 }
 int nvg_compute_set_bytes(struct nvg_cmd *c, uint32_t i, const void *data, size_t len)
@@ -1335,6 +1341,9 @@ int nvg_blit_copy_buffer(struct nvg_cmd *c, const struct nvg_buffer *src, uint64
         nvg_cmd_fail(c, -1, "copy of %llu bytes outside a buffer", (unsigned long long)size); return -1;
     }
     if (!size) return 0;
+    if (src->buffer == dst->buffer && so < dof + size && dof < so + size) {
+        nvg_cmd_fail(c, -1, "overlapping Vulkan buffer copy"); return -1;
+    }
     struct nvg_hz_use u[2] = { { src->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 },
                                { dst->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
     if (nvg_cmd_point(c, u, 2)) return -1;
