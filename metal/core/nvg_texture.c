@@ -270,7 +270,7 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     uint32_t mu = app_usage ? app_usage : (NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE | NVG_TEX_USAGE_RENDER_TARGET);
     VkImageUsageFlags u = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if ((mu & NVG_TEX_USAGE_READ) && (f->features & FEAT_SAMPLED)) u |= VK_IMAGE_USAGE_SAMPLED_BIT;
-    if ((mu & NVG_TEX_USAGE_WRITE) && (f->features & FEAT_STORAGE)) u |= VK_IMAGE_USAGE_STORAGE_BIT;
+    if ((mu & (NVG_TEX_USAGE_WRITE | NVG_TEX_USAGE_ATOMIC)) && (f->features & FEAT_STORAGE)) u |= VK_IMAGE_USAGE_STORAGE_BIT;
     if (mu & NVG_TEX_USAGE_RENDER_TARGET) {
         if ((f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && (f->features & FEAT_DS)) u |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
         else if (f->features & FEAT_COLOR) u |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -916,7 +916,9 @@ static int via_gpu(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, ui
     }
     struct nvg_cb *cb = nvg_cmd_cb(c);
     nvg_cb_retain(cb);
-    int r = nvg_cb_commit(cb);
+    /* Private texture-transfer submissions still need IOSurface grant/hold/dirty hooks. */
+    int r = nvg_cmd_commit_hooks(c);
+    if (!r) r = nvg_cb_commit(cb);
     nvg_cmd_release(c);
     if (!r) nvg_cb_wait_completed(cb);
     enum nvg_cb_status stt = nvg_cb_status(cb);

@@ -38,7 +38,8 @@ struct nvg_region { struct nvg_origin origin; struct nvg_size size; };
 enum nvg_format_class { NVG_FMT_PLAIN, NVG_FMT_BC, NVG_FMT_ASTC, NVG_FMT_ETC, NVG_FMT_PVRTC, NVG_FMT_DEPTH, NVG_FMT_APPLE, NVG_FMT_YUV };
 enum { NVG_FMT_HAS_DEPTH = 1, NVG_FMT_HAS_STENCIL = 2, NVG_FMT_STENCIL_VIEW = 4, NVG_FMT_SRGB = 8 };
 /* VkFormatFeatureFlagBits used by the rules. */
-enum { NVG_VK_SAMPLED = 0x1, NVG_VK_STORAGE = 0x2, NVG_VK_COLOR_ATTACHMENT = 0x80, NVG_VK_DEPTH_STENCIL = 0x200,
+enum { NVG_VK_SAMPLED = 0x1, NVG_VK_STORAGE = 0x2, NVG_VK_STORAGE_ATOMIC = 0x4,
+       NVG_VK_COLOR_ATTACHMENT = 0x80, NVG_VK_DEPTH_STENCIL = 0x200,
        NVG_VK_FILTER_LINEAR = 0x1000, NVG_VK_TRANSFER_SRC = 0x4000, NVG_VK_TRANSFER_DST = 0x8000 };
 struct nvg_format {
     uint32_t mtl;

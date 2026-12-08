@@ -129,8 +129,15 @@ struct nvg_check nvg_check_texture(const struct nvg_texture_desc *d)
     /* What the proprietary driver offers for the format (optimalTilingFeatures, RTX 5050, 620.70.06). */
     if ((d->usage & NVG_MTL_USAGE_SHADER_READ) && !(f->vk_features & NVG_VK_SAMPLED))
         return nvg_verdict_(NVG_UNSUPPORTED, "the driver cannot sample this format (no SAMPLED_IMAGE feature)");
-    if ((d->usage & (NVG_MTL_USAGE_SHADER_WRITE | NVG_MTL_USAGE_SHADER_ATOMIC)) && !(f->vk_features & NVG_VK_STORAGE))
+    if ((d->usage & NVG_MTL_USAGE_SHADER_WRITE) && !(f->vk_features & NVG_VK_STORAGE))
         return nvg_verdict_(NVG_UNSUPPORTED, "the driver cannot write this format from a shader (no STORAGE_IMAGE feature)");
+    if (d->usage & NVG_MTL_USAGE_SHADER_ATOMIC) {
+        if (!(f->vk_features & NVG_VK_STORAGE))
+            return nvg_verdict_(NVG_UNSUPPORTED, "the driver cannot use this format as a storage image");
+        if (!(f->vk_features & NVG_VK_STORAGE_ATOMIC))
+            return nvg_verdict_(NVG_UNSUPPORTED, "the driver reports no STORAGE_IMAGE_ATOMIC format feature");
+        return nvg_verdict_(NVG_PENDING, "Vulkan format atomics are available, but AIR-to-NVVM atomic lowering and Metal memory semantics are not integrated yet");
+    }
     if (d->usage & NVG_MTL_USAGE_RENDER_TARGET) {
         uint32_t need = f->cls == NVG_FMT_DEPTH ? NVG_VK_DEPTH_STENCIL : NVG_VK_COLOR_ATTACHMENT;
         if (!(f->vk_features & need))
