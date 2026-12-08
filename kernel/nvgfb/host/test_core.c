@@ -396,6 +396,7 @@ int main(void)
         CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
                              ss, 7, 42, ext_done, &dc, NV_FALSE) == NVGFB_OK);
         CHECK(F.surf_live == surfs0 + 1 && nvgfb_flip_pending(&D) && D.flip.queued == NVGFB_EXT_BUF);
+        CHECK(nvgfb_head_power(&D, NV_FALSE) == NVGFB_ERR_FLIP_BUSY && D.head_on);
         const struct NvKmsKapiLayerConfig *l = &F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config;
         CHECK(l->syncParams.semaphoreSpecified && l->syncParams.u.semaphore.index == 1 && S.inited[1] == 1);
         CHECK(S.cb_index == 7 && S.cb_wait == 42 && S.cb_new == 0 && S.signalled[1] == 0);
@@ -410,6 +411,16 @@ int main(void)
                              ss, 7, 43, ext_done, &dc, NV_FALSE) == NVGFB_OK);
         CHECK(F.surf_live == surfs0 + 1 && S.signalled[2] == 1);
         CHECK(nvgfb_flip_occurred(&D, 0, 0, 5) == 1 && dones == 2);
+        struct NvKmsKapiSurface *ext0 = D.ext_front;
+        CHECK(ext0 && nvgfb_head_power(&D, NV_FALSE) == NVGFB_OK && !D.head_on);
+        CHECK(D.flip.front == NVGFB_EXT_BUF && D.ext_front == ext0);
+        F.refuse_commit = 1;
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_ERR_COMMIT && !D.head_on);
+        CHECK(D.flip.front == NVGFB_EXT_BUF && D.ext_front == ext0);
+        CHECK(nvgfb_forget_memory(&D, acc) == NVGFB_ERR_SURFACE_BUSY);
+        F.refuse_commit = 0;
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
+        CHECK(D.flip.front == 0 && D.ext_front == NULL);
         /* refused commit: waits undone, done() not called, error returned */
         S.reg_result = NVKMS_KAPI_REG_WAITER_SUCCESS; F.refuse_commit = 1;
         int unreg0 = S.unregistered;

@@ -470,6 +470,18 @@ static void test_broadcast_revalidation(void)
     f.pipes_known = 1;
     CHECK(nvga_fbreg_level(&r, &ops, 3, 1).did & NVGA_FBREG_DID_REDELIVER);
     CHECK(f.mode_changes == 2 && f.found_calls == 2);
+
+    /* First broadcast failed validation, but a subsequent explicit level 3
+     * may arm once the pre-existing family entry is sound. */
+    fam_init(&f, &ops, &r);
+    f.count = 1;
+    nvga_fbreg_publish(&r, FB(0), 0);
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).status == NVGA_FBREG_PIPE_NULL);
+    CHECK(!r.armed && r.piped == 1u && f.mode_changes == 0);
+    f.pipes[0] = &pipe_objs[0];
+    f.pipe_drives[0] = FB(6);
+    CHECK(nvga_fbreg_level(&r, &ops, 3, 1).did & NVGA_FBREG_DID_ARM);
+    CHECK(r.armed && f.mode_changes == 1 && f.found_calls == 1);
 }
 
 int main(void)

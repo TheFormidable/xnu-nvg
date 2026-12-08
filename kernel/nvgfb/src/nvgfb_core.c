@@ -783,23 +783,32 @@ int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vbla
 
 enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on)
 {
-    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
     struct nvgfb_display *p;
     struct nvgfb_mode *m;
-    struct nvgfb_buffer *b;
     enum nvgfb_status s;
-    if (!d || d->active_disp == NVGFB_NO_INDEX || d->mode == NVGFB_NO_INDEX) return NVGFB_ERR_ARGS;
-    p = &d->disp[d->active_disp]; m = &p->modes[d->mode];
-    if (on && d->flip.front == NVGFB_EXT_BUF) {   /* screen shows NVGAccelerator's surface: relight on buffer 0 */
-        b = &d->buf[0];
-        d->flip.front = 0; d->ext_front = 0;
+    if (!d || d->active_disp >= d->ndisplays) return NVGFB_ERR_ARGS;
+    p = &d->disp[d->active_disp];
+    if (d->mode >= p->nmodes || d->head >= d->caps.num_heads) return NVGFB_ERR_ARGS;
+    m = &p->modes[d->mode];
+    if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "power: flip pending");
+    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
+    const NvBool external = d->flip.front == NVGFB_EXT_BUF;
+    if (on) {
+        /* Wake on the driver's home scanout. Do not drop the external
+         * surface's lifetime protection until the modeset succeeds. */
+        const NvU32 bi = external ? 0 : d->flip.front;
+        if (bi >= NVGFB_NUM_BUFFERS || !d->buf[bi].surf)
+            return fail(d, NVGFB_ERR_ARGS, "power: invalid front buffer");
+        nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, d->buf[bi].surf, m->width, m->height, NV_TRUE);
     } else {
-        b = &d->buf[d->flip.front];
+        /* Head-off does not use a buffer; NVGFB_EXT_BUF is not an array index. */
+        nvgfb_build_head_off(cfg, d->head, p->handle, &m->kmode);
     }
-    if (on) nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, b->surf, m->width, m->height, NV_TRUE);
-    else nvgfb_build_head_off(cfg, d->head, p->handle, &m->kmode);
     s = nvgfb_apply(d, cfg, 0);
-    if (s == NVGFB_OK) d->head_on = on ? 1 : 0;
+    if (s == NVGFB_OK) {
+        d->head_on = on ? 1 : 0;
+        if (on && external) { d->flip.front = 0; d->ext_front = 0; }
+    }
     return s;
 }
 

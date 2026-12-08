@@ -226,7 +226,8 @@ struct nvga_fbreg_result nvga_fbreg_level(struct nvga_fbreg *r, const struct nvg
     }
     /* Count growth alone does not prove a usable display pipe. */
     const int verified = res.status == NVGA_FBREG_DONE || res.status == NVGA_FBREG_PIPE_NULL;
-    const int arm = verified && nvga_fbreg_should_arm(r, res.before, res.after);
+    const int arm = verified && (nvga_fbreg_should_arm(r, res.before, res.after) ||
+        (level >= 3 && !r->armed && !r->poisoned && (r->piped & 1u)));
     const int redeliver = level >= 3 && verified && !r->poisoned && (r->piped & 1u) && r->armed;
     if (arm || redeliver) {
         const uint32_t check = verify_broadcast(r, ops, res.after);
