@@ -3,6 +3,7 @@
 #include "nvg_render.h"
 #include "nvg_device_internal.h"
 #include "nvg_texture.h"
+#include "nvg_texture_ext.h"
 #include "../fork-own/nvmtl_draw_cache.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -44,10 +45,15 @@ VkFormat nvg_vertex_format(uint32_t f, uint32_t *bytes)
     if (bytes) *bytes = vfmt[f].bytes;
     return (VkFormat)vfmt[f].vk;
 }
-/* 8- and 16-bit three-component vertex formats are optional in Vulkan; the driver's buffer features are not read yet */
-static int vertex_format_unmeasured(uint32_t f)
+/* Query the actual proprietary ICD rather than blacklist optional packed vertex formats. */
+static int vertex_format_supported(struct nvg_device *d, VkFormat f)
 {
-    return (f >= 2 && f <= 23 && (f - 2) % 3 == 0) || f == 26;
+    PFN_vkGetPhysicalDeviceFormatProperties get =
+        (PFN_vkGetPhysicalDeviceFormatProperties)nvg_dev_iproc(d, "vkGetPhysicalDeviceFormatProperties");
+    VkFormatProperties p = {0};
+    if (!get) return 0;
+    get(nvg_device_physical(d), f, &p);
+    return (p.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT) != 0;
 }
 
 /* ---- per device: entry points, the graphics layout (the integrator's) and the secondary command pools ------------------- */
@@ -55,6 +61,7 @@ struct rdev {
     pthread_mutex_t mu;
     VkPipelineLayout layout;          /* nvg_device_graphics_layout */
     uint32_t family, max_divisor;
+    VkPhysicalDeviceDepthStencilResolveProperties resolve;
     VkCommandPool *cpools; size_t ncpools, capcpools;
     PFN_vkCreateCommandPool CreateCommandPool;
     PFN_vkDestroyCommandPool DestroyCommandPool;
@@ -106,6 +113,13 @@ static void *rdev_make(struct nvg_device *d)
     for (void **p = (void **)&r->CreateCommandPool; p <= (void **)&r->CmdSetPrimitiveRestartEnable; p++)
         if (!*p) return r;   /* layout stays VK_NULL_HANDLE: the render package reports it */
     r->family = d->caps.queue_family;
+    r->resolve.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES;
+    PFN_vkGetPhysicalDeviceProperties2 get_props =
+        (PFN_vkGetPhysicalDeviceProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceProperties2");
+    if (get_props) {
+        VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &r->resolve };
+        get_props(nvg_device_physical(d), &p2);
+    }
     /* the largest instance step rate an attribute divisor takes (VK_KHR/EXT_vertex_attribute_divisor) */
     if (d->caps.vertex_divisor) {
         PFN_vkGetPhysicalDeviceProperties2 gp2 = (PFN_vkGetPhysicalDeviceProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceProperties2");
@@ -244,12 +258,13 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
             uint32_t bytes;
             VkFormat vf = nvg_vertex_format(a->format, &bytes);
             if (!vf) REFUSE("vertex attribute %u: format %u is not a Metal vertex format", i, a->format);
-            if (vertex_format_unmeasured(a->format)) REFUSE("vertex attribute %u: format %u (three 8- or 16-bit components): the driver's vertex buffer features are not read yet", i, a->format);
+            if (i >= lim->maxVertexInputAttributes || !vertex_format_supported(d, vf))
+                REFUSE("vertex attribute %u: format %u lacks a Vulkan vertex-buffer feature or exceeds attribute limits", i, a->format);
             if (a->buffer_index >= NVG_RENDER_VERTEX_BUFFERS || a->buffer_index >= lim->maxVertexInputBindings)
                 REFUSE("vertex attribute %u reads buffer %u, past the device's %u vertex buffers", i, a->buffer_index, lim->maxVertexInputBindings);
             if (a->offset > lim->maxVertexInputAttributeOffset) REFUSE("vertex attribute %u: offset %u past the device's limit", i, a->offset);
             const struct nvg_vertex_layout_desc *l = &ds->layout[a->buffer_index];
-            if (l->stride && a->offset + bytes > l->stride) REFUSE("vertex attribute %u (offset %u, %u bytes) is outside its buffer's stride %u", i, a->offset, bytes, l->stride);
+            if (l->stride && (a->offset > l->stride || bytes > l->stride - a->offset)) REFUSE("vertex attribute %u (offset %u, %u bytes) is outside its buffer's stride %u", i, a->offset, bytes, l->stride);
             p->va[p->nva++] = (VkVertexInputAttributeDescription){ i, a->buffer_index, vf, a->offset };
             p->vb_mask |= 1u << a->buffer_index;
         }
@@ -556,7 +571,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     int is3d = t->desc.type == NVG_TEX_3D;
     uint32_t base = is3d ? a->depth_plane : a->slice;
     uint32_t avail = is3d ? ((t->desc.depth >> a->level) ? (t->desc.depth >> a->level) : 1) : t->layers;
-    if (base + layers > avail) REFUSE("%s attachment: slice %u + %u layers outside the texture", kn[kind], base, layers);
+    if (base >= avail || layers > avail - base) REFUSE("%s attachment: slice %u + %u layers outside the texture", kn[kind], base, layers);
     if (a->load > NVG_LOAD_CLEAR || a->store > NVG_STORE_CUSTOM_RESOLVE) REFUSE("%s attachment: load or store action out of range", kn[kind]);
     if (a->store == NVG_STORE_CUSTOM_RESOLVE) REFUSE("%s attachment: MTLStoreActionCustomSampleDepthStore: programmable sample positions are not supported", kn[kind]);
     o->tex = t; o->load = a->load; o->store = a->store;
@@ -583,7 +598,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
         o->clear.depthStencil.stencil = a->clear_stencil;
     }
     uint32_t lc = is3d ? 1 : layers, bl = is3d ? 0 : base;
-    o->use = (struct nvg_hz_use){ t->rid, a->level, 1, bl, lc, 0, 0, 0 };
+    o->use = nvg_texture_use(t, a->level, 1, bl, lc, 0, 0, 0);
     if (kind == 0) {
         o->use.stages = NVG_STAGE_COLOR_ATTACHMENT_OUT;
         o->use.access = NVG_ACCESS_COLOR_ATTACHMENT_READ | NVG_ACCESS_COLOR_ATTACHMENT_WRITE;
@@ -595,7 +610,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     }
     /* resolve */
     int resolving = a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE;
-    if (!resolving) return 0;
+    if (!resolving && !(a->store == NVG_STORE_UNKNOWN && a->resolve)) return 0;
     struct nvg_texture *rt = a->resolve;
     if (!rt) REFUSE("%s attachment: a resolve store action with no resolve texture", kn[kind]);
     if (s < 2) REFUSE("%s attachment: a resolve store action on a texture with one sample", kn[kind]);
@@ -604,6 +619,11 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     if (a->resolve_level >= rt->mips) REFUSE("%s attachment: resolve level %u of a texture with %u", kn[kind], a->resolve_level, rt->mips);
     int r3d = rt->desc.type == NVG_TEX_3D;
     uint32_t rb = r3d ? a->resolve_depth_plane : a->resolve_slice;
+    uint32_t rw = rt->desc.width >> a->resolve_level, rh = rt->desc.height >> a->resolve_level;
+    rw = rw ? rw : 1; rh = rh ? rh : 1;
+    if (rw < ext->width) ext->width = rw;
+    if (rh < ext->height) ext->height = rh;
+    if (rt->image == t->image) REFUSE("%s attachment: resolve target aliases the multisample image", kn[kind]);
     o->res = rt;
     o->res_view = nvg_texture_attachment_view(d, rt, a->resolve_level, rb, layers);
     if (!o->res_view) REFUSE("%s attachment: no view of the resolve texture", kn[kind]);
@@ -611,15 +631,24 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
         if (f.integer) REFUSE("color attachment: %s is an integer format, which Metal does not resolve", f.name);
         o->mode = VK_RESOLVE_MODE_AVERAGE_BIT;
     } else if (kind == 1) {
-        if (a->resolve_filter != NVG_DEPTH_RESOLVE_SAMPLE0) REFUSE("depth resolve filter %u: only Sample0 until the driver's depth resolve modes are read", a->resolve_filter);
-        o->mode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+        switch (a->resolve_filter) {
+        case NVG_DEPTH_RESOLVE_SAMPLE0: o->mode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT; break;
+        case NVG_DEPTH_RESOLVE_MIN: o->mode = VK_RESOLVE_MODE_MIN_BIT; break;
+        case NVG_DEPTH_RESOLVE_MAX: o->mode = VK_RESOLVE_MODE_MAX_BIT; break;
+        default: REFUSE("unknown depth resolve filter %u", a->resolve_filter);
+        }
+        if (!(x->r->resolve.supportedDepthResolveModes & o->mode))
+            REFUSE("depth resolve filter %u is not supported by the Vulkan ICD", a->resolve_filter);
     } else {
         if (a->resolve_filter != NVG_STENCIL_RESOLVE_SAMPLE0) REFUSE("stencil resolve filter %u: only Sample0", a->resolve_filter);
         o->mode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+        if (!(x->r->resolve.supportedStencilResolveModes & o->mode))
+            REFUSE("stencil sample-zero resolve is not supported by the Vulkan ICD");
     }
     /* resolves run in the color attachment output stage, for depth and stencil too */
-    o->res_use = (struct nvg_hz_use){ rt->rid, a->resolve_level, 1, r3d ? 0 : rb, r3d ? 1 : layers, NVG_STAGE_COLOR_ATTACHMENT_OUT,
-                                      NVG_ACCESS_COLOR_ATTACHMENT_WRITE, kind ? NVG_LAYOUT_DEPTH_STENCIL : NVG_LAYOUT_COLOR_ATTACHMENT };
+    o->res_use = nvg_texture_use(rt, a->resolve_level, 1, r3d ? 0 : rb, r3d ? 1 : layers,
+                                 NVG_STAGE_COLOR_ATTACHMENT_OUT, NVG_ACCESS_COLOR_ATTACHMENT_WRITE,
+                                 kind ? NVG_LAYOUT_DEPTH_STENCIL : NVG_LAYOUT_COLOR_ATTACHMENT);
     if (kind) {
         o->res_use.stages |= NVG_STAGE_LATE_FRAGMENT_TESTS | NVG_STAGE_EARLY_FRAGMENT_TESTS;
         o->res_use.access |= NVG_ACCESS_DEPTH_STENCIL_WRITE | NVG_ACCESS_DEPTH_STENCIL_READ;
@@ -753,6 +782,22 @@ static VkCommandBuffer segment(struct rcmd *x)
     return cb;
 }
 
+static int resolves(const struct att *a)
+{
+    return a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE);
+}
+
+/* Combined depth/stencil resolve must honor the driver's independence rules. */
+static int resolve_pair_valid(struct rcmd *x)
+{
+    if (!x->ds_combined) return 1;
+    const int dep = resolves(&x->depth), sten = resolves(&x->stencil);
+    if (!dep && !sten) return 1;
+    if (dep != sten) return x->r->resolve.independentResolveNone != 0;
+    if (x->depth.res_view != x->stencil.res_view) return 0;
+    return x->depth.mode == x->stencil.mode || x->r->resolve.independentResolve;
+}
+
 static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int first, int last, VkImageLayout layout)
 {
     *o = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
@@ -785,11 +830,15 @@ static void segment_end(struct rcmd *x, int last)
     int first = x->segment == 0;
     x->segment++;
     if (c->error) { uses_reset(x); return; }
+    if (last && !resolve_pair_valid(x)) {
+        nvg_cmd_fail(c, -1, "combined depth/stencil resolve is incompatible with ICD capabilities or target views");
+        uses_reset(x); return;
+    }
     /* the attachments' uses join the draws' */
     for (uint32_t i = 0; i < x->ncolor; i++) {
         if (!x->color[i].tex) continue;
         if (use_add(x, &x->color[i].use)) goto oom;
-        if (last && x->color[i].res && use_add(x, &x->color[i].res_use)) goto oom;
+        if (last && resolves(&x->color[i]) && use_add(x, &x->color[i].res_use)) goto oom;
     }
     struct att *dsa[2] = { &x->depth, x->ds_combined ? NULL : &x->stencil };
     for (int i = 0; i < 2; i++) {

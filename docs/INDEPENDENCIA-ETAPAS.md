@@ -57,3 +57,7 @@ Reap detached caches on the existing publisher work loop, retire completed holds
 ## K1-45 — Metal texture acceleration over the native proprietary Vulkan ICD
 
 Revised image and buffer-image transfer encoding: explicit usage guards, depth/stencil aspect separation, overlapping same-image view rejection, dimension/format checks, bounds-safe pitch and staging size arithmetic, cube layer count validation and safe mip shifts. All transfer operations still dispatch directly through the runtime Vulkan table, with no NVK or Mesa dependency introduced. This is source implementation only; texture atomics, GPU-encoded indirect command buffers, shader compiler coverage and cross-process read acquisition remain pending. No build or tests.
+
+## K1-46 — native Vulkan render capability and resolve encoding
+
+Replace the hardcoded vertex format exclusion with vkGetPhysicalDeviceFormatProperties on the actual ICD, check vertex attribute limits and overflow-safe ranges, query depth/stencil resolve capabilities via vkGetPhysicalDeviceProperties2, implement Min/Max depth resolve when supported and validate combined depth/stencil resolves, prepare deferred Unknown store resolves, and map attachment/resolve hazard uses through the texture view's root coordinates. No build or tests. Visibility queries, depth-resolved stencil sample selection, GPU ICB and broader AIR coverage remain pending.
