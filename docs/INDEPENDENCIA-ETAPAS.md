@@ -1,0 +1,26 @@
+# Independencia — tres etapas, en orden
+
+Decisión del propietario, 2026-12-08: primero completar el código al 100%, después compilar, y solo después ejecutar las pruebas. No usar éxito de CI como sustituto de independencia. Esta rama conserva el trabajo K1-36/37 sin alterar main, EFI ni instalaciones. Los commits de etapa 1 llevan [skip ci]. No se ejecutan compilaciones ni pruebas durante esta etapa.
+
+## K1-38: cierre de dependencias directas
+
+- El runtime de producción elige exclusivamente NVGRM (xnvg-v1). Sin servicio propio devuelve ENODEV; no abre NVRM del fork, ni usa sus escapes de superficies. NVGAccelerator es el único transporte de superficies.
+- Se mueve la comprobación compartida de escapes a rmt_table.c, no se debilita la lista permitida. El adaptador histórico permanece para comparación, pero no se enlaza con libnvg_abi. La sonda UVM tampoco lo enlaza.
+- Las cabeceras Vulkan se buscan en vendor-local/Vulkan-Headers/include (o NVG_VULKAN_INCLUDE explícito). En la etapa de compilación deberán obtenerse del proyecto oficial Khronos Vulkan-Headers; este cambio no descarga ni fija todavía una versión. No se necesita el árbol Mesa de Fable para estas rutas.
+- La sonda UVM usa vendor-local/ogkm620 salvo argumento explícito. NVIDIA RM/NVKMS/OGKM, herramientas Apple y Vulkan-Headers son dependencias externas legítimas, no NullMoth.
+
+## Puerta de salida de etapa 1 (auditoría estática, sin afirmar que funciona)
+
+| Área | Pendiente |
+|---|---|
+| Producción y distribución | Inventario transitivo completo de fuentes, bibliotecas, recursos, scripts de instalación, firmware y NGX/DLSS; excluir referencias de comparación del paquete; resolver todas las rutas que aún apunten a Fable/NullMoth. |
+| NVGFramebuffer | Revisar publicación temprana, modos y EDID estables, hotplug y terminación, múltiples heads, cursor, DPMS, vida de memoria/aperture, vblank y flip. |
+| NVGAccelerator | Cerrar slots necesarios de la familia, registro/terminación de pipes y propiedad DMA, coherencia IOSurface, semáforos, revocación y page-off; reutilizar código propio cuando sea compatible. |
+| NVGMetal | Completar contratos de composición y SPI, texturas/argumentos/pipelines, sincronización, presentación y recuperación; integrar el módulo MIT de presentación donde aporte y no duplique colas. |
+| AIR/NVVM | Inventario de operaciones/etapas gráficas y shaders pendientes, eliminar rutas productivas a traductores externos. |
+| Opcionales | Distinguir CUDA, NVML, MetalFX/NGX, GL/WSI y vídeo implementados de funciones sin cobertura; no anunciarlas sin implementación. |
+| Procedencia | Registrar fuente y licencia por módulo; conservar avisos y no copiar código heredado incompatible. |
+
+Etapa 1 termina únicamente cuando todas las dependencias requeridas y funciones objetivo estén implementadas y el inventario no contenga bloqueantes. La paridad real y el rendimiento se demostrarán en etapa 3, no por un porcentaje de líneas. La etapa 2 será compilación y resolución de errores de enlace; la etapa 3 será host y GPU, arranque aislado, escritorio y juegos.
+
+No se ha compilado ni ejecutado ninguna prueba de K1-38. No afirmar 100% todavía.

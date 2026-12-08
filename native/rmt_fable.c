@@ -18,16 +18,7 @@
 
 /* The escape and size check is pure data and is the same on every host. */
 const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size) {
-    for (size_t i = 0; i < rmt_ioctl_count; i++) {
-        const struct rmt_ioctl *e = &rmt_ioctls[i];
-        if (e->escape != escape) continue;
-        if (e->kind & RMT_IOCTL_VARIABLE) {
-            if (size && size % e->size == 0 && size / e->size <= 128) return e;
-        } else if (size == e->size) {
-            return e;
-        }
-    }
-    return NULL;
+    return rmt_escape_entry(escape, size);
 }
 
 #ifdef __APPLE__

@@ -51,11 +51,11 @@ for pair in dlssd:libnvidia-ngx-dlssd.so.310.9.16 dlssg:libnvidia-ngx-dlssg.so.3
     (cd .. && python3 inproc_manifest.py --optional "$file" --output "build/nvg-optional-$stem.manifest")
   else rm -f "../build/nvg-optional-$stem.manifest"; fi
 done
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
 # Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
 python3 inproc/gen_rt_probe_spv.py >/dev/null
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -Iinproc inproc/test_rt_probe.c -o ../build/test_rt_probe
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -Iinproc inproc/test_rt_probe.c -o ../build/test_rt_probe
 # Sparse resources probe for the NVGMetal ASTC/sparse/tile design (metal/docs/11-astc-sparse-tile.md).
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -I../metal/core inproc/test_sparse_probe.c ../metal/core/nvg_sparse.c ../metal/core/nvg_rules.c -o ../build/test_sparse_probe
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -I../metal/core inproc/test_sparse_probe.c ../metal/core/nvg_sparse.c ../metal/core/nvg_rules.c -o ../build/test_sparse_probe
 nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
 echo "INPROC_BUILD PASS $(cd ../build && pwd)/libnvg_vulkan.dylib"

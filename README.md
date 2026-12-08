@@ -10,6 +10,10 @@ NullMoth.
 la tarjeta, cómo se activa cada pieza y qué quedó fuera y por qué. El historial de stages 0.1–144 está en
 [docs/HISTORIAL-STAGES.md](docs/HISTORIAL-STAGES.md).
 
+## Etapa 1: independencia del código
+
+La rama de trabajo `chatgpt/independence-stage1` elimina las dependencias operativas del fork antes de compilar o probar. Véase [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). Los resultados siguientes son históricos, no validación de esta rama.
+
 ## Qué funciona (validado en la RTX 5050)
 
 Dos entornos de arranque:

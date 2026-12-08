@@ -60,3 +60,17 @@ int rmt_ioctl_allowed(uint64_t request)
     if (e->kind & RMT_IOCTL_VARIABLE) return size && size % e->size == 0 && size / e->size <= RMT_CARD_MAX;
     return size == e->size;
 }
+
+const struct rmt_ioctl *rmt_escape_entry(uint32_t escape, size_t size) {
+    for (size_t i = 0; i < rmt_ioctl_count; i++) {
+        const struct rmt_ioctl *e = &rmt_ioctls[i];
+        if (e->escape != escape) continue;
+        if (e->kind & RMT_IOCTL_VARIABLE) {
+            if (size && size % e->size == 0 && size / e->size <= 128) return e;
+        } else if (size == e->size) {
+            return e;
+        }
+    }
+    return NULL;
+}
+

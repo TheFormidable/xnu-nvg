@@ -27,7 +27,7 @@ ws() { pid=$(pgrep -x WindowServer | head -1); echo "$pid $(ps -o lstart= -p "$p
 P=$X/build/test_sparse_probe; ICD=$X/build/libnvg_vulkan.dylib
 case "${NVG_PROBE_PHASES:-}" in *5*)
   xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers \
-    -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -I"$X/metal/core" \
+    -I"${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}" -I"$X/metal/core" \
     "$X/native/inproc/test_sparse_probe.c" "$X/metal/core/nvg_sparse.c" "$X/metal/core/nvg_rules.c" -o "$P" > "$D/build.log" 2>&1 \
     || { echo "sparse-probe-run.sh: probe build failed (see $D/build.log)"; cat "$D/build.log"; exit 2; } ;;
 esac

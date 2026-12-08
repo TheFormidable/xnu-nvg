@@ -12,7 +12,7 @@ set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: $0 OUT_DIR" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/research/nvvm_graphics
 OUT=$1; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-VK=${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}
+VK=${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}
 [ -r "$VK/vulkan/vulkan_core.h" ] || { echo "NVGMETAL_BUILD NO_VULKAN_HEADERS: $VK"; exit 2; }
 [ -f "$X/build/libair2nvvm.a" ] && [ -f "$X/build/libair2nvvm.link" ] || { echo "NVGMETAL_BUILD NO_AIR2NVVM: run research/nvvm_graphics/air2nvvm/build_macos.sh first"; exit 2; }
 [ -f "$X/build/libnvg_vulkan.dylib" ] || echo "note: build/libnvg_vulkan.dylib is missing; the bundle's link will dangle until it is built"

@@ -97,9 +97,11 @@ struct rmt_adapter {
 };
 /* fable-v0 (native/rmt_fable.c). rmt_fable_escape_entry is the allowlist check the adapter applies to every escape
  * (pure data, any host); rmt_fable_v0 exists on macOS only. */
-const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size);
+const struct rmt_ioctl *rmt_escape_entry(uint32_t escape, size_t size);
+const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size); /* historical comparison adapter */
 /* Optional ctx for fable-v0 calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
-struct rmt_fable_ctx { uint32_t status; };
+struct rmt_io_ctx { uint32_t status; }; /* production transport diagnostics */
+struct rmt_fable_ctx { uint32_t status; }; /* historical comparison ABI */
 /* xnvg-v1's event count (native/rmt_xnvg.c, any host): XnuNvgRMT's wait returns 0 (an event, which the wait consumes),
  * 1 (interrupted) or 2 (timed out) in *result; the adapter keeps fable-v0's count model over it, one count per
  * connection. forget: on close. */
