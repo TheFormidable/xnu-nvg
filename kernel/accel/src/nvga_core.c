@@ -161,7 +161,7 @@ void nvga_plane_remove(struct nvga *g, uint32_t surface, uint32_t plane)
 
 static int pinned(const struct nvga_plane *p)
 {
-    if (p->cpu_locks || p->scanout) return 1;
+    if (p->cpu_locks || p->scanout || p->kernel_pins) return 1;
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) return 1;
     for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) return 1;
     return 0;
@@ -490,6 +490,23 @@ uint32_t nvga_kernel_access(struct nvga *g, uint32_t surface, uint32_t plane, in
     if (rm_memory) *rm_memory = p->rm_memory;
     if (desc) *desc = p->desc;
     return NVGA_ST_OK;
+}
+
+/* The caller owns the family lock. Pin across a second ensure_vram: allocation
+ * can evict a previously resolved handle even without releasing that lock. */
+uint32_t nvga_kernel_pin(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t rm_memory)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p || !rm_memory || p->rm_memory != rm_memory) return NVGA_ST_MOVED;
+    if (p->kernel_pins == UINT32_MAX) return NVGA_ST_LIMIT;
+    p->kernel_pins++;
+    return NVGA_ST_OK;
+}
+
+void nvga_kernel_unpin(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t rm_memory)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (p && p->rm_memory == rm_memory && p->kernel_pins) p->kernel_pins--;
 }
 
 void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)

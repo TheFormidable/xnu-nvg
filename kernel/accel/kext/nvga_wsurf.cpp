@@ -134,6 +134,8 @@ static void ws_blit(bool fill, IOAccelResource2 *src_r, IOAccelResource2 *dst_r,
     nvgak::owner_pin();   // a page-on that access causes may not let the family's lock go under this call
     const bool same = !fill && s.res->nv.id == d.res->nv.id && s.res->nv.plane == d.res->nv.plane;
     bool ok = ws_access(g, &d, 1);
+    const bool pinned = ok && nvga_kernel_pin(g, d.res->nv.id, d.res->nv.plane, d.rm_memory) == NVGA_ST_OK;
+    ok = pinned;
     if (ok && !fill) {
         if (same)
             s.rm_memory = d.rm_memory, s.p = d.p;
@@ -179,6 +181,8 @@ static void ws_blit(bool fill, IOAccelResource2 *src_r, IOAccelResource2 *dst_r,
         bump(&g_wsurf.blit_done);
         bump(&g_wsurf.blit_done_rects, done);
     }
+    if (pinned)
+        nvga_kernel_unpin(g, d.res->nv.id, d.res->nv.plane, d.rm_memory);
     // access may have paged either side on: the family's validity words follow the core
     nvgak::cache_words(a, d.res);
     if (s.res && !same)
