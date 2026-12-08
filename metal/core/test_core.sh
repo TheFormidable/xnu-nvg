@@ -79,6 +79,16 @@ done
 rm -f "$out.fork" "$out.fork.log"
 echo "fork-own: $n tests passed"
 
+# Fable's MIT presentation worker (standalone; no production caller yet).
+pq="$root/metal/fork-own/present-queue"
+$cc -std=gnu11 -O1 -g -Wall -Wextra -Werror -pthread -DNVK_PQ_WAIT_MS=400 \
+    -I"$pq" -o "$out.pq" "$pq/zink_present_queue_fixture.c" "$pq/nvk_present_queue.c"
+"$out.pq"; rm -f "$out.pq"
+$cc -std=gnu11 -O1 -g -Wall -Wextra -Werror -pthread -DNVK_PQ_WAIT_MS=400 -DPQ_NO_FORK \
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+    -I"$pq" -o "$out.pq" "$pq/zink_present_queue_fixture.c" "$pq/nvk_present_queue.c"
+"$out.pq"; rm -f "$out.pq"
+
 # the packages of the parallel build: each adds metal/core/test_pkg_<package>.sh (same rules as test_device: lavapipe,
 # ASan/UBSan, the validation layer with synchronization validation when installed; exit 0 only when every check passed)
 for t in "$here"/test_pkg_*.sh; do
