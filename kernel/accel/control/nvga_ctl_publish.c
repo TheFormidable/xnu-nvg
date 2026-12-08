@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl publish [nvgmetal|fork|applegl|zink]
+ * nvga_ctl publish [nvgmetal|applegl]
  *     A6 (docs/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without
  *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal, fork) or the OpenGL
  *     bundle (applegl: Apple's over Metal, the default; zink: the fork's NVKZinkGLDriver) that `metal on` publishes.
@@ -100,9 +100,9 @@ static void show_dict(io_registry_entry_t e, const char *key)
 
 static int choose(io_service_t s, const char *which)
 {
-    const int gl = !strcmp(which, "applegl") || !strcmp(which, "zink");
-    if (!gl && strcmp(which, "nvgmetal") && strcmp(which, "fork")) {
-        fprintf(stderr, "usage: nvga_ctl publish [nvgmetal|fork|applegl|zink]\n");
+    const int gl = !strcmp(which, "applegl");
+    if (!gl && strcmp(which, "nvgmetal")) {
+        fprintf(stderr, "usage: nvga_ctl publish [nvgmetal|applegl]\n");
         return 0;
     }
     const char *key = gl ? "nvga-gl" : "nvga-metal-plugin";
@@ -165,11 +165,9 @@ int nvga_ctl_publish(int argc, char **argv)
     snprintf(d, sizeof d, "%lld", num_prop(s, "IOAccelRevision"));
     line(num_prop(s, "IOAccelRevision") == 2, "IOAccelRevision", d);
     str_prop(s, "nvga-metal-plugin", b, sizeof b);
-    int nvgmetal = !strcmp(b, "nvgmetal"), fork = !strcmp(b, "fork");
-    line(nvgmetal || fork, "nvga-metal-plugin", b[0] ? b : "ausente");
+    line(!strcmp(b, "nvgmetal"), "nvga-metal-plugin", b[0] ? b : "ausente");
     str_prop(s, "nvga-gl", b, sizeof b);
-    int zink = !strcmp(b, "zink");
-    line(zink || !strcmp(b, "apple"), "nvga-gl", b[0] ? b : "ausente");
+    line(!strcmp(b, "apple"), "nvga-gl", b[0] ? b : "ausente");
 
     /* 3 */
     long long armed = num_prop(s, "nvga-metal");
@@ -180,9 +178,9 @@ int nvga_ctl_publish(int argc, char **argv)
     snprintf(d, sizeof d, "nvga-metal %s; MetalPluginName \"%s\", MetalPluginClassName \"%s\", IOGLBundleName \"%s\"",
              armed == 1 ? "sí" : armed == 0 ? "no" : "ausente", name, cls, gl);
     if (armed == 1) {
-        const char *want_name = nvgmetal ? "../../../Library/GPUBundles/NVGMetal" : "../../../Library/GPUBundles/NVMTLDriver";
-        const char *want_cls = nvgmetal ? "NVGMTLDevice" : "NVMTLDevice";
-        const char *want_gl = zink ? "NVKZinkGLDriver" : "AppleMetalOpenGLRenderer";
+        const char *want_name = "../../../Library/GPUBundles/NVGMetal";
+        const char *want_cls = "NVGMTLDevice";
+        const char *want_gl = "AppleMetalOpenGLRenderer";
         line(!strcmp(name, want_name) && !strcmp(cls, want_cls) && !strcmp(gl, want_gl),
              "Metal + OpenGL publicados juntos", d);
     } else {

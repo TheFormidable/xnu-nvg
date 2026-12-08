@@ -24,6 +24,8 @@ static int active;
 static const struct rmt_adapter *const rmt=&rmt_xnvg_v1;
 static int (*const rmt_caps_word)(void*,uintptr_t,uint64_t*)=rmt_xnvg_caps_word;
 const char *nvg_nvrm_adapter_name(void){return rmt->name;}
+/* Versioned marker: old mixed-transport runtimes must not be loaded by a new facade. */
+int nvg_nvrm_independent_transport_v1(void){return 1;}
 static void io_status(uint32_t status){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=status;pthread_mutex_unlock(&diagnostic);
 }
@@ -762,4 +764,5 @@ int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     memset(out,0,sizeof(*out));return 0;
 }
 const char *nvg_nvrm_adapter_name(void){return "none";}
+int nvg_nvrm_independent_transport_v1(void){return 0;}
 #endif

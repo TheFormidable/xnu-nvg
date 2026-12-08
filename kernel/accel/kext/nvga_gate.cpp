@@ -103,50 +103,23 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
 
 // ---- A3m ----
 
-// A6: the Metal plugins `nvga_ctl metal on` may publish, a closed list (no path from user space ever reaches the
-// registry). NVGMetal is the default (its thread, 2026-12-05 00:20Z: bundle NVGMetal.bundle, executable NVGMetal, id
-// com.theformidable.xnu-nvg.NVGMetal, principal class NVGMTLDevice). The fork's plugin stays selectable for diagnostics
-// only (Isaac 2026-12-04 22:50Z: never as the harness of A4-A6). MetalPluginName is relative to /System/Library/Extensions,
-// as Metal.framework resolves it. Published only after login, by root (A3m), until NVGMetal's thread says otherwise.
+// Production publication is restricted to the independent Metal bundle.
 struct nvga_metal_plugin {
     const char *key, *name, *cls;
 };
 static const struct nvga_metal_plugin nvga_metal_plugins[] = {
     { "nvgmetal", "../../../Library/GPUBundles/NVGMetal", "NVGMTLDevice" },
-    { "fork", "../../../Library/GPUBundles/NVMTLDriver", "NVMTLDevice" },   // diagnostics only
 };
 static const struct nvga_metal_plugin *volatile g_metal_plugin = &nvga_metal_plugins[0];
-// OpenGL with the Metal device: IOGLBundleName, published with MetalPluginName and withdrawn with it (without a Metal
-// device Apple's renderer has nothing to run on, and the Zink bundle forwards every other GLD call to Apple's). A closed
-// list again. Apple's OpenGL over Metal is the default. Zink as OpenGL is the fork's (84ac9b66, acfd65c6, written in this
-// project; Isaac 2026-12-05 00:06Z: reuse it), selectable as in the fork but not the default here (coordinator 00:34Z):
-// the fork's NVKZinkGLDriver.bundle runs Mesa's Zink on its own private Vulkan driver (NVK), not on NVIDIA's ICD, so
-// until a Zink over the proprietary ICD exists it is a diagnostic choice. Chosen by the boot-arg nvzink=1 (the fork's
-// switch, read once at the first start, macOS 15.5 / Darwin 24.5 or later as in the fork) or by root at run time
-// ({"nvga-gl": "apple" | "zink"}, nvga_ctl publish zink|applegl).
+// Apple OpenGL over our Metal device is the only currently implemented independent GL path.
 struct nvga_gl_bundle {
     const char *key, *name;
 };
 static const struct nvga_gl_bundle nvga_gl_bundles[] = {
     { "apple", "AppleMetalOpenGLRenderer" },
-    { "zink", "NVKZinkGLDriver" },   // the fork's bundle: /Library/GPUBundles/NVKZinkGLDriver.bundle
 };
 static const struct nvga_gl_bundle *volatile g_gl_bundle = &nvga_gl_bundles[0];
 static bool g_gl_family;   // the family's start set IOGLBundleName itself: NVGA then leaves it alone
-static void nvga_read_zink(void)   // the fork's nvaccelReadZink, with the default turned round
-{
-    static volatile UInt32 once;
-    if (!OSCompareAndSwap(0, 1, &once))
-        return;
-    uint32_t v = 0;
-    const bool given = PE_parse_boot_argn("nvzink", &v, sizeof v);
-    const bool os_ok = version_major > 24 || (version_major == 24 && version_minor >= 5);
-    if (os_ok && given && v == 1)
-        __atomic_store_n(&g_gl_bundle, &nvga_gl_bundles[1], __ATOMIC_RELEASE);
-    IOLog("NVGA: A6: OpenGL %s (%s, Darwin %d.%d)\n", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->name,
-          given && v == 1 ? (os_ok ? "nvzink=1" : "nvzink=1 antes de macOS 15.5: ignorado") : "por defecto",
-          version_major, version_minor);
-}
 #define NVGA_STAMP_BYTES 16384u
 
 static NVGAccelerator *volatile g_accel;   // one GPU on this machine
@@ -456,7 +429,6 @@ bool NVGAccelerator::start(IOService *provider)
     nvga_stay_loaded(this);
     setProperty("nvga-layout", nvgak::layout_text());
     g_gl_family = getProperty("IOGLBundleName") != nullptr;
-    nvga_read_zink();
     setProperty("nvga-gl", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->key);
     setProperty("nvga-metal-plugin", __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE)->key);
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
@@ -483,9 +455,8 @@ static void nvga_publish_metal(NVGAccelerator *a, bool on)
 }
 
 // Root only: {"nvga-metal": true} publishes MetalPluginName, MetalPluginClassName and IOGLBundleName (processes started
-// afterwards get the Metal device); false withdraws them. A6: {"nvga-metal-plugin": "nvgmetal" | "fork"} chooses the
-// plugin from the closed list above, and {"nvga-gl": "apple" | "zink"} the OpenGL bundle (both republished at once if
-// Metal is armed). Everything else goes to the family.
+// afterwards get the Metal device); false withdraws them. Only nvgmetal and apple are accepted.
+// Everything else goes to the family.
 IOReturn NVGAccelerator::setProperties(OSObject *properties)
 {
     OSDictionary *d = OSDynamicCast(OSDictionary, properties);

@@ -24,3 +24,10 @@ Decisión del propietario, 2026-12-08: primero completar el código al 100%, des
 Etapa 1 termina únicamente cuando todas las dependencias requeridas y funciones objetivo estén implementadas y el inventario no contenga bloqueantes. La paridad real y el rendimiento se demostrarán en etapa 3, no por un porcentaje de líneas. La etapa 2 será compilación y resolución de errores de enlace; la etapa 3 será host y GPU, arranque aislado, escritorio y juegos.
 
 No se ha compilado ni ejecutado ninguna prueba de K1-38. No afirmar 100% todavía.
+
+## K1-39: no mixed graphics publication or old runtime
+
+- NVGAccelerator no longer accepts the fork Metal plugin or NVKZinkGLDriver in its publication selectors. Apple OpenGL over NVGMetal is the sole existing independent GL path; accelerated GL over the proprietary ICD remains a separate implementation gap. The nvzink switch is no longer consulted by NVGA.
+- The control tool accepts and checks only these independent selections. Old comparison tests that expect the fork selection will need revision in the later test stage.
+- The facade and ABI carry versioned independent-transport markers; NGI rejects an old facade before requesting its identity, and the facade rejects an old ABI before starting RM. NGI now reports xnvg-v1 rather than fable-v0. This is a compatibility guard, not cryptographic attestation.
+- No compilation or tests executed; other comparison tools and nonproduction reference source are not removed yet.
