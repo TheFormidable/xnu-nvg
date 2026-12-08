@@ -263,13 +263,15 @@ bool ukc_page_is_ours(const struct page *p) { return p && p->ukc_mem; }
 /* [page + offset, + len) is physically contiguous: inside one page, or inside one alloc_pages chunk (ukc_dma.c) */
 bool ukc_page_range_contig(const struct page *p, size_t offset, size_t len)
 {
+    if (!p) return false;
     const struct ukc_chunk *c = p->ukc_mem;
-    size_t first;
     if (len == 0) return true;
-    if (offset + len <= PAGE_SIZE) return true;
-    if (!c || c->kind != CHUNK_PAGES) return false;
-    first = (size_t)(p - &c->pages[0]) * PAGE_SIZE;
-    return first + offset + len <= c->npages * PAGE_SIZE;
+    if (offset <= PAGE_SIZE && len <= PAGE_SIZE - offset) return true;
+    if (!c || c->kind != CHUNK_PAGES || c->npages > (size_t)-1 / PAGE_SIZE) return false;
+    size_t index = (size_t)(p - &c->pages[0]);
+    if (index >= c->npages) return false;
+    size_t remaining = (c->npages - index) * PAGE_SIZE;
+    return offset <= remaining && len <= remaining - offset;
 }
 
 unsigned long __get_free_pages(gfp_t gfp, unsigned int order)

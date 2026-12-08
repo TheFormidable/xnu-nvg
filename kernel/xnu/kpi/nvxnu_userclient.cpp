@@ -17,6 +17,7 @@
  */
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <kern/task.h>
 #include "nvxnu_service.h"
 
 extern "C" {
@@ -107,7 +108,8 @@ IOReturn XnuNvgRMT::clientClose(void)
     Mapping *m;
 
     IOLockLock(lock);
-    closing = true;          /* no new call enters */
+    if (closing) { IOLockUnlock(lock); return kIOReturnSuccess; }
+    closing = true;          /* one closer owns cancellation and teardown */
     c = conn;
     IOLockUnlock(lock);
     nvxnu_rmt_cancel_waits(c);  /* a thread blocked in an event wait leaves it now, not at its timeout */
@@ -158,7 +160,7 @@ static uint64_t rm_escape(void *conn, task_t task, uint32_t escape, mach_vm_addr
     void *buf;
     int rc;
 
-    if (size == 0 || size > NVXNU_RMT_MAX_ARG)
+    if (!uaddr || size == 0 || size > NVXNU_RMT_MAX_ARG || size > ~(uint64_t)0 - uaddr)
         return NVXNU_EINVAL;
     md = IOMemoryDescriptor::withAddressRange(uaddr, size, kIODirectionOutIn, task);
     if (md == nullptr)
@@ -197,8 +199,11 @@ uint64_t XnuNvgRMT::mapRM(uint64_t length, uint64_t flags, uint64_t *address)
     *address = 0;
     if ((flags & ~(uint64_t)(RMT_MAP_READ_ONLY | RMT_MAP_PAGE_ROUNDED)) != 0 || length == 0)
         return NVXNU_EINVAL;
-    if (flags & RMT_MAP_PAGE_ROUNDED)
+    if (flags & RMT_MAP_PAGE_ROUNDED) {
+        if (length > ~(uint64_t)0 - PAGE_MASK)
+            return NVXNU_EINVAL;
         len = (length + PAGE_MASK) & ~(uint64_t)PAGE_MASK;
+    }
     else if (length & PAGE_MASK)
         return NVXNU_EINVAL;
     rm = nvxnu_rmt_map_get(conn, len, &err);
@@ -267,9 +272,15 @@ IOReturn XnuNvgRMT::externalMethod(uint32_t selector, IOExternalMethodArguments 
     (void)dispatch;
     (void)target;
     (void)reference;
+    if (!args || (args->scalarInputCount && !args->scalarInput) ||
+        (args->scalarOutputCount && !args->scalarOutput))
+        return kIOReturnBadArgument;
     if (args->structureInputSize != 0 || args->structureOutputSize != 0 || args->structureInputDescriptor != nullptr ||
         args->structureOutputDescriptor != nullptr)
         return kIOReturnBadArgument;
+    /* RM escape payloads and mappings belong to the opening task. */
+    if (current_task() != task)
+        return kIOReturnNotPermitted;
     if (!enter())
         return kIOReturnNotOpen;
 

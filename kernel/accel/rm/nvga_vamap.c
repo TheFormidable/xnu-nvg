@@ -70,6 +70,22 @@ static uint32_t reserve(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t w)
     return NV_OK;
 }
 
+/* Undo with the DMA object that actually created the mapping, not a window
+ * guessed from a returned address that already violated the fixed-address contract. */
+static uint32_t unmap_window(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t w, uint32_t memory, uint64_t va)
+{
+    nvidia_kernel_rmapi_ops_t u;
+    nvga_zero(&u, sizeof u);
+    u.op = NV04_UNMAP_MEMORY_DMA;
+    u.params.unmapMemoryDma.hClient = rm->h_client;
+    u.params.unmapMemoryDma.hDevice = rm->h_device;
+    u.params.unmapMemoryDma.hDma = v->h_window[w];
+    u.params.unmapMemoryDma.hMemory = memory;
+    u.params.unmapMemoryDma.dmaOffset = va;
+    nvga_call(rm, &u);
+    return u.params.unmapMemoryDma.status;
+}
+
 uint32_t nvga_vamap_map(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va, uint64_t bytes)
 {
     uint32_t w = 0;
@@ -100,8 +116,11 @@ uint32_t nvga_vamap_map(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_mem
     st = o.params.mapMemoryDma.status;
     if (st == NV_OK && o.params.mapMemoryDma.dmaOffset != va) {
         nvga_lg(rm, "vamap: mapped elsewhere, undone", o.params.mapMemoryDma.dmaOffset, va);
-        nvga_vamap_unmap(rm, v, h_memory, o.params.mapMemoryDma.dmaOffset);
-        v->st.unmaps--;                              /* not one of the family's */
+        uint32_t undo = unmap_window(rm, v, w, h_memory, o.params.mapMemoryDma.dmaOffset);
+        if (undo != NV_OK) {
+            v->st.unmap_failed++;
+            nvga_lg(rm, "vamap: fixed-address rollback failed", o.params.mapMemoryDma.dmaOffset, undo);
+        }
         st = NV_ERR_INVALID_ADDRESS;
     }
     if (st != NV_OK) {
@@ -119,18 +138,10 @@ void nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memor
     uint32_t w = 0;
     if (!v->open || window_of(va, 0x1000, &w) != NV_OK || !v->h_window[w])
         return;                                      /* closed: the windows' free took their mappings along */
-    nvidia_kernel_rmapi_ops_t u;
-    nvga_zero(&u, sizeof u);
-    u.op = NV04_UNMAP_MEMORY_DMA;
-    u.params.unmapMemoryDma.hClient = rm->h_client;
-    u.params.unmapMemoryDma.hDevice = rm->h_device;
-    u.params.unmapMemoryDma.hDma = v->h_window[w];
-    u.params.unmapMemoryDma.hMemory = h_memory;
-    u.params.unmapMemoryDma.dmaOffset = va;
-    nvga_call(rm, &u);
-    if (u.params.unmapMemoryDma.status != NV_OK) {
+    const uint32_t status = unmap_window(rm, v, w, h_memory, va);
+    if (status != NV_OK) {
         v->st.unmap_failed++;                        /* the memory went first: its free took the mapping along */
-        nvga_lg(rm, "vamap: unmap failed", va, u.params.unmapMemoryDma.status);
+        nvga_lg(rm, "vamap: unmap failed", va, status);
         return;
     }
     v->st.unmaps++;

@@ -64,7 +64,9 @@ static dma_addr_t map_phys(struct device *dev, phys_addr_t phys, size_t size, bo
     unsigned long long *pa, bus = 0;
     struct ukc_dma_map *m;
     size_t i, n = size >> PAGE_SHIFT;
-    if (!dev || !dev->ukc_os_device || n == 0 || ukc_in_atomic()) return DMA_MAPPING_ERROR;
+    if (!dev || !dev->ukc_os_device || n == 0 || (phys & ~PAGE_MASK) ||
+        (size & ~PAGE_MASK) || size - 1 > (phys_addr_t)-1 - phys || ukc_in_atomic())
+        return DMA_MAPPING_ERROR;
     m = kzalloc(sizeof(*m), GFP_KERNEL);
     pa = kmalloc_array(n, sizeof(*pa), GFP_KERNEL);
     if (!m || !pa) { kfree(m); kfree(pa); return DMA_MAPPING_ERROR; }
@@ -72,7 +74,8 @@ static dma_addr_t map_phys(struct device *dev, phys_addr_t phys, size_t size, bo
     m->handle = nvxnu_kpi_dma_map(dev->ukc_os_device, pa, n, 1, read_only, &bus);
     kfree(pa);
     if (!m->handle) { kfree(m); return DMA_MAPPING_ERROR; }
-    if (dev->dma_mask && bus + size - 1 > *dev->dma_mask) {
+    if (bus == DMA_MAPPING_ERROR || size - 1 > (dma_addr_t)-1 - bus ||
+        (dev->dma_mask && (bus > *dev->dma_mask || size - 1 > *dev->dma_mask - bus))) {
         nvxnu_kpi_dma_unmap(m->handle);
         kfree(m);
         return DMA_MAPPING_ERROR;
@@ -112,8 +115,12 @@ dma_addr_t dma_map_page_attrs(struct device *dev, struct page *page, size_t offs
         WARN_ONCE(1, "ukc: dma_map_page of %zu bytes across physically separate pages\n", size);
         return DMA_MAPPING_ERROR;
     }
-    phys = page_to_phys(page) + offset;
+    phys = page_to_phys(page);
+    if (offset > (phys_addr_t)-1 - phys) return DMA_MAPPING_ERROR;
+    phys += offset;
     first = phys & ~PAGE_MASK;
+    if (size > (size_t)-1 - first || first + size > (size_t)-1 - (PAGE_SIZE - 1))
+        return DMA_MAPPING_ERROR;
     span = PAGE_ALIGN(first + size);
     bus = map_phys(dev, phys - first, span, dir == DMA_TO_DEVICE);
     return bus == DMA_MAPPING_ERROR ? bus : bus + first;
@@ -141,16 +148,20 @@ phys_addr_t dma_to_phys(struct device *dev, dma_addr_t addr)
 /* coherent memory: on x86 PCIe snoops the CPU caches, so write-back pages mapped for the device are coherent */
 void *dma_alloc_attrs(struct device *dev, size_t size, dma_addr_t *handle, gfp_t gfp, unsigned long attrs)
 {
-    unsigned int order = get_order(size);
+    unsigned int order;
     phys_addr_t mask = dev && dev->coherent_dma_mask ? dev->coherent_dma_mask : DMA_BIT_MASK(32);
     struct page *p;
     dma_addr_t bus;
     (void)attrs;
-    if (!dev || !dev->ukc_os_device || size == 0) return NULL;
+    if (!dev || !dev->ukc_os_device || !handle || size == 0 ||
+        size > (size_t)-1 - (PAGE_SIZE - 1)) return NULL;
+    *handle = DMA_MAPPING_ERROR;
+    order = get_order(size);
+    if (order >= sizeof(size_t) * 8 - PAGE_SHIFT) return NULL;
     p = ukc_alloc_contig(gfp | __GFP_ZERO, order, mask);
     if (!p) return NULL;
     bus = map_phys(dev, page_to_phys(p), PAGE_SIZE << order, false);
-    if (bus == DMA_MAPPING_ERROR || bus + size - 1 > dev->coherent_dma_mask) {
+    if (bus == DMA_MAPPING_ERROR || bus > mask || size - 1 > mask - bus) {
         if (bus != DMA_MAPPING_ERROR) unmap(dev, bus, PAGE_SIZE << order, "dma_alloc_attrs");
         __free_pages(p, order);
         return NULL;

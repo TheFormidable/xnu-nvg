@@ -1063,8 +1063,12 @@ int nvgd_display_flip_notifier_fill(struct nvgd_display_flip_notifier *n)
 
 int nvgd_display_mem_rm_fill(struct nvgd_display_mem_rm *a)
 {
-    NvU32 c, m;
-    if (a == NULL || !nvg_display_mem_rm((struct NvKmsKapiDevice *)a->device, (struct NvKmsKapiMemory *)a->memory, &c, &m))
+    NvU32 c = 0, m = 0;
+    if (a == NULL) return 0;
+    a->h_client = a->h_memory = 0;
+    if (!a->device || !a->memory ||
+        !nvg_display_mem_rm((struct NvKmsKapiDevice *)a->device, (struct NvKmsKapiMemory *)a->memory, &c, &m) ||
+        !c || !m)
         return 0;
     a->h_client = c;
     a->h_memory = m;
