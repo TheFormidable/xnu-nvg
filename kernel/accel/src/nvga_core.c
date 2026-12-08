@@ -539,6 +539,9 @@ uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int wri
 {
     struct nvga_plane *p = find(g, surface, plane);
     if (!p) return NVGA_ST_NO_SURFACE;
+    /* Writers are exclusive with every CPU reader. Readers may share only with readers;
+     * unlock has no mode argument, so mixed read/write lock sets cannot be retired safely. */
+    if (p->cpu_write || (write && p->cpu_locks)) return NVGA_ST_BUSY;
     if (!plane_ready(g, p)) return NVGA_ST_BUSY;
     uint32_t st = pageoff(g, p, 0);
     if (st) return st;

@@ -22,6 +22,7 @@ enum {                    /* MTLTextureUsage bits */
     /* not Metal's: a linear texture may be block-compressed (newTextureWithBytesNoCopy, images handed over as they
      * are); Metal's buffer textures (newTextureWithDescriptor:offset:bytesPerRow:) stay uncompressed. The frontal
      * never passes this bit from an app's descriptor. */
+    NVG_TEX_USAGE_ATOMIC = 0x20,   /* MTLTextureUsageShaderAtomic; gated by format and AIR support */
     NVG_TEX_USAGE_LINEAR_BLOCKS = (int)0x80000000u
 };
 

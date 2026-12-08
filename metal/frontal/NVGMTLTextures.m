@@ -50,11 +50,7 @@ BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *o, NSEr
 {
     memset(o, 0, sizeof *o);
     MTLTextureUsage u = d.usage;
-    if (u & MTLTextureUsageShaderAtomic) {
-        if (error) *error = NVGMTLError(20, @"MTLTextureUsageShaderAtomic is not implemented yet (texture atomics: pending)");
-        return NO;
-    }
-    if (d.compressionType != MTLTextureCompressionTypeLossless) {
+     if (d.compressionType != MTLTextureCompressionTypeLossless) {
         if (error) *error = NVGMTLError(20, @"lossy texture compression is an Apple-silicon feature NVGMetal does not have");
         return NO;
     }
@@ -64,7 +60,7 @@ BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *o, NSEr
     o->mip_levels = (uint32_t)d.mipmapLevelCount; o->array_length = (uint32_t)d.arrayLength;
     o->sample_count = (uint32_t)d.sampleCount;
     o->usage = (uint32_t)(u & (MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget |
-                               MTLTextureUsagePixelFormatView));
+                               MTLTextureUsagePixelFormatView | MTLTextureUsageShaderAtomic));
     o->storage = storage_mode(d.storageMode);
     o->swizzle = pack_swizzle(d.swizzle);
     return YES;
