@@ -254,6 +254,9 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
         return -1;
     }
     const VkPhysicalDeviceLimits *lim = &d->caps.props.limits;
+    if (is_cube(desc->type) && desc->array_length > UINT32_MAX / 6u) {
+        nvg_say(why, n, "cube face count overflows Vulkan array layers"); return -1;
+    }
     uint32_t layers = layers_of(desc);
     uint32_t maxdim = desc->type == NVG_TEX_3D ? lim->maxImageDimension3D
                     : (desc->type == NVG_TEX_1D || desc->type == NVG_TEX_1D_ARRAY) ? lim->maxImageDimension1D
@@ -941,7 +944,11 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
     uint64_t row = (uint64_t)((s[0] + f->block_w - 1) / f->block_w) * f->bytes_per_block;
     uint64_t rows = (s[1] + f->block_h - 1) / f->block_h;
     if (bpr < row) { nvg_say(why, n, "bytesPerRow %llu is less than a row (%llu)", (unsigned long long)bpr, (unsigned long long)row); return -1; }
-    if (s[2] > 1 && bpi < bpr * rows) { nvg_say(why, n, "bytesPerImage %llu is less than an image", (unsigned long long)bpi); return -1; }
+    if (!bytes || !row || !rows || bpr > UINT64_MAX / rows ||
+        bpr * rows > SIZE_MAX ||
+        (s[2] > 1 && (bpi < bpr * rows || bpi > (SIZE_MAX - bpr * rows) / (s[2] - 1u)))) {
+        nvg_say(why, n, "CPU texture copy layout is invalid or exceeds addressable memory"); return -1;
+    }
     uint8_t *app = bytes;
     if (p->linear && p->cpu && mip == 0 && slice == 0) {   /* direct: the texture's own memory */
         uint8_t *base = (uint8_t *)p->cpu + (uint64_t)(o[1] / f->block_h) * p->row_pitch + (uint64_t)(o[0] / f->block_w) * f->bytes_per_block;
@@ -952,12 +959,17 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
         return 0;
     }
     /* through the package's staging buffer (one resource id, so the queue's hazards order the copies that reuse it) */
+    if (row * rows > SIZE_MAX / s[2]) {
+        nvg_say(why, n, "staging size overflow"); return -1;
+    }
     uint64_t total = row * rows * s[2];
     struct tdev *td = nvg_tex_dev(d);
+    if (!td) { nvg_say(why, n, "texture device unavailable"); return -1; }
     pthread_mutex_lock(&td->xmu);
     if (!td->stage || td->stage->length < total) {
         uint64_t want = 1u << 20;
-        while (want < total) want <<= 1;
+        while (want < total && want <= UINT64_MAX / 2) want <<= 1;
+        if (want < total) want = total;
         if (td->stage) nvg_buffer_destroy(d, td->stage);
         td->stage = NULL;
         int r = nvg_buffer_create(d, want, NVG_STORAGE_SHARED, &td->stage);

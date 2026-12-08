@@ -102,5 +102,5 @@ static inline uint32_t nvg_tex_layer(const struct nvg_texture *t, uint32_t slice
     return t->desc.type == NVG_TEX_3D ? 0 : tpkg(t)->base_layer + slice;
 }
 /* the size of a mip level in texels */
-static inline uint32_t nvg_tex_dim(uint32_t base, uint32_t mip) { uint32_t v = base >> mip; return v ? v : 1; }
+static inline uint32_t nvg_tex_dim(uint32_t base, uint32_t mip) { uint32_t v = mip < 32 ? base >> mip : 0; return v ? v : 1; }
 #endif

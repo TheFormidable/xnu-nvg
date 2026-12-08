@@ -51,6 +51,38 @@ static int region_in(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t sl
     return 0;
 }
 
+/* Vulkan copies must name the aspects separately, use legal transfer usages,
+ * and avoid overlapping regions of the same VkImage (including Metal views). */
+static int transfer_usage(struct nvg_cmd *c, const struct nvg_texture *t, VkImageUsageFlags usage)
+{
+    if ((tpkg(t)->usage & usage) == usage) return 0;
+    nvg_cmd_fail(c, -1, "texture %s lacks requested Vulkan transfer usage", tpkg(t)->fmt.name);
+    return -1;
+}
+static int image_copy_compatible(struct nvg_cmd *c, const struct nvg_texture *src, const struct nvg_texture *dst)
+{
+    const VkImageAspectFlags as = nvg_tex_aspect(src);
+    if ((as & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) && src->format != dst->format) {
+        nvg_cmd_fail(c, -1, "depth/stencil copy requires matching Vulkan formats");
+        return -1;
+    }
+    const uint32_t st = tpkg(src)->root->desc.type, dt = tpkg(dst)->root->desc.type;
+    const int sdim = st == NVG_TEX_3D ? 3 : (st == NVG_TEX_1D || st == NVG_TEX_1D_ARRAY) ? 1 : 2;
+    const int ddim = dt == NVG_TEX_3D ? 3 : (dt == NVG_TEX_1D || dt == NVG_TEX_1D_ARRAY) ? 1 : 2;
+    if (sdim != ddim) {
+        nvg_cmd_fail(c, -1, "copy between different Vulkan image dimensions");
+        return -1;
+    }
+    return transfer_usage(c, src, VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||
+           transfer_usage(c, dst, VK_IMAGE_USAGE_TRANSFER_DST_BIT) ? -1 : 0;
+}
+static int regions_overlap(const uint32_t a[3], const uint32_t b[3], const uint32_t size[3])
+{
+    for (unsigned i = 0; i < 3; i++)
+        if ((uint64_t)a[i] + size[i] <= b[i] || (uint64_t)b[i] + size[i] <= a[i]) return 0;
+    return 1;
+}
+
 /* ---- texture <-> texture -------------------------------------------------------------------------------------------- */
 void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip,
                            const uint32_t so[3], const uint32_t size[3], struct nvg_texture *dst, uint32_t dst_slice,
@@ -65,11 +97,16 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
     }
     if (src->desc.sample_count != dst->desc.sample_count) { nvg_cmd_fail(c, -1, "copy between different sample counts"); return; }
     if (nvg_tex_aspect(src) != nvg_tex_aspect(dst)) { nvg_cmd_fail(c, -1, "copy between %s and %s: different aspects", fs->name, fd->name); return; }
-    if (region_in(c, src, src_slice, src_mip, so, size) || region_in(c, dst, dst_slice, dst_mip, dof, size)) return;
+    if (image_copy_compatible(c, src, dst) ||
+        region_in(c, src, src_slice, src_mip, so, size) || region_in(c, dst, dst_slice, dst_mip, dof, size)) return;
     if (!size[0] || !size[1] || !size[2]) return;
     uint32_t sm = nvg_tex_mip(src, src_mip), sl = nvg_tex_layer(src, src_slice);
     uint32_t dm = nvg_tex_mip(dst, dst_mip), dl = nvg_tex_layer(dst, dst_slice);
-    int same = src->rid == dst->rid && sm == dm && sl == dl;
+    int same = src->image == dst->image && sm == dm && sl == dl;
+    if (same && regions_overlap(so, dof, size)) {
+        nvg_cmd_fail(c, -1, "overlapping Vulkan image copy");
+        return;
+    }
     if (same) {   /* one subresource: both ends in GENERAL; Metal forbids overlapping regions */
         struct nvg_hz_use u = nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER,
                                               NVG_ACCESS_TRANSFER_READ | NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_GENERAL);
@@ -83,23 +120,31 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
     VkImageAspectFlags as = nvg_tex_aspect(src);
     VkImageCopy r = { { as, sm, sl, 1 }, { (int32_t)so[0], (int32_t)so[1], (int32_t)so[2] },
                       { as, dm, dl, 1 }, { (int32_t)dof[0], (int32_t)dof[1], (int32_t)dof[2] }, { size[0], size[1], size[2] } };
+    VkImageCopy copies[2] = { r, r };
+    uint32_t count = 1;
+    if (as == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) {
+        copies[0].srcSubresource.aspectMask = copies[0].dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        copies[1].srcSubresource.aspectMask = copies[1].dstSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+        count = 2;
+    }
     td->vk.CmdCopyImage(nvg_cb_vk(c->cb), src->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                        dst->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+                        dst->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies);
 }
 
 void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struct nvg_texture *dst)
 {
     struct tdev *td;
     if (c->error || !(td = tdc(c))) return;
-    if (!src || !dst || src->rid == dst->rid) { nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: needs two different textures"); return; }
+    if (!src || !dst || src->image == dst->image) { nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: needs two different textures"); return; }
     const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
     uint32_t mips = src->mips < dst->mips ? src->mips : dst->mips;
     uint32_t sl = src->desc.type == NVG_TEX_3D ? 1 : src->layers, dl = dst->desc.type == NVG_TEX_3D ? 1 : dst->layers;
-    if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || src->desc.sample_count != dst->desc.sample_count ||
+    if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || fs->block_h != fd->block_h || src->desc.sample_count != dst->desc.sample_count ||
         sl != dl || src->desc.width != dst->desc.width || src->desc.height != dst->desc.height || src->desc.depth != dst->desc.depth ||
         nvg_tex_aspect(src) != nvg_tex_aspect(dst)) {
         nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: the textures differ in size, slices, samples or texel size"); return;
     }
+    if (image_copy_compatible(c, src, dst)) return;
     struct nvg_hz_use u[2] = {
         nvg_texture_use(src, 0, mips, 0, sl, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
         nvg_texture_use(dst, 0, mips, 0, dl, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
@@ -113,6 +158,14 @@ void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struc
                                   { as, nvg_tex_mip(dst, m), nvg_tex_layer(dst, 0), dl }, { 0, 0, 0 },
                                   { nvg_tex_dim(src->desc.width, m), nvg_tex_dim(src->desc.height, m),
                                     src->desc.type == NVG_TEX_3D ? nvg_tex_dim(src->desc.depth, m) : 1 } };
+        if (as == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) {
+            for (uint32_t i = 0; i < k; i++)
+                r[i].srcSubresource.aspectMask = r[i].dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+            td->vk.CmdCopyImage(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->image,
+                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, k, r);
+            for (uint32_t i = 0; i < k; i++)
+                r[i].srcSubresource.aspectMask = r[i].dstSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+        }
         td->vk.CmdCopyImage(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->image,
                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, k, r);
     }
@@ -126,21 +179,32 @@ static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
     if (c->error || !tdc(c)) return -1;
     if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
     VkImageAspectFlags as; uint32_t bpb;
-    if (copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s)) return -1;
+    if (transfer_usage(c, t, to_texture ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||
+        copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s)) return -1;
     const struct nvg_texfmt *f = &tpkg(t)->fmt;
     if (t->desc.sample_count > 1) { nvg_cmd_fail(c, -1, "a buffer copy of a multisample texture"); return -1; }
-    uint64_t row = (uint64_t)((s[0] + f->block_w - 1) / f->block_w) * bpb, rows = (s[1] + f->block_h - 1) / f->block_h;
+    uint64_t row = (((uint64_t)s[0] + f->block_w - 1) / f->block_w) * bpb;
+    uint64_t rows = ((uint64_t)s[1] + f->block_h - 1) / f->block_h;
+    if (!bpb) { nvg_cmd_fail(c, -1, "invalid buffer copy texel size"); return -1; }
     uint32_t salign = (as & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) ? 4 : bpb;
     if (bpr < row || bpr % bpb || off % salign || off % bpb) {
         nvg_cmd_fail(c, -1, "buffer copy of %s: bytesPerRow %llu or offset %llu not a whole number of texels (or %u-aligned)", f->name,
                      (unsigned long long)bpr, (unsigned long long)off, salign);
         return -1;
     }
-    if (s[2] > 1 && (bpi < bpr * rows || bpi % bpr)) {
+    if (!bpb || !bpr || !rows || bpr / bpb > UINT32_MAX / f->block_w ||
+        rows > UINT64_MAX / bpr) {
+        nvg_cmd_fail(c, -1, "buffer image copy row layout exceeds Vulkan limits"); return -1;
+    }
+    if (s[2] > 1 && (bpi < bpr * rows || bpi % bpr || bpi / bpr > UINT32_MAX / f->block_h)) {
         nvg_cmd_fail(c, -1, "buffer copy of %s: bytesPerImage %llu is not a whole number of rows of the image", f->name, (unsigned long long)bpi);
         return -1;
     }
-    uint64_t need = (s[2] - 1) * bpi + (rows - 1) * bpr + row;
+    const uint64_t tail = (rows - 1) * bpr + row;
+    if (s[2] > 1 && bpi > (UINT64_MAX - tail) / (s[2] - 1u)) {
+        nvg_cmd_fail(c, -1, "buffer image copy extent overflow"); return -1;
+    }
+    uint64_t need = (s[2] - 1u) * bpi + tail;
     if (off > b->length || need > b->length - off) {
         nvg_cmd_fail(c, -1, "buffer copy of %llu bytes at %llu past the buffer (%llu)", (unsigned long long)need, (unsigned long long)off,
                      (unsigned long long)b->length);
@@ -192,6 +256,8 @@ void nvg_blit_generate_mipmaps(struct nvg_cmd *c, struct nvg_texture *t)
 {
     struct tdev *td;
     if (c->error || !(td = tdc(c))) return;
+    if (!t) { nvg_cmd_fail(c, -1, "generateMipmaps with no texture"); return; }
+    if (transfer_usage(c, t, VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) return;
     const struct nvg_texfmt *f = &tpkg(t)->fmt;
     const uint32_t need = 0x400 | 0x800 | 0x1000;   /* BLIT_SRC, BLIT_DST, SAMPLED_IMAGE_FILTER_LINEAR */
     if ((f->features & need) != need || (f->flags & (NVG_TEXFMT_COMPRESSED | NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL | NVG_TEXFMT_INTEGER)) ||
