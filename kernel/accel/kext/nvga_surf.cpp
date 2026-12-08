@@ -73,6 +73,7 @@ struct nvga_a4_side {
     IOMemoryDescriptor *sys;      // the plane's range of its memory descriptor (sys_cookie of the core plane)
     NVGAResource *res;            // A4 2b: the IOSurface's device cache resource that owns the plane (nvga_cache.cpp),
                                   // not retained: its free unbinds it first
+    bool detached;                 // cache destroyed before safe retirement; prevent rebinding stale backing
 };
 
 struct nvga_a4 {
@@ -359,8 +360,9 @@ uint64_t nvgak::a4_plane_offset(OSObject *surf, uint32_t plane)
 // holds the IOSurface while the plane is registered (a plane no device cache owns, increment 1).
 static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t plane, task_t task, bool keep)
 {
-    if (plane_slot(s, id, plane) >= 0)
-        return NVGA_ST_OK;
+    const int existing = plane_slot(s, id, plane);
+    if (existing >= 0)
+        return s->side[existing].detached ? NVGA_ST_BUSY : NVGA_ST_OK;
     IOMemoryDescriptor *md;
     uint64_t off;
     struct nvga_plane_desc d;
@@ -382,6 +384,7 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     s->side[k].surface = keep ? surf : nullptr;
     s->side[k].sys = sub;
     s->side[k].res = nullptr;
+    s->side[k].detached = false;
     return NVGA_ST_OK;
 }
 
@@ -429,7 +432,7 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
         for (unsigned j = 0; j < NVGA_MAX_GRANTS; j++)
             if (p->grants[j].task)
                 return;
-        // retires the holds whose semaphore got there and gives up the stale ones (the core's timeouts), then asks
+        // retires only holds whose semaphore got there; unresolved holds pin this plane
         if (!nvga_ready(&s->core, p->surface, p->plane))
             return;
     }
@@ -446,6 +449,7 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
     OSSafeReleaseNULL(s->side[k].sys);
     a4_defer(s, s->side[k].surface);
     s->side[k].surface = nullptr;
+    s->side[k].detached = false;
     if (s->side[k].res) {   // stop: the resource outlives the plane and must not touch it again
         s->side[k].res->nv.id = 0;
         s->side[k].res = nullptr;
@@ -867,6 +871,8 @@ uint32_t nvgak::a4_bind(NVGAccelerator *a, OSObject *surf, uint32_t plane, NVGAR
     if (!id)
         return NVGA_ST_NO_SURFACE;
     int k = plane_slot(s, id, plane);
+    if (k >= 0 && s->side[k].detached)
+        return NVGA_ST_BUSY;
     if (k >= 0 && s->side[k].res && s->side[k].res != res) {
         IOLog("NVGA: A4: superficie %u plano %u: ya tiene otra caché de dispositivo\n", id, plane);
         return NVGA_ST_INVALID;
@@ -900,18 +906,10 @@ void nvgak::a4_unbind(NVGAccelerator *a, NVGAResource *res)
     const int k = plane_slot(s, id, res->nv.plane);
     if (k < 0 || s->side[k].res != res)
         return;
-    struct nvga_plane *p = &s->planes[k];
-    // The family paged it off when the device cache left (deviceCacheControl op 4): this one copies only if the
-    // video memory is still the newer copy, into the plane's own range of the IOSurface's memory.
-    if (p->rm_memory && !(p->valid & NVGA_VALID_SYS)) {
-        const uint32_t st = nvga_cpu_pageoff(&s->core, id, res->nv.plane, 0);
-        if (st != NVGA_ST_OK)
-            IOLog("NVGA: A4: superficie %u plano %u: page-off al liberar la caché 0x%x; su VRAM se pierde\n", id,
-                  res->nv.plane, st);
-    }
+    // Detach the dying cache object, but retain its IOSubMemoryDescriptor and RM
+    // allocation until grants, scanout and outstanding writes are all gone.
     s->side[k].res = nullptr;
-    nvga_plane_remove(&s->core, id, res->nv.plane);
-    OSSafeReleaseNULL(s->side[k].sys);
-    a4_defer(s, s->side[k].surface);
-    s->side[k].surface = nullptr;
+    s->side[k].detached = true;
+    a4_sweep(s, (uint32_t)k, false);
+
 }

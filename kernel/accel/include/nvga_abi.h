@@ -120,9 +120,9 @@ _Static_assert(sizeof(struct nvga_surf_export) == 32, "nvga_surf_export");
 
 /* Write holds (RMT R10). A writer opens a hold when it records the first command that writes the plane and arms it
  * with the value its semaphore surface will reach when that work is done. Readers (WindowServer, a capture, a CPU
- * lock, the display pipe) see the plane ready when every armed hold has reached its value. An open hold that is
- * never armed is given up after NVGA_HOLD_OPEN_TIMEOUT_NS, counted, and logged with the writer's pid: a reader is
- * never blocked forever by a process that died or forgot.
+ * lock, the display pipe) see the plane ready only after outstanding writes complete. Open holds require the
+ * caller's explicit completion/cancel; armed holds require their semaphore value. Deadlines are diagnostic and
+ * never imply completion. An unresolved orphan requires verified GPU recovery.
  *
  * NVGA_HOLD_ARM_FD arms a hold from a timeline the writer exported (NVGMetal: VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD
  * of its physical timeline) instead of naming RM handles it does not know: sem_client is the caller's RMT connection

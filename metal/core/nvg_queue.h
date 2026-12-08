@@ -175,6 +175,8 @@ VkCommandBuffer nvg_cb_vk(struct nvg_cb *cb);
 /* How many parts (VkSubmitInfo2) the command buffer has so far. */
 uint32_t nvg_cb_parts(const struct nvg_cb *cb);
 enum nvg_cb_status nvg_cb_status(struct nvg_cb *cb);
+/* True once any part was passed to vkQueueSubmit2; failure is not proof of GPU idle. */
+int nvg_cb_submit_attempted(struct nvg_cb *cb);
 VkResult nvg_cb_error(struct nvg_cb *cb);
 /* Value this command buffer signals on its logical queue's timeline (0 until enqueued). */
 uint64_t nvg_cb_value(struct nvg_cb *cb);
