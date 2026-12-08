@@ -12,6 +12,7 @@
 
 #define NSTAGES 2
 #define MAX_RVARIANTS 12u
+#define VIS_QUERIES_PER_POOL 64u
 static const int stage_layout[NSTAGES] = { NVG_LAYOUT_VERTEX, NVG_LAYOUT_FRAGMENT };
 
 /* ---- vertex formats -------------------------------------------------------------------------------------------------- */
@@ -93,6 +94,12 @@ struct rdev {
     PFN_vkCmdSetStencilOp CmdSetStencilOp;
     PFN_vkCmdSetPrimitiveTopology CmdSetPrimitiveTopology;
     PFN_vkCmdSetPrimitiveRestartEnable CmdSetPrimitiveRestartEnable;
+    PFN_vkCreateQueryPool CreateQueryPool;
+    PFN_vkDestroyQueryPool DestroyQueryPool;
+    PFN_vkCmdResetQueryPool CmdResetQueryPool;
+    PFN_vkCmdBeginQuery CmdBeginQuery;
+    PFN_vkCmdEndQuery CmdEndQuery;
+    PFN_vkCmdCopyQueryPoolResults CmdCopyQueryPoolResults;
 };
 
 #define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
@@ -112,6 +119,8 @@ static void *rdev_make(struct nvg_device *d)
     RPA(CmdSetPrimitiveRestartEnable);
     for (void **p = (void **)&r->CreateCommandPool; p <= (void **)&r->CmdSetPrimitiveRestartEnable; p++)
         if (!*p) return r;   /* layout stays VK_NULL_HANDLE: the render package reports it */
+    RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
+    RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
     r->family = d->caps.queue_family;
     r->resolve.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES;
     PFN_vkGetPhysicalDeviceProperties2 get_props =
@@ -441,6 +450,7 @@ struct att {   /* one attachment of the pass as Vulkan begins it */
     struct nvg_hz_use use, res_use;
 };
 struct use_slot { uint64_t key; uint32_t index; };
+struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
 struct rcmd {
     struct nvg_cmd *c;
     struct rdev *r;
@@ -456,6 +466,10 @@ struct rcmd {
     VkFormat color_vk[8], depth_vk, stencil_vk;
     VkCommandBuffer seg;
     unsigned segment;
+    const struct nvg_buffer *vis_buffer;
+    struct vis_query *vis; size_t nvis, capvis, vis_pass, vis_segment;
+    VkQueryPool *vis_pools; size_t npools, cappools;
+    int vis_active;
     struct nvg_hz_use *uses; size_t nuses, capuses;
     struct use_slot *hash; size_t caphash;
     /* state */
@@ -492,6 +506,9 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
         pthread_mutex_unlock(&r->mu);
         if (full) r->DestroyCommandPool(d->dev, x->pool, NULL);
     }
+    for (size_t i = 0; i < x->npools; i++)
+        r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
+    free(x->vis_pools); free(x->vis);
     free(x->uses); free(x->hash);
     free(x);
 }
@@ -677,7 +694,10 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     struct rcmd *x = rcmd(c);
     if (!x) REFUSE("render encoder: the graphics layout could not be made, or no memory");
     if (x->active || c->in_compute) REFUSE("an encoder is already open on this command buffer");
-    if (p->visibility_buffer) REFUSE("visibilityResultBuffer: occlusion queries are not implemented yet");
+    if (p->visibility_buffer && (!p->visibility_buffer->buffer || p->visibility_buffer->length < 8 ||
+        !x->r->CreateQueryPool || !x->r->DestroyQueryPool || !x->r->CmdResetQueryPool ||
+        !x->r->CmdBeginQuery || !x->r->CmdEndQuery || !x->r->CmdCopyQueryPoolResults))
+        REFUSE("visibilityResultBuffer: invalid buffer or missing Vulkan query entry points");
     uint32_t layers = p->layers ? p->layers : 1;
     VkExtent2D ext = { 0, 0 };
     uint32_t samples = 0;
@@ -727,6 +747,8 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     if (ext.width > lim->maxFramebufferWidth || ext.height > lim->maxFramebufferHeight || layers > lim->maxFramebufferLayers)
         REFUSE("render target %ux%u x %u layers past the device's limits", ext.width, ext.height, layers);
     x->extent = ext; x->layers = layers; x->samples = samples;
+    x->vis_buffer = p->visibility_buffer;
+    x->vis_pass = x->vis_segment = x->nvis; x->vis_active = 0;
     x->active = 1; x->segment = 0; x->seg = VK_NULL_HANDLE;
     uses_reset(x);
     state_defaults(x);
@@ -782,6 +804,59 @@ static VkCommandBuffer segment(struct rcmd *x)
     return cb;
 }
 
+/* Queries execute in the segment's secondary command buffer; resets and result
+ * copies are recorded on the primary outside dynamic rendering. Each slot is
+ * allocated once per command buffer and held until completion. */
+static void visibility_end(struct rcmd *x)
+{
+    if (!x->vis_active) return;
+    const struct vis_query *q = &x->vis[x->nvis - 1];
+    x->r->CmdEndQuery(x->seg, q->pool, q->index);
+    x->vis_active = 0;
+}
+
+void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset)
+{
+    struct rcmd *x = enc(c, "setVisibilityResultMode");
+    if (!x || c->error) return;
+    if (mode == 0) { visibility_end(x); return; }
+    if (mode != 2 || !c->d->caps.occlusion_query_precise) {
+        nvg_cmd_fail(c, -1, "visibility requires Counting and precise occlusion query support; Boolean pending");
+        return;
+    }
+    if (!x->vis_buffer || (offset & 7) || offset > x->vis_buffer->length ||
+        x->vis_buffer->length - offset < 8) {
+        nvg_cmd_fail(c, -1, "visibility offset must name an aligned uint64 in the result buffer"); return;
+    }
+    if (x->vis_active && x->vis[x->nvis - 1].offset == offset) return;
+    for (size_t i = x->vis_pass; i < x->nvis; i++)
+        if (x->vis[i].offset == offset) {
+            nvg_cmd_fail(c, -1, "visibility accumulation at a reused offset is pending"); return;
+        }
+    visibility_end(x);
+    VkCommandBuffer cb = segment(x);
+    if (!cb) return;
+    if (nvg_grow((void **)&x->vis, &x->capvis, x->nvis + 1, sizeof *x->vis)) {
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility records"); return;
+    }
+    const uint32_t index = (uint32_t)(x->nvis % VIS_QUERIES_PER_POOL);
+    if (!index) {
+        if (nvg_grow((void **)&x->vis_pools, &x->cappools, x->npools + 1, sizeof *x->vis_pools)) {
+            nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility pool list"); return;
+        }
+        VkQueryPoolCreateInfo ci = { .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+                                     .queryType = VK_QUERY_TYPE_OCCLUSION, .queryCount = VIS_QUERIES_PER_POOL };
+        VkQueryPool pool = VK_NULL_HANDLE;
+        VkResult r = x->r->CreateQueryPool(c->d->dev, &ci, NULL, &pool);
+        if (r) { nvg_cmd_fail(c, r, "visibility query pool: %d", r); return; }
+        x->vis_pools[x->npools++] = pool;
+    }
+    VkQueryPool pool = x->vis_pools[x->npools - 1];
+    x->vis[x->nvis++] = (struct vis_query){ pool, index, offset };
+    x->r->CmdBeginQuery(cb, pool, index, VK_QUERY_CONTROL_PRECISE_BIT);
+    x->vis_active = 1;
+}
+
 static int resolves(const struct att *a)
 {
     return a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE);
@@ -821,6 +896,10 @@ static void segment_end(struct rcmd *x, int last)
 {
     struct nvg_cmd *c = x->c;
     struct rdev *r = x->r;
+    if (x->vis_active) {
+        visibility_end(x);
+        if (!last) nvg_cmd_fail(c, -1, "visibility spanning render segments requires query accumulation");
+    }
     VkCommandBuffer seg = x->seg;
     x->seg = VK_NULL_HANDLE;
     if (seg) {
@@ -860,9 +939,22 @@ static void segment_end(struct rcmd *x, int last)
                            { { 0, 0 }, x->extent }, x->layers, 0, x->ncolor, col,
                            dep.imageView ? &dep : NULL, sten.imageView ? &sten : NULL };
     VkCommandBuffer pcb = nvg_cb_vk(c->cb);
+    for (size_t i = x->vis_segment; i < x->nvis; i++)
+        r->CmdResetQueryPool(pcb, x->vis[i].pool, x->vis[i].index, 1);
     r->CmdBeginRendering(pcb, &ri);
     if (seg) r->CmdExecuteCommands(pcb, 1, &seg);
     r->CmdEndRendering(pcb);
+    if (x->vis_segment < x->nvis) {
+        struct nvg_hz_use u = { x->vis_buffer->rid, 0, 0, 0, 0,
+                               NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 };
+        if (nvg_cmd_point(c, &u, 1)) return;
+        for (size_t i = x->vis_segment; i < x->nvis; i++) {
+            const struct vis_query *q = &x->vis[i];
+            r->CmdCopyQueryPoolResults(pcb, q->pool, q->index, 1, x->vis_buffer->buffer,
+                                       q->offset, 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+        }
+        x->vis_segment = x->nvis;
+    }
     return;
 oom:
     uses_reset(x);
@@ -893,6 +985,7 @@ void nvg_render_reset_state(struct nvg_cmd *c)
 {
     struct rcmd *x = enc(c, "renderCommandEncoder (parallel)");
     if (!x) return;
+    visibility_end(x);
     state_defaults(x);
     x->dyn_dirty = DYN_ALL;
     nvmtl_dc_invalidate(&x->dc);
