@@ -102,6 +102,7 @@ struct nvga_a4 {
 // it held rather than let it go under them. Only the page-off itself takes it unpinned (nvga_cache.cpp).
 static bool family_lock_(NVGAccelerator *a, bool pin)
 {
+    if (!a) return false;
     uint8_t *b = (uint8_t *) a;
     IOLock *lk = *(IOLock *volatile *) (b + 0x88);
     if (!lk)
@@ -427,7 +428,7 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
     if (s->side[k].res && !force)
         return;   // A4 2b: a device cache owns the plane; it goes with the resource (NVGAResource::free)
     if (!force) {
-        if (p->cpu_locks || p->scanout)
+        if (p->cpu_locks || p->scanout || p->kernel_pins)
             return;
         for (unsigned j = 0; j < NVGA_MAX_GRANTS; j++)
             if (p->grants[j].task)
@@ -454,6 +455,21 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
         s->side[k].res->nv.id = 0;
         s->side[k].res = nullptr;
     }
+}
+
+// Publisher work loop is cancelled before a4_stop. Reap detached planes
+// independently of future user-client closes, without reclaiming live caches.
+void nvgak::a4_reap_detached(NVGAccelerator *a)
+{
+    if (!a || !family_lock(a)) return;
+    struct nvga_a4 *s = a->a4;
+    if (s && s->rm_open) {
+        for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+            if (s->side[k].detached)
+                a4_sweep(s, k, false);
+    }
+    family_unlock(a);
+    a4_drain(a);
 }
 
 static void a4_task_gone(NVGAccelerator *a, task_t task)
@@ -774,7 +790,10 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         family_unlock(accel_);
     }
     if (cache) {
-        if (!fail && surf)
+        const bool accepted = !fail && (selector == NVGA_SEL_SURF_EXPORT
+                                      ? r.exp.status == NVGA_ST_OK
+                                      : r.share.status == NVGA_ST_OK);
+        if (accepted && surf)
             nvgak::cache_current(cache, surf);
         cache->release();
     }
