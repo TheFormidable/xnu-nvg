@@ -416,7 +416,12 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     p->width = (uint32_t)d.renderTargetWidth; p->height = (uint32_t)d.renderTargetHeight;
     p->layers = (uint32_t)d.renderTargetArrayLength;
     p->default_samples = (uint32_t)d.defaultRasterSampleCount;
-    p->visibility_buffer = d.visibilityResultBuffer != nil;
+    if (d.visibilityResultBuffer) {
+        id<MTLBuffer> b = d.visibilityResultBuffer;
+        if (![(id)b isKindOfClass:[NVGMTLBuffer class]] || !(p->visibility_buffer = [(NVGMTLBuffer *)b core]))
+            return @"visibility result buffer is not an NVGMetal buffer";
+        [cb keep:b];
+    }
     if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
     if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
     if ([d getSamplePositions:NULL count:0]) return @"programmable sample positions are not supported";
@@ -512,8 +517,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
 - (void)setStencilFrontReferenceValue:(uint32_t)f backReferenceValue:(uint32_t)b { nvg_render_set_stencil_ref(_c, f, b); }
 - (void)setVisibilityResultMode:(MTLVisibilityResultMode)mode offset:(NSUInteger)offset
 {
-    (void)offset;
-    if (mode != MTLVisibilityResultModeDisabled) [self refuse:@"visibility results (occlusion queries) are not supported yet"];
+    nvg_render_set_visibility(_c, (uint32_t)mode, offset);
 }
 - (void)setVertexAmplificationCount:(NSUInteger)count viewMappings:(const MTLVertexAmplificationViewMapping *)m
 {

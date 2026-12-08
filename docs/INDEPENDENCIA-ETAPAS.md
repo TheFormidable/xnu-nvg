@@ -61,3 +61,7 @@ Revised image and buffer-image transfer encoding: explicit usage guards, depth/s
 ## K1-46 — native Vulkan render capability and resolve encoding
 
 Replace the hardcoded vertex format exclusion with vkGetPhysicalDeviceFormatProperties on the actual ICD, check vertex attribute limits and overflow-safe ranges, query depth/stencil resolve capabilities via vkGetPhysicalDeviceProperties2, implement Min/Max depth resolve when supported and validate combined depth/stencil resolves, prepare deferred Unknown store resolves, and map attachment/resolve hazard uses through the texture view's root coordinates. No build or tests. Visibility queries, depth-resolved stencil sample selection, GPU ICB and broader AIR coverage remain pending.
+
+## K1-47 — native GPU occlusion query counting
+
+Add precise occlusion query capability negotiation, Vulkan query pool creation and lifetime, GPU-side query reset/begin/end/copy to a retained Metal visibility buffer, and transfer hazard registration. Supports distinct 64-bit Counting result offsets per render pass, explicitly rejects Boolean, repeated offset accumulation and active queries crossing a segment barrier. Query pools are owned by the command buffer until retirement. No tests or build. Boolean normalization, accumulation and shader atomics/ICB/AIR coverage remain pending.

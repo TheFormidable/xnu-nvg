@@ -147,7 +147,7 @@ struct nvg_render_pass_desc {
     uint32_t width, height;                   /* renderTargetWidth/Height: 0 = from the attachments */
     uint32_t layers;                          /* renderTargetArrayLength: 0 = 1 */
     uint32_t default_samples;                 /* defaultRasterSampleCount, for a pass without attachments */
-    int visibility_buffer;                    /* visibilityResultBuffer given (refused until occlusion queries exist) */
+    const struct nvg_buffer *visibility_buffer; /* retained by the frontal until completion */
 };
 
 /* Begins a render encoder: checks the descriptor (why on failure; the command buffer is not failed: Metal returns nil
@@ -155,6 +155,9 @@ struct nvg_render_pass_desc {
 int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *pass, char *why, size_t why_len);
 /* endEncoding: the last segment runs with the store and resolve actions */
 void nvg_render_end(struct nvg_cmd *c);
+/* Counting visibility (64-bit precise sample count); Boolean normalization and accumulation across
+ * encoder barriers are not implemented yet and fail explicitly. */
+void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset);
 /* memoryBarrierWithScope / memoryBarrierWithResources: ends the segment, so the next one's barriers order after it */
 void nvg_render_memory_barrier(struct nvg_cmd *c);
 /* Commands of other packages inside the pass (waitForFence:beforeStages:, sampleCountersInBuffer:atSampleIndex:
