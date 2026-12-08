@@ -146,7 +146,7 @@ struct nvga_head {
 struct nvga_stats {
     uint64_t grants, grant_refused, exports, export_refused, pageon, pageoff, moved, holds_given_up, holds_timed_out, evictions;
     uint64_t holds_armed_callback, holds_polled;   /* A4: arms the backend took (sem_arm 0), and those it did not */
-    uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) copied with a write still outstanding */
+    uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) refused with a write still outstanding */
     uint64_t holds_refused_compositor;   /* F4: a non-compositor task asked for a hold on a compositor's plane */
     uint64_t kernel_writes;    /* P7: nvga_kernel_wrote, the kext's own writes into a plane's video memory */
 };

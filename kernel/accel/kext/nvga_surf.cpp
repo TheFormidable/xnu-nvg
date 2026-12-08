@@ -287,29 +287,40 @@ static uint32_t plane_geometry(OSObject *surf, uint32_t plane, IOMemoryDescripto
     IOMemoryDescriptor *md = nvga_ios_md(surf);
     if (!md)
         return NVGA_ST_NO_SURFACE;
-    uint64_t md_len = md->getLength(), off, size;
+    uint64_t md_len = md->getLength(), off, size, width, height, pitch;
     struct nvga_plane_desc d;
     bzero(&d, sizeof(d));
     if (count == 0) {
         off = 0;
         size = nvga_ios_alloc(surf);
-        d.width = (uint32_t) nvga_ios_width(surf);
-        d.height = (uint32_t) nvga_ios_height(surf);
-        d.bytes_per_row = (uint32_t) nvga_ios_bpr(surf);
+        width = nvga_ios_width(surf);
+        height = nvga_ios_height(surf);
+        pitch = nvga_ios_bpr(surf);
     } else {
         off = nvga_ios_plane_off(surf, plane);
         size = nvga_ios_plane_size(surf, plane);
-        d.width = (uint32_t) nvga_ios_plane_w(surf, plane);
-        d.height = (uint32_t) nvga_ios_plane_h(surf, plane);
-        d.bytes_per_row = (uint32_t) nvga_ios_plane_bpr(surf, plane);
+        width = nvga_ios_plane_w(surf, plane);
+        height = nvga_ios_plane_h(surf, plane);
+        pitch = nvga_ios_plane_bpr(surf, plane);
     }
-    // The plane must lie inside the surface's memory; its system side is that range, page rounded where the memory
-    // allows it (the video memory is a 64 KiB multiple anyway).
-    if (!size || off >= md_len || size > md_len - off)
+    // Reject narrowing and out-of-bounds geometry before importing a plane into the ICD.
+    if (!size || off >= md_len || size > md_len - off ||
+        !width || !height || !pitch || width > UINT32_MAX ||
+        height > UINT32_MAX || pitch > UINT32_MAX ||
+        height > size / pitch)
         return NVGA_ST_UNSUPPORTED;
-    uint64_t bytes = (size + 0xfffull) & ~0xfffull;
-    if (bytes > md_len - off)
-        bytes = md_len - off;
+    d.width = (uint32_t) width;
+    d.height = (uint32_t) height;
+    d.bytes_per_row = (uint32_t) pitch;
+    // Never round a multi-plane subrange into adjacent chroma/luma storage.
+    // RM may pad its own VRAM allocation, but DMA into IOSurface is bounded
+    // by the actual logical plane.
+    uint64_t bytes = size;
+    if (!count && size <= UINT64_MAX - 0xfffull) {
+        const uint64_t rounded = (size + 0xfffull) & ~0xfffull;
+        if (rounded <= md_len - off)
+            bytes = rounded;
+    }
     d.format = nvga_ios_format(surf);
     d.bytes = bytes;
     d.layout = NVGA_LAYOUT_PITCH;

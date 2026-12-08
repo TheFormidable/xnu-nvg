@@ -60,7 +60,8 @@ static inline int nvga_ws_fill_format(uint32_t format) { return format == NVGA_W
 
 static inline int nvga_ws_plane_ok(const struct nvga_ws_plane *p, uint32_t bpp)
 {
-    if (!p->width || !p->height || (uint64_t) p->pitch < (uint64_t) p->width * bpp)
+    if (!p->width || !p->height || p->width > INT32_MAX || p->height > INT32_MAX ||
+        (uint64_t) p->pitch < (uint64_t) p->width * bpp)
         return 0;
     return (uint64_t) p->pitch * (p->height - 1u) + (uint64_t) p->width * bpp <= p->bytes;
 }
