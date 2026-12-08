@@ -13,8 +13,7 @@
  *  - Holds, v1 (no unmeasured piece): when a command buffer that wrote IOSurface planes commits, one NVGA hold per
  *    written plane is OPENed and the plane is marked DIRTY (the VRAM is the newest copy) before the submission; when
  *    the GPU finished (the queue's completion thread, woken by the timeline, not polled) each hold is CANCELled, which
- *    leaves the plane ready. NVGA gives up a hold left open for NVGA_HOLD_OPEN_TIMEOUT_NS (2 s), so a process that dies
- *    never blocks a reader. v2 arms the hold with the physical timeline exported as an fd (NVGA_HOLD_ARM_FD, the
+ *    leaves the plane ready. Uncertain GPU errors retain holds; expiry does not prove completion. v2 arms the hold with the physical timeline exported as an fd (NVGA_HOLD_ARM_FD, the
  *    device is made with NVG_DEV_EXPORTABLE_TIMELINE) once the first K1 with NVGMetal measured which object the ICD
  *    exports for a timeline; until then nothing here depends on it.
  *  - Which planes a command buffer wrote: every live IOSurface texture its own hazard tracker saw written
@@ -71,7 +70,7 @@ struct nvg_present_kernel {
     int (*refresh)(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
     void (*log)(void *ctx, const char *line);                  /* optional: one line per kind of refusal */
     /* How long a command buffer waits, at commit, for another task's writes to a plane it uses (SURF_STATE not ready)
-     * before it goes ahead and says so: 0 is NVGA_HOLD_OPEN_TIMEOUT_NS + 500 ms (NVGA gives up an open hold by then). */
+     * before refusing submission: 0 is NVGA_HOLD_OPEN_TIMEOUT_NS + 500 ms. */
     uint64_t reader_timeout_ns;
 };
 /* The device's kernel side: once, before any IOSurface texture (a second call with other functions is refused, -1).
@@ -160,8 +159,7 @@ void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture 
  * commit hook (nvg_dev_commit_hook, slot NVG_EXT_PRESENT), so the frontal's nvg_cmd_commit_hooks runs it for every
  * command buffer. Returns the number of planes held, or -1 (no memory: nothing was opened; the hook then fails the
  * command buffer), or -2 when a refresh was refused (why: the hook fails the command buffer with it; nothing was
- * opened). A refusal of a hold or a DIRTY is counted and logged once per kind (nvg_present_stats), never retried; the
- * frame is still drawn. */
+ * opened). A refused hold, DIRTY or foreign-writer wait fails the command buffer before submission. */
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 
 struct nvg_present_stats {
@@ -174,7 +172,7 @@ struct nvg_present_stats {
     uint64_t refreshed, refresh_refused;   /* grants again after a CPU write (seed moved) */
     uint64_t reader_waits;         /* planes a commit waited for: another task's write was still out (app -> WindowServer) */
     uint64_t reader_wait_ns;       /* total time those waits took */
-    uint64_t reader_timeouts;      /* waits that gave up at reader_timeout_ns (the commit went ahead, logged) */
+    uint64_t reader_timeouts;      /* waits that expired at reader_timeout_ns (submission refused) */
     uint32_t last_status;          /* the last NVGA status that was not OK */
 };
 struct nvg_present_stats nvg_present_stats(struct nvg_device *d);

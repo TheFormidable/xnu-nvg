@@ -6,8 +6,7 @@
  *  - video memory is the home copy of a plane as soon as one process holds a grant: every CPU write is paged back
  *    on before the lock is released, so a process that already duplicated the memory never reads a stale plane;
  *  - nothing is paged off, evicted or flipped while a write hold is outstanding;
- *  - no reader waits forever: an open hold never armed and an armed hold the GPU never reaches are given up after
- *    fixed timeouts, counted and logged;
+ *  - deadlines are diagnostic only: an outstanding hold is never evidence of GPU completion;
  *  - every refusal has its own status; nothing degrades silently.
  */
 #include "nvga_core.h"
@@ -327,6 +326,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
     if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
     switch (r->op) {
     case NVGA_HOLD_OPEN:
+        if (p->cpu_locks) { r->status = NVGA_ST_BUSY; return; }
         if (p->compositor_owned && !is_compositor(g, task)) {
             g->stats.holds_refused_compositor++; r->status = NVGA_ST_COMPOSITOR; return;
         }
@@ -361,6 +361,12 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
     }
     case NVGA_HOLD_CANCEL:
         if (!(h = hold_find(p, r->hold, task))) { r->status = NVGA_ST_INVALID; return; }
+        if (h->armed) {
+            uint64_t v = 0;
+            if (g->be->sem_read(g->be->ctx, h->sem_ref, &v) || v < h->value) {
+                r->status = NVGA_ST_BUSY; return;
+            }
+        }
         hold_free(g, h); r->status = NVGA_ST_OK; return;
     default:
         r->status = NVGA_ST_INVALID; return;
@@ -377,13 +383,15 @@ static int plane_ready(struct nvga *g, struct nvga_plane *p)
         if (h->armed) {
             uint64_t v = 0;
             if (!g->be->sem_read(g->be->ctx, h->sem_ref, &v) && v >= h->value) { hold_free(g, h); continue; }
-            if (t - h->t_arm > NVGA_HOLD_ARMED_TIMEOUT_NS) {
-                lg(g, "hold: the GPU never reached the value, given up", p, h->value, v);
-                g->stats.holds_timed_out++; hold_free(g, h); continue;
+            if (!h->expired && t - h->t_arm > NVGA_HOLD_ARMED_TIMEOUT_NS) {
+                h->expired = 1;
+                lg(g, "hold: GPU value outstanding after deadline; retained", p, h->value, v);
+                g->stats.holds_timed_out++;
             }
-        } else if (t - h->t_open > NVGA_HOLD_OPEN_TIMEOUT_NS) {
-            lg(g, "hold: opened and never armed, given up", p, h->writer, h->task);
-            g->stats.holds_given_up++; hold_free(g, h); continue;
+        } else if (!h->expired && t - h->t_open > NVGA_HOLD_OPEN_TIMEOUT_NS) {
+            h->expired = 1;
+            lg(g, "hold: completion not reported after deadline; retained", p, h->writer, h->task);
+            g->stats.holds_timed_out++;
         }
         left++;
     }
@@ -393,14 +401,14 @@ static int plane_ready(struct nvga *g, struct nvga_plane *p)
 int nvga_ready(struct nvga *g, uint32_t surface, uint32_t plane)
 {
     struct nvga_plane *p = find(g, surface, plane);
-    return p ? plane_ready(g, p) : 1;
+    return p ? plane_ready(g, p) && !p->cpu_write : 0;
 }
 
 void nvga_state(struct nvga *g, struct nvga_surf_state *s)
 {
     struct nvga_plane *p = find(g, s->surface, s->plane);
     if (!p) { s->status = NVGA_ST_NO_SURFACE; return; }
-    s->ready = (uint32_t)plane_ready(g, p);
+    s->ready = (uint32_t)(plane_ready(g, p) && !p->cpu_write);
     s->valid = p->valid; s->block = p->block; s->bytes = p->desc.bytes; s->scanout = p->scanout ? 1 : 0;
     s->grants = s->holds_open = s->holds_armed = 0;
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) s->grants++;
@@ -415,7 +423,17 @@ void nvga_task_gone(struct nvga *g, uint64_t task)
         struct nvga_plane *p = &g->planes[i];
         if (!p->surface) continue;
         for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++)
-            if (p->holds[k].id && p->holds[k].task == task) { g->stats.holds_given_up++; hold_free(g, &p->holds[k]); }
+            if (p->holds[k].id && p->holds[k].task == task) {
+                /* Closing a task's user client does not prove its GPU work is idle.
+                 * Keep the RM semaphore reference; a future poll may retire an armed hold.
+                 * An unarmed orphan requires verified GPU recovery, not a timeout. */
+                p->holds[k].task = 0;
+                if (!p->holds[k].expired) {
+                    p->holds[k].expired = 1;
+                    g->stats.holds_timed_out++;
+                }
+                lg(g, "hold: task closed before completion; retained", p, p->holds[k].id, p->holds[k].armed);
+            }
         for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++)
             if (p->grants[k].task == task) {
                 if (p->grants[k].client) g->be->share(g->be->ctx, p->rm_memory, p->grants[k].client, 0);
@@ -568,12 +586,13 @@ void nvga_present_tick(struct nvga *g, uint32_t head)
     if (t->state != NVGA_TX_WAITING) return;
     struct nvga_plane *p = find(g, t->surface, t->plane);
     if (!p) { tx_drop(g, t); q_compact(h); return; }
+    if (p->cpu_write || !(p->valid & NVGA_VALID_VRAM)) return;
     if (!plane_ready(g, p)) {
         /* A5: one armed writer left and nothing else: flip now and let the display wait for its semaphore. */
         struct nvga_hold *only = NULL;
         unsigned n = 0;
         for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) { n++; only = &p->holds[k]; }
-        if (!g->be->flip_wait || n != 1 || !only->armed || only->lent) return;
+        if (!g->be->flip_wait || n != 1 || !only->armed || only->lent || only->expired) return;
         t->t_ready = now(g);
         if (g->be->flip_wait(g->be->ctx, head, p->rm_memory, &p->desc, only->sem_ref, only->value)) return;   /* waits for ready */
         only->lent = 1; t->sem_ref = only->sem_ref; t->sem_owner = 0;

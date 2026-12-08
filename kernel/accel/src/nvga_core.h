@@ -38,6 +38,7 @@ static inline uint64_t nvga_vram_min(uint32_t bytes_per_row, uint32_t height)
 {
     const uint64_t pitch = ((uint64_t) bytes_per_row + NVGA_DRV_PITCH_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_PITCH_ALIGN - 1);
     const uint64_t rows = ((uint64_t) height + NVGA_DRV_ROWS_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_ROWS_ALIGN - 1);
+    if (!pitch || !rows || rows > (UINT64_MAX - 0xffffull) / pitch) return UINT64_MAX;
     return (pitch * rows + 0xffffull) & ~0xffffull;
 }
 
@@ -105,6 +106,7 @@ struct nvga_hold {
     uint64_t value, t_open, t_arm;
     uint32_t lent;         /* A5: a flip_wait flip uses sem_ref; the flip's end drops it, not the hold          */
     uint32_t waiting;      /* A4: sem_arm took it: the backend's waiter for value is registered until sem_disarm */
+    uint32_t expired;      /* diagnostic deadline or orphan; does not release the hold */
 };
 
 struct nvga_grant { uint32_t client; int32_t fd; uint64_t task; };   /* client: DUP grant; fd: export (client 0) */
@@ -187,19 +189,16 @@ void     nvga_dirty(struct nvga *g, uint64_t task, int task_holds_surface, struc
 uint32_t nvga_compositor(struct nvga *g, uint64_t task, int on);
 /* NVGA_SEL_HOLD. */
 void     nvga_hold(struct nvga *g, uint64_t task, uint32_t writer_client, struct nvga_hold_req *r);
-/* Retire finished holds and give up stale ones; 1 when the plane has no outstanding write. */
+/* Retire only completed holds; 1 when the plane exists and has no outstanding GPU or CPU write. */
 int      nvga_ready(struct nvga *g, uint32_t surface, uint32_t plane);
 void     nvga_state(struct nvga *g, struct nvga_surf_state *s);
-/* A process died: its holds are given up, its grants revoked. */
+/* A user client closed: revoke grants; keep unresolved holds until completion or verified recovery. */
 void     nvga_task_gone(struct nvga *g, uint64_t task);
 
 /* CPU access (IOSurfaceLock through the family's surface lock): NVGA_ST_BUSY while a writer is outstanding. */
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write);
 uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane);
-/* The device cache's page-off (IOAccelResource2::pageoff): bring system memory up to date without taking a CPU lock.
- * force 0 is the page-off of nvga_cpu_lock (NVGA_ST_BUSY while a writer is outstanding); force 1 copies anyway once
- * the caller's wait for the holds ran out (stats.pageoff_forced, logged with the writer's pid), but never while the
- * plane is scanned out. Nothing to copy (system memory already newest) is NVGA_ST_OK. */
+/* Device cache readback: force records a deadline; no copy while GPU writes are outstanding. */
 uint32_t nvga_cpu_pageoff(struct nvga *g, uint32_t surface, uint32_t plane, int force);
 /* Video memory holding the newest content (allocated within the budget, evicting others, and paged on). */
 uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);

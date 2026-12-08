@@ -567,7 +567,7 @@ struct hold_rec {
 
 static void release_holds(void *ctx, struct nvg_cb *cb)
 {
-    (void)cb;
+    const int uncertain = nvg_cb_status(cb) == NVG_CB_ERROR && nvg_cb_submit_attempted(cb);
     struct hold_rec *rec = ctx;
     struct present_dev *pd = rec->pd;
     uint64_t released = 0, refused = 0; uint32_t last = 0;
@@ -575,15 +575,15 @@ static void release_holds(void *ctx, struct nvg_cb *cb)
         if (!rec->h[i].hold) continue;
         struct nvga_hold_req q = { .op = NVGA_HOLD_CANCEL, .surface = rec->h[i].surface, .plane = rec->h[i].plane,
                                    .hold = rec->h[i].hold, .status = UINT32_MAX };
-        const int e = pd->k.hold(pd->k.ctx, &q);
+        const int e = uncertain ? -1 : pd->k.hold(pd->k.ctx, &q);
         pthread_mutex_lock(&pd->mu);
         uint32_t *own = own_slot(pd, q.surface, q.plane, 0);
         if (own && *own) (*own)--;   /* released or not, NVGA no longer counts it as this device's write in flight */
         pthread_mutex_unlock(&pd->mu);
         if (!e && q.status == NVGA_ST_OK) { released++; continue; }
         refused++; last = e ? 0 : q.status;
-        say_once(pd, LOG_RELEASE, "IOSurface %u plane %u: NVGA refused to release hold %u (errno %d, status 0x%x); NVGA gives it up "
-                 "by itself after %llu ms", q.surface, q.plane, q.hold, e, q.status, NVGA_HOLD_OPEN_TIMEOUT_NS / 1000000ull);
+        say_once(pd, LOG_RELEASE, "IOSurface %u plane %u: hold %u remains unresolved (errno %d, status 0x%x); "
+                 "verified completion or recovery required", q.surface, q.plane, q.hold, e, q.status);
     }
     pthread_mutex_lock(&pd->mu);
     pd->st.holds_released += released; pd->st.release_refused += refused; if (last) pd->st.last_status = last;
@@ -710,7 +710,7 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
 
 /* Another task's writes to a plane this command buffer uses (WindowServer sampling an app's drawable): NVGA says the
  * plane is not ready while a write hold of someone else is out or a CPU lock writes it. The commit waits for it, on
- * this thread, with a pause that grows from 20 us to 1 ms, up to reader_timeout_ns; then it goes ahead and logs once.
+ * this thread, with a pause that grows from 20 us to 1 ms, up to reader_timeout_ns; then it refuses submission.
  * Planes with a hold of this device are skipped: its own queue orders its own writes. Returns the planes waited for. */
 struct wait_plane { uint32_t surface, plane; };
 static uint64_t now_ns(void)
@@ -723,9 +723,9 @@ static int plane_ready(struct present_dev *pd, uint32_t surface, uint32_t plane)
 {
     struct nvga_surf_state s = { .surface = surface, .plane = plane, .status = UINT32_MAX };
     const int e = pd->k.surf_state(pd->k.ctx, &s);
-    return e || s.status != NVGA_ST_OK || s.ready;   /* no answer: nothing to wait for that NVGA knows of */
+    return !e && s.status == NVGA_ST_OK && s.ready;
 }
-static void wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
+static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
 {
     struct wait_plane *v = NULL; size_t n = 0, cap = 0;
     pthread_mutex_lock(&pd->mu);
@@ -736,14 +736,16 @@ static void wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
         size_t i = 0;
         while (i < n && !(v[i].surface == st->surface && v[i].plane == st->plane)) i++;
         if (i < n) continue;
-        if (nvg_grow((void **)&v, &cap, n + 1, sizeof *v)) break;   /* no memory: wait for the planes listed so far */
+        if (nvg_grow((void **)&v, &cap, n + 1, sizeof *v)) {
+            pthread_mutex_unlock(&pd->mu); free(v); return -1;
+        }
         v[n++] = (struct wait_plane){ st->surface, st->plane };
     }
     pthread_mutex_unlock(&pd->mu);
     size_t busy = 0;
     for (size_t i = 0; i < n; i++)
         if (!plane_ready(pd, v[i].surface, v[i].plane)) v[busy++] = v[i];
-    if (!busy) { free(v); return; }
+    if (!busy) { free(v); return 0; }
     const uint64_t t0 = now_ns();
     const uint64_t limit = pd->k.reader_timeout_ns ? pd->k.reader_timeout_ns : NVGA_HOLD_OPEN_TIMEOUT_NS + 500000000ull;
     uint64_t pause = 20000, timeouts = 0;
@@ -752,7 +754,7 @@ static void wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
         if (now_ns() - t0 >= limit) {
             timeouts = busy;
             say_once(pd, LOG_READER, "IOSurface %u plane %u: another task's write was still out after %llu ms; this command buffer "
-                     "reads it anyway", v[0].surface, v[0].plane, (unsigned long long)(limit / 1000000ull));
+                     "is refused", v[0].surface, v[0].plane, (unsigned long long)(limit / 1000000ull));
             break;
         }
         struct timespec ts = { 0, (long)pause };
@@ -768,6 +770,7 @@ static void wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     pd->st.reader_waits += waited_planes; pd->st.reader_wait_ns += dt; pd->st.reader_timeouts += timeouts;
     pthread_mutex_unlock(&pd->mu);
     free(v);
+    return timeouts ? -2 : 0;
 }
 
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
@@ -784,7 +787,11 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     if (!local) return -1;
     const int fr = refresh_used(pd, local, why, why_len);
     if (fr) return fr;
-    wait_foreign_writers(pd, local);   /* after the refresh: a CPU write of another task shows up as not ready too */
+    const int wr = wait_foreign_writers(pd, local);
+    if (wr) {
+        nvg_say(why, why_len, "IOSurface writer not confirmed complete");
+        return wr;
+    }
     nvmtl_fence_hold *recs = NULL; size_t nrecs = 0, n = 0;
     struct held *h = NULL; uint32_t *blocks = NULL;
     if (collect(pd, local, &recs, &nrecs, &h, &blocks, &n)) { free(recs); return -1; }
@@ -811,26 +818,29 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
             /* NVGA F4 (doc NVGA-A4 §10): a plane WindowServer took to the GPU first is held only by WindowServer, so no
              * other process can delay what the display shows. NVGA ABI 1.3 answers that with NVGA_ST_COMPOSITOR; before
              * 1.3 it was NOT_OWNER, which also means "no grant on this plane". Every plane here was imported through a
-             * grant, so a NOT_OWNER is the compositor's plane on an older NVGA or a grant that is gone. The write still
-             * happens; each case is counted apart from the other refusals so a K1 log tells them apart. */
+             * grant, so a NOT_OWNER is the compositor's plane on an older NVGA or a grant that is gone. The write is refused; each case is counted separately. */
             const int comp = q.status == NVGA_ST_COMPOSITOR;
             if (comp) compositor++; else not_owner++;
             last = q.status;
             if (comp)
                 say_once(pd, LOG_COMPOSITOR, "IOSurface %u plane %u: WindowServer's plane, held only by it (NVGA F4): this write "
-                         "takes no hold", x->surface, x->plane);
+                         "is refused", x->surface, x->plane);
             else
                 say_once(pd, LOG_NOT_OWNER, "IOSurface %u plane %u: NVGA answered NOT_OWNER to a write hold (a grant that is gone, "
-                         "or WindowServer's plane on an NVGA before ABI 1.3): this write takes no hold", x->surface, x->plane);
+                         "or WindowServer's plane on an NVGA before ABI 1.3): this write is refused", x->surface, x->plane);
         } else {
             refused++; if (!e) last = q.status;
-            say_once(pd, LOG_OPEN, "IOSurface %u plane %u: NVGA refused a write hold (errno %d, status 0x%x): its readers may see "
-                     "the frame before the GPU finished it", x->surface, x->plane, e, q.status);
+            say_once(pd, LOG_OPEN, "IOSurface %u plane %u: NVGA refused a write hold (errno %d, status 0x%x): submission refused", x->surface, x->plane, e, q.status);
         }
         if (!x->hold) {   /* no hold of this device after all */
             pthread_mutex_lock(&pd->mu);
             if ((own = own_slot(pd, x->surface, x->plane, 0)) && *own) (*own)--;
             pthread_mutex_unlock(&pd->mu);
+        }
+        if (!x->hold) {
+            nvg_say(why, why_len, "IOSurface %u plane %u: write hold refused", x->surface, x->plane);
+            moved = 1;
+            break;
         }
         /* then the newest copy is the video memory (a CPU lock waits for the hold, then pages it off) */
         struct nvga_surf_share s = { .version = NVGA_SURF_SHARE_VERSION, .surface = x->surface, .plane = x->plane,
@@ -847,6 +857,9 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
         } else {
             dirty_refused++; if (!e) last = s.status;
             say_once(pd, LOG_DIRTY, "IOSurface %u plane %u: NVGA refused DIRTY (errno %d, status 0x%x)", x->surface, x->plane, e, s.status);
+            nvg_say(why, why_len, "IOSurface %u plane %u: DIRTY refused", x->surface, x->plane);
+            moved = 1;
+            break;
         }
     }
     free(blocks);

@@ -45,6 +45,7 @@ struct nvg_cb {
     int split;                       /* a signal was added: the next recording starts a new part */
     int ready0;                      /* part 0 prepared (hazards resolved) */
     _Atomic int status;
+    _Atomic int submit_attempted;   /* even a failed Vulkan submission may have uncertain device state */
     VkResult error;
     uint64_t value;                  /* logical timeline value */
     uint64_t pvalue;                 /* physical timeline value */
@@ -669,6 +670,8 @@ static void *submit_main(void *arg)
                     s.infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, pt->nwaits, pt->nwaits ? w : NULL,
                                                   (uint32_t)(&s.cbis[kc] - c), c, (uint32_t)(&s.sems[ks] - sg), sg };
                 }
+                for (size_t i = 0; i < s.ne; i++)
+                    atomic_store(&s.e[i].cb->submit_attempted, 1);
                 k0 = nvg_host_ns();
                 r = pq->vk.QueueSubmit2(pq->queue, (uint32_t)s.ne, s.infos, VK_NULL_HANDLE);
                 k1 = nvg_host_ns();
@@ -1044,6 +1047,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
         cb->timed = 1;
     }
     atomic_store(&cb->status, NVG_CB_NOT_ENQUEUED);
+    atomic_store(&cb->submit_attempted, 0);
     atomic_store(&cb->refs, 1);
     cb->error = VK_SUCCESS;
     cb->value = cb->pvalue = 0;
@@ -1111,6 +1115,7 @@ VkCommandBuffer nvg_cb_vk(struct nvg_cb *cb)
 }
 uint32_t nvg_cb_parts(const struct nvg_cb *cb) { return cb->nparts; }
 enum nvg_cb_status nvg_cb_status(struct nvg_cb *cb) { return (enum nvg_cb_status)atomic_load(&cb->status); }
+int nvg_cb_submit_attempted(struct nvg_cb *cb) { return atomic_load(&cb->submit_attempted); }
 VkResult nvg_cb_error(struct nvg_cb *cb)
 {
     struct nvg_pq *pq = cb->cq->pq;
