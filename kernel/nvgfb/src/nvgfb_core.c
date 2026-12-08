@@ -437,13 +437,9 @@ enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, N
 NvU32 nvgfb_hp_step(struct nvgfb_hp *hp, NvU32 changed, NvBool expired)
 {
     if (changed & NVGFB_CHANGED_PENDING) {
-        if (hp->state == NVGFB_HP_READY || hp->state == NVGFB_HP_STALE) {
-            hp->state = NVGFB_HP_DEBOUNCE; hp->retries = 0;
-        }
-        if (hp->state == NVGFB_HP_DEBOUNCE && !expired) return NVGFB_HP_DEBOUNCE_MS;
+        if (!expired) { hp->state = NVGFB_HP_DEBOUNCE; return NVGFB_HP_DEBOUNCE_MS; }
         hp->state = NVGFB_HP_DEGRADED;
     } else if (changed & NVGFB_CHANGED_STALE) {
-        if (hp->state != NVGFB_HP_STALE) hp->retries = 0;
         hp->state = NVGFB_HP_STALE;
     } else {
         hp->state = NVGFB_HP_READY; hp->retries = 0; return 0;
