@@ -4,7 +4,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 VERSION=620.70.06
-DRIVER="$ROOT/vendor-local/$VERSION"
+DRIVER=$(printenv NVG_DRIVER_DIR || true)
+[ -n "$DRIVER" ] || DRIVER="$ROOT/vendor-local/$VERSION"
+DRIVER=$(cd "$DRIVER" && pwd -P)
 OUT="$ROOT/build/inproc-inventory"
 for lib in libEGL_nvidia libnvidia-eglcore libnvidia-glvkspirv; do
   [ -r "$DRIVER/$lib.so.$VERSION" ] || { echo "INPROC_INVENTORY missing $DRIVER/$lib.so.$VERSION" >&2; exit 2; }

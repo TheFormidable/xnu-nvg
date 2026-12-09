@@ -14,6 +14,19 @@ la tarjeta, cómo se activa cada pieza y qué quedó fuera y por qué. El histor
 
 La rama de trabajo `chatgpt/independence-stage1` elimina las dependencias operativas del fork antes de compilar o probar. Véase [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). Los resultados siguientes son históricos, no validación de esta rama.
 
+## Etapa 2: entorno y compilación
+
+Preparación reproducible y compilación CPU-only en Intel macOS:
+
+```sh
+bash tools/build-independent.sh setup
+bash tools/build-independent.sh build
+```
+
+El flujo descarga/pinea OGKM 620.70.06 y Vulkan-Headers v1.4.370, prepara las bibliotecas NVIDIA verificadas y compila
+NVGRM+NVGUVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, Vulkan propietario, AIR → NVVM y NVGMetal. No ejecuta pruebas,
+no carga ni instala kexts y no modifica EFI/USB. Detalles: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
+
 ## Qué funciona (validado en la RTX 5050)
 
 Dos entornos de arranque:

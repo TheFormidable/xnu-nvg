@@ -55,11 +55,15 @@ xcrun --sdk macosx clang -arch $(uname -m) -std=c11 -O1 -Wall -Wextra -Werror -c
 $cxx "$o/test_lib.o" "$X/build/libair2nvvm.a" -o "$X/build/air2nvvm_lib_test" $LIBS
 echo "$LIBS" > "$X/build/libair2nvvm.link"   # what a program linking libair2nvvm adds (pb/build_macos.sh with NVG_PB_SHADER=1)
 echo "AIR2NVVM_BUILD PASS LLVM $V ($how, $LC) $(shasum -a256 "$X/build/libair2nvvm.a" | cut -c1-16)"
-T="--templates $R/air2nvvm/templates --dp-templates $R/interpose/dp-templates --opt 2"
-for c in "core.air:integerOracle:bee230ff1cb70da5:--local-size 64,1,1 --ssbo 0,1" "meshobj.air:objectMain:3d08362608192f93:--local-size 2,1,1" \
-         "meshobj.air:meshPayload:0dc7c1697daedc1b:--local-size 4,1,1"; do
-  IFS=: read -r f e h a <<< "$c"; d=fixtures/metaltest; [ "$f" = meshobj.air ] && d=fixtures/metal-src
-  "$X/build/air2nvvm_lib_test" "$d/$f" "$o/$e" --entry "$e" $a $T
-  g=$(shasum -a256 "$o/$e.glvc" | cut -c1-16)
-  echo "glvc $e $g $([ "$g" = "$h" ] && echo "= cloud (LLVM 20)" || echo "differs from the cloud's $h (LLVM $V)")"
-done
+if [ "$(printenv NVG_BUILD_ONLY || echo 0)" = 1 ]; then
+  echo "AIR2NVVM_FIXTURES SKIPPED: NVG_BUILD_ONLY=1 (compile-only phase)"
+else
+  T="--templates $R/air2nvvm/templates --dp-templates $R/interpose/dp-templates --opt 2"
+  for c in "core.air:integerOracle:bee230ff1cb70da5:--local-size 64,1,1 --ssbo 0,1" "meshobj.air:objectMain:3d08362608192f93:--local-size 2,1,1" \
+           "meshobj.air:meshPayload:0dc7c1697daedc1b:--local-size 4,1,1"; do
+    IFS=: read -r f e h a <<< "$c"; d=fixtures/metaltest; [ "$f" = meshobj.air ] && d=fixtures/metal-src
+    "$X/build/air2nvvm_lib_test" "$d/$f" "$o/$e" --entry "$e" $a $T
+    g=$(shasum -a256 "$o/$e.glvc" | cut -c1-16)
+    echo "glvc $e $g $([ "$g" = "$h" ] && echo "= cloud (LLVM 20)" || echo "differs from the cloud's $h (LLVM $V)")"
+  done
+fi
