@@ -5,7 +5,7 @@
 #
 #   kernel/display/build_kext.sh OGKM_TREE NVGRM_OUT OUT_DIR
 #
-# OGKM_TREE  NVIDIA's open-gpu-kernel-modules at 620.70.06, unmodified (on the Mac: ~/nullmoth-claude/deps/ogkm620).
+# OGKM_TREE  NVIDIA's open-gpu-kernel-modules at 620.70.06, unmodified (on the Mac: vendor-local/ogkm620).
 # NVGRM_OUT  kernel/k1/build_kext.sh's OUT_DIR: XnuNvgRM.kext, built from a tree that has kernel/xnu/src/nvxnu_modeset.c
 #            (nvidia_get_rm_ops), so that NVGDisplay's NVGRM symbols can be checked against what that kext exports.
 # Steps, logged to OUT_DIR/build.log; the summary is OUT_DIR/d2-build.txt:

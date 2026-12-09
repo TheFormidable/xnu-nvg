@@ -8,7 +8,7 @@
 # (kernel/uvm/ukc/build_uvm_ukc.sh, the U1 gate), with kernel/uvm/glue in place of kernel/xnu/src/nvxnu_uvm_absent.c.
 # Without it the kext is the same as before U2: no /dev/nvidia-uvm.
 #
-# OGKM_TREE is NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: ~/nullmoth-claude/deps/ogkm620).
+# OGKM_TREE is NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: vendor-local/ogkm620).
 # Steps, each logged to OUT_DIR/build.log; the summary is OUT_DIR/k1-build.txt:
 #   1. K0c: NVIDIA's RM as Mach-O kernel objects (kernel/k0c/build_rm_macho.sh), reused when OUT_DIR/k0c is complete.
 #   2. K0e/K0f: the XNU layer, both sides (kernel/xnu/build_layer.sh).

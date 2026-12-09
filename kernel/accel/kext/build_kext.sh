@@ -4,7 +4,7 @@
 #
 #   kernel/accel/kext/build_kext.sh OGKM_TREE OUT_DIR
 #
-# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: ~/nullmoth-claude/deps/ogkm620);
+# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: vendor-local/ogkm620);
 # only its headers are used, by rm/nvga_rm.c. Log in OUT_DIR/build.log, summary in OUT_DIR/nvga-a3m-build.txt:
 #   1. rm/nvga_rm.c (NVGA's RM client, validated on the card through NVGAControl in the 11th K1 boot), src/nvga_core.c
 #      (planes, grants, holds; host-tested), NVGAccelerator.cpp (the family slots), nvga_gate.cpp (probe, start, Metal
