@@ -107,6 +107,28 @@ def inventory(root,icd,tool):
     required={n:n in entry['exports'] for n in ICD_EXPORTS}
     if not all(required.values()): blockers.append(dict(missing_icd_exports=required))
     return dict(stage='STATIC_ONLY',driver_execution=False,gpu_execution=False,icd=entry['path'],icd_exports=required,libraries=list(seen.values()),dependencies=edges,blockers=blockers,note='Name matching only, not symbol binding. Runtime dlopen, direct syscalls and ABI compatibility not validated.')
+def print_blockers(report):
+    """Print actionable blocker details; STATIC_ONLY itself is not a failure or a runtime verdict."""
+    blockers=report.get('blockers',[])
+    if not blockers:
+        print('  INVENTORY_BLOCKERS none')
+    for b in blockers:
+        if 'unsupported_relocations' in b:
+            print('  INVENTORY_BLOCKER unsupported-relocations path=%s types=%s' %
+                  (b.get('path','?'), ','.join(b['unsupported_relocations'])))
+        elif 'missing_icd_exports' in b:
+            missing=[n for n,ok in b['missing_icd_exports'].items() if not ok]
+            print('  INVENTORY_BLOCKER missing-icd-exports names=%s' % ','.join(missing))
+        else:
+            print('  INVENTORY_BLOCKER dependency source=%s needed=%s state=%s candidates=%s' %
+                  (b.get('source','?'), b.get('needed','?'), b.get('state','?'),
+                   ','.join(b.get('candidates',[])) or '-'))
+    for lib in report.get('libraries',[]):
+        outside=lib.get('imports_not_in_local_closure',[])
+        if outside:
+            print('  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=%s count=%d (name-only; not a binding verdict)' %
+                  (lib.get('path','?'),len(outside)))
+
 def host():
     x=dict(os=platform.system(),machine=platform.machine(),version=platform.release(),read_only=True)
     if x['os']=='Darwin':
@@ -133,7 +155,9 @@ def main():
     except (OSError,RuntimeError,subprocess.TimeoutExpired) as e: report['error']=str(e);rc=2
     a.output.write_text(json.dumps(report,indent=2)+'\n');print(a.output)
     if 'elf' in report:
-        e=report['elf']; print(f"STATIC_ONLY: {len(e['libraries'])} libraries, {len(e['blockers'])} blockers, exports={e['icd_exports']}")
+        e=report['elf']
+        print(f"STATIC_ONLY: {len(e['libraries'])} libraries, {len(e['blockers'])} blockers, exports={e['icd_exports']}")
+        print_blockers(e)
     if rc: print(report['error'],file=sys.stderr)
     return rc
 if __name__=='__main__': raise SystemExit(main())

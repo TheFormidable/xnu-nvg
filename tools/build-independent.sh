@@ -7,16 +7,20 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 MODE=all
 INSTALL_TOOLS=0
+TEST_ARGS=()
 usage() {
   cat <<'USAGE'
-Usage: bash tools/build-independent.sh [setup|build|all] [--install-tools]
+Usage: bash tools/build-independent.sh [setup|build|all|test] [--install-tools] [--with-real-icd] [--with-gpu]
 
   setup          Prepare the pinned vendor/toolchain environment only.
   build          Prepare missing dependencies, then compile the project.
-  all            Same as build (default).
-  --install-tools Install missing LLVM/xz/zstd/Python and Apple's Metal Toolchain.
-                 On Intel, install MacPorts first if no package manager exists.
-                 Apple Command Line Tools must be installed separately (the script requests them).
+  all            Same as build (default; compile-only, no tests or GPU work).
+  test           Run host-only tests against the existing build artifacts.
+  --with-real-icd  In test mode, load the real facade and enumerate the NVIDIA GPU (no VkDevice).
+  --with-gpu       In test mode, also create a VkDevice and submit a bounded GPU fill/readback.
+  --install-tools  Install missing LLVM/xz/zstd/Python and Apple's Metal Toolchain.
+                  On Intel, install MacPorts first if no package manager exists.
+                  Apple Command Line Tools must be installed separately (the script requests them).
 
 Environment overrides:
   NVG_OGKM_TREE, NVG_VENDOR_ROOT, NVG_DRIVER_DIR, NVG_VULKAN_HEADERS_DIR,
@@ -26,13 +30,17 @@ USAGE
 die() { echo "NVG_BUILD ERROR: $*" >&2; exit 2; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    setup|build|all) MODE=$1 ;;
+    setup|build|all|test) MODE=$1 ;;
     --install-tools) INSTALL_TOOLS=1 ;;
+    --with-real-icd|--with-gpu) TEST_ARGS+=("$1") ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
   esac
   shift
 done
+if [ "$MODE" != test ] && [ "${#TEST_ARGS[@]}" -gt 0 ]; then
+  die "--with-real-icd/--with-gpu are valid only with the test mode"
+fi
 
 PATH="/opt/local/bin:/opt/local/sbin:/usr/local/bin:/usr/local/sbin:/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 export PATH
@@ -251,7 +259,11 @@ export NVG_OGKM_TREE="$OGKM"
 export NVG_VENDOR_ROOT="$VENDOR_ROOT"
 export NVG_DRIVER_DIR="$DRIVER_DIR"
 export NVG_VULKAN_INCLUDE="$VK_INCLUDE"
-export NVG_BUILD_ONLY=1
+if [ "$MODE" = test ]; then
+  unset NVG_BUILD_ONLY || true
+else
+  export NVG_BUILD_ONLY=1
+fi
 
 OUT=$(printenv NVG_BUILD_OUT 2>/dev/null || true)
 [ -n "$OUT" ] || OUT="$ROOT/build/independent"
@@ -271,12 +283,16 @@ mkdir -p "$LOG_DIR" "$OUT/kernel"
   echo "vulkan_headers_commit $VK_REV"
   echo "driver_dir $DRIVER_DIR"
   echo "driver_lib_sha256 $(shasum -a 256 "$DRIVER_DIR/libEGL_nvidia.so.620.70.06" | awk '{print $1}')"
-  echo "phase build-only"
+  echo "phase $MODE"
 } > "$OUT/environment.txt"
-: > "$OUT/build-summary.txt"
 echo "NVG environment ready: $OUT/environment.txt"
 echo "OGKM: $OGKM_TAG | Vulkan-Headers: $VK_TAG | LLVM: $LLVM_VERSION | SDK: $SDK"
 [ "$MODE" = setup ] && { echo "NVG_SETUP PASS (no compilation requested)"; exit 0; }
+if [ "$MODE" = test ]; then
+  bash "$ROOT/tools/test-independent.sh" "${TEST_ARGS[@]}"
+  exit $?
+fi
+: > "$OUT/build-summary.txt"
 
 run() {
   name=$1
