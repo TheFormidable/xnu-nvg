@@ -14,7 +14,7 @@ Usage: bash tools/build-independent.sh [setup|build|all] [--install-tools]
   setup          Prepare the pinned vendor/toolchain environment only.
   build          Prepare missing dependencies, then compile the project.
   all            Same as build (default).
-  --install-tools Install missing LLVM/xz/zstd/Python through MacPorts.
+  --install-tools Install missing LLVM/xz/zstd/Python and Apple's Metal Toolchain.
                  On Intel, install MacPorts first if no package manager exists.
                  Apple Command Line Tools must be installed separately (the script requests them).
 
@@ -50,6 +50,21 @@ SDK_MAJOR=$(printf '%s' "$SDK" | cut -d. -f1)
 [ "$SDK_MAJOR" -ge 26 ] || die "macOS 26 SDK required (found $SDK); select/install Xcode or Command Line Tools that ship the 26 SDK"
 xcrun --find clang >/dev/null
 xcrun --find clang++ >/dev/null
+
+# NVGMetal's compile probes require Apple's separately downloadable Metal Toolchain.
+metal_toolchain_ok() {
+  xcrun --find metal >/dev/null 2>&1 && xcrun --find metallib >/dev/null 2>&1
+}
+if ! metal_toolchain_ok; then
+  if [ "$INSTALL_TOOLS" = 1 ]; then
+    command -v xcodebuild >/dev/null 2>&1 || die "xcodebuild is missing; install full Xcode, then run: xcodebuild -downloadComponent MetalToolchain"
+    echo "Metal Toolchain missing; downloading Apple's Metal Toolchain component..."
+    xcodebuild -downloadComponent MetalToolchain
+    metal_toolchain_ok || die "Metal Toolchain download finished but metal/metallib are still unavailable; run: xcodebuild -downloadComponent MetalToolchain"
+  else
+    die "Metal Toolchain missing; run: xcodebuild -downloadComponent MetalToolchain, then rerun this build"
+  fi
+fi
 
 # On Intel macOS, Homebrew is not supported by the current upstream installer.
 # Prefer MacPorts; never invoke the Apple Silicon-only Homebrew bootstrap on x86_64.
