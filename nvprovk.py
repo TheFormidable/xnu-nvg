@@ -13,6 +13,11 @@ import os
 import struct
 from collections import Counter, deque
 ICD_EXPORTS=('vk_icdGetInstanceProcAddr','vk_icdNegotiateLoaderICDInterfaceVersion')
+# These DT_NEEDED entries are supplied by xnu-nvg's reviewed Linux ABI layer,
+# not by a missing Mach-O dylib. The ELF manifest still validates every symbol
+# binding individually; this classification is inventory metadata only.
+GUEST_ABI_PROVIDERS={'libpthread.so.0','librt.so.1','libc.so.6','libdl.so.2','libm.so.6'}
+GUEST_LOADER_PROVIDERS={'ld-linux-x86-64.so.2'}
 LEGACY_RELOCS={'R_X86_64_64','R_X86_64_GLOB_DAT','R_X86_64_JUMP_SLOT','R_X86_64_RELATIVE','R_X86_64_DTPMOD64','R_X86_64_DTPOFF64'}
 DEVICE_CALLS=set('open open64 openat close ioctl mmap mmap64 munmap mprotect poll ppoll epoll_ctl epoll_wait eventfd syscall futex read write fcntl stat fstat readlink opendir dlopen dlsym __tls_get_addr'.split())
 def run(args):
@@ -65,6 +70,13 @@ def select_icd(root):
         listed=', '.join(str(p.relative_to(root)) for p in choices) or '(none)'
         raise RuntimeError('select one x86-64 ICD using --icd; candidates: '+listed)
     return choices[0]
+def classify_dependency(name,candidates):
+    if len(candidates)==1: return 'local'
+    if len(candidates)>1: return 'ambiguous'
+    if name in GUEST_ABI_PROVIDERS: return 'guest_abi'
+    if name in GUEST_LOADER_PROVIDERS: return 'guest_loader'
+    return 'external_or_missing'
+
 def inventory(root,icd,tool):
     idx=index_x64(root); seen={}; queue=deque([icd]); edges=[]; blockers=[]
     sonames={}
@@ -97,16 +109,18 @@ def inventory(root,icd,tool):
         if data['unsupported_relocations']: blockers.append(dict(path=data['path'],unsupported_relocations=data['unsupported_relocations']))
         for name in data['needed']:
             c=resolve_needed(name); target=None
-            if len(c)==1:
-                dep=next(iter(c));queue.append(dep);target=str(dep.relative_to(root));state='local'
-            else: state='ambiguous' if c else 'external_or_missing'
+            state=classify_dependency(name,c)
+            if state=='local':
+                dep=next(iter(c));queue.append(dep);target=str(dep.relative_to(root))
             edge=dict(source=data['path'],needed=name,state=state,target=target,candidates=sorted(str(q.relative_to(root)) for q in c));edges.append(edge)
-            if state!='local': blockers.append(edge)
+            # Known Linux ABI providers are deliberately implemented by the guest
+            # runtime. Only unknown/missing providers or ambiguous local matches block.
+            if state not in ('local','guest_abi','guest_loader'): blockers.append(edge)
     entry=seen[icd.resolve()]; exports=set().union(*(set(x['exports']) for x in seen.values()))
     for x in seen.values(): x['imports_not_in_local_closure']=[n for n in x['imports'] if n['symbol'].split('@')[0] not in exports]
     required={n:n in entry['exports'] for n in ICD_EXPORTS}
     if not all(required.values()): blockers.append(dict(missing_icd_exports=required))
-    return dict(stage='STATIC_ONLY',driver_execution=False,gpu_execution=False,icd=entry['path'],icd_exports=required,libraries=list(seen.values()),dependencies=edges,blockers=blockers,note='Name matching only, not symbol binding. Runtime dlopen, direct syscalls and ABI compatibility not validated.')
+    return dict(stage='STATIC_ONLY',driver_execution=False,gpu_execution=False,icd=entry['path'],icd_exports=required,libraries=list(seen.values()),dependencies=edges,blockers=blockers,note='Local dependency matching only. guest_abi/guest_loader entries are serviced by xnu-nvg Linux runtime; exact symbol bindings are validated separately by inproc_manifest.py. Runtime dlopen and direct-syscall behavior are not validated by this inventory.')
 def print_blockers(report):
     """Print actionable blocker details; STATIC_ONLY itself is not a failure or a runtime verdict."""
     blockers=report.get('blockers',[])

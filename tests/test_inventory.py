@@ -1,10 +1,17 @@
 import unittest
 import tempfile
 from pathlib import Path
-from nvprovk import parse,index,inventory,index_x64,select_icd
+from nvprovk import parse,index,inventory,index_x64,select_icd,classify_dependency
 from linuxabi import decode
 import shutil,subprocess,sys,struct
 class Test(unittest.TestCase):
+    def test_guest_runtime_dependencies_are_not_missing_macho_libraries(self):
+        for name in ('libpthread.so.0','librt.so.1','libc.so.6','libdl.so.2','libm.so.6'):
+            self.assertEqual(classify_dependency(name,set()),'guest_abi')
+        self.assertEqual(classify_dependency('ld-linux-x86-64.so.2',set()),'guest_loader')
+        self.assertEqual(classify_dependency('libunknown.so',set()),'external_or_missing')
+        self.assertEqual(classify_dependency('libfixture.so',{Path('/tmp/libfixture.so')}),'local')
+        self.assertEqual(classify_dependency('libfixture.so',{Path('/tmp/a'),Path('/tmp/b')}),'ambiguous')
     def test_parse(self):
         x=parse("""Type: DYN (Shared object file)
 Machine: Advanced Micro Devices X86-64
