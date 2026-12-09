@@ -14,7 +14,8 @@ Usage: bash tools/build-independent.sh [setup|build|all] [--install-tools]
   setup          Prepare the pinned vendor/toolchain environment only.
   build          Prepare missing dependencies, then compile the project.
   all            Same as build (default).
-  --install-tools Install missing LLVM/xz/zstd/Python; bootstrap Homebrew if no package manager exists.
+  --install-tools Install missing LLVM/xz/zstd/Python through MacPorts.
+                 On Intel, install MacPorts first if no package manager exists.
                  Apple Command Line Tools must be installed separately (the script requests them).
 
 Environment overrides:
@@ -50,14 +51,10 @@ SDK_MAJOR=$(printf '%s' "$SDK" | cut -d. -f1)
 xcrun --find clang >/dev/null
 xcrun --find clang++ >/dev/null
 
-# On a clean Intel Mac, bootstrap Homebrew only when --install-tools was explicitly requested
-# and neither Homebrew nor MacPorts is already available.
+# On Intel macOS, Homebrew is not supported by the current upstream installer.
+# Prefer MacPorts; never invoke the Apple Silicon-only Homebrew bootstrap on x86_64.
 if [ "$INSTALL_TOOLS" = 1 ] && ! command -v brew >/dev/null 2>&1 && ! command -v port >/dev/null 2>&1; then
-  command -v curl >/dev/null 2>&1 || die "curl is required to bootstrap Homebrew"
-  echo "No package manager found; bootstrapping Homebrew from its official installer..."
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  [ -x /usr/local/bin/brew ] || die "Homebrew installation did not create /usr/local/bin/brew"
-  eval "$(/usr/local/bin/brew shellenv)"
+  die "no package manager found on Intel. Install MacPorts for this macOS release from https://www.macports.org/install.php, then rerun: bash tools/build-independent.sh all --install-tools. Alternatively install LLVM 20, xz, zstd and Python 3.9+ manually and rerun without --install-tools."
 fi
 
 python_ok() {
@@ -65,13 +62,13 @@ python_ok() {
 }
 if ! python_ok; then
   if [ "$INSTALL_TOOLS" = 1 ]; then
-    if command -v brew >/dev/null 2>&1; then
+    if command -v port >/dev/null 2>&1; then
+      sudo port install python312
+      sudo port select --set python3 python312
+    elif command -v brew >/dev/null 2>&1; then
       brew install python@3.12
       PATH="$(brew --prefix python@3.12)/bin:$PATH"
       export PATH
-    elif command -v port >/dev/null 2>&1; then
-      sudo port install python312
-      sudo port select --set python3 python312
     fi
   fi
   python_ok || die "Python 3.9+ required; rerun with --install-tools or install Python 3.9+"
@@ -80,8 +77,8 @@ for tool in git curl shasum xz zstd realpath nm otool codesign plutil kmutil; do
   command -v "$tool" >/dev/null 2>&1 || {
     if [ "$tool" = xz ] || [ "$tool" = zstd ]; then
       if [ "$INSTALL_TOOLS" = 1 ]; then
-        if command -v brew >/dev/null 2>&1; then brew install xz zstd
-        elif command -v port >/dev/null 2>&1; then sudo port install xz zstd
+        if command -v port >/dev/null 2>&1; then sudo port install xz zstd
+        elif command -v brew >/dev/null 2>&1; then brew install xz zstd
         else die "install xz and zstd with Homebrew or MacPorts"
         fi
         command -v "$tool" >/dev/null 2>&1 || die "$tool still missing after package installation"
@@ -111,8 +108,8 @@ if [ -z "$LC" ]; then
   done
 fi
 if [ -z "$LC" ] && [ "$INSTALL_TOOLS" = 1 ]; then
-  if command -v brew >/dev/null 2>&1; then brew install llvm@20
-  elif command -v port >/dev/null 2>&1; then sudo port install llvm-20
+  if command -v port >/dev/null 2>&1; then sudo port install llvm-20
+  elif command -v brew >/dev/null 2>&1; then brew install llvm@20
   else die "LLVM 18+ missing; install llvm@20 with Homebrew or MacPorts"
   fi
   for p in /opt/local/libexec/llvm-20/bin/llvm-config /usr/local/opt/llvm@20/bin/llvm-config; do
