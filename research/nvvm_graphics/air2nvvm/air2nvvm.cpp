@@ -1775,7 +1775,7 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
     else if (id == Intrinsic::memset) nt = {ci->getArgOperand(0)->getType(), ci->getArgOperand(2)->getType()};
     else if (id == Intrinsic::lifetime_start || id == Intrinsic::lifetime_end) nt = {ci->getArgOperand(1)->getType()};
     else continue;
-    ci->setCalledFunction(Intrinsic::getDeclaration(&X.M, id, nt));
+    ci->setCalledFunction(Intrinsic::getOrInsertDeclaration(&X.M, id, nt));
   }
 }
 

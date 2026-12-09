@@ -59,6 +59,30 @@ O preparar y compilar en una sola ejecución:
 bash tools/build-independent.sh all
 ```
 
+La compilación termina siempre en modo compile-only. Para ejecutar la batería segura de pruebas de host, sin cargar
+el driver ni enviar trabajo a la GPU:
+
+```sh
+bash tools/build-independent.sh test
+```
+
+La fase `test` ejecuta la validación dinámica del ABI, la suite de ABI, TLS, RMT, S3 de host, NVML con backend falso,
+las rutas de rechazo de NGI y los fixtures AIR → NVVM. Los resultados quedan en
+`build/independent/test-summary.txt` y `build/independent/logs/test-*.log`.
+
+Las pruebas contra el ICD real son explícitas y separadas:
+
+```sh
+# Carga la fachada y enumera la GPU con un VkInstance; no crea VkDevice.
+bash tools/build-independent.sh test --with-real-icd
+
+# Crea VkDevice y envía el fill/readback acotado a la RTX 5050.
+bash tools/build-independent.sh test --with-gpu
+```
+
+La última opción puede terminar el proceso sin liberar objetos si un envío/fence queda incierto; no se ejecuta por
+defecto ni como parte de la compilación.
+
 Si faltan herramientas, el bootstrap explícito es:
 
 ```sh
