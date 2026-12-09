@@ -53,7 +53,23 @@ xcrun --find clang++ >/dev/null
 
 # NVGMetal's compile probes require Apple's separately downloadable Metal Toolchain.
 metal_toolchain_ok() {
-  xcrun --find metal >/dev/null 2>&1 && xcrun --find metallib >/dev/null 2>&1
+  local probe_dir
+  probe_dir=$(mktemp -d "\${TMPDIR:-/tmp}/nvg-metal-toolchain.XXXXXX") || return 1
+  cat > "$probe_dir/probe.metal" <<'METAL'
+#include <metal_stdlib>
+using namespace metal;
+kernel void nvg_toolchain_probe(device uint *out [[buffer(0)]],
+                                uint id [[thread_position_in_grid]]) {
+  out[id] = id;
+}
+METAL
+  if xcrun --sdk macosx metal -c "$probe_dir/probe.metal" -o "$probe_dir/probe.air" >/dev/null 2>&1 &&
+     xcrun --sdk macosx metallib "$probe_dir/probe.air" -o "$probe_dir/probe.metallib" >/dev/null 2>&1; then
+    rm -rf "$probe_dir"
+    return 0
+  fi
+  rm -rf "$probe_dir"
+  return 1
 }
 if ! metal_toolchain_ok; then
   if [ "$INSTALL_TOOLS" = 1 ]; then
