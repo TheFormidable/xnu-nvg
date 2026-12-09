@@ -98,6 +98,8 @@ Variables opcionales:
 7. NVGFramebuffer, NVGAccelerator y el kext auxiliar NVGAControl.
 8. NVGMetal frontal y, si están presentes los layouts medidos, el bundle autocontenido.
 
+La validación de NVGFramebuffer usa `kmutil libraries -p <bundle> --xml`: el comando debe resolver todos los símbolos una sola vez y cada biblioteca requerida debe figurar en `OSBundleLibraries`. El conteo de `nm -u` es el número de imports del Mach-O, no el número de símbolos sin resolver; no se considera un fallo por sí solo. Si `kmutil` no puede producir la closure o el XML no se puede interpretar, el constructor falla en lugar de marcar el componente como PASS.
+
 ## Salidas
 
 - `build/independent/environment.txt`: versiones, commits y pins del entorno.
