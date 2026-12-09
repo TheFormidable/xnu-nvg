@@ -4,7 +4,7 @@
 #
 #   kernel/accel/control/build_kext.sh OGKM_TREE OUT_DIR
 #
-# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: ~/nullmoth-claude/deps/ogkm620);
+# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: vendor-local/ogkm620);
 # only its headers are used (nvga_rm.c speaks the RM's own structures). Steps, logged to OUT_DIR/build.log, summary in
 # OUT_DIR/nvga-a3a-build.txt:
 #   1. the C core (src/nvga_core.c) and the RM backend (rm/nvga_rm.c) as kernel objects; the IOKit side

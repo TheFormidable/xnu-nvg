@@ -94,4 +94,5 @@ Los scripts `tools/k1-30-build.sh` y `tools/k1-32-build.sh` permanecen como entr
 
 El orquestador exporta `NVG_BUILD_ONLY=1`. Los constructores compilan los binarios auxiliares, pero omiten la carga dinámica
 del ABI, la ejecución de pruebas NVML/NGI y las traducciones AIR de fixtures. No invoca runners de host ni runners GPU.
+Los módulos CUDA/NGX/DLSS opcionales se incorporan solo si están presentes en el paquete local; su ausencia no bloquea la closure Vulkan base.
 La fase de pruebas se hará aparte, después de revisar los resultados de compilación.
