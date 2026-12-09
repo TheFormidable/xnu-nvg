@@ -234,6 +234,7 @@ run nvgrm-plus-uvm bash "$ROOT/kernel/k1/build_kext.sh" "$OGKM" "$OUT/kernel/nvg
 run nvgdisplay bash "$ROOT/kernel/display/build_kext.sh" "$OGKM" "$OUT/kernel/nvgrm" "$OUT/kernel/nvgdisplay"
 run nvgframebuffer bash "$ROOT/kernel/nvgfb/build_kext.sh" target "$OGKM" "$OUT/kernel/nvgframebuffer"
 run nvgaccelerator bash "$ROOT/kernel/accel/kext/build_kext.sh" "$OGKM" "$OUT/kernel/nvgaccelerator"
+run nvgacontrol bash "$ROOT/kernel/accel/control/build_kext.sh" "$OGKM" "$OUT/kernel/nvgacontrol"
 run nvgmetal bash "$ROOT/metal/frontal/build_macos.sh" "$OUT/metal"
 
 if [ -s "$OUT/metal/NVGMetal.bundle/Contents/Resources/compute-layout/rules.txt" ] &&

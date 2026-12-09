@@ -24,7 +24,7 @@ bash tools/build-independent.sh build
 ```
 
 El flujo descarga/pinea OGKM 620.70.06 y Vulkan-Headers v1.4.370, prepara las bibliotecas NVIDIA verificadas y compila
-NVGRM+NVGUVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, Vulkan propietario, AIR → NVVM y NVGMetal. No ejecuta pruebas,
+NVGRM+NVGUVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, NVGAControl, Vulkan propietario, AIR → NVVM y NVGMetal. No ejecuta pruebas,
 no carga ni instala kexts y no modifica EFI/USB. Detalles: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 
 ## Qué funciona (validado en la RTX 5050)

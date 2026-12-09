@@ -3,7 +3,7 @@
 ## Objetivo
 
 Preparar y compilar la rama independiente de xnu-nvg en macOS Intel x86_64. El flujo cubre NVGRM, NVGUVM, NVGDisplay,
-NVGFramebuffer, NVGAccelerator, el runtime Vulkan propietario, AIR → NVVM y NVGMetal.
+NVGFramebuffer, NVGAccelerator, NVGAControl, el runtime Vulkan propietario, AIR → NVVM y NVGMetal.
 
 El script no instala kexts, no carga controladores, no cambia OpenCore, no escribe en EFI/USB y no ejecuta pruebas
 de host ni pruebas GPU. Las comprobaciones de símbolos, dependencias y firmas que forman parte de los propios
@@ -77,7 +77,7 @@ Variables opcionales:
 4. S3 / `VK_KHR_pipeline_binary` compile target.
 5. NVGRM junto con NVGUVM/UKC.
 6. NVGDisplay, enlazado contra NVGRM.
-7. NVGFramebuffer y NVGAccelerator.
+7. NVGFramebuffer, NVGAccelerator y el kext auxiliar NVGAControl.
 8. NVGMetal frontal y, si están presentes los layouts medidos, el bundle autocontenido.
 
 ## Salidas
