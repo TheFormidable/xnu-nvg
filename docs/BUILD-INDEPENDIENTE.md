@@ -14,7 +14,7 @@ constructores de kext se conservan.
 - macOS Intel x86_64 y SDK de macOS 26 o posterior.
 - Apple Command Line Tools (CLT) instaladas y seleccionadas con xcode-select. El script solicita el instalador si faltan, pero debes completar la ventana de Apple y volver a ejecutarlo.
 - Git, curl y herramientas estándar de Apple (incluidas en CLT/macOS).
-- Python 3.9+, xz, zstd y LLVM 18+ con llvm-config, llvm-as y llvm-readelf. Con `--install-tools`, el script instala lo que falte mediante Homebrew o MacPorts; si no existe ninguno, instala Homebrew desde su instalador oficial.
+- Python 3.9+, xz, zstd y LLVM 18+ con llvm-config, llvm-as y llvm-readelf. En Intel, `--install-tools` instala lo que falte mediante MacPorts. Instala MacPorts primero si no está presente; Homebrew no se instala automáticamente en esta ruta Intel.
 - Espacio libre para el árbol OGKM, las bibliotecas ELF de NVIDIA y los artefactos de compilación.
 
 El proyecto fija las dependencias externas:
@@ -42,7 +42,7 @@ cd xnu-nvg
 bash tools/build-independent.sh all --install-tools
 ```
 
-Si no hay Homebrew ni MacPorts, `--install-tools` instala Homebrew automáticamente. La instalación puede solicitar tu contraseña para las operaciones de sistema del gestor de paquetes. No instala ni carga los kext del proyecto.
+Si no hay Homebrew ni MacPorts, `--install-tools` instala Homebrew automáticamente. La instalación de paquetes puede solicitar tu contraseña mediante MacPorts. No instala ni carga los kext del proyecto.
 
 ## Uso
 
