@@ -22,10 +22,11 @@ cd "$R"
 # Same compile lines on any host: NVIDIA's make derives the OS from uname, and on Darwin it adds no OS define at all, so
 # nvUnixVersion.h (NV_VERSION_STRING) refuses to build. TARGET_OS=Linux selects the RM's unix kernel interface, the one
 # the XNU layer implements (D-K16 in kernel/docs/K0c-rm-macho.md); NVIDIA's sources stay unmodified.
-MK=(make -n -B NV_VERBOSE=1 CC=__CC__ TARGET_OS=Linux TARGET_ARCH=x86_64)
+mkdir -p "$O/mk"
+MK=(make -n -B NV_VERBOSE=1 CC=__CC__ TARGET_OS=Linux TARGET_ARCH=x86_64 OUTPUTDIR="$O/mk")
 "${MK[@]}" 2>/dev/null | grep -E '^__CC__ .* -c [^ ]+\.c ' > "$O/compile-lines.txt"
-# g_nvid_string.c is written by make itself (not by a compile line); write the same two definitions if it is absent
-nvid=_out/Linux_x86_64/g_nvid_string.c
+# g_nvid_string.c is generated into the isolated output tree, never into the pinned OGKM checkout.
+nvid=$O/mk/g_nvid_string.c
 if [ ! -f "$nvid" ]; then
   v=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
   mkdir -p "$(dirname "$nvid")"

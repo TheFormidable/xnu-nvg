@@ -14,7 +14,9 @@ cflags=(-arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -I"$inc" -I../include)
 xcrun --sdk macosx clang "${cflags[@]}" -dynamiclib -install_name @rpath/libnvg_ngi.dylib inproc/nvg_ngi.c -o ../build/libnvg_ngi.dylib
 xcrun --sdk macosx clang "${cflags[@]}" inproc/test_nvg_ngi.c -L../build -lnvg_ngi -Wl,-rpath,@executable_path -o ../build/test_nvg_ngi
 echo "NGI_BUILD PASS $(cd ../build && pwd)/libnvg_ngi.dylib"
-if [[ "${1:-}" == "--run" ]]; then
+if [ "$#" -gt 0 ] && [ "$1" = "--build-only" ]; then
+  echo "NGI_BUILD_ONLY PASS: test executable compiled, not run"
+elif [ "$#" -gt 0 ] && [ "$1" = "--run" ]; then
   [[ $(id -u) != 0 ]] || { echo "refusing to run as root" >&2; exit 2; }
   facade="${2:-${NVG_RUNTIME_LIB:-$(cd ../build && pwd)/libnvg_vulkan.dylib}}"
   [[ -f "$facade" ]] || { echo "facade not found: $facade (pass its path or set NVG_RUNTIME_LIB)" >&2; exit 2; }

@@ -73,3 +73,17 @@ NVGRM: owner-task enforcement on RMT scalar methods, range overflow guards and s
 ## K1-49 — native mapping and interrupt lifecycle
 
 Parallel source pass: RMT map fallback returns its real failure; UVM descriptor binding has an atomic reservation and DMA unmap/free validates range and CPU/bus identity; NVGDisplay releases failed console ownership allocations; NVGFramebuffer snapshots VBL callback state under a lock and retains its target during delivery; NVGAccelerator propagates fixed-VA unmap errors, avoids redundant remapping and preserves old mappings on failed replacement; NVGMetal guards buffer address and overlapping Vulkan copy encoding. Remaining: system-memory GPU VA mappings, full DMA mapping alias tracking, console device hot-removal, visibility accumulation and AIR/ICB. No build/tests.
+
+## Preparación de etapa 2 — entorno y compilación
+
+Se incorpora `tools/build-independent.sh` como orquestador único. Fija OGKM 620.70.06 y Vulkan-Headers v1.4.370,
+extrae el paquete NVIDIA 620.70.06 mediante el extractor con SHA-256 y compila en orden NVGRM+NVGUVM, NVGDisplay,
+NVGFramebuffer, NVGAccelerator, runtime Vulkan, AIR → NVVM y NVGMetal. K0c genera sus fuentes auxiliares dentro de
+su directorio de salida y no ensucia el checkout de OGKM.
+
+Los constructores ABI, NVML, NGI y AIR admiten `NVG_BUILD_ONLY=1` para no ejecutar pruebas durante la fase 2.
+Los wrappers K1-30 y K1-32 delegan en el nuevo orquestador. El bundle de NVGMetal se empaqueta solo cuando existen
+todos los layouts medidos requeridos.
+
+**Estado:** scripts y entorno preparados; esta actualización no afirma que el Mac haya compilado los artefactos.
+La compilación se ejecuta localmente con `bash tools/build-independent.sh all`. No se instalan kexts ni se toca EFI/USB.

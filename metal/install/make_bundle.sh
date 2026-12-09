@@ -28,7 +28,9 @@ fi
 closure=$(ls "$RT"/nvg-closure-*.manifest 2>/dev/null | head -1)
 [ -n "$closure" ] || { echo "NVGMETAL_PACK NO_MANIFEST: no nvg-closure-*.manifest in $RT"; exit 2; }
 drv=$(nvgb_driver "$closure")
-VEND=$(cd "$RT/../vendor-local/$drv" 2>/dev/null && pwd -P) || { echo "NVGMETAL_PACK NO_VENDOR: $RT/../vendor-local/$drv"; exit 2; }
+VENDOR_ROOT=$(printenv NVG_VENDOR_ROOT || true)
+[ -n "$VENDOR_ROOT" ] || VENDOR_ROOT="$(cd "$RT/../vendor-local" && pwd -P)"
+VEND=$(cd "$VENDOR_ROOT/$drv" 2>/dev/null && pwd -P) || { echo "NVGMETAL_PACK NO_VENDOR: $VENDOR_ROOT/$drv"; exit 2; }
 for f in $NVGB_FACADE; do [ -f "$RT/$f" ] || { echo "NVGMETAL_PACK NO_FACADE: $RT/$f"; exit 2; }; done
 for f in $NVGB_LAYOUTS; do
   [ -s "$SRC/Contents/Resources/$f" ] || { echo "NVGMETAL_PACK NO_LAYOUT: $SRC/Contents/Resources/$f (metal/frontal/${f%%/*})"; exit 2; }
