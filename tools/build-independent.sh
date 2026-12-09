@@ -53,8 +53,10 @@ xcrun --find clang++ >/dev/null
 
 # NVGMetal's compile probes require Apple's separately downloadable Metal Toolchain.
 metal_toolchain_ok() {
-  local probe_dir
-  probe_dir=$(mktemp -d "\${TMPDIR:-/tmp}/nvg-metal-toolchain.XXXXXX") || return 1
+  local probe_root probe_dir
+  probe_root="${TMPDIR:-/tmp}"
+  [ -d "$probe_root" ] || probe_root=/tmp
+  probe_dir=$(mktemp -d "$probe_root/nvg-metal-toolchain.XXXXXX") || return 1
   cat > "$probe_dir/probe.metal" <<'METAL'
 #include <metal_stdlib>
 using namespace metal;
@@ -63,13 +65,20 @@ kernel void nvg_toolchain_probe(device uint *out [[buffer(0)]],
   out[id] = id;
 }
 METAL
-  if xcrun --sdk macosx metal -c "$probe_dir/probe.metal" -o "$probe_dir/probe.air" >/dev/null 2>&1 &&
-     xcrun --sdk macosx metallib "$probe_dir/probe.air" -o "$probe_dir/probe.metallib" >/dev/null 2>&1; then
+  if ! xcrun --sdk macosx metal -c "$probe_dir/probe.metal" -o "$probe_dir/probe.air" >"$probe_dir/metal.log" 2>&1; then
+    echo "Metal compiler probe failed:" >&2
+    cat "$probe_dir/metal.log" >&2
     rm -rf "$probe_dir"
-    return 0
+    return 1
+  fi
+  if ! xcrun --sdk macosx metallib "$probe_dir/probe.air" -o "$probe_dir/probe.metallib" >"$probe_dir/metallib.log" 2>&1; then
+    echo "metallib link probe failed:" >&2
+    cat "$probe_dir/metallib.log" >&2
+    rm -rf "$probe_dir"
+    return 1
   fi
   rm -rf "$probe_dir"
-  return 1
+  return 0
 }
 if ! metal_toolchain_ok; then
   if [ "$INSTALL_TOOLS" = 1 ]; then
