@@ -40,22 +40,22 @@ fi
 # Stage 146: optional libcuda.so.1, mapped only when the vendor closure dlopen()s it.
 (cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional libcuda.so.620.70.06 --output build/nvg-optional-libcuda.manifest)
 # libnvidia-rtcore (id 33), dlopen()ed by libcuda on RT devices; its libgcc_s unwinder imports go to unwind_bridge.c.
-(cd .. && python3 inproc_manifest.py --optional libnvidia-rtcore.so.620.70.06 --output build/nvg-optional-rtcore.manifest)
+(cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional libnvidia-rtcore.so.620.70.06 --output build/nvg-optional-rtcore.manifest)
 # libnvidia-ptxjitcompiler (id 34), dlopen()ed by libcuda to compile PTX (cuModuleLoadData, vkCreateCuModuleNVX).
-(cd .. && python3 inproc_manifest.py --optional libnvidia-ptxjitcompiler.so.620.70.06 --output build/nvg-optional-ptxjit.manifest)
+(cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional libnvidia-ptxjitcompiler.so.620.70.06 --output build/nvg-optional-ptxjit.manifest)
 # Stage 149: optional NGX core and DLSS modules are included only when the pinned local vendor pack contains them.
-(cd .. && python3 inproc_manifest.py --optional libnvidia-ngx.so.620.70.06 --output build/nvg-optional-ngx.manifest)
-(cd .. && python3 inproc_manifest.py --optional libnvidia-ngx-dlss.so.310.9.16 --output build/nvg-optional-dlss.manifest)
+(cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional libnvidia-ngx.so.620.70.06 --output build/nvg-optional-ngx.manifest)
+(cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional libnvidia-ngx-dlss.so.310.9.16 --output build/nvg-optional-dlss.manifest)
 # Stage 149 NGX test probe (id 38), only when it was copied into the driver root for an NGX round.
-if [[ -f $DRIVER_DIR/libnvg_ngx_probe.so ]]; then
-  (cd .. && python3 inproc_manifest.py --optional libnvg_ngx_probe.so --output build/nvg-optional-ngxprobe.manifest)
+if [[ -f "$DRIVER_DIR/libnvg_ngx_probe.so" ]]; then
+  (cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional libnvg_ngx_probe.so --output build/nvg-optional-ngxprobe.manifest)
 else rm -f ../build/nvg-optional-ngxprobe.manifest; fi
 # Stage 149: DLSS SDK 310.9.16 Ray Reconstruction (39) and Frame Generation (40) snippets, and the driver's builtin
 # Ray Reconstruction snippet (41), each only when present in the driver root.
 for pair in dlssd:libnvidia-ngx-dlssd.so.310.9.16 dlssg:libnvidia-ngx-dlssg.so.310.9.16 builtindlssd:libnvidia-ngx-builtin-dlssd.so.310.9.0; do
   stem=${pair%%:*}; file=${pair#*:}
-  if [[ -f $DRIVER_DIR/$file ]]; then
-    (cd .. && python3 inproc_manifest.py --optional "$file" --output "build/nvg-optional-$stem.manifest")
+  if [[ -f "$DRIVER_DIR/$file ]]; then
+    (cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional "$file" --output "build/nvg-optional-$stem.manifest")
   else rm -f "../build/nvg-optional-$stem.manifest"; fi
 done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd

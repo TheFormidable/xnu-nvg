@@ -96,6 +96,7 @@ LLVM_BIN=$(cd "$(dirname "$LC")" && pwd -P)
 [ -x "$LLVM_BIN/llvm-as" ] || die "llvm-as missing beside $LC"
 READ_ELF=$(printenv NVG_READELF 2>/dev/null || true)
 [ -n "$READ_ELF" ] || READ_ELF="$LLVM_BIN/llvm-readelf"
+READ_ELF=$(command -v "$READ_ELF" 2>/dev/null || printf '%s' "$READ_ELF")
 [ -x "$READ_ELF" ] || die "llvm-readelf missing; set NVG_READELF"
 export LLVM_CONFIG="$LC" NVG_READELF="$READ_ELF"
 PATH="$LLVM_BIN:$PATH"
@@ -105,10 +106,6 @@ VENDOR_ROOT=$(printenv NVG_VENDOR_ROOT 2>/dev/null || true)
 [ -n "$VENDOR_ROOT" ] || VENDOR_ROOT="$ROOT/vendor-local"
 mkdir -p "$VENDOR_ROOT"
 VENDOR_ROOT=$(cd "$VENDOR_ROOT" && pwd -P)
-OGKM=$(printenv NVG_OGKM_TREE 2>/dev/null || true)
-[ -n "$OGKM" ] || OGKM="$VENDOR_ROOT/ogkm620"
-VKH=$(printenv NVG_VULKAN_HEADERS_DIR 2>/dev/null || true)
-[ -n "$VKH" ] || VKH="$VENDOR_ROOT/Vulkan-Headers"
 DRIVER_DIR=$(printenv NVG_DRIVER_DIR 2>/dev/null || true)
 [ -n "$DRIVER_DIR" ] || DRIVER_DIR="$VENDOR_ROOT/620.70.06"
 [ "$(basename "$DRIVER_DIR")" = 620.70.06 ] || die "NVG_DRIVER_DIR must end in /620.70.06"
@@ -116,6 +113,14 @@ mkdir -p "$(dirname "$DRIVER_DIR")"
 DRIVER_PARENT=$(cd "$(dirname "$DRIVER_DIR")" && pwd -P)
 DRIVER_DIR="$DRIVER_PARENT/620.70.06"
 VENDOR_ROOT="$DRIVER_PARENT"
+OGKM=$(printenv NVG_OGKM_TREE 2>/dev/null || true)
+[ -n "$OGKM" ] || OGKM="$VENDOR_ROOT/ogkm620"
+mkdir -p "$(dirname "$OGKM")"
+OGKM="$(cd "$(dirname "$OGKM")" && pwd -P)/$(basename "$OGKM")"
+VKH=$(printenv NVG_VULKAN_HEADERS_DIR 2>/dev/null || true)
+[ -n "$VKH" ] || VKH="$VENDOR_ROOT/Vulkan-Headers"
+mkdir -p "$(dirname "$VKH")"
+VKH="$(cd "$(dirname "$VKH")" && pwd -P)/$(basename "$VKH")"
 
 OGKM_TAG=620.70.06
 VULKAN_TAG=v1.4.370
