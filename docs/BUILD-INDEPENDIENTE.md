@@ -42,7 +42,7 @@ cd xnu-nvg
 bash tools/build-independent.sh all --install-tools
 ```
 
-Si no hay Homebrew ni MacPorts, `--install-tools` instala Homebrew automáticamente. La instalación de paquetes puede solicitar tu contraseña mediante MacPorts. No instala ni carga los kext del proyecto.
+En Intel, instala MacPorts para tu versión de macOS antes de ejecutar el comando. Con `--install-tools`, el script instala las herramientas de compilación mediante MacPorts y descarga el componente Metal Toolchain con `xcodebuild` si falta. Puede solicitar autenticación para MacPorts. No instala ni carga los kext del proyecto.
 
 ## Uso
 
@@ -65,7 +65,7 @@ Si faltan herramientas, el bootstrap explícito es:
 bash tools/build-independent.sh all --install-tools
 ```
 
-La instalación de herramientas es opcional y explícita. Si no hay Homebrew ni MacPorts, el script instala Homebrew mediante el instalador oficial. Puede solicitar autenticación para el gestor de paquetes; nunca usa sudo para instalar el proyecto ni sus kexts.
+La instalación de herramientas es opcional y explícita. En Intel, instala MacPorts previamente. Con `--install-tools`, el script instala LLVM/xz/zstd/Python mediante MacPorts y descarga Metal Toolchain con `xcodebuild -downloadComponent MetalToolchain` si hace falta. Nunca instala ni carga los kext del proyecto.
 
 ## Dependencias y rutas
 
