@@ -289,7 +289,11 @@ echo "NVG environment ready: $OUT/environment.txt"
 echo "OGKM: $OGKM_TAG | Vulkan-Headers: $VK_TAG | LLVM: $LLVM_VERSION | SDK: $SDK"
 [ "$MODE" = setup ] && { echo "NVG_SETUP PASS (no compilation requested)"; exit 0; }
 if [ "$MODE" = test ]; then
-  bash "$ROOT/tools/test-independent.sh" "${TEST_ARGS[@]}"
+  if [ "${#TEST_ARGS[@]}" -gt 0 ]; then
+    bash "$ROOT/tools/test-independent.sh" "${TEST_ARGS[@]}"
+  else
+    bash "$ROOT/tools/test-independent.sh"
+  fi
   exit $?
 fi
 : > "$OUT/build-summary.txt"
