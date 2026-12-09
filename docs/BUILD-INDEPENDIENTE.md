@@ -12,9 +12,9 @@ constructores de kext se conservan.
 ## Requisitos
 
 - macOS Intel x86_64 y SDK de macOS 26 o posterior.
-- Xcode o Command Line Tools seleccionados con xcode-select.
-- Python 3.9+, Git, curl, xz, zstd y herramientas estándar de Apple.
-- LLVM 18+ con llvm-config, llvm-as y llvm-readelf; LLVM 20 es la versión recomendada.
+- Apple Command Line Tools (CLT) instaladas y seleccionadas con xcode-select. El script solicita el instalador si faltan, pero debes completar la ventana de Apple y volver a ejecutarlo.
+- Git, curl y herramientas estándar de Apple (incluidas en CLT/macOS).
+- Python 3.9+, xz, zstd y LLVM 18+ con llvm-config, llvm-as y llvm-readelf. Con `--install-tools`, el script instala lo que falte mediante Homebrew o MacPorts; si no existe ninguno, instala Homebrew desde su instalador oficial.
 - Espacio libre para el árbol OGKM, las bibliotecas ELF de NVIDIA y los artefactos de compilación.
 
 El proyecto fija las dependencias externas:
@@ -25,6 +25,24 @@ El proyecto fija las dependencias externas:
 | Vulkan-Headers | Khronos oficial | v1.4.370 |
 | Bibliotecas NVIDIA user-space | Archivo oficial NVIDIA, extraído sin ejecutar su instalador | 620.70.06 y SHA-256 verificado por prepare_driver.py |
 | LLVM | MacPorts o Homebrew | 18+; preferido 20 |
+
+## Primera instalación desde macOS limpio
+
+El único paso manual previo es instalar/aceptar las Apple Command Line Tools, porque Apple entrega el SDK y el compilador de XNU mediante ese paquete:
+
+```sh
+xcode-select --install
+```
+
+Cuando termine la instalación, clona la rama de trabajo y ejecuta el bootstrap completo:
+
+```sh
+git clone --branch chatgpt/independence-stage1 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
+cd xnu-nvg
+bash tools/build-independent.sh all --install-tools
+```
+
+Si no hay Homebrew ni MacPorts, `--install-tools` instala Homebrew automáticamente. La instalación puede solicitar tu contraseña para las operaciones de sistema del gestor de paquetes. No instala ni carga los kext del proyecto.
 
 ## Uso
 
@@ -41,13 +59,13 @@ O preparar y compilar en una sola ejecución:
 bash tools/build-independent.sh all
 ```
 
-Si faltan LLVM, xz o zstd y se desea que el script los instale mediante el gestor de paquetes disponible:
+Si faltan herramientas, el bootstrap explícito es:
 
 ```sh
 bash tools/build-independent.sh all --install-tools
 ```
 
-La instalación de herramientas es opcional y explícita. El script nunca usa sudo para instalar el proyecto ni sus kexts; la opción de herramientas puede invocar MacPorts con sudo para sus paquetes.
+La instalación de herramientas es opcional y explícita. Si no hay Homebrew ni MacPorts, el script instala Homebrew mediante el instalador oficial. Puede solicitar autenticación para el gestor de paquetes; nunca usa sudo para instalar el proyecto ni sus kexts.
 
 ## Dependencias y rutas
 

@@ -19,9 +19,10 @@ La rama de trabajo `chatgpt/independence-stage1` elimina las dependencias operat
 Preparación reproducible y compilación CPU-only en Intel macOS:
 
 ```sh
-bash tools/build-independent.sh setup
-bash tools/build-independent.sh build
+bash tools/build-independent.sh all --install-tools
 ```
+
+Desde un Mac limpio, instala primero las Apple Command Line Tools con `xcode-select --install`, clona esta rama y ejecuta ese comando. El script instala Homebrew si no existe ningún gestor de paquetes y prepara las herramientas restantes. Detalles: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 
 El flujo descarga/pinea OGKM 620.70.06 y Vulkan-Headers v1.4.370, prepara las bibliotecas NVIDIA verificadas y compila
 NVGRM+NVGUVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, NVGAControl, Vulkan propietario, AIR → NVVM y NVGMetal. No ejecuta pruebas,
