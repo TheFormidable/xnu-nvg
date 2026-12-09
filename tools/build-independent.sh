@@ -14,7 +14,8 @@ Usage: bash tools/build-independent.sh [setup|build|all] [--install-tools]
   setup          Prepare the pinned vendor/toolchain environment only.
   build          Prepare missing dependencies, then compile the project.
   all            Same as build (default).
-  --install-tools Explicitly install missing LLVM/xz/zstd with Homebrew or MacPorts.
+  --install-tools Install missing LLVM/xz/zstd/Python; bootstrap Homebrew if no package manager exists.
+                 Apple Command Line Tools must be installed separately (the script requests them).
 
 Environment overrides:
   NVG_OGKM_TREE, NVG_VENDOR_ROOT, NVG_DRIVER_DIR, NVG_VULKAN_HEADERS_DIR,
@@ -37,14 +38,44 @@ export PATH
 [ "$(uname -s)" = Darwin ] || die "macOS only; the kext targets require Kernel.framework"
 [ "$(uname -m)" = x86_64 ] || die "Intel x86_64 macOS is required"
 [ "$(id -u)" != 0 ] || die "run as the normal user, never root"
-command -v xcrun >/dev/null 2>&1 || die "Xcode Command Line Tools are missing; run xcode-select --install"
-xcode-select -p >/dev/null 2>&1 || die "Xcode is not selected; run xcode-select --switch"
+if ! command -v xcrun >/dev/null 2>&1; then
+  echo "Xcode Command Line Tools are not installed; requesting Apple's installer..."
+  xcode-select --install >/dev/null 2>&1 || true
+  die "finish the Command Line Tools installation, then rerun this command"
+fi
+xcode-select -p >/dev/null 2>&1 || die "Xcode is not selected; run xcode-select --switch /Library/Developer/CommandLineTools"
 SDK=$(xcrun --sdk macosx --show-sdk-version)
 SDK_MAJOR=$(printf '%s' "$SDK" | cut -d. -f1)
-[ "$SDK_MAJOR" -ge 26 ] || die "macOS 26 SDK required (found $SDK)"
+[ "$SDK_MAJOR" -ge 26 ] || die "macOS 26 SDK required (found $SDK); select/install Xcode or Command Line Tools that ship the 26 SDK"
 xcrun --find clang >/dev/null
 xcrun --find clang++ >/dev/null
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)' || die "Python 3.9+ required"
+
+# On a clean Intel Mac, bootstrap Homebrew only when --install-tools was explicitly requested
+# and neither Homebrew nor MacPorts is already available.
+if [ "$INSTALL_TOOLS" = 1 ] && ! command -v brew >/dev/null 2>&1 && ! command -v port >/dev/null 2>&1; then
+  command -v curl >/dev/null 2>&1 || die "curl is required to bootstrap Homebrew"
+  echo "No package manager found; bootstrapping Homebrew from its official installer..."
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  [ -x /usr/local/bin/brew ] || die "Homebrew installation did not create /usr/local/bin/brew"
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+
+python_ok() {
+  command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)'
+}
+if ! python_ok; then
+  if [ "$INSTALL_TOOLS" = 1 ]; then
+    if command -v brew >/dev/null 2>&1; then
+      brew install python@3.12
+      PATH="$(brew --prefix python@3.12)/bin:$PATH"
+      export PATH
+    elif command -v port >/dev/null 2>&1; then
+      sudo port install python312
+      sudo port select --set python3 python312
+    fi
+  fi
+  python_ok || die "Python 3.9+ required; rerun with --install-tools or install Python 3.9+"
+fi
 for tool in git curl shasum xz zstd realpath nm otool codesign plutil kmutil; do
   command -v "$tool" >/dev/null 2>&1 || {
     if [ "$tool" = xz ] || [ "$tool" = zstd ]; then
