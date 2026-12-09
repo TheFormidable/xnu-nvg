@@ -18,7 +18,7 @@ Usage: bash tools/build-independent.sh [setup|build|all] [--install-tools]
 
 Environment overrides:
   NVG_OGKM_TREE, NVG_VENDOR_ROOT, NVG_DRIVER_DIR, NVG_VULKAN_HEADERS_DIR,
-  NVG_VULKAN_INCLUDE, NVG_DRIVER_ARCHIVE, LLVM_CONFIG, NVG_BUILD_OUT.
+  NVG_VULKAN_INCLUDE, NVG_DRIVER_ARCHIVE, LLVM_CONFIG, NVG_READELF, NVG_BUILD_OUT.
 USAGE
 }
 die() { echo "NVG_BUILD ERROR: $*" >&2; exit 2; }

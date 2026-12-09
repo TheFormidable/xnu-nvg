@@ -54,7 +54,7 @@ else rm -f ../build/nvg-optional-ngxprobe.manifest; fi
 # Ray Reconstruction snippet (41), each only when present in the driver root.
 for pair in dlssd:libnvidia-ngx-dlssd.so.310.9.16 dlssg:libnvidia-ngx-dlssg.so.310.9.16 builtindlssd:libnvidia-ngx-builtin-dlssd.so.310.9.0; do
   stem=${pair%%:*}; file=${pair#*:}
-  if [[ -f "$DRIVER_DIR/$file ]]; then
+  if [[ -f "$DRIVER_DIR/$file" ]]; then
     (cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional "$file" --output "build/nvg-optional-$stem.manifest")
   else rm -f "../build/nvg-optional-$stem.manifest"; fi
 done
