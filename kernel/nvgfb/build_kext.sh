@@ -49,29 +49,58 @@ PY
 plutil -lint "$B/Info.plist"
 xcrun nm -u "$B/MacOS/NVGFramebuffer" | sort > "$O/$V/undefined.txt"
 echo "NVGFB $V built: $B ($(wc -l < "$O/$V/undefined.txt") undefined symbols, listed in $O/$V/undefined.txt)"
-# The auxiliary collection binds only against the kexts OSBundleLibraries names, and refuses private KPIs
-# (2026-12-04: _thread_call_cancel_wait from com.apple.kpi.private passed nm and failed at aux_nvgfb.sh check).
-# kmutil names the bundle that resolves the undefined symbols: any bundle beyond OSBundleLibraries fails the build.
-DECL=$(/usr/libexec/PlistBuddy -c "Print :OSBundleLibraries" "$B/Info.plist" | grep -oE 'com\.[A-Za-z0-9._-]+' | sort -u || true)
-if kmutil libraries -p "${B%/Contents}" --undef-symbols > "$O/$V/libraries.txt" 2>&1; then
-  # one line per symbol, ending "in /path/to/binary" inside the kext that exports it: path -> enclosing .kext -> id
-  USED=""
-  for k in $(sed -nE 's#.* in (/.*\.kext)(/.*)?$#\1#p' "$O/$V/libraries.txt" | sort -u); do
-    pl="$k/Contents/Info.plist"; [ -f "$pl" ] || pl="$k/Info.plist"
-    id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$pl" 2>/dev/null || echo "?$k")
-    USED="$USED$id"$'\n'
-  done
-  USED=$(printf '%s' "$USED" | sort -u)
-  if [ -z "$USED" ]; then
-    echo "NVGFB $V: no 'in /...kext' line in kmutil's output; library check skipped (see $O/$V/libraries.txt)"
-  else
-    EXTRA=$(comm -13 <(printf '%s\n' "$DECL") <(printf '%s\n' "$USED") || true)
-    if [ -n "$EXTRA" ]; then
-      echo "NVGFB $V: symbols resolved by bundles not in OSBundleLibraries (the auxiliary collection will refuse them):"
-      printf '  %s\n' $EXTRA; echo "  (details in $O/$V/libraries.txt)"; exit 1
-    fi
-    echo "NVGFB $V: every undefined symbol resolves in OSBundleLibraries: $(printf '%s ' $USED)"
-  fi
-else
-  echo "NVGFB $V: kmutil libraries failed (see $O/$V/libraries.txt); library check skipped"
+# kmutil's --undef-symbols prints only symbols it could NOT resolve; it does not list
+# providers. Use --xml: it emits the exact OSBundleLibraries closure, and exits nonzero
+# if symbols are unresolved or multiply defined. Never turn an empty report into a PASS.
+BUNDLE="${B%/Contents}"
+if ! kmutil libraries -p "$BUNDLE" --xml > "$O/$V/libraries.xml" 2> "$O/$V/libraries.stderr"; then
+  echo "NVGFB $V: kmutil found unresolved or multiply-defined symbols; see $O/$V/libraries.stderr"
+  cat "$O/$V/libraries.stderr" >&2
+  exit 1
 fi
+python3 -I - "$B/Info.plist" "$O/$V/libraries.xml" <<'PY'
+import plistlib, sys
+
+info_path, report_path = sys.argv[1:3]
+with open(info_path, "rb") as f:
+    info = plistlib.load(f)
+declared = info.get("OSBundleLibraries", {})
+if not isinstance(declared, dict):
+    raise SystemExit("NVGFB: Info.plist OSBundleLibraries is missing or invalid")
+
+raw = open(report_path, "rb").read().strip()
+if not raw:
+    raise SystemExit("NVGFB: kmutil returned an empty --xml dependency report")
+
+def parse_fragment(data):
+    candidates = [data]
+    prefix = b'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
+    suffix = b'</dict></plist>'
+    candidates.append(prefix + data + suffix)
+    candidates.append(prefix + b'<key>OSBundleLibraries</key>' + data + suffix)
+    for candidate in candidates:
+        try:
+            value = plistlib.loads(candidate)
+        except Exception:
+            continue
+        if not isinstance(value, dict):
+            continue
+        for key in ("OSBundleLibraries", "OSBundleLibraries_x86_64"):
+            if isinstance(value.get(key), dict):
+                return value[key]
+        if value and all(isinstance(v, (str, int, float)) for v in value.values()):
+            return value
+    raise SystemExit("NVGFB: cannot parse kmutil --xml output; inspect libraries.xml")
+
+required = parse_fragment(raw)
+if not required:
+    raise SystemExit("NVGFB: kmutil dependency report contains no library identifiers")
+missing = sorted(set(required) - set(declared))
+if missing:
+    print("NVGFB: providers required by kmutil but absent from OSBundleLibraries:", file=sys.stderr)
+    for item in missing:
+        print("  " + item, file=sys.stderr)
+    raise SystemExit(1)
+print("NVGFB: kmutil resolved all undefined symbols; "
+      f"{len(required)} library dependencies, all declared in OSBundleLibraries")
+PY
