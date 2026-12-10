@@ -14,6 +14,7 @@
 #include <IOKit/IOCommandGate.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IODeviceMemory.h>
+#include <IOKit/IOPlatformExpert.h>
 #include <kern/thread_call.h>
 #include <kern/clock.h>
 #include <libkern/OSAtomic.h>
@@ -912,6 +913,32 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     return fb->lightMode(di, fb->fD->disp[di].native);
 }
 
+/* As NullMoth's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
+ * the screen (framebufferConsoleDisabled hands the firmware console's VRAM back to the RM, and a verbose boot would
+ * keep writing into it). Once per boot, on the first light of any head. Given back when that light fails, unless the
+ * RM had already silenced the console for its BAR1 move (xnvgbar1: D-K41). */
+static volatile UInt32 g_console_quiet;
+
+static bool console_quiet_first(IOService *s)
+{
+    if (!OSCompareAndSwap(0, 1, &g_console_quiet) || !s->getPlatform())
+        return false;
+    s->getPlatform()->setConsoleInfo(nullptr, kPEDisableScreen);
+    IOLog("NVGFramebuffer: kernel console silenced before the first scanout\n");
+    return true;
+}
+
+static void console_quiet_undo(IOService *s)
+{
+    UInt64 bar1 = 0;
+    if (PE_parse_boot_argn("xnvgbar1", &bar1, sizeof bar1) && bar1 != 0)
+        return;   /* the RM's silence (BAR1 moved), not ours to undo */
+    if (OSCompareAndSwap(1, 0, &g_console_quiet) && s->getPlatform()) {
+        s->getPlatform()->setConsoleInfo(nullptr, kPEEnableScreen);
+        IOLog("NVGFramebuffer: first scanout failed; kernel console given back\n");
+    }
+}
+
 IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 {
     const bool wasLit = fLit;
@@ -923,8 +950,10 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
      * its contents. A new size reallocates: nvgfb_light frees the old memory, so its BAR1 mapping goes first. */
     const bool realloc = nvgfb_light_reallocates(fD, di, mi) || fD->flip.front != 0;
     if (realloc) releaseAperture();
+    const bool quieted = !wasLit && console_quiet_first(this);
     enum nvgfb_status s = nvgfb_light(fD, di, mi);
     if (s != NVGFB_OK) {
+        if (quieted) console_quiet_undo(this);
         FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step);
         /* The core retained the former allocation on failure. Re-establish
          * the home aperture when possible; do not claim an external scanout
