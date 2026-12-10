@@ -1,0 +1,141 @@
+{
+ "schema": 1,
+ "driver": "620.70.06",
+ "claims_on": [],
+ "max_data_ok": null,
+ "max_candidate": "4.6",
+ "levels": [
+  {
+   "gl": "2.1",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "sfeat:VkPhysicalDeviceCustomBorderColorFeaturesEXT.customBorderColorWithoutFormat"
+   ]
+  },
+  {
+   "gl": "3.0",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "sfeat:VkPhysicalDeviceTransformFeedbackFeaturesEXT.transformFeedback",
+    "sfeat:VkPhysicalDeviceConditionalRenderingFeaturesEXT.conditionalRendering"
+   ]
+  },
+  {
+   "gl": "3.1",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "limit:maxPerStageDescriptorSamplers>=16",
+    "limit:maxPerStageDescriptorUniformBuffers>=13"
+   ]
+  },
+  {
+   "gl": "3.2",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "sfeat:VkPhysicalDeviceDepthClipEnableFeaturesEXT.depthClipEnable"
+   ]
+  },
+  {
+   "gl": "3.3",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "limit:timestampComputeAndGraphics"
+   ]
+  },
+  {
+   "gl": "4.0",
+   "level": "data-ok",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": []
+  },
+  {
+   "gl": "4.1",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "limit:maxImageDimension1D>=16384",
+    "limit:maxImageDimension2D>=16384",
+    "limit:maxImageDimension3D>=2048",
+    "limit:maxImageDimensionCube>=16384",
+    "limit:maxImageArrayLayers>=2048",
+    "limit:maxViewports>=16"
+   ]
+  },
+  {
+   "gl": "4.2",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "sfeat:VkPhysicalDeviceImage2DViewOf3DFeaturesEXT.image2DViewOf3D"
+   ]
+  },
+  {
+   "gl": "4.3",
+   "level": "pending",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": [
+    "limit:maxPerStageDescriptorUniformBuffers>=15",
+    "limit:maxComputeWorkGroupInvocations>=1024"
+   ]
+  },
+  {
+   "gl": "4.4",
+   "level": "data-ok",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": []
+  },
+  {
+   "gl": "4.5",
+   "level": "data-ok",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": []
+  },
+  {
+   "gl": "4.6",
+   "level": "data-ok",
+   "with_lower_levels": "pending",
+   "state": "pending",
+   "evidence": null,
+   "no": [],
+   "unmeasured": []
+  }
+ ]
+}

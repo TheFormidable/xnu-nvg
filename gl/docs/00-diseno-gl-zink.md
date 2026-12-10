@@ -1,0 +1,73 @@
+# NVGGL: diseño de OpenGL sobre el Vulkan propietario
+
+Decisión de partida (Isaac, 10-dic): reescribir hasta la paridad funcional con el fork (`docs/PARIDAD-FABLE.md`, fila
+«OpenGL/Zink»), con la pila propia. Reglas: no simular GPU, RM ni fences; no parchear librerías NVIDIA; no anunciar lo
+que no existe; NVK/NAK fuera; el código del fork (PolyForm Noncommercial) solo como guía.
+
+## 1. Qué hace el fork (guía, `docs/ZINK-OPENGL.md` y `zink/` de la rama fable)
+
+1. El acelerador nombra `NVKZinkGLDriver.bundle` en `IOGLBundleName`; GLEngine lo carga como renderer GLD.
+2. Cada entrada GLD salta al renderer de Apple salvo crear/destruir contexto; tras crear, un adaptador CGL sustituye la
+   tabla de despacho del contexto (975 miembros públicos de `GLIFunctionDispatch`, generados de las cabeceras del SDK).
+3. Zink (Mesa) ejecuta GL sobre **su** Vulkan (NVK privado), dibuja fuera de pantalla y copia a la superficie de la ventana.
+4. Un «guard» comprueba la forma de las estructuras privadas de GLEngine antes de leerlas; si no cuadra, el contexto
+   se queda con Apple.
+
+Lo que aquí cambia: el Vulkan de debajo es el ICD propietario (por NGI), no NVK; los offsets privados de GLEngine no se
+heredan (son observaciones del fork en otras compilaciones): se miden de nuevo en 24H241.
+
+## 2. Arquitectura propia
+
+```
+app GL -> OpenGL.framework -> GLEngine -> [GL3] bundle NVGGL (renderer GLD) -> adaptador de contexto
+                                                     |                                  |
+                                    Mesa st + Zink (tag fijado, MIT)           [GL2] presentación
+                                                     | libvulkan.1.dylib (gl/vkloader)          |
+                                          NGI: nvg_runtime_vk  ->  ICD propietario 620.70.06 ----+--> IOSurface (nvg_surface_import)
+```
+
+- **Shaders**: Zink emite SPIR-V y lo compila el propio driver (ruta oficial de NVIDIA, sin NAK). La ruta AIR→NVVM es
+  de Metal y no interviene. Hipótesis a probar en GL1: el ICD en proceso acepta SPIR-V gráfico sin cambios (pb40 lo
+  hizo con SPIR-V portador).
+- **Presentación**: Zink dibuja en una imagen propia; el intercambio copia al plano de la IOSurface importada con la
+  misma ruta que NVGMetal (`nvg_surface_import`/`nvg_surface_publish`, NGA para las esperas). Se reutiliza el
+  contrato, no se duplica la lógica: se decide en GL2 si es un módulo compartido con `metal/core/nvg_present`.
+- **Un solo runtime ELF por proceso** (decisión del 03-dic): NVGGL abre el mismo `nvg_runtime` que NVGMetal, CUDA y NGX.
+- **Selección**: el OpenGL de Apple sobre NVGMetal sigue siendo el predeterminado. NVGGL entra como clave nueva
+  (`nvgl`) de la publicación de NVGA en GL3, nunca por defecto, y con retirada en caliente (`apple`) como hoy.
+
+## 3. Fases
+
+| fase | qué | dónde se prueba | estado |
+|---|---|---|---|
+| GL0 | techo de reclamos (`gl/caps`) y entrada Vulkan para Zink (`gl/vkloader`) | host (nube) | **hecho en este PR** |
+| GL0b | medir lo que falta: `VkPhysicalDeviceLimits`, subgrupos y las estructuras de features que el volcado no lee (TransformFeedback, ConditionalRendering, CustomBorderColor, DepthClipEnable, Image2DViewOf3D); regenerar `gl-claims` | Mac, sin K1 de GPU si el volcado ya corre | pendiente: pedido en §5 |
+| GL1a | Mesa Zink compila **sin parchear Mesa** con cabeceras `MoltenVK/` que no definen `MVK_VERSION` (`gl/zink/mvk-shim`, `gl/zink/build_zink.sh`, Mesa 25.3.6 porque 26.x pide Python 3.10); `gl/vkloader/build_macos.sh` construye la `libvulkan.1.dylib` | Mac, sin GPU | Zink compila en el Mac (hilo del Mac); la `libvulkan.1.dylib` sin ejecutar |
+| GL1b | sonda que crea una pantalla Zink sobre `libvulkan.1.dylib` y dibuja un triángulo sin ventana; decidir el frontend gallium (EGL surfaceless de Mesa, estado `st` directo, o ambos) con una sonda de cada uno | K1 | pendiente |
+| GL2 | presentación a IOSurface, esperas, tamaño de ventana, doble búfer, frente (`glFlush` con dibujo en pantalla) | K1 | pendiente |
+| GL3a | tabla de despacho del contexto: `gl/gld/gen_dispatch.py` (cabeceras públicas del SDK, sin offsets privados), thunks que sueltan el `GLIContext` y llaman al procedimiento de Mesa del mismo nombre GL; un miembro sin nombre resuelto no se llena ni se inventa | host con cabeceras de prueba; Mac para el SDK real (`python3 -I gl/gld/gen_dispatch.py --headers "$(xcrun --show-sdk-path)/System/Library/Frameworks/OpenGL.framework/Headers" --out /tmp/gld`, comparar el recuento de miembros) | generador hecho, sin correr contra el SDK |
+| GL3b | bundle GLD + adaptador de contexto: censo de `AppleMetalOpenGLRenderer`/GLEngine/CGL en 24H241 (nombres exportados ya en `gl/macos-24H241`), política de miembros sin servir, guard de layout, clave `nvgl` en NVGA | Mac (censo, sin GPU); K1 | pendiente |
+| GL4 | conformidad: lista de extensiones GL realmente respaldadas, `GL_RENDERER` honesto, corpus de apps (juegos GL, Firefox, Blender) | K1 | pendiente |
+| GL5 | rendimiento: subidas de búfer sin espera, ZCULL, cola de presentación | K1 | pendiente |
+
+## 4. Techo de reclamos medido en GL0
+
+`gl/caps/check_gl_claims.py` evalúa los requisitos de Zink por versión (docs.mesa3d.org, leídos el 10-dic; releer contra el
+tag fijado) contra `metal/caps`. Resultado: ninguna versión refutada, GL 4.6 como candidato máximo; ninguna versión
+«medida entera» porque faltan límites y cuatro estructuras de features (GL0b). Por reglas del proyecto cada versión
+queda en `pending` y ningún `GL_VERSION` se anuncia hasta que una prueba en GPU con evidencia la ponga `on`.
+
+## 5. Pedido al Mac (sin GPU, para GL0b y la parte de compilación de GL1)
+
+1. Extender `nvg_caps_dump` para volcar `VkPhysicalDeviceLimits`, `VkPhysicalDeviceVulkan11Properties.subgroup*` y las
+   estructuras de features listadas en GL0b; ejecutarlo con el runtime ya abierto y guardar el JSON en `metal/caps/`.
+2. Comprobar que existe un compilador Meson/Ninja y las cabeceras Vulkan 1.4 (`Vulkan-Headers 1.4.370` ya están) para
+   compilar Mesa Zink; confirmar qué opción de Mesa sustituye a `-Dmoltenvk-dir` sin parchear Mesa (apuntarla al directorio
+   que contenga nuestro `libvulkan.1.dylib`).
+3. Listar con `nm -gU` los exports de `AppleMetalOpenGLRenderer` y de `GLEngine` en 24H241 (solo nombres, base del GL3).
+
+## 6. Lo que no se hace
+
+- No se porta NVK ni NAK; no se enlaza MoltenVK ni el Vulkan del fork.
+- No se vendorizan Mesa ni sus cabeceras: tag fijado y descarga en el script de compilación de GL1.
+- No se declara OpenGL acelerado ni versión alguna mientras `gl-claims-620.70.06.json` tenga `claims_on: []`.

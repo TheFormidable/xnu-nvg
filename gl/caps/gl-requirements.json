@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "source": "https://docs.mesa3d.org/drivers/zink.html (read 2026-12-10, 'Zink requirements by OpenGL version')",
+ "note": "Zink's own gate, per GL version. Re-read it against the Mesa tag that is pinned before any claim goes 'on'. Syntax of a requirement: core:X.Y = device API >= X.Y; feat:name = VkPhysicalDeviceFeatures bit; sfeat:Struct.name = bit of a feature struct; ext:A|B[|core1.N] = any of the device extensions, or the core version that promoted it; fmt:VK_FORMAT_x:optimal|buffer:BIT,BIT = format feature bits; limit:name>=N and prop:name = VkPhysicalDeviceLimits/Properties, not measured yet. Anything the driver data does not hold is 'unmeasured', never assumed.",
+ "levels": [
+  {"gl": "2.1", "requires": [
+    "core:1.0", "feat:logicOp", "feat:fillModeNonSolid", "feat:alphaToOne", "feat:shaderClipDistance", "feat:independentBlend",
+    "ext:VK_KHR_maintenance1|core1.1", "ext:VK_KHR_maintenance5|core1.4", "ext:VK_KHR_create_renderpass2|core1.2",
+    "ext:VK_KHR_imageless_framebuffer|core1.2", "ext:VK_KHR_timeline_semaphore|core1.2", "ext:VK_KHR_dynamic_rendering|core1.3",
+    "ext:VK_EXT_robustness2|VK_KHR_robustness2", "sfeat:VkPhysicalDeviceRobustness2FeaturesEXT.nullDescriptor|VkPhysicalDeviceRobustness2FeaturesKHR.nullDescriptor",
+    "ext:VK_EXT_custom_border_color", "sfeat:VkPhysicalDeviceCustomBorderColorFeaturesEXT.customBorderColorWithoutFormat",
+    "ext:VK_EXT_provoking_vertex",
+    "ext:VK_EXT_line_rasterization|VK_KHR_line_rasterization|core1.4",
+    "sfeat:VkPhysicalDeviceVulkan14Features.rectangularLines", "sfeat:VkPhysicalDeviceVulkan14Features.bresenhamLines", "sfeat:VkPhysicalDeviceVulkan14Features.smoothLines",
+    "sfeat:VkPhysicalDeviceVulkan14Features.stippledRectangularLines", "sfeat:VkPhysicalDeviceVulkan14Features.stippledBresenhamLines", "sfeat:VkPhysicalDeviceVulkan14Features.stippledSmoothLines",
+    "ext:VK_KHR_swapchain_mutable_format", "ext:VK_EXT_border_color_swizzle", "ext:VK_KHR_descriptor_update_template|core1.1",
+    "ext:VK_KHR_external_memory|core1.1",
+    "ext:VK_EXT_scalar_block_layout|core1.2"]},
+  {"gl": "3.0", "requires": [
+    "ext:VK_EXT_transform_feedback", "sfeat:VkPhysicalDeviceTransformFeedbackFeaturesEXT.transformFeedback",
+    "ext:VK_EXT_conditional_rendering", "sfeat:VkPhysicalDeviceConditionalRenderingFeaturesEXT.conditionalRendering",
+    "fmt:VK_FORMAT_D32_SFLOAT:optimal:DEPTH_STENCIL_ATTACHMENT,SAMPLED_IMAGE",
+    "fmt:VK_FORMAT_D32_SFLOAT_S8_UINT:optimal:DEPTH_STENCIL_ATTACHMENT,SAMPLED_IMAGE",
+    "fmt:VK_FORMAT_B10G11R11_UFLOAT_PACK32:optimal:COLOR_ATTACHMENT"]},
+  {"gl": "3.1", "requires": ["limit:maxPerStageDescriptorSamplers>=16", "limit:maxPerStageDescriptorUniformBuffers>=13"]},
+  {"gl": "3.2", "requires": ["feat:depthClamp", "feat:geometryShader", "feat:shaderTessellationAndGeometryPointSize", "ext:VK_EXT_depth_clip_enable", "sfeat:VkPhysicalDeviceDepthClipEnableFeaturesEXT.depthClipEnable"]},
+  {"gl": "3.3", "requires": [
+    "feat:dualSrcBlend", "limit:timestampComputeAndGraphics", "ext:VK_EXT_vertex_attribute_divisor|VK_KHR_vertex_attribute_divisor|core1.4",
+    "fmt:VK_FORMAT_A2R10G10B10_UNORM_PACK32:buffer:VERTEX_BUFFER", "fmt:VK_FORMAT_A2B10G10R10_SNORM_PACK32:buffer:VERTEX_BUFFER",
+    "fmt:VK_FORMAT_A2R10G10B10_SNORM_PACK32:buffer:VERTEX_BUFFER", "fmt:VK_FORMAT_A2B10G10R10_USCALED_PACK32:buffer:VERTEX_BUFFER",
+    "fmt:VK_FORMAT_A2R10G10B10_USCALED_PACK32:buffer:VERTEX_BUFFER", "fmt:VK_FORMAT_A2B10G10R10_SSCALED_PACK32:buffer:VERTEX_BUFFER",
+    "fmt:VK_FORMAT_A2R10G10B10_SSCALED_PACK32:buffer:VERTEX_BUFFER"]},
+  {"gl": "4.0", "requires": [
+    "feat:sampleRateShading", "feat:tessellationShader", "feat:imageCubeArray", "ext:VK_KHR_maintenance2|core1.1",
+    "fmt:VK_FORMAT_R32G32B32_SFLOAT:buffer:UNIFORM_TEXEL_BUFFER", "fmt:VK_FORMAT_R32G32B32_SINT:buffer:UNIFORM_TEXEL_BUFFER",
+    "fmt:VK_FORMAT_R32G32B32_UINT:buffer:UNIFORM_TEXEL_BUFFER"]},
+  {"gl": "4.1", "requires": [
+    "feat:multiViewport", "limit:maxImageDimension1D>=16384", "limit:maxImageDimension2D>=16384", "limit:maxImageDimension3D>=2048",
+    "limit:maxImageDimensionCube>=16384", "limit:maxImageArrayLayers>=2048", "limit:maxViewports>=16"]},
+  {"gl": "4.2", "requires": [
+    "ext:VK_EXT_image_2d_view_of_3d", "sfeat:VkPhysicalDeviceImage2DViewOf3DFeaturesEXT.image2DViewOf3D",
+    "feat:shaderStorageImageExtendedFormats", "feat:shaderStorageImageWriteWithoutFormat", "feat:vertexPipelineStoresAndAtomics", "feat:fragmentStoresAndAtomics",
+    "ext:VK_KHR_shader_draw_parameters|core1.1", "sfeat:VkPhysicalDeviceVulkan11Features.shaderDrawParameters"]},
+  {"gl": "4.3", "requires": [
+    "feat:robustBufferAccess",
+    "sfeat:VkPhysicalDeviceRobustness2FeaturesEXT.robustImageAccess2|VkPhysicalDeviceRobustness2FeaturesKHR.robustImageAccess2|VkPhysicalDeviceVulkan13Features.robustImageAccess",
+    "limit:maxPerStageDescriptorUniformBuffers>=15", "limit:maxComputeWorkGroupInvocations>=1024",
+    "fmt:VK_FORMAT_R8G8B8A8_UNORM:optimal:SAMPLED_IMAGE", "fmt:VK_FORMAT_R8G8B8A8_SRGB:optimal:SAMPLED_IMAGE", "fmt:VK_FORMAT_R16_UNORM:optimal:SAMPLED_IMAGE",
+    "fmt:VK_FORMAT_R16G16_UNORM:optimal:SAMPLED_IMAGE", "fmt:VK_FORMAT_R16_SNORM:optimal:SAMPLED_IMAGE", "fmt:VK_FORMAT_R16G16_SNORM:optimal:SAMPLED_IMAGE"]},
+  {"gl": "4.4", "requires": [
+    "fmt:VK_FORMAT_B10G11R11_UFLOAT_PACK32:buffer:VERTEX_BUFFER", "sfeat:VkPhysicalDeviceVulkan12Features.samplerMirrorClampToEdge", "ext:VK_KHR_sampler_mirror_clamp_to_edge|core1.2"]},
+  {"gl": "4.5", "requires": ["feat:shaderCullDistance"]},
+  {"gl": "4.6", "requires": ["feat:samplerAnisotropy", "feat:depthBiasClamp", "ext:VK_KHR_draw_indirect_count|core1.2", "ext:VK_EXT_shader_subgroup_vote|prop:subgroupSupportedOperationsVote"]}
+ ]
+}
