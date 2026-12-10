@@ -162,8 +162,11 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
                                struct nvg_surface_texture **out, char *why, size_t why_len);
 /* The texture goes now; its memory when the GPU is done with everything submitted so far. */
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st);
-#define NVG_PRESENT_P3_KEEP_NS  5000000000ull   /* a P3 image nobody holds is kept this long */
-#define NVG_PRESENT_P3_KEEP_MAX 48u             /* ... and at most this many of them (the oldest go first) */
+/* the fork's import cache (nvmtl_import_cache.h): an image nobody holds is kept 2 s, at most 128 of them and 64 MiB of them
+ * (the oldest go first; an image larger than that is not kept). The IOSurface is retained while its image lives, so its id
+ * cannot be recycled under the cache: the fork's cookie has nothing to detect here. */
+#define NVG_PRESENT_P3_KEEP_NS  2000000000ull
+#define NVG_PRESENT_P3_KEEP_MAX 128u
 /* Work to do once the copy-outs of cmd's command buffer are done (route P3 writes the plane's pages after the GPU):
  * fn(ctx) runs on the completion thread after them, or at completion when the command buffer has none. Use it for
  * presentDrawable of a texture whose st->cpu is set, so WindowServer is told about pixels that are in the plane. Call it

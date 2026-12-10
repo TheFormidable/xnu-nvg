@@ -1082,7 +1082,7 @@ static int p2_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
  *        left is the image's own (so the next use does not copy them back in).
  * The image is shared by every texture of the same (surface, plane, descriptor), and kept for a while after the last
  * (CoreAnimation wraps the same surfaces every frame). The image holds a reference to the IOSurface as long as it lives. */
-#define P3_KEEP_BYTES (256ull << 20)
+#define P3_KEEP_BYTES (64ull << 20)
 
 static uint64_t p3_bytes(const struct nvg_surface_texture *st) { return (uint64_t)st->width * st->bpe * st->height; }
 
