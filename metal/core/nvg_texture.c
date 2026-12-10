@@ -15,6 +15,7 @@
  *    last view is gone. */
 #include "nvg_texture_pkg.h"
 #include <stdio.h>
+#include <dlfcn.h>
 #include "../../native/nvg_note.h"   /* SPILLED reaches the unified log too */
 #include <stdlib.h>
 #include <string.h>
@@ -473,6 +474,9 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         if (r) {
             char held[256];
             nvg_dev_mem_note(d, held, sizeof held);
+            /* K1 24H241 (16:03): a 66 MB texture refused with no refusal of the facade: its last calls go to the log */
+            void (*flush)(const char *) = (void (*)(const char *))dlsym(RTLD_DEFAULT, "nvg_vfd_note_flush");
+            if (flush) flush("image memory refused");
             nvg_say(why, n, "image memory (%llu bytes, type %d): %d; device %s", (unsigned long long)size, type, type < 0 ? -1 : r, held);
             td->vk.DestroyImage(d->dev, t->image, NULL); free(a);
             return type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : r;

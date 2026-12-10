@@ -658,9 +658,14 @@ static char kNoCopyReleaseKey;
      * nil here left SkyLight without its composite. NullMoth's fork copies such a range once when it is mapped read only
      * and privately (nothing but a protection change can alter its bytes, so the copy stays exact); the same rule here,
      * in nvg_sealed.h. The copy is a Shared buffer of NVGMetal's own; the caller's deallocator runs when it goes. */
-    if (!nvg_seal_range_here(p, length)) {
-        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): not imported, and the pages are writable or shared: no copy",
-                  (unsigned long)length, p);
+    /* K1 24H241 (16:03): the same 66 MB range was read only but not sealed (shared or with a pager), and nil left
+     * SkyLight without its composite again. A read-only range is copied once too: if another task changes those pages
+     * later, this buffer keeps the first bytes (NullMoth's fork resyncs such a range at every submission; not done here). */
+    const BOOL sealed = nvg_seal_range_here(p, length);
+    char how[160] = "";
+    if (!sealed && !nvg_seal_readonly_here(p, length, how, sizeof how)) {
+        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): not imported, and the pages are writable or not mapped (%s): no copy",
+                  (unsigned long)length, p, how);
         return nil;
     }
     MTLResourceOptions own = (options & ~MTLResourceStorageModeMask) | MTLResourceStorageModeShared;
@@ -672,9 +677,9 @@ static char kNoCopyReleaseKey;
         objc_setAssociatedObject(copy, &kNoCopyReleaseKey, rel, OBJC_ASSOCIATION_RETAIN);
     }
     static _Atomic int said;
-    if (!atomic_fetch_add(&said, 1))
-        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): not importable, read only and private: copied once (NullMoth's rule)",
-                  (unsigned long)length, p);
+    if (atomic_fetch_add(&said, 1) < 4)
+        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): not importable, %s: copied once%s%s",
+                  (unsigned long)length, p, sealed ? "read only and private" : "read only, shared", sealed ? "" : "; ", how);
     return copy;
 }
 /* the import alone: newTextureWithBytesNoCopy needs the caller's pages themselves, never a copy */

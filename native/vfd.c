@@ -28,6 +28,10 @@ static void nvg_mark_uncertain(int *u,const char *fn,int line){
     *u=1;
 }
 #define NVG_UNCERTAIN(o_) nvg_mark_uncertain(&(o_)->root_uncertain,__func__,__LINE__)
+/* NVGMetal calls this (by name, dlsym) when the ICD refuses memory with no refusal of the facade's own: the facade's
+ * calls that came just before go to the log. */
+void nvg_vfd_note_flush(const char *why);
+void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define MAX 128          /* descriptors (handles) open at once */
 /* Objects outlive their descriptors: a /dev/nvidia0 description stays alive while the guest's mmap through it does,
  * exactly as Linux keeps a VMA after close(). NVIDIA's driver opens one description per mapping and closes it at once,
@@ -4338,7 +4342,10 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * next 2 MiB for an allocation it backs with huge pages (Stage 145: 0x202000 -> 0x400000). A reply
              * larger than either is still not understood. */
             uint64_t huge=(in->size+0x1fffffu)&~(uint64_t)0x1fffffu,most=in->size+65536>huge?in->size+65536:huge;
-            if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>(virt?in->size+65536:most)||
+            /* K1 24H241 (16:03): a VA reservation is rounded the same way. RM answered 0xa00000 for the 0x870000 reservation of
+             * a system-memory image (attr 0xa2020004, 2 MiB VA alignment); bounding a VA by size + 64 KiB took that for a
+             * protocol error and marked the root uncertain, after which every call of WindowServer's device failed. */
+            if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>most||
                 (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
                 (virt&&(in->range_begin||in->range_end)&&
                  (q.data.alloc.offset<in->range_begin||q.data.alloc.offset>in->range_end||

@@ -12,6 +12,7 @@
 #ifndef NVG_SEALED_H
 #define NVG_SEALED_H
 #include <stdint.h>
+#include <stdio.h>
 
 /* the values of <mach/vm_prot.h> and <mach/vm_region.h> (checked against them where those headers exist) */
 enum { NVG_SEAL_PROT_READ = 0x01, NVG_SEAL_PROT_WRITE = 0x02 };
@@ -43,6 +44,32 @@ static inline int nvg_seal_range(uint64_t p, uint64_t n, nvg_seal_query q, void 
     return 1;
 }
 
+/* Whether every page of the range is mapped, readable and not writable in this task, whatever its sharing: a range that
+ * is not sealed for that reason alone (shared with another task, mapped twice, "empty", or with a pager). K1 24H241 (16:03):
+ * WindowServer's 66 MB no-copy range is such a range (read only, the ICD's import wants write access, and nvg_seal_range
+ * says no). The first region that fails either rule is described in why. */
+static inline int nvg_seal_range_readonly(uint64_t p, uint64_t n, nvg_seal_query q, void *ctx, char *why, size_t len)
+{
+    if (why && len) why[0] = 0;
+    if (!p || !n || !q || p + n < p) return 0;
+    uint64_t at = p;
+    const uint64_t end = p + n;
+    for (unsigned k = 0; at < end; k++) {
+        struct nvg_seal_region r;
+        if (k >= NVG_SEAL_MAX_REGIONS || q(ctx, at, &r)) { if (why) snprintf(why, len, "no region at 0x%llx", (unsigned long long)at); return 0; }
+        if (r.start > at || r.start + r.size < r.start || r.start + r.size <= at) {
+            if (why) snprintf(why, len, "hole at 0x%llx", (unsigned long long)at);
+            return 0;
+        }
+        if (why && !why[0] && !nvg_seal_region_ok(&r))
+            snprintf(why, len, "region 0x%llx+0x%llx prot 0x%x share mode %d pager %d", (unsigned long long)r.start,
+                     (unsigned long long)r.size, r.protection, r.share_mode, r.external_pager);
+        if (!(r.protection & NVG_SEAL_PROT_READ) || (r.protection & NVG_SEAL_PROT_WRITE)) return 0;
+        at = r.start + r.size;
+    }
+    return 1;
+}
+
 #if defined(__APPLE__) && !defined(NVG_SEALED_NO_MACH)
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
@@ -65,6 +92,10 @@ static inline int nvg_seal_mach_query(void *ctx, uint64_t addr, struct nvg_seal_
 static inline int nvg_seal_range_here(const void *p, uint64_t n)
 {
     return nvg_seal_range((uint64_t)(uintptr_t)p, n, nvg_seal_mach_query, 0);
+}
+static inline int nvg_seal_readonly_here(const void *p, uint64_t n, char *why, size_t len)
+{
+    return nvg_seal_range_readonly((uint64_t)(uintptr_t)p, n, nvg_seal_mach_query, 0, why, len);
 }
 #endif
 #endif
