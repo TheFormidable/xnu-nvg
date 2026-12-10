@@ -66,4 +66,17 @@ else
     g=$(shasum -a256 "$o/$e.glvc" | cut -c1-16)
     echo "glvc $e $g $([ "$g" = "$h" ] && echo "= cloud (LLVM 20)" || echo "differs from the cloud's $h (LLVM $V)")"
   done
+  # Metal vector function constants: exercise explicit components and scalar splat on real AIR from Apple's compiler.
+  xcrun --sdk macosx metal -c fixtures/metal-src/function_constants.metal -o "$o/function_constants.air"
+  for c in "v1234:0=1:2:3:4" "v4321:0=4:3:2:1" "splat:0=7"; do
+    IFS=: read -r name value <<< "$c"
+    "$X/build/air2nvvm" "$o/function_constants.air" --entry vector_constant --fc "$value" --local-size 64,1,1 \
+      --templates "$R/air2nvvm/templates" --dp-templates "$R/interpose/dp-templates" --opt 2 \
+      -o "$o/$name.bc" --glvc "$o/$name.glvc"
+  done
+  if cmp -s "$o/v1234.glvc" "$o/v4321.glvc" || cmp -s "$o/v1234.glvc" "$o/splat.glvc" || cmp -s "$o/v4321.glvc" "$o/splat.glvc"; then
+    echo "AIR2NVVM_FUNCTION_CONSTANT_VECTOR FAIL: distinct specializations produced identical GLVC" >&2
+    exit 1
+  fi
+  echo "AIR2NVVM_FUNCTION_CONSTANT_VECTOR PASS: component vector, reordered vector and scalar splat produce distinct GLVCs"
 fi
