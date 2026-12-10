@@ -847,7 +847,11 @@ static int load(void) {
         }
         note("mapped %s base=%p span=0x%llx sha256=%.16s relocations=%llu", m->name, (void *)m->base, (unsigned long long)m->span, m->sha, (unsigned long long)m->count);
     }
-    if (rm_start()) return -1;
+    /* NVG_OFFLINE_COMPILE=1 (metal/shader/ws_pipelines on the Mac): the vendor modules are mapped and initialized for
+     * NVIDIA's compiler only, which is CPU work; no RM transport is started, so nothing can reach a GPU (a VkInstance
+     * made after this finds no device). */
+    const char *offline = getenv("NVG_OFFLINE_COMPILE");
+    if (!(offline && !strcmp(offline, "1")) && rm_start()) return -1;
     char *argv[2] = { "xnu-nvg-first-exec", NULL }; char *envp[1] = { NULL };
     for (unsigned i = 0; i < M.nmod; i++) {
         struct module *m = &M.mod[i];
@@ -859,6 +863,7 @@ static int load(void) {
     struct module *icd = module_by_id(M.icd_module);
     g_gipa = (void (*)(void))(uintptr_t)(icd->base + M.gipa_off);
     g_negotiate = (int32_t (*)(uint32_t *))(uintptr_t)(icd->base + M.negotiate_off);
+    if (offline && !strcmp(offline, "1")) { note("offline: ICD not negotiated"); g_gipa = NULL; return 0; }
     uint32_t v = 5; int32_t rc = g_negotiate(&v);
     if (rc || v < 1 || v > 5) REFUSE("ICD negotiation %d version %u", rc, v);
     g_icd_version = v;

@@ -10,6 +10,7 @@ import tempfile
 
 tool = sys.argv[1]
 subprocess.run([tool, "--version"], check=True)
+out = []
 with tempfile.TemporaryDirectory() as tmp:
     p = pathlib.Path(tmp) / "w.bin"
     for line in pathlib.Path(__file__).with_name("words.txt").read_text().split("\n"):
@@ -19,4 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
         p.write_bytes(struct.pack("<4I", *words))
         r = subprocess.run([tool, "-b", "SM120", "-hex", str(p)], text=True, capture_output=True)
         text = " ".join(s.strip() for s in r.stdout.splitlines() if "/* 0x" in s) or r.stderr.strip()[:200]
-        print("ORACLE op=0x%03x %s :: %s" % (words[0] & 0xfff, line, text))
+        out.append("op=0x%03x %s" % (words[0] & 0xfff, text))
+print("\n".join(out))
+# one annotation, readable without a token (the job log is not)
+print("::notice title=sass-names::" + "%0A".join(x.replace("%", "%25") for x in out))

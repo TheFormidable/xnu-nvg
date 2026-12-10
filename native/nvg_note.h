@@ -35,7 +35,7 @@ static inline int nvg_note_worth(const char *s)
 /* The lines that report nothing wrong are kept in a ring (the last NVG_NOTE_RING of this source file), and the ring goes
  * to the log just before a refusal or when nvg_note_flush is called: the K1 24H241 boot of 16:03 had a 66 MB texture
  * refused with no refusal line at all, and the calls that came before it were what was missing. */
-#define NVG_NOTE_RING 48
+#define NVG_NOTE_RING 96
 #define NVG_NOTE_LINE 320
 #ifdef __APPLE__
 #include <pthread.h>
@@ -64,6 +64,26 @@ static void nvg_note_flush(const char *why)
 static void nvg_note_flush(const char *why) __attribute__((unused));
 static void nvg_note_flush(const char *why) { (void)why; }
 #endif
+
+/* a line for the ring only (no stderr, no log until the ring is flushed): successful calls worth seeing before a failure */
+static void nvg_note_trail(const char *fmt, ...) __attribute__((format(printf, 1, 2), unused));
+static void nvg_note_trail(const char *fmt, ...)
+{
+#ifdef __APPLE__
+    char line[NVG_NOTE_LINE];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    pthread_mutex_lock(&nvg_note_mu);
+    snprintf(nvg_note_ring[nvg_note_head], NVG_NOTE_LINE, "%s", line);
+    nvg_note_head = (nvg_note_head + 1) % NVG_NOTE_RING;
+    if (nvg_note_count < NVG_NOTE_RING) nvg_note_count++;
+    pthread_mutex_unlock(&nvg_note_mu);
+#else
+    (void)fmt;
+#endif
+}
 
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...) __attribute__((format(printf, 2, 3), unused));
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
