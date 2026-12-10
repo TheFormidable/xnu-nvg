@@ -98,6 +98,11 @@ int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropert
     return best;
 }
 
+int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type)
+{
+    return type < d->mem.memoryTypeCount && (d->mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0;
+}
+
 /* ---- device -------------------------------------------------------------------------------------------------------- */
 static int has_ext(const VkExtensionProperties *e, uint32_t n, const char *name)
 {
