@@ -196,6 +196,19 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
     const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
     if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
+    /* framebuffer fetch: the fragment function's [[color(n)]] reads and the texture slots its copies are bound at */
+    {
+        const char *fa[2]; int fn = 0;
+        if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
+        struct nvg_shader_fn f = { k->fair, k->fair_len, k->fentry, { 0, 0, 0 }, fn, fa };
+        struct air2nvvm_info info; char *ierr = NULL;
+        if (nvg_shader_function_info(k->shader, &f, &info, &ierr)) {
+            if (error) *error = pipe_error(label, @"%s: %s", k->fentry, ierr ?: "no reflection");
+            free(ierr); return nil;
+        }
+        pd.fetch_mask = info.fetch_mask;
+        memcpy(pd.fetch_slot, info.fetch_slot, sizeof pd.fetch_slot);
+    }
     /* checks the descriptor and builds the default variant now: a pipeline refused fails here, not at its first draw */
     char why[512];
     /* the descriptor's binary archives first, then the app cache (package 7); later variants use the app cache */

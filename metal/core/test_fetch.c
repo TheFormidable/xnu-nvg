@@ -1,0 +1,215 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#define _GNU_SOURCE
+/* Host test of nvg_render's framebuffer fetch ([[color(n)]]) by copies, on Mesa lavapipe with the textures package and
+ * the argument package linked (test_pkg_fetch.sh). A pipeline whose descriptor says it reads colour attachment 0 at
+ * fragment texture slot 3 gets, before each draw, a copy of the attachment bound there (fetch_frag.frag reads it at the
+ * pixel and writes half of it). Checked: the clear that has not been drawn yet is what the first fetch sees; what an
+ * earlier draw wrote is what the next fetch sees; a second fetch sees the first one's result; a pass without the
+ * attachment refuses the draw. */
+#include "nvg_render.h"
+#include "nvg_device_internal.h"
+#include "nvg_texture.h"
+#include "nvg_texture_ext.h"
+#include "nvg_args.h"
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <vulkan/vulkan.h>
+#include "testdata/test_render_spv.h"
+#include "testdata/test_fetch_spv.h"
+
+static struct nvg_device *D;
+static PFN_vkGetDeviceProcAddr gdpa;
+#define DF(name) ((PFN_vk##name)gdpa(nvg_device_vk(D), "vk" #name))
+#define DIE(...) do { fprintf(stderr, "test_fetch: " __VA_ARGS__); fputc('\n', stderr); exit(1); } while (0)
+static int checks, fails;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+#define W 64
+#define H 64
+static VkShaderModule vert, color, fetch;
+static VkResult build(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, VkPipeline *out,
+                      char *why, size_t why_len)
+{
+    (void)rs;
+    VkShaderModule frag = *(VkShaderModule *)ctx;
+    VkPipelineShaderStageCreateInfo st[2] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, vert, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, frag, "main", NULL } };
+    VkGraphicsPipelineCreateInfo c = *ci;
+    c.stageCount = 2; c.pStages = st;
+    VkResult r = DF(CreateGraphicsPipelines)(nvg_device_vk(D), VK_NULL_HANDLE, 1, &c, NULL, out);
+    if (r) snprintf(why, why_len, "vkCreateGraphicsPipelines %d", r);
+    return r;
+}
+static struct nvg_render_pipeline *mk_pipeline(VkShaderModule *frag, uint32_t fetch_mask, uint8_t slot)
+{
+    struct nvg_render_pipeline_desc p;
+    memset(&p, 0, sizeof p);
+    p.color[0] = (struct nvg_render_color_desc){ 80, 0xf, 0, 0, 0, 1, 0, 1, 0 };   /* BGRA8, no blending */
+    p.samples = 1; p.rasterization = 1; p.has_fragment = 1;
+    p.has_vertex_descriptor = 1;
+    p.attr[0] = (struct nvg_vertex_attribute_desc){ 31, 0, 0 };
+    p.attr[1] = (struct nvg_vertex_attribute_desc){ 31, 16, 0 };
+    p.attr[2] = (struct nvg_vertex_attribute_desc){ 29, 0, 1 };
+    p.layout[0] = (struct nvg_vertex_layout_desc){ 32, NVG_STEP_PER_VERTEX, 1 };
+    p.layout[1] = (struct nvg_vertex_layout_desc){ 8, NVG_STEP_CONSTANT, 0 };
+    p.fetch_mask = fetch_mask;
+    memset(p.fetch_slot, 0, sizeof p.fetch_slot);
+    p.fetch_slot[0] = slot; p.fetch_slot[1] = (uint8_t)(slot + 1);
+    struct nvg_render_pipeline *rp = NULL;
+    char why[256];
+    if (nvg_render_pipeline_create(D, &p, build, frag, &rp, why, sizeof why)) DIE("pipeline: %s", why);
+    return rp;
+}
+static void run_once(struct nvg_cq *q, void (*rec)(struct nvg_cmd *, void *), void *arg)
+{
+    struct nvg_cmd *c = nvg_cmd_create(D, q);
+    if (!c) DIE("nvg_cmd_create");
+    rec(c, arg);
+    if (nvg_cmd_error(c)) DIE("one-off: %s", nvg_cmd_error_text(c));
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    nvg_cb_retain(cb);
+    nvg_cmd_commit_hooks(c);
+    if (nvg_cb_commit(cb)) DIE("commit");
+    nvg_cmd_release(c);
+    nvg_cb_wait_completed(cb);
+    if (nvg_cb_status(cb) != NVG_CB_COMPLETED) DIE("one-off failed");
+    nvg_cb_release(cb);
+}
+
+struct scene { struct nvg_cq *q; struct nvg_texture *rt; struct nvg_buffer *vb, *zero, *px;
+               struct nvg_render_pipeline *col, *fet, *fet1; };
+/* one pass: clear, optionally a red left half (the colour pipeline, tint 1,0,0,1), then `fetches` full-screen fetch draws */
+struct job { struct scene *s; int red; int fetches; int refuse_pipe; };
+static const float SCALE = 1.0f, RED[4] = { 1, 0, 0, 1 };
+static void rec_pass(struct nvg_cmd *c, void *arg)
+{
+    struct job *j = arg;
+    struct scene *s = j->s;
+    struct nvg_render_pass_desc pd;
+    memset(&pd, 0, sizeof pd);
+    pd.color[0].texture = s->rt; pd.color[0].load = NVG_LOAD_CLEAR; pd.color[0].store = NVG_STORE_STORE;
+    pd.color[0].clear[0] = 0.4; pd.color[0].clear[1] = 0.6; pd.color[0].clear[2] = 0.8; pd.color[0].clear[3] = 1;
+    char why[256];
+    if (nvg_render_begin(c, &pd, why, sizeof why)) DIE("render begin: %s", why);
+    nvg_render_set_viewport(c, 0, 0, W, H, 0, 1);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, s->zero, 0);
+    nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, &SCALE, sizeof SCALE);
+    if (j->red) {
+        nvg_render_set_pipeline(c, s->col);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, s->vb, 0);               /* quad 0: x in [-1, 0] */
+        nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, RED, sizeof RED);
+        if (nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0)) DIE("draw: %s", nvg_cmd_error_text(c));
+    }
+    nvg_render_set_pipeline(c, j->refuse_pipe ? s->fet1 : s->fet);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, s->vb, 6 * 32);               /* the full-screen quad */
+    for (int i = 0; i < j->fetches; i++) {
+        int r = nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0);
+        if (j->refuse_pipe) { CHECK(r != 0); return; }
+        if (r) DIE("fetch draw %d: %s", i, nvg_cmd_error_text(c));
+    }
+    nvg_render_end(c);
+}
+struct fill { struct nvg_texture *t; struct nvg_buffer *b; };
+static void rec_read(struct nvg_cmd *c, void *arg)
+{
+    struct fill *f = arg;
+    const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { W, H, 1 };
+    nvg_blit_texture_to_buffer(c, f->t, 0, 0, o, sz, f->b, 0, W * 4, W * H * 4);
+}
+static int near(uint32_t got, uint32_t want, int tol)   /* BGRA8 words, each byte within tol */
+{
+    for (int i = 0; i < 4; i++) {
+        int a = (int)(got >> (8 * i) & 0xff), b = (int)(want >> (8 * i) & 0xff);
+        if (a - b > tol || b - a > tol) return 0;
+    }
+    return 1;
+}
+static uint32_t px_at(struct scene *s, int x, int y)
+{
+    struct fill f = { s->rt, s->px };
+    run_once(s->q, rec_read, &f);
+    return ((uint32_t *)s->px->contents)[y * W + x];
+}
+#define BGRA(r, g, b) (0xff000000u | (uint32_t)(r) << 16 | (uint32_t)(g) << 8 | (uint32_t)(b))
+
+int main(void)
+{
+    (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
+    char why[256];
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_fetch" };
+    if (!(D = nvg_device_create(&info, why, sizeof why))) { printf("test_fetch: no Vulkan 1.3 device (%s)\n", why); return 0; }
+    gdpa = nvg_device_gdpa(D);
+    if (nvg_texture_package_init(D)) DIE("textures package");
+    nvg_args_attach(D);
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof render_vert_spv, render_vert_spv };
+    if (DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &vert)) DIE("shader");
+    mi.codeSize = sizeof render_color_spv; mi.pCode = render_color_spv;
+    if (DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &color)) DIE("shader");
+    mi.codeSize = sizeof fetch_frag_spv; mi.pCode = fetch_frag_spv;
+    if (DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &fetch)) DIE("shader");
+
+    struct scene s;
+    memset(&s, 0, sizeof s);
+    VkResult vr;
+    if (!(s.q = nvg_cq_create(nvg_device_queue(D), 0, &vr))) DIE("queue %d", vr);
+    s.col = mk_pipeline(&color, 0, 0);
+    s.fet = mk_pipeline(&fetch, 1, 3);       /* reads [[color(0)]] at slot 3 */
+    s.fet1 = mk_pipeline(&fetch, 2, 3);      /* reads [[color(1)]], which the pass does not have */
+    struct nvg_texture_desc td = { NVG_TEX_2D, 80, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
+    if (nvg_texture_create(D, &td, &s.rt, why, sizeof why)) DIE("texture: %s", why);
+    if (nvg_buffer_create(D, 2 * 6 * 32, NVG_STORAGE_SHARED, &s.vb) || nvg_buffer_create(D, 16, NVG_STORAGE_SHARED, &s.zero) ||
+        nvg_buffer_create(D, W * H * 4, NVG_STORAGE_SHARED, &s.px)) DIE("buffers");
+    memset(s.zero->contents, 0, 16);
+    const float quads[2][4] = { { -1, 0, 1, -1 }, { -1, 1, 1, -1 } };   /* x0, x1, top, bottom */
+    for (int q = 0; q < 2; q++) {
+        const float v[6][2] = { { quads[q][0], quads[q][2] }, { quads[q][1], quads[q][2] }, { quads[q][1], quads[q][3] },
+                                { quads[q][0], quads[q][2] }, { quads[q][1], quads[q][3] }, { quads[q][0], quads[q][3] } };
+        for (int k = 0; k < 6; k++) {
+            float *o = (float *)s.vb->contents + (q * 6 + k) * 8;
+            o[0] = v[k][0]; o[1] = v[k][1]; o[2] = 0.5f; o[3] = 1; o[4] = o[5] = o[6] = o[7] = 1;
+        }
+    }
+    /* the clear (0.4, 0.6, 0.8) is (102, 153, 204): the first fetch sees it though no draw has run in the pass yet */
+    struct job a = { &s, 0, 1, 0 };
+    run_once(s.q, rec_pass, &a);
+    CHECK(near(px_at(&s, 8, 8), BGRA(51, 76, 102), 2));
+    CHECK(near(px_at(&s, 56, 56), BGRA(51, 76, 102), 2));
+    /* a red left half, then a fetch: the left half is half red, the right half half the clear */
+    struct job b = { &s, 1, 1, 0 };
+    run_once(s.q, rec_pass, &b);
+    CHECK(near(px_at(&s, 8, 32), BGRA(127, 0, 0), 2));
+    CHECK(near(px_at(&s, 56, 32), BGRA(51, 76, 102), 2));
+    /* two fetches: the second sees the first one's result */
+    struct job c2 = { &s, 1, 2, 0 };
+    run_once(s.q, rec_pass, &c2);
+    CHECK(near(px_at(&s, 8, 32), BGRA(64, 0, 0), 2));
+    CHECK(near(px_at(&s, 56, 32), BGRA(25, 38, 51), 2));
+    /* three: the copies are made again after every draw */
+    struct job d3 = { &s, 1, 3, 0 };
+    run_once(s.q, rec_pass, &d3);
+    CHECK(near(px_at(&s, 8, 32), BGRA(32, 0, 0), 2));
+    /* a pipeline that reads [[color(1)]] in a pass with one attachment: the draw is refused with the reason */
+    {
+        struct nvg_cmd *c = nvg_cmd_create(D, s.q);
+        struct job r = { &s, 0, 1, 1 };
+        rec_pass(c, &r);
+        CHECK(nvg_cmd_error(c) != 0);
+        CHECK(nvg_cmd_error_text(c) && strstr(nvg_cmd_error_text(c), "[[color(1)]]"));
+        nvg_cmd_release(c);
+    }
+    printf("test_fetch: %d checks, %d failures\n", checks, fails);
+    nvg_buffer_destroy(D, s.vb); nvg_buffer_destroy(D, s.zero); nvg_buffer_destroy(D, s.px);
+    nvg_texture_destroy(D, s.rt);
+    nvg_render_pipeline_destroy(D, s.col); nvg_render_pipeline_destroy(D, s.fet); nvg_render_pipeline_destroy(D, s.fet1);
+    nvg_cq_destroy(s.q);
+    DF(DeviceWaitIdle)(nvg_device_vk(D));
+    nvg_device_collect(D);
+    DF(DestroyShaderModule)(nvg_device_vk(D), vert, NULL);
+    DF(DestroyShaderModule)(nvg_device_vk(D), color, NULL);
+    DF(DestroyShaderModule)(nvg_device_vk(D), fetch, NULL);
+    nvg_device_destroy(D);
+    return fails != 0;
+}
