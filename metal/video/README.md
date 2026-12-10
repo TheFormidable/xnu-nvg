@@ -8,6 +8,7 @@ Hardware video decode for macOS over **Vulkan Video of the proprietary driver 62
 | `nvg_nal.{h,c}` | Annex B and length-prefixed splitting, avcC/hvcC |
 | `nvg_h264.{h,c}`, `nvg_hevc.{h,c}` | parameter sets and slice headers straight into Khronos `StdVideoH264*`/`StdVideoH265*` |
 | `nvg_dpb.{h,c}` | decoded picture buffer: POC, reference marking, output order |
+| `nvg_vt.{h,c}` | the VideoToolbox-shaped layer (samples in, frames into plugin-provided planes, VT status codes); design and the sandbox problem in `VT-INTEGRACION.md`, bundle template in `vtplugin/` |
 | `nvg_video.{h,c}` | the backend: `nvg_video_open` (from NGI's `vkGetInstanceProcAddr`), `nvg_video_get_info` (probes every codec), `nvg_vdec_*` |
 | `dump_headers.c`, `cmp_trace.py`, `test_dpb*.c`, `test_video.c`, `test_video.sh`, `gen_corpus.sh` | host tests |
 
@@ -21,4 +22,4 @@ Use: `nvg_vdec_create` per stream, `nvg_vdec_set_extradata` (avcC/hvcC) when the
 
 - Proven on the host: parsers, DPB, the backend's call sequence and bookkeeping (H.264 High/Baseline/High10/MBAFF/crop/CQM/multi-slice, HEVC Main/Main10/multi-slice+WPP).
 - **Not proven**: anything on the RTX. The first run on the K1 needs Isaac's written authorization in the K1 thread. Check there: `nvg_vdec_probe` per codec, then decode each clip and compare `framemd5` with the `.md5` files `gen_corpus.sh` writes.
-- Not implemented: PAFF/field pictures, FMO/ASO, HEVC multilayer/3D/SCC (refused with a reason), AV1/VP9 decode, all encode, VideoToolbox registration, zero-copy IOSurface output (waits for NVGA's nv12 plane-1 limit).
+- Not implemented: PAFF/field pictures, FMO/ASO, HEVC multilayer/3D/SCC (refused with a reason), AV1/VP9 decode, all encode, VideoToolbox plugin (the host-tested layer `nvg_vt` exists; the BNDL needs a second SPI census and a sandbox probe on the Mac), zero-copy IOSurface output (waits for NVGA's nv12 plane-1 limit).
