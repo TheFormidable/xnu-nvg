@@ -219,6 +219,33 @@ extern "C" int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned lo
     return pe->setConsoleInfo(&v, kPEBaseAddressChange) == kIOReturnSuccess ? 1 : -1;
 }
 
+/* D-K41 (K1 24H241, 2026-12-10): the console was silenced only after the move, so for the whole move (decoding off, BAR1
+ * resized and moved, the bridge window changed) a verbose boot's other threads kept writing to the old BAR1 and reading
+ * it to scroll; a read that nothing decodes can reset the platform. Five of eight boots of that day hung or reset
+ * ("went to Windows") right where the console stops, with nothing on disk. The console is silenced before the move. */
+extern "C" int nvxnu_kpi_console_quiet(unsigned long long base, unsigned long long size, int quiet)
+{
+    IOPlatformExpert *pe = IOService::getPlatform();
+    PE_Video v;
+    unsigned long long phys;
+    int mode = 1;
+
+    if (pe == NULL)
+        return 0;
+    (void)PE_parse_boot_argn("xnvgcons", &mode, sizeof(mode));
+    if (mode != 1)
+        return 0;
+    bzero(&v, sizeof(v));
+    if (pe->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 || v.v_width == 0)
+        return 0;
+    phys = (unsigned long long)v.v_baseAddr & ~3ull;
+    if (phys < base || phys - base >= size)
+        return 0;
+    if (pe->setConsoleInfo(NULL, quiet ? kPEDisableScreen : kPEEnableScreen) != kIOReturnSuccess)
+        return -1;
+    return quiet ? 2 : 1;
+}
+
 /* --- memory for the GPU ------------------------------------------------------------------------------------- */
 
 static IOOptionBits nvxnu_map_cache(int cache)

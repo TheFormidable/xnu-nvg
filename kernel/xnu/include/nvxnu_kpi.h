@@ -198,6 +198,10 @@ int   nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsi
  * the kernel console (kPEDisableScreen), xnvgcons=2 moves it by new_base - old_base (kPEBaseAddressChange),
  * xnvgcons=0 leaves it. 2 silenced, 1 moved, 0 not there or left, -1 the platform refused. */
 int   nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size, unsigned long long new_base);
+/* D-K41: with xnvgcons=1 (default) and the console's physical base in [base, base + size): quiet 1 silences the kernel
+ * console (kPEDisableScreen) before BAR1 moves, quiet 0 gives it back (kPEEnableScreen) when nothing moved. 2 silenced,
+ * 1 given back, 0 not there or another xnvgcons, -1 the platform refused. */
+int   nvxnu_kpi_console_quiet(unsigned long long base, unsigned long long size, int quiet);
 /* --- files on disk (K1, D-K20): read whole on a kernel thread of the layer's own, with the kernel's credentials, so
  * the calling process's sandbox plays no part. Thread context, may block. 0 ok, else a positive errno; EFBIG when the
  * file is larger than max. The bytes stay valid until nvxnu_kpi_file_release(handle). -------------------------- */
