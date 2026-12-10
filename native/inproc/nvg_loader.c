@@ -720,8 +720,19 @@ static int rm_start(void) {
     int (*index)(int, uint32_t *) = dlsym(M.abi, "nvg_guest_nvrm_index");
     int (*ns)(const struct rm_card *) = dlsym(M.abi, "nvg_worker_device_namespace_enable");
     int *(*eloc)(void) = dlsym(M.abi, "nvg_errno_location");
-    if (!start || !op || !cl || !ver || !card || !caps || !index || !ns || !eloc) REFUSE("RM bridge exports missing");
-    int rc = start(); if (rc) REFUSE("RM backend start refused: %d", rc);
+    int (*service_count)(void) = dlsym(M.abi, "nvg_nvrm_transport_service_count_v1");
+    if (!start || !op || !cl || !ver || !card || !caps || !index || !ns || !eloc || !service_count)
+        REFUSE("RM bridge exports missing (rebuild independent NVGRM runtime)");
+    int services = service_count();
+    if (services != 1) {
+        if (services == 0)
+            REFUSE("XnuNvgRM service absent: independent K1 kernel is not active; boot the dedicated K1 OpenCore entry before real ICD validation");
+        if (services < 0)
+            REFUSE("IOKit query for XnuNvgRM failed");
+        REFUSE("ambiguous XnuNvgRM services: found %d, expected exactly one", services);
+    }
+    int rc = start();
+    if (rc) REFUSE("RM backend start refused: %d (service_count=%d; check K1 RMT user client and non-root execution)", rc, services);
     const char *(*adapter)(void) = dlsym(M.abi, "nvg_nvrm_adapter_name");
     if (!adapter || !adapter() || strcmp(adapter(), "xnvg-v1")) REFUSE("unexpected RM transport");
     int ctl = op("/dev/nvidiactl", 0x80002);

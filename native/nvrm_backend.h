@@ -17,5 +17,6 @@ int nvg_nvrm_start_worker_roots(void);
 int nvg_nvrm_start_hierarchy_probe(void);
 int nvg_nvrm_start_mapping_probe(void);
 int nvg_nvrm_start_dma_probe(void);
+int nvg_nvrm_transport_service_count_v1(void); /* -1 query error, 0 absent, 1 expected, >1 ambiguous */
 const char *nvg_nvrm_adapter_name(void);  /* "fable-v0" or "xnvg-v1" (K1) */
 #endif

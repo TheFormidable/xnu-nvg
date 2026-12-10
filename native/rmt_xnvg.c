@@ -124,15 +124,16 @@ static int note(void *ctx, kern_return_t kr, int rc) {
 }
 
 /* 1 when exactly one XnuNvgRM service is registered: the K1 boot (xnvg=1 -nvoff), with our kernel owning the GPU. */
-int rmt_xnvg_present(void) {
+int rmt_xnvg_service_count(void) {
     io_iterator_t it = IO_OBJECT_NULL;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("XnuNvgRM"), &it) != KERN_SUCCESS)
-        return 0;
+        return -1;
     int n = 0;
     for (io_service_t s; (s = IOIteratorNext(it)); n++) IOObjectRelease(s);
     IOObjectRelease(it);
-    return n == 1;
+    return n;
 }
+int rmt_xnvg_present(void) { return rmt_xnvg_service_count() == 1; }
 
 /* NVGA's RMT open type (kernel/accel/include/nvga_abi.h NVGA_UC_RMT_KIND, ABI 1.4) */
 #define XNVG_NVGA_RMT_KIND(device) (0x4e470100u + (device))
