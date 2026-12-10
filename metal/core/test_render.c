@@ -12,6 +12,7 @@
 #include "nvg_render.h"
 #include "nvg_device_internal.h"
 #include "nvg_texture.h"
+#include "nvg_texture_ext.h"
 #include "nvg_sync.h"
 #include <dlfcn.h>
 #include <math.h>
@@ -102,6 +103,14 @@ VkImageView nvg_texture_attachment_view(struct nvg_device *d, struct nvg_texture
     if (DF(CreateImageView)(nvg_device_vk(D), &vi, NULL, &v)) return VK_NULL_HANDLE;
     x->views[x->nviews++] = (struct tview){ mip, base, layers, v };
     return v;
+}
+
+/* nvg_render.c maps each attachment's hazard use through the texture package (nvg_texture_ext.h). These test textures are
+ * never views and never 3D, so their own mips and slices are the parent's. */
+struct nvg_hz_use nvg_texture_use(const struct nvg_texture *t, uint32_t base_mip, uint32_t mips, uint32_t base_layer,
+                                  uint32_t layers, uint64_t stages, uint64_t access, uint32_t layout)
+{
+    return (struct nvg_hz_use){ t->rid, base_mip, mips, base_layer, layers, stages, access, layout };
 }
 
 /* the textures package's argument hook (nvg_device_internal.h), as the render package sees it: what it bound for the
