@@ -28,8 +28,9 @@
  *    moved since its last grant is granted again (struct nvg_present_kernel.refresh). A refused refresh fails the
  *    command buffer with the reason: it would read old pixels.
  *
- * Bookkeeping reused from the fork's plugin, unchanged (metal/fork-own): nvmtl_fence.h (the surfaces of one command
- * buffer and their planes) and nvmtl_plane_alias.h (which plane geometry the texture header can express).
+ * Independent bookkeeping lives in nvg_present_records.h (surfaces used by one command buffer) and
+ * nvg_surface_rules.h (plane geometry and safe texture extents). The production path includes neither the comparison
+ * headers under metal/fork-own nor its presentation queue.
  *
  * Thread safety: any thread; the per-device state has its own lock, taken after d->mu never (it is a leaf). */
 #ifndef NVG_PRESENT_H
@@ -40,12 +41,6 @@
 #include "nvg_device.h"
 #include "nvg_texture.h"
 #include "../../kernel/accel/include/nvga_abi.h"
-/* NVGA ABI 1.3 (claude/nvga-a4-fork-reuse): the F4 refusal of a hold on WindowServer's plane. Until that header reaches
- * this tree the value is spelled here; an older NVGA never answers it (it says NOT_OWNER, handled too). */
-#ifndef NVGA_ST_COMPOSITOR
-#define NVGA_ST_COMPOSITOR   0x8000000au
-#endif
-
 /* ---- the kernel side, as the frontal reaches it ----------------------------------------------------------------------
  * NVGMetal: NVGAccelerator's NVGA_UC_CONTROL user client (IOKit) and the runtime's surface token. Host tests: a double
  * that keeps the NVGA rules it needs and exports real memory of the test device. Every function returns 0 when the
