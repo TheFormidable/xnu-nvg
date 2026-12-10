@@ -49,6 +49,12 @@ for f in "$BUILD/libnvg_abi.dylib" "$BUILD/libnvg_tls.dylib" "$BUILD/libnvg_vulk
 done
 [ -r "$VULKAN_INCLUDE/vulkan/vulkan.h" ] || { echo "Vulkan headers missing: $VULKAN_INCLUDE" >&2; exit 2; }
 
+if [ "$WITH_REAL_ICD" = 1 ]; then
+  xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
+    -Wno-missing-field-initializers -I"$VULKAN_INCLUDE" \
+    "$ROOT/native/inproc/test_icd_preflight.c" -o "$BUILD/test_icd_preflight"
+fi
+
 unset NVG_BUILD_ONLY || true
 : > "$OUT/test-summary.txt"
 run() {
