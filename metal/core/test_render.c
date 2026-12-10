@@ -104,6 +104,13 @@ VkImageView nvg_texture_attachment_view(struct nvg_device *d, struct nvg_texture
     return v;
 }
 
+/* the textures package's use record, for a whole-texture mk_tex (no views onto a root) */
+struct nvg_hz_use nvg_texture_use(const struct nvg_texture *t, uint32_t base_mip, uint32_t mips, uint32_t base_layer,
+                                  uint32_t layers, uint64_t stages, uint64_t access, uint32_t layout)
+{
+    return (struct nvg_hz_use){ t->rid, base_mip, mips, base_layer, layers, stages, access, layout };
+}
+
 /* the textures package's argument hook (nvg_device_internal.h), as the render package sees it: what it bound for the
  * fragment stage of the command buffer being encoded */
 static struct { struct nvg_cmd *c; struct nvg_texture *t; VkSampler s; VkDescriptorImageInfo ii[2]; unsigned ends; } hookst;
@@ -982,8 +989,8 @@ static void t_refusals(struct nvg_buffer *zero)
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "cannot be blended"));
     pd = color_desc(RGBA8); pd.layout[1] = (struct nvg_vertex_layout_desc){ 8, NVG_STEP_PER_PATCH, 1 };
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "tessellation"));
-    pd = color_desc(RGBA8); pd.attr[3] = (struct nvg_vertex_attribute_desc){ 2, 0, 0 };   /* UChar3 */
-    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "three 8- or 16-bit"));
+    pd = color_desc(RGBA8); pd.attr[3] = (struct nvg_vertex_attribute_desc){ 9999, 0, 0 };   /* not a Metal vertex format (UChar3 etc. now follow the ICD's features) */
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "not a Metal vertex format"));
     pd = color_desc(RGBA8); pd.attr[3] = (struct nvg_vertex_attribute_desc){ 31, 24, 0 };  /* past the stride */
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "stride"));
     pd = color_desc(RGBA8); pd.depth_format = D32F; pd.stencil_format = 253;   /* Stencil8 */
@@ -1003,8 +1010,8 @@ static void t_refusals(struct nvg_buffer *zero)
     struct nvg_cmd *c = nvg_cmd_create(D, Q);
     struct nvg_render_pass_desc pp = pass1(ro, NVG_LOAD_CLEAR, CLEAR_BLACK);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "RenderTarget"));
-    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.visibility_buffer = 1;
-    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "occlusion"));
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); { static const struct nvg_buffer nobuf; pp.visibility_buffer = &nobuf; }
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "visibilityResultBuffer"));
     pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.depth.texture = dt; pp.stencil.texture = ds;
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "different textures"));
     memset(&pp, 0, sizeof pp);
