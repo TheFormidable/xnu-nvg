@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* types shared with the other nvg-core files: nvg_device_internal.h */
 
@@ -504,15 +505,59 @@ uint32_t nvg_dev_storage_type(const struct nvg_device *d, int storage)
 {
     return storage == NVG_STORAGE_PRIVATE ? d->type_private : storage < 0 ? d->type_upload : d->type_shared;
 }
+/* A failed reservation is not final while releases are pending: frees wait for nvg_pq_retired, so VRAM that is already
+ * dead can still be held. Collect and retry; if commits are still in flight, wait a bounded time (NVG_ALLOC_RETRY_MS,
+ * default 250) for them to retire and collect again. Takes d->mu itself; the caller must not hold it. */
+static int alloc_retry(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, uint8_t **base)
+{
+    int e;
+    pthread_mutex_lock(&d->mu);
+    e = nvg_alloc(d->alloc, type, size, align, al);
+    if (!e && base) *base = map_get(d, al->memory);
+    pthread_mutex_unlock(&d->mu);
+    if (!e || !d->pq) return e;
+    struct timespec t0; clock_gettime(CLOCK_MONOTONIC, &t0);
+    long budget = 250;
+    const char *env = getenv("NVG_ALLOC_RETRY_MS");
+    if (env) budget = atol(env);
+    int tries = 0;
+    for (;;) {
+        nvg_device_collect(d);
+        pthread_mutex_lock(&d->mu);
+        e = nvg_alloc(d->alloc, type, size, align, al);
+        if (!e && base) *base = map_get(d, al->memory);
+        pthread_mutex_unlock(&d->mu);
+        tries++;
+        struct timespec t1; clock_gettime(CLOCK_MONOTONIC, &t1);
+        long ms = (t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+        if (!e) {
+            fprintf(stderr, "nvg: allocation of %llu bytes (type %u) rescued after %ld ms and %d collections\n",
+                    (unsigned long long)size, type, ms, tries);
+            return 0;
+        }
+        if (ms >= budget || nvg_pq_retired(d->pq) >= nvg_pq_committed(d->pq)) {
+            if (tries == 1 && ms < budget) continue;   /* collect once more after the last commit retired */
+            return e;
+        }
+        nanosleep(&(struct timespec){ 0, 2000000 }, NULL);
+    }
+}
 int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, void **map)
 {
-    pthread_mutex_lock(&d->mu);
-    int e = nvg_alloc(d->alloc, type, size, align, al);
-    uint8_t *base = e ? NULL : map_get(d, al->memory);
-    pthread_mutex_unlock(&d->mu);
+    uint8_t *base = NULL;
+    int e = alloc_retry(d, type, size, align, al, &base);
     if (e) return e < 0 ? e : VK_ERROR_OUT_OF_DEVICE_MEMORY;
     if (map) *map = base ? base + al->offset : NULL;
     return 0;
+}
+void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n)
+{
+    pthread_mutex_lock(&d->mu);
+    const struct nvg_alloc_stats s = nvg_alloc_stats(d->alloc);
+    pthread_mutex_unlock(&d->mu);
+    snprintf(buf, n, "in use %llu MiB in %llu allocations, %llu blocks (%llu MiB), %llu dedicated (%llu MiB)",
+             (unsigned long long)(s.used_bytes >> 20), (unsigned long long)s.allocations, (unsigned long long)s.blocks,
+             (unsigned long long)(s.block_bytes >> 20), (unsigned long long)s.dedicated, (unsigned long long)(s.dedicated_bytes >> 20));
 }
 void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al)
 {
@@ -636,10 +681,8 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
     VkMemoryRequirements mr;
     d->vk.GetBufferMemoryRequirements(d->dev, *buf, &mr);
     if (!(mr.memoryTypeBits >> type & 1)) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return VK_ERROR_FEATURE_NOT_PRESENT; }
-    pthread_mutex_lock(&d->mu);
-    int e = nvg_alloc(d->alloc, type, mr.size, mr.alignment, al);
-    uint8_t *base = e ? NULL : map_get(d, al->memory);
-    pthread_mutex_unlock(&d->mu);
+    uint8_t *base = NULL;
+    int e = alloc_retry(d, type, mr.size, mr.alignment, al, &base);
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
     if ((r = d->vk.BindBufferMemory(d->dev, *buf, (VkDeviceMemory)al->memory, al->offset))) {
         d->vk.DestroyBuffer(d->dev, *buf, NULL);
