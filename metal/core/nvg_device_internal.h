@@ -16,7 +16,7 @@
 #include <stdatomic.h>
 
 /* one slot per package (struct nvg_device.ext, struct nvg_cmd.ext) */
-enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5, NVG_EXT_ICB = 6,
+enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5, NVG_EXT_ICB = 6, NVG_EXT_RT = 7,
        NVG_EXT_SLOTS = 8 };
 
 struct nvg_cmd;
@@ -127,6 +127,7 @@ struct nvg_device {
     VkPhysicalDeviceMemoryProperties mem;
     uint32_t type_private, type_shared, type_upload;
     uint64_t ubo_align;
+    VkBufferUsageFlags extra_usage;   /* added to every buffer: the acceleration-structure bits when ray tracing is enabled */
     pthread_mutex_t mu;               /* allocator, rid table, mappings, deferred list, chunk pool, descriptor pools */
     struct nvg_allocator *alloc;
     struct nvg_rid_table *rids;

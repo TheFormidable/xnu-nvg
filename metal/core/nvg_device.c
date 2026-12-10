@@ -175,6 +175,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
     else if (has_ext(ext, ne, "VK_EXT_calibrated_timestamps")) { d->caps.calibrated_timestamps = 2; want[nw++] = "VK_EXT_calibrated_timestamps"; }
+    int want_rt = (info->flags & NVG_DEV_RAY_TRACING) && has_ext(ext, ne, "VK_KHR_acceleration_structure") &&
+                  has_ext(ext, ne, "VK_KHR_ray_query") && has_ext(ext, ne, "VK_KHR_deferred_host_operations");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -184,8 +186,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* features, as the driver reports them: the required ones, then the optional ones it has */
     VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT fdiv = {   /* same layout and sType as the KHR struct */
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_EXT };
-    VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-                                             .pNext = divisor ? &fdiv : NULL };
+    /* ray tracing (nvg_rt.h) is opt-in: the proprietary driver loads its CUDA module for a device that enables it */
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR fas = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
+    VkPhysicalDeviceRayQueryFeaturesKHR frq = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
+    void *ftail = divisor ? (void *)&fdiv : NULL;
+    if (want_rt) { frq.pNext = ftail; fas.pNext = &frq; ftail = &fas; }
+    VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
     d->vk.GetPhysicalDeviceFeatures2(d->phys, &f2);
@@ -210,8 +216,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         VkPhysicalDeviceVulkan11Properties p11 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES, .pNext = &p13 };
         p12.pNext = &p11;
         if (d->caps.external_memory_host) p13.pNext = &ph;
+        VkPhysicalDeviceAccelerationStructurePropertiesKHR pas = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR };
+        if (want_rt && fas.accelerationStructure && frq.rayQuery) { pas.pNext = p13.pNext; p13.pNext = &pas; }
         VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &p12 };
         d->vk.GetPhysicalDeviceProperties2(d->phys, &p2);
+        if (want_rt && fas.accelerationStructure && frq.rayQuery) {
+            d->caps.as_scratch_align = pas.minAccelerationStructureScratchOffsetAlignment ? pas.minAccelerationStructureScratchOffsetAlignment : 1;
+            d->caps.as_max_geometries = pas.maxGeometryCount > UINT32_MAX ? UINT32_MAX : (uint32_t)pas.maxGeometryCount;
+            d->caps.as_max_primitives = pas.maxPrimitiveCount; d->caps.as_max_instances = pas.maxInstanceCount;
+        }
         d->caps.host_pointer_alignment = d->caps.external_memory_host ? ph.minImportedHostPointerAlignment : 0;
         d->caps.max_buffer_size = p13.maxBufferSize;
         d->caps.max_allocation_size = p11.maxMemoryAllocationSize;
@@ -249,6 +262,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
     d->caps.fragment_stores = f2.features.fragmentStoresAndAtomics;
     d->caps.vertex_stores = f2.features.vertexPipelineStoresAndAtomics;
+    if (want_rt && fas.accelerationStructure && frq.rayQuery && f12.bufferDeviceAddress) {
+        d->caps.accel_struct = d->caps.ray_query = 1;
+        want[nw++] = "VK_KHR_acceleration_structure"; want[nw++] = "VK_KHR_ray_query"; want[nw++] = "VK_KHR_deferred_host_operations";
+        d->extra_usage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
+                         VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+    }
     if (divisor && fdiv.vertexAttributeInstanceRateDivisor) {
         d->caps.vertex_divisor = divisor;
         d->caps.vertex_divisor_zero = fdiv.vertexAttributeInstanceRateZeroDivisor;
@@ -274,6 +293,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkPhysicalDeviceVulkan13Features e13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
                                              .pNext = d->caps.vertex_divisor ? &ediv : NULL, .synchronization2 = VK_TRUE,
                                              .dynamicRendering = VK_TRUE };
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR eas = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
+                                                             .accelerationStructure = VK_TRUE };
+    VkPhysicalDeviceRayQueryFeaturesKHR erq = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, .rayQuery = VK_TRUE };
+    if (d->caps.accel_struct) { eas.pNext = e13.pNext; erq.pNext = &eas; e13.pNext = &erq; }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
@@ -352,7 +375,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, 4096,
                                   VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                   VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                                  VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+                                  VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT |
+                                  d->extra_usage,
                                   VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
         VkBuffer b; VkMemoryRequirements mr;
         if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b))) { nvg_say(why, why_len, "probe buffer: %d", r); goto fail; }
@@ -664,7 +688,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
     if (!b) return VK_ERROR_OUT_OF_HOST_MEMORY;
     b->length = length; b->storage = storage;
     uint32_t type = storage == NVG_STORAGE_PRIVATE ? d->type_private : d->type_shared;
-    VkResult r = make_buffer(d, length, type, BUFFER_USAGE, &b->buffer, &b->al, &b->contents, &b->address);
+    VkResult r = make_buffer(d, length, type, BUFFER_USAGE | d->extra_usage, &b->buffer, &b->al, &b->contents, &b->address);
     if (r) { free(b); return r; }
     if (storage == NVG_STORAGE_PRIVATE) b->contents = NULL;   /* mapped on a unified-memory device; Metal gives none */
     if (b->contents) memset(b->contents, 0, length);   /* suballocated: an earlier buffer's bytes may be there */
@@ -710,7 +734,7 @@ int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uin
     if (!b) return VK_ERROR_OUT_OF_HOST_MEMORY;
     b->length = length; b->storage = storage; b->foreign = 1;
     b->al.memory = (uint64_t)memory; b->al.offset = offset; b->al.size = length;
-    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE | d->extra_usage, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
     VkResult r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer);
     if (r) { free(b); return r; }
     VkMemoryRequirements mr;
@@ -739,7 +763,7 @@ void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
 int nvg_buffer_requirements(struct nvg_device *d, uint64_t length, uint64_t *size, uint64_t *align)
 {
     if (!length) return -1;
-    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE | d->extra_usage, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
     VkDeviceBufferMemoryRequirements q = { VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS, NULL, &bi };
     VkMemoryRequirements2 r = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, NULL, { 0, 0, 0 } };
     d->vk.GetDeviceBufferMemoryRequirements(d->dev, &q, &r);
@@ -910,7 +934,7 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
         if (!k) {
             if (!(k = calloc(1, sizeof *k))) return VK_ERROR_OUT_OF_HOST_MEMORY;
             void *map = NULL;
-            VkResult r = make_buffer(d, CHUNK_BYTES, d->type_upload, BUFFER_USAGE,   /* setVertexBytes, staging copies, indirect */ &k->buffer, &k->al, &map, &k->address);
+            VkResult r = make_buffer(d, CHUNK_BYTES, d->type_upload, BUFFER_USAGE | d->extra_usage,   /* setVertexBytes, staging copies, indirect */ &k->buffer, &k->al, &map, &k->address);
             if (r) { free(k); return r; }
             k->map = map;
             pthread_mutex_lock(&d->mu);
@@ -1290,7 +1314,7 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
     for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++)
         if (c->buf[i]) {
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
-                                           NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
+                                           NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE | (c->buf[i]->accel ? NVG_ACCESS_AS_READ : 0), 0 };
         }
     {
         int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, NVG_CMD_USES);

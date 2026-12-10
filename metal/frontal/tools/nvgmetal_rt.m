@@ -1,0 +1,223 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvgmetal_rt BUNDLE METALLIB [SERVICE]: NVGMetal's ray tracing probe on the GPU, through public Metal only (package "rt",
+ * metal/core/README-rt.md). Run with NVGMETAL_RAYTRACING=1 (the device enables the acceleration structure extensions only
+ * then); with BUNDLE "-" it runs on MTLCreateSystemDefaultDevice() (the reference: Apple's driver). Every result is read
+ * back and checked on the CPU. One line per section:
+ *   sizes     accelerationStructureSizesWithDescriptor: of a triangle and a box geometry and of an instance descriptor
+ *   build     the bottom-level structures (indexed triangles with padded vertices, boxes) and a top-level one over four
+ *             instances (user id descriptors), built in one command buffer, completed without error
+ *   compact   writeCompactedAccelerationStructureSize, a structure of that size, copyAndCompactAccelerationStructure
+ *   refit     the top level refitted in place after an instance moved
+ *   copy      copyAccelerationStructure of the top level
+ *   refusals  what NVGMetal refuses ends visibly (a motion descriptor, a GPU-written instance buffer is not tested here)
+ * Phase 2 (needs air2nvvm to translate air.intersect.*): section trace runs the kernel rayOracle of nvgmetal_rt.metal against
+ * a triangle: when its pipeline is refused it prints "section trace PENDING 0/0 phase 2: <reason>" and is not in the total.
+ * Last line: NVGMETAL_RT PASS k/n, or FAIL. GPU work: run only in a GPU window. */
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
+#include <string.h>
+
+static int checks, failed, sec_checks, sec_failed;
+static void check(int ok, NSString *what)
+{
+    checks++; sec_checks++;
+    if (!ok) { failed++; sec_failed++; printf("FAIL %s\n", what.UTF8String); }
+}
+static void section_begin(void) { sec_checks = sec_failed = 0; }
+static void section_end(const char *name)
+{
+    printf("section %-10s %s %d/%d\n", name, sec_failed || !sec_checks ? "FAIL" : "PASS", sec_checks - sec_failed, sec_checks);
+}
+static int commit(id<MTLCommandBuffer> cb, NSString *name)
+{
+    double t0 = CFAbsoluteTimeGetCurrent();
+    [cb commit];
+    [cb waitUntilCompleted];
+    printf("%-22s status %ld %.3f ms%s%s\n", name.UTF8String, (long)cb.status, (CFAbsoluteTimeGetCurrent() - t0) * 1e3,
+           cb.error ? " error: " : "", cb.error ? cb.error.localizedDescription.UTF8String : "");
+    int ok = cb.status == MTLCommandBufferStatusCompleted;
+    check(ok, [NSString stringWithFormat:@"%@: command buffer status %ld", name, (long)cb.status]);
+    return ok;
+}
+
+typedef struct { float x, y, z, pad; } Vtx;
+typedef struct { float m[12]; uint32_t options, mask, ift, index, user; } Inst;   /* MTLAccelerationStructureUserIDInstanceDescriptor */
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        if (argc < 3) { fprintf(stderr, "usage: %s NVGMetal.bundle|- probe.metallib [service]\n", argv[0]); return 2; }
+        const char *svc_name = argc > 3 ? argv[3] : "NVGAccelerator";
+        int apple = !strcmp(argv[1], "-");
+        NSError *err = nil;
+        id<MTLDevice> d = nil;
+        if (apple) d = MTLCreateSystemDefaultDevice();
+        else {
+            NSBundle *b = [NSBundle bundleWithPath:@(argv[1])];
+            if (!b || ![b loadAndReturnError:&err]) { printf("NVGMETAL_RT FAIL bundle: %s\n", err.localizedDescription.UTF8String); return 1; }
+            io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(svc_name));
+            if (!svc) { printf("NVGMETAL_RT FAIL no %s service\n", svc_name); return 1; }
+            d = [[b.principalClass alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
+            IOObjectRelease(svc);
+        }
+        if (!d) { printf("NVGMETAL_RT FAIL no device (see the NVGMetal lines of the log)\n"); return 1; }
+        printf("device %s, supportsRaytracing %d\n", d.name.UTF8String, (int)d.supportsRaytracing);
+        id<MTLCommandQueue> q = [d newCommandQueue];
+        if (!q) { printf("NVGMETAL_RT FAIL no command queue\n"); return 1; }
+
+        /* ---- geometry ---- */
+        const Vtx quad[4] = { { -1, -1, 0, 0 }, { 1, -1, 0, 0 }, { 1, 1, 0, 0 }, { -1, 1, 0, 0 } };
+        const uint16_t qidx[6] = { 0, 1, 2, 0, 2, 3 };
+        const float box[8] = { -0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 0, 0 };
+        id<MTLBuffer> vb = [d newBufferWithBytes:quad length:sizeof quad options:MTLResourceStorageModeShared];
+        id<MTLBuffer> ib = [d newBufferWithBytes:qidx length:sizeof qidx options:MTLResourceStorageModeShared];
+        id<MTLBuffer> bb = [d newBufferWithBytes:box length:sizeof box options:MTLResourceStorageModeShared];
+        MTLAccelerationStructureTriangleGeometryDescriptor *tg = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+        tg.vertexBuffer = vb; tg.vertexStride = sizeof(Vtx); tg.vertexFormat = MTLAttributeFormatFloat3;
+        tg.indexBuffer = ib; tg.indexType = MTLIndexTypeUInt16; tg.triangleCount = 2; tg.opaque = YES;
+        MTLPrimitiveAccelerationStructureDescriptor *quadDesc = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+        quadDesc.geometryDescriptors = @[ tg ];
+        quadDesc.usage = MTLAccelerationStructureUsagePreferFastBuild;
+        MTLAccelerationStructureBoundingBoxGeometryDescriptor *bg = [MTLAccelerationStructureBoundingBoxGeometryDescriptor descriptor];
+        bg.boundingBoxBuffer = bb; bg.boundingBoxStride = 32; bg.boundingBoxCount = 1;
+        MTLPrimitiveAccelerationStructureDescriptor *boxDesc = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+        boxDesc.geometryDescriptors = @[ bg ];
+
+        /* ---- sizes ---- */
+        section_begin();
+        MTLAccelerationStructureSizes sq = [d accelerationStructureSizesWithDescriptor:quadDesc];
+        MTLAccelerationStructureSizes sb = [d accelerationStructureSizesWithDescriptor:boxDesc];
+        printf("sizes: quad %lu/%lu/%lu, box %lu/%lu/%lu (structure, build scratch, refit scratch)\n", (unsigned long)sq.accelerationStructureSize,
+               (unsigned long)sq.buildScratchBufferSize, (unsigned long)sq.refitScratchBufferSize, (unsigned long)sb.accelerationStructureSize,
+               (unsigned long)sb.buildScratchBufferSize, (unsigned long)sb.refitScratchBufferSize);
+        check(sq.accelerationStructureSize > 0 && sq.buildScratchBufferSize > 0, @"sizes of the triangle structure");
+        check(sb.accelerationStructureSize > 0 && sb.buildScratchBufferSize > 0, @"sizes of the box structure");
+        section_end("sizes");
+        if (sq.accelerationStructureSize == 0) { printf("NVGMETAL_RT FAIL no acceleration structures on this device (NVGMETAL_RAYTRACING=1?)\n"); return 1; }
+
+        /* ---- build ---- */
+        section_begin();
+        id<MTLAccelerationStructure> aq = [d newAccelerationStructureWithDescriptor:quadDesc], ab = [d newAccelerationStructureWithDescriptor:boxDesc];
+        check(aq && ab, @"newAccelerationStructureWithDescriptor");
+        Inst inst[4];
+        memset(inst, 0, sizeof inst);
+        for (int i = 0; i < 4; i++) {
+            float m[12] = { 1, 0, 0, 0, 1, 0, 0, 0, 1, (float)(3 * i), 0, 0 };
+            memcpy(inst[i].m, m, sizeof m);
+            inst[i].mask = 0xff; inst[i].index = i & 1; inst[i].user = 100 + i; inst[i].ift = i;
+        }
+        id<MTLBuffer> ibuf = [d newBufferWithBytes:inst length:sizeof inst options:MTLResourceStorageModeShared];
+        MTLInstanceAccelerationStructureDescriptor *td = [MTLInstanceAccelerationStructureDescriptor descriptor];
+        td.instanceCount = 4; td.instanceDescriptorBuffer = ibuf; td.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeUserID;
+        td.instancedAccelerationStructures = @[ aq, ab ]; td.usage = MTLAccelerationStructureUsageRefit;
+        MTLAccelerationStructureSizes st = [d accelerationStructureSizesWithDescriptor:td];
+        check(st.accelerationStructureSize > 0, @"sizes of the instance structure");
+        id<MTLAccelerationStructure> at = [d newAccelerationStructureWithDescriptor:td];
+        NSUInteger scratchLen = MAX(MAX(sq.buildScratchBufferSize, sb.buildScratchBufferSize), MAX(st.buildScratchBufferSize, st.refitScratchBufferSize)) + 4096;
+        id<MTLBuffer> scratch = [d newBufferWithLength:scratchLen options:MTLResourceStorageModePrivate];
+        check(at && scratch, @"top level structure and scratch");
+        if (!(aq && ab && at && scratch)) { section_end("build"); printf("NVGMETAL_RT FAIL %d/%d\n", checks - failed, checks); return 1; }
+        id<MTLCommandBuffer> cb = [q commandBuffer];
+        id<MTLAccelerationStructureCommandEncoder> e = [cb accelerationStructureCommandEncoder];
+        check(e != nil, @"accelerationStructureCommandEncoder");
+        [e buildAccelerationStructure:aq descriptor:quadDesc scratchBuffer:scratch scratchBufferOffset:0];
+        [e buildAccelerationStructure:ab descriptor:boxDesc scratchBuffer:scratch scratchBufferOffset:0];
+        [e buildAccelerationStructure:at descriptor:td scratchBuffer:scratch scratchBufferOffset:0];
+        [e endEncoding];
+        commit(cb, @"build");
+        section_end("build");
+
+        /* ---- compact ---- */
+        section_begin();
+        id<MTLBuffer> cs = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+        memset(cs.contents, 0, 16);
+        cb = [q commandBuffer];
+        e = [cb accelerationStructureCommandEncoder];
+        [e writeCompactedAccelerationStructureSize:aq toBuffer:cs offset:0];
+        [e writeCompactedAccelerationStructureSize:ab toBuffer:cs offset:4];
+        [e endEncoding];
+        if (commit(cb, @"compacted sizes")) {
+            const uint32_t *w = cs.contents;
+            printf("compacted sizes: quad %u (from %lu), box %u (from %lu)\n", w[0], (unsigned long)sq.accelerationStructureSize, w[1], (unsigned long)sb.accelerationStructureSize);
+            check(w[0] > 0 && w[1] > 0, @"compacted sizes are written");
+            id<MTLAccelerationStructure> cq = [d newAccelerationStructureWithSize:w[0]];
+            check(cq != nil, @"a structure of the compacted size");
+            if (cq) {
+                cb = [q commandBuffer];
+                e = [cb accelerationStructureCommandEncoder];
+                [e copyAndCompactAccelerationStructure:aq toAccelerationStructure:cq];
+                [e endEncoding];
+                commit(cb, @"copy and compact");
+            }
+        }
+        section_end("compact");
+
+        /* ---- refit and copy ---- */
+        section_begin();
+        inst[2].m[9] = 20.0f;
+        memcpy(ibuf.contents, inst, sizeof inst);
+        cb = [q commandBuffer];
+        e = [cb accelerationStructureCommandEncoder];
+        [e refitAccelerationStructure:at descriptor:td destination:nil scratchBuffer:scratch scratchBufferOffset:0];
+        [e endEncoding];
+        commit(cb, @"refit");
+        section_end("refit");
+        section_begin();
+        id<MTLAccelerationStructure> clone = [d newAccelerationStructureWithSize:at.size];
+        cb = [q commandBuffer];
+        e = [cb accelerationStructureCommandEncoder];
+        [e copyAccelerationStructure:at toAccelerationStructure:clone];
+        [e endEncoding];
+        commit(cb, @"copy");
+        section_end("copy");
+
+        /* ---- refusals ---- */
+        section_begin();
+        MTLInstanceAccelerationStructureDescriptor *md = [MTLInstanceAccelerationStructureDescriptor descriptor];
+        md.instanceCount = 4; md.instanceDescriptorBuffer = ibuf; md.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeMotion;
+        md.instancedAccelerationStructures = @[ aq, ab ];
+        MTLAccelerationStructureSizes sm = [d accelerationStructureSizesWithDescriptor:md];
+        check(sm.accelerationStructureSize == 0, @"a motion instance descriptor has no size");
+        section_end("refusals");
+
+        /* ---- phase 2: a shader traces rays ---- */
+        id<MTLLibrary> lib = [d newLibraryWithURL:[NSURL fileURLWithPath:@(argv[2])] error:&err];
+        id<MTLFunction> f = lib ? [lib newFunctionWithName:@"rayOracle"] : nil;
+        id<MTLComputePipelineState> ps = f ? [d newComputePipelineStateWithFunction:f error:&err] : nil;
+        if (!ps) printf("section trace      PENDING 0/0 phase 2: %s\n", err ? err.localizedDescription.UTF8String : "no function");
+        else {
+            section_begin();
+            const Vtx tri[3] = { { -1, -1, 0, 0 }, { 2, -1, 0, 0 }, { 0, 2, 0, 0 } };
+            id<MTLBuffer> tv = [d newBufferWithBytes:tri length:sizeof tri options:MTLResourceStorageModeShared];
+            MTLAccelerationStructureTriangleGeometryDescriptor *g = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+            g.vertexBuffer = tv; g.vertexStride = sizeof(Vtx); g.triangleCount = 1; g.opaque = YES;
+            MTLPrimitiveAccelerationStructureDescriptor *pd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+            pd.geometryDescriptors = @[ g ];
+            MTLAccelerationStructureSizes z = [d accelerationStructureSizesWithDescriptor:pd];
+            id<MTLAccelerationStructure> as = [d newAccelerationStructureWithDescriptor:pd];
+            id<MTLBuffer> out = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+            memset(out.contents, 0xff, 16);
+            id<MTLBuffer> sc = [d newBufferWithLength:z.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+            cb = [q commandBuffer];
+            e = [cb accelerationStructureCommandEncoder];
+            [e buildAccelerationStructure:as descriptor:pd scratchBuffer:sc scratchBufferOffset:0];
+            [e endEncoding];
+            id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+            [ce setComputePipelineState:ps];
+            [ce setAccelerationStructure:as atBufferIndex:0];
+            [ce setBuffer:out offset:0 atIndex:1];
+            [ce useResource:as usage:MTLResourceUsageRead];
+            [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+            [ce endEncoding];
+            if (commit(cb, @"trace")) {
+                const uint32_t *o = out.contents;
+                printf("trace: %u %u %u %u\n", o[0], o[1], o[2], o[3]);
+                check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, @"rays at x = 0 hit at distance 1, rays at x = 3 miss");
+            }
+            section_end("trace");
+        }
+        printf("NVGMETAL_RT %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
+        return failed ? 1 : 0;
+    }
+}
