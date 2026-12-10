@@ -184,6 +184,86 @@ static void nvg_dnrs(id self, SEL _cmd, SEL missing)
     NVGMTLLog("-[%s %s]: not implemented by NVGMetal (unrecognized selector)", object_getClassName(self), sel_getName(missing));
     ((void (*)(id, SEL, SEL))nvg_dnrs_super)(self, _cmd, missing);
 }
+/* The fork's forwarding net (plugin/NVMTLForward.m): a selector no NVGMetal class implements is not fatal. Its signature
+ * comes from Apple's own declaration of the same selector (any MTL* protocol or the system's _MTL/MTLIOAccel classes),
+ * else it is synthesised from the colons; the call returns zero and is named in the log as "SPI-STUB ... NOT
+ * IMPLEMENTED" (with a warning when the return is a pointer), so the list of missing selectors is closed from the
+ * system's own callers instead of one crash at a time. NVG_SPI_STRICT=1 restores log-then-abort. */
+static IMP nvg_msfs_super;
+static NSMutableDictionary<NSString *, NSString *> *nvg_enc_cache;
+static NSMutableDictionary<NSString *, NSNumber *> *nvg_stub_count;
+static NSString *nvg_apple_encoding(SEL sel)
+{
+    @synchronized ([NVGMTLDevice class]) {
+        if (!nvg_enc_cache) nvg_enc_cache = [NSMutableDictionary new];
+        if (!nvg_stub_count) nvg_stub_count = [NSMutableDictionary new];
+        NSString *key = NSStringFromSelector(sel);
+        NSString *hit = nvg_enc_cache[key];
+        if (hit) return hit.length ? hit : nil;
+        const char *enc = NULL;
+        static const char *const apple[] = { "_MTLDevice", "_MTLCommandQueue", "_MTLCommandBuffer", "_MTLFunction", "_MTLLibrary",
+            "MTLIOAccelDevice", "MTLIOAccelCommandQueue", "MTLIOAccelCommandBuffer", "MTLIOAccelResource", "MTLIOAccelBuffer",
+            "MTLIOAccelTexture", "MTLIOAccelRenderCommandEncoder", "MTLIOAccelComputeCommandEncoder", "MTLIOAccelBlitCommandEncoder" };
+        for (size_t i = 0; !enc && i < sizeof apple / sizeof apple[0]; i++) {
+            Class c = objc_getClass(apple[i]);
+            Method m = c ? class_getInstanceMethod(c, sel) : NULL;
+            if (m) enc = method_getTypeEncoding(m);
+        }
+        if (!enc) {
+            unsigned np = 0;
+            Protocol *__unsafe_unretained *ps = objc_copyProtocolList(&np);
+            for (unsigned i = 0; !enc && i < np; i++) {
+                const char *pn = protocol_getName(ps[i]);
+                if (!pn || (strncmp(pn, "MTL", 3) && strncmp(pn, "_MTL", 4))) continue;
+                for (int req = 0; !enc && req < 2; req++) {
+                    struct objc_method_description d = protocol_getMethodDescription(ps[i], sel, req == 0, YES);
+                    if (d.name && d.types) enc = d.types;
+                }
+            }
+            free(ps);
+        }
+        nvg_enc_cache[key] = enc ? @(enc) : @"";
+        return enc ? nvg_enc_cache[key] : nil;
+    }
+}
+static NSMethodSignature *nvg_msfs(id self, SEL _cmd, SEL sel)
+{
+    NSMethodSignature *s = ((NSMethodSignature *(*)(id, SEL, SEL))nvg_msfs_super)(self, _cmd, sel);
+    if (s) return s;
+    NSString *enc = nvg_apple_encoding(sel);
+    if (enc) return [NSMethodSignature signatureWithObjCTypes:enc.UTF8String];
+    int colons = 0;
+    for (const char *p = sel_getName(sel); *p; p++) if (*p == ':') colons++;
+    if (colons > 60) return nil;
+    char t[80];
+    int o = 0;
+    t[o++] = '@'; t[o++] = '@'; t[o++] = ':';
+    for (int i = 0; i < colons; i++) t[o++] = '@';
+    t[o] = 0;
+    return [NSMethodSignature signatureWithObjCTypes:t];
+}
+static void nvg_forward(id self, SEL _cmd, NSInvocation *inv)
+{
+    (void)_cmd;
+    const char *cn = object_getClassName(self), *sn = sel_getName([inv selector]);
+    long count;
+    @synchronized ([NVGMTLDevice class]) {
+        NSString *k = [NSString stringWithFormat:@"%s %s", cn, sn];
+        count = nvg_stub_count[k].longValue + 1;
+        nvg_stub_count[k] = @(count);
+    }
+    if (count <= 3 || count % 1000 == 0) {
+        const char *rt = [[inv methodSignature] methodReturnType];
+        int ptr = rt && (rt[0] == '^' || (rt[0] == 'r' && rt[1] == '^'));
+        NVGMTLLog("SPI-STUB -[%s %s] (call #%ld, zero-returned, NOT IMPLEMENTED)%s", cn, sn, count,
+                  ptr ? " POINTER RETURN: a caller that dereferences this NULL will crash" : "");
+    }
+    NSUInteger len = [[inv methodSignature] methodReturnLength];
+    if (len) {
+        void *z = calloc(1, len);
+        if (z) { [inv setReturnValue:z]; free(z); }
+    }
+}
 static void nvg_name_missing_selectors(void)
 {
     Dl_info di;
@@ -192,10 +272,18 @@ static void nvg_name_missing_selectors(void)
     const char **names = objc_copyClassNamesForImage(di.dli_fname, &n);
     SEL dnrs = @selector(doesNotRecognizeSelector:);
     nvg_dnrs_super = class_getMethodImplementation([NSObject class], dnrs);
+    SEL msfs = @selector(methodSignatureForSelector:), fwd = @selector(forwardInvocation:);
+    nvg_msfs_super = class_getMethodImplementation([NSObject class], msfs);
+    const char *st = getenv("NVG_SPI_STRICT");
+    const int strict = st && *st && *st != '0';
     for (unsigned i = 0; names && i < n; i++) {
         Class c = objc_getClass(names[i]);
         /* only classes whose own -doesNotRecognizeSelector: is NSObject's (Metal's base classes keep theirs) */
         if (c && class_getMethodImplementation(c, dnrs) == nvg_dnrs_super) class_addMethod(c, dnrs, (IMP)nvg_dnrs, "v@::");
+        if (!strict && c && class_getMethodImplementation(c, msfs) == nvg_msfs_super) {
+            class_addMethod(c, msfs, (IMP)nvg_msfs, "@@::");
+            class_addMethod(c, fwd, (IMP)nvg_forward, "v@:@");
+        }
     }
     free(names);
 }
