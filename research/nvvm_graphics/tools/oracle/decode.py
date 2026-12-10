@@ -22,5 +22,7 @@ with tempfile.TemporaryDirectory() as tmp:
         text = " ".join(s.strip() for s in r.stdout.splitlines() if "/* 0x" in s) or r.stderr.strip()[:200]
         out.append("op=0x%03x %s" % (words[0] & 0xfff, text))
 print("\n".join(out))
-# one annotation, readable without a token (the job log is not)
-print("::notice title=sass-names::" + "%0A".join(x.replace("%", "%25") for x in out))
+# annotations are readable without a token (the job log is not); each message is cut at 4 KiB, at most 10 a step
+short = [x.split(";  /*")[0].replace("/*0000*/", "").replace("%", "%25") for x in out]
+for n in range(0, len(short), 30):
+    print("::notice title=sass-names-%d::%s" % (n // 30, "%0A".join(" ".join(x.split()) for x in short[n:n + 30])))
