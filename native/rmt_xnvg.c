@@ -20,6 +20,7 @@
  *
  * Rules as fable-v0: no escape outside rmt_ioctls[] reaches the kernel; errors are positive Linux errno; nothing runs
  * as root; nothing is emulated when the kernel lacks it (surface share and fences stay NULL). */
+#include <stdlib.h>
 #include "../include/rmt_abi.h"
 #include <errno.h>
 #include <pthread.h>
@@ -146,21 +147,26 @@ static int xnvg_open(void *ctx, int device, uintptr_t *conn) {
     if (!svc) return ENODEV;
     if (!rmt_xnvg_present()) { IOObjectRelease(svc); return ENODEV; }   /* exactly one GPU service */
     io_connect_t c = IO_OBJECT_NULL;
-    kern_return_t kr = IOServiceOpen(svc, mach_task_self(), (uint32_t)device, &c);
-    IOObjectRelease(svc);
-    if (kr != KERN_SUCCESS || c == IO_OBJECT_NULL) {
-        /* A sandboxed process (NotificationCenter, the apps WindowServer composes) may not open XnuNvgRMT: the sandbox
-         * admits the IOAccel family's user clients only. NVGA (0.6.0) offers the same RM connection as NVGARMTClient,
-         * an IOAccelSharedUserClient2 that forwards to a real XnuNvgRMT (nvgRmNewClient): same selectors, same RM,
-         * another door. Its open type: NVGA_UC_RMT_KIND(device), 0x4e470100 control, 0x4e470101 GPU. */
-        io_service_t acc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
-        kern_return_t kr2 = KERN_FAILURE;
-        if (acc) {
-            kr2 = IOServiceOpen(acc, mach_task_self(), XNVG_NVGA_RMT_KIND((uint32_t)device), &c);
-            IOObjectRelease(acc);
-        }
-        if (kr2 != KERN_SUCCESS || c == IO_OBJECT_NULL) return note(ctx, kr, EACCES);   /* the direct door's status */
+    /* The sandbox admits the IOAccel family's user clients only (WindowServer, NotificationCenter, the apps it composes
+     * deny "iokit-open-user-client XnuNvgRMT"), and each refused try is logged by the sandbox (about 95 per instance
+     * in the 24H241 K1). NVGA (0.6.0) offers the same RM connection as NVGARMTClient, an IOAccelSharedUserClient2 that
+     * forwards to a real XnuNvgRMT (nvgRmNewClient): same selectors, same RM. So that door is tried FIRST whenever the
+     * accelerator exists, and XnuNvgRMT directly only when it is missing or refuses (the independent boots without
+     * NVGAccelerator, and the tools). Open type: NVGA_UC_RMT_KIND(device), 0x4e470100 control, 0x4e470101 GPU. */
+    kern_return_t kr = KERN_FAILURE;
+    const char *direct_first = getenv("NVG_RMT_DIRECT_FIRST");   /* the old order, for the K1 tools if the NVGA door misbehaves */
+    io_service_t acc = (direct_first && *direct_first && *direct_first != '0') ? IO_OBJECT_NULL
+        : IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+    if (acc) {
+        kern_return_t kr2 = IOServiceOpen(acc, mach_task_self(), XNVG_NVGA_RMT_KIND((uint32_t)device), &c);
+        IOObjectRelease(acc);
+        if (kr2 != KERN_SUCCESS) c = IO_OBJECT_NULL;
     }
+    if (c == IO_OBJECT_NULL) {
+        kr = IOServiceOpen(svc, mach_task_self(), (uint32_t)device, &c);
+        if (kr != KERN_SUCCESS || c == IO_OBJECT_NULL) { IOObjectRelease(svc); return note(ctx, kr, EACCES); }
+    }
+    IOObjectRelease(svc);
     *conn = (uintptr_t)c;
     return 0;
 }
