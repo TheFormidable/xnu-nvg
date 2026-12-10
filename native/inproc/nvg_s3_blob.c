@@ -29,7 +29,10 @@ static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
     if (k == 21 && (stage == NVG_S3_STAGE_COMPUTE || stage == NVG_S3_STAGE_VERTEX || stage == NVG_S3_STAGE_FRAGMENT)) return 1;
     switch (stage) {
-    case NVG_S3_STAGE_COMPUTE: return k == 24;
+    /* 16 and 0x1210 in compute: by analogy with the fragment stage's jump table below, NOT measured on a driver export of
+     * a kernel (the sections are the compiler's own c[0x1] data and relocations; the state words describe resources).
+     * 178 of Apple's 3370 kernels carry them (sweep of 2026-12-10) and without them their pipelines do not exist. */
+    case NVG_S3_STAGE_COMPUTE: return k == 24 || k == 16 || k == 0x1210u;
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
      * the instance index alone (nvg_s3_state_graphics_mem) */
     case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
