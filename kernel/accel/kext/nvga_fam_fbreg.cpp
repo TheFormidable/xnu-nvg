@@ -34,7 +34,7 @@
 //    delivers the mode change, which touches no table of NVGA's).
 #include "NVGAccelerator.h"
 #include "nvga_fam.h"
-#include "gen/iofam2_25G342_fields.h"   // the build of nvga_env.h's gen/iofam2_25G342.h (checked below)
+#include NVGA_IOFAM_FIELDS_HEADER   // the build of nvga_env.h's NVGA_IOFAM_HEADER (checked below)
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <kern/thread_call.h>

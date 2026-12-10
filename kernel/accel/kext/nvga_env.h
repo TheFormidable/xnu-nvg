@@ -2,7 +2,13 @@
 // NVGAccelerator build environment: the macOS SDK on the Mac, or the cloud's host stubs (-DNVGA_HOST_STUBS=1), where
 // the kext's translation units are compiled only to check their vtables (tools/check_vtable_obj.py), never run.
 #pragma once
-#include "gen/iofam2_25G342.h"
+// The family layer's build: build_kext.sh passes NVGA_IOFAM_HEADER/NVGA_IOFAM_FIELDS_HEADER for the target macOS build
+// (kern.osversion must equal NVGA_IOFAM_BUILD at probe); 25G342 when nothing is passed (CI, host checks).
+#ifndef NVGA_IOFAM_HEADER
+#define NVGA_IOFAM_HEADER "gen/iofam2_25G342.h"
+#define NVGA_IOFAM_FIELDS_HEADER "gen/iofam2_25G342_fields.h"
+#endif
+#include NVGA_IOFAM_HEADER
 
 #if NVGA_HOST_STUBS
 extern "C" void IOLog(const char *, ...) __attribute__((format(printf, 1, 2)));
