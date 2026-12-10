@@ -10,6 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* framebuffer fetch (fetch_prepare) needs the textures package; the render package's own host test links without it, and
+ * a fetch draw there fails with a reason instead of the link */
+int nvg_texture_create(struct nvg_device *, const struct nvg_texture_desc *, struct nvg_texture **, char *, size_t) __attribute__((weak));
+void nvg_texture_destroy(struct nvg_device *, struct nvg_texture *) __attribute__((weak));
+void nvg_blit_copy_texture(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3], const uint32_t[3],
+                           struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3]) __attribute__((weak));
+void nvg_stage_set_texture(struct nvg_cmd *, int, uint32_t, struct nvg_texture *) __attribute__((weak));
+
 #define NSTAGES 2
 #define MAX_RVARIANTS 12u
 #define VIS_QUERIES_PER_POOL 64u
@@ -448,6 +456,7 @@ struct att {   /* one attachment of the pass as Vulkan begins it */
     VkClearValue clear;
     VkResolveModeFlagBits mode;
     struct nvg_hz_use use, res_use;
+    uint32_t level, base, nlay;   /* the level and slices of the texture the pass renders to (framebuffer fetch copies them) */
 };
 struct use_slot { uint64_t key; uint32_t index; };
 struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
@@ -476,6 +485,8 @@ struct rcmd {
     struct nvg_render_pipeline *pipe;
     VkPipeline bound;
     int pipe_checked;
+    struct nvg_texture *fscratch[8];   /* framebuffer fetch: the copy of colour attachment n a draw reads (2D array, the attachment's size) */
+    int fetch_valid;                   /* the copies hold what the attachments hold now: no draw has been recorded since */
     struct nvg_depth_stencil_desc ds;
     VkViewport viewport; VkRect2D scissor;
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
@@ -509,6 +520,7 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     for (size_t i = 0; i < x->npools; i++)
         r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
     free(x->vis_pools); free(x->vis);
+    for (int i = 0; i < 8; i++) if (x->fscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fscratch[i]);   /* once the GPU is done with them */
     free(x->uses); free(x->hash);
     free(x);
 }
@@ -616,6 +628,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     }
     uint32_t lc = is3d ? 1 : layers, bl = is3d ? 0 : base;
     o->use = nvg_texture_use(t, a->level, 1, bl, lc, 0, 0, 0);
+    o->level = a->level; o->base = bl; o->nlay = lc;
     if (kind == 0) {
         o->use.stages = NVG_STAGE_COLOR_ATTACHMENT_OUT;
         o->use.access = NVG_ACCESS_COLOR_ATTACHMENT_READ | NVG_ACCESS_COLOR_ATTACHMENT_WRITE;
@@ -677,7 +690,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
 
 static void state_defaults(struct rcmd *x)
 {
-    x->pipe = NULL; x->pipe_checked = 0;
+    x->pipe = NULL; x->pipe_checked = 0; x->fetch_valid = 0;
     nvg_depth_stencil_default(&x->ds);
     x->viewport = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
     x->scissor = (VkRect2D){ { 0, 0 }, x->extent };
@@ -1330,6 +1343,68 @@ static const VkPrimitiveTopology prim_topo[5] = { VK_PRIMITIVE_TOPOLOGY_POINT_LI
     VK_PRIMITIVE_TOPOLOGY_LINE_STRIP, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP };
 static const uint8_t prim_class[5] = { NVG_TOPO_POINT, NVG_TOPO_LINE, NVG_TOPO_LINE, NVG_TOPO_TRIANGLE, NVG_TOPO_TRIANGLE };
 
+/* Framebuffer fetch ([[color(n)]]) by copies, as the fork does it (written here, not taken from it): a draw whose fragment
+ * function reads attachments ends the segment, so what was drawn is in them, copies each to a scratch image of its own and
+ * binds that at the fragment texture slot the shader reads it at (air2nvvm turns [[color(n)]] into a texel load at the
+ * pixel's position, layer = the fragment's layer). The scratch images live as long as the command buffer; the copies
+ * are made again only when a draw was recorded since the last ones. The slot is the encoder's binding from here on. */
+static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
+{
+    struct nvg_cmd *c = x->c;
+    if (!nvg_texture_create || !nvg_blit_copy_texture || !nvg_stage_set_texture) {
+        nvg_cmd_fail(c, -1, "framebuffer fetch needs the textures package");
+        return -1;
+    }
+    for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
+        uint32_t n = (uint32_t)__builtin_ctz(m);
+        if (n >= x->ncolor || !x->color[n].tex) {
+            nvg_cmd_fail(c, -1, "the fragment function reads [[color(%u)]] and the pass has no colour attachment %u", n, n);
+            return -1;
+        }
+        if (x->color[n].tex->desc.sample_count > 1) {
+            nvg_cmd_fail(c, -1, "[[color(%u)]] of a multisample attachment: framebuffer fetch is not emulated for it", n);
+            return -1;
+        }
+    }
+    if (!x->fetch_valid) {
+        /* the first segment has not begun its pass: end it even with no draws, so its load action (a clear) is applied */
+        if (x->seg || x->segment == 0) {
+            segment_end(x, 0);
+            if (c->error) return -1;
+        }
+        for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
+            uint32_t n = (uint32_t)__builtin_ctz(m);
+            struct att *a = &x->color[n];
+            uint32_t w = a->tex->desc.width >> a->level, h = a->tex->desc.height >> a->level;
+            w = w ? w : 1; h = h ? h : 1;
+            struct nvg_texture *sc = x->fscratch[n];
+            if (sc && (sc->desc.width != w || sc->desc.height != h || sc->desc.array_length != a->nlay ||
+                       sc->desc.pixel_format != a->tex->desc.pixel_format)) {
+                nvg_texture_destroy(c->d, sc);
+                x->fscratch[n] = sc = NULL;
+            }
+            if (!sc) {
+                struct nvg_texture_desc td = { NVG_TEX_2D_ARRAY, a->tex->desc.pixel_format, w, h, 1, 1, a->nlay, 1, 0, NVG_STORAGE_PRIVATE, 0 };
+                char why[160];
+                int r = nvg_texture_create(c->d, &td, &sc, why, sizeof why);
+                if (r) { nvg_cmd_fail(c, r, "framebuffer fetch copy of [[color(%u)]]: %s", n, r == -1 ? why : "no memory or a Vulkan error"); return -1; }
+                x->fscratch[n] = sc;
+            }
+            const uint32_t origin[3] = { 0, 0, 0 }, size[3] = { w, h, 1 };
+            for (uint32_t l = 0; l < a->nlay; l++) {
+                nvg_blit_copy_texture(c, a->tex, a->base + l, a->level, origin, size, sc, l, 0, origin);
+                if (c->error) return -1;
+            }
+        }
+        x->fetch_valid = 1;
+    }
+    for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
+        uint32_t n = (uint32_t)__builtin_ctz(m);
+        nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, p->desc.fetch_slot[n], x->fscratch[n]);
+    }
+    return c->error ? -1 : 0;
+}
+
 VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype)
 {
     struct rcmd *x = enc(c, "draw");
@@ -1360,6 +1435,8 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     VkPipeline vp;
     VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3, &vp, why, sizeof why);
     if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
+    if (p->desc.fetch_mask && fetch_prepare(x, p)) return VK_NULL_HANDLE;
+    x->fetch_valid = 0;   /* this draw writes the attachments */
     VkCommandBuffer cb = segment(x);
     if (!cb) return VK_NULL_HANDLE;
     struct nvg_device *d = c->d;

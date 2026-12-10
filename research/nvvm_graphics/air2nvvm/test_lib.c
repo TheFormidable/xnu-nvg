@@ -47,6 +47,7 @@ int main(int argc, char **argv) {
             for (unsigned i = 0; i < in->n_twin; i++)
                 fprintf(g, " %u:%u:%u:%u:%u:%u", in->twin[i].location, in->twin[i].size, in->twin[i].read, in->twin[i].type, in->twin[i].interp, in->twin[i].aux);
         }
+        for (unsigned i = 0; i < 8; i++) if (in->fetch_mask >> i & 1) fprintf(g, " fetch %u:%u", i, in->fetch_slot[i]);
         fputc('\n', g); bad |= fclose(g) != 0;
     } else bad = 1;
     air2nvvm_out_free(&o[0]); air2nvvm_out_free(&o[1]); free(air);
