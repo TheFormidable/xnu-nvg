@@ -361,8 +361,30 @@ uint64_t nvgak::a4_plane_offset(OSObject *surf, uint32_t plane)
 // Under the family's lock, RM open. The plane `plane` (an index, NVGA_PLANE_RANGED stripped) of the IOSurface `surf`
 // (looked up for the caller) in the core: registered now if it is not yet. NVGA_ST_OK or the refusal. keep: NVGA
 // holds the IOSurface while the plane is registered (a plane no device cache owns, increment 1).
+// Under the family's lock. An IOSurface id is reused once its surface is gone, and our grants keep the old plane's slot
+// until the task ends: a slot of this id on other memory belongs to a dead surface (K1 24H241 18:03: surface 4 was
+// 1920x1080, then 1920x24 with the old 8 MB of video memory, and every bind of a reused id answered BUSY). Dropped:
+// RM keeps the video memory while a client still holds its dup of it. A slot a device cache or a flip still holds stays.
+static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
+{
+    IOMemoryDescriptor *md = surf && id ? nvga_ios_md(surf) : nullptr;
+    if (!md)
+        return;
+    for (uint32_t k = 0; k < NVGA_A4_PLANES; k++) {
+        struct nvga_plane *p = &s->planes[k];
+        if (p->surface != id || !s->side[k].sys || s->side[k].res || s->side[k].surface || s->side[k].whole == md)
+            continue;
+        IOLog("NVGA: A4: superficie %u plano %u: el id es de otra IOSurface ahora; plano viejo retirado\n", id, p->plane);
+        nvga_plane_remove(&s->core, id, p->plane);
+        OSSafeReleaseNULL(s->side[k].sys);
+        s->side[k].whole = nullptr;
+        s->side[k].detached = false;
+    }
+}
+
 static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t plane, task_t task, bool keep)
 {
+    a4_drop_stale(s, surf, id);
     const int existing = plane_slot(s, id, plane);
     if (existing >= 0)
         return s->side[existing].detached ? NVGA_ST_BUSY : NVGA_ST_OK;
@@ -734,6 +756,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
             fail = NVGA_ST_RM;
         } else {
             compositor_once(s);
+            a4_drop_stale(s, surf, id);
             uint32_t idx = plane & 0xffffu;
             switch (selector) {
             case NVGA_SEL_SURF_GRANT:
@@ -895,6 +918,7 @@ uint32_t nvgak::a4_bind(NVGAccelerator *a, OSObject *surf, uint32_t plane, NVGAR
     const uint32_t id = nvga_ios_id(surf);
     if (!id)
         return NVGA_ST_NO_SURFACE;
+    a4_drop_stale(s, surf, id);
     int k = plane_slot(s, id, plane);
     if (k >= 0 && s->side[k].detached) {
         // The process dropped this IOSurface's texture and makes one again: our grants keep the slot until the task

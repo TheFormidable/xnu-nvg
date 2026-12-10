@@ -836,7 +836,7 @@ static void t_texture(struct nvg_buffer *zero)
     CHECK_PX(px, 50, 10, GREEN);
     CHECK_PX(px, 10, 50, BLUE);
     CHECK_PX(px, 50, 50, BLUE);
-    /* a texture that is the pass's attachment and sampled in it: refused by the hazard rules (two layouts) */
+    /* a texture that is the pass's attachment and sampled in it: both in GENERAL, as Metal lets an app do */
     c = nvg_cmd_create(D, Q);
     pp = pass1(src, NVG_LOAD_LOAD, NULL);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
@@ -845,8 +845,8 @@ static void t_texture(struct nvg_buffer *zero)
     bind_tex(c, src, smp.sampler);
     CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
     nvg_render_end(c);
-    CHECK(nvg_cmd_error(c) != 0);
-    nvg_cmd_release(c);
+    CHECK(nvg_cmd_error(c) == 0);
+    run(c);
     nvg_buffer_destroy(D, vb);
     nvg_render_pipeline_destroy(D, p);
     nvg_render_pipeline_destroy(D, pc);

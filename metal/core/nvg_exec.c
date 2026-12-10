@@ -393,6 +393,13 @@ static size_t hz_merge_mips(struct nvg_hz_image_barrier *ib, size_t n)
     return k;
 }
 
+static int hz_shares_general(uint32_t a, uint32_t b)
+{
+    const uint32_t other = a == NVG_LAYOUT_SHADER_READ_ONLY ? b : b == NVG_LAYOUT_SHADER_READ_ONLY ? a : 0;
+    return other == NVG_LAYOUT_COLOR_ATTACHMENT || other == NVG_LAYOUT_DEPTH_STENCIL || other == NVG_LAYOUT_GENERAL ||
+           a == NVG_LAYOUT_GENERAL || b == NVG_LAYOUT_GENERAL;
+}
+
 int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, struct nvg_hz_barriers *out)
 {
     size_t np = 0;
@@ -429,7 +436,13 @@ int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, stru
                 struct hz_sub *s = &r->sub[si];
                 if (s->pt_serial == h->serial) {
                     struct hz_pending *p = &h->pend[s->pt_index];
-                    if (r->mips && p->layout != us->layout) return -1;
+                    if (r->mips && p->layout != us->layout) {
+                        /* K1 24H241 18:03: 15 of WindowServer's command buffers failed here, a texture sampled while it
+                         * is (a mip of it) the attachment or storage. Metal runs that; GENERAL serves both, and the 620
+                         * driver on NVIDIA gives layouts no meaning in memory. Any other pair stays an error. */
+                        if (!hz_shares_general(p->layout, us->layout)) return -1;
+                        p->layout = NVG_LAYOUT_GENERAL;
+                    }
                     p->stages |= us->stages;
                     p->access |= us->access;
                     continue;

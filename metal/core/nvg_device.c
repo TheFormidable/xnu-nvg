@@ -60,6 +60,29 @@ static int host_visible(const struct nvg_device *d, uint32_t type)
 {
     return (d->mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
 }
+/* K1 24H241 18:03: WindowServer's allocations of 16.5 MB and up answered -2 without a call to the RM (8 MB ones and the
+ * 64 MB blocks of startup did not). Which sizes of this type the driver takes now, and whether the device address flag
+ * matters: each is freed at once. At the first refusal and, for the comparison, when the device is made. */
+static void size_probe(struct nvg_device *d, uint32_t type, const char *when)
+{
+    static const uint32_t mib[] = { 8, 16, 18, 32, 64, 96 };
+    char line[200] = "";
+    size_t at = 0;
+    for (uint32_t i = 0; i < sizeof mib / sizeof *mib && at < sizeof line; i++) {
+        for (int plain = 0; plain < 2 && at < sizeof line; plain++) {
+            VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, NULL, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
+            VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, plain ? NULL : &fl, (uint64_t)mib[i] << 20, type };
+            VkDeviceMemory m = VK_NULL_HANDLE;
+            const VkResult r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
+            if (!r) d->vk.FreeMemory(d->dev, m, NULL);
+            at += (size_t)snprintf(line + at, sizeof line - at, " %u%s:%d", mib[i], plain ? "p" : "", r);
+        }
+    }
+    fprintf(stderr, "nvg: sizes of type %u %s (MiB, p: no device address):%s\n", type, when, line);
+#ifdef __APPLE__
+    syslog(LOG_NOTICE, "NVGMetal: sizes of type %u %s (MiB, p: no device address):%s", type, when, line);
+#endif
+}
 /* K1 24H241 (16:03-16:47): a 63 MiB buffer and a 4K RGBA16F image were refused with no refusal of the facade. Say what
  * the driver answered, what it believes is free, and the facade's last calls (the first 8 refusals). */
 static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, VkResult r)
@@ -79,6 +102,8 @@ static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, Vk
                                    (unsigned long long)p2.memoryProperties.memoryHeaps[i].size,
                                    (unsigned long long)b.heapBudget[i], (unsigned long long)b.heapUsage[i]);
     }
+    static atomic_int probed;
+    if (!atomic_exchange(&probed, 1)) size_probe(d, type, "after a refusal");
     nvg_facade_flush("vkAllocateMemory refused");
     fprintf(stderr, "nvg: vkAllocateMemory of %llu bytes (type %u, heap %u) answered %d;%s\n", (unsigned long long)size, type,
             type < d->mem.memoryTypeCount ? d->mem.memoryTypes[type].heapIndex : 99, r, heaps);
@@ -428,6 +453,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         d->caps.private_heap_bytes = d->mem.memoryHeaps[d->mem.memoryTypes[tp].heapIndex].size;
         d->caps.shared_heap_bytes = d->mem.memoryHeaps[d->mem.memoryTypes[ts].heapIndex].size;
     }
+#ifdef __APPLE__
+    if (!strcmp(getprogname(), "WindowServer")) { size_probe(d, d->type_private, "at startup"); size_probe(d, d->type_shared, "at startup"); }
+#endif
     if (!(d->alloc = nvg_allocator_create(block_alloc, block_free, d)) || !(d->rids = nvg_rid_table_create(1u << 20))) {
         nvg_say(why, why_len, "out of memory"); goto fail;
     }
