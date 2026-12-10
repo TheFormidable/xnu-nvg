@@ -37,6 +37,17 @@ KCC=(xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isyst
 CXX=(xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -std=gnu++17
      -fno-rtti -fno-exceptions -fapple-kext -O2 -Wall -Werror -Wno-inconsistent-missing-override
      -Wno-overloaded-virtual -Wno-unused-parameter -Wno-unused-command-line-argument "${INC[@]}")
+# The family layer's build: NVGA_IOFAM, else this Mac's build when the repository has its table, else 25G342.
+IOFAM=$(printenv NVGA_IOFAM 2>/dev/null || true)
+if [ -z "$IOFAM" ]; then
+  IOFAM=$(sw_vers -buildVersion 2>/dev/null || true)
+  [ -n "$IOFAM" ] && [ -s "$A/interop/iofam2-$IOFAM.json" ] || IOFAM=25G342
+fi
+for f in "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" "$X/gen/iofam2_${IOFAM}_fields.h"; do
+  [ -s "$f" ] || die "family layer $IOFAM: missing $f"
+done
+CXX+=("-DNVGA_IOFAM_HEADER=\"gen/iofam2_$IOFAM.h\"" "-DNVGA_IOFAM_FIELDS_HEADER=\"gen/iofam2_${IOFAM}_fields.h\"")
+say "family layer: $IOFAM"
 rm -rf "$O/obj"; mkdir -p "$O/obj"
 
 # 1 -------------------------------------------------------------------------------------------------------------------
@@ -101,7 +112,7 @@ fi
 # kmutil libraries also resolves symbols only com.apple.kpi.private exports, which kmutil then refuses to link into
 # the auxiliary collection (thread_call_cancel_wait, 13th K1 preparation): every undefined symbol must be a public KPI
 # (xnu's exports, interop/xnu-12377.1.9-kpi-x86_64.txt) or a class of the families in OSBundleLibraries.
-if python3 -I "$A/tools/check_kpi.py" "$A/interop/xnu-12377.1.9-kpi-x86_64.txt" "$A/interop/iofam2-25G342.json" \
+if python3 -I "$A/tools/check_kpi.py" "$A/interop/xnu-12377.1.9-kpi-x86_64.txt" "$A/interop/iofam2-$IOFAM.json" \
      "$O/undefined.txt" > "$O/kpi.txt" 2>&1; then say "check public KPI only: $(tail -1 "$O/kpi.txt")"
 else say "check public KPI only: FAIL (kpi.txt): $(grep -m5 'NOT A KPI' "$O/kpi.txt" | tr '\n' ' ')"; fail=1; fi
 kmutil print-diagnostics -p "$B" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
@@ -124,23 +135,23 @@ print("\n".join(map(str, f[:5])))' "$O/disasm.txt" > "$O/frames.txt" || true
 say "largest stack frames (bytes): $(tr '\n' ' ' < "$O/frames.txt")"
 CLASSES=$(sed -n '/#define NVGA_KEXT_CLASSES/,/^$/p' "$X/NVGAccelerator.h" | grep -o '[A-Za-z0-9]*=[A-Za-z0-9]*')
 ARGS=(); for c in $CLASSES; do ARGS+=(--class "$c"); done
-python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$X/gen/iofam2_25G342.h" \
+python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" \
     --sdk "$SDK" --cxx "xcrun clang++" --keep "$O/probe" > "$O/check-probe.txt" 2>&1 \
   && say "check vtables (family probe): $(tail -1 "$O/check-probe.txt")" \
   || { say "check vtables (family probe): FAIL (check-probe.txt)"; fail=1; }
-python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$X/gen/iofam2_25G342.h" \
+python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" \
     --obj "$O/obj/NVGAccelerator.o" "${ARGS[@]}" > "$O/check-kext.txt" 2>&1 \
   && say "check vtables (kext classes): $(tail -1 "$O/check-kext.txt")" \
   || { say "check vtables (kext classes): FAIL (check-kext.txt)"; fail=1; }
 # A8: the classes of nvga_fam_ctx.cpp, whose vtables are in its own object (nvga_fam.h, NVGA_FAM_CTX_CLASSES)
 CLASSES=$(sed -n '/#define NVGA_FAM_CTX_CLASSES/,/^$/p' "$X/nvga_fam.h" | grep -o '[A-Za-z0-9]*=[A-Za-z0-9]*')
 ARGS=(); for c in $CLASSES; do ARGS+=(--class "$c"); done
-python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$X/gen/iofam2_25G342.h" \
+python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" \
     --obj "$O/obj/nvga_fam_ctx.o" "${ARGS[@]}" > "$O/check-fam-ctx.txt" 2>&1 \
   && say "check vtables (A8 contexts): $(tail -1 "$O/check-fam-ctx.txt")" \
   || { say "check vtables (A8 contexts): FAIL (check-fam-ctx.txt)"; fail=1; }
 # 0.6.0: the RMT front for sandboxed openers (nvga_fam_rmc_kext.cpp), an IOAccelSharedUserClient2 by class
-python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$X/gen/iofam2_25G342.h" \
+python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" \
     --obj "$O/obj/nvga_fam_rmc_kext.o" --class NVGARMTClient=IOAccelSharedUserClient2 > "$O/check-rmt.txt" 2>&1 \
   && say "check vtables (RMT front): $(tail -1 "$O/check-rmt.txt")" \
   || { say "check vtables (RMT front): FAIL (check-rmt.txt)"; fail=1; }
