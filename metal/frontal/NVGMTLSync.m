@@ -339,8 +339,8 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
 @end
 
 @implementation NVGMTLAccelerationStructureCommandEncoder (Sync)
-- (void)updateFence:(id<MTLFence>)fence { fence_update(self.nvgCommandBuffer, fence, NVG_STAGE_AS_BUILD | NVG_STAGE_AS_COPY); }
-- (void)waitForFence:(id<MTLFence>)fence { fence_wait(self.core, self.nvgCommandBuffer, fence, NVG_STAGE_AS_BUILD | NVG_STAGE_AS_COPY); }
+- (void)updateFence:(id<MTLFence>)fence { fence_update(self.nvgCommandBuffer, fence, NVG_STAGE_AS_BUILD); }
+- (void)waitForFence:(id<MTLFence>)fence { fence_wait(self.core, self.nvgCommandBuffer, fence, NVG_STAGE_AS_BUILD); }
 - (void)sampleCountersInBuffer:(id<MTLCounterSampleBuffer>)sb atSampleIndex:(NSUInteger)index withBarrier:(BOOL)barrier
 {
     struct nvg_counter_buffer *b = sample_core(self.nvgCommandBuffer, sb);
