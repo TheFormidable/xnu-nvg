@@ -107,3 +107,13 @@ fallo de import de IOSurface se distingue de uno de render.
 
 La última línea es `NVGMETAL_RENDER PASS n/n` o `FAIL` con lo que falló. Necesita el paquete de texturas (targets y
 blit de lectura). Solo se ejecuta en una ventana GPU que agenda el integrador.
+
+## Framebuffer fetch (`[[color(n)]]`) por copias
+
+air2nvvm lowera `[[color(n)]]` a una lectura de textura (`texelFetch` capa 0 en `FragCoord`) en el slot de fragmento
+`fetchBase + n`, donde `fetchBase` es el primer slot libre tras las texturas del shader; la reflexión lo da en
+`fetch_mask`/`fetch_slot[]` (`nvg_shader_function_info`). El frontal los pasa en `nvg_render_pipeline_desc`. Antes de cada
+draw de un pipeline con `fetch_mask`, `nvg_render_prepare_draw` termina el segmento (el primero aplica su clear), copia
+cada adjunto leído a una textura privada de scratch (`nvg_blit_copy_texture`) y la liga al slot (`nvg_stage_set_texture`).
+Límites: sobrescribe el binding de la app en ese slot; sin multimuestreo (se rechaza con el motivo); sin GPU validado.
+Prueba: `test_pkg_fetch.sh` (lavapipe).

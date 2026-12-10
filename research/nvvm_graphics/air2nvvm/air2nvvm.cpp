@@ -250,6 +250,7 @@ struct Ctx {
   bool allSsbo = false; std::set<unsigned> ssboIdx;
   std::map<unsigned, GlobalVariable *> ssboG;
   std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
+  unsigned fetchBase = 0, fetchMask = 0, fetchSlot[8] = {};  // [[color(n)]] reads: their texture slots start at fetchBase
   // --tex-heap: MetalTest's sampled-texture ABI. A [[texture(n)]] read without write access is a descriptor of the
   // bindless heap at set 2 binding 0 (one image[] variable per image type), indexed by the low 17 bits of address-table
   // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
@@ -3159,6 +3160,15 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (unsigned i = 0; i < n->getNumOperands(); ++i) if (i != at && i != at + 1) ops.push_back(n->getOperand(i));
       return MDNode::get(C, ops);
     };
+    // the first texture slot no direct texture argument of the function takes: where [[color(n)]] fetch copies are bound
+    for (const MDOperand &op : ins->operands()) {
+      auto *n = cast<MDNode>(op);
+      if (mdstr(n->getOperand(1)) != "air.texture") continue;
+      int64_t loc = after(n, "air.location_index", -1), count = 1;
+      for (unsigned i = 0; i + 2 < n->getNumOperands(); ++i)
+        if (mdstr(n->getOperand(i)) == "air.location_index" && isInt(n->getOperand(i + 2))) count = mdint(n->getOperand(i + 2));
+      if (loc >= 0) X.fetchBase = std::max<unsigned>(X.fetchBase, (unsigned)(loc + std::max<int64_t>(count, 1)));
+    }
     for (const MDOperand &op : ins->operands()) {
       bool present;
       auto *n = fcGate(cast<MDNode>(op), 1, present);
@@ -3363,15 +3373,13 @@ static int run(int argc, const char *const *argv, Io *io) {
         unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
         if (k > 4 || !(et->isFloatTy() || et->isHalfTy() || et->isIntegerTy(32)))
           fail("metadata", "a [[color(n)]] input of this type (32-bit float/integer or half, up to 4 components)");
-        std::string gname = "nvmtl.color_input." + std::to_string(rt);
-        auto *g = M.getGlobalVariable(gname, true);
-        if (!g) {
-          g = new GlobalVariable(M, X.i32(), true, GlobalValue::InternalLinkage, UndefValue::get(X.i32()), gname, nullptr,
-                                 GlobalValue::NotThreadLocal, 4);
-          Res r; r.kind = "input_attachment"; r.glob = gname; r.set = kFetchSet; r.binding = kFetchBase + rt; r.slot = rt;
-          r.comp = et->isFloatingPointTy() ? "f" : "u";
-          X.res.push_back(r);
-        }
+        // framebuffer fetch as a texture read (the fork's design, written here: the runtime copies the attachment to a
+        // scratch image before a draw that reads it and binds that image's view at fragment texture slot fetchBase + n,
+        // above every slot the function's own textures take, so the layout is the measured fixed one and no set 3 exists
+        if (X.fetchBase + rt >= 128) fail("resource", "[[color(" + Twine(rt) + ")]] needs a texture slot beyond Metal's 128");
+        TexInfo ti; ti.dim = "2darray"; ti.comp = et->isFloatingPointTy() ? "f" : "u"; ti.slot = X.fetchBase + rt;
+        auto *g = X.handleGlobal(X.texG, "texture", ti.slot, &ti);
+        X.fetchMask |= 1u << rt; X.fetchSlot[rt] = ti.slot;
         Value *h = B.CreateZExt(X.ldc(X.i32(), g), B.getInt64Ty());
         Value *pos = B.CreateFPToSI(X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0), FixedVectorType::get(X.i32(), 4));
         Value *layer = X.readAttr(X.i32(), 2, 4);
@@ -3778,6 +3786,11 @@ static int run(int argc, const char *const *argv, Io *io) {
        << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
     if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
     if (X.stage == "mesh") js << ",\"mesh\":{\"vertices\":" << X.meshNV << ",\"primitives\":" << X.meshNP << ",\"topology\":\"" << X.meshTopo << "\"}";
+    if (X.fetchMask) {  // [[color(n)]] reads: the attachment and the fragment texture slot its copy is bound at
+      js << ",\"fetch\":[";
+      for (unsigned i = 0, k = 0; i < 8; ++i) if (X.fetchMask >> i & 1) js << (k++ ? "," : "") << "{\"color\":" << i << ",\"slot\":" << X.fetchSlot[i] << "}";
+      js << "]";
+    }
     js << ",\"resources\":[";
     for (size_t i = 0; i < X.res.size(); ++i) {
       Res &r = X.res[i];
@@ -3804,6 +3817,8 @@ static int run(int argc, const char *const *argv, Io *io) {
       io->info.shared_bytes = X.sharedBytes;
       io->info.own_shared_bytes = ownShared;
       io->info.max_total_threads = maxTotalThreads;
+      io->info.fetch_mask = (uint8_t)X.fetchMask;
+      for (unsigned i = 0; i < 8; ++i) io->info.fetch_slot[i] = (uint8_t)X.fetchSlot[i];
     }
     js << ",\"notes\":[";
     for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
