@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef __APPLE__
+#include <syslog.h>
+#endif
 
 /* types shared with the other nvg-core files: nvg_device_internal.h */
 
@@ -557,6 +560,11 @@ static int alloc_retry(struct nvg_device *d, uint32_t type, uint64_t size, uint6
         if (!e) {
             fprintf(stderr, "nvg: allocation of %llu bytes (type %u) rescued after %ld ms and %d collections\n",
                     (unsigned long long)size, type, ms, tries);
+#ifdef __APPLE__
+            /* in WindowServer stderr goes nowhere: the unified log is where NVGMTLLog writes (syslog) */
+            syslog(LOG_NOTICE, "NVGMetal: allocation of %llu bytes (type %u) rescued after %ld ms and %d collections",
+                   (unsigned long long)size, type, ms, tries);
+#endif
             return 0;
         }
         if (ms >= budget || nvg_pq_retired(d->pq) >= nvg_pq_committed(d->pq)) {
@@ -578,10 +586,15 @@ void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n)
 {
     pthread_mutex_lock(&d->mu);
     const struct nvg_alloc_stats s = nvg_alloc_stats(d->alloc);
+    const size_t ndef = d->ndef;
     pthread_mutex_unlock(&d->mu);
-    snprintf(buf, n, "in use %llu MiB in %llu allocations, %llu blocks (%llu MiB), %llu dedicated (%llu MiB)",
+    /* releases waiting on the queue (a6618bb: VRAM already dead is held until its commit retires) */
+    const unsigned long long com = d->pq ? (unsigned long long)nvg_pq_committed(d->pq) : 0, ret = d->pq ? (unsigned long long)nvg_pq_retired(d->pq) : 0;
+    snprintf(buf, n, "in use %llu MiB in %llu allocations, %llu blocks (%llu MiB), %llu dedicated (%llu MiB); %zu releases "
+             "deferred, queue committed %llu retired %llu",
              (unsigned long long)(s.used_bytes >> 20), (unsigned long long)s.allocations, (unsigned long long)s.blocks,
-             (unsigned long long)(s.block_bytes >> 20), (unsigned long long)s.dedicated, (unsigned long long)(s.dedicated_bytes >> 20));
+             (unsigned long long)(s.block_bytes >> 20), (unsigned long long)s.dedicated, (unsigned long long)(s.dedicated_bytes >> 20),
+             ndef, com, ret);
 }
 void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al)
 {

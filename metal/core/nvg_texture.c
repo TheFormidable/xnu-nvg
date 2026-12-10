@@ -458,7 +458,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
         uint64_t size = (mr.size + g - 1) / g * g;
         if (type < 0 || (r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL))) {
-            char held[160];
+            char held[256];
             nvg_dev_mem_note(d, held, sizeof held);
             nvg_say(why, n, "image memory (%llu bytes, type %d): %d; device %s", (unsigned long long)size, type, type < 0 ? -1 : r, held);
             td->vk.DestroyImage(d->dev, t->image, NULL); free(a);
