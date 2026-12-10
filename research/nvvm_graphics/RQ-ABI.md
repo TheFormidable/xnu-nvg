@@ -23,7 +23,7 @@ first query of the function). The only other i16 constant seen is the `2` of tra
 | ...ObjectToWorldEXT / WorldToObjectEXT | `<4 x float> nv_rq_load_committed_{object_to_world,world_to_object}_row_{0,1,2}` (one row each, 3 rows: the 4x3 matrix transposed) |
 | rayQueryConfirmIntersectionEXT | `void nv_rq_commit_nonopaque_triangle_hit(ptr q, i16 0)` |
 | rayQueryGenerateIntersectionEXT(q, t) | `void nv_rq_commit_procedural_primitive_hit(ptr q, i16 0, float t)` |
-| rayQueryGetIntersectionCandidateAABBOpaqueEXT | `i1 nv_rq_read_candidate_nonopaque` (the SPIR-V result is its negation; confirm in rq_candidate.comp.ll) |
+| rayQueryGetIntersectionCandidateAABBOpaqueEXT | `i1 nv_rq_read_candidate_nonopaque` (the SPIR-V result is its negation: `xor i1 %x, true`) |
 
 The shaders read only committed values except where noted; candidate reads of ids/barycentrics/object ray are not in the
 corpus yet (add `rq_candidate_ids.comp` when the lowering needs them). Rules: no GPU, no SPIR-V in production; this is the
