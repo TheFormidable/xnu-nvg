@@ -1199,6 +1199,13 @@ static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct 
     p3_trim(d, pd);
     struct nvg_texture *t = NULL;
     int r = nvg_texture_create(d, desc, &t, why, why_len);
+    if (r || !t) {
+        /* no memory for the image (the fork's texrc_give_back_all): the cache's idle images go back first, then once more */
+        p3_evict(d, pd, 1);
+        nvg_device_collect(d);
+        t = NULL;
+        r = nvg_texture_create(d, desc, &t, why, why_len);
+    }
     if (r || !t) return r ? r : -1;
     struct nvg_surface_texture *st = calloc(1, sizeof *st);
     if (!st) { nvg_texture_destroy(d, t); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
