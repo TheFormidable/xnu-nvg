@@ -32,7 +32,7 @@ no carga ni instala kexts y no modifica EFI/USB. Detalles: [docs/BUILD-INDEPENDI
 Las mediciones físicas documentadas en stages anteriores pertenecen a una configuración previa y no prueban esta
 reconstrucción independiente. En esta rama, el código y los scripts se revisan por etapas; cada resultado nuevo debe
 identificar si es una prueba de host, una compilación, o una ejecución sobre hardware real. El plan y los bloqueos
-actuales están en [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). El trabajo no se declara operativo
+actuales están en [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md), y la medición de dependencia por kext en [docs/INDEPENDENCIA-KEXT.md](docs/INDEPENDENCIA-KEXT.md). El trabajo no se declara operativo
 hasta volver a validarlo con la configuración independiente en K1.
 
 Última medición local (2026-12-10): build independiente completo PASS; K1 `prepare` PASS (herramientas de usuario,
