@@ -6,7 +6,9 @@ case "$(uname -s)" in
  Darwin)
    [[ $(uname -m) == x86_64 ]] || { echo "Intel macOS required" >&2; exit 2; }
    compiler=(xcrun --sdk macosx clang -arch x86_64)
-   opts=(-dynamiclib)
+   # the id build_inproc.sh used to set afterwards: built alone (build-independent.sh test), the dylib kept the
+   # temporary file's name and make_bundle.sh refused it (NVGB_BAD ... ../build/libnvg_abi.dylib.tmp.<pid>)
+   opts=(-dynamiclib -install_name @loader_path/libnvg_abi.dylib)
    iconv_lib=(-liconv)
    nvrm_lib=(-DNVG_UVM_IOKIT -framework IOKit -framework CoreFoundation)
    out=../build/libnvg_abi.dylib
