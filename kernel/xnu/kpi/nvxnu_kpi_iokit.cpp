@@ -783,7 +783,12 @@ extern "C" int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base
 }
 
 /* D-K35: IOPCIFamily tags each IODeviceMemory with its BAR register (getDeviceMemoryWithRegister matches tag & 0xff);
- * the list is the device's IODeviceMemory property, replaced whole with setDeviceMemory. */
+ * the list is the device's IODeviceMemory property, replaced whole with setDeviceMemory.
+ * D-K44 (K1 24H241, 2026-12-10 panic: page fault in this function, CR2 = RAX = the GOT entry's value): the kernel
+ * of 24H241 exports no IODeviceMemory::metaClass to kexts (kmutil libraries lists the symbol neither resolved nor
+ * unresolved), so OSDynamicCast(IODeviceMemory, ...) read through a pointer the boot linker made up: mapped or not
+ * by chance of the KASLR slide, which is why the early hangs came and went. The class is asked by name instead. The
+ * list is taken with copyProperty, retained, as IOPCIFamily may replace it while it configures the bus. */
 extern "C" int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys,
                                            unsigned long long size)
 {
@@ -798,14 +803,22 @@ extern "C" int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, un
         return -1;
     if (PE_parse_boot_argn("xnvgdevmem", &on, sizeof(on)) && on == 0)  /* bisection switch (seventh K1 boot) */
         return 0;
-    old = d->getDeviceMemory();
+    {
+        OSObject *p = d->copyProperty("IODeviceMemory");
+        old = p != NULL ? OSDynamicCast(OSArray, p) : NULL;
+        if (p != NULL && old == NULL)
+            p->release();
+    }
     n = (old != NULL) ? old->getCount() : 0;
     arr = OSArray::withCapacity(n + 1);
-    if (arr == NULL)
+    if (arr == NULL) {
+        if (old != NULL)
+            old->release();
         return -1;
+    }
     for (i = 0; i < n; i++) {
         OSObject *o = old->getObject(i);
-        IODeviceMemory *e = OSDynamicCast(IODeviceMemory, o);
+        IODeviceMemory *e = (o != NULL && o->metaCast("IODeviceMemory") != NULL) ? (IODeviceMemory *)o : NULL;
 
         if (e != NULL && !found && (e->getTag() & 0xffu) == reg) {
             tag = e->getTag();
@@ -815,6 +828,8 @@ extern "C" int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, un
         if (o != NULL)
             arr->setObject(o);
     }
+    if (old != NULL)
+        old->release();
     m = IODeviceMemory::withRange((IOPhysicalAddress)phys, (IOPhysicalLength)size);
     if (m == NULL) {
         arr->release();
