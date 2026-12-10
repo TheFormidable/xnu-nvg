@@ -1,0 +1,565 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core, package "rt": acceleration structures over VK_KHR_acceleration_structure (nvg_rt.h, README-rt.md). */
+#include "nvg_rt.h"
+#include "nvg_device_internal.h"
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define RT_POOL_QUERIES 64u
+#define RT_MAX_POOLS    8u
+
+struct rt_dev {                     /* the device's entry points, loaded once */
+    PFN_vkCreateAccelerationStructureKHR Create;
+    PFN_vkDestroyAccelerationStructureKHR Destroy;
+    PFN_vkGetAccelerationStructureBuildSizesKHR Sizes;
+    PFN_vkGetAccelerationStructureDeviceAddressKHR Address;
+    PFN_vkCmdBuildAccelerationStructuresKHR Build;
+    PFN_vkCmdCopyAccelerationStructureKHR Copy;
+    PFN_vkCmdWriteAccelerationStructuresPropertiesKHR WriteProps;
+    PFN_vkCreateQueryPool CreatePool;
+    PFN_vkDestroyQueryPool DestroyPool;
+    PFN_vkCmdResetQueryPool ResetPool;
+    PFN_vkCmdCopyQueryPoolResults CopyResults;
+};
+
+struct nvg_as {
+    struct nvg_device *d;
+    struct nvg_buffer *storage;
+    uint64_t size;
+    pthread_mutex_t mu;
+    VkAccelerationStructureKHR handle;
+    uint32_t type;                  /* 0 none yet, NVG_AS_PRIMITIVE / NVG_AS_INSTANCE */
+    uint32_t built_usage, ngeom;    /* of the last build: what a refit must match */
+    uint64_t nprim;
+    int built;
+};
+
+static void *rt_make(struct nvg_device *d)
+{
+    struct rt_dev *r = calloc(1, sizeof *r);
+    if (!r) return NULL;
+#define L(f, n) (r->f = (PFN_vk##n)nvg_dev_proc(d, "vk" #n))
+    L(Create, CreateAccelerationStructureKHR); L(Destroy, DestroyAccelerationStructureKHR);
+    L(Sizes, GetAccelerationStructureBuildSizesKHR); L(Address, GetAccelerationStructureDeviceAddressKHR);
+    L(Build, CmdBuildAccelerationStructuresKHR); L(Copy, CmdCopyAccelerationStructureKHR);
+    L(WriteProps, CmdWriteAccelerationStructuresPropertiesKHR); L(CreatePool, CreateQueryPool);
+    L(DestroyPool, DestroyQueryPool); L(ResetPool, CmdResetQueryPool); L(CopyResults, CmdCopyQueryPoolResults);
+#undef L
+    if (!r->Create || !r->Destroy || !r->Sizes || !r->Address || !r->Build || !r->Copy || !r->WriteProps || !r->CreatePool ||
+        !r->DestroyPool || !r->ResetPool || !r->CopyResults) { free(r); return NULL; }
+    return r;
+}
+static void rt_free(struct nvg_device *d, void *p) { (void)d; free(p); }
+static struct rt_dev *rt_get(struct nvg_device *d)
+{
+    if (!d->caps.accel_struct) return NULL;
+    return nvg_dev_ext(d, NVG_EXT_RT, rt_make, rt_free);
+}
+int nvg_rt_supported(const struct nvg_device *d) { return d && d->caps.accel_struct && d->caps.ray_query; }
+
+/* ---- pure helpers ---------------------------------------------------------------------------------------------------- */
+size_t nvg_as_instance_size(uint32_t type) { return type == NVG_AS_INSTANCE_DEFAULT ? 64 : type == NVG_AS_INSTANCE_USER_ID ? 68 : 0; }
+
+void nvg_as_convert_matrix(const float *m, uint32_t row_major, float *vk)
+{
+    if (row_major) { memcpy(vk, m, 12 * sizeof(float)); return; }
+    for (unsigned c = 0; c < 4; c++)
+        for (unsigned r = 0; r < 3; r++) vk[r * 4 + c] = m[c * 3 + r];
+}
+
+int nvg_as_convert_instance(const void *metal, uint32_t type, uint32_t row_major, uint64_t blas_address, void *vk64, char *why, size_t n)
+{
+    if (!nvg_as_instance_size(type)) { nvg_say(why, n, "instance descriptor type %u (motion and indirect descriptors are not supported)", type); return -1; }
+    const uint8_t *m = metal;
+    uint32_t options, mask, ift, index, user = 0;
+    memcpy(&options, m + 48, 4); memcpy(&mask, m + 52, 4); memcpy(&ift, m + 56, 4); memcpy(&index, m + 60, 4);
+    if (type == NVG_AS_INSTANCE_USER_ID) memcpy(&user, m + 64, 4);
+    (void)index;
+    if (mask == 0xFFFFFFFFu) mask = 0xFFu;       /* "every bit": the 8 bits the hardware has */
+    if (mask > 0xFFu) { nvg_say(why, n, "instance mask 0x%x has bits above the 8 the hardware tests", mask); return -1; }
+    if (user > 0xFFFFFFu) { nvg_say(why, n, "instance user id %u does not fit in 24 bits", user); return -1; }
+    if (ift > 0xFFFFFFu) { nvg_say(why, n, "intersection function table offset %u does not fit in 24 bits", ift); return -1; }
+    if ((options & NVG_AS_INST_OPAQUE) && (options & NVG_AS_INST_NON_OPAQUE)) { nvg_say(why, n, "instance is both opaque and non-opaque"); return -1; }
+    if (options & ~0xFu) { nvg_say(why, n, "unknown instance options 0x%x", options); return -1; }
+    /* Vulkan's default facing is counter-clockwise seen from the ray origin (measured: Mesa lavapipe reports a counter-
+     * clockwise triangle seen from its origin as front facing with no flag), Metal's default is clockwise: so Metal's
+     * default sets Vulkan's flip bit and Metal's FrontFacingWindingCounterClockwise clears it. The RTX has to confirm
+     * this with the rt probe's winding case before anything is announced (README-rt.md). */
+    uint32_t flags = (options & NVG_AS_INST_DISABLE_CULL ? VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR : 0) |
+                     (options & NVG_AS_INST_FRONT_CCW ? 0 : 0x2u /* VK_GEOMETRY_INSTANCE_TRIANGLE_FLIP_FACING_BIT_KHR */) |
+                     (options & NVG_AS_INST_OPAQUE ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : 0) |
+                     (options & NVG_AS_INST_NON_OPAQUE ? VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR : 0);
+    float mat[12], v[12];
+    memcpy(mat, m, 48);
+    nvg_as_convert_matrix(mat, row_major, v);
+    uint8_t *o = vk64;
+    memcpy(o, v, 48);
+    uint32_t w0 = user | (mask << 24), w1 = ift | (flags << 24);
+    memcpy(o + 48, &w0, 4); memcpy(o + 52, &w1, 4); memcpy(o + 56, &blas_address, 8);
+    return 0;
+}
+
+/* ---- the command buffer's state: conversions at commit, query pools ------------------------------------------------- */
+struct fixup {
+    int kind;                       /* 1 instances, 2 triangle transform */
+    const struct nvg_buffer *src; uint64_t src_off;
+    uint32_t stride, count, itype, row_major;
+    uint64_t *blas;                 /* instances: the address of each instanced structure (count of them: nblas) */
+    uint32_t nblas;
+    uint8_t *dst;                   /* upload memory */
+};
+struct rt_cmd {
+    struct fixup *fx; size_t nfx, capfx;
+    int hooked;
+    struct rt_dev *rt;
+    VkQueryPool pool[RT_MAX_POOLS]; unsigned npools, used;   /* used: queries taken in the last pool */
+};
+
+static int commit_fixups(struct nvg_cmd *c, void *arg)
+{
+    struct rt_cmd *x = arg;
+    char why[160];
+    for (size_t i = 0; i < x->nfx; i++) {
+        struct fixup *f = &x->fx[i];
+        if (!f->src->contents) { nvg_cmd_fail(c, -1, "acceleration structure input buffer is not CPU-visible at commit"); return -1; }
+        const uint8_t *s = (const uint8_t *)f->src->contents + f->src_off;
+        if (f->kind == 2) {
+            if (f->src_off + 48 > f->src->length) { nvg_cmd_fail(c, -1, "triangle transformation matrix outside its buffer"); return -1; }
+            float m[12], v[12];
+            memcpy(m, s, 48);
+            nvg_as_convert_matrix(m, f->row_major, v);
+            memcpy(f->dst, v, 48);
+            continue;
+        }
+        size_t isz = nvg_as_instance_size(f->itype);
+        uint64_t need = (uint64_t)(f->count ? f->count - 1 : 0) * f->stride + isz;
+        if (f->count && f->src_off + need > f->src->length) { nvg_cmd_fail(c, -1, "instance descriptors outside their buffer"); return -1; }
+        for (uint32_t k = 0; k < f->count; k++) {
+            const uint8_t *m = s + (uint64_t)k * f->stride;
+            uint32_t index;
+            memcpy(&index, m + 60, 4);
+            if (index >= f->nblas) { nvg_cmd_fail(c, -1, "instance %u uses acceleration structure %u of %u", k, index, f->nblas); return -1; }
+            if (nvg_as_convert_instance(m, f->itype, f->row_major, f->blas[index], f->dst + (size_t)k * 64, why, sizeof why)) {
+                nvg_cmd_fail(c, -1, "instance %u: %s", k, why); return -1;
+            }
+        }
+    }
+    return 0;
+}
+static void *rtc_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct rt_cmd)); }
+static void rtc_release(struct nvg_cmd *c, void *p)
+{
+    struct rt_cmd *x = p;
+    for (unsigned i = 0; x->rt && i < x->npools; i++) x->rt->DestroyPool(c->d->dev, x->pool[i], NULL);
+    for (size_t i = 0; i < x->nfx; i++) free(x->fx[i].blas);
+    free(x->fx); free(x);
+}
+static struct rt_cmd *rtc_get(struct nvg_cmd *c)
+{
+    struct rt_cmd *x = nvg_cmd_ext(c, NVG_EXT_RT, rtc_make, rtc_release);
+    if (!x) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); return NULL; }
+    if (!x->rt && !(x->rt = rt_get(c->d))) { nvg_cmd_fail(c, -1, "ray tracing is not enabled on this device"); return NULL; }
+    if (!x->hooked) {
+        if (nvg_cmd_on_commit(c, commit_fixups, x)) return NULL;
+        x->hooked = 1;
+    }
+    return x;
+}
+static struct fixup *fixup_add(struct nvg_cmd *c, struct rt_cmd *x)
+{
+    if (x->nfx == x->capfx) {
+        if (nvg_grow((void **)&x->fx, &x->capfx, x->nfx + 1, sizeof *x->fx)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); return NULL; }
+    }
+    struct fixup *f = &x->fx[x->nfx++];
+    memset(f, 0, sizeof *f);
+    return f;
+}
+
+/* ---- descriptors to Vulkan's --------------------------------------------------------------------------------------- */
+struct vkfmt { uint32_t metal; VkFormat vk; uint32_t bytes, comp; };
+static const struct vkfmt vk_formats[] = {
+    { NVG_AS_VF_FLOAT3, VK_FORMAT_R32G32B32_SFLOAT, 12, 4 }, { NVG_AS_VF_FLOAT2, VK_FORMAT_R32G32_SFLOAT, 8, 4 },
+    { NVG_AS_VF_HALF4, VK_FORMAT_R16G16B16A16_SFLOAT, 8, 2 }, { NVG_AS_VF_HALF2, VK_FORMAT_R16G16_SFLOAT, 4, 2 },
+    { NVG_AS_VF_SHORT4N, VK_FORMAT_R16G16B16A16_SNORM, 8, 2 }, { NVG_AS_VF_SHORT2N, VK_FORMAT_R16G16_SNORM, 4, 2 },
+};
+static const struct vkfmt *fmt_of(uint32_t metal)
+{
+    for (size_t i = 0; i < sizeof vk_formats / sizeof *vk_formats; i++) if (vk_formats[i].metal == metal) return &vk_formats[i];
+    return NULL;
+}
+
+struct geoms {
+    VkAccelerationStructureGeometryKHR *g;
+    VkAccelerationStructureBuildRangeInfoKHR *range;
+    uint32_t *prims;
+    uint32_t n;
+    uint64_t nprim;
+    struct nvg_hz_use *use; size_t nuse, capuse;      /* the hazard uses of what the build reads */
+    VkBuildAccelerationStructureFlagsKHR flags;
+};
+static void geoms_free(struct geoms *g) { free(g->g); free(g->range); free(g->prims); free(g->use); memset(g, 0, sizeof *g); }
+static int use_add(struct geoms *g, const struct nvg_buffer *b, uint64_t stages, uint64_t access)
+{
+    if (!b) return 0;
+    if (g->nuse == g->capuse && nvg_grow((void **)&g->use, &g->capuse, g->nuse + 1, sizeof *g->use)) return -1;
+    g->use[g->nuse++] = (struct nvg_hz_use){ b->rid, 0, 0, 0, 0, stages, access, 0 };
+    return 0;
+}
+static int in_buffer(const struct nvg_buffer *b, uint64_t off, uint64_t len) { return b && off <= b->length && len <= b->length - off; }
+
+/* c == NULL: a size query (no addresses, no conversions) */
+static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_as_desc *desc, struct geoms *o, char *why, size_t n)
+{
+    memset(o, 0, sizeof *o);
+    const struct nvg_device_caps *cap = &d->caps;
+    o->flags = VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR |
+               (desc->usage & NVG_AS_USAGE_REFIT ? VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR : 0) |
+               (desc->usage & NVG_AS_USAGE_PREFER_FAST_BUILD ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
+                                                             : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR);
+    if (desc->usage & ~7u) { nvg_say(why, n, "unknown acceleration structure usage 0x%x", desc->usage); return -1; }
+    struct rt_cmd *x = NULL;
+    if (c && !(x = rtc_get(c))) { nvg_say(why, n, "%s", nvg_cmd_error_text(c) ? nvg_cmd_error_text(c) : "command buffer state"); return -1; }
+    uint32_t ng = desc->type == NVG_AS_INSTANCE ? 1 : desc->ngeom;
+    if (desc->type != NVG_AS_PRIMITIVE && desc->type != NVG_AS_INSTANCE) { nvg_say(why, n, "acceleration structure type %u", desc->type); return -1; }
+    if (!ng || (desc->type == NVG_AS_PRIMITIVE && !desc->geom)) { nvg_say(why, n, "no geometry"); return -1; }
+    if (ng > cap->as_max_geometries) { nvg_say(why, n, "%u geometries, the device builds %u", ng, cap->as_max_geometries); return -1; }
+    o->g = calloc(ng, sizeof *o->g); o->range = calloc(ng, sizeof *o->range); o->prims = calloc(ng, sizeof *o->prims);
+    if (!o->g || !o->range || !o->prims) { nvg_say(why, n, "out of memory"); goto fail; }
+    o->n = ng;
+    if (desc->type == NVG_AS_INSTANCE) {
+        size_t isz = nvg_as_instance_size(desc->instance_type);
+        uint32_t stride = desc->instance_stride ? desc->instance_stride : (uint32_t)isz;
+        if (!isz) { nvg_say(why, n, "instance descriptor type %u (motion and indirect descriptors are not supported)", desc->instance_type); goto fail; }
+        if (stride < isz || (stride & 3)) { nvg_say(why, n, "instance descriptor stride %u", stride); goto fail; }
+        if (desc->ninstances > cap->as_max_instances) { nvg_say(why, n, "%u instances, the device builds %llu", desc->ninstances, (unsigned long long)cap->as_max_instances); goto fail; }
+        o->g[0].sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+        o->g[0].geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
+        o->g[0].geometry.instances = (VkAccelerationStructureGeometryInstancesDataKHR){
+            VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR, NULL, VK_FALSE, { 0 } };
+        o->prims[0] = desc->ninstances;
+        o->range[0].primitiveCount = desc->ninstances;
+        o->nprim = desc->ninstances;
+        if (c) {
+            if (!desc->instances || !desc->instances->contents) { nvg_say(why, n, "the instance descriptor buffer must be CPU-visible (Shared or Managed)"); goto fail; }
+            if (!desc->blas && desc->ninstances) { nvg_say(why, n, "no instanced acceleration structures"); goto fail; }
+            uint64_t need = desc->ninstances ? (uint64_t)(desc->ninstances - 1) * stride + isz : 0;
+            if (!in_buffer(desc->instances, desc->instances_offset, need)) { nvg_say(why, n, "instance descriptors outside their buffer"); goto fail; }
+            for (uint32_t i = 0; i < desc->nblas; i++)
+                if (!desc->blas[i] || desc->blas[i]->type != NVG_AS_PRIMITIVE || !desc->blas[i]->built) {
+                    nvg_say(why, n, "instanced acceleration structure %u is not a built primitive structure", i); goto fail;
+                }
+            VkDeviceAddress a; void *cpu; VkBuffer b; uint64_t off;
+            if (desc->ninstances) {
+                if (nvg_cmd_upload(c, desc->ninstances * 64u, 16, &cpu, &b, &off, &a)) { nvg_say(why, n, "upload memory for %u instances", desc->ninstances); goto fail; }
+                o->g[0].geometry.instances.data.deviceAddress = a;
+                struct fixup *f = fixup_add(c, x);
+                if (!f) goto fail;
+                f->kind = 1; f->src = desc->instances; f->src_off = desc->instances_offset; f->stride = stride; f->count = desc->ninstances;
+                f->itype = desc->instance_type; f->row_major = desc->matrix_row_major; f->dst = cpu; f->nblas = desc->nblas;
+                f->blas = calloc(desc->nblas ? desc->nblas : 1, sizeof *f->blas);
+                if (!f->blas) { nvg_say(why, n, "out of memory"); goto fail; }
+                for (uint32_t i = 0; i < desc->nblas; i++) f->blas[i] = nvg_as_address(desc->blas[i]);
+            }
+            if (use_add(o, desc->instances, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+            for (uint32_t i = 0; i < desc->nblas; i++) if (use_add(o, desc->blas[i]->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ)) goto oom;
+        }
+        return 0;
+    }
+    for (uint32_t i = 0; i < ng; i++) {
+        const struct nvg_as_geometry *s = &desc->geom[i];
+        VkAccelerationStructureGeometryKHR *g = &o->g[i];
+        g->sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+        g->flags = (s->opaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0) | (s->allow_duplicate ? 0 : VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR);
+        o->prims[i] = s->count; o->range[i].primitiveCount = s->count; o->nprim += s->count;
+        if (s->count > cap->as_max_primitives) { nvg_say(why, n, "geometry %u has %u primitives, the device builds %llu", i, s->count, (unsigned long long)cap->as_max_primitives); goto fail; }
+        if (s->kind == NVG_AS_GEOM_TRIANGLES) {
+            const struct vkfmt *f = fmt_of(s->vertex_format);
+            if (!f) { nvg_say(why, n, "geometry %u: vertex format %u cannot be built from (Float2, Float3, Half2, Half4, Short2Normalized, Short4Normalized)", i, s->vertex_format); goto fail; }
+            uint32_t stride = s->vertex_stride ? s->vertex_stride : f->bytes;
+            uint32_t comp = f->comp;
+            if (stride < f->bytes || stride % comp) { nvg_say(why, n, "geometry %u: vertex stride %u", i, stride); goto fail; }
+            if (s->index_type > 1) { nvg_say(why, n, "geometry %u: index type %u", i, s->index_type); goto fail; }
+            VkAccelerationStructureGeometryTrianglesDataKHR *t = &g->geometry.triangles;
+            g->geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+            t->sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+            t->vertexFormat = f->vk; t->vertexStride = stride;
+            t->indexType = !s->index ? VK_INDEX_TYPE_NONE_KHR : s->index_type ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
+            uint64_t verts = s->vertex_count ? s->vertex_count
+                           : !s->index ? 3ull * s->count
+                           : s->vertex && s->vertex->length > s->vertex_offset ? (s->vertex->length - s->vertex_offset + stride - f->bytes) / stride
+                           : 3ull * s->count;
+            if (!verts) { nvg_say(why, n, "geometry %u: no vertices", i); goto fail; }
+            t->maxVertex = (uint32_t)(verts - 1);
+            if (c) {
+                uint64_t span = s->count ? (!s->index ? 3ull * s->count : verts) : 0;
+                if (!s->count) { nvg_say(why, n, "geometry %u: no triangles", i); goto fail; }
+                if (!in_buffer(s->vertex, s->vertex_offset, span ? (span - 1) * stride + f->bytes : 0)) { nvg_say(why, n, "geometry %u: vertices outside their buffer", i); goto fail; }
+                if ((s->vertex->address + s->vertex_offset) % comp) { nvg_say(why, n, "geometry %u: vertex data is not aligned to %u", i, comp); goto fail; }
+                t->vertexData.deviceAddress = s->vertex->address + s->vertex_offset;
+                if (s->index) {
+                    uint32_t isz = s->index_type ? 4 : 2;
+                    if (!in_buffer(s->index, s->index_offset, 3ull * s->count * isz)) { nvg_say(why, n, "geometry %u: indices outside their buffer", i); goto fail; }
+                    if ((s->index->address + s->index_offset) % isz) { nvg_say(why, n, "geometry %u: index data is not aligned to %u", i, isz); goto fail; }
+                    t->indexData.deviceAddress = s->index->address + s->index_offset;
+                    if (use_add(o, s->index, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+                }
+                if (use_add(o, s->vertex, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+                if (s->transform) {
+                    if (!s->transform->contents) { nvg_say(why, n, "geometry %u: the transformation matrix buffer must be CPU-visible", i); goto fail; }
+                    if (!in_buffer(s->transform, s->transform_offset, 48)) { nvg_say(why, n, "geometry %u: transformation matrix outside its buffer", i); goto fail; }
+                    VkDeviceAddress a; void *cpu; VkBuffer b; uint64_t off;
+                    if (nvg_cmd_upload(c, 48, 16, &cpu, &b, &off, &a)) { nvg_say(why, n, "upload memory for a transformation matrix"); goto fail; }
+                    t->transformData.deviceAddress = a;
+                    struct fixup *fx = fixup_add(c, x);
+                    if (!fx) goto fail;
+                    fx->kind = 2; fx->src = s->transform; fx->src_off = s->transform_offset; fx->row_major = s->transform_row_major; fx->dst = cpu;
+                    if (use_add(o, s->transform, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+                }
+            } else if (s->transform) t->transformData.deviceAddress = 16;   /* only "present" counts for a size query */
+        } else if (s->kind == NVG_AS_GEOM_BOXES) {
+            uint32_t stride = s->boxes_stride ? s->boxes_stride : 24;
+            if (stride < 24 || stride % 8) { nvg_say(why, n, "geometry %u: bounding box stride %u (a multiple of 8, at least 24)", i, stride); goto fail; }
+            g->geometryType = VK_GEOMETRY_TYPE_AABBS_KHR;
+            g->geometry.aabbs = (VkAccelerationStructureGeometryAabbsDataKHR){
+                VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_AABBS_DATA_KHR, NULL, { 0 }, stride };
+            if (c) {
+                if (!s->count) { nvg_say(why, n, "geometry %u: no bounding boxes", i); goto fail; }
+                if (!in_buffer(s->boxes, s->boxes_offset, (uint64_t)(s->count - 1) * stride + 24)) { nvg_say(why, n, "geometry %u: bounding boxes outside their buffer", i); goto fail; }
+                if ((s->boxes->address + s->boxes_offset) % 8) { nvg_say(why, n, "geometry %u: bounding box data is not aligned to 8", i); goto fail; }
+                g->geometry.aabbs.data.deviceAddress = s->boxes->address + s->boxes_offset;
+                if (use_add(o, s->boxes, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+            }
+        } else { nvg_say(why, n, "geometry %u: kind %u", i, s->kind); goto fail; }
+    }
+    return 0;
+oom:
+    nvg_say(why, n, "out of memory");
+fail:
+    geoms_free(o);
+    return -1;
+}
+
+static VkAccelerationStructureTypeKHR vk_type(uint32_t t) { return t == NVG_AS_INSTANCE ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR; }
+
+int nvg_as_sizes(struct nvg_device *d, const struct nvg_as_desc *desc, struct nvg_as_sizes *out, char *why, size_t n)
+{
+    struct rt_dev *rt = d ? rt_get(d) : NULL;
+    if (!rt) { nvg_say(why, n, "ray tracing is not enabled on this device"); return -1; }
+    struct geoms g;
+    if (geoms_make(NULL, d, desc, &g, why, n)) return -1;
+    VkAccelerationStructureBuildGeometryInfoKHR bi = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR, NULL,
+        vk_type(desc->type), g.flags, VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR, VK_NULL_HANDLE, VK_NULL_HANDLE, g.n, g.g, NULL, { 0 } };
+    VkAccelerationStructureBuildSizesInfoKHR si = { .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR };
+    rt->Sizes(d->dev, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &bi, g.prims, &si);
+    out->as_size = si.accelerationStructureSize;
+    out->build_scratch = si.buildScratchSize;
+    out->refit_scratch = si.updateScratchSize;
+    geoms_free(&g);
+    return 0;
+}
+
+/* ---- the structure itself --------------------------------------------------------------------------------------------- */
+int nvg_as_create(struct nvg_device *d, uint64_t size, struct nvg_as **out, char *why, size_t n)
+{
+    *out = NULL;
+    struct rt_dev *rt = d ? rt_get(d) : NULL;
+    if (!rt) { nvg_say(why, n, "ray tracing is not enabled on this device"); return -1; }
+    if (!size) { nvg_say(why, n, "an acceleration structure of 0 bytes"); return -1; }
+    struct nvg_as *a = calloc(1, sizeof *a);
+    if (!a) { nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    size = (size + 255) & ~255ull;
+    int r = nvg_buffer_create(d, size, NVG_STORAGE_PRIVATE, &a->storage);
+    if (r) { free(a); nvg_say(why, n, "storage for %llu bytes: %d", (unsigned long long)size, r); return r; }
+    a->storage->accel = 1;
+    a->d = d; a->size = size;
+    pthread_mutex_init(&a->mu, NULL);
+    *out = a;
+    return 0;
+}
+uint64_t nvg_as_size(const struct nvg_as *a) { return a->size; }
+VkDeviceAddress nvg_as_address(const struct nvg_as *a) { return a->storage->address; }
+const struct nvg_buffer *nvg_as_storage(const struct nvg_as *a) { return a->storage; }
+VkAccelerationStructureKHR nvg_as_handle(const struct nvg_as *a) { return a->handle; }
+uint32_t nvg_as_type(const struct nvg_as *a) { return a->type; }
+nvg_rid nvg_as_rid(const struct nvg_as *a) { return a->storage->rid; }
+
+struct as_dead { struct nvg_as *a; VkAccelerationStructureKHR h; };
+static void as_dead_fn(struct nvg_device *d, void *p)
+{
+    struct as_dead *x = p;
+    struct rt_dev *rt = rt_get(d);
+    if (rt && x->h) rt->Destroy(d->dev, x->h, NULL);
+    nvg_buffer_destroy(d, x->a->storage);
+    pthread_mutex_destroy(&x->a->mu);
+    free(x->a); free(x);
+}
+void nvg_as_destroy(struct nvg_device *d, struct nvg_as *a)
+{
+    if (!a) return;
+    struct as_dead *x = malloc(sizeof *x);
+    if (x) { x->a = a; x->h = a->handle; if (!nvg_dev_defer_fn(d, as_dead_fn, x)) return; }
+    /* no memory to defer it: the handle is destroyed now (the caller's rule: no GPU work in flight uses it) */
+    struct rt_dev *rt = rt_get(d);
+    if (rt && a->handle) rt->Destroy(d->dev, a->handle, NULL);
+    nvg_buffer_destroy(d, a->storage);
+    pthread_mutex_destroy(&a->mu);
+    free(a); free(x);
+}
+
+/* the VkAccelerationStructureKHR on the storage, made when the type is known */
+static int as_ensure(struct nvg_cmd *c, struct nvg_as *a, uint32_t type)
+{
+    struct rt_dev *rt = rt_get(a->d);
+    int rc = 0;
+    pthread_mutex_lock(&a->mu);
+    if (a->handle) {
+        if (a->type != type) { nvg_cmd_fail(c, -1, "an acceleration structure already built as %s is built as %s",
+                                            a->type == NVG_AS_INSTANCE ? "instance" : "primitive", type == NVG_AS_INSTANCE ? "instance" : "primitive"); rc = -1; }
+        goto out;
+    }
+    VkAccelerationStructureCreateInfoKHR ci = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR, NULL, 0, a->storage->buffer, 0,
+                                                a->size, vk_type(type), 0 };
+    VkResult r = rt->Create(a->d->dev, &ci, NULL, &a->handle);
+    if (r) { a->handle = VK_NULL_HANDLE; nvg_cmd_fail(c, r, "vkCreateAccelerationStructureKHR: %d", r); rc = -1; goto out; }
+    VkAccelerationStructureDeviceAddressInfoKHR ai = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR, NULL, a->handle };
+    VkDeviceAddress addr = rt->Address(a->d->dev, &ai);
+    if (addr != a->storage->address) {
+        rt->Destroy(a->d->dev, a->handle, NULL); a->handle = VK_NULL_HANDLE;
+        nvg_cmd_fail(c, -1, "the driver gives an acceleration structure the address 0x%llx, not its storage's 0x%llx",
+                     (unsigned long long)addr, (unsigned long long)a->storage->address);
+        rc = -1; goto out;
+    }
+    a->type = type;
+out:
+    pthread_mutex_unlock(&a->mu);
+    return rc;
+}
+
+/* ---- commands --------------------------------------------------------------------------------------------------------- */
+static int scratch_ok(struct nvg_cmd *c, const struct nvg_buffer *s, uint64_t off, uint64_t need)
+{
+    if (!s) { nvg_cmd_fail(c, -1, "no scratch buffer"); return -1; }
+    if (!in_buffer(s, off, need)) { nvg_cmd_fail(c, -1, "scratch buffer too small: %llu bytes needed at offset %llu of %llu", (unsigned long long)need, (unsigned long long)off, (unsigned long long)s->length); return -1; }
+    uint32_t al = c->d->caps.as_scratch_align;
+    if ((s->address + off) % al) { nvg_cmd_fail(c, -1, "scratch address is not aligned to %u", al); return -1; }
+    return 0;
+}
+
+static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst, const struct nvg_as_desc *desc, const struct nvg_buffer *scratch,
+                        uint64_t scratch_off, int update)
+{
+    if (c->error) return -1;
+    struct nvg_device *d = c->d;
+    struct rt_dev *rt = rt_get(d);
+    if (!rt) { nvg_cmd_fail(c, -1, "ray tracing is not enabled on this device"); return -1; }
+    if (!dst || !desc) { nvg_cmd_fail(c, -1, "no acceleration structure or descriptor"); return -1; }
+    char why[200];
+    struct geoms g;
+    if (geoms_make(c, d, desc, &g, why, sizeof why)) { if (!c->error) nvg_cmd_fail(c, -1, "%s", why); return -1; }
+    int rc = -1;
+    VkAccelerationStructureBuildGeometryInfoKHR bi = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR, NULL,
+        vk_type(desc->type), g.flags, update ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
+        VK_NULL_HANDLE, VK_NULL_HANDLE, g.n, g.g, NULL, { 0 } };
+    VkAccelerationStructureBuildSizesInfoKHR si = { .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR };
+    rt->Sizes(d->dev, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &bi, g.prims, &si);
+    if (si.accelerationStructureSize > dst->size) {
+        nvg_cmd_fail(c, -1, "acceleration structure of %llu bytes, the descriptor needs %llu", (unsigned long long)dst->size, (unsigned long long)si.accelerationStructureSize);
+        goto done;
+    }
+    if (scratch_ok(c, scratch, scratch_off, update ? si.updateScratchSize : si.buildScratchSize)) goto done;
+    if (update) {
+        if (!src->built || !(src->built_usage & NVG_AS_USAGE_REFIT)) { nvg_cmd_fail(c, -1, "refit of a structure that was not built with the Refit usage"); goto done; }
+        if (src->type != desc->type || src->ngeom != g.n || src->nprim != g.nprim) { nvg_cmd_fail(c, -1, "refit descriptor does not match the structure's build (type, geometry or primitive counts)"); goto done; }
+        if (dst != src && dst->size < src->size) { nvg_cmd_fail(c, -1, "refit destination is smaller than its source"); goto done; }
+    }
+    if (as_ensure(c, dst, desc->type)) goto done;
+    bi.dstAccelerationStructure = dst->handle;
+    if (update) bi.srcAccelerationStructure = src->handle;
+    bi.scratchData.deviceAddress = scratch->address + scratch_off;
+    if (use_add(&g, dst->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE) ||
+        use_add(&g, scratch, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE) ||
+        (update && src != dst && use_add(&g, src->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ))) {
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); goto done;
+    }
+    if (nvg_cmd_point(c, g.use, g.nuse)) goto done;
+    const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
+    rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
+    dst->built = 1; dst->built_usage = desc->usage; dst->ngeom = g.n; dst->nprim = g.nprim;
+    rc = 0;
+done:
+    geoms_free(&g);
+    return rc;
+}
+
+int nvg_as_build(struct nvg_cmd *c, struct nvg_as *dst, const struct nvg_as_desc *desc, const struct nvg_buffer *scratch, uint64_t off)
+{
+    return build_common(c, NULL, dst, desc, scratch, off, 0);
+}
+int nvg_as_refit(struct nvg_cmd *c, struct nvg_as *src, const struct nvg_as_desc *desc, struct nvg_as *dst, const struct nvg_buffer *scratch, uint64_t off)
+{
+    if (!src) { nvg_cmd_fail(c, -1, "refit of no acceleration structure"); return -1; }
+    return build_common(c, src, dst ? dst : src, desc, scratch, off, 1);
+}
+
+static int copy_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst, VkCopyAccelerationStructureModeKHR mode)
+{
+    if (c->error) return -1;
+    struct rt_dev *rt = rt_get(c->d);
+    if (!rt) { nvg_cmd_fail(c, -1, "ray tracing is not enabled on this device"); return -1; }
+    if (!src || !dst || src == dst) { nvg_cmd_fail(c, -1, "copy needs two different acceleration structures"); return -1; }
+    if (!src->built) { nvg_cmd_fail(c, -1, "copy of an acceleration structure that was never built"); return -1; }
+    if (mode == VK_COPY_ACCELERATION_STRUCTURE_MODE_CLONE_KHR && dst->size < src->size) { nvg_cmd_fail(c, -1, "copy destination is smaller than its source"); return -1; }
+    if (as_ensure(c, dst, src->type)) return -1;
+    struct nvg_hz_use u[2] = { { src->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_COPY, NVG_ACCESS_AS_READ, 0 },
+                               { dst->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_COPY, NVG_ACCESS_AS_WRITE | NVG_ACCESS_AS_READ, 0 } };
+    if (nvg_cmd_point(c, u, 2)) return -1;
+    VkCopyAccelerationStructureInfoKHR ci = { VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR, NULL, src->handle, dst->handle, mode };
+    rt->Copy(nvg_cb_vk(c->cb), &ci);
+    dst->built = 1; dst->built_usage = src->built_usage; dst->ngeom = src->ngeom; dst->nprim = src->nprim;
+    return 0;
+}
+int nvg_as_copy(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst) { return copy_common(c, src, dst, VK_COPY_ACCELERATION_STRUCTURE_MODE_CLONE_KHR); }
+int nvg_as_compact(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst) { return copy_common(c, src, dst, VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR); }
+
+int nvg_as_write_compacted_size(struct nvg_cmd *c, struct nvg_as *as, const struct nvg_buffer *dst, uint64_t off)
+{
+    if (c->error) return -1;
+    struct nvg_device *d = c->d;
+    struct rt_dev *rt = rt_get(d);
+    if (!rt) { nvg_cmd_fail(c, -1, "ray tracing is not enabled on this device"); return -1; }
+    if (!as || !as->built) { nvg_cmd_fail(c, -1, "compacted size of an acceleration structure that was never built"); return -1; }
+    if (!dst || (off & 3) || !in_buffer(dst, off, 4)) { nvg_cmd_fail(c, -1, "compacted size destination: outside the buffer or not a multiple of 4"); return -1; }
+    struct rt_cmd *x = rtc_get(c);
+    if (!x) return -1;
+    if (!x->npools || x->used == RT_POOL_QUERIES) {
+        if (x->npools == RT_MAX_POOLS) { nvg_cmd_fail(c, -1, "more than %u compacted size writes in one command buffer", RT_MAX_POOLS * RT_POOL_QUERIES); return -1; }
+        VkQueryPoolCreateInfo qi = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, RT_POOL_QUERIES, 0 };
+        VkResult r = rt->CreatePool(d->dev, &qi, NULL, &x->pool[x->npools]);
+        if (r) { nvg_cmd_fail(c, r, "vkCreateQueryPool: %d", r); return -1; }
+        x->npools++; x->used = 0;
+    }
+    VkQueryPool pool = x->pool[x->npools - 1];
+    uint32_t q = x->used++;
+    struct nvg_hz_use u[2] = { { as->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ, 0 },
+                               { dst->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    if (nvg_cmd_point(c, u, 2)) return -1;
+    VkCommandBuffer cb = nvg_cb_vk(c->cb);
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, NVG_STAGE_TRANSFER, 0, NVG_STAGE_AS_BUILD, 0 };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    rt->ResetPool(cb, pool, q, 1);
+    d->qf.CmdPipelineBarrier2(cb, &di);
+    rt->WriteProps(cb, 1, &as->handle, VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, pool, q);
+    mb = (VkMemoryBarrier2){ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, NVG_STAGE_AS_BUILD, 0, NVG_STAGE_TRANSFER, 0 };
+    d->qf.CmdPipelineBarrier2(cb, &di);
+    rt->CopyResults(cb, pool, q, 1, dst->buffer, off, 4, VK_QUERY_RESULT_WAIT_BIT);   /* 32-bit results: the uint32 Metal writes */
+    return 0;
+}
+
+int nvg_as_use(struct nvg_cmd *c, struct nvg_as *as)
+{
+    if (c->error) return -1;
+    if (!as) { nvg_cmd_fail(c, -1, "no acceleration structure"); return -1; }
+    struct nvg_hz_use u = { as->storage->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER | NVG_STAGE_FRAGMENT_SHADER | NVG_STAGE_VERTEX_SHADER, NVG_ACCESS_AS_READ, 0 };
+    return nvg_cmd_point(c, &u, 1);
+}
