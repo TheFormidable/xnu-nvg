@@ -21,6 +21,7 @@
 #import "NVGMTLInternal.h"
 #import <objc/runtime.h>
 #include "nvg_sync.h"
+#import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
 #include "nvg_render.h"
 
@@ -334,6 +335,16 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
     if (!b || nvg_render_break(self.core, "sampleCountersInBuffer:atSampleIndex:withBarrier:")) return;
     [self.nvgCommandBuffer keep:sb];
     nvg_cmd_sample_counter(self.core, b, (uint32_t)MIN(index, (NSUInteger)UINT32_MAX), barrier);
+}
+@end
+
+@implementation NVGMTLAccelerationStructureCommandEncoder (Sync)
+- (void)updateFence:(id<MTLFence>)fence { fence_update(self.nvgCommandBuffer, fence, NVG_STAGE_AS_BUILD | NVG_STAGE_AS_COPY); }
+- (void)waitForFence:(id<MTLFence>)fence { fence_wait(self.core, self.nvgCommandBuffer, fence, NVG_STAGE_AS_BUILD | NVG_STAGE_AS_COPY); }
+- (void)sampleCountersInBuffer:(id<MTLCounterSampleBuffer>)sb atSampleIndex:(NSUInteger)index withBarrier:(BOOL)barrier
+{
+    struct nvg_counter_buffer *b = sample_core(self.nvgCommandBuffer, sb);
+    if (b) nvg_cmd_sample_counter(self.core, b, (uint32_t)MIN(index, (NSUInteger)UINT32_MAX), barrier);
 }
 @end
 
