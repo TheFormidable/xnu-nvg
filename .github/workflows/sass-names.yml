@@ -1,0 +1,23 @@
+name: SASS names
+on:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: ['.github/workflows/sass-names.yml', 'research/nvvm_graphics/tools/oracle/**']
+permissions:
+  contents: read
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned NVIDIA disassembler in an isolated environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/nvg-disasm"
+          printf '%s\n' 'nvidia-cuda-nvdisasm==13.5.37 --hash=sha256:d3fdbdd49fa53e2e4aacd3db8259d052bd2b049ececdcb69e92e083c6728e7ca' > "$RUNNER_TEMP/nvg-disasm-req.txt"
+          "$RUNNER_TEMP/nvg-disasm/bin/pip" install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r "$RUNNER_TEMP/nvg-disasm-req.txt"
+      - name: Name the instruction words, CPU only
+        run: |
+          bin=$(find "$RUNNER_TEMP/nvg-disasm" -type f -name nvdisasm -print -quit)
+          test -n "$bin"
+          chmod +x "$bin"
+          python3 research/nvvm_graphics/tools/oracle/decode.py "$bin"
