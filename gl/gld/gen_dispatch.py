@@ -103,6 +103,44 @@ def parse_macro_names(text):
     return pairs
 
 
+NAME_HEADERS = ("gl3.h", "gl.h", "glext.h", "gl3ext.h")
+VENDOR = ("ARB", "EXT", "APPLE", "NV", "ATI", "OES", "SGIS", "SGIX", "AMD", "INTEL", "KHR", "IBM", "MESA", "SUN", "HP")
+
+
+def prototype_names(headers):
+    """GL entry points the public headers declare (`... glName(`), from gl3.h/gl.h/glext.h/gl3ext.h when present."""
+    names = set()
+    for h in NAME_HEADERS:
+        p = headers / h
+        if p.exists():
+            for m in re.finditer(r"(?<![\w#])(gl[A-Z]\w*)\s*\(", strip_comments(p.read_text())):
+                names.add(m.group(1))
+    return names
+
+
+def norm(s):
+    return s.replace("_", "").lower()
+
+
+def strip_vendor(n):
+    for v in VENDOR:
+        if n.endswith(v) and len(n) > len(v) + 2:
+            return n[:-len(v)]
+    return n
+
+
+def derive(member, names):
+    """The GL name a member of the table stands for, from the declared names: the member's name compared without
+    underscores and case; failing that, with a vendor suffix dropped from the GL name. Two or more names left is
+    ambiguous and yields nothing (never a guess)."""
+    want = norm(member)
+    exact = {n for n in names if norm(n[2:]) == want}
+    if exact:
+        return sorted(exact) if len(exact) == 1 else []
+    hit = {n for n in names if norm(strip_vendor(n)[2:]) == want}
+    return sorted(hit) if len(hit) == 1 else []
+
+
 def build(headers):
     members = parse_members((headers / "gliDispatch.h").read_text())
     pairs = parse_macro_names((headers / "CGLMacro.h").read_text())
@@ -110,9 +148,13 @@ def build(headers):
     for gl, mem in sorted(pairs.items()):
         if mem not in by:
             raise ValueError("CGLMacro.h: %s names member %s that gliDispatch.h does not declare" % (gl, mem))
+    declared = prototype_names(headers)
     for m in members:
         names = sorted(g for g, mem in pairs.items() if mem == m["member"])
         m["gl_names"], m["how"] = names, "CGLMacro.h"
+        if not names and declared:
+            m["gl_names"] = derive(m["member"], declared)
+            m["how"] = "prototype" if m["gl_names"] else "none"
     unserved = [m["member"] for m in members if not m["gl_names"]]
     return members, unserved
 
@@ -130,6 +172,7 @@ def c_text(members, includes):
         call = "((%s (*)(%s))nvggl_procs[%d])(%s)" % (m["ret"], types, i, args)
         ret = "" if m["ret"].strip() == "void" else "return "
         L.append("static %s nvggl_t_%s(GLIContext ctx%s) { (void)ctx; %s%s; }" % (m["ret"], m["member"], (", " + ps) if ps else "", ret, call))
+    L.append("static const char *const nvggl_member_names[NVGGL_MEMBERS] = {" + ", ".join('"%s"' % m["member"] for m in members) + "};")
     L += ["/* Fills the slots whose GL name the resolver knows (the first of the member's names that resolves). Returns how many",
           " * were filled; served[i] (i = member index, the order of dispatch-map.json) tells which. Slots left alone are not ours. */",
           "static int nvggl_fill_dispatch(GLIFunctionDispatch *d, nvggl_resolver resolve, unsigned char served[NVGGL_MEMBERS]) {",
@@ -157,7 +200,7 @@ def main(argv):
     out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
     (out / "dispatch-map.json").write_text(json.dumps({"members": len(members), "unserved": unserved, "map": members}, indent=1) + "\n")
     (out / "nvggl_dispatch.inc").write_text(c_text(members, a.include or ["<OpenGL/gliDispatch.h>"]))
-    print("members %d, reached by a GL name %d, no name reaches %d" % (len(members), len(members) - len(unserved), len(unserved)))
+    print("members %d, reached by a GL name %d (%d of them only by a header prototype), no name reaches %d" % (len(members), len(members) - len(unserved), sum(m["how"] == "prototype" for m in members), len(unserved)))
     return 0
 
 

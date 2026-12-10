@@ -14,5 +14,9 @@ typedef struct GLIFunctionDispatchRec {
     const GLubyte * (*get_string)(GLIContext ctx, GLenum name);
     void (*apple_only)(GLIContext ctx, GLint x);                           /* no GL name reaches it */
     void (*tex_a)(GLIContext ctx, GLenum t, GLint a);
+    void (*bind_vertex_array)(GLIContext ctx, GLuint array);          /* only gl3.h names it */
+    void (*gen_samplers)(GLIContext ctx, GLsizei n, GLuint *samplers);  /* only gl3.h names it */
+    void (*finish_fence)(GLIContext ctx, GLuint fence);                 /* only glFinishFenceAPPLE */
+    void (*twin)(GLIContext ctx, GLint x);                              /* glTwinARB and glTwinEXT: ambiguous */
 } GLIFunctionDispatch;
 #endif
