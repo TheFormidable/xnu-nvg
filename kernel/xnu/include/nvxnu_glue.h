@@ -35,6 +35,10 @@ void  nvxnu_module_stop(void);   /* after every nvxnu_device_remove */
 /* The kext matched os_device (its IOPCIDevice). A device handle, or NULL when the probe declines or fails. */
 void *nvxnu_device_probe(void *os_device);
 void  nvxnu_device_remove(void *device);  /* waits for its last close */
+/* D-K42, at power-off or restart (XnuNvgRM::systemWillShutdown): as nv_pci_shutdown, the interrupt off and bus
+ * mastering cleared, and, as NullMoth's NVRM, the firmware's BAR layout back. The RM keeps its state: nothing waits
+ * for clients, which are still open when the system goes down. Never undone; the device is not used afterwards. */
+void  nvxnu_device_shutdown(void *os_device, void *device);
 
 /* An RMT connection opens and closes its device; the control device is NULL. 0 or a negative NVXNU_E* value. */
 int   nvxnu_device_open(void *device);

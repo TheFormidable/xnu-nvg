@@ -225,6 +225,32 @@ void XnuNvgRM::stop(IOService *provider)
     IOService::stop(provider);
 }
 
+/* D-K42: power-off or restart. As NullMoth's NVRM and NVIDIA's nv_pci_shutdown: the card stops mastering the bus and
+ * the firmware finds BAR1, BAR3 and the bridge window where it put them (the warm restarts after a K1 session of
+ * 2026-12-10 stalled at shutdown, and the next boots hung or reset). The worker is waited for, as stop() does. */
+void XnuNvgRM::systemWillShutdown(IOOptionBits specifier)
+{
+    if (!shutdownDone && pci != nullptr) {
+        shutdownDone = true;
+        stopping = true;
+        bool idle = true;
+        if (workerDone != nullptr) {  /* at most 8 s, as NullMoth's quiesce: a stuck worker must not stall the shutdown */
+            uint64_t deadline;
+            clock_interval_to_deadline(8, kSecondScale, &deadline);
+            IOLockLock(workerDone);
+            while (workerRunning &&
+                   IOLockSleepDeadline(workerDone, (void *)&workerRunning, deadline, THREAD_UNINT) != THREAD_TIMED_OUT) {
+            }
+            idle = !workerRunning;
+            IOLockUnlock(workerDone);
+        }
+        IOLog("XnuNvgRM: shutdown (%s)%s\n", specifier == kIOMessageSystemWillRestart ? "restart" : "power off",
+              idle ? "" : ": the probe worker is still running, going on");
+        nvxnu_device_shutdown(pci, idle ? device : nullptr);
+    }
+    IOService::systemWillShutdown(specifier);
+}
+
 /* NVGAccelerator lives in the auxiliary collection and cannot link against this kext: it asks the service for the
  * RM's entry points (include/nvg_rm_ptrs.h), as NVGFramebuffer asks NVGDisplay's nub (D-D12). Only while the GPU is
  * probed and not stopping. */

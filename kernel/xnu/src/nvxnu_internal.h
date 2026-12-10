@@ -89,7 +89,8 @@ struct nvxnu_pci_info;
 int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, unsigned long long base,
                          unsigned int cpu_phys_bits);
 unsigned long long nvxnu_pci_bar1_translate(void *h, unsigned long long phys);  /* D-K32: console after a move */
-int nvxnu_pci_bar1_console_follow(void *h);  /* D-K34: the platform's console follows the moved BAR1 */
+int nvxnu_pci_bar1_console_follow(void *h);
+int nvxnu_pci_bar1_undo(void *h);  /* D-K42: the firmware's BAR layout back, bus mastering off (shutdown) */  /* D-K34: the platform's console follows the moved BAR1 */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 
 #endif

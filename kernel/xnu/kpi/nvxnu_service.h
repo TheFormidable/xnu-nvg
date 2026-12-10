@@ -27,6 +27,7 @@ public:
                                   void *param3, void *param4) override;
     void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
     bool serializeProperties(OSSerialize *s) const override;  /* K-UVM §10: refreshes xnvg-log on every read */
+    void systemWillShutdown(IOOptionBits specifier) override;  /* D-K42 */
 
 private:
     static void worker(void *arg);  /* module start + device probe, off the boot path */
@@ -36,6 +37,7 @@ private:
     IOLock        *workerDone = nullptr;
     volatile bool  workerRunning = true;
     volatile bool  stopping = false;
+    bool           shutdownDone = false;
 };
 
 /* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)
