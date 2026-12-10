@@ -5,8 +5,11 @@
  *
  *  - newTextureWithDescriptor:iosurface:plane: (also how CAMetalLayer makes its drawables' textures: MetalTest's census,
  *    doc 10 §3) places the texture on the plane's own video memory: the runtime's surface token, granted by
- *    NVGAccelerator (NGI nvg_runtime_surface), imported as OPAQUE_FD. A plane that cannot be placed exactly is refused
- *    with the reason (nil + NSError); there is no private image and no copy behind the app's back.
+ *    NVGAccelerator (NGI nvg_runtime_surface), imported as OPAQUE_FD. A plane that cannot be placed exactly goes by the
+ *    copy route (P2: an image of the device's own memory and the plane imported as a buffer) and, when NVGA cannot hold
+ *    it at all, by P3: a private image the CPU keeps in step with the plane under IOSurfaceLock (nvg_present.h); the
+ *    texture is nil only for no memory or a format that has no 2D plane texture, as the fork's (SkyLight aborts on nil).
+ *    Each such surface logs its reason, with what the exact import and the copy route said.
  *  - The kernel side of the holds (NVGA_SEL_HOLD, NVGA_SEL_SURF_DIRTY, NVGA_SEL_SURF_STATE) goes through one
  *    NVGA_UC_CONTROL connection of the process on the NVGAccelerator service, opened on first use and never closed:
  *    closing any NVGA connection of a task revokes all of the task's grants and holds (NVGA-A4-superficies.md), the
@@ -14,7 +17,8 @@
  *  - CPU writes (NVGA §9.3): nvg-core grants a plane again (the runtime's nvg_surface_refresh_v1) when a command buffer
  *    uses it and its IOSurfaceGetSeed moved since the last grant; NVGA uploads what the CPU wrote before answering.
  *  - presentDrawable: Metal's rule: the drawable is presented once the command buffer is scheduled, so after its holds
- *    were opened (nvg_present_commit, before the submission). atTime / afterMinimumDuration ask the drawable the same. */
+ *    were opened (nvg_present_commit, before the submission). atTime / afterMinimumDuration ask the drawable the same.
+ *    A drawable of a P3 texture waits for the copy of its pixels to the surface's pages (nvg_present_after_out). */
 #import "NVGMTLInternal.h"
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurfaceRef.h>
@@ -85,6 +89,28 @@ static int k_refresh(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes
     return e > 0 ? e : EIO;
 }
 static void k_log(void *ctx, const char *line) { (void)ctx; NVGMTLLog("presentation: %s", line); }
+/* route P3 (nvg_present.h): the surface's own lock is the CPU's way to its pages, for other processes too */
+static int k_cpu_begin(void *ctx, void *owner, uint32_t plane, int write, void **base)
+{
+    (void)ctx;
+    IOSurfaceRef s = (IOSurfaceRef)owner;
+    const IOSurfaceLockOptions o = write ? 0 : kIOSurfaceLockReadOnly;
+    if (IOSurfaceLock(s, o, NULL) != kIOReturnSuccess) return EIO;
+    void *b = IOSurfaceGetPlaneCount(s) ? IOSurfaceGetBaseAddressOfPlane(s, plane) : IOSurfaceGetBaseAddress(s);
+    if (!b) { IOSurfaceUnlock(s, o, NULL); return EFAULT; }
+    *base = b;
+    return 0;
+}
+static int k_cpu_end(void *ctx, void *owner, uint32_t plane, int write, uint32_t *seed)
+{
+    (void)ctx; (void)plane;
+    uint32_t after = 0;
+    if (IOSurfaceUnlock((IOSurfaceRef)owner, write ? 0 : kIOSurfaceLockReadOnly, &after) != kIOReturnSuccess) return EIO;
+    *seed = after;   /* a write lock's unlock moved it: the seed of the pixels just written */
+    return 0;
+}
+static void k_retain(void *ctx, void *owner) { (void)ctx; CFRetain((IOSurfaceRef)owner); }
+static void k_release(void *ctx, void *owner) { (void)ctx; CFRelease((IOSurfaceRef)owner); }
 
 /* one per device, kept with it (associated object), attached to nvg-core on the first IOSurface texture */
 @interface NVGMTLPresentKernel : NSObject
@@ -108,8 +134,16 @@ static int attach(NVGMTLDevice *d, char *why, size_t n)
         nvg_surface_entry *e = &pk.k->rt;
         e->h = (nvg_header){ NVG_STRUCT_SURFACE_ENTRY, sizeof *e };
         nvg_result r = nvg_runtime_surface(rt, e);
-        if (r) { snprintf(why, n, "the runtime has no IOSurface entry points (%d): %s", r, nvg_runtime_error(rt)); return -1; }
-        struct nvg_present_kernel k = { pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0 };
+        struct nvg_present_kernel k;
+        if (!r)
+            k = (struct nvg_present_kernel){ pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0,
+                                             k_cpu_begin, k_cpu_end, k_retain, k_release };
+        else {   /* no way to NVGA's video memory: every IOSurface texture is a private image the CPU keeps in step (P3) */
+            NVGMTLLog("presentation: the runtime has no IOSurface entry points (%d): %s; IOSurface textures use the CPU route only",
+                      r, nvg_runtime_error(rt));
+            k = (struct nvg_present_kernel){ pk.k, NULL, NULL, NULL, NULL, NULL, k_seed, NULL, k_log, 0,
+                                             k_cpu_begin, k_cpu_end, k_retain, k_release };
+        }
         if (nvg_present_attach(d.core, &k)) { snprintf(why, n, "nvg-core refused the presentation kernel side"); return -1; }
         objc_setAssociatedObject(d, kPresentKey, pk, OBJC_ASSOCIATION_RETAIN);
     }
@@ -198,6 +232,8 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 }
 - (IOSurfaceRef)iosurface { return _surface; }
 - (NSUInteger)iosurfacePlane { return _plane; }
+/* route P3: the image is private, the plane's pixels are written to its pages after the GPU is done */
+- (BOOL)cpuRoute { return _st && _st->cpu; }
 /* the textures package calls this from its dealloc instead of nvg_texture_destroy: the texture and the imported memory
  * go together, the memory after the image */
 - (void)destroyCore { nvg_present_texture_destroy(_dev.core, _st); _st = NULL; }
@@ -290,20 +326,49 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 }
 @end
 
+#ifdef NVGMTL_HAVE_TEXTURES
+/* A drawable whose texture is a route P3 image is shown only when its pixels are in the surface's pages (the copy after
+ * the GPU, nvg_present_after_out); every other drawable on the scheduled handler, as Metal does. The completed handler
+ * is the net for a command buffer whose hook failed: the drawable is never left unpresented. */
+@interface NVGMTLDeferredPresent : NSObject { @public _Atomic int done; void (^present)(void); }
+- (void)fire;
+@end
+@implementation NVGMTLDeferredPresent
+- (void)fire { if (!atomic_exchange(&done, 1)) present(); }
+@end
+static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fire]; }
+#endif
+
 @implementation NVGMTLCommandBuffer (Present)
+- (void)nvgPresent:(id<MTLDrawable>)drawable with:(void (^)(void))present
+{
+#ifdef NVGMTL_HAVE_TEXTURES
+    id tex = [(id)drawable respondsToSelector:@selector(texture)] ? [(id)drawable texture] : nil;
+    struct nvg_cmd *c = [self cmd];
+    if (c && [tex isKindOfClass:[NVGMTLSurfaceTexture class]] && [(NVGMTLSurfaceTexture *)tex cpuRoute]) {
+        NVGMTLDeferredPresent *dp = [NVGMTLDeferredPresent new];
+        dp->present = [present copy];
+        if (!nvg_present_after_out(c, deferred_fire, (__bridge void *)dp)) {
+            [self addCompletedHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [dp fire]; }];   /* keeps dp alive until then */
+            return;
+        }
+    }
+#endif
+    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; present(); }];
+}
 - (void)presentDrawable:(id<MTLDrawable>)drawable
 {
     if (!drawable) return;
-    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [drawable present]; }];
+    [self nvgPresent:drawable with:^{ [drawable present]; }];
 }
 - (void)presentDrawable:(id<MTLDrawable>)drawable atTime:(CFTimeInterval)t
 {
     if (!drawable) return;
-    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [drawable presentAtTime:t]; }];
+    [self nvgPresent:drawable with:^{ [drawable presentAtTime:t]; }];
 }
 - (void)presentDrawable:(id<MTLDrawable>)drawable afterMinimumDuration:(CFTimeInterval)duration
 {
     if (!drawable) return;
-    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [drawable presentAfterMinimumDuration:duration]; }];
+    [self nvgPresent:drawable with:^{ [drawable presentAfterMinimumDuration:duration]; }];
 }
 @end

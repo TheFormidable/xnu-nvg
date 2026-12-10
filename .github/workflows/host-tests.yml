@@ -18,6 +18,8 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers
       - run: sh metal/core/test_core.sh
       - run: sh kernel/accel/host/run_host.sh
+      - run: sh kernel/audio/host/run_host.sh
+      - run: sh kernel/gpusel/host/run_host.sh
       - run: sh kernel/accel/kext/host_check.sh
       - name: NVIDIA open-gpu-kernel-modules 620.70.06 headers (sparse, for the NVGA RM backend test)
         run: |

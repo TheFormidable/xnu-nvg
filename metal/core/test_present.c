@@ -341,7 +341,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane s7 = one_plane(7, 64, 32, 256, 4), s8 = one_plane(8, 64, 32, 256, 4), s9 = one_plane(9, 64, 32, 256, 4);
     struct nvg_surface_texture *a = NULL, *b = NULL, *x = NULL;
     CHECK(nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why) == -1 && strstr(why, "NVGAccelerator") && !a);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0 };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_attach(d, &k) == 0);                     /* the same functions again: fine */
     struct nvg_present_kernel other = k; other.hold = NULL;
@@ -781,6 +781,242 @@ static void copy_route_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_present_stats(d).copy_textures == s0.copy_textures);
 }
 
+
+/* ---- route P3: a private image the CPU keeps in step with the plane (no NVGA at all) --------------------------------- */
+/* the IOSurface's CPU side: memory per plane, a seed that a write lock moves, and the locks counted */
+static struct cpu_plane { uint32_t surface; uint8_t *mem; size_t size; uint32_t seed; int open_r, open_w, fail_r, fail_w; } CP[128];
+static unsigned ncp, cp_retained, cp_released, cp_locks_r, cp_locks_w;
+static struct cpu_plane *cpf(void *owner) { const uint32_t id = (uint32_t)((uintptr_t)owner >> 8); for (unsigned i = 0; i < ncp; i++) if (CP[i].surface == id) return &CP[i]; return NULL; }
+static struct cpu_plane *cp_add(uint32_t id, size_t size)
+{
+    CP[ncp] = (struct cpu_plane){ .surface = id, .mem = calloc(1, size), .size = size, .seed = 1 };
+    return &CP[ncp++];
+}
+static int c_seed(void *ctx, void *owner, uint32_t *seed) { (void)ctx; struct cpu_plane *x = cpf(owner); if (!x) return 22; *seed = x->seed; return 0; }
+static int c_begin(void *ctx, void *owner, uint32_t plane, int write, void **base)
+{
+    (void)ctx; (void)plane;
+    struct cpu_plane *x = cpf(owner);
+    if (!x || (write ? x->fail_w : x->fail_r)) return 35;
+    if (write) { x->open_w++; cp_locks_w++; } else { x->open_r++; cp_locks_r++; }
+    *base = x->mem;
+    return 0;
+}
+static int c_end(void *ctx, void *owner, uint32_t plane, int write, uint32_t *seed)
+{
+    (void)ctx; (void)plane;
+    struct cpu_plane *x = cpf(owner);
+    if (!x) return 22;
+    if (write) { x->open_w--; x->seed++; } else x->open_r--;
+    *seed = x->seed;
+    return 0;
+}
+static void c_retain(void *ctx, void *owner) { (void)ctx; (void)owner; cp_retained++; }
+static void c_release(void *ctx, void *owner) { (void)ctx; (void)owner; cp_released++; }
+static void cp_write(struct cpu_plane *x, size_t off, uint8_t v) { x->mem[off] = v; x->seed++; }
+/* commit like the frontal, wait for the completion handlers' copy out too (the waiters wake before them) */
+static int submit3(struct nvg_device *d, struct nvg_cmd *c, uint64_t outs_after)
+{
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    nvg_cb_retain(cb);
+    const int hr = nvg_cmd_commit_hooks(c);
+    int st = -1;
+    if (!hr) {
+        CHECK(nvg_cb_commit(cb) == 0);
+        nvg_cmd_release(c);
+        nvg_cb_wait_completed(cb);
+        st = nvg_cb_status(cb);
+        for (int i = 0; i < 2000; i++) {
+            struct nvg_present_stats x = nvg_present_stats(d);
+            if (x.cpu_outs + x.cpu_out_failed >= outs_after) break;
+            struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL);
+        }
+    } else nvg_cmd_release(c);
+    nvg_cb_release(cb);
+    /* the staging buffers of the copies are recycled by the next ones: syncval 1.3.275 does not follow the host waits
+     * on the timeline that made it safe, so the device is waited for in its own terms */
+    d->vk.DeviceWaitIdle(d->dev);
+    return hr ? -1 : st;
+}
+static int read_all(struct nvg_device *d, struct nvg_cq *q, struct nvg_surface_texture *st, uint32_t w, uint32_t h, uint8_t *out,
+                    uint64_t outs_after)
+{
+    PFN_vkCmdCopyImageToBuffer to_buffer = (PFN_vkCmdCopyImageToBuffer)nvg_dev_proc(d, "vkCmdCopyImageToBuffer");
+    struct nvg_buffer *dst = NULL;
+    if (nvg_buffer_create(d, (uint64_t)w * h * 4, NVG_STORAGE_SHARED, &dst) || !dst) return -2;
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    use_image(c, st->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    use_buffer(c, dst, NVG_ACCESS_TRANSFER_WRITE);
+    VkBufferImageCopy rg = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { w, h, 1 } };
+    to_buffer(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->buffer, 1, &rg);
+    const int r = submit3(d, c, outs_after);
+    if (r == NVG_CB_COMPLETED) memcpy(out, dst->contents, (size_t)w * h * 4);
+    nvg_buffer_destroy(d, dst);
+    return r;
+}
+static int g_after;
+static void after_fn(void *ctx) { (void)ctx; g_after++; }
+
+static void cpu_route_tests(void)
+{
+    char why[600];
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_cpu" };
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    CHECK(d != NULL);
+    if (!d) return;
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    CHECK(q != NULL);
+    if (!q) { nvg_device_destroy(d); return; }
+    PFN_vkCmdClearColorImage clear = (PFN_vkCmdClearColorImage)nvg_dev_proc(d, "vkCmdClearColorImage");
+    enum { W = 36, H = 16, ROW = 160 };
+    struct nvg_texture_desc td = tdesc(BGRA8, W, H);
+    struct nvg_surface_plane pl = one_plane(70, W, H, ROW, 4);
+    struct nvg_surface_texture *st = NULL;
+    /* no kernel side yet: refused; a kernel side that is half NVGA's, or has no CPU functions, is refused */
+    CHECK(nvg_present_texture_create(d, &td, &pl, &st, why, sizeof why) == -1 && !st);
+    struct nvg_present_kernel bad = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, NULL, NULL, NULL };
+    CHECK(nvg_present_attach(d, &bad) == -1);                 /* CPU route needs both lock calls */
+    bad.cpu_end = c_end; bad.vram_fd = k_vram_fd;
+    CHECK(nvg_present_attach(d, &bad) == -1);                 /* some of NVGA's functions, not all */
+    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release };
+    CHECK(nvg_present_attach(d, &k) == 0 && nvg_present_attach(d, &k) == 0);
+    struct nvg_present_kernel other = k; other.cpu_end = NULL;
+    CHECK(nvg_present_attach(d, &other) == -1);
+
+    /* 1. a plane NVGA never held gets a private image by the CPU route, with the reasons in the log */
+    struct cpu_plane *c70 = cp_add(70, (size_t)ROW * H);
+    for (uint32_t i = 0; i < ROW * H; i++) c70->mem[i] = (uint8_t)(i * 7u + 3u);
+    const unsigned logs = K.logs;
+    int r = nvg_present_texture_create(d, &td, &pl, &st, why, sizeof why);
+    if (r) fprintf(stderr, "  cpu route: %s\n", why);
+    CHECK(r == 0 && st && st->cpu && st->tex && !st->buf && !st->memory && st->users == 1 && !strncmp(why, "ok (CPU route)", 14));
+    CHECK(K.logs == logs + 1 && strstr(K.last_log, "IOSurface 70 plane 0") && strstr(K.last_log, "CPU route") &&
+          strstr(K.last_log, "NVGAccelerator"));
+    CHECK(cp_retained == 1 && nvg_present_stats(d).cpu_textures == 1 && nvg_present_stats(d).textures == 1);
+    if (!st) { nvg_cq_destroy(q); nvg_device_destroy(d); return; }
+
+    /* 2. the first use copies the plane in (rows of 40 texels into an image of 36); an unchanged seed does not again */
+    uint8_t px[W * H * 4];
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED);
+    {
+        int ok = 1;
+        for (uint32_t y = 0; y < H; y++)
+            for (uint32_t x = 0; x < W * 4; x++) if (px[y * W * 4 + x] != (uint8_t)((y * ROW + x) * 7u + 3u)) ok = 0;
+        CHECK(ok);
+    }
+    struct nvg_present_stats s = nvg_present_stats(d);
+    CHECK(s.cpu_uploads == 1 && s.cpu_upload_bytes == (uint64_t)W * 4 * H && cp_locks_r == 1 && c70->open_r == 0);
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED);
+    CHECK(nvg_present_stats(d).cpu_uploads == 1);              /* the seed did not move */
+    /* a CPU write to the surface (another process, or IOSurfaceLock): the next use copies again */
+    cp_write(c70, 5, 0xAB);
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && px[5] == 0xAB && nvg_present_stats(d).cpu_uploads == 2);
+    /* a plane the CPU cannot lock refuses the command buffer, with the reason and one log line */
+    cp_write(c70, 6, 0xCD); c70->fail_r = 1;
+    {
+        const unsigned l2 = K.logs;
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        use_image(c, st->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+        CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "could not lock the plane"));
+        nvg_cmd_release(c);
+        CHECK(K.logs == l2 + 1);
+    }
+    c70->fail_r = 0;
+
+    /* 3. a command buffer that writes it: after completion the pixels are in the plane's pages, the rows' padding is the
+     *    surface's, and the seed the write lock left is the image's own (no copy back in) */
+    {
+        const uint64_t outs0 = nvg_present_stats(d).cpu_outs;
+        const uint32_t seed0 = c70->seed;
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        use_image(c, st->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+        VkClearColorValue red = { .float32 = { 1.0f, 0.0f, 0.0f, 1.0f } };   /* BGRA8 bytes 00 00 ff ff */
+        VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        clear(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
+        g_after = 0;
+        CHECK(nvg_present_after_out(c, after_fn, NULL) == 0);
+        CHECK(submit3(d, c, outs0 + 1) == NVG_CB_COMPLETED);
+        for (int i = 0; i < 2000 && !g_after; i++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+        CHECK(g_after == 1);                                   /* the work queued after the copy out ran, once */
+        CHECK(nvg_present_stats(d).cpu_outs == outs0 + 1 && c70->seed == seed0 + 1 && c70->open_w == 0 && cp_locks_w == 1);
+        int pxok = 1, pad = 1;
+        for (uint32_t y = 0; y < H; y++)
+            for (uint32_t x = 0; x < ROW; x++) {
+                const uint8_t v = c70->mem[y * ROW + x];
+                if (x < W * 4) { if (v != ((x % 4) < 2 ? 0x00 : 0xff)) pxok = 0; }
+                else if (v != (uint8_t)((y * ROW + x) * 7u + 3u)) pad = 0;
+            }
+        CHECK(pxok && pad);
+        const uint64_t up = nvg_present_stats(d).cpu_uploads;
+        CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && px[2] == 0xff && nvg_present_stats(d).cpu_uploads == up);
+    }
+    /* the copy out cannot lock: counted and logged, the image is marked out of step (copied in again next) */
+    {
+        const uint64_t failed0 = nvg_present_stats(d).cpu_out_failed;
+        c70->fail_w = 1;
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        use_image(c, st->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+        VkClearColorValue blue = { .float32 = { 0.0f, 0.0f, 1.0f, 1.0f } };
+        VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        clear(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &blue, 1, &all);
+        CHECK(submit3(d, c, failed0 + nvg_present_stats(d).cpu_outs + 1) == NVG_CB_COMPLETED);
+        CHECK(nvg_present_stats(d).cpu_out_failed == failed0 + 1 && !st->synced);
+        c70->fail_w = 0;
+    }
+
+    /* 4. the same (surface, plane, descriptor) shares the image; with no texture left it is kept, and found again */
+    struct nvg_surface_texture *st2 = NULL;
+    CHECK(nvg_present_texture_create(d, &td, &pl, &st2, why, sizeof why) == 0 && st2 == st && st->users == 2);
+    CHECK(nvg_present_stats(d).cpu_shared == 1 && nvg_present_stats(d).cpu_textures == 1 && cp_retained == 1);
+    nvg_present_texture_destroy(d, st2);
+    nvg_present_texture_destroy(d, st);
+    CHECK(st->users == 0 && nvg_present_stats(d).textures == 1 && cp_released == 0);   /* kept, and the surface with it */
+    struct nvg_texture_desc td2 = td; td2.usage |= NVG_TEX_USAGE_WRITE;
+    CHECK(nvg_present_texture_create(d, &td2, &pl, &st2, why, sizeof why) == 0 && st2 != st);   /* another descriptor: another image */
+    nvg_present_texture_destroy(d, st2);
+    CHECK(nvg_present_texture_create(d, &td, &pl, &st2, why, sizeof why) == 0 && st2 == st && st->users == 1);
+    CHECK(nvg_present_stats(d).cpu_shared == 2);
+    nvg_present_texture_destroy(d, st);
+
+    /* 5. what the CPU route cannot hold is refused with its reason, and what it holds always gets a texture */
+    struct nvg_surface_texture *bad_st = NULL;
+    struct nvg_texture_desc t3 = td; t3.mip_levels = 3;
+    CHECK(nvg_present_texture_create(d, &t3, &pl, &bad_st, why, sizeof why) == -1 && !bad_st && strstr(why, "CPU route failed too"));
+    struct nvg_texture_desc big = tdesc(BGRA8, ROW, H);
+    CHECK(nvg_present_texture_create(d, &big, &pl, &bad_st, why, sizeof why) == -1 && !bad_st && strstr(why, "does not fit"));
+    struct nvg_texture_desc f16 = tdesc(RGBA16F, W, H);
+    CHECK(nvg_present_texture_create(d, &f16, &pl, &bad_st, why, sizeof why) == -1 && !bad_st && strstr(why, "bytes a texel"));
+
+    /* 6. the cache is bounded: more idle images than NVG_PRESENT_P3_KEEP_MAX lose the oldest; after NVG_PRESENT_P3_KEEP_NS
+     *    the rest go at the next texture */
+    {
+        struct nvg_texture_desc ts = tdesc(BGRA8, 8, 8);
+        struct nvg_surface_texture *v[NVG_PRESENT_P3_KEEP_MAX + 6] = { 0 };
+        const uint64_t ev0 = nvg_present_stats(d).cpu_evicted;
+        const unsigned n = NVG_PRESENT_P3_KEEP_MAX + 6;
+        for (unsigned i = 0; i < n; i++) {
+            struct nvg_surface_plane ps = one_plane(100 + i, 8, 8, 32, 4);
+            cp_add(100 + i, 32 * 8);
+            CHECK(nvg_present_texture_create(d, &ts, &ps, &v[i], why, sizeof why) == 0 && v[i] && v[i]->cpu);
+        }
+        for (unsigned i = 0; i < n; i++) nvg_present_texture_destroy(d, v[i]);
+        CHECK(nvg_present_stats(d).cpu_evicted > ev0);
+        struct timespec ts5 = { 5, 300000000 };
+        nanosleep(&ts5, NULL);
+        struct nvg_surface_plane p0 = one_plane(100, 8, 8, 32, 4);
+        struct nvg_surface_texture *y = NULL;
+        CHECK(nvg_present_texture_create(d, &ts, &p0, &y, why, sizeof why) == 0 && y);
+        CHECK(nvg_present_stats(d).textures == 1);               /* this one: every idle image expired */
+        nvg_present_texture_destroy(d, y);
+    }
+    CHECK(cp_released > 0 && cp_retained > cp_released - 1);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);                                       /* the idle images go with the device */
+    CHECK(cp_released == cp_retained);
+    for (unsigned i = 0; i < ncp; i++) free(CP[i].mem);
+}
+
 int main(void)
 {
     rules();
@@ -802,6 +1038,7 @@ int main(void)
     /* the planes' memory is the kernel's: it goes first (an import is a VkDeviceMemory of its own) */
     free_planes(d);
     nvg_device_destroy(d);   /* destroys the texture left behind, then its memory */
+    cpu_route_tests();
     printf("test_present: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
