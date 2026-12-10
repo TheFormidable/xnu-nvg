@@ -481,7 +481,9 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     char prior[512];
     snprintf(prior, sizeof prior, "%s", why && why[0] ? why : "refused");
     /* P2 when the exact import was refused for this plane after the route was possible at all */
-    if (full && tried) {
+    /* NVG_PRESENT_NO_COPY_ROUTE=1 skips P2 (exact, then P3 straight, as the fork does: it never copies by the GPU) */
+    const char *no_p2 = getenv("NVG_PRESENT_NO_COPY_ROUTE");
+    if (full && tried && !(no_p2 && no_p2[0] && no_p2[0] != '0')) {
         char why2[256] = "";
         if ((*out = p2_find(pd, desc, p)) != NULL) {   /* the copy route's image of this surface is shared like P3's */
             if (why && why_len) nvg_say(why, why_len, "ok (copy route)");
