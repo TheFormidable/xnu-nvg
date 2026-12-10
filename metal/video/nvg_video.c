@@ -9,16 +9,11 @@
 #include "nvg_dpb.h"
 #include "nvg_nal.h"
 
-#if defined(__has_include)
-#  if __has_include(<vk_video/vulkan_video_codec_av1std_decode.h>)
-#    include <vk_video/vulkan_video_codec_av1std_decode.h>
-#    define NVG_HAVE_AV1_STD 1
-#  endif
-#  if __has_include(<vk_video/vulkan_video_codec_vp9std_decode.h>)
-#    include <vk_video/vulkan_video_codec_vp9std_decode.h>
-#    define NVG_HAVE_VP9_STD 1
-#  endif
-#endif
+#include "nvg_av1.h"
+#include "nvg_vp9.h"
+#include "nvg_fdpb.h"
+#define NVG_HAVE_AV1_STD 1      /* the Vulkan headers must carry the AV1 and VP9 Std headers (1.4.317 or newer) */
+#define NVG_HAVE_VP9_STD 1
 
 #define MAXSLICES 1024
 #define NSLOTS_MAX NVG_DPB_MAX_SLOTS
@@ -89,7 +84,7 @@ static VkVideoComponentBitDepthFlagBitsKHR depth_bits(int depth)
 }
 
 /* codec-specific profile value: H.264 StdVideoH264ProfileIdc, HEVC StdVideoH265ProfileIdc (as Vulkan names them) */
-static int fill_profile(vprofile *vp, int codec, int std_profile, int depth, int chroma)
+static int fill_profile(vprofile *vp, int codec, int std_profile, int depth, int chroma, int film_grain)
 {
     memset(vp, 0, sizeof *vp);
     vp->p.sType = VK_STRUCTURE_TYPE_VIDEO_PROFILE_INFO_KHR;
@@ -116,6 +111,7 @@ static int fill_profile(vprofile *vp, int codec, int std_profile, int depth, int
         vp->p.videoCodecOperation = VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR;
         vp->c.av1.sType = VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PROFILE_INFO_KHR;
         vp->c.av1.stdProfile = (StdVideoAV1Profile)std_profile;
+        vp->c.av1.filmGrainSupport = film_grain ? VK_TRUE : VK_FALSE;
         vp->usage.pNext = &vp->c.av1;
         break;
 #endif
@@ -197,7 +193,7 @@ static void probe_codec(nvg_video *v, int codec)
     ci->in_queue = (v->info.decode_ops & (codec == NVG_VCODEC_H264 ? VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR :
                     codec == NVG_VCODEC_H265 ? VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR :
                     codec == NVG_VCODEC_AV1 ? 0x4u : 0x8u)) != 0;
-    ci->implemented = codec == NVG_VCODEC_H264 || codec == NVG_VCODEC_H265;
+    ci->implemented = 1;
     if (!ci->in_queue) return;
     struct { int std, depth, chroma; } combos[8];
     int n = 0;
@@ -225,7 +221,7 @@ static void probe_codec(nvg_video *v, int codec)
     }
     for (int i = 0; i < n; i++) {
         vprofile vp; vcaps c;
-        if (fill_profile(&vp, codec, combos[i].std, combos[i].depth, combos[i].chroma)) continue;
+        if (fill_profile(&vp, codec, combos[i].std, combos[i].depth, combos[i].chroma, 0)) continue;
         if (query_caps(v, codec, &vp, &c) != VK_SUCCESS) continue;
         int bit = (combos[i].chroma - 1) * 2 + (combos[i].depth == 10 ? 1 : 0);
         ci->formats |= 1u << bit;
@@ -399,6 +395,10 @@ struct nvg_vdec {
     int need_reset;
     nvg_dpb dpb;
     vprofile prof;
+    /* AV1 and VP9 (frame codecs): output is in decode order, references are eight names over a few DPB slots */
+    int frame_codec, film_grain;
+    nvg_fdpb fdpb; nvg_av1_dec av1; nvg_vp9_state vp9; nvg_av1_tu *tu;
+    int32_t out_count; uint32_t slot_w[NVG_FDPB_SLOTS], slot_h[NVG_FDPB_SLOTS];
 };
 
 static void buf_destroy(nvg_vdec *d, buf *b)
@@ -460,12 +460,14 @@ int nvg_vdec_create(nvg_video *v, int codec, nvg_vdec **out, char *why, size_t w
 {
     say(why, wl, "ok");
     *out = NULL;
-    if (codec != NVG_VCODEC_H264 && codec != NVG_VCODEC_H265) { say(why, wl, "decoding codec %d is not implemented in this build", codec); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (codec != NVG_VCODEC_H264 && codec != NVG_VCODEC_H265 && codec != NVG_VCODEC_AV1 && codec != NVG_VCODEC_VP9) { say(why, wl, "decoding codec %d is not implemented in this build", codec); return NVG_VIDEO_E_UNSUPPORTED; }
     const nvg_video_codec_info *ci = &v->info.dec[codec_index(codec)];
     if (!ci->in_queue || !ci->probed) { say(why, wl, "the driver's decode queue does not offer this codec"); return NVG_VIDEO_E_UNSUPPORTED; }
     nvg_vdec *d = calloc(1, sizeof *d);
     if (!d) { say(why, wl, "out of memory"); return NVG_VIDEO_E_NOMEM; }
     d->v = v; d->codec = codec;
+    d->frame_codec = codec == NVG_VCODEC_AV1 || codec == NVG_VCODEC_VP9;
+    nvg_av1_init(&d->av1); nvg_vp9_reset(&d->vp9);
     *out = d;
     return NVG_VIDEO_OK;
 }
@@ -474,6 +476,7 @@ void nvg_vdec_destroy(nvg_vdec *d)
 {
     if (!d) return;
     session_teardown(d);
+    free(d->tu);
     for (size_t i = 0; i < sizeof d->raw_sps / sizeof *d->raw_sps; i++) free(d->raw_sps[i].d);
     for (size_t i = 0; i < sizeof d->raw_pps / sizeof *d->raw_pps; i++) free(d->raw_pps[i].d);
     for (size_t i = 0; i < sizeof d->raw_vps / sizeof *d->raw_vps; i++) free(d->raw_vps[i].d);
@@ -532,6 +535,13 @@ int nvg_vdec_set_extradata(nvg_vdec *d, const uint8_t *x, size_t n, char *why, s
 {
     nvg_ps_list pl;
     say(why, wl, "ok");
+    if (d->codec == NVG_VCODEC_VP9) return 0;                    /* vpcC carries nothing the frame headers do not */
+    if (d->codec == NVG_VCODEC_AV1) {                            /* av1C: marker/version, profile, flags, then configOBUs (the sequence header) */
+        if (n < 4 || !(x[0] & 0x80)) { say(why, wl, "malformed av1C"); return NVG_VIDEO_E_BAD_STREAM; }
+        if (n > 4 && nvg_av1_parse_seq_obus(&d->av1, x + 4, n - 4, NULL, NULL)) { say(why, wl, "malformed sequence header in av1C"); return NVG_VIDEO_E_BAD_STREAM; }
+        d->params_dirty = 1;
+        return 0;
+    }
     int rc = d->codec == NVG_VCODEC_H264 ? nvg_avcc_parse(x, n, &pl) : nvg_hvcc_parse(x, n, &pl);
     if (rc) { say(why, wl, "malformed %s", d->codec == NVG_VCODEC_H264 ? "avcC" : "hvcC"); return NVG_VIDEO_E_BAD_STREAM; }
     d->nal_len_size = pl.nal_len_size;
@@ -544,16 +554,18 @@ int nvg_vdec_set_extradata(nvg_vdec *d, const uint8_t *x, size_t n, char *why, s
 
 /* ------------------------------------------------------------------ session building */
 
+static const char *codec_name(int c) { return c == NVG_VCODEC_H264 ? "H.264" : c == NVG_VCODEC_H265 ? "HEVC" : c == NVG_VCODEC_AV1 ? "AV1" : "VP9"; }
+
 static int build_session(nvg_vdec *d, char *why, size_t wl)
 {
     nvg_video *v = d->v;
     const nvg_video_codec_info *ci = &v->info.dec[codec_index(d->codec)];
     VkResult r;
-    if (fill_profile(&d->prof, d->codec, d->profile_std, d->depth, d->chroma)) { say(why, wl, "bad profile"); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (fill_profile(&d->prof, d->codec, d->profile_std, d->depth, d->chroma, d->film_grain)) { say(why, wl, "bad profile"); return NVG_VIDEO_E_UNSUPPORTED; }
     vcaps c;
     r = query_caps(v, d->codec, &d->prof, &c);
     if (r) { say(why, wl, "the hardware does not decode this profile (%s, %d-bit, %s): vkGetPhysicalDeviceVideoCapabilitiesKHR %d",
-                 d->codec == NVG_VCODEC_H264 ? "H.264" : "HEVC", d->depth, d->chroma == 1 ? "4:2:0" : d->chroma == 2 ? "4:2:2" : "4:4:4", r);
+                 codec_name(d->codec), d->depth, d->chroma == 1 ? "4:2:0" : d->chroma == 2 ? "4:2:2" : "4:4:4", r);
              return NVG_VIDEO_E_UNSUPPORTED; }
     if (d->cw > c.c.maxCodedExtent.width || d->ch > c.c.maxCodedExtent.height || d->cw < c.c.minCodedExtent.width || d->ch < c.c.minCodedExtent.height) {
         say(why, wl, "coded size %ux%u outside the hardware's %ux%u..%ux%u", d->cw, d->ch, c.c.minCodedExtent.width, c.c.minCodedExtent.height,
@@ -562,18 +574,30 @@ static int build_session(nvg_vdec *d, char *why, size_t wl)
     }
     (void)ci;
     int coincide = (c.dc.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_COINCIDE_BIT_KHR) != 0;
+    if (d->film_grain) coincide = 0;                /* the grain is applied on the way to a separate output picture */
     d->distinct = !coincide;
     d->bs_off_align = (uint32_t)c.c.minBitstreamBufferOffsetAlignment ? (uint32_t)c.c.minBitstreamBufferOffsetAlignment : 1;
     d->bs_size_align = (uint32_t)c.c.minBitstreamBufferSizeAlignment ? (uint32_t)c.c.minBitstreamBufferSizeAlignment : 1;
     uint32_t gw = c.c.pictureAccessGranularity.width ? c.c.pictureAccessGranularity.width : 1, gh = c.c.pictureAccessGranularity.height ? c.c.pictureAccessGranularity.height : 1;
     d->img_w = (d->cw + gw - 1) / gw * gw; d->img_h = (d->ch + gh - 1) / gh * gh;
+    d->img_w = (d->img_w + 1) & ~1u; d->img_h = (d->img_h + 1) & ~1u;     /* whole chroma samples for odd coded sizes */
     uint32_t maxdpb = c.c.maxDpbSlots;
+    if (d->frame_codec) {
+        if (maxdpb < 9) { say(why, wl, "the hardware offers %u DPB slots, %s needs 9 (eight reference names and the current picture)", maxdpb, codec_name(d->codec)); return NVG_VIDEO_E_UNSUPPORTED; }
+        if (d->film_grain && !(c.dc.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_DISTINCT_BIT_KHR)) {
+            say(why, wl, "the stream uses film grain and the hardware cannot write a separate output picture: grain would not be applied"); return NVG_VIDEO_E_UNSUPPORTED;
+        }
+        if (d->film_grain) d->distinct = 1;
+        d->nslots = maxdpb < NVG_FDPB_SLOTS ? maxdpb : NVG_FDPB_SLOTS;
+        nvg_fdpb_init(&d->fdpb, (int)d->nslots);
+    } else {
     d->max_dpb_frames = d->max_dpb_frames < 1 ? 1 : d->max_dpb_frames;
     nvg_dpb_init(&d->dpb, d->max_dpb_frames, d->num_reorder, 0);
     d->nslots = (uint32_t)d->dpb.nslots;
     if (d->nslots > maxdpb) {
         if ((uint32_t)d->max_dpb_frames + 1 > maxdpb) { say(why, wl, "the stream needs %d DPB slots, the hardware offers %u", d->max_dpb_frames + 1, maxdpb); return NVG_VIDEO_E_UNSUPPORTED; }
         d->dpb.nslots = (int)maxdpb; d->nslots = maxdpb;
+    }
     }
     /* picture format from what the driver lists for the usages we need */
     VkImageUsageFlags dpb_usage = VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR | (coincide ? (VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR | VK_IMAGE_USAGE_TRANSFER_SRC_BIT) : 0);
@@ -601,6 +625,7 @@ static int build_session(nvg_vdec *d, char *why, size_t wl)
     VkExtensionProperties hv = c.c.stdHeaderVersion;
     VkVideoSessionCreateInfoKHR sci = { VK_STRUCTURE_TYPE_VIDEO_SESSION_CREATE_INFO_KHR, NULL, v->info.decode_family, 0, &d->prof.p, d->format,
         { d->cw, d->ch }, d->format, d->nslots, c.c.maxActiveReferencePictures < 16 ? c.c.maxActiveReferencePictures : 16, &hv };
+    if (d->frame_codec) { uint32_t want = d->codec == NVG_VCODEC_AV1 ? 7 : 3; sci.maxActiveReferencePictures = c.c.maxActiveReferencePictures < want ? c.c.maxActiveReferencePictures : want; }
     if (sci.maxActiveReferencePictures > d->nslots - 1) sci.maxActiveReferencePictures = d->nslots - 1;   /* the current picture is never its own reference */
     if (sci.maxActiveReferencePictures < 1) sci.maxActiveReferencePictures = 1;
     if ((r = v->vk.CreateVideoSessionKHR(v->dev, &sci, NULL, &d->session))) { say(why, wl, "vkCreateVideoSessionKHR: %d", r); d->session = VK_NULL_HANDLE; return NVG_VIDEO_E_DEVICE; }
@@ -664,7 +689,13 @@ static int rebuild_params(nvg_vdec *d, char *why, size_t wl)
 {
     nvg_video *v = d->v;
     VkVideoSessionParametersKHR np = VK_NULL_HANDLE; VkResult r;
-    if (d->codec == NVG_VCODEC_H264) {
+    if (d->codec == NVG_VCODEC_VP9) { d->params_dirty = 0; return 0; }          /* VP9 has no session parameters object */
+    if (d->codec == NVG_VCODEC_AV1) {
+        nvg_av1_seq_fix(&d->av1.seq);
+        VkVideoDecodeAV1SessionParametersCreateInfoKHR ci = { VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_SESSION_PARAMETERS_CREATE_INFO_KHR, NULL, &d->av1.seq.std };
+        VkVideoSessionParametersCreateInfoKHR pc = { VK_STRUCTURE_TYPE_VIDEO_SESSION_PARAMETERS_CREATE_INFO_KHR, &ci, 0, VK_NULL_HANDLE, d->session };
+        r = v->vk.CreateVideoSessionParametersKHR(v->dev, &pc, NULL, &np);
+    } else if (d->codec == NVG_VCODEC_H264) {
         StdVideoH264SequenceParameterSet sps[NVG_H264_MAX_SPS]; StdVideoH264PictureParameterSet *pps = malloc(NVG_H264_MAX_PPS * sizeof *pps);
         if (!pps) return NVG_VIDEO_E_NOMEM;
         uint32_t ns = 0, npp = 0;
@@ -732,6 +763,46 @@ static int ensure_bitstream(nvg_vdec *d, size_t need, char *why, size_t wl)
     sz = (sz + d->bs_size_align - 1) / d->bs_size_align * d->bs_size_align;
     buf_destroy(d, &d->bs);
     return buf_create(d, &d->bs, sz, VK_BUFFER_USAGE_VIDEO_DECODE_SRC_BIT_KHR, 1, 0, why, wl);
+}
+
+/* records, submits and waits for one decode: the begin scope with the reference slots (and the setup slot as -1), the first-use layout transitions, the status query */
+static int submit_decode(nvg_vdec *d, const VkVideoDecodeInfoKHR *di, const VkVideoReferenceSlotInfoKHR *begin_slot, uint32_t nbegin, char *why, size_t wl)
+{
+    nvg_video *v = d->v;
+    VkCommandBuffer cb = d->cmd;
+    d->v->vk.ResetCommandBuffer(cb, 0);
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
+    v->vk.BeginCommandBuffer(cb, &cbi);
+    if (d->need_reset) {
+        img_barrier(d, cb, d->dpb_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR, 0, d->nslots, VK_PIPELINE_STAGE_2_NONE, 0,
+                    VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR, VK_ACCESS_2_VIDEO_DECODE_READ_BIT_KHR | VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR);
+        if (d->distinct)
+            img_barrier(d, cb, d->out_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR, 0, d->nslots, VK_PIPELINE_STAGE_2_NONE, 0,
+                        VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR, VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR);
+    }
+    VkVideoBeginCodingInfoKHR bci = { VK_STRUCTURE_TYPE_VIDEO_BEGIN_CODING_INFO_KHR, NULL, 0, d->session, d->params, nbegin, begin_slot };
+    v->vk.CmdBeginVideoCodingKHR(cb, &bci);
+    if (d->need_reset) {
+        VkVideoCodingControlInfoKHR ctl = { VK_STRUCTURE_TYPE_VIDEO_CODING_CONTROL_INFO_KHR, NULL, VK_VIDEO_CODING_CONTROL_RESET_BIT_KHR };
+        v->vk.CmdControlVideoCodingKHR(cb, &ctl);
+    }
+    int use_q = d->qp != VK_NULL_HANDLE;
+    if (use_q) { v->vk.ResetQueryPool(v->dev, d->qp, 0, 1); v->vk.CmdBeginQuery(cb, d->qp, 0, 0); }
+    v->vk.CmdDecodeVideoKHR(cb, di);
+    if (use_q) v->vk.CmdEndQuery(cb, d->qp, 0);
+    VkVideoEndCodingInfoKHR eci = { VK_STRUCTURE_TYPE_VIDEO_END_CODING_INFO_KHR };
+    v->vk.CmdEndVideoCodingKHR(cb, &eci);
+    v->vk.EndCommandBuffer(cb);
+    int rc = submit_wait(d, cb, why, wl);
+    if (rc) return rc;
+    d->need_reset = 0;
+    if (use_q) {
+        uint32_t qr[2] = { 0, 0 };
+        VkResult r = v->vk.GetQueryPoolResults(v->dev, d->qp, 0, 1, sizeof qr, qr, sizeof qr, VK_QUERY_RESULT_WITH_STATUS_BIT_KHR | VK_QUERY_RESULT_WAIT_BIT);
+        int32_t st = (int32_t)(qr[1] ? qr[1] : qr[0]);
+        if (r == VK_SUCCESS && st < 0) { say(why, wl, "the hardware reported a decode error (status %d)", st); return NVG_VIDEO_E_BAD_STREAM; }
+    }
+    return 0;
 }
 
 static int decode_picture(nvg_vdec *d, const pic_in *pi, const nvg_cur *cur, const nvg_h264_slice *s264, const nvg_hevc_slice *s265, char *why, size_t wl)
@@ -829,41 +900,9 @@ static int decode_picture(nvg_vdec *d, const pic_in *pi, const nvg_cur *cur, con
     }
     VkVideoDecodeInfoKHR di = { VK_STRUCTURE_TYPE_VIDEO_DECODE_INFO_KHR, codec_pn, 0, d->bs.b, 0, range, dst_res, &setup_slot, (uint32_t)nref, ref_slot };
 
-    VkCommandBuffer cb = d->cmd;
-    d->v->vk.ResetCommandBuffer(cb, 0);
-    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
-    v->vk.BeginCommandBuffer(cb, &cbi);
-    if (d->need_reset) {
-        img_barrier(d, cb, d->dpb_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR, 0, d->nslots, VK_PIPELINE_STAGE_2_NONE, 0,
-                    VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR, VK_ACCESS_2_VIDEO_DECODE_READ_BIT_KHR | VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR);
-        if (d->distinct)
-            img_barrier(d, cb, d->out_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR, 0, d->nslots, VK_PIPELINE_STAGE_2_NONE, 0,
-                        VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR, VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR);
-    }
-    VkVideoBeginCodingInfoKHR bci = { VK_STRUCTURE_TYPE_VIDEO_BEGIN_CODING_INFO_KHR, NULL, 0, d->session, d->params, (uint32_t)nref + 1, begin_slot };
-    v->vk.CmdBeginVideoCodingKHR(cb, &bci);
-    if (d->need_reset) {
-        VkVideoCodingControlInfoKHR ctl = { VK_STRUCTURE_TYPE_VIDEO_CODING_CONTROL_INFO_KHR, NULL, VK_VIDEO_CODING_CONTROL_RESET_BIT_KHR };
-        v->vk.CmdControlVideoCodingKHR(cb, &ctl);
-    }
-    int use_q = d->qp != VK_NULL_HANDLE;
-    if (use_q) { v->vk.ResetQueryPool(v->dev, d->qp, 0, 1); v->vk.CmdBeginQuery(cb, d->qp, 0, 0); }
-    v->vk.CmdDecodeVideoKHR(cb, &di);
-    if (use_q) v->vk.CmdEndQuery(cb, d->qp, 0);
-    VkVideoEndCodingInfoKHR eci = { VK_STRUCTURE_TYPE_VIDEO_END_CODING_INFO_KHR };
-    v->vk.CmdEndVideoCodingKHR(cb, &eci);
-    v->vk.EndCommandBuffer(cb);
-    rc = submit_wait(d, cb, why, wl);
+    rc = submit_decode(d, &di, begin_slot, (uint32_t)nref + 1, why, wl);
     free(offs);
-    if (rc) return rc;
-    d->need_reset = 0;
-    if (use_q) {
-        uint32_t qr[2] = { 0, 0 };
-        VkResult r = v->vk.GetQueryPoolResults(v->dev, d->qp, 0, 1, sizeof qr, qr, sizeof qr, VK_QUERY_RESULT_WITH_STATUS_BIT_KHR | VK_QUERY_RESULT_WAIT_BIT);
-        int32_t st = (int32_t)(qr[1] ? qr[1] : qr[0]);
-        if (r == VK_SUCCESS && st < 0) { say(why, wl, "the hardware reported a decode error (status %d)", st); return NVG_VIDEO_E_BAD_STREAM; }
-    }
-    return 0;
+    return rc;
 }
 
 /* ------------------------------------------------------------------ stream driver */
@@ -949,10 +988,207 @@ static int finish_picture265(nvg_vdec *d, pic_in *pi, const nvg_hevc_slice *firs
     return rc ? NVG_VIDEO_E_STATE : 0;
 }
 
+
+/* ------------------------------------------------------------------ AV1 and VP9 */
+
+static int chroma_of(int subx, int suby) { return subx && suby ? 1 : subx && !suby ? 2 : !subx && !suby ? 3 : 0; }
+
+/* (re)builds the session when the stream's shape changed. A new shape starts at a key frame: its references are dropped, but pictures the
+ * application still holds are not ours to take away. */
+static int fc_ensure_session(nvg_vdec *d, uint32_t cw, uint32_t ch, int depth, int chroma, int std_profile, int film_grain, char *why, size_t wl)
+{
+    if (d->have_stream && d->cw == cw && d->ch == ch && d->depth == depth && d->chroma == chroma && d->profile_std == std_profile && d->film_grain == film_grain) return 0;
+    if (d->have_stream) {
+        for (int i = 0; i < d->fdpb.nslots; i++)
+            if (d->fdpb.held[i]) { say(why, wl, "the stream's format changed: flush and drain every frame first"); return NVG_VIDEO_E_RECONFIG; }
+        session_teardown(d);
+    }
+    d->cw = cw; d->ch = ch; d->depth = depth; d->chroma = chroma; d->profile_std = std_profile; d->film_grain = film_grain;
+    d->crop_x = d->crop_y = 0; d->crop_w = cw; d->crop_h = ch;
+    int rc = build_session(d, why, wl);
+    if (rc) { session_teardown(d); return rc; }
+    d->params_dirty = 1;
+    memset(d->slot_w, 0, sizeof d->slot_w); memset(d->slot_h, 0, sizeof d->slot_h);
+    return 0;
+}
+
+static int fc_emit(nvg_vdec *d, int slot, uint32_t w, uint32_t h, uint64_t user, nvg_frame *out, int *nout, char *why, size_t wl)
+{
+    if (*nout >= NVG_DPB_MAX_OUT) { say(why, wl, "more than %d frames in one sample", NVG_DPB_MAX_OUT); return NVG_VIDEO_E_UNSUPPORTED; }
+    nvg_frame *f = &out[(*nout)++];
+    f->user = user; f->slot = slot; f->width = w; f->height = h; f->bit_depth = d->depth; f->chroma = d->chroma; f->poc = d->out_count++;
+    nvg_fdpb_hold(&d->fdpb, slot, 1);
+    return 0;
+}
+
+static int fc_copy_bitstream(nvg_vdec *d, const uint8_t *src, size_t n, size_t *range, char *why, size_t wl)
+{
+    nvg_video *v = d->v;
+    *range = (n + d->bs_size_align - 1) / d->bs_size_align * d->bs_size_align;
+    int rc = ensure_bitstream(d, *range, why, wl);
+    if (rc) return rc;
+    memcpy(d->bs.p, src, n); memset((uint8_t *)d->bs.p + n, 0, *range - n);
+    if (!d->bs.coherent) { VkMappedMemoryRange mr = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, d->bs.m, 0, VK_WHOLE_SIZE }; v->vk.FlushMappedMemoryRanges(v->dev, 1, &mr); }
+    return 0;
+}
+
+static int fc_decode_av1(nvg_vdec *d, const uint8_t *sample, nvg_av1_pic *pic, uint64_t user, nvg_frame *out, int *nout, char *why, size_t wl)
+{
+    nvg_av1_pic_fix(pic);
+    if (pic->show_existing) {
+        int slot = d->fdpb.map[pic->frame_to_show];
+        if (slot < 0) { say(why, wl, "show_existing_frame of a reference that was never decoded"); return NVG_VIDEO_E_STATE; }
+        if (pic->refresh_flags) nvg_fdpb_refresh(&d->fdpb, (unsigned)pic->refresh_flags, slot);     /* a key frame shown again refreshes every reference name */
+        return fc_emit(d, slot, d->slot_w[slot], d->slot_h[slot], user, out, nout, why, wl);
+    }
+    if (pic->ntiles == 0 || !pic->complete) { say(why, wl, "the frame's tile groups are incomplete"); return NVG_VIDEO_E_BAD_STREAM; }
+    size_t range;
+    int rc = fc_copy_bitstream(d, sample + pic->range_off, pic->range_len, &range, why, wl);
+    if (rc) return rc;
+    int cur = nvg_fdpb_alloc(&d->fdpb);
+    if (cur < 0) { say(why, wl, "the DPB has no free slot: release the frames you hold"); return NVG_VIDEO_E_STATE; }
+    VkVideoPictureResourceInfoKHR ref_res[8], setup_res, dst_res;
+    VkVideoReferenceSlotInfoKHR ref_slot[8], begin_slot[9], setup_slot;
+    VkVideoDecodeAV1DpbSlotInfoKHR dpbi[8], setup_dpb;
+    int name_slot[7], nref = 0, slots_seen[8];
+    for (int i = 0; i < 7; i++) {
+        name_slot[i] = -1;
+        if (!pic->ref_valid[1 + i]) continue;
+        int slot = d->fdpb.map[pic->ref_idx[i]];
+        if (slot < 0) { nvg_fdpb_done(&d->fdpb, cur); say(why, wl, "reference name %d points at a picture that was never decoded", pic->ref_idx[i]); return NVG_VIDEO_E_STATE; }
+        name_slot[i] = slot;
+        int seen = 0;
+        for (int k = 0; k < nref; k++) if (slots_seen[k] == slot) seen = 1;
+        if (seen) continue;
+        slots_seen[nref] = slot;
+        ref_res[nref] = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, { d->slot_w[slot], d->slot_h[slot] }, 0, d->dpb_view };
+        dpbi[nref] = (VkVideoDecodeAV1DpbSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_DPB_SLOT_INFO_KHR, NULL, &pic->ref_info[1 + i] };
+        ref_slot[nref] = (VkVideoReferenceSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_REFERENCE_SLOT_INFO_KHR, &dpbi[nref], slot, &ref_res[nref] };
+        begin_slot[nref] = ref_slot[nref];
+        nref++;
+    }
+    for (int k = 0; k < nref; k++) ref_res[k].baseArrayLayer = (uint32_t)ref_slot[k].slotIndex;
+    VkExtent2D ext = { pic->up_w, pic->h };
+    setup_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, d->dpb_view };
+    dst_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, d->distinct ? d->out_view : d->dpb_view };
+    setup_dpb = (VkVideoDecodeAV1DpbSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_DPB_SLOT_INFO_KHR, NULL, &pic->setup_info };
+    setup_slot = (VkVideoReferenceSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_REFERENCE_SLOT_INFO_KHR, &setup_dpb, cur, &setup_res };
+    begin_slot[nref] = setup_slot; begin_slot[nref].slotIndex = -1;
+    VkVideoDecodeAV1PictureInfoKHR av1i = { VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PICTURE_INFO_KHR, NULL, &pic->std, { 0 }, 0, pic->ntiles, pic->tile_off, pic->tile_size };
+    for (int i = 0; i < 7; i++) av1i.referenceNameSlotIndices[i] = name_slot[i];
+    VkVideoDecodeInfoKHR di = { VK_STRUCTURE_TYPE_VIDEO_DECODE_INFO_KHR, &av1i, 0, d->bs.b, 0, range, dst_res, &setup_slot, (uint32_t)nref, ref_slot };
+    rc = submit_decode(d, &di, begin_slot, (uint32_t)nref + 1, why, wl);
+    nvg_fdpb_done(&d->fdpb, cur);
+    if (rc) return rc;
+    d->slot_w[cur] = pic->up_w; d->slot_h[cur] = pic->h;
+    nvg_fdpb_refresh(&d->fdpb, (unsigned)pic->refresh_flags, cur);
+    if (pic->show_frame) return fc_emit(d, cur, pic->up_w, pic->h, user, out, nout, why, wl);
+    return 0;
+}
+
+static int map_av1_err(int rc, char *why, size_t wl)
+{
+    switch (rc) {
+    case NVG_AV1_UNSUPPORTED: say(why, wl, "an AV1 feature this build does not decode (large-scale tiles, more than %d tiles or %d frames in a sample, or an unsupported profile)", NVG_AV1_MAX_TILES, NVG_AV1_MAX_PICS); return NVG_VIDEO_E_UNSUPPORTED;
+    case NVG_AV1_NO_REF: say(why, wl, "a frame refers to a reference that was never decoded or to a missing sequence header"); return NVG_VIDEO_E_STATE;
+    default: say(why, wl, "malformed AV1 sample"); return NVG_VIDEO_E_BAD_STREAM;
+    }
+}
+
+static int fc_sample_av1(nvg_vdec *d, const uint8_t *sample, size_t n, uint64_t user, nvg_frame *out, int *nout, char *why, size_t wl)
+{
+    if (!d->tu) { d->tu = malloc(sizeof *d->tu); if (!d->tu) return NVG_VIDEO_E_NOMEM; }
+    int rc = nvg_av1_parse_tu(&d->av1, sample, n, d->tu, NULL, NULL);
+    if (rc) return map_av1_err(rc, why, wl);
+    const nvg_av1_seq *sq = &d->av1.seq;
+    if (!sq->valid) { say(why, wl, "no AV1 sequence header yet"); return NVG_VIDEO_E_STATE; }
+    if (d->tu->npics == 0) return 0;
+    if (sq->mono) { say(why, wl, "monochrome AV1 is not decoded yet"); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (chroma_of(sq->subx, sq->suby) != 1 || sq->bit_depth > 10) { say(why, wl, "AV1 %d-bit %s is not decoded: only 8 and 10-bit 4:2:0 can be read back", sq->bit_depth, sq->subx ? "4:2:2" : "4:4:4"); return NVG_VIDEO_E_UNSUPPORTED; }
+    if ((sq->op_idc >> 8) & 0xe) { say(why, wl, "AV1 with several spatial layers is not decoded"); return NVG_VIDEO_E_UNSUPPORTED; }
+    rc = fc_ensure_session(d, sq->max_w, sq->max_h, sq->bit_depth, 1, sq->profile, sq->film_grain_present, why, wl);
+    if (rc) return rc;
+    if (d->tu->seq_new) d->params_dirty = 1;
+    if (d->params_dirty && (rc = rebuild_params(d, why, wl))) return rc;
+    for (int i = 0; i < d->tu->npics && !rc; i++) rc = fc_decode_av1(d, sample, &d->tu->pic[i], user, out, nout, why, wl);
+    return rc;
+}
+
+static int fc_decode_vp9(nvg_vdec *d, const uint8_t *fr, size_t n, nvg_vp9_hdr *h, uint64_t user, nvg_frame *out, int *nout, char *why, size_t wl)
+{
+    if (h->show_existing) {
+        int slot = d->fdpb.map[h->frame_to_show];
+        if (slot < 0) { say(why, wl, "show_existing_frame of a reference that was never decoded"); return NVG_VIDEO_E_STATE; }
+        return fc_emit(d, slot, d->slot_w[slot], d->slot_h[slot], user, out, nout, why, wl);
+    }
+    int chroma = chroma_of(h->subx, h->suby);
+    if (chroma != 1 || h->bit_depth > 10) { say(why, wl, "VP9 %d-bit %s is not decoded: only 8 and 10-bit 4:2:0 can be read back", h->bit_depth, chroma == 3 ? "4:4:4" : chroma == 2 ? "4:2:2" : "4:4:0"); return NVG_VIDEO_E_UNSUPPORTED; }
+    int intra = h->key || h->intra_only, rc;
+    if (intra || !d->have_stream) rc = fc_ensure_session(d, h->width, h->height, h->bit_depth, 1, h->pic.profile, 0, why, wl);
+    else if (h->width > d->cw || h->height > d->ch || h->bit_depth != d->depth) { say(why, wl, "an inter frame larger than the session or with another bit depth"); return NVG_VIDEO_E_UNSUPPORTED; }
+    else rc = 0;
+    if (rc) return rc;
+    size_t range;
+    if ((rc = fc_copy_bitstream(d, fr, n, &range, why, wl))) return rc;
+    int cur = nvg_fdpb_alloc(&d->fdpb);
+    if (cur < 0) { say(why, wl, "the DPB has no free slot: release the frames you hold"); return NVG_VIDEO_E_STATE; }
+    VkVideoPictureResourceInfoKHR ref_res[3], setup_res, dst_res;
+    VkVideoReferenceSlotInfoKHR ref_slot[3], begin_slot[4], setup_slot;
+    int name_slot[3] = { -1, -1, -1 }, nref = 0, seen_slots[3];
+    for (int i = 0; i < 3 && !intra; i++) {
+        int slot = d->fdpb.map[h->ref_idx[i]];
+        if (slot < 0) { nvg_fdpb_done(&d->fdpb, cur); say(why, wl, "reference name %d points at a picture that was never decoded", h->ref_idx[i]); return NVG_VIDEO_E_STATE; }
+        name_slot[i] = slot;
+        int seen = 0;
+        for (int k = 0; k < nref; k++) if (seen_slots[k] == slot) seen = 1;
+        if (seen) continue;
+        seen_slots[nref] = slot;
+        ref_res[nref] = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, { d->slot_w[slot], d->slot_h[slot] }, (uint32_t)slot, d->dpb_view };
+        ref_slot[nref] = (VkVideoReferenceSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_REFERENCE_SLOT_INFO_KHR, NULL, slot, &ref_res[nref] };
+        begin_slot[nref] = ref_slot[nref];
+        nref++;
+    }
+    VkExtent2D ext = { h->width, h->height };
+    setup_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, d->dpb_view };
+    dst_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, d->distinct ? d->out_view : d->dpb_view };
+    setup_slot = (VkVideoReferenceSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_REFERENCE_SLOT_INFO_KHR, NULL, cur, &setup_res };
+    begin_slot[nref] = setup_slot; begin_slot[nref].slotIndex = -1;
+    VkVideoDecodeVP9PictureInfoKHR vi = { VK_STRUCTURE_TYPE_VIDEO_DECODE_VP9_PICTURE_INFO_KHR, NULL, &h->pic, { name_slot[0], name_slot[1], name_slot[2] },
+                                          0, h->uncompressed_size, h->tiles_offset };
+    VkVideoDecodeInfoKHR di = { VK_STRUCTURE_TYPE_VIDEO_DECODE_INFO_KHR, &vi, 0, d->bs.b, 0, range, dst_res, &setup_slot, (uint32_t)nref, ref_slot };
+    rc = submit_decode(d, &di, begin_slot, (uint32_t)nref + 1, why, wl);
+    nvg_fdpb_done(&d->fdpb, cur);
+    if (rc) return rc;
+    d->slot_w[cur] = h->width; d->slot_h[cur] = h->height;
+    nvg_fdpb_refresh(&d->fdpb, (unsigned)h->refresh_flags, cur);
+    if (h->show_frame) return fc_emit(d, cur, h->width, h->height, user, out, nout, why, wl);
+    return 0;
+}
+
+static int fc_sample_vp9(nvg_vdec *d, const uint8_t *sample, size_t n, uint64_t user, nvg_frame *out, int *nout, char *why, size_t wl)
+{
+    size_t off[8], len[8];
+    int nf = nvg_vp9_superframe(sample, n, off, len);
+    if (nf < 0) { say(why, wl, "malformed VP9 superframe index"); return NVG_VIDEO_E_BAD_STREAM; }
+    for (int i = 0; i < nf; i++) {
+        if (len[i] == 0) continue;
+        nvg_vp9_hdr h;
+        int rc = nvg_vp9_parse(&d->vp9, sample + off[i], len[i], &h, NULL, NULL);
+        if (rc == NVG_VP9_NO_REF) { say(why, wl, "a VP9 frame refers to a reference that was never decoded"); return NVG_VIDEO_E_STATE; }
+        if (rc == NVG_VP9_UNSUPPORTED) { say(why, wl, "an unsupported VP9 profile"); return NVG_VIDEO_E_UNSUPPORTED; }
+        if (rc) { say(why, wl, "malformed VP9 frame header"); return NVG_VIDEO_E_BAD_STREAM; }
+        rc = fc_decode_vp9(d, sample + off[i], len[i], &h, user, out, nout, why, wl);
+        if (rc) return rc;
+    }
+    return 0;
+}
+
 int nvg_vdec_decode(nvg_vdec *d, const uint8_t *sample, size_t n, int annexb, uint64_t user, nvg_frame *out, int *nout, char *why, size_t wl)
 {
     say(why, wl, "ok");
     *nout = 0;
+    if (d->codec == NVG_VCODEC_AV1) { if (annexb) { say(why, wl, "AV1 Annex B (length-delimited) streams are not decoded; give low-overhead OBUs"); return NVG_VIDEO_E_UNSUPPORTED; } return fc_sample_av1(d, sample, n, user, out, nout, why, wl); }
+    if (d->codec == NVG_VCODEC_VP9) return fc_sample_vp9(d, sample, n, user, out, nout, why, wl);
     size_t maxn = 4096;
     nvg_nal *nals = malloc(maxn * sizeof *nals);
     if (!nals) { say(why, wl, "out of memory"); return NVG_VIDEO_E_NOMEM; }
@@ -1021,7 +1257,7 @@ int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t wl)
 {
     nvg_out o[NVG_DPB_MAX_OUT]; int no = 0, nf = 0;
     say(why, wl, "ok");
-    if (!d->have_stream) { *nout = 0; return 0; }
+    if (!d->have_stream || d->frame_codec) { *nout = 0; return 0; }       /* AV1 and VP9 output in decode order: nothing is held back */
     nvg_dpb_flush(&d->dpb, o, &no);
     hold_out(d, o, no, out, &nf, NVG_DPB_MAX_OUT);
     *nout = nf;
@@ -1033,6 +1269,7 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
     nvg_video *v = d->v;
     say(why, wl, "ok");
     if (!d->have_stream || f->slot < 0 || f->slot >= (int)d->nslots) { say(why, wl, "stale frame"); return NVG_VIDEO_E_STATE; }
+    if (f->width > d->img_w || f->height > d->img_h) { say(why, wl, "frame larger than the session"); return NVG_VIDEO_E_STATE; }
     size_t bps = d->depth > 8 ? 2 : 1;
     uint32_t vdiv = d->chroma == 1 ? 2 : 1;
     size_t row0 = (size_t)d->img_w * bps, p0 = row0 * d->img_h, p1 = row0 * (d->img_h / vdiv);
@@ -1063,22 +1300,53 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
     const uint8_t *s = d->stage.p;
     for (uint32_t y = 0; y < f->height; y++)
         memcpy(dst[0] + y * stride[0], s + (size_t)(d->crop_y + y) * row0 + (size_t)d->crop_x * bps, (size_t)f->width * bps);
-    uint32_t ch_rows = f->height / vdiv;
+    uint32_t ch_rows = (f->height + vdiv - 1) / vdiv;
     for (uint32_t y = 0; y < ch_rows; y++)
-        memcpy(dst[1] + y * stride[1], s + p1_off + (size_t)(d->crop_y / vdiv + y) * row0 + (size_t)d->crop_x * bps, (size_t)f->width * bps);
+        memcpy(dst[1] + y * stride[1], s + p1_off + (size_t)(d->crop_y / vdiv + y) * row0 + (size_t)d->crop_x * bps, ((size_t)(f->width + 1) & ~(size_t)1) * bps);
     return 0;
 }
 
 void nvg_vdec_release(nvg_vdec *d, const nvg_frame *f)
 {
-    if (d->have_stream) nvg_dpb_hold(&d->dpb, f->slot, -1);
+    if (!d->have_stream) return;
+    if (d->frame_codec) nvg_fdpb_hold(&d->fdpb, f->slot, -1); else nvg_dpb_hold(&d->dpb, f->slot, -1);
 }
 
 /* ------------------------------------------------------------------ probing a stream before registering a session */
 
+static int probe_frame_codec(nvg_video *v, int codec, const uint8_t *x, size_t n, char *why, size_t wl)
+{
+    const nvg_video_codec_info *ci = &v->info.dec[codec_index(codec)];
+    if (!ci->in_queue || !ci->probed) { say(why, wl, "the driver's decode queue does not offer this codec"); return NVG_VIDEO_E_UNSUPPORTED; }
+    int depth = 8, chroma = 1, std = 0, fg = 0; uint32_t w = 0, h = 0;
+    if (codec == NVG_VCODEC_AV1 && n > 4) {
+        nvg_av1_dec *a = malloc(sizeof *a);
+        if (!a) return NVG_VIDEO_E_NOMEM;
+        nvg_av1_init(a);
+        int rc = nvg_av1_parse_seq_obus(a, x + 4, n - 4, NULL, NULL);
+        const nvg_av1_seq *sq = &a->seq;
+        if (rc) { free(a); say(why, wl, "no sequence header in av1C"); return NVG_VIDEO_E_BAD_STREAM; }
+        depth = sq->bit_depth; chroma = sq->mono ? 0 : chroma_of(sq->subx, sq->suby); std = sq->profile; fg = sq->film_grain_present; w = sq->max_w; h = sq->max_h;
+        free(a);
+    } else if (codec == NVG_VCODEC_VP9 && n >= 8) {
+        const uint8_t *c = x[0] == 1 && n >= 12 ? x + 4 : x;      /* vpcC is a full box: version and flags first */
+        std = c[0]; depth = c[2] >> 4; int cs = (c[2] >> 1) & 7; chroma = cs <= 1 ? 1 : cs == 2 ? 2 : 3;
+    }
+    if (chroma != 1 || depth > 10) { say(why, wl, "%d-bit %s is not decoded: only 8 and 10-bit 4:2:0 can be read back", depth, chroma == 0 ? "monochrome" : chroma == 2 ? "4:2:2" : "4:4:4"); return NVG_VIDEO_E_UNSUPPORTED; }
+    vprofile vp; vcaps c;
+    fill_profile(&vp, codec, std, depth, chroma, fg);
+    VkResult r = query_caps(v, codec, &vp, &c);
+    if (r) { say(why, wl, "the hardware does not decode this profile (%s, %d-bit): %d", codec_name(codec), depth, r); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (w > c.c.maxCodedExtent.width || h > c.c.maxCodedExtent.height) { say(why, wl, "%ux%u is larger than the hardware's %ux%u", w, h, c.c.maxCodedExtent.width, c.c.maxCodedExtent.height); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (c.c.maxDpbSlots < 9) { say(why, wl, "the hardware offers %u DPB slots, %s needs 9", c.c.maxDpbSlots, codec_name(codec)); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (fg && !(c.dc.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_DISTINCT_BIT_KHR)) { say(why, wl, "film grain needs a separate output picture the hardware does not offer"); return NVG_VIDEO_E_UNSUPPORTED; }
+    return NVG_VIDEO_OK;
+}
+
 int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int annexb, char *why, size_t wl)
 {
     say(why, wl, "ok");
+    if (codec == NVG_VCODEC_AV1 || codec == NVG_VCODEC_VP9) return probe_frame_codec(v, codec, x, n, why, wl);
     if (codec != NVG_VCODEC_H264 && codec != NVG_VCODEC_H265) { say(why, wl, "codec %d is not implemented in this build", codec); return NVG_VIDEO_E_UNSUPPORTED; }
     const nvg_video_codec_info *ci = &v->info.dec[codec_index(codec)];
     if (!ci->in_queue || !ci->probed) { say(why, wl, "the driver's decode queue does not offer this codec"); return NVG_VIDEO_E_UNSUPPORTED; }
@@ -1110,7 +1378,7 @@ int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int anne
     }
     if (depth > 10) { say(why, wl, "%d-bit video is not decoded", depth); return NVG_VIDEO_E_UNSUPPORTED; }
     vprofile vp; vcaps c;
-    fill_profile(&vp, codec, std, depth, chroma);
+    fill_profile(&vp, codec, std, depth, chroma, 0);
     VkResult r = query_caps(v, codec, &vp, &c);
     if (r) { say(why, wl, "the hardware does not decode this profile (%d-bit, chroma %d): %d", depth, chroma, r); return NVG_VIDEO_E_UNSUPPORTED; }
     if (w > c.c.maxCodedExtent.width || h > c.c.maxCodedExtent.height) { say(why, wl, "%ux%u is larger than the hardware's %ux%u", w, h, c.c.maxCodedExtent.width, c.c.maxCodedExtent.height); return NVG_VIDEO_E_UNSUPPORTED; }

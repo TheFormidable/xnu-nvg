@@ -8,6 +8,9 @@
 #include "nvg_video.h"
 #include "nvg_nal.h"
 #include "nvg_dpb.h"
+#include "nvg_ivf.h"
+#include "nvg_av1.h"
+#include "nvg_vp9.h"
 
 static int fails, reconfigs;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
@@ -15,12 +18,12 @@ static int fails, reconfigs;
 /* ---------------------------------------------------------------- the double */
 struct mem { void *p; size_t n; };
 struct dbuf { struct mem *m; size_t size; };
-struct dimg { uint32_t w, h, layers; VkFormat fmt; };
+struct dimg { uint32_t w, h, layers; VkFormat fmt; VkImageUsageFlags usage; int layout[64]; int valid[64]; };
 static VkPhysicalDeviceMemoryProperties g_memprops;
 static int in_coding, begun, decodes, copies, barriers, sessions_created, params_created, bad_calls;
 static uint32_t g_nslots, g_img_w, g_img_h;
 static VkFormat g_format;
-static int g_refuse_444 = 1, g_cur_chroma;
+static int g_refuse_444 = 1, g_cur_chroma, g_distinct, g_codec;   /* g_codec: 1 H.264, 2 HEVC, 4 AV1, 8 VP9 */
 #define BAD(msg) do { printf("double: %s\n", msg); bad_calls++; } while (0)
 
 static VkResult VKAPI_CALL f_CreateInstance(const VkInstanceCreateInfo *i, const VkAllocationCallbacks *a, VkInstance *o) { (void)i; (void)a; *o = (VkInstance)(uintptr_t)8; return VK_SUCCESS; }
@@ -35,7 +38,7 @@ static void VKAPI_CALL f_QFP2(VkPhysicalDevice d, uint32_t *n, VkQueueFamilyProp
     p[1].queueFamilyProperties.queueFlags = VK_QUEUE_VIDEO_DECODE_BIT_KHR | VK_QUEUE_TRANSFER_BIT; p[1].queueFamilyProperties.queueCount = 1;
     for (int i = 0; i < 2; i++) {
         VkQueueFamilyVideoPropertiesKHR *v = p[i].pNext;
-        if (v && v->sType == VK_STRUCTURE_TYPE_QUEUE_FAMILY_VIDEO_PROPERTIES_KHR) v->videoCodecOperations = i == 1 ? (VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR | VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR) : 0;
+        if (v && v->sType == VK_STRUCTURE_TYPE_QUEUE_FAMILY_VIDEO_PROPERTIES_KHR) v->videoCodecOperations = i == 1 ? (VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR | VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR | VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR | VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR) : 0;
     }
 }
 static void VKAPI_CALL f_MemProps(VkPhysicalDevice d, VkPhysicalDeviceMemoryProperties *p)
@@ -50,9 +53,9 @@ static void VKAPI_CALL f_MemProps(VkPhysicalDevice d, VkPhysicalDeviceMemoryProp
 static VkResult VKAPI_CALL f_EnumExt(VkPhysicalDevice d, const char *l, uint32_t *n, VkExtensionProperties *p)
 {
     (void)d; (void)l;
-    static const char *e[] = { "VK_KHR_video_queue", "VK_KHR_video_decode_queue", "VK_KHR_video_decode_h264", "VK_KHR_video_decode_h265" };
-    *n = 4;
-    if (p) for (int i = 0; i < 4; i++) { memset(&p[i], 0, sizeof p[i]); strcpy(p[i].extensionName, e[i]); p[i].specVersion = 1; }
+    static const char *e[] = { "VK_KHR_video_queue", "VK_KHR_video_decode_queue", "VK_KHR_video_decode_h264", "VK_KHR_video_decode_h265", "VK_KHR_video_decode_av1", "VK_KHR_video_decode_vp9" };
+    *n = 6;
+    if (p) for (int i = 0; i < 6; i++) { memset(&p[i], 0, sizeof p[i]); strcpy(p[i].extensionName, e[i]); p[i].specVersion = 1; }
     return VK_SUCCESS;
 }
 static void VKAPI_CALL f_Features2(VkPhysicalDevice d, VkPhysicalDeviceFeatures2 *f)
@@ -74,7 +77,7 @@ static VkResult VKAPI_CALL f_VideoCaps(VkPhysicalDevice d, const VkVideoProfileI
     c->maxDpbSlots = 17; c->maxActiveReferencePictures = 16;
     memset(&c->stdHeaderVersion, 0, sizeof c->stdHeaderVersion); strcpy(c->stdHeaderVersion.extensionName, "std"); c->stdHeaderVersion.specVersion = 1;
     for (VkBaseOutStructure *s = (VkBaseOutStructure *)c->pNext; s; s = s->pNext)
-        if (s->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_CAPABILITIES_KHR) ((VkVideoDecodeCapabilitiesKHR *)s)->flags = VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_COINCIDE_BIT_KHR;
+        if (s->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_CAPABILITIES_KHR) ((VkVideoDecodeCapabilitiesKHR *)s)->flags = g_distinct ? VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_DISTINCT_BIT_KHR : VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_COINCIDE_BIT_KHR;
     return VK_SUCCESS;
 }
 static VkResult VKAPI_CALL f_VideoFormats(VkPhysicalDevice d, const VkPhysicalDeviceVideoFormatInfoKHR *i, uint32_t *n, VkVideoFormatPropertiesKHR *p)
@@ -127,7 +130,12 @@ static VkResult VKAPI_CALL f_CreateParams(VkDevice d, const VkVideoSessionParame
     (void)d; (void)a; CHECK(c->videoSession);
     params_created++;
     const VkBaseInStructure *p = c->pNext;
-    if (p->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_SESSION_PARAMETERS_CREATE_INFO_KHR) {
+    if (p->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_SESSION_PARAMETERS_CREATE_INFO_KHR) {
+        const VkVideoDecodeAV1SessionParametersCreateInfoKHR *h = (const void *)p;
+        CHECK(h->pStdSequenceHeader && h->pStdSequenceHeader->pColorConfig);
+        CHECK(h->pStdSequenceHeader->max_frame_width_minus_1 > 0 && h->pStdSequenceHeader->pColorConfig->BitDepth >= 8);
+        g_params_sps = g_params_pps = 1;
+    } else if (p->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_SESSION_PARAMETERS_CREATE_INFO_KHR) {
         const VkVideoDecodeH264SessionParametersCreateInfoKHR *h = (const void *)p;
         CHECK(h->pParametersAddInfo && h->pParametersAddInfo->stdSPSCount >= 1 && h->pParametersAddInfo->stdPPSCount >= 1 && h->maxStdSPSCount >= h->pParametersAddInfo->stdSPSCount);
         g_params_sps = (int)h->pParametersAddInfo->stdSPSCount; g_params_pps = (int)h->pParametersAddInfo->stdPPSCount;
@@ -145,8 +153,8 @@ static VkResult VKAPI_CALL f_CreateImage(VkDevice d, const VkImageCreateInfo *c,
 {
     (void)d; (void)a;
     CHECK(c->pNext && ((const VkBaseInStructure *)c->pNext)->sType == VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR);
-    CHECK(c->arrayLayers == g_nslots && (c->usage & VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR));
-    struct dimg *i = calloc(1, sizeof *i); i->w = c->extent.width; i->h = c->extent.height; i->layers = c->arrayLayers; i->fmt = c->format;
+    CHECK(c->arrayLayers == g_nslots && (c->usage & (VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR | VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR)));
+    struct dimg *i = calloc(1, sizeof *i); i->w = c->extent.width; i->h = c->extent.height; i->layers = c->arrayLayers; i->fmt = c->format; i->usage = c->usage;
     g_img_w = i->w; g_img_h = i->h;
     CHECK(i->w % 16 == 0 && i->h % 16 == 0);
     *o = (VkImage)(uintptr_t)i; return VK_SUCCESS;
@@ -184,11 +192,12 @@ static VkResult VKAPI_CALL f_BeginCmd(VkCommandBuffer c, const VkCommandBufferBe
 static VkResult VKAPI_CALL f_EndCmd(VkCommandBuffer c) { (void)c; if (!g_cmd_open || in_coding) BAD("EndCommandBuffer inside video coding scope"); g_cmd_open = 0; return VK_SUCCESS; }
 static VkResult VKAPI_CALL f_ResetCmd(VkCommandBuffer c, VkCommandBufferResetFlags f) { (void)c; (void)f; g_cmd_open = 0; return VK_SUCCESS; }
 
-static int g_slot_layout[64]; static int g_decoded_slot_valid[64];
+static int g_av1_pics, g_vp9_pics, g_grain_pics;
 static void VKAPI_CALL f_CmdBegin(VkCommandBuffer c, const VkVideoBeginCodingInfoKHR *b)
 {
     (void)c; if (in_coding) BAD("nested begin"); in_coding = 1; begun++;
-    CHECK(b->videoSession && b->videoSessionParameters && b->referenceSlotCount >= 1);
+    CHECK(b->videoSession && (b->videoSessionParameters || g_codec == 8) && b->referenceSlotCount >= 1);
+    CHECK(g_codec != 8 || !b->videoSessionParameters);          /* VP9 has no session parameters object */
     /* the last entry is the picture being set up: slot index -1 */
     CHECK(b->pReferenceSlots[b->referenceSlotCount - 1].slotIndex == -1);
     for (uint32_t i = 0; i + 1 < b->referenceSlotCount; i++) CHECK(b->pReferenceSlots[i].slotIndex >= 0 && (uint32_t)b->pReferenceSlots[i].slotIndex < g_nslots);
@@ -201,9 +210,10 @@ static void VKAPI_CALL f_Barrier2(VkCommandBuffer c, const VkDependencyInfo *d)
     (void)c; barriers++; if (in_coding) BAD("pipeline barrier inside video coding scope");
     for (uint32_t i = 0; i < d->imageMemoryBarrierCount; i++) {
         const VkImageMemoryBarrier2 *b = &d->pImageMemoryBarriers[i];
+        struct dimg *im = (struct dimg *)(uintptr_t)b->image;
         for (uint32_t l = b->subresourceRange.baseArrayLayer; l < b->subresourceRange.baseArrayLayer + b->subresourceRange.layerCount && l < 64; l++) {
-            if (b->oldLayout != VK_IMAGE_LAYOUT_UNDEFINED && g_slot_layout[l] != (int)b->oldLayout) { printf("double: layer %u barrier from layout %d but it is %d\n", l, b->oldLayout, g_slot_layout[l]); bad_calls++; }
-            g_slot_layout[l] = (int)b->newLayout;
+            if (b->oldLayout != VK_IMAGE_LAYOUT_UNDEFINED && im->layout[l] != (int)b->oldLayout) { printf("double: layer %u barrier from layout %d but it is %d\n", l, b->oldLayout, im->layout[l]); bad_calls++; }
+            im->layout[l] = (int)b->newLayout;
         }
     }
 }
@@ -233,15 +243,66 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
     CHECK(d->srcBuffer && d->srcBufferRange > 0 && d->srcBufferRange % 128 == 0 && d->srcBufferOffset % 256 == 0);
     CHECK(d->pSetupReferenceSlot && d->pSetupReferenceSlot->slotIndex >= 0 && (uint32_t)d->pSetupReferenceSlot->slotIndex < g_nslots);
     CHECK(d->dstPictureResource.baseArrayLayer == (uint32_t)d->pSetupReferenceSlot->slotIndex);
-    CHECK(d->dstPictureResource.codedExtent.width > 0 && d->dstPictureResource.codedExtent.width <= g_img_w);
+    CHECK(d->dstPictureResource.codedExtent.width > 0 && d->dstPictureResource.codedExtent.width <= g_img_w && d->dstPictureResource.codedExtent.height <= g_img_h);
+    struct dimg *setup_img = (struct dimg *)((uintptr_t)d->pSetupReferenceSlot->pPictureResource->imageViewBinding - 1);
+    struct dimg *dst_img = (struct dimg *)((uintptr_t)d->dstPictureResource.imageViewBinding - 1);
+    CHECK((setup_img == dst_img) == !g_distinct);
+    CHECK(setup_img->usage & VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR);
+    CHECK(dst_img->usage & VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR);
     for (uint32_t i = 0; i < d->referenceSlotCount; i++) {
         CHECK(d->pReferenceSlots[i].slotIndex != d->pSetupReferenceSlot->slotIndex);
         CHECK(d->pReferenceSlots[i].slotIndex >= 0 && (uint32_t)d->pReferenceSlots[i].slotIndex < g_nslots);
-        CHECK(g_decoded_slot_valid[d->pReferenceSlots[i].slotIndex]);
+        CHECK(((struct dimg *)((uintptr_t)d->pReferenceSlots[i].pPictureResource->imageViewBinding - 1))->valid[d->pReferenceSlots[i].slotIndex]);
         CHECK(d->pReferenceSlots[i].pPictureResource->baseArrayLayer == (uint32_t)d->pReferenceSlots[i].slotIndex);
     }
     const uint8_t *bs = ((struct dbuf *)(uintptr_t)d->srcBuffer)->m->p;
     uint32_t nslices = 0; const uint32_t *offs = NULL;
+    if (g_codec == 4) {
+        const VkVideoDecodeAV1PictureInfoKHR *a = d->pNext; CHECK(a->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PICTURE_INFO_KHR && a->pStdPictureInfo);
+        const StdVideoDecodeAV1PictureInfo *pi = a->pStdPictureInfo;
+        CHECK(pi->pTileInfo && pi->pQuantization && pi->pSegmentation && pi->pLoopFilter && pi->pCDEF && pi->pLoopRestoration && pi->pGlobalMotion && pi->pFilmGrain);
+        CHECK(((bs[a->frameHeaderOffset] >> 3) & 15) == 3 || ((bs[a->frameHeaderOffset] >> 3) & 15) == 6);   /* the frame header OBU (or OBU_FRAME) */
+        CHECK(a->frameHeaderOffset < d->srcBufferRange);
+        CHECK(a->tileCount == (uint32_t)pi->pTileInfo->TileCols * pi->pTileInfo->TileRows && a->tileCount >= 1);
+        uint32_t last_end = 0;
+        for (uint32_t i = 0; i < a->tileCount; i++) {
+            CHECK(a->pTileSizes[i] > 0 && a->pTileOffsets[i] >= last_end && a->pTileOffsets[i] + a->pTileSizes[i] <= d->srcBufferRange);
+            last_end = a->pTileOffsets[i] + a->pTileSizes[i];
+        }
+        int intra = pi->frame_type == STD_VIDEO_AV1_FRAME_TYPE_KEY || pi->frame_type == STD_VIDEO_AV1_FRAME_TYPE_INTRA_ONLY;
+        if (intra) CHECK(d->referenceSlotCount == 0);
+        int used = 0;
+        for (int i = 0; i < 7; i++) {
+            int sl = a->referenceNameSlotIndices[i];
+            if (sl < 0) continue;
+            used++;
+            int in = 0; for (uint32_t k = 0; k < d->referenceSlotCount; k++) in |= d->pReferenceSlots[k].slotIndex == sl;
+            CHECK(in);
+        }
+        if (!intra) CHECK(used == 7);
+        if (pi->primary_ref_frame != STD_VIDEO_AV1_PRIMARY_REF_NONE) CHECK(a->referenceNameSlotIndices[pi->primary_ref_frame] >= 0);
+        for (uint32_t i = 0; i < d->referenceSlotCount; i++) { const VkVideoDecodeAV1DpbSlotInfoKHR *s = d->pReferenceSlots[i].pNext; CHECK(s && s->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_DPB_SLOT_INFO_KHR && s->pStdReferenceInfo); }
+        CHECK(d->pSetupReferenceSlot->pNext && ((const VkVideoDecodeAV1DpbSlotInfoKHR *)d->pSetupReferenceSlot->pNext)->pStdReferenceInfo->OrderHint == pi->OrderHint);
+        g_av1_pics++; if (pi->flags.apply_grain) g_grain_pics++;
+        goto done;
+    }
+    if (g_codec == 8) {
+        const VkVideoDecodeVP9PictureInfoKHR *a = d->pNext; CHECK(a->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_VP9_PICTURE_INFO_KHR && a->pStdPictureInfo);
+        const StdVideoDecodeVP9PictureInfo *pi = a->pStdPictureInfo;
+        CHECK(pi->pColorConfig && pi->pLoopFilter && pi->pSegmentation);
+        CHECK((bs[a->uncompressedHeaderOffset] >> 6) == 2);                                   /* frame_marker */
+        CHECK(a->compressedHeaderOffset > a->uncompressedHeaderOffset && a->tilesOffset > a->compressedHeaderOffset && a->tilesOffset < d->srcBufferRange);
+        int intra = pi->frame_type == STD_VIDEO_VP9_FRAME_TYPE_KEY || pi->flags.intra_only;
+        if (intra) CHECK(d->referenceSlotCount == 0);
+        for (int i = 0; i < 3; i++) {
+            int sl = a->referenceNameSlotIndices[i];
+            if (intra) { CHECK(sl == -1); continue; }
+            int in = 0; for (uint32_t k = 0; k < d->referenceSlotCount; k++) in |= d->pReferenceSlots[k].slotIndex == sl;
+            CHECK(sl >= 0 && in);
+        }
+        g_vp9_pics++;
+        goto done;
+    }
     if (g_is_h264) {
         const VkVideoDecodeH264PictureInfoKHR *h = d->pNext; CHECK(h->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_PICTURE_INFO_KHR && h->pStdPictureInfo);
         nslices = h->sliceCount; offs = h->pSliceOffsets;
@@ -272,15 +333,17 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
         CHECK(offs[i] + 4 <= d->srcBufferRange && bs[offs[i]] == 0 && bs[offs[i] + 1] == 0 && bs[offs[i] + 2] == 1);
         if (i) CHECK(offs[i] > offs[i - 1]);
     }
-    g_decoded_slot_valid[d->pSetupReferenceSlot->slotIndex] = 1;
-    g_slot_layout[d->pSetupReferenceSlot->slotIndex] = VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
+done:
+    setup_img->valid[d->pSetupReferenceSlot->slotIndex] = 1; dst_img->valid[d->dstPictureResource.baseArrayLayer] = 1;
+    setup_img->layout[d->pSetupReferenceSlot->slotIndex] = VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
+    dst_img->layout[d->dstPictureResource.baseArrayLayer] = g_distinct ? VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR : VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
 }
 static void VKAPI_CALL f_CmdCopy(VkCommandBuffer c, VkImage i, VkImageLayout l, VkBuffer b, uint32_t n, const VkBufferImageCopy *r)
 {
     (void)c; (void)i; copies++;
     if (in_coding) BAD("copy inside video coding scope");
     CHECK(l == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL && n == 2);
-    CHECK(g_slot_layout[r[0].imageSubresource.baseArrayLayer] == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    CHECK(((struct dimg *)(uintptr_t)i)->layout[r[0].imageSubresource.baseArrayLayer] == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL && ((struct dimg *)(uintptr_t)i)->valid[r[0].imageSubresource.baseArrayLayer]);
     uint8_t *dst = ((struct dbuf *)(uintptr_t)b)->m->p;
     size_t bps = g_format == VK_FORMAT_G8_B8R8_2PLANE_420_UNORM ? 1 : 2;
     /* plane 0: byte (x + 3y) & 255; plane 1: (7x + y) & 255 in the NV12 layout of img_w bytes per row */
@@ -319,10 +382,92 @@ static PFN_vkVoidFunction VKAPI_CALL f_gipa(VkInstance i, const char *name)
     (void)i; for (size_t k = 0; k < sizeof g_inst / sizeof *g_inst; k++) if (!strcmp(g_inst[k].name, name)) return (PFN_vkVoidFunction)g_inst[k].fn; return NULL;
 }
 
+
+/* ---------------------------------------------------------------- AV1 and VP9 clips (IVF) */
+static int run_ivf(const char *codec, const char *path, int want_frames, uint32_t want_w, uint32_t want_h, int grain, int refused)
+{
+    int is_av1 = !strcmp(codec, "av1");
+    g_codec = is_av1 ? 4 : 8; g_distinct = grain;
+    nvg_ivf iv; if (nvg_ivf_load(&iv, path)) { printf("cannot read %s\n", path); return 2; }
+    nvg_video *v; char why[256];
+    int rc = nvg_video_open(f_gipa, "test", &v, why, sizeof why);
+    CHECK(rc == 0);
+    if (rc) { printf("open: %s\n", why); return 1; }
+    const nvg_video_info *vi = nvg_video_get_info(v);
+    const nvg_video_codec_info *ci = &vi->dec[is_av1 ? 2 : 3];
+    CHECK(ci->in_queue && ci->probed && ci->implemented && ci->max_dpb_slots == 17 && (ci->formats & 3) == 3);
+    /* extradata as a container gives it: av1C = 4 bytes + the sequence header OBU; vpcC is not needed */
+    uint8_t av1c[300]; size_t av1c_n = 0;
+    if (is_av1) {
+        const uint8_t *d = iv.fr[0].d; size_t o = 0;
+        while (o < iv.fr[0].n) {
+            int type = (d[o] >> 3) & 15, ext = (d[o] >> 2) & 1; size_t h = 1 + (size_t)ext, l = 0; uint64_t sz = 0;
+            for (size_t k = 0; k < 8; k++) { sz |= (uint64_t)(d[o + h + k] & 0x7f) << (7 * k); l++; if (!(d[o + h + k] & 0x80)) break; }
+            if (type == 1) { av1c[0] = 0x81; av1c[1] = av1c[2] = av1c[3] = 0; memcpy(av1c + 4, d + o, h + l + sz); av1c_n = 4 + h + l + sz; break; }
+            o += h + l + sz;
+        }
+        CHECK(av1c_n > 4);
+    }
+    rc = nvg_vdec_probe(v, is_av1 ? NVG_VCODEC_AV1 : NVG_VCODEC_VP9, is_av1 ? av1c : NULL, av1c_n, 0, why, sizeof why);
+    if (refused) {            /* a format the build cannot read back (4:4:4, monochrome): refused with a reason, never decoded wrongly */
+        CHECK(is_av1 ? rc == NVG_VIDEO_E_UNSUPPORTED && strstr(why, "not decoded") : 1);
+        nvg_vdec *rd; CHECK(nvg_vdec_create(v, is_av1 ? NVG_VCODEC_AV1 : NVG_VCODEC_VP9, &rd, why, sizeof why) == 0);
+        nvg_frame f0[NVG_DPB_MAX_OUT]; int n0 = 0, rc2 = 0;
+        if (is_av1) nvg_vdec_set_extradata(rd, av1c, av1c_n, why, sizeof why);
+        for (size_t i = 0; i < iv.nfr && !rc2; i++) rc2 = nvg_vdec_decode(rd, iv.fr[i].d, iv.fr[i].n, 0, 0, f0, &n0, why, sizeof why);
+        CHECK(rc2 == NVG_VIDEO_E_UNSUPPORTED && n0 == 0 && decodes == 0 && sessions_created == 0);
+        printf("test_video %s %s: refused as intended (%s)\n", codec, path, why);
+        nvg_vdec_destroy(rd); nvg_video_close(v); nvg_ivf_free(&iv);
+        return fails || bad_calls ? 1 : 0;
+    }
+    if (rc) printf("probe: %s\n", why);
+    CHECK(rc == 0);
+    nvg_vdec *d; rc = nvg_vdec_create(v, is_av1 ? NVG_VCODEC_AV1 : NVG_VCODEC_VP9, &d, why, sizeof why); CHECK(rc == 0);
+    if (is_av1) { rc = nvg_vdec_set_extradata(d, av1c, av1c_n, why, sizeof why); CHECK(rc == 0); }
+    static uint8_t planes[2][1 << 21]; uint8_t *dst[2] = { planes[0], planes[1] }; size_t stride[2];
+    nvg_frame held[3]; int nheld = 0, total = 0, last_poc = -1;
+    nvg_frame fr[NVG_DPB_MAX_OUT]; int nf;
+    for (size_t i = 0; i < iv.nfr && !fails; i++) {
+        rc = nvg_vdec_decode(d, iv.fr[i].d, iv.fr[i].n, 0, (uint64_t)i, fr, &nf, why, sizeof why);
+        if (rc) { printf("decode %zu: rc %d %s\n", i, rc, why); fails++; break; }
+        for (int k = 0; k < nf; k++) {
+            stride[0] = stride[1] = 4096;
+            CHECK(fr[k].poc == last_poc + 1 && fr[k].chroma == 1);
+            last_poc = fr[k].poc;
+            CHECK(want_w == 0 || (fr[k].width == want_w && fr[k].height == want_h));
+            size_t bps = fr[k].bit_depth > 8 ? 2 : 1;
+            CHECK(fr[k].width * bps <= stride[0]);
+            rc = nvg_vdec_read(d, &fr[k], dst, stride, why, sizeof why); CHECK(rc == 0);
+            if (rc == 0) {
+                int ok = 1;
+                for (uint32_t y = 0; y < fr[k].height && ok; y++) for (size_t x = 0; x < fr[k].width * bps; x++) if (planes[0][y * stride[0] + x] != (uint8_t)(x + 3 * y)) { ok = 0; break; }
+                CHECK(ok);
+            }
+            if (nheld == 3) { nvg_vdec_release(d, &held[0]); memmove(held, held + 1, 2 * sizeof held[0]); nheld = 2; }   /* the application keeps up to three frames */
+            held[nheld++] = fr[k];
+            total++;
+        }
+    }
+    for (int k = 0; k < nheld; k++) nvg_vdec_release(d, &held[k]);
+    nvg_vdec_flush(d, fr, &nf, why, sizeof why); CHECK(nf == 0);
+    CHECK(want_frames <= 0 || total == want_frames);
+    int pics = is_av1 ? g_av1_pics : g_vp9_pics;
+    CHECK(pics >= 1 && pics == decodes && sessions_created == 1 && g_reset_seen == 1 && total >= 1 && total >= pics - 40);
+    if (grain) CHECK(g_grain_pics >= 1);
+    printf("test_video %s %s: %zu samples, %d decode calls, %d output frames, %d sessions, %d parameter objects%s\n", codec, path, iv.nfr, decodes, total, sessions_created, params_created, grain ? ", film grain on a separate output" : "");
+    nvg_vdec_destroy(d); nvg_video_close(v); nvg_ivf_free(&iv);
+    return fails || bad_calls ? 1 : 0;
+}
+
 /* ---------------------------------------------------------------- the stream, access unit by access unit */
 int main(int argc, char **argv)
 {
     if (argc < 3) return 2;
+    if (!strcmp(argv[1], "av1") || !strcmp(argv[1], "vp9")) {          /* test_video av1|vp9 FILE.ivf [WxH] [FRAMES] [grain] */
+        uint32_t w = 0, h = 0; int frames = argc > 4 ? atoi(argv[4]) : 0;
+        if (argc > 3 && strcmp(argv[3], "-")) sscanf(argv[3], "%ux%u", &w, &h);
+        return run_ivf(argv[1], argv[2], frames, w, h, argc > 5 && !strcmp(argv[5], "grain"), argc > 5 && !strcmp(argv[5], "refused"));
+    }
     int hevc = !strcmp(argv[1], "hevc"); g_is_h264 = !hevc;
     FILE *f = fopen(argv[2], "rb"); if (!f) return 2;
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
@@ -333,7 +478,7 @@ int main(int argc, char **argv)
     CHECK(rc == 0);
     if (rc) { printf("open: %s\n", why); return 1; }
     const nvg_video_info *vi = nvg_video_get_info(v);
-    CHECK(vi->decode_family == 1 && vi->dec[0].probed && vi->dec[1].probed && vi->dec[0].implemented && !vi->dec[2].in_queue);
+    CHECK(vi->decode_family == 1 && vi->dec[0].probed && vi->dec[1].probed && vi->dec[0].implemented && vi->dec[2].in_queue && vi->dec[3].in_queue && vi->dec[2].probed && vi->dec[3].probed);
     CHECK(vi->dec[0].formats == 0x1 + 0x2 + 0x4 + 0x8 && vi->dec[0].dpb_output_coincide && vi->dec[0].bitstream_size_align == 128);
     CHECK((vi->dec[0].formats & 0x30) == 0);          /* 4:4:4 refused by the double: reported as absent */
 
