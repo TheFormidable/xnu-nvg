@@ -10,6 +10,7 @@
 #include <IOKit/IOService.h>
 #include <IOKit/IOUserClient.h>
 #include <IOKit/pci/IOPCIDevice.h>
+#include <kern/thread_call.h>
 
 struct nvxnu_map;
 
@@ -31,6 +32,10 @@ public:
 
 private:
     static void worker(void *arg);  /* module start + device probe, off the boot path */
+    void holdBoot();                  /* D-K43 */
+    void releaseBoot(const char *why);
+    void dropHoldCap();
+    static void holdCapFired(thread_call_param_t p0, thread_call_param_t p1);
 
     IOPCIDevice   *pci = nullptr;
     void          *device = nullptr;
@@ -38,6 +43,8 @@ private:
     volatile bool  workerRunning = true;
     volatile bool  stopping = false;
     bool           shutdownDone = false;
+    thread_call_t  holdCap = nullptr;
+    volatile UInt32 holding = 0;
 };
 
 /* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)
