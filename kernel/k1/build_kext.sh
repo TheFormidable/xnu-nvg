@@ -108,6 +108,11 @@ if command -v kmutil >/dev/null && kmutil libraries -p "$B" -a x86_64 --undef-sy
      && kmutil libraries -p "$B" -a x86_64 --xml > "$O/libraries.xml" 2>&1; then
   # every symbol line names the collection and library that define it; a line without " in " found no library
   grep -E $'^\t+_' "$O/libraries.txt" | grep -v ' in ' | sed -E 's/^[[:space:]]+//' > "$O/unresolved.txt"
+  # D-K44: kmutil also leaves out, silently, a symbol no library exports (IODeviceMemory::metaClass on 24H241: the
+  # boot linker then made up its address and the RM panicked by chance of the slide). Every undefined symbol of the
+  # executable must be named with its library.
+  grep -E $'^\t+_.* in ' "$O/libraries.txt" | sed -E 's/^[[:space:]]+//; s/ in .*//' | sort -u > "$O/resolved-names.txt"
+  xcrun nm -u "$E" | sort -u | comm -23 - "$O/resolved-names.txt" >> "$O/unresolved.txt"
   found=$(grep -cE $'^\t+_.* in ' "$O/libraries.txt" || true)
   undef=$(wc -l < "$O/unresolved.txt" | tr -d ' ')
   say "check libraries (kmutil): $found symbols resolved, $undef unresolved (libraries.txt, unresolved.txt)"
