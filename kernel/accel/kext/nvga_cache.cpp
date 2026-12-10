@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 6969)
-Total output lines: 608
-
 // SPDX-License-Identifier: Apache-2.0
 // NVGAccelerator A4, increment 2b (docs/NVGA-A4-superficies.md §9): NVGA as the device cache of an IOSurface. Mac SDK
 // only, like nvga_surf.cpp. Read in the 25G342 kernel collections (§9 has the addresses):
@@ -225,7 +222,199 @@ void nvgak::cache_current(OSObject *cache, OSObject *surf)
 
 // ---- NVGAResource: the device cache's resource ----
 
-void NVGAResource::free()   // slo…1969 tokens truncated… 0, pitch, &ok);
+void NVGAResource::free()   // slot 18
+{
+    if (nv.id) {
+        NVGA_SLOT("NVGAResource::free (bound plane dropped)");
+        NVGAccelerator *a = nvgak::accelerator();
+        bool took;
+        if (lock_if_needed(a, &took)) {
+            nvgak::a4_unbind(a, this);
+            if (took)
+                nvgak::fam_unlock(a);
+        }
+    }
+    IOAccelResource2::free();
+}
+
+static void pageon_bound(NVGAResource *r)
+{
+    NVGAccelerator *a = nvgak::accelerator();
+    bool took;
+    if (!lock_if_needed(a, &took)) {
+        NVGA_NOT_YET("NVGAResource::pageon (no family lock)");
+        return;
+    }
+    uint32_t st = r->nv.id ? nvga_plane_vram(nvgak::a4_core(a), r->nv.id, r->nv.plane) : NVGA_ST_OK;
+    nvgak::cache_words(a, r);
+    if (took)
+        nvgak::fam_unlock(a);
+    if (st) {
+        NVGA_NOT_YET("NVGAResource::pageon refused");
+        IOLog("NVGA: A4: page-on de la caché 0x%x\n", st);
+    }
+}
+
+nvga_ret_t NVGAResource::pageon(IOAccelEvent *ev, bool b)   // slot 54
+{
+    if (!nv.id)
+        return IOAccelResource2::pageon(ev, b);
+    NVGA_SLOT("NVGAResource::pageon");
+    pageon_bound(this);
+    return 0;
+}
+
+nvga_ret_t NVGAResource::pageon(IOAccelEvent *ev, bool b, unsigned long long trace)   // slot 55
+{
+    if (!nv.id)
+        return IOAccelResource2::pageon(ev, b, trace);   // the family's forwards to slot 54
+    NVGA_SLOT("NVGAResource::pageon");
+    pageon_bound(this);
+    return 0;
+}
+
+// What nvga_po_decide reads and does through the kext (nvga_cache_model.h).
+struct po_ctx {
+    NVGAccelerator *a;
+    NVGAResource *r;
+    uint32_t id, plane, block;
+};
+
+static struct nvga_plane *po_plane(po_ctx *c) { return core_plane(nvgak::a4_core(c->a), c->id, c->plane); }
+static int po_ready(void *x)
+{
+    po_ctx *c = (po_ctx *) x;
+    return nvga_ready(nvgak::a4_core(c->a), c->id, c->plane);
+}
+static int po_sys_current(void *x)
+{
+    struct nvga_plane *p = po_plane((po_ctx *) x);
+    return p && (p->valid & NVGA_VALID_SYS) && nvga_ready(nvgak::a4_core(((po_ctx *) x)->a), p->surface, p->plane);
+}
+static int po_same(void *x)
+{
+    po_ctx *c = (po_ctx *) x;
+    struct nvga_plane *p = po_plane(c);
+    return c->r->nv.id == c->id && c->r->nv.plane == c->plane && p && p->block == c->block;
+}
+static void po_unlock(void *x) { nvgak::fam_unlock_unpinned(((po_ctx *) x)->a); }
+static void po_lock(void *x)
+{
+    if (!nvgak::fam_lock_unpinned(((po_ctx *) x)->a))
+        IOLog("NVGA: A4: page-off: el lock de la familia ya no existe\n");   // only while the family goes away
+}
+static void po_pause(void *x, int locked) { (void) x, (void) locked; IOSleep(1); }
+static uint64_t po_now(void *x) { (void) x; return now_ns(); }
+
+static struct nvga_po_stats g_po;   // under the family's lock
+
+static bool pageoff_bound(NVGAResource *r)
+{
+    NVGAccelerator *a = nvgak::accelerator();
+    void *me = self_thread();
+    bool took = false;
+    if (!nvga_owner_held(&g_owner, me)) {
+        if (!a || !nvgak::fam_lock_unpinned(a)) {
+            NVGA_NOT_YET("NVGAResource::pageoff (no family lock)");
+            return false;
+        }
+        took = true;
+    }
+    bool ok = false;  // a vanished plane or exhausted retry budget is not a completed copy
+    for (int round = 0; round < 4 && r->nv.id; round++) {
+        struct nvga_plane *p = core_plane(nvgak::a4_core(a), r->nv.id, r->nv.plane);
+        if (!p)
+            break;
+        po_ctx c = { a, r, r->nv.id, r->nv.plane, p->block };
+        const struct nvga_po_ops ops = { &c, po_ready, po_sys_current, po_same, po_unlock, po_lock, po_pause, po_now };
+        const uint64_t unlocked0 = g_po.unlocked_waits, locked0 = g_po.locked_pinned + g_po.locked_not_owner;
+        const enum nvga_po_path path = nvga_po_decide(&ops, &r->nv.copies, nvga_owner_may_release(&g_owner, me),
+                                                      nvga_owner_pinned_by(&g_owner, me), &g_po);
+        if (g_po.unlocked_waits != unlocked0)
+            NVGA_SLOT("NVGAResource::pageoff: waited for the holds with the family's lock let go (2 s at most)");
+        if (g_po.locked_pinned + g_po.locked_not_owner != locked0)
+            NVGA_SLOT("NVGAResource::pageoff: waited for the holds with the family's lock held (100 ms at most)");
+        if (path == NVGA_PO_GONE) {   // the plane moved or went while the lock was free: read it again
+            NVGA_SLOT("NVGAResource::pageoff: plane changed during the wait");
+            continue;
+        }
+        if (path == NVGA_PO_NOTHING) {
+            ok = true;
+            NVGA_SLOT("NVGAResource::pageoff: system memory already current");
+        } else if (path == NVGA_PO_DONE_BY_OTHER) {
+            ok = true;
+            NVGA_SLOT("NVGAResource::pageoff: copied by another page-off during the wait");
+        } else if (path == NVGA_PO_FORCED) {
+            // Recheck under the lock; a timeout is not authorization for DMA.
+            const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, 1);
+            ok = st == NVGA_ST_OK;
+            if (!ok)
+                NVGA_NOT_YET("NVGAResource::pageoff: GPU write still outstanding");
+        } else {
+            const unsigned long long n = nvga_copy_ticket_issue(&r->nv.copies);
+            const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, 0);
+            if (st == NVGA_ST_OK) {
+                ok = true;
+                nvga_copy_ticket_complete(&r->nv.copies, n);
+                NVGA_SLOT("NVGAResource::pageoff: copied");
+            } else {
+                ok = false;
+                NVGA_NOT_YET("NVGAResource::pageoff: copy refused (CPU reads stale pixels)");
+                IOLog("NVGA: A4: superficie %u plano %u: page-off 0x%x (%s)\n", c.id, c.plane, st,
+                      "sin escritor");
+            }
+        }
+        break;
+    }
+    if (!ok)
+        NVGA_NOT_YET("NVGAResource::pageoff: no completed copy");
+    nvgak::cache_words(a, r);
+    if (took)
+        nvgak::fam_unlock_unpinned(a);
+    return ok;
+}
+
+nvga_ret_t NVGAResource::pageoff(IOAccelEvent *ev, bool b, bool *done)   // slot 56
+{
+    if (!nv.id)
+        return IOAccelResource2::pageoff(ev, b, done);
+    NVGA_SLOT("NVGAResource::pageoff");
+    const bool ok = pageoff_bound(this);
+    if (done)
+        *done = ok;
+    return 0;
+}
+
+nvga_ret_t NVGAResource::pageoff(IOAccelEvent *ev, bool b, bool *done, unsigned long long trace)   // slot 57
+{
+    if (!nv.id)
+        return IOAccelResource2::pageoff(ev, b, done, trace);   // the family's forwards to slot 56
+    NVGA_SLOT("NVGAResource::pageoff");
+    const bool ok = pageoff_bound(this);
+    if (done)
+        *done = ok;
+    return 0;
+}
+
+// P6 (docs/NVGA-A4-superficies.md §11). lockForCPUAccess calls it (0x14b8b58d) just before pageoffIfNeeded(1, 1),
+// when +0xc bit 6 is clear: a vendor rebuilds there the GPU paging buffer it copies with. NVGA's page-off has no such
+// buffer: it copies on its own copy-engine channel (or BAR1), set up per copy by the RM backend. Nothing to rebuild,
+// for every resource; counted.
+nvga_ret_t NVGAResource::rebuildPagingBuffer()   // slot 58
+{
+    NVGA_SLOT("NVGAResource::rebuildPagingBuffer (nothing to rebuild: NVGA copies on its own channel)");
+    return 0;
+}
+
+// P6. The family itself never calls slots 60 and 61 of a resource on 25G342 (§11): they are the vendor's, for its own
+// GPU commands. NVGA answers them for the planes it owns: a plane is one face and one level, pitch-linear, so face
+// 0, level 0 starts at 0 in the video memory, at the plane's offset in the IOSurface's memory (the family's system
+// memory of the resource covers the whole IOSurface), with the plane's bytes per row. Any other face or level, or a
+// resource without an NVGA plane, is refused: 0 and pitch 0.
+nvga_ret_t NVGAResource::getLevelOffset(unsigned char face, unsigned char level, int *pitch)   // slot 60
+{
+    int ok = 0;
+    const uint64_t off = nvga_level_offset(nv.id != 0, nv.bpr, nv.sys_off, face, level, 0, pitch, &ok);
     if (ok)
         NVGA_SLOT("NVGAResource::getLevelOffset");
     else
