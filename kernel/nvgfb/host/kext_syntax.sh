@@ -46,7 +46,7 @@ NV="-isystem $T/src/nvidia-modeset/kapi/interface -isystem $T/src/nvidia-modeset
     -isystem $T/src/common/shared/inc"
 run() {
   clang++ -fsyntax-only -std=gnu++17 -target x86_64-apple-macos13 -nostdinc -nostdinc++ -DKERNEL -DAPPLE -DNeXT \
-    -D__MACH30__ -fno-exceptions -fno-rtti -fapple-kext -Wall -Wno-unused-parameter "$@" -I "$D/include" -I "$S" \
+    -D__MACH30__ -fno-exceptions -fno-rtti -fapple-kext -Wall -Wno-unused-parameter "$@" -I "$D/include" -I "$D/../audio/include" -I "$S" \
     -I "$G" -I "$X/iokit" -I "$X/libkern" -I "$X/bsd" -I "$X/osfmk" -I "$X/osfmk/libsa" -I "$X/EXTERNAL_HEADERS" \
     -I "$X/pexpert" $NV "$D/src/NVGFramebuffer.cpp" 2>&1 | grep -E "NVGFramebuffer\.cpp|nvgfb_[a-z]*\.h" || true
 }

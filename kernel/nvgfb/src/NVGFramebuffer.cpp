@@ -28,6 +28,7 @@
 #include "nvgfb_core.h"
 #include "nvgfb_provider.h"
 #include "nvgfb_export.h"
+#include "nvgau_core.h"
 #pragma clang diagnostic pop
 
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
@@ -93,6 +94,8 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fFbStarted = false;                   /* IOFramebuffer::start ran: we are registered with IOGraphics */
     IOLock *fStartLock = nullptr;              /* the deferred IOFramebuffer::start (wait mode) vs. stop */
     void publishDeferred();
+    struct nvgau_ports *fAudio = nullptr;           /* display audio per connector (kernel/audio), allocated on first use */
+    void publishAudio();                            /* after every enumeration: ELD per HDMI/DP connector, registry line */
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
     struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one fDisp.mem_bar1 reference until releaseAperture */
 
@@ -374,8 +377,44 @@ void NVGFramebuffer::stop(IOService *provider)
     else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
 }
 
+/* Display audio, F5 of kernel/audio/docs: from the EDID NVKMS read, decide per HDMI/DP connector whether the sink takes
+ * audio and which ELD the HDA pin must show, and publish it (property "nvg-audio") for the audio side and for K1
+ * checks. Nothing is written to the hardware here: the RM programs the ELD itself. Needs no KAPI call. */
+void NVGFramebuffer::publishAudio()
+{
+    if (!fD) return;
+    if (!fAudio) {
+        fAudio = (struct nvgau_ports *)IOMallocZero(sizeof *fAudio);
+        if (!fAudio) return;
+        nvgau_ports_init(fAudio);
+    }
+    for (NvU32 k = 0; k < NVGAU_MAX_PORTS; k++) {   /* connectors NVKMS no longer lists */
+        if (!fAudio->p[k].used) continue;
+        bool still = false;
+        for (NvU32 i = 0; i < fD->ndisplays; i++) if (fD->disp[i].connector == fAudio->p[k].id) still = true;
+        if (!still) { nvgau_port_remove(fAudio, fAudio->p[k].id); FBLOG("audio: connector %u gone", fAudio->p[k].id); }
+    }
+    for (NvU32 i = 0; i < fD->ndisplays; i++) {
+        const struct nvgfb_display *p = &fD->disp[i];
+        enum nvgau_conn ct;
+        if (p->connector_type == NVKMS_CONNECTOR_TYPE_HDMI) ct = NVGAU_CONN_HDMI;
+        else if (p->connector_type == NVKMS_CONNECTOR_TYPE_DP) ct = NVGAU_CONN_DP;
+        else continue;                               /* VGA, DVI, panels: no audio path */
+        enum nvgau_status err = NVGAU_OK;
+        unsigned ch = nvgau_port_update(fAudio, p->connector, ct, p->connected, p->connected ? p->edid : nullptr,
+                                        p->edid_len, &err);
+        if (ch || err) FBLOG("audio: connector %u %s connected %u changes 0x%x (%s)", p->connector,
+                             ct == NVGAU_CONN_DP ? "DP" : "HDMI", p->connected, ch, nvgau_status_name(err));
+    }
+    char line[256];
+    nvgau_ports_describe(fAudio, line, sizeof line);
+    setProperty("nvg-audio", line);
+    setProperty("nvg-audio-ports", (unsigned long long)nvgau_ports_audio_count(fAudio), 32);
+}
+
 void NVGFramebuffer::free()
 {
+    if (fAudio) { IOFree(fAudio, sizeof *fAudio); fAudio = nullptr; }
     if (fGate) { if (getWorkLoop()) getWorkLoop()->removeEventSource(fGate); fGate->release(); fGate = nullptr; }
     if (fHotplugCall) { thread_call_free(fHotplugCall); fHotplugCall = nullptr; }
     if (fFlipCall) { thread_call_free(fFlipCall); fFlipCall = nullptr; }
@@ -570,6 +609,7 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *notification, void *, void 
         if (r != kIOReturnSuccess) return r;
         changed |= NVGFB_CHANGED_CONNECTION;
     }
+    fb->publishAudio();
     if (changed & NVGFB_CHANGED_ACTIVE) {
         nvgfb_flip_abandon(fb->fD);              /* the head is gone: its pending flip will never latch */
         fb->setProperty("NVGFBScanoutReady", kOSBooleanFalse);
@@ -908,6 +948,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
                   md->native ? " native(default)" : "");
         }
     }
+    fb->publishAudio();
     NvU32 di = nvgfb_pick_display(fb->fD);
     if (di == NVGFB_NO_INDEX) { FBLOG("no connected display with a mode: staying dark, waiting for hotplug"); return kIOReturnSuccess; }
     return fb->lightMode(di, fb->fD->disp[di].native);
