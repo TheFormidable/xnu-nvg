@@ -119,6 +119,15 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, size, type };
     VkDeviceMemory m;
     VkResult r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        /* K1 24H241 18:28: allocations of 8-66 MB answered -2 with no call to the RM and with memory to spare, right
+         * after a refused import and in VTDecoder's first frame; each that was asked again after another allocation and
+         * its release succeeded, the ones asked again at once did not. So: one 8 MiB round trip, then once more. */
+        VkMemoryAllocateInfo prime = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, 8ull << 20, type };
+        VkDeviceMemory pm = VK_NULL_HANDLE;
+        if (!d->vk.AllocateMemory(d->dev, &prime, NULL, &pm)) d->vk.FreeMemory(d->dev, pm, NULL);
+        r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
+    }
     if (r) { block_refused(d, type, size, r); return r; }
     if (host_visible(d, type)) {
         void *p = NULL;
