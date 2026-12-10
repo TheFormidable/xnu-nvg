@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
     LOAD_I(vkGetPhysicalDeviceProperties2)
     LOAD_I(vkEnumerateDeviceExtensionProperties)
     PFN_vkDestroyInstance vkDestroyInstance = (PFN_vkDestroyInstance)gipa(inst, "vkDestroyInstance");
-    if (!vkDestroyInstance) { fprintf(stderr, "ICD_PREFLIGHT FAIL missing vkDestroyInstance\\n"); goto fail; }
+    if (!vkDestroyInstance) { fprintf(stderr, "ICD_PREFLIGHT FAIL missing vkDestroyInstance\n"); goto fail; }
 
     uint32_t count = 0;
     r = vkEnumeratePhysicalDevices(inst, &count, NULL);
