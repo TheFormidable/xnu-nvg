@@ -25,7 +25,9 @@ fsrcs="$here/nvg_av1.c $here/nvg_vp9.c $here/nvg_fdpb.c"
 $cc $cflags -o "$tmp/dump" "$here/dump_headers.c" $srcs $fsrcs
 $cc $cflags -o "$tmp/dpb" "$here/test_dpb.c" $srcs "$here/nvg_dpb.c"
 $cc $cflags -o "$tmp/dpbu" "$here/test_dpb_unit.c" "$here/nvg_dpb.c" $srcs
-$cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+$cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" "$here/nvg_venc.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+$cc $cflags -o "$tmp/venc" "$here/test_venc.c" "$here/nvg_video.c" "$here/nvg_venc.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+"$tmp/venc" | tail -1 | grep -q "test_venc PASS" || { "$tmp/venc"; echo "test_venc FAIL"; exit 1; }
 "$tmp/dpbu"
 n=0
 for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
