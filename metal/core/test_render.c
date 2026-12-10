@@ -1003,7 +1003,7 @@ static void t_refusals(struct nvg_buffer *zero)
     struct nvg_cmd *c = nvg_cmd_create(D, Q);
     struct nvg_render_pass_desc pp = pass1(ro, NVG_LOAD_CLEAR, CLEAR_BLACK);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "RenderTarget"));
-    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.visibility_buffer = 1;
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.visibility_buffer = (const struct nvg_buffer *)1;
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "occlusion"));
     pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.depth.texture = dt; pp.stencil.texture = ds;
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "different textures"));
