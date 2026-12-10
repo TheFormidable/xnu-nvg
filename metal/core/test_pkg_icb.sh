@@ -11,7 +11,7 @@ if [ ! -r /usr/include/vulkan/vulkan_core.h ] || { [ ! -e /usr/lib/x86_64-linux-
     echo "test_icb skipped: no Vulkan loader"; exit 0
 fi
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -fno-omit-frame-pointer -o "$out" "$here/test_icb.c" "$here/nvg_icb.c" "$here/nvg_render.c" "$here/nvg_render_fmt.c" \
+    -fno-omit-frame-pointer -o "$out" "$here/test_icb.c" "$here/nvg_icb.c" "$here/nvg_render.c" "$here/nvg_render_fmt.c" "$here/nvg_texture.c" "$here/nvg_texture_blit.c" "$here/nvg_texture_fmt.c" "$here/nvg_sampler.c" "$here/nvg_heap.c" "$here/nvg_args.c" \
     "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_sync.c" -lvulkan -lm
 if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
