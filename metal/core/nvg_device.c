@@ -514,6 +514,15 @@ int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uin
     if (map) *map = base ? base + al->offset : NULL;
     return 0;
 }
+void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n)
+{
+    pthread_mutex_lock(&d->mu);
+    const struct nvg_alloc_stats s = nvg_alloc_stats(d->alloc);
+    pthread_mutex_unlock(&d->mu);
+    snprintf(buf, n, "in use %llu MiB in %llu allocations, %llu blocks (%llu MiB), %llu dedicated (%llu MiB)",
+             (unsigned long long)(s.used_bytes >> 20), (unsigned long long)s.allocations, (unsigned long long)s.blocks,
+             (unsigned long long)(s.block_bytes >> 20), (unsigned long long)s.dedicated, (unsigned long long)(s.dedicated_bytes >> 20));
+}
 void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al)
 {
     pthread_mutex_lock(&d->mu);
