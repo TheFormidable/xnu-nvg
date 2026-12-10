@@ -14,6 +14,8 @@ Decisión del propietario, 2026-12-08: cerrar las dependencias y funciones de pr
 
 Estos resultados miden pruebas concretas, no cobertura porcentual ni cumplimiento total de la etapa 1.
 
+La puntuación acotada de independencia respecto de NullMoth por bundle de kext se midió como 20/20 comprobaciones estáticas/build. El alcance y la matriz están en [INDEPENDENCIA-KEXT.md](INDEPENDENCIA-KEXT.md); no equivalen a validación física ni a porcentaje de funciones implementadas.
+
 ## K1-38: cierre de dependencias directas
 
 - El runtime de producción elige exclusivamente NVGRM (`xnvg-v1`). Sin servicio propio devuelve ENODEV; no abre NVRM del fork. NVGAccelerator es el único transporte de superficies.
