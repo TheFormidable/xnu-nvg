@@ -24,6 +24,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* refusals reach the unified log too */
 #include <string.h>
 
 /* --- event counts (any host; native/test_rmt_xnvg_count.c) ---------------------------------------------------------

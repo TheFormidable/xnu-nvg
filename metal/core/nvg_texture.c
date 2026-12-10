@@ -15,6 +15,7 @@
  *    last view is gone. */
 #include "nvg_texture_pkg.h"
 #include <stdio.h>
+#include "../../native/nvg_note.h"   /* SPILLED reaches the unified log too */
 #include <stdlib.h>
 #include <string.h>
 
