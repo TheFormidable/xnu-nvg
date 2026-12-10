@@ -1,0 +1,26 @@
+#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0) uniform accelerationStructureEXT tlas;
+layout(set = 0, binding = 1, std430) buffer R { vec4 r[]; } rays;      // origin.xyz, tmin | direction.xyz, tmax (two vec4 per ray)
+layout(set = 0, binding = 2, std430) buffer O { uvec4 o[]; } res;
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    vec4 a = rays.r[2 * i], d = rays.r[2 * i + 1];
+    rayQueryEXT q;
+    rayQueryInitializeEXT(q, tlas, 0, 0xff, a.xyz, a.w, d.xyz, d.w);
+    uint n = 0, tri = 0, box = 0; float tb = 0.0;
+    while (rayQueryProceedEXT(q)) {
+        n++;
+        if (rayQueryGetIntersectionTypeEXT(q, false) == gl_RayQueryCandidateIntersectionTriangleEXT) {
+            tri++;
+            rayQueryConfirmIntersectionEXT(q);                                   // triangle candidate: confirm
+        } else {
+            box++;
+            tb = rayQueryGetIntersectionCandidateAABBOpaqueEXT(q) ? 1.0 : 0.0;
+            rayQueryGenerateIntersectionEXT(q, rayQueryGetIntersectionTEXT(q, false) + 0.5);   // box candidate: generate
+        }
+        if (n > 8u) rayQueryTerminateEXT(q);
+    }
+    res.o[i] = uvec4(n, tri, box, floatBitsToUint(tb));
+}
