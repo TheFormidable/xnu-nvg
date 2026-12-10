@@ -39,6 +39,20 @@ Salida: CVPixelBuffer sobre IOSurface en VRAM ─► importada como en [05] ─�
 - Salida en IOSurface de VRAM (NV12/P010, un plano por import) con holds de escritura (R10), para que Metal, CoreImage o WindowServer la lean sin copia.
 - No sustituye a NVEncVT hasta pasar una batería propia: decodificación bit-exacta frente a un decodificador de referencia por software sobre un corpus fijo, codificación con PSNR/SSIM mínimos, y vídeo en Safari/QuickTime sin errores durante 1 h.
 
+### 2.2b Estado (10-dic, `metal/video/`)
+
+| pieza | estado |
+|---|---|
+| parsers H.264/HEVC (VPS/SPS/PPS/slice) a `StdVideoH264*`/`StdVideoH265*` | hecho; elemento a elemento (nombre, valor, bits) igual a `ffmpeg -bsf trace_headers` en 9 clips (CAVLC/CABAC, multi-slice, listas de escalado, MBAFF, 10 bits, recorte, pirámides, WPP) |
+| DPB (POC, ventana deslizante, MMCO, RPS, saltos de frame_num, orden de salida) | hecho; orden de salida igual al de ffmpeg en 9 clips y pruebas unitarias sintéticas. Sin PAFF (campos) |
+| backend Vulkan Video decode (`nvg_video.c`) | escrito; probado solo contra un doble del driver que exige las reglas de la especificación. **No ejecutado en la RTX** |
+| salida | opción A: copia a memoria visible (`vkCmdCopyImageToBuffer`) y recorte en CPU, NV12/P010. La IOSurface sin copia queda para cuando NVGA acepte un caché por plano de nv12 (§9.4 de NVGA) |
+| AV1, VP9 decode | no implementado (cabeceras Khronos solo en versiones nuevas; capacidades medidas: familia 3 con H264, H265, AV1, VP9) |
+| codificación H.264/HEVC/AV1 (familia 4) | no implementado |
+| registro en VideoToolbox | no hecho: necesita censo de SPI de VT en el Mac |
+
+Oráculo de GPU: `gen_corpus.sh` escribe también el md5 de cada frame decodificado por ffmpeg (`*.md5`); una ejecución en el K1 debe dar los mismos md5 (decodificación bit-exacta, los 8 bits y 10 bits).
+
 ### 2.3 Fuera de alcance
 
 DRM/FairPlay (depende de Apple y de su hardware; **[H]** inalcanzable), RTX Video (necesita NGX/CUDA, grupo F).

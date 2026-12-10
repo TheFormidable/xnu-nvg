@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+// nvgmetal_rt's shader (phase 2: it needs the AIR -> NVVM translation of air.intersect.*): one ray per thread against a
+// triangle at z = 0 that covers (0, 0) and not (3, 0); thread i casts from x = 3 when odd, else x = 0, straight down.
+#include <metal_stdlib>
+#include <metal_raytracing>
+using namespace metal;
+using namespace metal::raytracing;
+
+kernel void rayOracle(primitive_acceleration_structure accel [[buffer(0)]], device uint *out [[buffer(1)]], uint i [[thread_position_in_grid]])
+{
+    ray r;
+    r.origin = float3((i & 1u) ? 3.0f : 0.0f, 0.0f, 1.0f);
+    r.direction = float3(0.0f, 0.0f, -1.0f);
+    r.min_distance = 0.001f;
+    r.max_distance = 10.0f;
+    intersector<triangle_data> isect;
+    intersection_result<triangle_data> res = isect.intersect(r, accel);
+    uint ok = 0;
+    if (res.type == intersection_type::triangle) ok = fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
+    out[i] = ok;
+}

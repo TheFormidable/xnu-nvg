@@ -1260,7 +1260,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         uint64_t stage_bit = s ? NVG_STAGE_FRAGMENT_SHADER : NVG_STAGE_VERTEX_SHADER;
         for (uint32_t i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) {
             if (!st->buf[i]) continue;
-            struct nvg_hz_use u = { st->buf[i]->rid, 0, 0, 0, 0, stage_bit, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
+            struct nvg_hz_use u = { st->buf[i]->rid, 0, 0, 0, 0, stage_bit, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE | (st->buf[i]->accel ? NVG_ACCESS_AS_READ : 0), 0 };
             if (use_add(x, &u)) goto oom;
         }
         st->uses_dirty = 0;

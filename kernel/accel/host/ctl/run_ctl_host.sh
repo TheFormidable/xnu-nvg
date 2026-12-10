@@ -42,7 +42,7 @@ hasnt() { if grep -qE "$2" "$O/$1.txt"; then bad "$1: sobra /$2/"; else ok; fi; 
 expect 0 "" publish publish; has publish '^PASS: publish, 0 fallos'
 expect 0 "" surf surf;       has surf '^PASS: 0 pasos fallidos'; has surf 'tras cerrar: la IOSurface tiene el patrón B'
 expect 0 "" hold hold;       has hold '^PASS  HOLD CANCEL: ready'
-expect 0 "" cpulock cpulock; has cpulock 'allocPhysical \+1,.* forzadas \+1'
+expect 0 "" cpulock cpulock; has cpulock 'allocPhysical \+1,.* forzadas \+0'
 expect 0 "" ce ce 40;        has ce '^PASS  esperas sin timeout'
 expect 0 "" flip flip 20;    has flip '^PASS  todos los fotogramas en pantalla'; has flip '^PASS  memoria de pantalla olvidada'
 expect 0 "" flip-rgha flip 20 RGhA; has flip-rgha '^PASS  todos los fotogramas en pantalla'
