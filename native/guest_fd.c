@@ -22,6 +22,7 @@
 #include <errno.h>
 #include <string.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* refusals reach the unified log too */
 #include <time.h>
 #include <sys/socket.h>
 #include "io_trace.h"

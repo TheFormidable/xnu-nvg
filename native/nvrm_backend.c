@@ -9,6 +9,7 @@
 #include <pthread.h>
 #include <string.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* refusals reach the unified log too */
 #ifdef __APPLE__
 #include <IOKit/IOKitLib.h>
 #include <mach/mach.h>

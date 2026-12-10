@@ -118,9 +118,21 @@ static int prot_native(int p){
     return ((p&1)?PROT_READ:0)|((p&2)?PROT_WRITE:0);
 }
 void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
+    /* Linux MAP_NORESERVE (0x4000) and MAP_POPULATE (0x8000) only say how the pages are committed; XNU commits on touch
+     * and keeps no reservation either way, so both are dropped. K1 24H241 (16:25): every allocation over 64 MiB (a 66 MB
+     * buffer, a 4K RGBA16F image) failed inside the ICD with no call reaching the facade; a refused guest mapping was
+     * said nowhere, and a reservation with one of these flags is the likeliest one (now logged either way). */
+    if(flags&0xc000){
+        static int said;
+        if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<8)
+            fprintf(stderr,"NVG_VM_MMAP_FLAGS length=0x%zx prot=0x%x flags=0x%x fd=%d: NORESERVE/POPULATE dropped\n",length,prot,flags,fd);
+        flags&=~0xc000;
+    }
     size_t n=rounded(length);int np=prot_native(prot);
     if(!n||n>PTRDIFF_MAX||sysconf(_SC_PAGESIZE)!=PAGE||np<0||
        (flags&~0x23)||((flags&3)!=1&&(flags&3)!=2)||off<0||off%PAGE){
+        /* K1 24H241: said, so a refused guest mapping is seen in the unified log (nvg_note.h) */
+        fprintf(stderr,"NVG_VM_MMAP_REFUSED length=0x%zx prot=0x%x flags=0x%x fd=%d offset=0x%llx\n",length,prot,flags,fd,(unsigned long long)off);
         fail(EINVAL);return MAP_FAILED;
     }
     int nf=(flags&3)==1?MAP_SHARED:MAP_PRIVATE;
@@ -132,7 +144,7 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
     int old=errno;void *p=mmap(hint,n,np,nf,fd,(off_t)off);int e=errno;errno=old;
     if(p!=MAP_FAILED)regions[i]=(struct region){(uintptr_t)p,n};
     pthread_mutex_unlock(&vm_lock);
-    if(p==MAP_FAILED)fail(e);
+    if(p==MAP_FAILED){fprintf(stderr,"NVG_VM_MMAP_FAILED length=0x%zx prot=0x%x flags=0x%x fd=%d errno=%d\n",n,prot,flags,fd,e);fail(e);}
     return p;
 }
 void *nvg_mmap64(void *p,size_t n,int prot,int flags,int fd,int64_t off){return nvg_mmap(p,n,prot,flags,fd,off);}

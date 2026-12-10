@@ -7,6 +7,7 @@
 #import "NVGMTLInternal.h"
 #import "NVGMTLArguments.h"
 #import "NVGMTLPipelineCache.h"
+#include "nvg_facade_flush.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <IOKit/IOKitLib.h>
@@ -437,7 +438,7 @@ static uint32_t storage_of(MTLResourceOptions o)
     if (!length || st == UINT32_MAX) { NVGMTLLog("newBufferWithLength:%lu options:0x%lx refused", (unsigned long)length, (unsigned long)options); return nil; }
     struct nvg_buffer *b = NULL;
     int r = nvg_buffer_create(_core, length, st, &b);
-    if (r) { NVGMTLLog("newBufferWithLength:%lu failed: %d", (unsigned long)length, r); return nil; }
+    if (r) { nvg_facade_flush("buffer refused"); NVGMTLLog("newBufferWithLength:%lu failed: %d", (unsigned long)length, r); return nil; }
     return [[NVGMTLBuffer alloc] initWithDevice:self buffer:b options:options];
 }
 - (MTLSizeAndAlign)heapBufferSizeAndAlignWithLength:(NSUInteger)length options:(MTLResourceOptions)options
