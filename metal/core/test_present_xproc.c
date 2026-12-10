@@ -167,7 +167,7 @@ static struct nvg_device *mk_device(struct nvg_cq **q, uint64_t reader_timeout_n
     if (!d) { fprintf(stderr, "test_present_xproc (%s): no device: %s\n", who, why); return NULL; }
     VkResult vr;
     *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, reader_timeout_ns };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, reader_timeout_ns, NULL, NULL, NULL, NULL };
     CHECK(*q && nvg_present_attach(d, &k) == 0);
     return d;
 }

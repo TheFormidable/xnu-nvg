@@ -7,6 +7,7 @@
  * Tier 1, no function pointers, no dynamic libraries, no indirect command buffers. */
 #import "NVGMTLArguments.h"
 #if __has_include("NVGMTLTextures.h")
+#import "NVGMTLRayTracing.h"   /* acceleration structures in useResource */
 #import "NVGMTLTextures.h"   /* NVGMTLTextureOnBuffer: textures over no-copy buffers */
 #endif
 #import <objc/runtime.h>
@@ -548,6 +549,8 @@ void NVGMTLArgsUseResource(NVGMTLCommandBuffer *cb, id<MTLResource> resource, MT
 {
     if (!resource) return;
     [cb keep:resource];
+    struct nvg_as *as = NVGMTLAccelerationStructureCore(resource);
+    if (as) { nvg_as_use(cb.cmd, as); return; }     /* ray tracing package: a structure a shader traces */
     uint64_t rid = 0;
     if (!rid_of(resource, &rid)) {
         [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"useResource of a %s, which NVGMetal does not track",

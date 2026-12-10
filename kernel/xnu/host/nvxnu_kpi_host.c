@@ -296,10 +296,18 @@ void nvxnu_kpi_timer_free(void *timer)
 unsigned char nvxnu_host_pci_cfg[4096];
 int nvxnu_host_pci_present;
 int nvxnu_host_notebook;
+/* the card's audio function (domain 0, bus 1, slot 0, function 1), present only when a test asks for it */
+unsigned char nvxnu_host_pci_cfg_audio[4096];
+int nvxnu_host_pci_audio_present;
 
 void *nvxnu_kpi_pci_find(unsigned int domain, unsigned int bus, unsigned int slot, unsigned int function,
                          unsigned short *vendor, unsigned short *device)
 {
+    if (nvxnu_host_pci_audio_present && domain == 0 && bus == 1 && slot == 0 && function == 1) {
+        *vendor = (unsigned short)(nvxnu_host_pci_cfg_audio[0] | nvxnu_host_pci_cfg_audio[1] << 8);
+        *device = (unsigned short)(nvxnu_host_pci_cfg_audio[2] | nvxnu_host_pci_cfg_audio[3] << 8);
+        return nvxnu_host_pci_cfg_audio;
+    }
     if (!nvxnu_host_pci_present || domain != 0 || bus != 1 || slot != 0 || function != 0)
         return NULL;
     *vendor = (unsigned short)(nvxnu_host_pci_cfg[0] | nvxnu_host_pci_cfg[1] << 8);

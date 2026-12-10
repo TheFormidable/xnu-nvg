@@ -53,6 +53,10 @@ uint32_t nvg_rid_parked(const struct nvg_rid_table *t);
 #define NVG_STAGE_HOST                  0x00004000ull
 #define NVG_STAGE_TASK_SHADER           0x00080000ull
 #define NVG_STAGE_MESH_SHADER           0x00100000ull
+#define NVG_STAGE_AS_BUILD              0x02000000ull   /* VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR */
+/* copies and compacted-size queries run in the BUILD stage: the COPY stage exists only with VK_KHR_ray_tracing_maintenance1,
+ * which nvg_device does not enable (a validation layer rejects it otherwise) */
+#define NVG_STAGE_AS_COPY               NVG_STAGE_AS_BUILD
 /* VkAccessFlagBits2 */
 #define NVG_ACCESS_INDIRECT_COMMAND_READ   0x00000001ull
 #define NVG_ACCESS_INDEX_READ              0x00000002ull
@@ -68,8 +72,10 @@ uint32_t nvg_rid_parked(const struct nvg_rid_table *t);
 #define NVG_ACCESS_TRANSFER_WRITE          0x00001000ull
 #define NVG_ACCESS_HOST_READ               0x00002000ull
 #define NVG_ACCESS_HOST_WRITE              0x00004000ull
+#define NVG_ACCESS_AS_READ                 0x00200000ull   /* VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR */
+#define NVG_ACCESS_AS_WRITE                0x00400000ull
 #define NVG_ACCESS_WRITE_MASK (NVG_ACCESS_SHADER_WRITE | NVG_ACCESS_COLOR_ATTACHMENT_WRITE | \
-                               NVG_ACCESS_DEPTH_STENCIL_WRITE | NVG_ACCESS_TRANSFER_WRITE | NVG_ACCESS_HOST_WRITE)
+                               NVG_ACCESS_DEPTH_STENCIL_WRITE | NVG_ACCESS_TRANSFER_WRITE | NVG_ACCESS_HOST_WRITE | NVG_ACCESS_AS_WRITE)
 /* VkImageLayout */
 #define NVG_LAYOUT_UNDEFINED          0u
 #define NVG_LAYOUT_GENERAL            1u

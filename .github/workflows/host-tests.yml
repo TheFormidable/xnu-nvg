@@ -6,20 +6,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -v
+      - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: sh metal/video/test_video.sh
+        env:
+          NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
       - run: bash native/test_rmt_table.sh
       - run: git clone -q --depth 1 -b v1.4.309 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh
       - run: bash native/test_s3_blob.sh
         env:
           VULKAN_INCLUDE: /tmp/vkh/include
       - run: python3 -I metal/caps/check_caps.py
+      - run: python3 -I gl/caps/test_check_gl_claims.py
+      - run: python3 -I gl/caps/check_gl_claims.py
+      - run: sh gl/vkloader/test_loader.sh
+      - run: sh gl/gld/test/run.sh
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers
       - run: sh metal/core/test_core.sh
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
-      - run: sh metal/video/test_video.sh
-        env:
-          NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
       - run: sh kernel/accel/host/run_host.sh
+      - run: sh kernel/audio/host/run_host.sh
+      - run: sh kernel/gpusel/host/run_host.sh
       - run: sh kernel/accel/kext/host_check.sh
       - name: NVIDIA open-gpu-kernel-modules 620.70.06 headers (sparse, for the NVGA RM backend test)
         run: |

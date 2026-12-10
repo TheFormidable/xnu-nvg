@@ -2,6 +2,7 @@
 /* NVGMetal frontal: everything the device needs, opened together (nvg_frontal.h). */
 #include "nvg_frontal.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "nvg_shader.h"
@@ -13,7 +14,9 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     PFN_vkGetInstanceProcAddr gipa = NULL;
     void *lk = NULL, *gi = NULL;
     if (nvg_frontal_runtime_open(app, &f->runtime, &gipa, &lk, &gi, why, why_len)) return -1;
-    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE, app };
+    /* ray tracing is opt-in: the driver loads its CUDA module for a device with acceleration structures (README-rt.md) */
+    const char *rt = getenv("NVGMETAL_RAYTRACING");
+    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0), app };
     if (!(f->device = nvg_device_create(&di, why, why_len))) goto fail;
     const struct nvg_device_caps *caps = nvg_device_caps(f->device);
     if (!caps->pipeline_binary) { snprintf(why, why_len, "the driver offers no VK_KHR_pipeline_binary (S3 is the only shader path)"); goto fail; }

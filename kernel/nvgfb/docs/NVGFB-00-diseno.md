@@ -53,7 +53,7 @@ Los objetivos de Isaac y dónde se cumplen:
    NVGFramebuffer guarda una referencia por apertura publicada y la suelta en `releaseAperture()` antes de
    `nvgfb_light` (que reasigna los búferes) y antes de `nvgfb_close`. Falla con sysmem, memoria no contigua en GPU
    coherente, rechazo del RM o tabla llena. Solo desde hilo, nunca desde un callback de KAPI.
-   Más adelante: I2C/DDC (brillo/DDC-CI) y ELD (audio HDMI/DP).
+   Más adelante: I2C/DDC (brillo/DDC-CI). Audio HDMI/DP: `publishAudio()` deriva el ELD del EDID de NVKMS por conector (`kernel/audio/docs/AUDIO-00-diseno.md`); el hardware lo programa el RM.
 4. **Contextos:** `eventCallback` llega en el hilo de trabajo de NVKMS, contexto de proceso, **sin** el lock global;
    el callback de vblank llega en ese hilo **con** el lock tomado (no se puede llamar a KAPI desde él). Ninguno llega
    en un filtro de interrupción. NVGFramebuffer solo cuenta y hace `thread_call_enter` desde ambos.

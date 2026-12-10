@@ -67,9 +67,19 @@ struct nvg_present_kernel {
     /* How long a command buffer waits, at commit, for another task's writes to a plane it uses (SURF_STATE not ready)
      * before refusing submission: 0 is NVGA_HOLD_OPEN_TIMEOUT_NS + 500 ms. */
     uint64_t reader_timeout_ns;
+    /* The CPU side of the IOSurface, for route P3 (a private image synchronised by the CPU, no NVGA): lock plane
+     * `plane` of owner (kIOSurfaceLockReadOnly when !write), its base address; cpu_end unlocks it and says the seed the
+     * unlock left (a write lock moves it). Both 0, or an errno. surface_retain/release keep owner (the IOSurfaceRef)
+     * alive for a copy-out that outlives the texture; either may be NULL when the owner needs no keeping. */
+    int (*cpu_begin)(void *ctx, void *owner, uint32_t plane, int write, void **base);
+    int (*cpu_end)(void *ctx, void *owner, uint32_t plane, int write, uint32_t *seed);
+    void (*surface_retain)(void *ctx, void *owner);
+    void (*surface_release)(void *ctx, void *owner);
 };
 /* The device's kernel side: once, before any IOSurface texture (a second call with other functions is refused, -1).
- * Without it every IOSurface texture is refused ("no NVGAccelerator"). 0, or -1 (no memory). */
+ * Either all of NVGA's functions (vram_fd ... refresh: routes P1, P2 and P3) or none of them (vram_fd NULL: only P3, the
+ * CPU route, which needs seed, cpu_begin and cpu_end). Without it every IOSurface texture is refused. 0, or -1 (no
+ * memory, or a kernel side that is neither). */
 int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k);
 
 /* ---- one IOSurface plane, as IOSurface's getters describe it ---------------------------------------------------------
@@ -127,17 +137,41 @@ struct nvg_surface_texture {
     uint32_t seed;                 /* the plane's seed as of its last grant (read before it) */
     struct nvg_surface_texture *next;   /* the device's list (internal) */
     int *mem_refs;                 /* exact textures of one plane in this process share its import: the last frees it */
+    /* route P3 (a private image the CPU keeps in step with the plane; nothing here is NVGA's) */
+    uint32_t cpu;                  /* 1: this is a P3 image; tex only, no memory of the plane */
+    uint32_t users;                /* P3: textures (and copy-outs in flight) on the image; 0 = cached, idle */
+    uint32_t synced;               /* P3: the image has the plane's bytes as of seed */
+    uint32_t row_bytes, width, height, bpe;   /* P3: the plane's row, the image's size in texels, bytes a texel */
+    uint64_t idle_ns;              /* P3: when the last user went (the cache drops it after NVG_PRESENT_P3_KEEP_NS) */
 };
-/* newTextureWithDescriptor:iosurface:plane:. The exact import first (route P1: the texture IS the plane's video
- * memory); when the driver's image cannot be that memory (row pitch, size) or NVGA refuses the grant, the copy route
- * (P2, doc 05) for this surface only: an image of the device's own memory, filled from the plane before each command
- * buffer that uses it and copied back after each that writes it (two copies a frame: never the default). A texture of
- * the copy route sees CPU writes only through the IOSurface (a lock), not replaceRegion, which the next copy in
- * overwrites. 0, or a VkResult (< 0), or -1 for a refusal (why: both routes' reasons). */
+/* newTextureWithDescriptor:iosurface:plane:. Three routes, each only for a plane the one before refused, so a window's
+ * texture is never nil for a reason of the plane's geometry or NVGA's grants (the fork's rule too: SkyLight aborts on
+ * nil):
+ *   P1  the exact import: the texture IS the plane's video memory (NVGA grant, holds, zero copies);
+ *   P2  an image of the device's own memory plus the plane imported as a buffer: copied in before each command buffer
+ *       that uses it and out after each that writes it (needs NVGA's grant too, so it fails where P1 failed for NVGA);
+ *   P3  an image of the device's own memory that the CPU keeps in step: when the plane's seed moved since its last
+ *       upload, the plane's bytes are copied in before the command buffer that uses it; after a command buffer that
+ *       wrote it completes, its pixels are copied to the plane under IOSurfaceLock (the surface's own lock order for
+ *       other processes) and the seed that unlock left is taken as already synchronised. One image per (surface, plane,
+ *       descriptor), shared by every texture of it and kept NVG_PRESENT_P3_KEEP_NS after the last (CoreAnimation wraps
+ *       the same surfaces every frame). Refused only for no memory, or a format or descriptor no 2D plane texture has.
+ * A texture of P2/P3 sees CPU writes only through the IOSurface (a lock or its seed), not replaceRegion, which the next
+ * copy in overwrites. 0, or a VkResult (< 0), or -1 for a refusal (why: every route's reason). */
 int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
                                struct nvg_surface_texture **out, char *why, size_t why_len);
 /* The texture goes now; its memory when the GPU is done with everything submitted so far. */
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st);
+/* the fork's import cache (nvmtl_import_cache.h): an image nobody holds is kept 2 s, at most 128 of them and 64 MiB of them
+ * (the oldest go first; an image larger than that is not kept). The IOSurface is retained while its image lives, so its id
+ * cannot be recycled under the cache: the fork's cookie has nothing to detect here. */
+#define NVG_PRESENT_P3_KEEP_NS  2000000000ull
+#define NVG_PRESENT_P3_KEEP_MAX 128u
+/* Work to do once the copy-outs of cmd's command buffer are done (route P3 writes the plane's pages after the GPU):
+ * fn(ctx) runs on the completion thread after them, or at completion when the command buffer has none. Use it for
+ * presentDrawable of a texture whose st->cpu is set, so WindowServer is told about pixels that are in the plane. Call it
+ * before the command buffer is committed. 0, or -1 (no memory). */
+int nvg_present_after_out(struct nvg_cmd *c, void (*fn)(void *), void *ctx);
 
 /* ---- IOSurface buffers ------------------------------------------------------------------------------------------
  * -newBufferWithIOSurface: (SkyLight's PolyDeviceBlitBuffer::EnsureBuffer, F4): an MTLBuffer on the plane's video
@@ -170,6 +204,12 @@ struct nvg_present_stats {
     uint64_t buffers;              /* of textures: buffers (nvg_present_buffer_create) */
     uint64_t copy_textures;        /* of textures: by the copy route (P2: the exact import was refused) */
     uint64_t copies_in, copies_out;   /* copy route: plane -> image before a commit that uses it, image -> plane after a write */
+    uint64_t cpu_textures;         /* of textures: P3 images made (a shared one counts once) */
+    uint64_t cpu_shared;           /* P3 textures that found their image (live or cached) instead of making one */
+    uint64_t cpu_uploads, cpu_upload_bytes;   /* P3: the plane's bytes copied into the image */
+    uint64_t cpu_outs, cpu_out_bytes;         /* P3: the image's pixels copied to the plane's pages */
+    uint64_t cpu_evicted;          /* P3: idle images the cache let go of (age, count or bytes) */
+    uint64_t cpu_out_failed;       /* P3: a copy-out that could not lock the surface or whose command buffer failed */
     uint64_t holds_opened, holds_refused, holds_released, release_refused;
     uint64_t holds_compositor;     /* NVGA_ST_COMPOSITOR (ABI 1.3): WindowServer's plane, held only by it (NVGA F4) */
     uint64_t holds_not_owner;      /* NVGA_ST_NOT_OWNER: a grant that is gone (or, before NVGA ABI 1.3, WindowServer's plane) */

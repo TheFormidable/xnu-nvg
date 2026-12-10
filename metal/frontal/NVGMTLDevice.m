@@ -302,7 +302,16 @@ static void nvg_name_missing_selectors(void)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-- (uint64_t)recommendedMaxWorkingSetSize { return nvg_device_caps(_core)->device_local_bytes; }
+/* The fork holds 29% of the card back from the recommendation (NVMTL_WS_RESERVE_MB overrides, 0 disables): the driver's
+ * own allocations (BAR1 staging, descriptors, imports) are charged to the same heap and fail with OUT_OF_DEVICE_MEMORY
+ * when an engine sizes its pools to the whole advertised working set. NVG_WS_RESERVE_MB is ours. */
+- (uint64_t)recommendedMaxWorkingSetSize
+{
+    const uint64_t all = nvg_device_caps(_core)->device_local_bytes;
+    const char *e = getenv("NVG_WS_RESERVE_MB");
+    const uint64_t reserve = (e && *e) ? (uint64_t)atoll(e) << 20 : all / 100 * 29;
+    return reserve < all ? all - reserve : all;
+}
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */

@@ -115,6 +115,33 @@ por tipo; el frame se dibuja igual. `MOVED` en `DIRTY` marca las texturas de ese
 5. Coherencia de CPU: un `IOSurfaceLock` tras escribir por GPU necesita el registro de NVGA como caché de dispositivo de
    la IOSurface (hilo "Cachear IOSurface en NVGAccelerator").
 
+### Ruta P3: copia por CPU (sin NVGA)
+
+Tercer escalón de la textura IOSurface: import exacto (P1) → copia con buffer importado (P2) → P3. P3 no pide nada a NVGA:
+la imagen es memoria propia del dispositivo y el plano se alcanza con el lock de la IOSurface
+(`nvg_present_kernel.cpu_begin/cpu_end`; el frontal usa `IOSurfaceLock` y el seed que devuelve `IOSurfaceUnlock`). Es la
+conducta del fork: `newTextureWithDescriptor:iosurface:plane:` no devuelve nil por pitch, grant o bind rechazado (SkyLight
+aborta con nil); solo por falta de memoria propia o un formato/descriptor que no es una textura 2D simple (un mip, una
+capa, una muestra, texel plano de `bytes_per_element` igual al del plano, ancho×bpe ≤ bytes por fila).
+
+- **Entrada**: antes de un command buffer que usa la imagen, si `IOSurfaceGetSeed` no es el de su última sincronización (o
+  nunca se sincronizó), las filas del plano se copian bajo lock de lectura a un buffer de staging (filas compactas) y de
+  ahí a la imagen con un command buffer propio de presentación enviado antes (como P2). Con el seed igual no se copia.
+- **Salida**: al final de un command buffer que escribió la imagen, sus píxeles pasan a un buffer de staging; cuando el
+  command buffer completó, el manejador de completado los copia a las páginas del plano bajo lock de escritura (el padding
+  de las filas no se toca) y toma el seed que dejó el unlock como el de la imagen. Un lock que falla se cuenta
+  (`cpu_out_failed`) y se registra una vez; la imagen queda fuera de sincronía y se vuelve a copiar la próxima vez.
+- **Compartida** (también la imagen de P2, con el mismo caché y los mismos topes: un solo import del plano por clave): una imagen por (superficie, plano, descriptor), que comparten todas las texturas de ellas y que se
+  conserva `NVG_PRESENT_P3_KEEP_NS` (2 s, como el caché de importación del fork) tras la última, hasta `NVG_PRESENT_P3_KEEP_MAX` (128) imágenes y 64 MiB (una imagen mayor no se conserva):
+  CoreAnimation envuelve las mismas superficies en cada frame. La imagen retiene la IOSurface mientras vive.
+- **presentDrawable**: el drawable de una textura P3 se presenta cuando sus píxeles ya están en el plano
+  (`nvg_present_after_out`, que corre tras las copias de salida); el resto, en el manejador de programado.
+- Solo CPU: `nvg_present_attach` acepta un lado del kernel sin NVGA (`vram_fd` NULL): P1 y P2 se saltan ("no
+  NVGAccelerator") y P3 atiende todo. Cada superficie por P3 deja una línea en el log con los motivos de las otras rutas.
+- Límites conocidos: no hay `replaceRegion` coherente (la próxima copia de entrada lo pisa, como en P2); una escritura de
+  otro proceso entre un command buffer que escribe y el fin de su copia de salida se pisa; dos copias por frame de 8 MB a
+  1080p BGRA (la ruta lenta, nunca la predeterminada si P1 o P2 sirven).
+
 ### Sonda `nvgmetal_present`
 
 `nvgmetal_present BUNDLE [NVGAccelerator] [--frames N] [--no-window]`, compilada por `build_macos.sh` con las demás

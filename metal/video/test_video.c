@@ -11,6 +11,7 @@
 #include "nvg_ivf.h"
 #include "nvg_av1.h"
 #include "nvg_vp9.h"
+#include "nvg_vt.h"
 
 static int fails, reconfigs;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
@@ -460,6 +461,59 @@ static int run_ivf(const char *codec, const char *path, int want_frames, uint32_
 }
 
 /* ---------------------------------------------------------------- the stream, access unit by access unit */
+
+/* ---- the VideoToolbox-shaped layer: length-prefixed samples + avcC/hvcC, frames delivered into caller buffers ---- */
+static uint8_t g_vtplanes[2][1 << 20]; static int vt_delivered, vt_bad; static uint64_t vt_last_user; static int vt_order_ok = 1;
+static uint32_t vt_pf_seen, vt_w, vt_h;
+static int vt_acquire(void *c, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b)
+{
+    (void)c; vt_w = w; vt_h = h; vt_pf_seen |= pf;
+    b->plane[0] = g_vtplanes[0]; b->plane[1] = g_vtplanes[1]; b->stride[0] = b->stride[1] = 4096; return 0;
+}
+static void vt_deliver(void *c, nvg_vt_buf *b, uint64_t user, int status)
+{
+    (void)c; (void)user;
+    if (status) { vt_bad++; return; }
+    int ok = 1, bps = vt_pf_seen == NVG_VT_PIX_X420 ? 2 : 1;
+    for (uint32_t y = 0; y < vt_h && ok; y++) for (size_t x = 0; x < vt_w * (size_t)bps; x++) if (b->plane[0][y * b->stride[0] + x] != (uint8_t)(x + 3 * y)) { ok = 0; break; }
+    vt_delivered++;
+    if (!ok) vt_bad++;
+}
+static size_t put_be(uint8_t *o, uint32_t v, int bytes) { for (int i = 0; i < bytes; i++) o[i] = (uint8_t)(v >> (8 * (bytes - 1 - i))); return (size_t)bytes; }
+/* avcC / hvcC from the first unit's parameter sets */
+static size_t build_extradata(int hevc, const nvg_nal *nals, size_t cnt, uint8_t *out)
+{
+    size_t o = 0;
+    if (!hevc) {
+        const nvg_nal *sps = NULL, *pps = NULL;
+        for (size_t i = 0; i < cnt && !(sps && pps); i++) { int t = nals[i].data[0] & 31; if (t == 7 && !sps) sps = &nals[i]; if (t == 8 && !pps) pps = &nals[i]; }
+        if (!sps || !pps) return 0;
+        out[o++] = 1; out[o++] = sps->data[1]; out[o++] = sps->data[2]; out[o++] = sps->data[3]; out[o++] = 0xFF; out[o++] = 0xE1;
+        o += put_be(out + o, (uint32_t)sps->size, 2); memcpy(out + o, sps->data, sps->size); o += sps->size;
+        out[o++] = 1; o += put_be(out + o, (uint32_t)pps->size, 2); memcpy(out + o, pps->data, pps->size); o += pps->size;
+        return o;
+    }
+    const nvg_nal *ps[3] = { NULL, NULL, NULL };
+    for (size_t i = 0; i < cnt; i++) { int t = (nals[i].data[0] >> 1) & 63; if (t >= 32 && t <= 34 && !ps[t - 32]) ps[t - 32] = &nals[i]; }
+    if (!ps[0] || !ps[1] || !ps[2]) return 0;
+    memset(out, 0, 22); out[0] = 1; out[21] = 0x03 | 0x0; o = 22;                   /* 4-byte lengths; the rest of the header is not read */
+    out[o++] = 3;
+    for (int k = 0; k < 3; k++) { out[o++] = (uint8_t)(32 + k); o += put_be(out + o, 1, 2); o += put_be(out + o, (uint32_t)ps[k]->size, 2); memcpy(out + o, ps[k]->data, ps[k]->size); o += ps[k]->size; }
+    return o;
+}
+/* the unit's slice NALs, each behind a 4-byte length: what an MP4 sample holds */
+static size_t to_lenpfx(int hevc, const uint8_t *buf, const nvg_nal *nals, size_t cnt, size_t a, size_t b, size_t total, uint8_t *out)
+{
+    size_t o = 0;
+    for (size_t i = 0; i < cnt; i++) {
+        size_t off = nals[i].start_off; if (off < a || off >= b) continue;
+        int t = hevc ? (nals[i].data[0] >> 1) & 63 : nals[i].data[0] & 31;
+        if (hevc ? !(t < 32) : !(t == 1 || t == 5)) continue;
+        o += put_be(out + o, (uint32_t)nals[i].size, 4); memcpy(out + o, nals[i].data, nals[i].size); o += nals[i].size;
+    }
+    (void)buf; (void)total; return o;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) return 2;
@@ -468,7 +522,8 @@ int main(int argc, char **argv)
         if (argc > 3 && strcmp(argv[3], "-")) sscanf(argv[3], "%ux%u", &w, &h);
         return run_ivf(argv[1], argv[2], frames, w, h, argc > 5 && !strcmp(argv[5], "grain"), argc > 5 && !strcmp(argv[5], "refused"));
     }
-    int hevc = !strcmp(argv[1], "hevc"); g_is_h264 = !hevc;
+    int vt = !strncmp(argv[1], "vt-", 3); const char *cn = argv[1] + (vt ? 3 : 0);
+    int hevc = !strcmp(cn, "hevc"); g_is_h264 = !hevc;
     FILE *f = fopen(argv[2], "rb"); if (!f) return 2;
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *buf = malloc((size_t)n); if (fread(buf, 1, (size_t)n, f) != (size_t)n) return 2; fclose(f);
@@ -501,6 +556,24 @@ int main(int argc, char **argv)
         }
         if (i == cnt || (vcl && first && has_vcl)) {
             size_t ub = unit_begin, ue = i == cnt ? (size_t)n : after_last_vcl;
+            if (vt) {
+                static uint8_t ex[4096], sample[1 << 20]; static nvg_vt *vs;
+                if (!vs) {
+                    size_t en = build_extradata(hevc, nals, cnt, ex); CHECK(en > 0);
+                    nvg_vt_ops ops = { NULL, vt_acquire, vt_deliver };
+                    int st = nvg_vt_create(v, hevc ? NVG_VT_CODEC_HVC1 : NVG_VT_CODEC_AVC1, ex, en, &ops, &vs, why, sizeof why);
+                    if (st) printf("vt create: %d %s\n", st, why);
+                    CHECK(st == 0); if (st) return 1;
+                    uint32_t pfs[4]; size_t np = nvg_vt_pixel_formats(v, hevc ? NVG_VT_CODEC_HVC1 : NVG_VT_CODEC_AVC1, pfs, 4);
+                    CHECK(np == 2 && pfs[0] == NVG_VT_PIX_420V && pfs[1] == NVG_VT_PIX_X420);
+                }
+                size_t sn = to_lenpfx(hevc, buf, nals, cnt, ub, ue, (size_t)n, sample);
+                int st = nvg_vt_decode(vs, sample, sn, (uint64_t)pics, why, sizeof why);
+                if (st) { printf("vt decode %d: %d %s\n", pics, st, why); fails++; break; }
+                pics++; unit_begin = after_last_vcl; has_vcl = 0;
+                if (i == cnt) { CHECK(nvg_vt_finish(vs, why, sizeof why) == 0); total = vt_delivered; nvg_vt_destroy(vs); vs = NULL; CHECK(vt_bad == 0 && vt_order_ok); (void)vt_last_user; }
+                goto vt_next;
+            }
             if (!probed) {
                 rc = nvg_vdec_probe(v, hevc ? NVG_VCODEC_H265 : NVG_VCODEC_H264, buf + ub, ue - ub, 1, why, sizeof why);
                 if (rc) printf("probe: %s\n", why);
@@ -532,6 +605,7 @@ int main(int argc, char **argv)
             total += nf; pics++;
             unit_begin = after_last_vcl; has_vcl = 0;
         }
+        vt_next:
         if (i < cnt && vcl) { has_vcl = 1; after_last_vcl = i + 1 < cnt ? nals[i + 1].start_off : (size_t)n; }
     }
     nvg_frame tail[NVG_DPB_MAX_OUT]; nvg_vdec_flush(d, tail, &nf, why, sizeof why);
