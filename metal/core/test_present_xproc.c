@@ -190,8 +190,9 @@ static void use_image(struct nvg_cmd *c, struct nvg_texture *t, uint64_t access,
     struct nvg_hz_use u = { t->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, access, layout };
     CHECK(nvg_cmd_point(c, &u, 1) == 0);
 }
-/* the reader's read: the plane into a buffer; returns how long the commit (hooks) took */
-static uint64_t read_plane(struct nvg_cq *q, struct nvg_surface_texture *st, struct nvg_buffer *out)
+/* the reader's read: the plane into a buffer; returns how long the commit (hooks) took. refused: the commit is expected
+ * to be refused (a write that was never confirmed complete): then nothing is submitted, and *why says it */
+static uint64_t read_plane(struct nvg_cq *q, struct nvg_surface_texture *st, struct nvg_buffer *out, int refused, const char **why)
 {
     PFN_vkCmdCopyImageToBuffer to_buffer = (PFN_vkCmdCopyImageToBuffer)nvg_dev_proc(D, "vkCmdCopyImageToBuffer");
     struct nvg_cmd *c = nvg_cmd_create(D, q);
@@ -203,8 +204,16 @@ static uint64_t read_plane(struct nvg_cq *q, struct nvg_surface_texture *st, str
     struct nvg_cb *cb = nvg_cmd_cb(c);
     nvg_cb_retain(cb);
     const uint64_t t0 = now_ns();
-    CHECK(nvg_cmd_commit_hooks(c) == 0);
+    const int hr = nvg_cmd_commit_hooks(c);
     const uint64_t dt = now_ns() - t0;
+    if (refused) {
+        CHECK(hr == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "writer not confirmed complete"));
+        if (why) *why = "refused";
+        nvg_cmd_release(c);
+        nvg_cb_release(cb);   /* the retain above; the command buffer was never committed */
+        return dt;
+    }
+    CHECK(hr == 0);
     CHECK(nvg_cb_commit(cb) == 0);
     nvg_cmd_release(c);
     nvg_cb_wait_completed(cb);
@@ -294,7 +303,7 @@ static int window_server(pid_t child)
         if (!committed) sleep_ms(1);
     }
     CHECK(committed);
-    const uint64_t waited = read_plane(q, st, out);
+    const uint64_t waited = read_plane(q, st, out, 0, NULL);
     struct nvg_present_stats ps = nvg_present_stats(D);
     printf("test_present_xproc: the reader's commit waited %llu ms for the app's write\n", (unsigned long long)(waited / 1000000));
     CHECK(waited >= 150000000ull);            /* the app sets its event 300 ms after committing */
@@ -333,9 +342,10 @@ static int window_server(pid_t child)
     for (int i = 0; i < 2000 && holds_out(); i++) sleep_ms(1);
     CHECK(holds_out() == 0 && nvg_present_stats(D).reader_waits == 1);
 
-    /* 3. a hold nobody releases (a writer that died before NVGA gave it up): the read goes ahead at the timeout */
+    /* 3. a hold nobody releases (a writer that died before NVGA gave it up): the read waits to the timeout and is then
+     *    refused, not submitted: it would read a plane whose write nobody confirmed complete */
     pthread_mutex_lock(&S->mu); S->holds[3] = 999; pthread_mutex_unlock(&S->mu);
-    const uint64_t gave_up = read_plane(q, st, out);
+    const uint64_t gave_up = read_plane(q, st, out, 1, NULL);
     ps = nvg_present_stats(D);
     CHECK(gave_up >= 400000000ull && gave_up < 2000000000ull);
     CHECK(ps.reader_waits == 2 && ps.reader_timeouts == 1);

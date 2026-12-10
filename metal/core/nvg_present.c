@@ -144,7 +144,10 @@ int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surf
         g.offset[1] = p->other_offset; g.row_bytes[1] = p->other_bytes_per_row; g.width[1] = p->other_width;
         g.height[1] = p->other_height; g.bytes_per_element[1] = p->other_bytes_per_element;
         g.element_width[1] = 1; g.element_height[1] = 1;
-        r = nvg_surface_texture_rule(&g, p->plane, desc->width, desc->height, bytes);
+        /* g[0] is the plane being checked and g[1] the other one (the layout above puts them that way whichever plane it
+         * is): the rule's plane index is 0. Passing p->plane made plane 1 compare against the luma plane's pixel size
+         * (a 420v chroma texture was refused as "pixel size differs"). */
+        r = p->plane >= 2 ? NVG_SURFACE_RULE_INDEX : nvg_surface_texture_rule(&g, 0, desc->width, desc->height, bytes);
     } else {
         r = nvg_surface_plane_valid(&g, 0);
         if (!r && bytes != g.bytes_per_element[0]) r = NVG_SURFACE_RULE_FORMAT;
