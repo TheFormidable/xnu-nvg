@@ -256,6 +256,34 @@ static void fr_publish(NVGAccelerator *a, const struct nvga_fbreg *r, bool machi
 extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_arg);
 static volatile uint32_t g_desk_once;
 
+// 0.6.9, as NullMoth's NVRM boot hold (adjustBusy until the display is armed, released by a capped timer otherwise):
+// the accelerator stays busy from the first publication until the arm ends, so WindowServer's IOKitWaitQuiet returns
+// only then and WindowServer never builds its GPU while the kernel arms it underneath. Released once, by whichever
+// comes first: the arm's end on every path, or the cap (nvgaholdcap=<s>, 40..600, default 75: the 60 s wait for
+// NVGFramebuffer plus the arm).
+static volatile uint32_t g_hold;          // 1 while busy
+static NVGAccelerator *g_hold_a;          // retained while held
+
+static void fr_hold_release(const char *why)
+{
+    uint32_t one = 1;
+    if (!__atomic_compare_exchange_n(&g_hold, &one, 0u, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
+        return;
+    NVGAccelerator *a = g_hold_a;
+    g_hold_a = nullptr;
+    if (!a)
+        return;
+    a->setProperty("nvga-boot-hold", why);
+    a->adjustBusy(-1);
+    IOLog("NVGA: 0.6.9 boot hold liberado (%s); WindowServer puede arrancar\n", why);
+    a->release();
+}
+
+static void fr_hold_cap(thread_call_param_t, thread_call_param_t)
+{
+    fr_hold_release("cap: arming did not end in time");
+}
+
 static void fr_desk_call(thread_call_param_t, thread_call_param_t)
 {
     NVGAccelerator *a = nullptr;
@@ -274,6 +302,7 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
             fb->release();
         if (a)
             a->release();
+        fr_hold_release("nothing to arm");
         return;
     }
     // 0.6.5 (24.º K1: hard hang ~37 s into the boot with 0.6.4): nothing is armed, no rescan and no mode change reach
@@ -290,6 +319,7 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
         IOLog("NVGA: 0.6.5 nvgadesk: NVGFramebuffer sin dispositivo tras 60 s; no se arma nada\n");
         a->setProperty("nvga-desk", "gave up: no NVGFramebuffer device in 60 s");
         a->release();
+        fr_hold_release("no NVGFramebuffer device");
         return;
     }
     IOLog("NVGA: K1 nvgadesk: scanout ready after %u ms; register display before Metal\n", t * 100);
@@ -307,6 +337,7 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
         a->setProperty("nvga-desk", "display registration incomplete; Metal withheld");
     }
     a->release();
+    fr_hold_release(arm == kIOReturnSuccess && ready ? "display and Metal armed" : "arming incomplete");
 }
 
 static void fr_desk_maybe(void)
@@ -319,9 +350,36 @@ static void fr_desk_maybe(void)
         return;
     // thread_call_enter returns TRUE when the call was already pending: a fresh call answers FALSE (the 24H241 K1 log
     // said "ya en cola" for the call that then armed the display)
+    uint32_t holdoff = 0;
+    if (!(PE_parse_boot_argn("nvgahold", &holdoff, sizeof holdoff) && holdoff == 0)) {
+        IOLockLock(g_fr.lock);
+        NVGAccelerator *a = g_fr.stopping ? nullptr : g_fr.a;
+        if (a)
+            a->retain();
+        IOLockUnlock(g_fr.lock);
+        if (a) {
+            uint32_t cap = 75;
+            if (PE_parse_boot_argn("nvgaholdcap", &cap, sizeof cap) && (cap < 40 || cap > 600))
+                cap = 75;
+            if (thread_call_t capc = thread_call_allocate(fr_hold_cap, nullptr)) {
+                g_hold_a = a;
+                a->adjustBusy(1);
+                a->setProperty("nvga-boot-hold", "holding");
+                __atomic_store_n(&g_hold, 1u, __ATOMIC_RELEASE);
+                uint64_t dl;
+                clock_interval_to_deadline(cap, kSecondScale, &dl);
+                thread_call_enter_delayed(capc, dl);   // fires once; releases nothing once the arm has
+                IOLog("NVGA: 0.6.9 boot hold: WindowServer espera al armado (tope %u s)\n", cap);
+            } else {
+                a->release();
+            }
+        }
+    }
     thread_call_t c = thread_call_allocate(fr_desk_call, nullptr);
-    if (!c)
+    if (!c) {
         IOLog("NVGA: 0.6.4 nvgadesk: sin memoria para el thread call\n");
+        fr_hold_release("no thread call");
+    }
     else if (thread_call_enter(c))
         IOLog("NVGA: 0.6.4 nvgadesk: ya en cola\n");
     else
@@ -466,6 +524,7 @@ void nvgak::fbreg_stop(NVGAccelerator *a)
     IONotifier *n = g_fr.notifier;
     g_fr.notifier = nullptr;
     IOLockUnlock(l);
+    fr_hold_release("accelerator stopping");
     if (n) {
         n->disable();   // waits for a handler in flight
         n->remove();
