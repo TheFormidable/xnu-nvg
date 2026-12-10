@@ -394,6 +394,10 @@ static struct {
     NvU32  ctrl_off, ctrl;
     NvU32  regs[6], regs_hi[6];  /* BAR register values after the placement */
     NvBool moved[6];
+    /* D-K42: what the firmware left, for nvxnu_pci_bar1_undo at shutdown */
+    void  *bridge;
+    NvU32  fw_ctrl, fw_lo[6], fw_hi[6], fw_b24, fw_b28, fw_b2c;
+    NvBool undone;
 } bar1_placed;
 
 static NvU32 cfg32(void *h, NvU32 off)
@@ -498,6 +502,14 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
               old_base, old_limit, base, end);
     cmd = cfg32(dev, 0x04) & 0xffffu;
     bcmd = cfg32(bridge, 0x04) & 0xffffu;
+    bar1_placed.fw_ctrl = cfg32(dev, ctrl_off);
+    for (i = 0; i < 6; i++) {
+        bar1_placed.fw_lo[i] = cfg32(dev, 0x10u + 4u * i);
+        bar1_placed.fw_hi[i] = i < 5 ? cfg32(dev, 0x14u + 4u * i) : 0;
+    }
+    bar1_placed.fw_b24 = cfg32(bridge, 0x24);
+    bar1_placed.fw_b28 = cfg32(bridge, 0x28);
+    bar1_placed.fw_b2c = cfg32(bridge, 0x2c);
     (void)nvxnu_kpi_pci_cfg_write(dev, 0x04, 2, cmd & ~0x6u);  /* memory decoding and bus mastering off */
     put32(dev, ctrl_off, (cfg32(dev, ctrl_off) & ~0x3f00u) | (t << 8));
     for (i = 0; i < 6; i++)
@@ -525,6 +537,8 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
     }
     (void)nvxnu_kpi_pci_cfg_write(dev, 0x04, 2, cmd);
     bar1_placed.dev = dev;
+    bar1_placed.bridge = bridge;
+    bar1_placed.undone = NV_FALSE;
     bar1_placed.ctrl_off = ctrl_off;
     bar1_placed.ctrl = cfg32(dev, ctrl_off);
     bar1_placed.old_phys = pi->bar[1].phys;
@@ -566,6 +580,42 @@ static void bar1_reapply(void *h)
             put32(h, 0x14u + 4u * i, bar1_placed.regs_hi[i]);
         }
     (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd);
+}
+
+/* D-K42, as NullMoth's NVRM at systemWillShutdown (nvrm_shutdown_plan.h) and NVIDIA's nv_pci_shutdown (bus mastering
+ * cleared): before power-off or restart the firmware gets back the layout it made, so it never starts from a BAR1 it did
+ * not place with the card still mastering the bus. Order of the placement's own rollback: decoding and mastering off,
+ * the Resizable BAR size, the card's BARs, the bridge window closed (base above limit) then reopened at its old range,
+ * and the command word as it was, with mastering off. 1 put back, 0 nothing was moved (mastering off only). */
+int nvxnu_pci_bar1_undo(void *h)
+{
+    NvU32 cmd, i;
+    void *br;
+
+    if (h == NULL)
+        return 0;
+    cmd = cfg32(h, 0x04) & 0xffffu;
+    if (bar1_placed.dev == NULL || bar1_placed.dev != h || bar1_placed.undone) {
+        (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd & ~0x4u);
+        return 0;
+    }
+    br = bar1_placed.bridge;
+    (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd & ~0x6u);
+    put32(h, bar1_placed.ctrl_off, bar1_placed.fw_ctrl);
+    for (i = 0; i < 6; i++)
+        if (bar1_placed.moved[i]) {
+            put32(h, 0x10u + 4u * i, bar1_placed.fw_lo[i]);
+            put32(h, 0x14u + 4u * i, bar1_placed.fw_hi[i]);
+        }
+    if (br != NULL) {
+        put32(br, 0x24, 0x0000fff0u);
+        put32(br, 0x28, bar1_placed.fw_b28);
+        put32(br, 0x2c, bar1_placed.fw_b2c);
+        put32(br, 0x24, bar1_placed.fw_b24);
+    }
+    (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd & ~0x4u);
+    bar1_placed.undone = NV_TRUE;
+    return 1;
 }
 
 /* D-K34: after the move, tell the platform its console's new physical address, as IOPCIFamily does when it relocates

@@ -591,6 +591,14 @@ int main(void)
                   "console elsewhere left alone");
             nvxnu_host_console_phys = 0;
             CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0, "already 8 GiB: nothing to do");
+            CHECK(nvxnu_pci_bar1_undo(NULL) == 0, "undo: no device");
+            CHECK(nvxnu_pci_bar1_undo(gpu) == 1, "undo: the firmware's layout back (D-K42)");
+            CHECK(((G32(gpu, 0x13c) >> 8) & 0x3fu) == 6u && G32(gpu, 0x14) == 0x4000000cu && G32(gpu, 0x18) == 8u &&
+                  G32(gpu, 0x1c) == 0x4400000cu && G32(gpu, 0x20) == 8u, "undo: ReBAR size, BAR1 and BAR3 as before");
+            CHECK(G32(br, 0x24) == 0x45f14001u && G32(br, 0x28) == 8u && G32(br, 0x2c) == 8u,
+                  "undo: bridge window back at its old range");
+            CHECK((G32(gpu, 0x04) & 0x6u) == 0x2u, "undo: decoding as it was, bus mastering off");
+            CHECK(nvxnu_pci_bar1_undo(gpu) == 0 && (G32(gpu, 0x04) & 0x4u) == 0, "undo once: mastering off only");
 #undef G32
 #undef P32
         }

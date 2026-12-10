@@ -734,6 +734,27 @@ failed:
     return NULL;
 }
 
+void nvxnu_device_shutdown(void *os_device, void *device)
+{
+    nvxnu_gpu_t *g = device;
+    int rc;
+
+    if (g != NULL) {
+        g->nv.is_shutdown = NV_TRUE;
+        if (g->irq != NULL)
+            nvxnu_kpi_irq_disable(g->irq);
+        if (os_device == NULL)
+            os_device = g->os_device;
+    }
+    if (os_device == NULL)
+        return;
+    rc = nvxnu_pci_bar1_undo(os_device);
+    nvxnu_kpi_spin_delay_us(1);  /* nv_pci_shutdown: 1 us for the bus-master disable to take effect */
+    nv_printf(NV_DBG_ERRORS, "NVRM: shutdown: %s\n", rc == 1 ? "BAR1, the other moved BARs and the bridge window put back as "
+              "the firmware left them; bus mastering off" : "bus mastering off (the BAR layout was not changed)");
+    nvxnu_kpi_crumb("shutdown", rc);
+}
+
 void nvxnu_device_remove(void *device)
 {
     nvxnu_gpu_t *g = device;
