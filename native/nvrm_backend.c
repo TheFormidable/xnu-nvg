@@ -24,6 +24,7 @@ static int active;
 static const struct rmt_adapter *const rmt=&rmt_xnvg_v1;
 static int (*const rmt_caps_word)(void*,uintptr_t,uint64_t*)=rmt_xnvg_caps_word;
 const char *nvg_nvrm_adapter_name(void){return rmt->name;}
+int nvg_nvrm_transport_service_count_v1(void){return rmt_xnvg_service_count();}
 /* Versioned marker: old mixed-transport runtimes must not be loaded by a new facade. */
 int nvg_nvrm_independent_transport_v1(void){return 1;}
 static void io_status(uint32_t status){
