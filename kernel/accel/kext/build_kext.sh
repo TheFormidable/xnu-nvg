@@ -120,8 +120,8 @@ else say "check public KPI only: FAIL (kpi.txt): $(grep -m5 'NOT A KPI' "$O/kpi.
 kmutil print-diagnostics -p "$B" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
 say "check kmutil print-diagnostics: rc $rc (diagnostics.txt, no staging, no load)"
 [ "$rc" = 0 ] || fail=1
-# D-K23: defined globals may only be C++ symbols, kmod glue and the nvga_ C API of rm/nvga_rm.c
-awk '{print $3}' "$O/nm-gU.txt" | grep -v -E '^__Z|^_kmod_info$|^_nvga_' > "$O/other-globals.txt" || true
+# D-K23: defined globals may only be C++ symbols, kmod glue, the nvga_ C API of rm/nvga_rm.c and nvgsel_ (kernel/gpusel)
+awk '{print $3}' "$O/nm-gU.txt" | grep -v -E '^__Z|^_kmod_info$|^_nvga_|^_nvgsel_' > "$O/other-globals.txt" || true
 CRT="_memset _memcpy _memmove _memcmp _bzero _bcopy _bcmp _strlen _strcmp _strncmp _snprintf _printf _IOLog _panic"
 col=0; for s in $CRT; do grep -qx "$s" <(awk '{print $3}' "$O/nm-gU.txt") && col=$((col + 1)); done
 say "check globals: $(wc -l < "$O/other-globals.txt" | tr -d ' ') outside C++/kmod/nvga_ (other-globals.txt), $col C runtime collisions"

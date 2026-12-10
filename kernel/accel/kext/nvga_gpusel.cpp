@@ -1,4 +1,5 @@
 // GPU selection diagnostics, see nvga_gpusel.h. Public IOKit only: IOPCIDevice census, IORegistryIterator, boot-arg nvg_gpu.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   // IOPCIDevice accessors, as nvga_gate.cpp and NVGRM use them
 #include "nvga_gpusel.h"
 #include "nvgsel_core.h"
 
