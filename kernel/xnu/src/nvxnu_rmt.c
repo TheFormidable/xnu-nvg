@@ -21,6 +21,7 @@
 #include "nv-ioctl-numa.h"
 #include "nv_escape.h"
 #include "nvos.h"
+#include "nv-unix-nvos-params-wrappers.h"
 #include "nvUnixVersion.h"
 #include "kernel-open/common/inc/nv-modeset-interface.h"
 #include "nvxnu_internal.h"
@@ -347,6 +348,60 @@ static void track_clients(nvxnu_file_t *f, NvU32 cmd, void *arg, NvU32 size)
     }
 }
 
+/* K1 24H241 (2026-12-10): after login every vkAllocateMemory in WindowServer failed with OUT_OF_DEVICE_MEMORY and
+ * nothing in the kernel said which RM call refused it. The RM calls that make or map memory say so when they fail:
+ * the first 64, then one in 256 (a client that retries in a loop must not flood the log). */
+static void log_refusal(const nvxnu_file_t *f, NvU32 cmd, const void *arg, NvU32 size)
+{
+    static volatile NvU32 seen;
+    NvU32 st = NV_OK, a = 0, b = 0;
+    NvU64 x = 0, y = 0;
+    const char *what = NULL;
+
+    switch (cmd) {
+    case NV_ESC_RM_ALLOC:
+        if (size == sizeof(NVOS21_PARAMETERS) || size == sizeof(NVOS64_PARAMETERS)) {
+            const NVOS21_PARAMETERS *p = arg;
+            st = size == sizeof(NVOS64_PARAMETERS) ? ((const NVOS64_PARAMETERS *)arg)->status : p->status;
+            a = p->hClass; b = p->hObjectParent; what = "RM_ALLOC class/parent";
+        }
+        break;
+    case NV_ESC_RM_ALLOC_MEMORY:
+        if (size == sizeof(nv_ioctl_nvos02_parameters_with_fd)) {
+            const NVOS02_PARAMETERS *p = &((const nv_ioctl_nvos02_parameters_with_fd *)arg)->params;
+            st = p->status; a = p->hClass; b = p->flags; x = p->limit; what = "RM_ALLOC_MEMORY class/flags/limit";
+        }
+        break;
+    case NV_ESC_RM_VID_HEAP_CONTROL:
+        if (size == sizeof(NVOS32_PARAMETERS)) {
+            const NVOS32_PARAMETERS *p = arg;
+            st = p->status; a = p->function; x = p->total; y = p->free; what = "RM_VID_HEAP_CONTROL function/total/free";
+        }
+        break;
+    case NV_ESC_RM_MAP_MEMORY:
+        if (size == sizeof(nv_ioctl_nvos33_parameters_with_fd)) {
+            const NVOS33_PARAMETERS *p = &((const nv_ioctl_nvos33_parameters_with_fd *)arg)->params;
+            st = p->status; a = p->hMemory; b = p->flags; x = p->offset; y = p->length; what = "RM_MAP_MEMORY memory/flags/offset/length";
+        }
+        break;
+    case NV_ESC_RM_MAP_MEMORY_DMA:
+        if (size == sizeof(NVOS46_PARAMETERS)) {
+            const NVOS46_PARAMETERS *p = arg;
+            st = p->status; a = p->hMemory; b = p->flags; x = p->offset; y = p->length; what = "RM_MAP_MEMORY_DMA memory/flags/offset/length";
+        }
+        break;
+    default:
+        break;
+    }
+    if (what == NULL || st == NV_OK)
+        return;
+    NvU32 n = __atomic_add_fetch(&seen, 1, __ATOMIC_RELAXED);
+    if (n > 64 && (n % 256) != 0)
+        return;
+    nv_printf(NV_DBG_ERRORS, "NVRM-xnu: rmt refused #%u (pid %d): %s 0x%x 0x%x 0x%llx 0x%llx: status 0x%x\n", n,
+              (int)f->pid, what, a, b, (unsigned long long)x, (unsigned long long)y, st);
+}
+
 int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
 {
     nvxnu_file_t *f = conn;
@@ -458,6 +513,7 @@ int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
         if (rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size) != NV_OK)
             return -NVXNU_EINVAL;
         track_clients(f, cmd, arg, size);
+        log_refusal(f, cmd, arg, size);
         return 0;
     }
 }
