@@ -1,10 +1,9 @@
 # xnu-nvg
 
-Pila propia de controladores NVIDIA para macOS Intel (x86_64, OpenCore) sobre una RTX 5050 (Blackwell, GB207):
-el driver propietario de NVIDIA 620.70.06 —RM, NVKMS, nvidia-uvm, ICD Vulkan, libcuda y NGX/DLSS— ejecutado en
-macOS a través de una capa XNU propia y de un runtime ELF/glibc propio, con Metal traducido por AIR → NVVM → el
-compilador de NVIDIA. El objetivo es el máximo rendimiento en juegos con el driver propietario y sin depender de
-NullMoth.
+Pila independiente de controladores NVIDIA para macOS Intel (x86_64, OpenCore) sobre una RTX 5050 (Blackwell, GB207).
+La integración de RM, NVKMS y UVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, NVGMetal y el runtime se reconstruyen
+dentro de `xnu-nvg`, usando las bibliotecas oficiales NVIDIA y AIR → NVVM. La producción no depende de NullMoth y no
+incluye Mesa NVK ni NAK.
 
 **Estado de `main`: [docs/ESTADO-MAIN.md](docs/ESTADO-MAIN.md).** Plan para ver el escritorio acelerado en el monitor: [docs/PLAN-ESCRITORIO.md](docs/PLAN-ESCRITORIO.md). Ese documento dice qué está aquí, qué se validó en
 la tarjeta, cómo se activa cada pieza y qué quedó fuera y por qué. El historial de stages 0.1–144 está en
@@ -28,42 +27,25 @@ El flujo descarga/pinea OGKM 620.70.06 y Vulkan-Headers v1.4.370, prepara las bi
 NVGRM+NVGUVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, NVGAControl, Vulkan propietario, AIR → NVVM y NVGMetal. No ejecuta pruebas,
 no carga ni instala kexts y no modifica EFI/USB. Detalles: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 
-## Qué funciona (validado en la RTX 5050)
+## Estado y evidencia
 
-Dos entornos de arranque:
-- **Arranque normal:** el kext del fork de NullMoth maneja la GPU. Es el de uso diario y la recuperación.
-- **Arranque K1:** desde una memoria USB aparte, con nuestro propio kernel (RM oficial 620.70.06 sin modificar más la
-  capa XNU de este repositorio). Sin la memoria vuelve el arranque normal; nada de K1 se instala en el disco del
-  sistema salvo los kexts del auxKC que Isaac instala a mano.
+Las mediciones físicas documentadas en stages anteriores pertenecen a una configuración previa y no prueban esta
+reconstrucción independiente. En esta rama, el código y los scripts se revisan por etapas; cada resultado nuevo debe
+identificar si es una prueba de host, una compilación, o una ejecución sobre hardware real. El plan y los bloqueos
+actuales están en [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). El trabajo no se declara operativo
+hasta volver a validarlo con la configuración independiente en K1.
 
-| pieza | dónde | validación |
-|---|---|---|
-| ICD Vulkan propietario (Vulkan 1.4) sobre el backend propio | normal y K1 | 9/9 escenas 3D verificadas píxel a píxel, 100 ciclos de VkDevice |
-| Backend Metal propietario, zero-copy de IOSurface, sparse tier 1 | normal | MetalTest (Stage 145), sparse4-extra 4 PASS / 0 FAIL |
-| Compilador AIR → NVVM → S3 en proceso (sin SPIR-V) y caché de claves | normal y K1 | pb39k2 4/4, rondas S3 PASS en NVGRM, caché tras reinicio |
-| NVGRM: RM oficial 620.70.06 como kext de XNU (`kernel/`) | K1 | escalera L1–R8 PASS, 0 Xid (11.º y 12.º arranque) |
-| NVGDisplay: NVKMS oficial 620.70.06 sin modificar | K1 | 7 conectores como el DCB, EDID, 1920×1080 |
-| NVGFramebuffer: IOFramebuffer sobre la KAPI de NVKMS | K1 | imagen, EDID, modos 60/99,65 Hz y 720p, hotplug |
-| NVGAControl (A3a): backend RM de NVGAccelerator | K1 | selftest 40 y 200 MiB, 0 fallos |
-| nvidia-uvm oficial dentro de NVGRM | K1 | U1–U5 ret 0, registra la RTX 5050 |
-| CUDA por PTX, ray query, `VK_KHR_ray_tracing_pipeline`, NVML propia | normal y K1 | PTX 1024/1024, regresión k1all2 rc 0 |
-| NGX: DLSS SR, DLAA, RR, FG y MFG | normal y K1 | sonda PASS; fuga del actualizador cerrada (fds 32/32/32) |
-| Latencia submit → fence en NVGRM | K1 | p90 de 10,17 a 0,037 ms |
-| NVG-MTL: NVGMetal (sync, cómputo, texturas, render, ICB, composición) | K1 | 15.º: 37/37, 20/20, 82/82 + 190/190, 231/231, 39/39, 1733/1738 |
-| NVG-ACC: copy engine de NVGAccelerator 0.5.7 | K1 | `nvga_ctl all` etapa ce PASS (14.º y 15.º) |
-| NVG-FBR: reposo y despertar de pantalla | K1 | head apagado en doze y encendido al despertar |
-
-Nombres cortos en la documentación: NVG-RMP (NVGRM), NVG-DSP (NVGDisplay), NVG-FBR (NVGFramebuffer), NVG-ACC
-(NVGAccelerator), NVG-MTL (NVGMetal) y NVG-AIR (AIR → NVVM → S3).
-
-Lo que **todavía no** funciona: escritorio acelerado completo (WindowServer sobre NVG-ACC tras relogin, F4, pendiente del 16.º K1),
-el contexto primario de CUDA en NVGRM (`cuDevicePrimaryCtxRetain` da 304) y juegos medidos con nuestra pila.
+El estado medido del 2026-12-10: build independiente completo PASS; K1 `prepare` PASS (herramientas de usuario,
+sin escritura EFI/USB); framebuffer host 452/452 y RM del acelerador 3405/3405 PASS; Metal core 3195 checks PASS.
+La suite host del núcleo de NVGAccelerator falla 22/238 checks en holds, page-off y semáforos. Algunos harnesses
+Linux no compilan en el host Darwin y las pruebas Vulkan de runtime se omiten por falta de loader/headers. Nada de
+esto cuenta como prueba física; K1 aún requiere firmware local y una sesión autorizada sobre hardware.
 
 ## Estructura
 
 | ruta | qué |
 |---|---|
-| `native/` | runtime ELF/glibc para macOS (`libnvg_abi`), backend RM (`vfd.c`), adaptadores RMT (`rmt_fable.c` para NullMoth, `rmt_xnvg.c` para NVGRM), fachada en proceso del ICD |
+| `native/` | runtime ELF/glibc (`libnvg_abi`), backend RM (`vfd.c`) y transporte de producción únicamente a NVGRM (`rmt_xnvg.c`) |
 | `metal/` | NVGMetal: contrato, núcleo `metal/core` (reglas, sparse), capacidades, diseño ASTC/sparse/tile |
 | `research/nvvm_graphics/` | air2nvvm y libair2nvvm (AIR → NVVM), GLVC, S3/pipeline binaries, sondas pb* |
 | `kernel/xnu`, `kernel/k0c`, `kernel/k1` | NVGRM: capa XNU del RM, RM como Mach-O, kext K1 y la escalera física |

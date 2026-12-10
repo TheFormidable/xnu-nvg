@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   NVGAControl (NVGA fase A3a). build_kext.sh fills @BUNDLE_ID@ and @VERSION@.
-  Personality: XnuNvgRM itself (IOProviderClass). XnuNvgRM registers only once NVIDIA's RM runs on the card (K1, xnvg=1
-  with -nvoff), so on the normal boot there is nothing to match; probe() also requires boot-arg nvga=1. The libraries
+  Personality: XnuNvgRM itself (IOProviderClass). XnuNvgRM registers only when the independent K1 profile sets xnvg=1,
+  so on a normal boot there is nothing to match; probe() also requires boot-arg nvga=1. The libraries
   are kernel KPIs and IOPCIFamily, all in the Boot KC, so OpenCore can inject this kext from the K1 stick after
   XnuNvgRM: the internal disk, its /Library/Extensions and its auxiliary KC are never touched. It does not name
   XnuNvgRM's bundle as a library: it finds the RM through callPlatformFunction("nvgRmPointers") on its provider.

@@ -38,20 +38,14 @@ static bool module_started;
 
 /* --- K1 (D-K21): the gate and the breadcrumbs ------------------------------------------------------------------
  *
- * The kext does nothing unless the boot asks for it: xnvg=1 in boot-args, set only by the K1 profile of the separate
- * OpenCore stick. And it never competes with the fork's driver for the card: it claims the GPU only when the same
- * boot-args carry -nvoff, with which NVRM, NVRMFB, NVAccel and NVRMAGDC leave the card alone. Without both, the kext
- * starts no module and matches nothing, so a copy that reaches the normal boot by mistake is inert. */
+ * The kext does nothing unless the boot asks for it: xnvg=1 in boot-args, set only by the independent K1 profile of
+ * the separate OpenCore stick. Without that explicit gate, the kext starts no module and matches nothing. */
 static const char *k1_gate_refusal(void)
 {
-    char flag[8];
-
     if (nvxnu_kpi_k1_level() < 1)
         return "xnvg absent or 0: inert";
     if (nvxnu_kpi_k1_level() > 1)
         return "xnvg above 1 is not defined yet";
-    if (!PE_parse_boot_argn("-nvoff", flag, sizeof(flag)))
-        return "-nvoff absent: the fork's driver would claim the card too";
     return nullptr;
 }
 

@@ -1,5 +1,8 @@
 # K1. Primer arranque con NVGRM propio
 
+**Estado de esta rama independiente:** los pasos vigentes usan solo los kexts xnu-nvg y `xnvg=1`. Las sesiones de la
+sección 8 y sus notas comparativas son registros históricos del entorno anterior, no procedimientos ni validación actual.
+
 **Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Fecha:** 2026-12-04 · **Autorización:** Isaac, 2026-12-04 06:10Z
 ("primer arranque experimental con NVGRM propio, exclusivamente desde una configuración USB separada y recuperable").
 **Estado:** preparado en la nube. Kext, adaptador RMT, escalera y perfiles del stick escritos y probados en el host;
@@ -17,7 +20,7 @@ NVGRM es el RM de NVIDIA 620.70.06 sin modificar (D-K1, D-K16) más la capa XNU 
   borra y reescribe `boot-args` en cada arranque (`NVRAM → Delete`); `k1_usb.sh` se niega a tocar un stick que no lo haga,
   así que los argumentos de K1 nunca se quedan en la NVRAM para el arranque normal.
 - El stick no se reformatea: cambian `EFI/OC/config.plist` (con copia de seguridad en el stick y en
-  `~/nullmoth-claude/k1/stick-backups/`) y el kext del perfil en `EFI/OC/Kexts/`.
+  `build/k1/stick-backups/`, configurable con `NVG_K1_BACKUP_DIR`) y el kext del perfil en `EFI/OC/Kexts/`.
 - No se simula nada: ni GPU, ni RM, ni fences. No se quita ninguna validación. No se tocan las librerías de NVIDIA ni
   WindowServer.
 
@@ -28,17 +31,13 @@ Dos controladores no pueden reclamar la RTX 5050 a la vez. Reglas, todas comprob
 | Pieza | Comportamiento en K1 |
 |---|---|
 | boot-arg `xnvg=1` | sin él NVGRM es inerte: el módulo no arranca y `probe()` rechaza la GPU. Cualquier otro valor también es inerte |
-| boot-arg `-nvoff` | NVGRM se niega a hacer match sin él. Con él, NVRM, NVRMFB, NVAccel y NVRMAGDC del fork se apartan (su `start` lo comprueba) y su guardia `nullmoth-nv-starts` no cuenta |
-| `-nmdrmoff` | NMDRM tampoco arranca |
-| `IOProbeScore` 3000 | por encima de NVRM (1000) y del NVRMUVMExp del stick (2000), que además va desactivado en el perfil |
-| apertura exclusiva del PCI | si otro (NVRMBootFB, IONDRV) ya tiene el dispositivo abierto, `start()` falla, deja la miga `probe-busy` y no toca la GPU |
+| `xnvg=1` | activa el módulo y el match de NVGRM solo en el perfil K1; sin él el kext queda inerte |
+| `IOProbeScore` 3000 | prioridad de matching de la personalidad independiente cuando `xnvg=1` está activo |
+| apertura exclusiva del PCI | si otro servicio ya abrió la función, `start()` falla, deja la miga `probe-busy` y no toca la GPU |
 | `NVreg_GpuInitOnProbe` | con `xnvg=1` se fuerza a FORCE_OFF: el RM **no** inicializa la GPU al hacer match. GSP arranca en la primera apertura de la GPU desde un proceso (escalón L2), con el sistema ya arrancado, SSH disponible y el firmware legible |
 
-El bootguard de NullMoth (`/Library/NullMoth/bootguard.sh`) sin driver NVIDIA en marcha solo limpia
-`nullmoth-nv-starts` y escribe en su registro; no reinicia nada salvo con `debug.nvaccelfb=1`, que en K1 no existe.
-
-Consecuencia: en el arranque K1 la pantalla queda en la consola EFI/GOP (o NVRMBootFB) y WindowServer sin aceleración.
-Es lo esperado. La imagen física con NVGRM es NVGDisplay + NVGFramebuffer, después de K1.
+Consecuencia: hasta activar la pila de display independiente, K1 deja la pantalla en la consola EFI/GOP y WindowServer
+sin aceleración. La salida de vídeo de NVGRM requiere NVGDisplay + NVGFramebuffer.
 
 ## 3. D-K20. Firmware GSP desde disco
 
@@ -83,6 +82,9 @@ disco que el demonio de kexts pueda leer, y `gsp_ga10x.bin` más `ucodes_ga10x.b
 
 ## 5. Escalera K1
 
+**Procedimiento vigente de esta rama independiente.** Los registros F1/K1 más abajo son evidencia histórica del entorno
+anterior; no son pruebas de esta configuración. Las instrucciones de arranque usan solo `xnvg=1` y los kexts propios.
+
 Orden de Isaac: RM, GSP, RMT, VRAM, DMA, Vulkan offscreen, y después AIR→NVVM y CUDA. Cada escalón solo si el anterior
 pasó. Todo como usuario, nunca root.
 
@@ -101,18 +103,17 @@ AIR→NVVM (MetalTest / `s145/air2nvvm-run.sh`) y CUDA van en una sesión poster
 
 ### Adaptador RMT xnvg-v1
 
-`native/rmt_xnvg.c` implementa la misma tabla `struct rmt_adapter` que fable-v0 sobre `XnuNvgRMT` (selectores 0 caps,
-1 escape RM, 2 índice de cliente, 3 espera de evento, 4 mapa, 5 desmapa). `native/nvrm_backend.c` elige xnvg-v1 cuando hay
-exactamente un servicio `XnuNvgRM` (solo en el arranque K1) y fable-v0 en otro caso, así que vfd, las sondas y el ICD
-funcionan igual sobre los dos kernels. La misma lista blanca de escapes (`rmt_ioctls[]`) filtra antes de llegar al kernel.
-Lo que NVGRM aún no ofrece (compartición de superficies del fork, fences de NVAccel) queda en NULL; no se emula.
+`native/rmt_xnvg.c` implementa el transporte independiente sobre `XnuNvgRMT` (selectores 0 caps, 1 escape RM,
+2 índice de cliente, 3 espera de evento, 4 mapa, 5 desmapa). `native/nvrm_backend.c` solo selecciona xnvg-v1; sin un
+servicio `XnuNvgRM`, devuelve `ENODEV`. El adaptador histórico de comparación no se enlaza al runtime de producción.
+La lista blanca de escapes (`rmt_ioctls[]`) filtra las llamadas antes de llegar al kernel.
 
 ## 6. Sesión física agrupada (para el coordinador)
 
 Preparación en el arranque normal, sin cargar nada:
 
 ```sh
-kernel/k1/build_kext.sh ~/nullmoth-claude/deps/ogkm620 ~/nullmoth-claude/k1/build      # "K1 BUILD PASS"
+kernel/k1/build_kext.sh vendor-local/ogkm620 build/kernel/nvgrm                      # "K1 BUILD PASS"
 kernel/k1/k1-run.sh prepare                                                            # "K1 PREPARE PASS"
 sudo kernel/k1/install_firmware.sh /ruta/NVIDIA-Linux-x86_64-620.70.06.run             # una vez (Isaac)
 kernel/k1/k1_usb.sh status                                                             # stick montado
@@ -120,30 +121,23 @@ kernel/k1/k1_usb.sh status                                                      
 
 Tres arranques, Isaac presente para elegir el stick en el menú del firmware:
 
-1. **F1** (NVGFramebuffer, hilo propio): `kernel/k1/k1_usb.sh f1 <salida de nvgfb/build_kext.sh bridge>`, arrancar del
-   stick, recogida por SSH según `kernel/nvgfb/docs/NVGFB-00-diseno.md` §6.
-2. **K1**: `kernel/k1/k1_usb.sh k1 ~/nullmoth-claude/k1/build`, arrancar del stick, `kernel/k1/k1-run.sh k1 TAG`
+1. **K1**: `kernel/k1/k1_usb.sh k1 build/kernel/nvgrm`, arrancar del stick, `kernel/k1/k1-run.sh k1 TAG`
    (por SSH o en la consola). Se puede parar antes con `k1-run.sh k1 TAG L2`, por ejemplo.
-3. **Normal**: arrancar sin el stick, `kernel/k1/k1-run.sh after TAG`: comprueba que no hay `XnuNvgRM`, que NVRM vuelve,
-   la guardia de NullMoth, la última miga y los pánicos. Al terminar, `kernel/k1/k1_usb.sh uvm` deja el stick como estaba.
+2. **Recuperación**: arrancar con el perfil de recuperación guardado, `kernel/k1/k1-run.sh after TAG`, y después
+   `kernel/k1/k1_usb.sh uvm` restaura el perfil del stick.
 
 Perfiles del stick (`kernel/k1/k1_usb.sh`):
 
 | perfil | Kernel → Add | boot-args |
 |---|---|---|
 | uvm | como lo dejó `uvm_exp_usb.sh` | los guardados en el primer cambio |
-| k1 | `XnuNvgRM.kext` (+ `NVGDisplay.kext` con `--display`; NVGFramebuffer no puede ir por el stick: va al auxKC con `kernel/nvgfb/mac/aux_nvgfb.sh`, ver §8) | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1` |
-| f1 | solo `NVGFramebufferBridge.kext` | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 nvgfb=1` (sin `-nvoff`) |
+| k1 | `XnuNvgRM.kext` (+ `NVGDisplay.kext` con `--display`; NVGFramebuffer se prepara aparte según §7) | guardados + `-v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1` |
 
 ## 7. Después de K1
 
-- NVGDisplay (PR #27, fusionado en esta rama): `nvxnu_modeset_probe` tras `rm_notify_gpu_addition` y
-  `nvxnu_modeset_remove` antes de tomar el bloqueo de dispositivos, donde `nv-pci.c` llama a `nvidia_modeset_probe` y
-  `nvidia_modeset_remove`. Son no-ops mientras NVGDisplay no registre sus callbacks, así que el escalón (a) no cambia.
-  `build_kext.sh` comprueba que `nvidia_get_rm_ops` y las 31 `nvxnu_kpi_*` de `nvgdisplay-layer-needs-macho.txt` se
-  exportan. Escalera de NVGDisplay en la misma ventana: (a) K1 solo; (b) `k1_usb.sh k1 BUILD --display OUT_D` (K1 +
-  NVGDisplay: NVKMS carga y aparece el nub; lectura con `kernel/display/d2-check.sh TAG`); (c) además
-  `--nvgfb OUT_F` (NVGFramebuffer nativo). (b) y (c) solo si (a) pasa. En el Mac: OUT_D = `~/nullmoth-claude/k1/display-out` (D2 BUILD PASS contra `~/nullmoth-claude/k1/build2`). Tras (b)/(c), `kernel/display/d2-check.sh TAG` como usuario en ese arranque y otra vez en el arranque normal siguiente; los resultados (`kernel/display/runs/TAG/`) van al hilo de NVGDisplay.
+- NVGDisplay se construye con `kernel/display/build_kext.sh vendor-local/ogkm620 build/independent/kernel/nvgrm build/independent/kernel/nvgdisplay`;
+  NVGFramebuffer con `kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/independent/kernel/nvgframebuffer`.
+  La compilación y la inspección de símbolos son locales; la activación en K1 necesita una autorización aparte.
 - NVGAccelerator (PR #28, §7 de su diseño): operaciones RM de cliente de kernel exportadas a otros kexts, consultas de
   propiedad (índice RMT → tarea, cliente RM → tarea) y conexiones RMT abiertas por el acelerador para procesos con
   sandbox, con los selectores 0-5 de XnuNvgRMT. No hace match junto a NVRM ni antes de que XnuNvgRM esté publicado.
@@ -151,6 +145,9 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
   5050 (3 DP + 1 HDMI); `RmProfilingAdminOnly` es decisión de Isaac.
 
 ## 8. Sesión física del 2026-12-04 (07:04Z–)
+
+Los resultados de esta sección se conservan como referencia histórica; no se deben usar para inferir dependencias,
+configuración de arranque o funcionamiento de la reconstrucción independiente actual.
 
 - **F1 (puente por OpenCore), dos intentos:** OpenCore no inyectó `NVGFramebufferBridge.kext` ("Prelinked injection ... Invalid
   Parameter"): depende de IOGraphicsFamily, que solo está en SystemKernelExtensions.kc y no en el BootKC donde inyecta

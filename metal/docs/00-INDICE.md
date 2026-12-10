@@ -1,36 +1,36 @@
 # Independencia de NullMoth: diseño técnico (grupo E)
 
-**Pedido por:** Isaac, 2026-12-03 · **Estado:** diseño; no se ha implementado nada ni se ha ejecutado nada en la GPU · **Prioridad:** la última del proyecto, por decisión de Isaac · **No incluye:** reescritura del kext.
+**Documento histórico, actualizado para la decisión vigente.** El plan de 2026-12-03 está supersedido: el objetivo actual
+es reconstruir independientemente la pila dentro de `xnu-nvg`, incluido el kernel. No se permite dependencia de
+producción en NullMoth/Fable ni en Mesa NVK/NAK. Las secciones que describen esas piezas como ruta actual son archivo
+histórico, no instrucciones operativas. El build host del 2026-12-10 compiló NVGMetal y sus kexts; la suite host tuvo
+pruebas aprobadas y omitidas por dependencias ausentes, y el acelerador mantiene fallos reproducibles. No hay
+validación física de esta reconstrucción.
 
 ## Resumen
 
-Hoy la ruta propietaria sustituye a Mesa (NVK, NAK, NIR) en generación de código y submission, pero **no** a NullMoth: el plugin Metal, el traductor AIR→SPIR-V, la presentación, el vídeo, el audio, los kexts y el empaquetado siguen siendo del fork **[DF, informe §23]**. Este diseño define cómo sustituir el plugin Metal derivado de NullMoth por una implementación propia (**NVGMetal**) escrita desde especificaciones de comportamiento y pruebas propias, orientada solo al driver propietario NVIDIA, y cómo dejar preparada la costura para que algún día el kernel también sea propio.
+El objetivo actual es que Metal, presentación, cómputo, NVKMS/RM y empaquetado pertenezcan a `xnu-nvg`, sobre las interfaces oficiales de NVIDIA y Apple. El diagrama que sigue describe la arquitectura objetivo; las filas `fable-v0` y las fases de migración del fork se conservan solo para entender el historial y no son una ruta de producción.
 
 Las cinco decisiones de fondo:
 
 1. **NVGMetal usa el driver NVIDIA por su interfaz pública (Vulkan) para todo salvo compilar shaders.** No programa la GPU a mano: ese es el modelo de NVK. Lo que Vulkan no cubre pasa por un contrato propio, **NGI** ([03](03-interfaz-plugin-xnu-nvg.md)).
 2. **Un único frontend de shaders, AIR → NVVM gráfico → compilador NVIDIA**, con una interfaz estable (`nvg_shader_blob`) que no cambia mientras el grupo A pasa del interposer (S0) al SPIR-V portador (S1), al GLVC calculado (S2) y, si el driver lo permite, al import público de binarios (S3).
-3. **El kernel es un transporte de RM con un contrato propio, RMT** ([04](04-contrato-xnu-nvg-kernel.md)). xnu-nvg ya usa un subconjunto pequeño y tipado del kext del fork; ese subconjunto se formaliza con un adaptador `fable-v0`, y un controlador XNU propio futuro solo tendrá que cumplir el mismo contrato.
+3. **El kernel es un transporte de RM con un contrato propio, RMT** ([04](04-contrato-xnu-nvg-kernel.md)). La ruta de producción usa el adaptador `xnvg-v1` y el servicio `XnuNvgRM`; `fable-v0` queda únicamente para comparación de ABI y no es dependencia del runtime.
 4. **Presentación sin copia, cumpliendo el ABI de kernel que ya entiende WindowServer** (import de la IOSurface en VRAM y holds de escritura), sin tocar WindowServer ([05](05-iosurface-presentacion.md)).
-5. **El fork queda como referencia y recuperación** durante toda la migración: NVGMetal se activa primero por proceso, después por app y solo al final por defecto, siempre con vuelta atrás ([08](08-migracion.md)).
+5. **La referencia heredada no es un runtime de recuperación.** Las pruebas comparativas no deben introducir imports, enlaces, selección de servicios ni scripts que requieran el fork; el arranque de prueba usa exclusivamente la pila propia.
 
 ## Arquitectura objetivo
 
 ```
 App ─► Metal.framework [Apple]
-        └─ NVGMetal.bundle: frontal Objective-C (protocolos MTL + SPI censadas)            [TF, nuevo]
-             └─ nvg-core: recursos, heaps, encoders, hazards, colas, eventos, caché         [TF, nuevo]
-                  ├─ plano de comandos: Vulkan 1.4 del driver NVIDIA (sin loader)
-                  └─ plano de control: NGI (shaders, memoria externa, IOSurface, salud, telemetría, módulos)
-                       └─ xnu-nvg: libnvg_vulkan.dylib = cargador ELF + shim + vfd          [TF, existe]
-                            ├─ libnvgsc: AIR → NVVM SOLID + contrato                         [TF, en research]
-                            ├─ libnvidia-eglcore/glcore/glvkspirv/gpucomp 620.70.06          [NVIDIA]
-                            ├─ módulos opcionales bajo demanda: cuda (grupo F), video        [NVIDIA + TF]
-                            └─ RMT ─► adaptador fable-v0 ─► NVRM.kext del fork               [hoy]
-                                   └─ adaptador nvg-kernel ─► controlador XNU propio         [futuro]
-                                        └─ GSP 620.70.06 ─► RTX 5050
-Presentación: IOSurface en VRAM (IOAccelerator) importada por NGI, holds de escritura en el kernel
-Vídeo: NVGVideo (VideoToolbox) sobre Vulkan Video del driver NVIDIA
+        └─ NVGMetal.bundle [xnu-nvg]
+             └─ nvg-core [xnu-nvg]: recursos, heaps, encoders, hazards, colas, eventos y presentación
+                  ├─ plano de comandos: Vulkan del driver propietario NVIDIA
+                  └─ plano de control: NGI y RMT propios
+                       └─ libnvg_abi / libnvg_vulkan [xnu-nvg]
+                            ├─ AIR → NVVM → compilador NVIDIA [xnu-nvg + NVIDIA]
+                            └─ NVGRM + UVM + NVGDisplay + NVGFramebuffer + NVGAccelerator [xnu-nvg]
+                                 └─ GSP 620.70.06 ─► RTX 5050
 ```
 
 Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el traductor AIR→SPIR-V, el loader de Khronos, código del plugin del fork.

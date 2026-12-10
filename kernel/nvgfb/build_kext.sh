@@ -10,7 +10,7 @@ VERSION=0.1.4
 case "$V" in
   target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000
           KAPI="$T/src/nvidia-modeset/kapi/interface"; EXTRA=""
-          # K1 boot only (-nvoff xnvg=1 nvgfb=1): keeps the fork's NVRMBootFB off the card; see NVGFramebufferClaim
+          # Independent K1 only (xnvg=1 nvgfb=1); see NVGFramebufferClaim.
           PERS=$'\t\t<key>NVGFramebufferClaim</key>\n\t\t<dict>\n'
           PERS+=$'\t\t\t<key>CFBundleIdentifier</key>\n\t\t\t<string>com.theformidable.xnu-nvg.NVGFramebuffer</string>\n'
           PERS+=$'\t\t\t<key>IOClass</key>\n\t\t\t<string>NVGFramebufferClaim</string>\n'

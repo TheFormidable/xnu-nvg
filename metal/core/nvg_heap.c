@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core heaps (nvg_heap.h). */
 #include "nvg_heap.h"
+#include "nvg_heap_math.h"
 #include "nvg_texture_pkg.h"
 #include <stdlib.h>
 #include <string.h>
 
-#define HEAP_GRAIN 65536ull           /* a heap's size and memory alignment: the GMMU's big page */
+#define HEAP_GRAIN NVG_HEAP_GRAIN     /* a heap's size and memory alignment: the GMMU's big page */
 
 struct range { uint64_t off, size; };
 struct nvg_heap {
@@ -95,10 +96,15 @@ int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, stru
     if (info->storage == NVG_STORAGE_MANAGED) { nvg_say(why, n, "a heap cannot be MTLStorageModeManaged (Metal's rule)"); return -1; }
     if (info->storage > NVG_STORAGE_PRIVATE) { nvg_say(why, n, "MTLStorageModeMemoryless heaps need tile memory, which this GPU does not have"); return -1; }
     if (!info->size) { nvg_say(why, n, "heap size 0"); return -1; }
+    uint64_t rounded_size;
+    if (nvg_heap_round_size(info->size, &rounded_size)) {
+        nvg_say(why, n, "heap size overflows 64 KiB alignment");
+        return -1;
+    }
     struct nvg_heap *h = calloc(1, sizeof *h);
     if (!h) { nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     h->d = d; h->info = *info;
-    h->info.size = (info->size + HEAP_GRAIN - 1) / HEAP_GRAIN * HEAP_GRAIN;
+    h->info.size = rounded_size;
     h->type = nvg_dev_storage_type(d, (int)info->storage);
     {   /* can optimal images live in it? asked of the driver with a typical image */
         VkImageCreateInfo ci = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, { 64, 64, 1 },

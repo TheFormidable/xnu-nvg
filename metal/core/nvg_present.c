@@ -3,8 +3,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_present.h"
 #include "nvg_device_internal.h"
-#include "../fork-own/nvmtl_fence.h"
-#include "../fork-own/nvmtl_plane_alias.h"
+#include "nvg_present_records.h"
+#include "nvg_surface_rules.h"
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -133,26 +133,25 @@ int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surf
     }
     if (!vk || bw != 1 || bh != 1) { nvg_say(why, why_len, "pixel format %s cannot be placed on an IOSurface plane", name); return -1; }
     if (!desc->width || !desc->height) { nvg_say(why, why_len, "a texture of size %ux%u", desc->width, desc->height); return -1; }
-    /* the fork's rules of what the texture header expresses (metal/fork-own/nvmtl_plane_alias.h), unchanged */
-    nvmtl_pa_surface s = { .alloc = p->alloc, .planes = planes };
-    s.p[0] = (nvmtl_pa_plane){ p->offset, p->bytes_per_row, p->width, p->height, p->bytes_per_element,
-                               p->element_w ? p->element_w : 1, p->element_h ? p->element_h : 1 };
+    struct nvg_surface_geometry g = { .allocation_size = p->alloc, .plane_count = planes };
+    g.offset[0] = p->offset; g.row_bytes[0] = p->bytes_per_row; g.width[0] = p->width; g.height[0] = p->height;
+    g.bytes_per_element[0] = p->bytes_per_element;
+    g.element_width[0] = p->element_w ? p->element_w : 1; g.element_height[0] = p->element_h ? p->element_h : 1;
     int r;
     if (planes == 2) {
-        /* a two-plane surface is in video memory as a whole, and its texture is exactly its plane (the fork's rule) */
-        s.p[1] = (nvmtl_pa_plane){ p->other_offset, p->other_bytes_per_row, p->other_width, p->other_height,
-                                   p->other_bytes_per_element, 1, 1 };
-        if (p->plane == 1) { nvmtl_pa_plane t = s.p[0]; s.p[0] = s.p[1]; s.p[1] = t; }
-        r = nvmtl_pa_eligible(&s, p->plane, desc->width, desc->height, bytes);
+        g.offset[1] = p->other_offset; g.row_bytes[1] = p->other_bytes_per_row; g.width[1] = p->other_width;
+        g.height[1] = p->other_height; g.bytes_per_element[1] = p->other_bytes_per_element;
+        g.element_width[1] = 1; g.element_height[1] = 1;
+        r = nvg_surface_texture_rule(&g, p->plane, desc->width, desc->height, bytes);
     } else {
-        r = nvmtl_pa_plane_ok(&s.p[0], s.alloc);
-        if (!r && bytes != s.p[0].bpe) r = NVMTL_PA_FORMAT;
-        if (!r && (desc->width > s.p[0].w || desc->height > s.p[0].h)) r = NVMTL_PA_SIZE;
+        r = nvg_surface_plane_valid(&g, 0);
+        if (!r && bytes != g.bytes_per_element[0]) r = NVG_SURFACE_RULE_FORMAT;
+        if (!r && (desc->width > g.width[0] || desc->height > g.height[0])) r = NVG_SURFACE_RULE_SIZE;
     }
     if (r) {
         nvg_say(why, why_len, "IOSurface %u plane %u (%ux%u, %u bytes a row, %u per element) for %s %ux%u: %s", p->surface,
                 p->plane, p->width, p->height, p->bytes_per_row, p->bytes_per_element, name, desc->width, desc->height,
-                nvmtl_pa_reason(r));
+                nvg_surface_rule_name(r));
         return -1;
     }
     return 0;
@@ -593,7 +592,7 @@ static void release_holds(void *ctx, struct nvg_cb *cb)
 }
 
 /* every IOSurface plane the command buffer wrote (its own tracker says), once per (surface, plane) with its block */
-static int collect(struct present_dev *pd, struct nvg_hz *local, nvmtl_fence_hold **recs, size_t *nrecs, struct held **out,
+static int collect(struct present_dev *pd, struct nvg_hz *local, struct nvg_present_record **recs, size_t *nrecs, struct held **out,
                    uint32_t **blocks, size_t *n)
 {
     size_t cap = 0; uint64_t overflow = 0;
@@ -601,34 +600,34 @@ static int collect(struct present_dev *pd, struct nvg_hz *local, nvmtl_fence_hol
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
         if (nvg_hz_written(local, rid_of(st)) != 1) continue;   /* not written by this command buffer */
-        /* the fork's record of one command buffer's surfaces (16 a record): a 17th surface starts another record */
+        /* Bound each record so command-buffer bookkeeping cannot grow without limit. */
         size_t r = 0;
         for (; r < *nrecs; r++) {
-            nvmtl_fence_hold *h = &(*recs)[r];
-            nvmtl_fence_hold_note(h, st->surface, st->plane, 0);
+            struct nvg_present_record *h = &(*recs)[r];
+            nvg_present_record_note(h, st->surface, st->plane);
             if (!h->overflow) break;
             h->overflow = 0;
         }
         if (r == *nrecs) {
             if (nvg_grow((void **)recs, &cap, *nrecs + 1, sizeof **recs)) { pthread_mutex_unlock(&pd->mu); return -1; }
-            nvmtl_fence_hold_reset(&(*recs)[*nrecs]);
-            nvmtl_fence_hold_note(&(*recs)[*nrecs], st->surface, st->plane, 0);
+            nvg_present_record_reset(&(*recs)[*nrecs]);
+            nvg_present_record_note(&(*recs)[*nrecs], st->surface, st->plane);
             if (*nrecs) overflow++;
             (*nrecs)++;
         }
     }
     size_t total = 0;
     for (size_t r = 0; r < *nrecs; r++)
-        for (uint32_t i = 0; i < (*recs)[r].n; i++) total += (size_t)__builtin_popcount((*recs)[r].planes[i]);
+        for (uint32_t i = 0; i < (*recs)[r].count; i++) total += (size_t)__builtin_popcount((*recs)[r].plane_mask[i]);
     if (total && (!(*out = calloc(total, sizeof **out)) || !(*blocks = calloc(total, sizeof **blocks)))) {
         pthread_mutex_unlock(&pd->mu); free(*out); *out = NULL; return -1;
     }
     for (size_t r = 0; r < *nrecs; r++)
-        for (uint32_t i = 0; i < (*recs)[r].n; i++)
+        for (uint32_t i = 0; i < (*recs)[r].count; i++)
             for (uint32_t pl = 0; pl < 8; pl++) {
-                if (!((*recs)[r].planes[i] & (1u << pl))) continue;
+                if (!((*recs)[r].plane_mask[i] & (1u << pl))) continue;
                 struct held *h = &(*out)[*n];
-                h->surface = (*recs)[r].sid[i]; h->plane = pl; h->hold = 0;
+                h->surface = (*recs)[r].surface[i]; h->plane = pl; h->hold = 0;
                 for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
                     if (st->surface == h->surface && st->plane == pl && !st->stale) { (*blocks)[*n] = st->block; break; }
                 (*n)++;
@@ -792,7 +791,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
         nvg_say(why, why_len, "IOSurface writer not confirmed complete");
         return wr;
     }
-    nvmtl_fence_hold *recs = NULL; size_t nrecs = 0, n = 0;
+    struct nvg_present_record *recs = NULL; size_t nrecs = 0, n = 0;
     struct held *h = NULL; uint32_t *blocks = NULL;
     if (collect(pd, local, &recs, &nrecs, &h, &blocks, &n)) { free(recs); return -1; }
     free(recs);

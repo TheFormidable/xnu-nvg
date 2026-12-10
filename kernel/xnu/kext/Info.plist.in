@@ -3,8 +3,8 @@
 <!--
   K1: kernel/k1/build_kext.sh fills @BUNDLE_ID@ and checks OSBundleLibraries against kextlibs on the Mac. Personality:
   an NVIDIA (0x10de) display-class (0x03) function, the class nvxnu_service.cpp defines. IOProbeScore 3000 is above
-  the fork's NVRM (1000) and its UVM test build (2000); the kext still claims nothing unless boot-args carry xnvg=1
-  and -nvoff (D-K21). OSBundleCompatibleVersion lets NVGDisplay link against this kext (nvidia_get_rm_ops).
+  the legacy NVIDIA personalities; the kext still claims nothing unless boot-args carry xnvg=1 (D-K21).
+  OSBundleCompatibleVersion lets NVGDisplay link against this kext (nvidia_get_rm_ops).
 -->
 <plist version="1.0">
 <dict>

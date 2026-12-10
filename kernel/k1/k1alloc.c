@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * K1 alloc probe: what one RM call costs from a native process, under NVGRM (or NullMoth's NVRM, to compare)
+ * K1 alloc probe: what one RM call costs from a native process, under NVGRM
  * (kernel/docs/K1-primer-arranque.md). K1 boot 12: through the Vulkan ICD a vkAllocateMemory took ~3.5 ms and a
  * vkFreeMemory ~1 ms (NGX probe, NVG_NGX_PROFILE). This times the RM's own share, without the ICD or the runtime:
  *
@@ -18,7 +18,7 @@
  *     system-memory allocation depends on how the layer allocates, zeroes and sets the cache mode of its pages).
  * Each allocation is freed before the next, so at most 16 MiB is held at a time; the client is freed at the end.
  * Nothing is mapped and nothing runs on the GPU. Runs as the logged-in user (never root): in the K1 boot over
- * xnvg-v1 (NVGRM), in any other boot over fable-v0 (NullMoth's NVRM). */
+ * xnvg-v1 (NVGRM), and refuses to run when that service is absent. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -175,7 +175,8 @@ int main(int argc, char **argv) {
     if (mkdir(dir, 0755) && errno != EEXIST) { fprintf(stderr, "k1alloc: %s: %s\n", dir, strerror(errno)); return 2; }
     journal = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (journal < 0) { fprintf(stderr, "k1alloc: %s: %s (use a new RUN_DIR)\n", path, strerror(errno)); return 2; }
-    A = rmt_xnvg_present() ? &rmt_xnvg_v1 : &rmt_fable_v0;
+    if (!rmt_xnvg_present()) { LOG("STOP: no XnuNvgRM service; this probe only runs on independent K1\n"); return 3; }
+    A = &rmt_xnvg_v1;
     LOG("K1 alloc pid %d count %ld adapter %s\n", (int)getpid(), count, A->name);
 
     int rc, failed = 0;
