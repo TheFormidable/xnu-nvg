@@ -121,7 +121,9 @@ int nvg_texture_create_on_memory_ex(struct nvg_device *d, const struct nvg_textu
 /* ---- IOSurface textures ------------------------------------------------------------------------------------------- */
 struct nvg_surface_texture {
     struct nvg_texture *tex;       /* the texture Metal sees (its memory is the plane's VRAM); NULL for a buffer */
-    struct nvg_buffer *buf;        /* or the buffer Metal sees (nvg_present_buffer_create); NULL for a texture */
+    struct nvg_buffer *buf;        /* or the buffer Metal sees (nvg_present_buffer_create); with copy, the plane's memory */
+    uint32_t copy;                 /* the copy route (P2): tex is an image of the device's own memory, buf the plane's */
+    uint32_t row_texels;           /* copy route: the plane's row in texels (bufferRowLength) */
     VkDeviceMemory memory;
     uint32_t surface, plane;
     uint32_t block;                /* NVGA's name of the plane's video memory when imported (0: not known) */
@@ -131,7 +133,12 @@ struct nvg_surface_texture {
     uint32_t seed;                 /* the plane's seed as of its last grant (read before it) */
     struct nvg_surface_texture *next;   /* the device's list (internal) */
 };
-/* newTextureWithDescriptor:iosurface:plane:. 0, or a VkResult (< 0), or -1 for a refusal (why). */
+/* newTextureWithDescriptor:iosurface:plane:. The exact import first (route P1: the texture IS the plane's video
+ * memory); when the driver's image cannot be that memory (row pitch, size) or NVGA refuses the grant, the copy route
+ * (P2, doc 05) for this surface only: an image of the device's own memory, filled from the plane before each command
+ * buffer that uses it and copied back after each that writes it (two copies a frame: never the default). A texture of
+ * the copy route sees CPU writes only through the IOSurface (a lock), not replaceRegion, which the next copy in
+ * overwrites. 0, or a VkResult (< 0), or -1 for a refusal (why: both routes' reasons). */
 int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
                                struct nvg_surface_texture **out, char *why, size_t why_len);
 /* The texture goes now; its memory when the GPU is done with everything submitted so far. */
@@ -167,6 +174,8 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 struct nvg_present_stats {
     uint64_t textures, imports, import_refused;   /* textures and buffers over IOSurface planes */
     uint64_t buffers;              /* of textures: buffers (nvg_present_buffer_create) */
+    uint64_t copy_textures;        /* of textures: by the copy route (P2: the exact import was refused) */
+    uint64_t copies_in, copies_out;   /* copy route: plane -> image before a commit that uses it, image -> plane after a write */
     uint64_t holds_opened, holds_refused, holds_released, release_refused;
     uint64_t holds_compositor;     /* NVGA_ST_COMPOSITOR (ABI 1.3): WindowServer's plane, held only by it (NVGA F4) */
     uint64_t holds_not_owner;      /* NVGA_ST_NOT_OWNER: a grant that is gone (or, before NVGA ABI 1.3, WindowServer's plane) */
