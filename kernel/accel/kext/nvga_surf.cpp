@@ -71,6 +71,8 @@ void nvga_fam_unlock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator211unlock
 struct nvga_a4_side {
     OSObject *surface;            // the IOSurface, retained while the plane is registered; NULL once bound
     IOMemoryDescriptor *sys;      // the plane's range of its memory descriptor (sys_cookie of the core plane)
+    IOMemoryDescriptor *whole;    // sys's parent and the offset in it: the plane's identity (sys keeps whole alive)
+    uint64_t whole_off;
     NVGAResource *res;            // A4 2b: the IOSurface's device cache resource that owns the plane (nvga_cache.cpp),
                                   // not retained: its free unbinds it first
     bool detached;                 // cache destroyed before safe retirement; prevent rebinding stale backing
@@ -384,6 +386,8 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
         surf->retain();
     s->side[k].surface = keep ? surf : nullptr;
     s->side[k].sys = sub;
+    s->side[k].whole = md;
+    s->side[k].whole_off = off;
     s->side[k].res = nullptr;
     s->side[k].detached = false;
     return NVGA_ST_OK;
@@ -892,8 +896,18 @@ uint32_t nvgak::a4_bind(NVGAccelerator *a, OSObject *surf, uint32_t plane, NVGAR
     if (!id)
         return NVGA_ST_NO_SURFACE;
     int k = plane_slot(s, id, plane);
-    if (k >= 0 && s->side[k].detached)
-        return NVGA_ST_BUSY;
+    if (k >= 0 && s->side[k].detached) {
+        // The process dropped this IOSurface's texture and makes one again: our grants keep the slot until the task
+        // ends, so it never retires and every later import was BUSY (K1 24H241 17:40, WindowServer, surfaces 3, 4,
+        // 12). Rebound when the new cache names the very same memory; another backing under a reused id stays refused.
+        IOMemoryDescriptor *md = nullptr;
+        uint64_t off = 0;
+        struct nvga_plane_desc d;
+        if (plane_geometry(surf, plane, &md, &off, &d) != NVGA_ST_OK || md != s->side[k].whole ||
+            off != s->side[k].whole_off || d.bytes != s->planes[k].desc.bytes)
+            return NVGA_ST_BUSY;
+        s->side[k].detached = false;
+    }
     if (k >= 0 && s->side[k].res && s->side[k].res != res) {
         IOLog("NVGA: A4: superficie %u plano %u: ya tiene otra caché de dispositivo\n", id, plane);
         return NVGA_ST_INVALID;

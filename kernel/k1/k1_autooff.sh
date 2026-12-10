@@ -6,8 +6,8 @@
 #
 # Installed as a LaunchDaemon, it does nothing unless the boot-args carry xnvgcrumb=1 (the stick's boot only). Then:
 #   - a WindowServer crash report written during this boot: wait 30 s (the logs reach the disk), power off;
-#   - no one logged in after 8 minutes: power off;
-#   - someone logs in: leave the machine alone.
+#   - 8 minutes with no such report: power off if no one is logged in, else leave the machine alone.
+# A login does not end the watch: the 17:40 boot logged in by itself (auto-login) and WindowServer died 90 s later.
 # "touch /Users/Shared/nvg-k1-keep" (over SSH, say) cancels it.
 #
 # usage: sudo sh kernel/k1/k1_autooff.sh install | uninstall        (the daemon runs the installed copy with "run")
@@ -28,9 +28,8 @@ watch() {   # watch <marker file> <step seconds> <limit seconds>: prints why to 
         sleep "$2"; t=$((t + $2))
         [ -e "$KEEP" ] && return 0
         if crashed "$1"; then echo "WindowServer crashed"; return 0; fi
-        logged_in && return 0
     done
-    echo "no one logged in"
+    logged_in || echo "no one logged in"
 }
 
 case "${1:-}" in
@@ -78,7 +77,6 @@ test)   # the decisions, with no root, no daemon and no power off
     [ "$(watch "$t/mark" 1 2)" = "no one logged in" ] || fail=1
     logged_in() { return 0; }
     [ -z "$(watch "$t/mark" 1 2)" ] || fail=1
-    logged_in() { return 1; }
     sleep 1; : > "$t/WindowServer-x.ips"
     [ "$(watch "$t/mark" 1 3)" = "WindowServer crashed" ] || fail=1
     : > "$t/keep"

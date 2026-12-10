@@ -229,8 +229,23 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
                                   "already holds (stage %u): the driver would run that binary in its place", a);
     }
     r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
-    if (r) refuse(c, r, "pipeline from the binaries with keys donated just now: vk %d%s", (int)r,
-                  r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "");
+    if (r) {
+        /* the state of a refused graphics pipeline (K1 24H241: only path_exterior's, 1 of 99): the donor shares it */
+        char st[200] = "";
+        if (gci) {
+            const VkPipelineRenderingCreateInfo *ri = NULL;
+            for (const VkBaseInStructure *x = gci->pNext; x; x = x->pNext)
+                if (x->sType == VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO) ri = (const VkPipelineRenderingCreateInfo *)x;
+            snprintf(st, sizeof st, "; flags 0x%x samples %d topology %d colors %u depth %d stencil %d dynamic %u stageflags 0x%x/0x%x",
+                     gci->flags, gci->pMultisampleState ? (int)gci->pMultisampleState->rasterizationSamples : 0,
+                     gci->pInputAssemblyState ? (int)gci->pInputAssemblyState->topology : -1,
+                     ri ? ri->colorAttachmentCount : 0, ri ? (int)ri->depthAttachmentFormat : 0,
+                     ri ? (int)ri->stencilAttachmentFormat : 0, gci->pDynamicState ? gci->pDynamicState->dynamicStateCount : 0,
+                     gci->pStages[0].flags, gci->stageCount > 1 ? gci->pStages[1].flags : 0);
+        }
+        refuse(c, r, "pipeline from the binaries with keys donated just now: vk %d%s%s", (int)r,
+               r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", st);
+    }
     if (r == VK_SUCCESS) {
         if (nvg_s3_kc_put(&c->kc, want) == NVG_S3_KC_OK && c->path) c->st.save_status = nvg_s3_kc_save(&c->kc, c->path);
     }
