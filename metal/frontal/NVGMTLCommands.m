@@ -461,3 +461,48 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 - (BOOL)isExecutionEnabled { return YES; }
 - (void)setExecutionEnabled:(BOOL)v { if (!v) NVGMTLLog("command queue: disabling execution is not available, commands still run"); }
 @end
+
+/* ==== SPI that MPS and the system read (K1 24H241, 16:25) ============================================================
+ * WindowServer's window-effects blur (MPSImage, desktop_window_effects_update) asked a command buffer for -userDictionary
+ * and an encoder for -globalTraceObjectID; the forwarding net answered zero and MPS then threw on a block it took for its
+ * array (NSInvalidArgumentException, SIGABRT). As NullMoth's fork does: a command buffer has a dictionary of its own, made
+ * on first use, and every NVGMetal object a trace id of its own, stable for its life. */
+#import <objc/runtime.h>
+#include <os/lock.h>
+static unsigned long long NVGMTLTraceID(id o, SEL _cmd)
+{
+    (void)_cmd;
+    static char key;
+    static unsigned long long next = 1;
+    static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    os_unfair_lock_lock(&lock);
+    NSNumber *n = objc_getAssociatedObject(o, &key);
+    if (!n) { n = @(next++); objc_setAssociatedObject(o, &key, n, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    os_unfair_lock_unlock(&lock);
+    return n.unsignedLongLongValue;
+}
+static NSMutableDictionary *NVGMTLUserDictionary(id o, SEL _cmd)
+{
+    (void)_cmd;
+    static char key;
+    @synchronized (o) {
+        NSMutableDictionary *d = objc_getAssociatedObject(o, &key);
+        if (!d) { d = [NSMutableDictionary new]; objc_setAssociatedObject(o, &key, d, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        return d;
+    }
+}
+__attribute__((constructor)) static void NVGMTLAddTraceSPI(void)
+{
+    static const char *const classes[] = {
+        "NVGMTLDevice", "NVGMTLCommandQueue", "NVGMTLCommandBuffer", "NVGMTLComputeCommandEncoder", "NVGMTLBlitCommandEncoder",
+        "NVGMTLRenderCommandEncoder", "NVGMTLParallelRenderCommandEncoder", "NVGMTLAccelerationStructureCommandEncoder",
+        "NVGMTLBuffer", "NVGMTLNoCopyBuffer", "NVGMTLTexture", "NVGMTLSurfaceTexture", "NVGMTLHeap", "NVGMTLSamplerState",
+        "NVGMTLLibrary", "NVGMTLFunction", "NVGMTLComputePipelineState", "NVGMTLRenderPipelineState", "NVGMTLDepthStencilState",
+        "NVGMTLFence", "NVGMTLEvent", "NVGMTLSharedEvent", "NVGMTLAccelerationStructure", "NVGMTLArgumentEncoder" };
+    for (size_t i = 0; i < sizeof classes / sizeof *classes; i++) {
+        Class c = objc_getClass(classes[i]);
+        if (c) class_addMethod(c, @selector(globalTraceObjectID), (IMP)NVGMTLTraceID, "Q@:");   /* keeps a method the class has */
+    }
+    Class cb = objc_getClass("NVGMTLCommandBuffer");
+    if (cb) class_addMethod(cb, @selector(userDictionary), (IMP)NVGMTLUserDictionary, "@@:");
+}

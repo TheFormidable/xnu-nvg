@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* refusals reach the unified log too */
 #include <errno.h>
 #include "io_trace.h"
 #ifdef __APPLE__

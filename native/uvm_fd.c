@@ -11,6 +11,7 @@
 #include <stdatomic.h>
 #include <string.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* refusals reach the unified log too */
 #if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>

@@ -39,9 +39,12 @@ static inline int nvg_note_worth(const char *s)
 #define NVG_NOTE_LINE 320
 #ifdef __APPLE__
 #include <pthread.h>
-static pthread_mutex_t nvg_note_mu = PTHREAD_MUTEX_INITIALIZER;
-static char nvg_note_ring[NVG_NOTE_RING][NVG_NOTE_LINE];
-static unsigned nvg_note_head, nvg_note_count;
+/* one ring for every source file of a library (weak and hidden: the linker keeps one copy per image), so a refusal in
+ * one file shows the calls the others made before it */
+#define NVG_NOTE_SHARED __attribute__((weak, visibility("hidden")))
+NVG_NOTE_SHARED pthread_mutex_t nvg_note_mu = PTHREAD_MUTEX_INITIALIZER;
+NVG_NOTE_SHARED char nvg_note_ring[NVG_NOTE_RING][NVG_NOTE_LINE];
+NVG_NOTE_SHARED unsigned nvg_note_head, nvg_note_count, nvg_note_seen;
 static void nvg_note_flush_locked(const char *why)
 {
     if (!nvg_note_count) return;
@@ -79,8 +82,7 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
         if (n && line[n - 1] == '\n') line[n - 1] = 0;
         pthread_mutex_lock(&nvg_note_mu);
         if (nvg_note_worth(line)) {
-            static unsigned seen;
-            unsigned k = seen++;
+            unsigned k = nvg_note_seen++;
             if (k < 256 || (k % 256) == 0) {
                 nvg_note_flush_locked("a refusal");
                 syslog(LOG_NOTICE, "NVGMetal facade #%u: %s", k + 1, line);
