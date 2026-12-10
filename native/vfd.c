@@ -4213,8 +4213,16 @@ static int typed_sparse_attr(uint32_t type,uint32_t attr){
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
     /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
-    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)>1||((attr>>29)&7u))return 0;
-    return 1;
+    uint32_t page=(attr>>23)&3u,location=(attr>>25)&3u,phys=(attr>>27)&3u,coherency=(attr>>29)&7u;
+    if(phys>1)return 0;
+    /* VIDMEM: 64 KiB pages, uncached */
+    if(location==0)return page==2&&!coherency;
+    /* K1 24H241 (2026-12-10, WindowServer's 8.4 MiB copy-route image, 27 refusals then SIGABRT in SkyLight): the ICD
+     * places a single-sample color image in system memory (LOCATION_PCI, COHERENCY_WRITE_BACK, default page size,
+     * uncompressed: 0xa2020004) and reserves its VA with the same attr. A VA reservation only; RM checks it, and the
+     * pages come from the sysmem families icd_heap_profile already accepts. Cached and write-combined coherency too. */
+    if(location==1)return type==2&&!aa&&!compr&&page!=3&&(coherency==1||coherency==2||coherency==5);
+    return 0;
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;

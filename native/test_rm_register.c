@@ -340,7 +340,7 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2){   /* typed sparse residency color image */
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
-               (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u)&&a->data.alloc.attr2==4&&
+               (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u||a->data.alloc.attr==0xa2020004u)&&a->data.alloc.attr2==4&&
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x400000&&a->data.alloc.width==1024&&a->data.alloc.height==1024);
         a->data.alloc.offset=0x14000000;a->status=0;return 0;
     }
@@ -1428,6 +1428,18 @@ int main(void){
                     struct nvg_heap32 tx4=tx;tx4.data.alloc.offset=0;tx4.data.alloc.attr=0x9020034u;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx4)&&!tx4.status&&tx4.data.alloc.offset==0x14000000);
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    /* K1 24H241 (2026-12-10): a color image the ICD places in system memory (0xa2020004); 4 samples, compression,
+                     * huge pages or uncached system memory stay refused */
+                    struct nvg_heap32 txs=tx;txs.data.alloc.offset=0;txs.data.alloc.attr=0xa2020004u;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txs)&&!txs.status&&txs.data.alloc.offset==0x14000000);
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    const uint32_t sysbad[]={0xa2020034u,0xa2022004u,0xa3820004u,0x02020004u,0xa6020004u};
+                    for(unsigned k=0;k<sizeof sysbad/sizeof *sysbad;k++){
+                        txbad=tx;txbad.data.alloc.offset=0;txbad.data.alloc.attr=sysbad[k];
+                        assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    }
+                    txbad=tx;txbad.data.alloc.offset=0;txbad.data.alloc.type=1;txbad.data.alloc.attr=0xa2160004u;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     /* 14th K1 (nvgmetal_caps msaa-2/4/8): the multisample depth attachment, DEPTH 2, 4 and 8 samples, 64 KiB */
                     for(unsigned k=0;k<3;k++){
                         struct nvg_heap32 dm=tx;dm.data.alloc.offset=0;dm.data.alloc.type=1;dm.data.alloc.attr=k==0?0x1160014u:k==1?0x1160024u:0x1160054u;
@@ -1435,7 +1447,7 @@ int main(void){
                         assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&dm)&&!dm.status&&dm.data.alloc.offset==0x15000000);
                         assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
                     }
-                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; multisample DEPTH 2/4/8; virtual/6-sample, over-limit or lone extent and untyped extent refused; free");
+                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; multisample DEPTH 2/4/8; a system-memory color image (0xa2020004); virtual/6-sample, over-limit or lone extent and untyped extent refused; free");
                 }
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
