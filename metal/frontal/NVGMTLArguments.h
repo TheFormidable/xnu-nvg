@@ -39,4 +39,10 @@ NSArray<id<MTLBinding>> *NVGMTLArgsBindings(NVGMTLFunction *function, NSError **
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 NSArray<MTLArgument *> *NVGMTLArgsArguments(NVGMTLFunction *function, NSError **error);
 #pragma clang diagnostic pop
+/* newBufferWithBytesNoCopy's import alone (no copy-once fallback): newTextureWithBytesNoCopy needs the caller's pages. */
+@interface NVGMTLDevice (NoCopyImport)
+- (id<MTLBuffer>)nvgImportBytesNoCopy:(void *)p length:(NSUInteger)length options:(MTLResourceOptions)options
+                          deallocator:(void (^)(void *, NSUInteger))deallocator;
+@end
 #endif
+

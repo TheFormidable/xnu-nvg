@@ -7,6 +7,7 @@
  * else a log line and nil; a refused encoder call ends the command buffer in MTLCommandBufferStatusError with the
  * reason); capability answers say YES only for what was validated on the GPU (the probe tools/nvgmetal_textures.m). */
 #import "NVGMTLTextures.h"
+#import "NVGMTLArguments.h"   /* nvgImportBytesNoCopy */
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
 #include "nvg_texture_fmt.h"
@@ -447,7 +448,7 @@ static id<MTLTexture> texture_on_buffer(id<MTLBuffer> buffer, struct nvg_buffer 
     __block BOOL made = NO;
     void (^dl)(void *, NSUInteger) = deallocator ? ^(void *p, NSUInteger n) { if (made) deallocator(p, n); } : nil;
     MTLResourceOptions opt = (MTLResourceOptions)sm << MTLResourceStorageModeShift | (MTLResourceOptions)d.cpuCacheMode << MTLResourceCPUCacheModeShift;
-    id<MTLBuffer> b = [self newBufferWithBytesNoCopy:bytes length:length options:opt deallocator:dl];   /* logs its refusal */
+    id<MTLBuffer> b = [self nvgImportBytesNoCopy:bytes length:length options:opt deallocator:dl];   /* logs its refusal; never a copy */
     if (!b) return nil;
     /* the import answers -core like NVGMTLBuffer (an nvg_buffer over the imported pages) */
     struct nvg_buffer *core = [(NVGMTLBuffer *)b core];
