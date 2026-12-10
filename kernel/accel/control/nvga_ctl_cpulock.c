@@ -229,13 +229,17 @@ static int cpulock(void)
     as = hs == NVGA_ST_OK ? hold_call(nv, &a) : 1;
     ds = dirty(nv, id, g.block);
     bad = cpu_read(s, bytes, D, &ns);
-    step("4. hold que nunca llega: IOSurfaceLock espera ~2 s y ve el patrón D (forzado)",
-         hs == NVGA_ST_OK && as == NVGA_ST_OK && ds == NVGA_ST_OK && bad == ~0ull && ns >= 1900ull * 1000 * 1000 &&
+    step("4. hold que nunca llega: IOSurfaceLock espera ~2 s y NO fuerza la copia (K1-42: un plazo no es una valla)",
+         hs == NVGA_ST_OK && as == NVGA_ST_OK && ds == NVGA_ST_OK && bad != ~0ull && ns >= 1900ull * 1000 * 1000 &&
          ns < 4000ull * 1000 * 1000, "open 0x%x, arm 0x%x, dirty 0x%x, primer error en 0x%llx, lock %llu ms", hs, as, ds,
          (unsigned long long) bad, (unsigned long long) (ns / 1000000));
+    /* K1-42: a hold whose GPU value has not arrived is retained, not cancelled (BUSY); once the GPU gets there it goes */
     a = (struct nvga_hold_req){ .op = NVGA_HOLD_CANCEL, .surface = id, .hold = h.hold };
     hs = hold_call(nv, &a);
-    step("   HOLD CANCEL", hs == NVGA_ST_OK, "status 0x%x", hs);
+    step("   HOLD CANCEL sin el valor de la GPU: retenido (BUSY)", hs == NVGA_ST_BUSY, "status 0x%x", hs);
+    uint32_t ss = sem_set(&r, 0, 100);
+    hs = hold_call(nv, &a);
+    step("   HOLD CANCEL con el valor cumplido", ss == NV_OK && hs == NVGA_ST_OK, "semáforo 0x%x, status 0x%x", ss, hs);
 
     /* 5 */
     IOSurfaceLock(s, 0, NULL);
@@ -259,8 +263,8 @@ static int cpulock(void)
            (unsigned long long) (cur1 - cur0), (unsigned long long) (copied1 - copied0),
            (unsigned long long) (forced1 - forced0), (unsigned long long) (unlockw1 - unlockw0),
            (unsigned long long) (lockw1 - lockw0), (unsigned long long) (pageon1 - pageon0));
-    step("   contadores: 1 allocPhysical, copias >= 2, 1 forzada, esperas >= 2, page-on tras CPU >= 1",
-         alloc1 - alloc0 == 1 && copied1 - copied0 >= 2 && forced1 - forced0 == 1 &&
+    step("   contadores: 1 allocPhysical, copias >= 2, 0 forzadas, esperas >= 2, page-on tras CPU >= 1",
+         alloc1 - alloc0 == 1 && copied1 - copied0 >= 2 && forced1 - forced0 == 0 &&
          (unlockw1 - unlockw0) + (lockw1 - lockw0) >= 2 && pageon1 - pageon0 >= 1, "%s", "");
     unmap_cpu(r.ctl, r.gpu, r.client, r.dev, H_DUP, &m);
 out_dup:
