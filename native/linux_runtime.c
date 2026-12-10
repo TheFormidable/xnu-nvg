@@ -14,6 +14,8 @@
 #include <time.h>
 #include <sys/time.h>
 #include <limits.h>
+#include <stdio.h>
+#include <unistd.h>
 #ifdef __APPLE__
 #include <malloc/malloc.h>
 #else
@@ -91,24 +93,122 @@ void nvg_guest_heap_stats(uint64_t out[3]){
     out[1]=__atomic_load_n(&guest_live_bytes,__ATOMIC_RELAXED);
     out[2]=__atomic_load_n(&guest_alloc_calls,__ATOMIC_RELAXED);
 }
-void *nvg_malloc(size_t n) {
+static void *nvg_malloc_at(size_t n,uintptr_t pc){
     if(n>PTRDIFF_MAX){linux_errno=12;return NULL;}
-    void *p=malloc(n?n:1);if(!p)linux_errno=12;return track(p);
+    void *p=malloc(n?n:1);if(!p)linux_errno=12;return track_at(p,pc);
 }
+void *nvg_malloc(size_t n){return nvg_malloc_at(n,(uintptr_t)__builtin_return_address(0));}
 void *nvg_calloc(size_t n,size_t s) {
     if(s && n>PTRDIFF_MAX/s){linux_errno=12;return NULL;}
     void *p=calloc(n&&s?n:1,n&&s?s:1);if(!p)linux_errno=12;return track(p);
 }
-void nvg_free(void *p){untrack(p);free(p);}
+/* Provenance of guest pointers handed to free/realloc. Every adapter that
+ * gives the guest heap memory uses the host malloc family, so a pointer that
+ * no malloc zone owns did not come from us: it was freed already, points
+ * inside a block, or is not heap memory at all. Darwin's free/realloc abort
+ * on such a pointer with no word about who passed it; here the owner is
+ * looked up first (the same lookup Darwin does, then reused for the zone
+ * call, so the hot path costs nothing extra) and an unowned pointer stops
+ * the process with a report naming the pointer, the guest caller and what is
+ * known about it. Nothing is guessed or repaired: the call never succeeds.
+ * Linux hosts have no ownership query; there glibc keeps its own checks. */
+#define FREED_MAX 4096u
+static struct {uintptr_t p,pc,size;} freed[FREED_MAX];   /* diagnostics only */
+static unsigned freed_slot(uintptr_t p){return (unsigned)((p>>4)*2654435761u)%FREED_MAX;}
+static void freed_note(uintptr_t p,uintptr_t pc,size_t size){
+    unsigned i=freed_slot(p);
+    __atomic_store_n(&freed[i].pc,pc,__ATOMIC_RELAXED);
+    __atomic_store_n(&freed[i].size,size,__ATOMIC_RELAXED);
+    __atomic_store_n(&freed[i].p,p,__ATOMIC_RELEASE);
+}
+enum {NVG_HEAP_LIVE=0,NVG_HEAP_FREED=1,NVG_HEAP_GUEST_IMAGE=2,NVG_HEAP_UNKNOWN=3};
+static const char *const heap_class_name[]={"live","freed","guest-image","unknown"};
+#ifdef __APPLE__
+typedef malloc_zone_t *heap_owner_t;
+static heap_owner_t heap_owner(const void *p){return malloc_zone_from_ptr(p);}
+#define heap_free(z,p) malloc_zone_free((z),(p))
+#define heap_realloc(z,p,n) malloc_zone_realloc((z),(p),(n))
+/* The crash report's "Application Specific Information" reads this section
+ * of every loaded image (same layout LLVM's PrettyStackTrace publishes). */
+static struct {uint64_t version,message,signature_string,backtrace,message2,thread,dialog_mode,abort_cause;}
+    crash_info __attribute__((section("__DATA,__crash_info"),used))={5,0,0,0,0,0,0,0};
+#else
+typedef int heap_owner_t;
+static heap_owner_t heap_owner(const void *p){(void)p;return 1;}
+#define heap_free(z,p) ((void)(z),free(p))
+#define heap_realloc(z,p,n) ((void)(z),realloc((p),(n)))
+#endif
+/* Module naming comes from the link bridge when it is linked in (libnvg_abi);
+ * this weak fallback answers "not found" in builds without it. */
+__attribute__((weak)) int nvg_link_name_address(uintptr_t a,char *name,size_t len,uintptr_t *off){
+    (void)a;(void)name;(void)len;(void)off;return 0;
+}
+static void name_addr(uintptr_t a,char *buf,size_t len){
+    char mod[64];uintptr_t off=0;
+    if(a&&nvg_link_name_address(a,mod,sizeof(mod),&off))snprintf(buf,len," (%s+%#lx)",mod,(unsigned long)off);
+    else if(code_lo&&a>=code_lo&&a<code_hi)snprintf(buf,len," (guest code +%#lx)",(unsigned long)(a-code_lo));
+    else buf[0]=0;
+}
+/* Classify p and describe it in buf. Exported for tests and tools. */
+int nvg_guest_heap_describe(const void *p,char *buf,size_t len){
+    uintptr_t a=(uintptr_t)p;int cls;
+    unsigned i=freed_slot(a);
+    uintptr_t fp=__atomic_load_n(&freed[i].p,__ATOMIC_ACQUIRE);
+    uintptr_t fpc=__atomic_load_n(&freed[i].pc,__ATOMIC_RELAXED),fsz=__atomic_load_n(&freed[i].size,__ATOMIC_RELAXED);
+    char mod[96],at[96];uintptr_t off=0;
+    int in_module=a&&nvg_link_name_address(a,mod,sizeof(mod)-16,&off);
+#ifdef __APPLE__
+    if(p&&heap_owner(p))cls=NVG_HEAP_LIVE;else
+#endif
+    if(a&&fp==a)cls=NVG_HEAP_FREED;
+    else if(in_module||(code_lo&&a>=code_lo&&a<code_hi))cls=NVG_HEAP_GUEST_IMAGE;
+    else cls=NVG_HEAP_UNKNOWN;
+    if(buf&&len){
+        if(cls==NVG_HEAP_FREED){
+            name_addr(fpc,at,sizeof(at));
+            snprintf(buf,len,"ptr=%#lx class=freed (last freed through nvg_free/nvg_realloc by guest pc %#lx%s, %lu bytes)",
+                (unsigned long)a,(unsigned long)fpc,at,(unsigned long)fsz);
+        }else if(cls==NVG_HEAP_GUEST_IMAGE){
+            name_addr(a,at,sizeof(at));
+            snprintf(buf,len,"ptr=%#lx class=guest-image%s (inside a loaded ELF image: static data, never heap)",(unsigned long)a,at);
+        }else snprintf(buf,len,"ptr=%#lx class=%s%s",(unsigned long)a,heap_class_name[cls],
+                cls==NVG_HEAP_UNKNOWN?" (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)":"");
+    }
+    return cls;
+}
+__attribute__((noreturn,noinline,cold))
+static void heap_fatal(const char *op,const void *p,size_t n,uintptr_t pc){
+    static char msg[640];char what[384],where[96];
+    nvg_guest_heap_describe(p,what,sizeof(what));
+    name_addr(pc,where,sizeof(where));
+    snprintf(msg,sizeof(msg),"NVG_GUEST_HEAP_FATAL op=%s size=%lu caller=%#lx%s %s\n",op,(unsigned long)n,(unsigned long)pc,where,what);
+#ifdef __APPLE__
+    __atomic_store_n(&crash_info.message,(uint64_t)(uintptr_t)msg,__ATOMIC_RELEASE);
+#endif
+    size_t len=strlen(msg);
+    for(size_t off=0;off<len;){ssize_t w=write(2,msg+off,len-off);if(w<=0)break;off+=(size_t)w;}
+    abort();
+}
+void nvg_free(void *p){
+    if(!p)return;
+    heap_owner_t z=heap_owner(p);
+    if(!z)heap_fatal("free",p,0,(uintptr_t)__builtin_return_address(0));
+    size_t sz=block_size(p);
+    untrack(p);freed_note((uintptr_t)p,(uintptr_t)__builtin_return_address(0),sz);
+    heap_free(z,p);
+}
 void *nvg_realloc(void *p,size_t n) {
-    if(p && !n){untrack(p);free(p);return NULL;}
+    if(!p)return nvg_malloc_at(n,(uintptr_t)__builtin_return_address(0));
+    heap_owner_t z=heap_owner(p);
+    if(!z)heap_fatal("realloc",p,n,(uintptr_t)__builtin_return_address(0));
+    if(!n){size_t sz=block_size(p);untrack(p);freed_note((uintptr_t)p,(uintptr_t)__builtin_return_address(0),sz);heap_free(z,p);return NULL;}
     if(n>PTRDIFF_MAX){linux_errno=12;return NULL;}
-    size_t old=p?block_size(p):0;
-    uintptr_t was=(uintptr_t)p;   /* the old block's address, only as the site table's key (never dereferenced) */
+    size_t old=block_size(p);
+    uintptr_t was=(uintptr_t)p;   /* the old block's address, only as a table key (never dereferenced) */
     __asm__("" : "+r"(was));       /* an opaque integer to GCC's -Wuse-after-free, which follows p into site_del */
-    void *q=realloc(p,n?n:1);if(!q){linux_errno=12;return NULL;}
-    if(!was)return track(q);
-    if((uintptr_t)q!=was){site_del((void *)was);site_add(q,(uintptr_t)__builtin_return_address(0));}
+    void *q=heap_realloc(z,p,n);if(!q){linux_errno=12;return NULL;}
+    if((uintptr_t)q!=was){site_del((void *)was);site_add(q,(uintptr_t)__builtin_return_address(0));
+        freed_note(was,(uintptr_t)__builtin_return_address(0),old);}
     __atomic_add_fetch(&guest_live_bytes,block_size(q),__ATOMIC_RELAXED);
     __atomic_sub_fetch(&guest_live_bytes,old,__ATOMIC_RELAXED);
     return q;
