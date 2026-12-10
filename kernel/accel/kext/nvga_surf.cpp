@@ -744,8 +744,10 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                     bind = nvgak::cache_bind(accel_, res, surf);
                     if (bind == NVGA_ST_OK)
                         NVGA_SLOT("cache: bound at grant/export");
-                    else
+                    else {
                         NVGA_NOT_YET("cache: bind at grant/export refused");
+                        IOLog("NVGA: cache: bind of surface %u plane %u refused: 0x%x\n", id, idx, bind);
+                    }
                 }
                 // 15th K1: the family pages a device cache off on a CPU lock only when its video memory is wired
                 // (IOAccelResource2::pageoffIfNeeded, 25G342), which its own GPU use does and NVGA's grant did not.

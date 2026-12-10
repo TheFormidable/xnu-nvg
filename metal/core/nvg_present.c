@@ -302,6 +302,56 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     uint64_t alloc = 0; uint32_t type = 0;
     if (nvg_present_import_shape(d, desc, p->bytes_per_row, &alloc, &type, why, why_len)) return -1;
     const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    /* K1 24H241 (WindowServer abort at the first desktop capture after login, 2026-12-10): a second texture on a plane
+     * this process has imported already (the display's surface, as the capture's destination) imported it again; the
+     * driver refused the second import (-2, NVGA "bind at grant/export refused") and SkyLight aborted on the nil
+     * texture. The plane's memory is imported once per process: a further exact texture is another image on it. */
+    {
+        struct nvg_surface_texture *x = NULL;
+        int *refs = NULL;
+        pthread_mutex_lock(&pd->mu);
+        for (x = pd->list; x; x = x->next)
+            if (x->surface == p->surface && x->plane == p->plane && x->tex && !x->copy && !x->buf && !x->stale && x->memory &&
+                x->bytes == bytes)
+                break;
+        if (x) {
+            if (!x->mem_refs && (x->mem_refs = malloc(sizeof *x->mem_refs)) != NULL) *x->mem_refs = 1;
+            if (x->mem_refs) { __atomic_add_fetch(x->mem_refs, 1, __ATOMIC_ACQ_REL); refs = x->mem_refs; }
+        }
+        const VkDeviceMemory shared = refs ? x->memory : VK_NULL_HANDLE;
+        const uint32_t xblock = refs ? x->block : 0;
+        pthread_mutex_unlock(&pd->mu);
+        if (refs) {
+            uint32_t seed = 0;
+            struct nvg_texture *t = NULL;
+            int tr = p->owner ? k.seed(k.ctx, p->owner, &seed) : -1;
+            if (tr) nvg_say(why, why_len, "IOSurface %u plane %u: its seed cannot be read", p->surface, p->plane);
+            if (!tr)
+                tr = nvg_texture_create_on_memory_ex(d, desc, shared, 0, p->bytes_per_row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
+                                                     &t, why, why_len);
+            struct nvg_surface_texture *st = (!tr && t) ? calloc(1, sizeof *st) : NULL;
+            if (!st) {
+                if (t) nvg_texture_destroy(d, t);
+                __atomic_sub_fetch(refs, 1, __ATOMIC_ACQ_REL);   /* the first texture still holds it: never 0 here */
+                if (!tr) nvg_say(why, why_len, "no memory");
+                return tr ? tr : VK_ERROR_OUT_OF_HOST_MEMORY;
+            }
+            st->tex = t; st->memory = shared; st->mem_refs = refs; st->surface = p->surface; st->plane = p->plane;
+            st->bytes = bytes; st->owner = p->owner; st->seed = seed; st->block = xblock;
+            if (k.log) {
+                char line[160];
+                snprintf(line, sizeof line, "IOSurface %u plane %u: another texture on the memory this process imported already",
+                         p->surface, p->plane);
+                k.log(k.ctx, line);
+            }
+            pthread_mutex_lock(&pd->mu);
+            st->next = pd->list; pd->list = st;
+            pd->st.textures++;
+            pthread_mutex_unlock(&pd->mu);
+            *out = st;
+            return 0;
+        }
+    }
     /* The driver's LINEAR image may need more than the plane's bytes: its height is padded (a 1920x1080 BGRA8 image
      * takes 7680 x 1152 bytes on the RTX 5050, 15th K1). Vulkan binds an image only to memory of its full size, so the
      * grant asks NVGA for that much, rounded to a page (NVGA rounds its reservation); the IOSurface's visible size does not change. A plane whose
@@ -633,6 +683,10 @@ static void st_unlink(struct nvg_device *d, struct nvg_surface_texture *st)
 }
 static void st_free_memory(struct nvg_device *d, struct nvg_surface_texture *st)
 {
+    if (st->mem_refs) {   /* shared import: only the last texture on it frees the memory */
+        if (__atomic_sub_fetch(st->mem_refs, 1, __ATOMIC_ACQ_REL) != 0) { free(st); return; }
+        free(st->mem_refs);
+    }
     /* queued after the resource's release, so it runs after it: the memory outlives what is bound to it */
     if (nvg_dev_defer_fn(d, free_memory, (void *)st->memory)) {
         /* no memory for the entry: the GPU may still use the memory, so it goes once the device is idle */

@@ -126,6 +126,7 @@ struct nvg_surface_texture {
     void *owner;                   /* struct nvg_surface_plane.owner */
     uint32_t seed;                 /* the plane's seed as of its last grant (read before it) */
     struct nvg_surface_texture *next;   /* the device's list (internal) */
+    int *mem_refs;                 /* exact textures of one plane in this process share its import: the last frees it */
 };
 /* newTextureWithDescriptor:iosurface:plane:. The exact import first (route P1: the texture IS the plane's video
  * memory); when the driver's image cannot be that memory (row pitch, size) or NVGA refuses the grant, the copy route
