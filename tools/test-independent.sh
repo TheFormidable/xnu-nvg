@@ -44,7 +44,7 @@ require_file() {
   [ -s "$1" ] || { echo "NVG_TEST missing build artifact: $1; run tools/build-independent.sh all first" >&2; exit 2; }
 }
 for f in "$BUILD/libnvg_abi.dylib" "$BUILD/libnvg_tls.dylib" "$BUILD/libnvg_vulkan.dylib" \
-         "$BUILD/test_nvml" "$BUILD/test_inproc_icd" "$BUILD/test_nvg_ngi" "$BUILD/air2nvvm_lib_test"; do
+         "$BUILD/test_nvml" "$BUILD/test_inproc_icd" "$BUILD/test_icd_preflight" "$BUILD/test_nvg_ngi" "$BUILD/air2nvvm_lib_test"; do
   require_file "$f"
 done
 [ -r "$VULKAN_INCLUDE/vulkan/vulkan.h" ] || { echo "Vulkan headers missing: $VULKAN_INCLUDE" >&2; exit 2; }
@@ -74,7 +74,9 @@ run ngi-refusal-suite env -u NVG_RUNTIME_LIB bash "$ROOT/native/build_ngi.sh"
 run air2nvvm-fixtures bash "$ROOT/research/nvvm_graphics/air2nvvm/build_macos.sh"
 
 if [ "$WITH_REAL_ICD" = 1 ]; then
-  run real-icd-enumeration bash "$ROOT/native/build_ngi.sh" --run "$BUILD/libnvg_vulkan.dylib"
+  # Loads the vendor closure and enumerates the physical GPU; never creates VkDevice.
+  run real-icd-preflight "$BUILD/test_icd_preflight" "$BUILD/libnvg_vulkan.dylib"
+  run ngi-real-runtime env NVG_RUNTIME_LIB="$BUILD/libnvg_vulkan.dylib" bash "$ROOT/native/build_ngi.sh" --run
 fi
 if [ "$WITH_GPU" = 1 ]; then
   cycles=${NVG_GPU_TEST_CYCLES:-1}
