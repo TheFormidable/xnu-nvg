@@ -31,6 +31,10 @@ rm -f "$out.tool" "$out.glvc"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"
 "$out.exec"; rm -f "$out.exec"
+# the copy-once rule for no-copy ranges (nvg_sealed.h): synthetic regions, and this process's own mappings on a Mac
+$cc -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.seal" "$here/test_sealed.c" && "$out.seal" || { rm -f "$out.seal"; exit 1; }
+rm -f "$out.seal"
 # Metal library containers (NVGMetal M3): synthetic fixture; pass real .metallib paths to test_metallib by hand
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-sanitize-recover=all \
     -fno-omit-frame-pointer -o "$out.mtlb" "$here/test_metallib.c" "$here/nvg_metallib.c"

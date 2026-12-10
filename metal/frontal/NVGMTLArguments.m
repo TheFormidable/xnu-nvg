@@ -13,6 +13,7 @@
 #import <objc/runtime.h>
 #include <stdatomic.h>
 #include "nvg_args.h"
+#include "nvg_sealed.h"   /* the copy-once rule for no-copy ranges */
 #include "air2nvvm_api.h"
 
 /* each kind of refusal logged once per process (an app may call it every frame) */
@@ -592,6 +593,17 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 }
 
 /* ==== the device =================================================================================================== */
+/* runs the caller's deallocator of a no-copy range NVGMetal copied, when the copy goes */
+@interface NVGMTLNoCopyRelease : NSObject
+@property (nonatomic) void *pointer;
+@property (nonatomic) NSUInteger length;
+@property (nonatomic, copy) void (^block)(void *, NSUInteger);
+@end
+@implementation NVGMTLNoCopyRelease
+- (void)dealloc { if (_block) _block(_pointer, _length); }
+@end
+static char kNoCopyReleaseKey;
+
 @implementation NVGMTLDevice (Arguments)
 /* Tier 2 (gpuResourceID and gpuAddress written by the app) is implemented; it is announced once the GPU probe passes.
  * argumentBuffersSupport is package P6's (NVGMTLCaps.m): Tier 2 when the claim ARGBUF_TIER2 has that run. */
@@ -640,6 +652,35 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
         NVGMTLLog("newBufferWithBytesNoCopy: storage mode %lu refused (the app's pages are shared memory)", (unsigned long)st);
         return nil;
     }
+    id<MTLBuffer> b = [self nvgImportBytesNoCopy:p length:length options:options deallocator:deallocator];
+    if (b) return b;
+    /* K1 24H241 (2026-12-10): WindowServer's 4K no-copy buffers (66 MB) are pages the ICD will not import (-2), and a
+     * nil here left SkyLight without its composite. NullMoth's fork copies such a range once when it is mapped read only
+     * and privately (nothing but a protection change can alter its bytes, so the copy stays exact); the same rule here,
+     * in nvg_sealed.h. The copy is a Shared buffer of NVGMetal's own; the caller's deallocator runs when it goes. */
+    if (!nvg_seal_range_here(p, length)) {
+        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): not imported, and the pages are writable or shared: no copy",
+                  (unsigned long)length, p);
+        return nil;
+    }
+    MTLResourceOptions own = (options & ~MTLResourceStorageModeMask) | MTLResourceStorageModeShared;
+    id<MTLBuffer> copy = [self newBufferWithBytes:p length:length options:own];
+    if (!copy) { NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): the copy failed too", (unsigned long)length, p); return nil; }
+    if (deallocator) {
+        NVGMTLNoCopyRelease *rel = [NVGMTLNoCopyRelease new];
+        rel.pointer = p; rel.length = length; rel.block = deallocator;
+        objc_setAssociatedObject(copy, &kNoCopyReleaseKey, rel, OBJC_ASSOCIATION_RETAIN);
+    }
+    static _Atomic int said;
+    if (!atomic_fetch_add(&said, 1))
+        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): not importable, read only and private: copied once (NullMoth's rule)",
+                  (unsigned long)length, p);
+    return copy;
+}
+/* the import alone: newTextureWithBytesNoCopy needs the caller's pages themselves, never a copy */
+- (id<MTLBuffer>)nvgImportBytesNoCopy:(void *)p length:(NSUInteger)length options:(MTLResourceOptions)options
+                          deallocator:(void (^)(void *, NSUInteger))deallocator
+{
     struct nvg_buffer *b = NULL;
     struct nvg_nocopy *nc = NULL;
     char why[200];
