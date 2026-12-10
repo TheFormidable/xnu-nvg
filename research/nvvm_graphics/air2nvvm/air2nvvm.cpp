@@ -2087,10 +2087,13 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
         if (it != buf.end()) { if (it->second != buf[p]) bad(I, "mixes two blocks"); continue; }
         buf[I] = buf[p]; work.push_back(I);
       } else if (auto *ld = dyn_cast<LoadInst>(I)) {
-        if (ld->isAtomic()) bad(I, "with an atomic load");
+        if (ld->isAtomic() && buf[p]->as != 3) bad(I, "with an atomic load");
       } else if (auto *st = dyn_cast<StoreInst>(I)) {
         if (st->getValueOperand() == p) bad(I, "stored to memory");
-        if (st->isAtomic()) bad(I, "with an atomic store");
+        if (st->isAtomic() && buf[p]->as != 3) bad(I, "with an atomic store");
+      } else if (auto *rmw = dyn_cast<AtomicRMWInst>(I); rmw && buf[p]->as == 3) {
+        // threadgroup atomics: add/sub on an aligned word (see below); anything else is refused where it is lowered
+        if (rmw->getValOperand() == p) bad(I, "stored to memory");
       } else bad(I, "used by an unsupported instruction");
     }
   }
@@ -2259,6 +2262,28 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
       st->eraseFromParent();
     }
   };
+  // threadgroup atomics (Metal's atomic_uint / atomic_int in threadgroup memory): the form NVIDIA's own lowering gives a
+  // GLSL atomicAdd on shared (results/*/dialect/b_sh_atomic): an access chain to the word and
+  //   nv.glv.atomic_p3_i(ptr, value, (op << 16) | 1, undef)   -> the old value        (add is op 1; as the buffer form)
+  // Only the ops that form has been measured for are accepted (add, and sub as an add of the negation). A relaxed atomic
+  // load or store of an aligned word is the word's plain load or store (a 32-bit shared access is single-copy atomic).
+  std::vector<AtomicRMWInst *> rmws;
+  for (Instruction &I : instructions(F))
+    if (auto *r = dyn_cast<AtomicRMWInst>(&I); r && buf.count(r->getPointerOperand())) rmws.push_back(r);
+  for (AtomicRMWInst *r : rmws) {
+    const WordBlock *w = buf[r->getPointerOperand()];
+    if (w->unit < 4) bad(r, "atomic on a threadgroup block that has sub-word accesses");
+    if (!r->getType()->isIntegerTy(32) || r->getAlign().value() < 4) bad(r, "atomic that is not an aligned 32-bit integer");
+    if (r->getOperation() != AtomicRMWInst::Add && r->getOperation() != AtomicRMWInst::Sub) bad(r, "atomic op without a measured threadgroup form (only add and sub)");
+    B.SetInsertPoint(r);
+    Value *v = r->getValOperand();
+    if (r->getOperation() == AtomicRMWInst::Sub) v = B.CreateNeg(v);
+    Value *pt = word(w, B.CreateLShr(off[r->getPointerOperand()], 2));
+    auto f = X.decl("nv.glv.atomic_p3_i", i32, {pt->getType(), i32, i32, i32});
+    Value *old = B.CreateCall(f, {pt, v, B.getInt32(1 << 16 | 1), UndefValue::get(i32)});
+    r->replaceAllUsesWith(old);
+    r->eraseFromParent();
+  }
   for (Instruction *I : mem) {
     B.SetInsertPoint(I);
     if (const WordBlock *w = buf[accPtr(I)]; w->as == 3 && w->unit < 4) { unitAccess(I, w, off[accPtr(I)]); continue; }
