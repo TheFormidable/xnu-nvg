@@ -22,6 +22,7 @@
 #include "nvga_layout.h"
 #include "nvga_wsurf.h"
 #include "nvga_fam.h"
+#include "nvga_gpusel.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IORangeAllocator.h>
@@ -427,6 +428,7 @@ bool NVGAccelerator::start(IOService *provider)
             wl->release();
         }
     }
+    nvgak::gpusel_publish(this, pci);   // read-only diagnostics: GPU census and the selection policy's answer
     nvga_stay_loaded(this);
     setProperty("nvga-layout", nvgak::layout_text());
     OSString *inherited_gl = OSDynamicCast(OSString, getProperty("IOGLBundleName"));
