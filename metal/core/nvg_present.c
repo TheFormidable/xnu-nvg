@@ -32,6 +32,7 @@ struct present_dev {
 static uint64_t now_ns(void);
 struct present_dev;
 static void p3_free_all(struct nvg_device *d, struct present_dev *pd);
+static void st_destroy_now(struct nvg_device *d, struct nvg_surface_texture *st);
 static void p3_trim(struct nvg_device *d, struct present_dev *pd);
 static uint32_t *own_slot(struct present_dev *pd, uint32_t surface, uint32_t plane, int make)
 {
@@ -66,7 +67,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
     struct present_dev *pd = p;
     /* textures the frontal never destroyed: their images and memory go with the device (the GPU is idle) */
     p3_free_all(d, pd);
-    while (pd->list) nvg_present_texture_destroy(d, pd->list);
+    while (pd->list) st_destroy_now(d, pd->list);
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
 }
@@ -444,6 +445,7 @@ static int p2_create(struct nvg_device *d, struct present_dev *pd, const struct 
 static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct nvg_present_kernel *k,
                      const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, const char *prior,
                      struct nvg_surface_texture **out, char *why, size_t why_len);
+static int same_desc(const struct nvg_texture_desc *a, const struct nvg_texture_desc *b);
 
 static void say_more(char *why, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void say_more(char *why, size_t n, const char *fmt, ...)
@@ -451,6 +453,17 @@ static void say_more(char *why, size_t n, const char *fmt, ...)
     const size_t used = why ? strlen(why) : 0;
     if (!why || used + 1 >= n) return;
     va_list a; va_start(a, fmt); vsnprintf(why + used, n - used, fmt, a); va_end(a);
+}
+
+static struct nvg_surface_texture *p2_find(struct present_dev *pd, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p)
+{
+    struct nvg_surface_texture *r = NULL;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *x = pd->list; x && !r; x = x->next)
+        if (x->copy && !x->stale && x->surface == p->surface && x->plane == p->plane && x->row_bytes == p->bytes_per_row &&
+            same_desc(&x->tex->desc, desc)) { x->users++; pd->st.cpu_shared++; r = x; }
+    pthread_mutex_unlock(&pd->mu);
+    return r;
 }
 
 int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
@@ -468,8 +481,14 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     char prior[512];
     snprintf(prior, sizeof prior, "%s", why && why[0] ? why : "refused");
     /* P2 when the exact import was refused for this plane after the route was possible at all */
-    if (full && tried) {
+    /* NVG_PRESENT_NO_COPY_ROUTE=1 skips P2 (exact, then P3 straight, as the fork does: it never copies by the GPU) */
+    const char *no_p2 = getenv("NVG_PRESENT_NO_COPY_ROUTE");
+    if (full && tried && !(no_p2 && no_p2[0] && no_p2[0] != '0')) {
         char why2[256] = "";
+        if ((*out = p2_find(pd, desc, p)) != NULL) {   /* the copy route's image of this surface is shared like P3's */
+            if (why && why_len) nvg_say(why, why_len, "ok (copy route)");
+            return 0;
+        }
         const int r2 = p2_create(d, pd, &k, desc, p, out, why2, sizeof why2);
         if (!r2) {
             if (k.log) {   /* every surface on the copy route, with the reason the exact import gave (NVG-ACC's log) */
@@ -701,6 +720,7 @@ static int p2_create(struct nvg_device *d, struct present_dev *pd, const struct 
     st->tex = t; st->buf = b; st->memory = mem; st->surface = p->surface; st->plane = p->plane; st->bytes = b->length;
     st->owner = p->owner; st->seed = seed; st->block = block;
     st->copy = 1; st->row_texels = p->bytes_per_row / bpe;
+    st->users = 1; st->row_bytes = p->bytes_per_row; st->width = desc->width; st->height = desc->height; st->bpe = bpe;
     pthread_mutex_lock(&pd->mu);
     st->next = pd->list; pd->list = st;
     pd->st.textures++; pd->st.copy_textures++; pd->st.imports++;
@@ -736,18 +756,24 @@ static void st_free_memory(struct nvg_device *d, struct nvg_surface_texture *st)
 
 static void p3_unuse(struct nvg_device *d, struct present_dev *pd, struct nvg_surface_texture *st);
 
-void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
+/* the entry and its resources now (the GPU may still use them: the releases are deferred) */
+static void st_destroy_now(struct nvg_device *d, struct nvg_surface_texture *st)
 {
-    if (!st) return;
-    if (st->cpu) {   /* a P3 image is shared and kept: the texture lets go of it, the cache frees it later */
-        struct present_dev *pd = pd_of(d, 0);
-        if (pd) p3_unuse(d, pd, st);
-        return;
-    }
     st_unlink(d, st);
     if (st->tex) nvg_texture_destroy(d, st->tex);   /* its image and views by the textures package's deferred release */
     if (st->buf) nvg_buffer_destroy(d, st->buf);    /* foreign: the device's deferred release leaves the memory alone */
     st_free_memory(d, st);
+}
+
+void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    if (!st) return;
+    if (st->cpu || st->copy) {   /* a P3 or P2 image is shared and kept: the texture lets go of it, the cache frees it later */
+        struct present_dev *pd = pd_of(d, 0);
+        if (pd) p3_unuse(d, pd, st);
+        return;
+    }
+    st_destroy_now(d, st);
 }
 
 void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture *st)
@@ -1061,8 +1087,15 @@ static int p2_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
 static uint64_t p3_bytes(const struct nvg_surface_texture *st) { return (uint64_t)st->width * st->bpe * st->height; }
 
 /* frees an image no list holds (the GPU may still use it: the textures package defers the release) */
+static void st_free_memory(struct nvg_device *d, struct nvg_surface_texture *st);
 static void p3_free(struct nvg_device *d, struct present_dev *pd, struct nvg_surface_texture *st)
 {
+    if (st->copy) {   /* a P2 image, kept idle: its resources and the import's memory after them */
+        nvg_texture_destroy(d, st->tex);
+        if (st->buf) nvg_buffer_destroy(d, st->buf);
+        st_free_memory(d, st);
+        return;
+    }
     if (st->tex) nvg_texture_destroy(d, st->tex);
     if (pd->k.surface_release && st->owner) pd->k.surface_release(pd->k.ctx, st->owner);
     free(st);
@@ -1081,10 +1114,10 @@ static void p3_evict(struct nvg_device *d, struct present_dev *pd, int force)
         struct nvg_surface_texture **victim = NULL;
         for (struct nvg_surface_texture **pp = &pd->list; *pp; pp = &(*pp)->next) {
             struct nvg_surface_texture *x = *pp;
-            if (!x->cpu || x->users) continue;
+            if (!(x->cpu || x->copy) || x->users) continue;
             idle++; bytes += p3_bytes(x);
             if (!oldest || x->idle_ns < (*oldest)->idle_ns) oldest = pp;
-            if (!victim && (force || now - x->idle_ns >= NVG_PRESENT_P3_KEEP_NS)) victim = pp;
+            if (!victim && (force || x->stale || now - x->idle_ns >= NVG_PRESENT_P3_KEEP_NS)) victim = pp;
         }
         if (!victim && oldest && (idle > NVG_PRESENT_P3_KEEP_MAX || bytes > P3_KEEP_BYTES)) victim = oldest;
         if (!victim) break;
@@ -1092,6 +1125,7 @@ static void p3_evict(struct nvg_device *d, struct present_dev *pd, int force)
         *victim = x->next;
         x->next = gone; gone = x;
         pd->st.textures--; pd->st.cpu_evicted++;
+        if (x->copy) pd->st.copy_textures--;
     }
     pthread_mutex_unlock(&pd->mu);
     while (gone) { struct nvg_surface_texture *x = gone; gone = x->next; p3_free(d, pd, x); }
@@ -1103,8 +1137,9 @@ static void p3_free_all(struct nvg_device *d, struct present_dev *pd)
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture **pp = &pd->list; *pp;) {
         struct nvg_surface_texture *x = *pp;
-        if (!x->cpu) { pp = &x->next; continue; }
+        if (!x->cpu && !x->copy) { pp = &x->next; continue; }
         *pp = x->next; x->next = gone; gone = x; pd->st.textures--;
+        if (x->copy) pd->st.copy_textures--;
     }
     pthread_mutex_unlock(&pd->mu);
     while (gone) { struct nvg_surface_texture *x = gone; gone = x->next; p3_free(d, pd, x); }
