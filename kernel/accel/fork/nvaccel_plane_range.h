@@ -1,8 +1,8 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  * Reused unchanged from TheFormidable/nvidia-macos-driver kexts/NVRM/accel/nvaccel_plane_range.h (fable a1850570), written in this project
- * (commits 218d0037); the fork's copy carries the repository's boilerplate header. NVGAccelerator uses it as is:
- * docs/NVGA-A4-reuso-fork.md says where.
+ * (commits 218d0037); the fork's copy carries the repository's boilerplate header. Kept as a reference-only test oracle;
+ * production plane and range checks are implemented in src/nvga_core.c.
  */
 
 // One plane of a two-plane IOSurface (NV12: luma, then interleaved chroma) backed by its own VRAM.

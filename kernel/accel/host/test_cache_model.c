@@ -24,14 +24,14 @@ struct world {
     uint64_t t_family_current; /* the family makes system memory current by itself (no copy of NVGA's)    */
     uint64_t t_gone;           /* the resource stops naming the plane                                     */
     uint64_t t_ready_takeover; /* another thread takes the lock first, at this time, and copies           */
-    nvaccel_pageoff_copies *c;
+    nvga_copy_timeline *c;
 };
 
 static void events(struct world *w)
 {
     if (w->now >= w->t_other_copy) {
-        unsigned long long n = nvaccel_pageoff_copy_begin(w->c);
-        nvaccel_pageoff_copy_end(w->c, n);
+        unsigned long long n = nvga_copy_ticket_issue(w->c);
+        nvga_copy_ticket_complete(w->c, n);
         w->sys_current = 1;
         w->t_other_copy = NEVER;
     }
@@ -55,8 +55,8 @@ static void lock(void *ctx)
     CHECK(!w->locked);
     /* another thread got the lock first: it pages the plane off after this wait has ended (its copy reads later) */
     if (w->now >= w->t_ready_takeover) {
-        unsigned long long n = nvaccel_pageoff_copy_begin(w->c);
-        nvaccel_pageoff_copy_end(w->c, n);
+        unsigned long long n = nvga_copy_ticket_issue(w->c);
+        nvga_copy_ticket_complete(w->c, n);
         w->sys_current = 1;
         w->t_ready_takeover = NEVER;
     }
@@ -77,7 +77,7 @@ static uint64_t now_ns(void *ctx) { return ((struct world *) ctx)->now; }
 static const struct nvga_po_ops OPS = { 0, ready, sys_current, same, unlock, lock, pause_, now_ns };
 
 static enum nvga_po_path run(struct world *w, int may_release, int pinned, struct nvga_po_stats *st,
-                             nvaccel_pageoff_copies *c)
+                             nvga_copy_timeline *c)
 {
     struct nvga_po_ops o = OPS;
     o.ctx = w;
@@ -104,7 +104,7 @@ static struct world fresh(void)
 static void paths(void)
 {
     struct nvga_po_stats st;
-    nvaccel_pageoff_copies c;
+    nvga_copy_timeline c;
 
     /* system memory already current: nothing, at once */
     memset(&st, 0, sizeof st); memset(&c, 0, sizeof c);
@@ -154,11 +154,11 @@ static void paths(void)
     CHECK(run(&w, 0, 0, &st, &c) == NVGA_PO_NOTHING);
 }
 
-/* The rules after an unlocked wait (fork/nvaccel_pageoff_recheck.h), through the model */
+/* The ticket ordering after an unlocked wait, exercised through the production model. */
 static void rechecks(void)
 {
     struct nvga_po_stats st;
-    nvaccel_pageoff_copies c;
+    nvga_copy_timeline c;
     struct world w;
 
     /* another page-off copied during the wait, before it ended: it may have read too early, copy again */

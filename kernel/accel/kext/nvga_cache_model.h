@@ -13,22 +13,21 @@
  *    (nvga_lock_owner.h). The writer's next step may need the lock (a hold, a dirty mark), so a wait with the lock held
  *    could stall the very write it waits for;
  *  - with the lock held, for 100 ms at most, otherwise (NVGA's own user client pinned it, or the thread does not hold
- *    it at one level). Those are the bounds the fork's NVAccel kept for its surface fence (2 s without the lock, 100 ms
- *    with it).
+ *    it at one level). These local limits let the GPU writer reacquire the family lock to retire its hold.
  *
  * While the lock was free, anything may have happened: another page-off of the same plane, a dirty mark, the plane
- * given back. With the lock back the page-off reads everything again and decides with the rules the fork wrote for the
- * same problem (fork/nvaccel_pageoff_recheck.h, reused unchanged): a copy that began after this wait ended has made
- * this page-off's copy; one that began before may have read too early, so this one copies again.
+ * given back. With the lock back the page-off reads everything again. A copy that began after this wait ended has made
+ * this page-off's copy; one that began before may have read too early, so this one copies again. The local copy timeline
+ * records successful copies by ticket.
  *
  * What it decides, the caller does: NVGA_PO_COPY is nvga_cpu_pageoff(force 0); NVGA_PO_FORCED is nvga_cpu_pageoff(force
- * 1) after the bound ran out with holds left (counted and logged with the writer, as 2.9 and the fork carried on after
- * their bound); every other result copies nothing. Plain C, valid C++, no kernel header.
+ * 1) after the bound ran out with holds left (counted and logged with the writer); every other result copies nothing.
+ * Plain C, valid C++, no kernel header.
  */
 #ifndef NVGA_CACHE_MODEL_H
 #define NVGA_CACHE_MODEL_H
 #include <stdint.h>
-#include "../fork/nvaccel_pageoff_recheck.h"
+#include "nvga_copy_timeline.h"
 
 #define NVGA_PO_UNLOCKED_WAIT_NS 2000000000ull   /* 2 s with the family's lock let go                   */
 #define NVGA_PO_LOCKED_WAIT_NS   100000000ull    /* 100 ms with it held                                 */
@@ -61,7 +60,7 @@ struct nvga_po_stats {
 
 /* Lock held on entry and on return. may_release: nvga_owner_may_release for the current thread. pinned:
  * nvga_owner_pinned_by (only for the counters). */
-static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvaccel_pageoff_copies *c, int may_release,
+static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvga_copy_timeline *c, int may_release,
                                                int pinned, struct nvga_po_stats *st)
 {
     st->runs++;
@@ -87,7 +86,7 @@ static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvac
     }
     /* What the copy would act on, as it stood with the lock held. was_current is 0 here (sys_current said so). */
     const int was_current = 0;
-    const unsigned long long copies0 = nvaccel_pageoff_copies_started(c);
+    const unsigned long long copies0 = nvga_copy_timeline_snapshot(c);
     const uint64_t t0 = o->now_ns(o->ctx);
     st->unlocked_waits++;
     o->unlock(o->ctx);
@@ -96,7 +95,7 @@ static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvac
     for (;;) {
         o->pause(o->ctx, 0);
         /* read before the lock is back: a copy that begins from here on reads the video memory after this wait ended */
-        copies1 = nvaccel_pageoff_copies_started(c);
+        copies1 = nvga_copy_timeline_snapshot(c);
         o->lock(o->ctx);
         if (!o->same(o->ctx))
             break;
@@ -112,11 +111,11 @@ static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvac
         return NVGA_PO_GONE;
     }
     const int current_now = o->sys_current(o->ctx);
-    if (nvaccel_pageoff_already_done(c, was_current, current_now, copies0, copies1)) {
+    if (nvga_pageoff_copy_is_redundant(c, was_current, current_now, copies0, copies1)) {
         st->already++;
         return NVGA_PO_DONE_BY_OTHER;
     }
-    if (current_now && nvaccel_pageoff_copied_after(c, copies0))
+    if (current_now && nvga_copy_completed_after(c, copies0))
         st->recopied++;
     if (r)
         return NVGA_PO_COPY;
@@ -124,9 +123,8 @@ static inline enum nvga_po_path nvga_po_decide(const struct nvga_po_ops *o, nvac
     return NVGA_PO_FORCED;
 }
 
-/* The bit of the family's validity words this resource uses (the device cache resource of one plane has one level):
- * the one bit set in either word, or bit 0 for a fresh resource; 0 when more than one bit is set (not understood: the
- * words are then left alone). Same rule as nvaccel_valid_bit of the fork's plane range rules. */
+/* Pick the one validity lane represented by the family words. A fresh resource uses lane 0; ambiguous multi-lane state
+ * is rejected so the caller leaves those words unchanged. */
 static inline uint16_t nvga_po_valid_bit(uint16_t sys_valid, uint16_t vram_valid)
 {
     const uint16_t m = (uint16_t) (sys_valid | vram_valid);

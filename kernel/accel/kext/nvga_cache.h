@@ -18,7 +18,7 @@ struct nvga_cache_res {
     uint32_t id;                    // the core plane's surface id while bound (nvga_surf.cpp side table), 0 otherwise
     uint64_t bytes, bpr;            // slot 62's answer: video memory bytes and bytes per row of the plane
     uint64_t sys_off;               // P6: the plane's offset in the IOSurface's memory (getBackingLevelOffset)
-    nvaccel_pageoff_copies copies;  // fork/nvaccel_pageoff_recheck.h: this resource's page-off copies
+    nvga_copy_timeline copies;      // local tickets for successful copies made by this resource
     uint64_t seen;                  // the IOSurface's CPU counters when NVGA last made its video memory current
     uint32_t seen_valid;
     uint16_t bit;                   // the bit of the family's validity words for this plane (nvga_po_valid_bit)
