@@ -29,6 +29,8 @@ try $q $src2 -c:v libaom-av1 -cpu-used 4 -b:v 400k -g 60 -lag-in-frames 16 -aom-
 try $q $src2 -c:v libaom-av1 -cpu-used 8 -b:v 500k -g 30 -tile-columns 2 -tile-rows 1 -aom-params sb-size=128:aq-mode=1 -f ivf av1_tiles.ivf
 try $q $src2 -c:v libaom-av1 -cpu-used 8 -b:v 500k -g 30 -aom-params film-grain-test=2 -f ivf av1_grain.ivf
 try $q $src2 -c:v libaom-av1 -cpu-used 8 -pix_fmt yuv420p10le -b:v 500k -g 30 -f ivf av1_10bit.ivf
+# zoom: libaom answers with global motion (rotation/zoom models, subexp-coded parameters)
+try $q -f lavfi -i testsrc2=size=320x240:rate=30 -vf "zoompan=z='1+0.01*on':d=1:s=320x240:fps=30,format=yuv420p10le" -frames:v 30 -c:v libaom-av1 -cpu-used 4 -aom-params enable-global-motion=1 -f ivf av1_globalmotion.ivf
 try $q $src2 -c:v libaom-av1 -cpu-used 8 -b:v 500k -g 30 -error-resilient 1 -aom-params tune-content=screen -f ivf av1_er_sc.ivf
 try $q $src2 -c:v libaom-av1 -cpu-used 8 -pix_fmt yuv444p -b:v 800k -g 30 -f ivf av1_444_refused.ivf
 try $q $src2 -c:v libaom-av1 -cpu-used 8 -pix_fmt gray -b:v 300k -g 30 -f ivf av1_mono_refused.ivf
