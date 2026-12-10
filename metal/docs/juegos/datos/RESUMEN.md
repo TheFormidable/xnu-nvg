@@ -3,7 +3,7 @@
 Inventario hecho el 2026-12-04 en el Mac (x86_64, macOS 26.7, SDK de macOS 26.5), solo con CPU y lectura: no se abrió
 ni se ejecutó ninguno de los dos juegos y no se tocó nada en /Applications. Aquí solo hay datos derivados (nombres de
 API y de funciones, recuentos, motivos, sha256). Los binarios, los metallibs recortados y los módulos AIR se quedan
-fuera del repo, en `~/nullmoth-claude/p9-juegos/`. Los scripts están en `metal/tools/juegos/` (python3, solo
+fuera del repo, en el archivo local del laboratorio anterior (ruta no disponible). Los scripts están en `metal/tools/juegos/` (python3, solo
 biblioteca estándar) y la sección "Cómo se rehace" dice cómo volver a generarlo.
 
 ## Las dos .app
@@ -176,5 +176,5 @@ python3 -I metal/tools/juegos/shaders_xml_asphalt.py "/Applications/Asphalt 8+.a
 python3 -I metal/tools/juegos/unityfs.py /Applications/AngryBirdsReloaded.app/Contents/Resources/Data/data.unity3d <datos>/unityfs_angry.json --buscar
 ```
 
-Aquí `<datos>` es `metal/docs/juegos/datos` y `<p9>` es `~/nullmoth-claude/p9-juegos`. `metallibs.json`, `api.json`
+Aquí `<datos>` es `metal/docs/juegos/datos` y `<p9>` es el archivo local del laboratorio anterior (ruta no disponible). `metallibs.json`, `api.json`
 y `mapa_sdk.json` se copian de `<p9>` a `<datos>` (`api.json` con el nombre `api_metal.json`).

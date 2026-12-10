@@ -341,7 +341,7 @@ Falta compilar en el Mac `nvxnu_kpi_xnu.c` y `nvxnu_service.cpp`, que solo compi
 ## 11. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
 
 `s148/k1-cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:
-`~/nullmoth-claude/k1/cuda-gate/s148/runs/k1cu1/` y `s146/runs/s148-k1cu1/probe.log`.
+archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-k1cu1/probe.log`.
 
 - rc 4 (cuInit no llega a terminar, como se esperaba). Líneas Xid/assert del kernel: 0 antes y 0 después.
   WindowServer no cambió.
@@ -364,7 +364,7 @@ antes que U2 compile y enlace.
 
 Lanzados por el hilo del arranque con la autorización escrita de Isaac, sobre NVGRM con `nvidia-uvm` dentro
 (`claude/nvgrm-uvm-u4`, U0–U2 y U4 del hilo de la nube sobre el U3 de este documento). Ficheros:
-`~/nullmoth-claude/k1/cuda-gate/s148/runs/{k1cu2,k1rt1}` y `s146/runs/s148-{k1cu2,k1rt1}/probe.log`.
+archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-{k1cu2,k1rt1}/probe.log`.
 
 **Kexts del arranque** (`kmutil showloaded`): el RM es `com.theformidable.xnu-nvg.NVGRM`, que publica `XnuNvgUVM`
 (`xnvg-uvm` = ready). No está cargado ni el NVRM ni el NVGUVM de NullMoth. Sí siguen cargados NVRMFB, NVRMAGDC,

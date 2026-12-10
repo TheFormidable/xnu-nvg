@@ -2,7 +2,7 @@
 /* NVGMetal frontal: the required methods of Metal's MTLDeviceSPI that neither NVGMTLDevice nor Metal's base classes
  * (MTLIOAccelDevice, _MTLDevice) answer. NVGMTLDevice conforms to MTLDeviceSPI because MTLAddDevice asserts it (19th
  * K1, NVGMTLDevice.m +load); code that trusts the conformance may call any of its required methods, and a missing one
- * is an "unrecognized selector" crash. Census of the gap: ~/nullmoth-claude/k1/caps-addev1/spi_gap.txt on the Mac
+ * is an "unrecognized selector" crash. Census of the gap: archived on the Mac; the former local lab path is unavailable
  * (static, macOS 25G342): 10 required methods missing, none of them called on the device by WindowServer, SkyLight,
  * QuartzCore, AppKit, CoreImage, MetalKit or CoreGraphics.
  *

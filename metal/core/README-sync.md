@@ -71,7 +71,7 @@ punto medio de dos lecturas y la desviación crece en consecuencia. Se recalibra
 
 ## Sincronización con WindowServer (D6)
 
-Censo del 05-dic (25G342, solo CPU, `~/nullmoth-claude/k1/d6-sync-census/` en el Mac):
+Censo del 05-dic (25G342, solo CPU; archivo local del laboratorio anterior, cuya ruta ya no está disponible):
 - La sincronización de GPU entre una app y el compositor va por eventos compartidos del kernel de IOSurface atados a
   cada superficie. CoreAnimation los añade con `CAMetalDrawable signalOnCommandQueue:` → `CASurfaceAppendSharedEvent`
   → `IOSurfaceAppendTransaction`. SkyLight (`MetalContext::discover_shared_event`) los encuentra con

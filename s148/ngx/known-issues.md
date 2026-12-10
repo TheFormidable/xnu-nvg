@@ -31,8 +31,7 @@ order to launch nvidia-ngx-updater!» y sigue, pero su camino de error no cierra
 `s148/k1-cuinit.sh k1cyc1 3479 cycles=3,fdtrace` da rc 1 solo por el detector `NGX_CYCLES LEAK`. Hay 0 Xid y los tres
 ciclos pasan enteros. Los fds suben 34, 36 y 38, y cada ciclo deja el par de `pipe2` del mismo llamador del core NGX
 (46/47, 48/49 y 50/54, las líneas `NVG_FD op=pipe2 ... caller=...f520`), mientras el otro par (42/43) se cierra.
-Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga, no una regresión de NVGRM. Datos:
-`~/nullmoth-claude/k1/cuda-gate/s146/runs/s148-k1cyc1/probe.log`.
+Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga, no una regresión de NVGRM. Datos: archivo local del laboratorio anterior (ruta no disponible).
 
 **Impacto.** 2 fds por cada NGX Init. Un juego inicializa NGX una vez por proceso. En Linux este camino no se da:
 `fork` funciona, el `exec` falla en el hijo (el updater no está instalado) y el padre cierra el pipe.

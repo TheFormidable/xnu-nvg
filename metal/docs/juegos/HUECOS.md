@@ -75,7 +75,7 @@ no prueba lo que más importa a Asphalt: la reflexión de render y `presentDrawa
 5. **Compilador de NVIDIA sobre los 324 shaders (AIR→NVVM).** `--classify` dice que air2nvvm los traduce todos. Falta
    pasarlos por `--glvc` y por el compilador propietario en CPU, como se hizo con WindowServer (246/271). Usan muestreo
    2D y cubo, f16 (`mix`, `pow`, `rsqrt`, `clamp` en half), `fast_*` y `discard_fragment`. Son metallibs derivados
-   de la caché del usuario, guardados en el Mac (`~/nullmoth-claude/p9-juegos/metallibs/`), y no pueden ir al repo.
+   de la caché del usuario, guardados fuera del repo en el archivo local del laboratorio anterior (ruta no disponible).
 6. **Samplers sin normalizar (P1).** Asphalt llama a `setNormalizedCoordinates:`. Si pasa NO, Vulkan exige el mismo
    filtro en min y mag, sin mips y con clamp. `nvg_sampler.c` rechaza con motivo lo demás. Es correcto, pero puede
    romper un pipeline del juego: hay que vigilar el log en la primera ejecución.
