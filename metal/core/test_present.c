@@ -66,11 +66,11 @@ static void rules(void)
     struct nvg_texture_desc small = tdesc(BGRA8, 800, 600);
     CHECK(nvg_present_check(&small, &p, why, sizeof why) == 0);            /* a texture inside the plane */
     struct nvg_texture_desc big = tdesc(BGRA8, 1921, 1080);
-    CHECK(nvg_present_check(&big, &p, why, sizeof why) == -1 && strstr(why, "not the plane's size"));
+    CHECK(nvg_present_check(&big, &p, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_surface_plane odd = one_plane(5, 1920, 1080, 7690, 4);
-    CHECK(nvg_present_check(&t, &odd, why, sizeof why) == -1 && strstr(why, "multiple of 32"));
+    CHECK(nvg_present_check(&t, &odd, why, sizeof why) == -1 && strstr(why, "32-byte aligned"));
     struct nvg_texture_desc f16 = tdesc(RGBA16F, 1920, 1080);
-    CHECK(nvg_present_check(&f16, &p, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    CHECK(nvg_present_check(&f16, &p, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_texture_desc depth = tdesc(DEPTH32F, 1920, 1080);
     CHECK(nvg_present_check(&depth, &p, why, sizeof why) == -1 && strstr(why, "cannot be placed"));
     struct nvg_texture_desc vol = tdesc(BGRA8, 1920, 1080); vol.type = NVG_TEX_3D;
@@ -80,7 +80,7 @@ static void rules(void)
     struct nvg_texture_desc ml = tdesc(BGRA8, 1920, 1080); ml.storage = 3;
     CHECK(nvg_present_check(&ml, &p, why, sizeof why) == -1 && strstr(why, "memoryless"));
     struct nvg_surface_plane past = p; past.alloc = 7680ull * 1000;
-    CHECK(nvg_present_check(&t, &past, why, sizeof why) == -1 && strstr(why, "past the allocation"));
+    CHECK(nvg_present_check(&t, &past, why, sizeof why) == -1 && strstr(why, "exceeds grant or allocation bounds"));
     struct nvg_surface_plane noid = p; noid.surface = 0;
     CHECK(nvg_present_check(&t, &noid, why, sizeof why) == -1);
     /* two planes: each texture is exactly its plane, the planes do not overlap */
@@ -88,11 +88,11 @@ static void rules(void)
     struct nvg_surface_plane p0 = nv12(6, 0), p1 = nv12(6, 1);
     CHECK(nvg_present_check(&y, &p0, why, sizeof why) == 0);
     CHECK(nvg_present_check(&c, &p1, why, sizeof why) == 0);
-    CHECK(nvg_present_check(&y, &p1, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    CHECK(nvg_present_check(&y, &p1, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_texture_desc ysmall = tdesc(R8, 64, 64);
-    CHECK(nvg_present_check(&ysmall, &p0, why, sizeof why) == -1 && strstr(why, "not the plane's size"));
+    CHECK(nvg_present_check(&ysmall, &p0, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_surface_plane over = p1; over.offset = 128ull * 32;
-    CHECK(nvg_present_check(&c, &over, why, sizeof why) == -1 && strstr(why, "share bytes"));
+    CHECK(nvg_present_check(&c, &over, why, sizeof why) == -1 && strstr(why, "overlap"));
     struct nvg_surface_plane three = p0; three.planes = 3;
     CHECK(nvg_present_check(&y, &three, why, sizeof why) == -1 && strstr(why, "3 planes"));
     struct nvg_surface_plane idx = p0; idx.plane = 2;
@@ -105,7 +105,7 @@ static void rules(void)
     CHECK(nvg_present_check(&f16, &rgha, why, sizeof why) == 0);
     struct nvg_texture_desc l10r = tdesc(BGR10A2, 1920, 1080);
     CHECK(nvg_present_check(&l10r, &p, why, sizeof why) == 0);
-    CHECK(nvg_present_check(&l10r, &rgha, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    CHECK(nvg_present_check(&l10r, &rgha, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_surface_plane l008 = one_plane(11, 100, 50, 128, 1), c08 = one_plane(12, 100, 50, 224, 2);
     struct nvg_texture_desc r8 = tdesc(R8, 100, 50), rg8 = tdesc(RG8, 100, 50);
     CHECK(nvg_present_check(&r8, &l008, why, sizeof why) == 0);
@@ -509,18 +509,22 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "stale import"));
     nvg_cmd_release(c);
 
-    /* 4. the kernel refuses a hold (its per-plane limit): counted and logged, the frame is still drawn */
+    /* 4. the kernel refuses a hold (its per-plane limit): counted and logged once, and the command buffer is refused
+     *    before submission with the reason (a write nobody holds could be read half drawn) */
     K.hold_limit = 0;
     const unsigned logs = K.logs;
     c = nvg_cmd_create(d, q);
     use_image(c, b->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
     clear(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
-    CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0);
+    CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "write hold refused"));
+    nvg_cmd_release(c);
     CHECK(nvg_present_stats(d).holds_refused == 1 && nvg_present_stats(d).last_status == NVGA_ST_LIMIT && K.logs == logs + 1);
+    CHECK(holds_out(8, 0) == 0);
     K.hold_limit = 8;
 
     /* 4b. NVGA F4: the plane is WindowServer's. ABI 1.3 answers COMPOSITOR, an older NVGA NOT_OWNER: each counted apart
-     *     (not a refused hold), logged once per kind, the write still lands and no hold is left to release */
+     *     (not a refused hold), logged once per kind; another process's write to it is refused before submission, and
+     *     no hold is left to release */
     for (uint32_t kind = 1; kind <= 2; kind++) {
         find(8, 0)->compositor = kind;
         const unsigned logs2 = K.logs;
@@ -528,7 +532,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
             c = nvg_cmd_create(d, q);
             use_image(c, b->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
             clear(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
-            CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0);
+            CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "write hold refused"));
+            nvg_cmd_release(c);
         }
         CHECK(nvg_present_stats(d).holds_compositor == 2 && nvg_present_stats(d).holds_not_owner == (kind == 2 ? 2u : 0u));
         CHECK(nvg_present_stats(d).holds_refused == 1 && K.logs == logs2 + 1 && holds_out(8, 0) == 0);
