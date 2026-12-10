@@ -33,7 +33,10 @@ static int kind_known(uint32_t stage, uint32_t k) {
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
      * the instance index alone (nvg_s3_state_graphics_mem) */
     case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
-    case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
+    /* 16 and 0x1210 in a fragment stage: a BRX jump table in c[0x1] and its relocations (a switch NVIDIA's compiler
+     * lowered to an indirect branch). pb46 (K1 24H241, layout_oracle switch): the driver's own export of such a
+     * fragment carries both sections and the state nvg_s3_state_graphics builds, no word changed (s3_states.py: none) */
+    case NVG_S3_STAGE_FRAGMENT: return k == 16 || k == 0x1210u || k == 44 || k == 45 || k == 53;
     case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
                                    k == 83;
     /* pb35 ctask's export: the mesh kinds with 0x2004c in place of 0x4004b */

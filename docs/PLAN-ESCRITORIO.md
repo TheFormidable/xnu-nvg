@@ -104,7 +104,11 @@ Ningún hilo dejó trabajo sin subir. Todo lo de NVG-MTL está en `claude/nvgmet
 - **NVG-MTL, instalación (P8):** bundle F4 desde m3 con rt-111/113 (SECUENCIA, «Bundle F4 (wt-f4c)»), y
   `nvgmetal_install.sh install` con sudo. Comprobar si WindowServer (hardened runtime) acepta la firma ad hoc.
 - **NVG-AIR:**
-  - pb46: tablas de saltos BRX, sección 0x10/4624, que bloquea QuartzCore `fixed_frag`.
+  - pb46 (hecho, K1 24H241, 2026-12-10): tablas de saltos BRX, secciones 0x10/4624. El export del driver de un
+    fragmento con switch lleva ambas secciones y el estado base de nvg_s3_state_graphics, sin palabras extra
+    (`s3_states.py`: none). nvg_s3_blob acepta 16/0x1210 en fragmentos; un switch de 12 casos en la GPU dio
+    896/896 y el pipeline `PBGRAXb_Xgc` de QuartzCore (`fixed_frag_lpf_cpf` genérico) ya se crea. Compute y
+    vertex siguen rechazándolas: el export de compute cambia palabras aún sin atribuir.
   - Blend premultiplicado desde pb44.
   - Después, atómicos de threadgroup. Framebuffer fetch: pendiente de decidir.
 - **libnvg_abi, DockHelper (D5):** PR #158 (`claude/nvg-abi-realloc` f962f68, solo host). Se detiene con

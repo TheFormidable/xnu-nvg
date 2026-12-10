@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 struct nvg_s3_ctx {
     VkDevice dev; PFN_vkGetDeviceProcAddr gdpa;
@@ -135,6 +136,20 @@ static VkResult keys_status(int st, VkResult vr) {
     return st == NVG_S3_KEYS_NO_EXTENSION ? VK_ERROR_EXTENSION_NOT_PRESENT : VK_ERROR_UNKNOWN;
 }
 
+/* diagnostics: with NVG_S3_DUMP_REFUSED=<directory>, a refused NVuc is written there as refused-<pid>-<n>.nvuc (the
+ * compiler's own output, normalized), so a section the blob builder does not know can be read offline (nvuc.py) */
+static void dump_refused(const uint8_t *nvuc, size_t len) {
+    static unsigned n;
+    const char *dir = getenv("NVG_S3_DUMP_REFUSED");
+    if (!dir || !*dir || !nvuc || !len) return;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/refused-%d-%u.nvuc", dir, (int)getpid(), n++);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    fwrite(nvuc, 1, len, f);
+    fclose(f);
+}
+
 static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, int graphics, const uint32_t local[3], uint32_t tg,
                         const uint8_t *state, size_t *size) {
     *size = 0;
@@ -148,6 +163,7 @@ static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, i
         free(b);
     }
     uint32_t k = 0;
+    dump_refused(nvuc, len);
     if (st == NVG_S3_UNSUPPORTED && nvg_s3_nvuc_unknown_kind(nvuc, len, &k))
         refuse(c, VK_ERROR_INITIALIZATION_FAILED, "%s NVuc: section kind %u (0x%x) no driver export of that stage has shown",
                sname(nvuc, len), k, k);
