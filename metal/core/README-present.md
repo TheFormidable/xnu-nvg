@@ -132,7 +132,7 @@ capa, una muestra, texel plano de `bytes_per_element` igual al del plano, ancho�
   de las filas no se toca) y toma el seed que dejó el unlock como el de la imagen. Un lock que falla se cuenta
   (`cpu_out_failed`) y se registra una vez; la imagen queda fuera de sincronía y se vuelve a copiar la próxima vez.
 - **Compartida** (también la imagen de P2, con el mismo caché y los mismos topes: un solo import del plano por clave): una imagen por (superficie, plano, descriptor), que comparten todas las texturas de ellas y que se
-  conserva `NVG_PRESENT_P3_KEEP_NS` (5 s) tras la última, hasta `NVG_PRESENT_P3_KEEP_MAX` (48) imágenes y 256 MiB:
+  conserva `NVG_PRESENT_P3_KEEP_NS` (2 s, como el caché de importación del fork) tras la última, hasta `NVG_PRESENT_P3_KEEP_MAX` (128) imágenes y 64 MiB (una imagen mayor no se conserva):
   CoreAnimation envuelve las mismas superficies en cada frame. La imagen retiene la IOSurface mientras vive.
 - **presentDrawable**: el drawable de una textura P3 se presenta cuando sus píxeles ya están en el plano
   (`nvg_present_after_out`, que corre tras las copias de salida); el resto, en el manejador de programado.
