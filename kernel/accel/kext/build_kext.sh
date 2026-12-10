@@ -31,7 +31,7 @@ grep -q '^NVIDIA_VERSION *= *620.70.06' "$T/version.mk" || die "$T is not open-g
 SDK=$(xcrun --show-sdk-path); KH="$SDK/System/Library/Frameworks/Kernel.framework/Headers"
 NV=(-I "$T/src/common/sdk/nvidia/inc" -I "$T/src/common/inc" -I "$T/kernel-open/common/inc"
     -I "$T/src/nvidia/arch/nvalloc/unix/include" -I "$T/src/common/shared/inc" -I "$T/src/nvidia/interface")
-INC=(-I "$X" -I "$A/rm" -I "$A/src" -I "$A/include")
+INC=(-I "$X" -I "$A/rm" -I "$A/src" -I "$A/include" -I "$A/../gpusel/include")
 KCC=(xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -Wall -Werror
      -Wno-unused-parameter -O2)
 CXX=(xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -std=gnu++17
@@ -59,6 +59,8 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/nvga_event_core.c" -o "$O/obj/nvga_event_core.o" >> "$LOG" 2>&1 || die "nvga_event_core.c (build.log)"
 "${CXX[@]}" -c "$X/NVGAccelerator.cpp" -o "$O/obj/NVGAccelerator.o" >> "$LOG" 2>&1 || die "NVGAccelerator.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_gate.cpp" -o "$O/obj/nvga_gate.o" >> "$LOG" 2>&1 || die "nvga_gate.cpp (build.log)"
+"${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$A/../gpusel/src/nvgsel_core.c" -o "$O/obj/nvgsel_core.o" >> "$LOG" 2>&1 || die "nvgsel_core.c (build.log)"   # GPU selection policy
+"${CXX[@]}" -c "$X/nvga_gpusel.cpp" -o "$O/obj/nvga_gpusel.o" >> "$LOG" 2>&1 || die "nvga_gpusel.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_surf.cpp" -o "$O/obj/nvga_surf.o" >> "$LOG" 2>&1 || die "nvga_surf.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_wsurf.cpp" -o "$O/obj/nvga_wsurf.o" >> "$LOG" 2>&1 || die "nvga_wsurf.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_layout.cpp" -o "$O/obj/nvga_layout.o" >> "$LOG" 2>&1 || die "nvga_layout.cpp (build.log)"
