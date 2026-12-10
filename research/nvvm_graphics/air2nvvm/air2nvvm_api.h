@@ -35,6 +35,8 @@ struct air2nvvm_info {
     uint32_t builtins;             /* front facing 1, primitive id 2, sample id 4, layer 8, viewport index 16 */
     uint32_t own_shared_bytes;     /* shared_bytes without the [[threadgroup(n)]] arguments (staticThreadgroupMemoryLength) */
     uint32_t max_total_threads;    /* the kernel's [[max_total_threads_per_threadgroup]], 0 when it has none */
+    uint8_t fetch_mask;            /* fragment: bit n set when the function reads [[color(n)]] (framebuffer fetch) */
+    uint8_t fetch_slot[8];         /* ... and the fragment texture slot (binding 32 + slot) where it reads that attachment's copy */
 };
 
 struct air2nvvm_out {

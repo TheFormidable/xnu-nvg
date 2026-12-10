@@ -97,6 +97,10 @@ struct nvg_render_pipeline_desc {
     struct nvg_vertex_layout_desc layout[31];
     int per_sample;                          /* the fragment runs per sample (from its reflection; 0 when unknown) */
     uint32_t max_vertex_amplification;       /* 0 or 1 */
+    uint32_t fetch_mask;                     /* [[color(n)]] framebuffer fetch: bit n when the fragment function reads attachment n */
+    uint8_t fetch_slot[8];                   /* ... and the fragment texture slot (binding 32 + slot) it reads that attachment's copy at
+                                                (air2nvvm_info.fetch_slot): the encoder copies the attachment to a scratch image
+                                                before the draw and binds it there */
 };
 
 /* Builds one variant. ci is complete except its stages (stageCount 0): the callback adds the vertex and fragment
