@@ -1,5 +1,8 @@
 # NVGFramebuffer: diseño y fases (reemplazo de NVRMFB y NVRMAGDC)
 
+**Configuración vigente:** solo el target independiente sobre NVGDisplay. El puente F1 y las referencias al fork que
+aparecen más abajo son parte del registro histórico; no se compilan, prueban ni se usan como dependencias de producción.
+
 **Estado:** F0 (código y pruebas de host). **Nada de este documento está validado físicamente.**
 **Fecha:** 2026-12-04 · **Base:** `stage145-metal-proprietary` · **Licencia del código:** Apache-2.0
 

@@ -6,6 +6,14 @@ root=$(cd "$here/../.." && pwd)
 out=${TMPDIR:-/tmp}/nvg-core-test.$$
 cc=${CC:-cc}
 trap 'rm -f "$out"' EXIT
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.heap" "$here/test_heap_math.c"
+"$out.heap"
+rm -f "$out.heap"
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -I"$here" -o "$out.independent" "$here/test_independent_helpers.c"
+"$out.independent"
+rm -f "$out.independent"
 if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     python3 -I "$here/gen_formats.py" --check
 else

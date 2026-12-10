@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * K1 perf probe: what P-state and clocks the GPU runs at under NVGRM (or NullMoth's NVRM, to compare) (kernel/docs/K1-primer-arranque.md). Read-only:
+ * K1 perf probe: what P-state and clocks the GPU runs at under NVGRM (kernel/docs/K1-primer-arranque.md). Read-only:
  * it asks the RM, which asks the GSP, and prints what came back. It sets nothing (no PERF_BOOST, no clock or P-state
  * request), so it can run beside a workload from another process to see whether the clocks rise under load.
  *
@@ -15,7 +15,7 @@
  *   UTIL t=<s> new=<n> gr=<pct> fb=<pct> nvenc=<pct> nvdec=<pct> nvjpg=<pct> nvofa=<pct>
  * and a summary (min, median, max of the active GPC clock, P-states seen). A value the PMU reports as unsupported
  * prints as "-". Runs as the logged-in user (never root): in the K1 boot over xnvg-v1 (NVGRM), in any other boot over
- * fable-v0 (NullMoth's NVRM), so the same readings can be compared on both kernels. */
+ * xnvg-v1 (NVGRM); refuses to run when that service is absent. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -174,8 +174,8 @@ int main(int argc, char **argv) {
     }
     journal = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (journal < 0) { fprintf(stderr, "k1perf: %s: %s (use a new RUN_DIR)\n", path, strerror(errno)); return 2; }
-    /* NVGRM in the K1 boot; NullMoth's NVRM (fable-v0) otherwise, to compare the same readings on both kernels. */
-    A = rmt_xnvg_present() ? &rmt_xnvg_v1 : &rmt_fable_v0;
+    if (!rmt_xnvg_present()) { LOG("STOP: no XnuNvgRM service; this probe only runs on independent K1\n"); return 3; }
+    A = &rmt_xnvg_v1;
     LOG("K1 perf pid %d seconds %ld interval %ld ms adapter %s\n", (int)getpid(), seconds, interval_ms, A->name);
 
     int rc, failed = 0;

@@ -6,9 +6,9 @@ Sin esto no hay F3 (apps con `nvga_ctl metal on`) ni F4 (WindowServer): Metal ca
 
 ## Qué hay en el bundle instalado
 
-`build_macos.sh` deja un bundle de desarrollo cuyo `Contents/MacOS/libnvg_vulkan.dylib` es un enlace a
-`build/libnvg_vulkan.dylib` del checkout, y en el Mac ese a su vez apunta a `~/nullmoth-claude/metaltest-k1/build`.
-WindowServer y cualquier app sandboxed no pueden depender de eso. `make_bundle.sh` copia todo dentro:
+`build_macos.sh` deja un bundle de desarrollo cuyo `Contents/MacOS/libnvg_vulkan.dylib` apunta al runtime local del
+checkout (`build/libnvg_vulkan.dylib`). WindowServer y apps sandboxed no deben depender de enlaces del árbol de trabajo.
+`make_bundle.sh` copia todo dentro:
 
 | Ruta | Qué es | Quién la busca ahí |
 |---|---|---|

@@ -22,7 +22,7 @@ T=${1:?tag}; S=${2:?seconds}; shift 2
 D=$X/s145/runs/$T
 [ -e "$D" ] && { echo "metaltest-run.sh: $D exists"; exit 2; }
 P=${NVMTL_PLUGIN:-$HOME/nvg-metal/plugin-dev/NVMTLDriver}
-INST=${NVMTL_INST:-$HOME/nullmoth-claude/air2nir/w38/inst}
+INST=${NVMTL_INST:-$X/build/independent/metal/install/NVGMetal.bundle}
 MT=${METALTEST:-$HOME/nvg-metal/metaltest/build}
 SPARSE=0
 while :; do

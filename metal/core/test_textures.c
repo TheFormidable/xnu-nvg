@@ -539,6 +539,8 @@ static void heaps(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_heap_info sp = { 1 << 20, NVG_STORAGE_PRIVATE, NVG_HEAP_SPARSE }, mg = { 1 << 20, NVG_STORAGE_MANAGED, NVG_HEAP_AUTOMATIC };
     CHECK(nvg_heap_create(d, &sp, &x, why, sizeof why) == -1 && strstr(why, "Sparse"));
     CHECK(nvg_heap_create(d, &mg, &x, why, sizeof why) == -1 && strstr(why, "Managed"));
+    struct nvg_heap_info ov = { UINT64_MAX - 65534, NVG_STORAGE_PRIVATE, NVG_HEAP_AUTOMATIC };
+    CHECK(nvg_heap_create(d, &ov, &x, why, sizeof why) == -1 && !x && strstr(why, "overflows"));
     if (!h) return;
     CHECK(nvg_heap_size(h) == 1 << 20 && nvg_heap_used(h) == 0 && nvg_heap_max_available(h, 256) == 1 << 20);
     struct nvg_texture_desc td = desc2(NVG_TEX_2D, RGBA8, 64, 64, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE);

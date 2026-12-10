@@ -2,7 +2,7 @@
 # Syntax and type check of NVGFramebuffer.cpp on Linux (no macOS SDK): clang -fsyntax-only against xnu's and
 # IOGraphics' public sources, with empty stand-ins for the headers those trees generate at build time (MIG, iig,
 # bsm). It catches compile errors in the cloud before the Mac builds the kext; it is not a build and links nothing.
-# usage: kext_syntax.sh <xnu src> <IOGraphics src> <ogkm-620.70.06 tree> [fork kapi interface dir (bridge)]
+# usage: kext_syntax.sh <xnu src> <IOGraphics src> <ogkm-620.70.06 tree>
 set -euo pipefail
 X=$(cd "$1" && pwd); G=$(cd "$2"/IOGraphicsFamily && pwd); T=$(cd "$3" && pwd)
 D=$(cd "$(dirname "$0")/.." && pwd)
@@ -52,8 +52,4 @@ run() {
 }
 echo "== target (official header)"; out=$(run); echo "$out"
 fail=0; echo "$out" | grep -q "error:" && fail=1
-if [ $# -ge 4 ]; then
-  echo "== bridge (fork header)"; out=$(run -DNVGFB_KAPI_ABI_NULLMOTH=1 -I "$(cd "$4" && pwd)"); echo "$out"
-  echo "$out" | grep -q "error:" && fail=1
-fi
 [ $fail = 0 ] && echo "kext syntax: OK" || { echo "kext syntax: FAILED"; exit 1; }

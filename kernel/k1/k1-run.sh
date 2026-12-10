@@ -5,7 +5,7 @@
 # kernel/docs/K1-primer-arranque.md §5.
 #
 #   kernel/k1/k1-run.sh prepare            normal boot: build build/k1ladder and build/libnvg_abi.dylib (no GPU access)
-#   kernel/k1/k1-run.sh k1 TAG [RUNG]      K1 boot (xnvg=1 -nvoff from the stick): the ladder up to RUNG
+#   kernel/k1/k1-run.sh k1 TAG [RUNG]      independent K1 boot (xnvg=1 from the stick): the ladder up to RUNG
 #   kernel/k1/k1-run.sh after TAG          the normal boot after K1: recovery check, records only
 #
 # Rungs, in order, each only after the previous one passed (Isaac's order: RM, GSP, RMT, VRAM, DMA, Vulkan offscreen,
@@ -25,7 +25,7 @@ K=$X/kernel/k1
 MODE=${1:?"usage: k1-run.sh prepare | k1 TAG [L1..L5|R6|R7|R8] | after TAG"}
 [ "$(id -u)" = 0 ] && { echo "k1-run.sh: run as the logged-in user, not root"; exit 2; }
 [ "$(uname -s)" = Darwin ] || { echo "k1-run.sh: macOS only"; exit 2; }
-OGKM=${OGKM:-$HOME/nullmoth-claude/deps/ogkm620}
+OGKM=${OGKM:-${NVG_OGKM_TREE:-$X/vendor-local/ogkm620}}
 FW="/Library/Application Support/xnu-nvg/firmware/620.70.06"
 
 bootargs() { sysctl -n kern.bootargs 2>/dev/null; }
@@ -39,17 +39,17 @@ if [ "$MODE" = prepare ]; then
   xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
     -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
     -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
-    "$K/k1ladder.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+    "$K/k1ladder.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_table.c" \
     -framework IOKit -framework CoreFoundation -o "$X/build/k1ladder" || { echo "prepare: k1ladder FAILED"; exit 1; }
   xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
     -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
     -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
-    "$K/k1perf.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+    "$K/k1perf.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_table.c" \
     -framework IOKit -framework CoreFoundation -o "$X/build/k1perf" || { echo "prepare: k1perf FAILED"; exit 1; }
   xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
     -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
     -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
-    "$K/k1alloc.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+    "$K/k1alloc.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_table.c" \
     -framework IOKit -framework CoreFoundation -o "$X/build/k1alloc" || { echo "prepare: k1alloc FAILED"; exit 1; }
   shasum -a 256 "$X/build/k1ladder" "$X/build/k1perf" "$X/build/k1alloc" "$X/build/libnvg_abi.dylib" "$X/build/libnvg_tls.dylib"
   ls -l "$FW" 2>/dev/null || echo "prepare: WARNING firmware not installed yet (sudo kernel/k1/install_firmware.sh ...)"
@@ -72,13 +72,13 @@ record() {  # record NAME : what the machine looks like now, no side effects
     echo "boot-uuid $(sysctl -n kern.bootsessionuuid 2>/dev/null)"
     echo "booted-from $(diskutil info / 2>/dev/null | sed -n 's/^ *Device Node: *//p')"
     echo "commit $(git -C "$X" rev-parse HEAD 2>/dev/null) $(git -C "$X" status --short 2>/dev/null | wc -l | tr -d ' ') dirty"
-    echo "--- nvram (only the K1 and NullMoth keys)"
-    for v in xnvg-crumb nullmoth-nv-starts nullmoth-nv-ok nullmoth-remove; do
+    echo "--- nvram (xnu-nvg K1 key)"
+    for v in xnvg-crumb; do
       printf '%s=%s\n' "$v" "$(nvram "$v" 2>/dev/null | cut -f2- || echo absent)"; done
     echo "--- loaded kexts (NVIDIA side)"
-    kmutil showloaded --list-only 2>/dev/null | grep -iE 'xnu-nvg|nvrm|nvaccel|nvgfb|nvguvm|nmdrm|nvidia|nvg' || echo none
+    kmutil showloaded --list-only 2>/dev/null | grep -iE 'xnu-nvg|nvg' || echo none
     echo "--- services"
-    for c in XnuNvgRM XnuNvgRMT NVRM NVAccel NVRMFBClaim NVRMBootFB NVGFramebuffer; do
+    for c in XnuNvgRM XnuNvgRMT NVGFramebuffer NVGAccelerator NVGDisplay; do
       printf '%s %s\n' "$c" "$(ioreg -r -c "$c" -d 1 2>/dev/null | grep -c '+-o')"; done
     ioreg -r -c XnuNvgRM -l -w0 2>/dev/null | grep -E '"xnvg-(crumb|level)"|IOProbeScore|"pci-|IOPCIExpress' | head -20
     echo "--- GPU on PCI"
@@ -93,7 +93,7 @@ record() {  # record NAME : what the machine looks like now, no side effects
 
 kernel_log() {
   log show --last boot --style compact --predicate \
-    'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"' \
+    'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"' \
     > "$D/kernel.log" 2>&1
   grep -E 'K1 crumb|gate|probe|firmware|GSP|Xid|assert|fail' "$D/kernel.log" | grep -v 'run noninteractively' | tail -40 \
     > "$D/kernel-tail.txt"
@@ -109,10 +109,9 @@ if [ "$MODE" = after ]; then
   sum "K1 AFTER $T"
   sum "boot-args: $(bootargs)"
   if has_arg xnvg=1; then sum "AFTER FAIL: this is still the K1 boot (xnvg=1); boot without the stick"; exit 1; fi
-  n=$(ioreg -r -c XnuNvgRM -d 1 2>/dev/null | grep -c '+-o'); r=$(ioreg -r -c NVRM -d 1 2>/dev/null | grep -c '+-o')
-  sum "XnuNvgRM services: $n (expected 0)   NVRM services: $r (the normal driver)"
+  n=$(ioreg -r -c XnuNvgRM -d 1 2>/dev/null | grep -c '+-o')
+  sum "XnuNvgRM services: $n (expected 0)"
   sum "nvram xnvg-crumb (last K1 step the kernel kept): $(nvram xnvg-crumb 2>/dev/null | cut -f2- || echo absent)"
-  sum "nullmoth guard: starts=$(nvram nullmoth-nv-starts 2>/dev/null | cut -f2- || echo absent) remove=$(nvram nullmoth-remove 2>/dev/null | cut -f2- || echo absent)"
   sum "WindowServer: $(pgrep -x WindowServer | head -1)"
   sum "recent panic reports:"; ls -lt /Library/Logs/DiagnosticReports/ 2>/dev/null | grep -iE 'panic|kernel' | head -3 | tee -a "$D/summary.txt"
   [ "$n" = 0 ] && sum "K1 AFTER PASS (normal boot without our kernel)" || { sum "K1 AFTER FAIL"; exit 1; }
@@ -130,7 +129,7 @@ step "k1 $T upto $UPTO"
 record before
 sum "K1 RUN $T upto $UPTO"
 sum "boot-args: $(bootargs)"
-has_arg xnvg=1 && has_arg -nvoff || { sum "K1 REFUSED: not the K1 boot (needs xnvg=1 and -nvoff)"; exit 3; }
+has_arg xnvg=1 || { sum "K1 REFUSED: xnvg=1 is absent; this is not the independent K1 boot"; exit 3; }
 n=$(ioreg -r -c XnuNvgRM -d 1 2>/dev/null | grep -c '+-o')
 sum "XnuNvgRM services: $n   level: $(ioreg -r -c XnuNvgRM -l -w0 2>/dev/null | sed -n 's/.*"xnvg-level" = //p' | head -1)"
 sum "kernel crumb: $(ioreg -r -c XnuNvgRM -l -w0 2>/dev/null | sed -n 's/.*"xnvg-crumb" = //p' | head -1)"

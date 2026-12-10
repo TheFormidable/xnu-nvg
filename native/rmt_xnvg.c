@@ -123,7 +123,7 @@ static int note(void *ctx, kern_return_t kr, int rc) {
     return rc;
 }
 
-/* 1 when exactly one XnuNvgRM service is registered: the K1 boot (xnvg=1 -nvoff), with our kernel owning the GPU. */
+/* 1 when exactly one XnuNvgRM service is registered: the independent K1 boot (xnvg=1). */
 int rmt_xnvg_service_count(void) {
     io_iterator_t it = IO_OBJECT_NULL;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("XnuNvgRM"), &it) != KERN_SUCCESS)

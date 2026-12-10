@@ -76,7 +76,7 @@ NEW=$O/NVGAccelerator.kext
 grep -q '^NVGA A3m BUILD PASS$' "$O/nvga-a3m-build.txt" 2>/dev/null || die "$O is not a passing build_kext.sh output"
 (cd "$O" && shasum -a 256 -c SHA256SUMS > /dev/null) || die "SHA256SUMS of $O do not match"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$NEW/Contents/Info.plist")" = "$ID" ] || die "not $ID"
-[ -f "$KC" ] || die "no auxiliary collection at $KC (this Mac's NullMoth install makes one)"
+[ -f "$KC" ] || die "no existing auxiliary collection at $KC"
 
 echo "1. test collection (private folder, nothing installed)"
 T=$(mktemp -d /var/tmp/nvga.XXXX) && mkdir -p "$T/repo" || die "mktemp"

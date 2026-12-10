@@ -1,14 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# K1: switch the separate OpenCore stick (the UVM test stick, volume NVUVMEXP) between its UVM profile, the K1
-# profile and the F1 profile, without erasing it: only EFI/OC/config.plist and the profile's kext in EFI/OC/Kexts change, and the previous
-# config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
+# K1: switch the separate OpenCore stick between its saved profile, the independent K1 profile and the F1 profile.
+# Running this script edits the selected external USB volume's EFI/OC/config.plist and may copy kexts there.
+# The previous config.plist is kept next to it and under the repository's build/k1/stick-backups directory.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
 #   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--applebars N] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
 #                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
-#                                                --without "-nmdrmoff debug=0x100" leaves those K1 boot-args out (bisection);
+#                                                --without "debug=0x100" leaves a K1 boot-arg out (bisection);
 #                                                --with "kextlog=0xffff" adds diagnostic boot-args (this boot only)
 #                                                KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR);
 #                                                --display adds NVGDisplay.kext (kernel/display/build_kext.sh OUT) and
@@ -19,23 +19,14 @@
 #                                                --applebars N sets OpenCore's Booter > Quirks > ResizeAppleGpuBars
 #                                                (-1: the BARs as the firmware sized them; N: at most 2^N MB). The
 #                                                stick's value before the first change is restored by "uvm" (D-K31)
-#   kernel/k1/k1_usb.sh f1  KEXT_DIR [VOLUME]     KEXT_DIR holds NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh
-#                                                bridge ... OUT: OUT or OUT/bridge)
-#   kernel/k1/k1_usb.sh f1  --aux [VOLUME]          F1b: the bridge is in the auxKC (/Library/Extensions); the stick injects
-#                                                no NVIDIA kext, only the F1 boot-args
-#   kernel/k1/k1_usb.sh uvm [VOLUME]              back to the stick as it was before the first switch to K1 or F1
-#
-# F1 profile (NVGFramebuffer, kernel/nvgfb/docs/NVGFB-00-diseno.md §6): NVGFramebufferBridge.kext enabled, every other
-# NVIDIA kext the stick injects and XnuNvgRM disabled (the fork's NVRM from /Library/Extensions drives the card);
-# boot-args: the saved ones without nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1, plus -v keepsyms=1 nvgfb=1. No -nvoff.
+#   kernel/k1/k1_usb.sh uvm [VOLUME]              restore the saved profile after independent K1
 #
 # K1 profile:
 #   - Kernel > Add: XnuNvgRM.kext enabled; every other NVIDIA kext the stick injects (NVRMUVMExp, NVGUVM, ...) disabled,
 #     so only our kernel is offered the card;
 #   - boot-args: the stick's own boot-args (as saved at the first switch) plus
 #       -v keepsyms=1 debug=0x100     verbose start, symbolised panics, and a panic stays on screen instead of restarting
-#       -nvoff -nmdrmoff               the fork's NVRM, NVRMFB, NVAccel, NVRMAGDC and NMDRM leave the card alone
-#       xnvg=1 xnvgcrumb=1             NVGRM claims the card (it refuses without -nvoff); last step kept in NVRAM
+#       xnvg=1 xnvgcrumb=1             enables only the independent NVGRM K1 path; last step is kept in NVRAM
 # The stick's OpenCore must rewrite boot-args at every start (NVRAM > Delete lists boot-args): checked, or nothing changes.
 # The internal disk, its EFI partition, /Library/Extensions and the kernel collections are never touched. The way back to
 # the normal boot is to start without the stick.
@@ -43,14 +34,12 @@ set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 PB=/usr/libexec/PlistBuddy
 G=7C436110-AB2A-4BBB-A880-FE41995C9F82
-K1ARGS="-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1"
-# F1 (kernel/nvgfb/docs/NVGFB-00-diseno.md §6): the fork's NVRMFB and NVAccel stay loaded but do not start without
-# their boot-args; the bridge takes NVRMDisplay's nub 0. F1DROP is never kept in the K1 or F1 profile.
-F1DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1"
-F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints colour bars when it lights a head
+K1ARGS="-v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1"
+LEGACY_DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1 -nvoff -nmdrmoff"
 die() { echo "STOP: $*" >&2; exit 1; }
-cmd=${1:?status, k1, f1 or uvm}; shift
-KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
+cmd=${1:?status, k1 or uvm}; shift
+[ "$cmd" != f1 ] || die "the F1 bridge profile was removed; use independent NVGDisplay + NVGFramebuffer in K1"
+KD=""; case "$cmd" in k1) KD=${1:?KEXT_DIR}; shift;; esac
 DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -71,6 +60,8 @@ case "$APPLEBARS" in ""|-1|[0-9]|1[0-9]) ;; *) echo "STOP: --applebars $APPLEBAR
 [ -z "$NVGFB_DIR" ] || [ -n "$DISPLAY_DIR" ] || { echo "STOP: --nvgfb needs --display (NVGFramebuffer sits on NVGDisplay)" >&2; exit 1; }
 V=${1:-/Volumes/NVUVMEXP}
 E=$V/EFI/OC; C=$E/config.plist; STATE=$E/xnvg-profile.txt
+ROOT=$(cd "$(dirname "$0")/../.." && pwd -P)
+BACKUP_ROOT=${NVG_K1_BACKUP_DIR:-$ROOT/build/k1/stick-backups}
 
 # --- the stick: an external USB volume with OpenCore, not the disk macOS starts from ------------------------------------
 [ -f "$E/OpenCore.efi" ] && [ -f "$C" ] || die "no OpenCore at $V (is the stick plugged in and mounted?)"
@@ -102,14 +93,14 @@ $PB -c "Print :NVRAM:Delete:$G" "$C" 2>/dev/null | grep -q 'boot-args' \
 backup() {
   local stamp; stamp=$(date +%Y%m%d-%H%M%S)
   cp "$C" "$C.$stamp.bak" || die "backup on the stick failed"
-  mkdir -p "$HOME/nullmoth-claude/k1/stick-backups" && cp "$C" "$HOME/nullmoth-claude/k1/stick-backups/config.plist.$stamp" \
-    || die "backup in ~/nullmoth-claude/k1/stick-backups failed"
+  mkdir -p "$BACKUP_ROOT" && cp "$C" "$BACKUP_ROOT/config.plist.$stamp" \
+    || die "backup in $BACKUP_ROOT failed"
   echo "backup: $C.$stamp.bak"
 }
 
 # Kernel > Add entry of a profile's kext: enable it (add it when missing); disable every other NVIDIA kext the stick injects
 # and the other profile's kext. What was enabled before is remembered in the state file (disabled=), for "uvm".
-OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGFramebufferBridge.kext NVGAControl.kext "
+OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGAControl.kext "
 enable_set() {  # enable_set "BUNDLE|EXECUTABLE|COMMENT" ... : in load order (each one depends on the previous)
   local spec want="" n i=0 b last=-1 idx
   disabled=$(sed -n 's/^disabled=//p' "$STATE")
@@ -213,7 +204,7 @@ k1)
       xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
       xnvgbar1=0x[0-9a-fA-F]*) ;;   # D-K32: resize BAR1 and place it at this address before the RM starts
       xnvgcons=[012]|xnvgdevmem=0|xnvgrmcons=0) ;;   # bisection after the 7th/8th boots: D-K36 mode, D-K35 off, D-K37
-      xnvg*|-nvoff|-nmdrmoff) die "--with $t: the gate's boot-args are set by the profile";;
+      xnvg*) die "--with $t: the independent K1 gate's boot-args are set by the profile";;
       nvga=*) die "--with $t: use --nvga DIR (it injects NVGAControl too)";;
     esac
     case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
@@ -226,31 +217,10 @@ k1)
       || $PB -c "Add :Booter:Quirks:ResizeAppleGpuBars integer $APPLEBARS" "$C" || die "ResizeAppleGpuBars"
     name="$name-bars$APPLEBARS"
   fi
-  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 nvga=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
-  ;;
-f1)
-  if [ "$KD" = --aux ]; then
-    # F1b: the bridge links IOGraphicsFamily, which is not in the BootKC, so OpenCore cannot inject it ("Prelinked
-    # injection ... Invalid Parameter", 2026-12-04). It is installed in the auxKC instead (kernel/nvgfb/mac/aux_bridge.sh,
-    # sudo, by Isaac); the stick then injects no NVIDIA kext and only sets the F1 boot-args.
-    [ -d /Library/Extensions/NVGFramebufferBridge.kext ] \
-      || die "F1b: /Library/Extensions/NVGFramebufferBridge.kext is not installed (sudo kernel/nvgfb/mac/aux_bridge.sh install ...)"
-    backup; first_switch
-    enable_set
-    set_profile f1b "$(profile_args "$F1DROP $K1ARGS" "$F1ARGS")"
-  else
-  FK=$KD/NVGFramebufferBridge.kext; [ -d "$FK" ] || FK=$KD/bridge/NVGFramebufferBridge.kext
-  [ -d "$FK" ] || die "$KD: no NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh bridge ... OUT; give OUT)"
-  [ "$($PB -c 'Print :CFBundleIdentifier' "$FK/Contents/Info.plist")" = com.theformidable.xnu-nvg.NVGFramebufferBridge ] \
-    || die "$FK is not the NVGFramebuffer bridge"
-  backup; first_switch
-  put_kext "$FK" com.theformidable.xnu-nvg.NVGFramebufferBridge
-  enable_set "NVGFramebufferBridge.kext|Contents/MacOS/NVGFramebuffer|F1: NVGFramebuffer bridge (xnu-nvg)"
-  set_profile f1 "$(profile_args "$F1DROP $K1ARGS" "$F1ARGS")"
-  fi
+  set_profile "$name" "$(profile_args "$LEGACY_DROP xnvg=0 xnvg=1 nvga=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
   ;;
 uvm)
-  [ -f "$STATE" ] || die "the stick was never switched to K1 or F1"
+  [ -f "$STATE" ] || die "the stick was never switched to independent K1"
   backup
   args=$(sed -n 's/^boot-args=//p' "$STATE"); disabled=$(sed -n 's/^disabled=//p' "$STATE")
   n=$(kadd_list); i=0

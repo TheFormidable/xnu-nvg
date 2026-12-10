@@ -1,17 +1,11 @@
 #!/bin/bash
-# NVGFramebuffer (target, on NVGDisplay) or NVGFramebufferBridge (F1, on the fork's NVRM) in the auxiliary kernel
-# collection (/Library/Extensions). Installing the bridge there was approved by Isaac 2026-12-04 07:28Z; the target
-# needs his approval too. OpenCore cannot inject either (it injects into the boot collection; IOGraphicsFamily is
-# only in the system one). Installed they are inert on the normal boot: neither starts without nvgfb=1; the target's
-# provider (NVGDisplayDevice) only exists on the K1 stick entry; on the normal boot NVRMFB (probe 1000) takes the
-# NVRMDisplay nub before the bridge (900) is tried. Both kexts define the C++ class NVGFramebuffer: they may sit in
-# the collection together because no boot publishes both providers (the bridge needs the fork's NVRM, the target
-# needs -nvoff plus NVGRM). Same kmutil method as the fork's installer: build a test collection first, check it
+# NVGFramebuffer (target, on NVGDisplay) in the auxiliary kernel collection (/Library/Extensions). OpenCore cannot
+# inject it into the SystemKC, where IOGraphicsFamily resides. Build a test collection first and check it
 # holds every kext of the current one plus (or minus) ours, keep a backup.
 #
 #   sudo aux_nvgfb.sh check   <kext>            test collection only, nothing changed
 #   sudo aux_nvgfb.sh install <kext>            copy to /L/E, rebuild the collection, restart after
-#   sudo aux_nvgfb.sh remove  bridge|target     delete from /L/E, rebuild the collection
+#   sudo aux_nvgfb.sh remove  target            delete from /L/E, rebuild the collection
 set -u
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 EXT=/Library/Extensions
@@ -25,14 +19,12 @@ MODE=${1:-}; SRC=${2:-}
 case "$MODE" in
   check|install) [ -d "$SRC" ] || die "no kext at '$SRC'"
                  ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$SRC/Contents/Info.plist" 2>/dev/null) ;;
-  remove) case "$SRC" in bridge) ID=com.theformidable.xnu-nvg.NVGFramebufferBridge;; target) ID=com.theformidable.xnu-nvg.NVGFramebuffer;;
-          *) die "remove bridge|target";; esac ;;
-  *) die "usage: aux_nvgfb.sh check|install <kext> | remove bridge|target";;
+  remove) [ "$SRC" = target ] || die "remove target"; ID=com.theformidable.xnu-nvg.NVGFramebuffer ;;
+  *) die "usage: aux_nvgfb.sh check|install <kext> | remove target";;
 esac
 case "$ID" in
   com.theformidable.xnu-nvg.NVGFramebuffer) NAME=NVGFramebuffer;;
-  com.theformidable.xnu-nvg.NVGFramebufferBridge) NAME=NVGFramebufferBridge;;
-  *) die "'$SRC' is neither NVGFramebuffer nor NVGFramebufferBridge ($ID)";;
+  *) die "'$SRC' is not the independent NVGFramebuffer target ($ID)";;
 esac
 DST=$EXT/$NAME.kext
 [ "$(id -u)" = 0 ] || die "run with sudo"

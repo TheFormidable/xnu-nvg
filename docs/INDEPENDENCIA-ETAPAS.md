@@ -1,10 +1,20 @@
 # Independencia — tres etapas, en orden
 
-Decisión del propietario, 2026-12-08: primero completar el código al 100%, después compilar, y solo después ejecutar las pruebas. No usar éxito de CI como sustituto de independencia. Esta rama conserva el trabajo K1-36/37 sin alterar main, EFI ni instalaciones. Los commits de etapa 1 llevan [skip ci]. No se ejecutan compilaciones ni pruebas durante esta etapa.
+Decisión del propietario, 2026-12-08: cerrar las dependencias y funciones de producción antes de considerar la etapa completa; compilación y pruebas son puertas separadas, y CI no demuestra independencia. El registro por etapa abajo conserva lo que se conocía al escribirla; las líneas que dicen “sin pruebas” son históricas.
+
+## Medición vigente — 2026-12-10
+
+- Rama local: `chatgpt/independence-stage1`, base `e04fb91`; `main` no se modificó.
+- Build independiente de todos los componentes: PASS. K1 `prepare`: PASS (herramientas de usuario, sin tocar EFI/USB); el firmware aún no está instalado en la ruta K1.
+- Host: NVGFramebuffer 452/452, NVGA RM 3405/3405, NVGMetal core 3195 checks PASS. El núcleo de NVGAccelerator falla 22/238 checks en holds, page-off y semáforos; requiere corrección antes de declarar esa área cerrada.
+- Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`); NVGDisplay host harness encuentra ensamblador GNU no aceptado por Apple clang. Las pruebas Vulkan runtime se omiten por falta de loader/headers. Ninguno es resultado de GPU física.
+- La ruta de producción de NVGMetal acaba de retirar sus includes de `metal/fork-own` para presentación, geometría de IOSurface y caché de bindings; ahora usa helpers propios `nvg_*`. Falta extender el inventario a todos los módulos de `metal/fork-own` y `kernel/accel/fork` antes de borrar material de comparación.
+
+Estos resultados miden pruebas concretas, no cobertura porcentual ni cumplimiento total de la etapa 1.
 
 ## K1-38: cierre de dependencias directas
 
-- El runtime de producción elige exclusivamente NVGRM (xnvg-v1). Sin servicio propio devuelve ENODEV; no abre NVRM del fork, ni usa sus escapes de superficies. NVGAccelerator es el único transporte de superficies.
+- El runtime de producción elige exclusivamente NVGRM (`xnvg-v1`). Sin servicio propio devuelve ENODEV; no abre NVRM del fork. NVGAccelerator es el único transporte de superficies.
 - Se mueve la comprobación compartida de escapes a rmt_table.c, no se debilita la lista permitida. El adaptador histórico permanece para comparación, pero no se enlaza con libnvg_abi. La sonda UVM tampoco lo enlaza.
 - Las cabeceras Vulkan se buscan en vendor-local/Vulkan-Headers/include (o NVG_VULKAN_INCLUDE explícito). En la etapa de compilación deberán obtenerse del proyecto oficial Khronos Vulkan-Headers; este cambio no descarga ni fija todavía una versión. No se necesita el árbol Mesa de Fable para estas rutas.
 - La sonda UVM usa vendor-local/ogkm620 salvo argumento explícito. NVIDIA RM/NVKMS/OGKM, herramientas Apple y Vulkan-Headers son dependencias externas legítimas, no NullMoth.
@@ -23,7 +33,7 @@ Decisión del propietario, 2026-12-08: primero completar el código al 100%, des
 
 Etapa 1 termina únicamente cuando todas las dependencias requeridas y funciones objetivo estén implementadas y el inventario no contenga bloqueantes. La paridad real y el rendimiento se demostrarán en etapa 3, no por un porcentaje de líneas. La etapa 2 será compilación y resolución de errores de enlace; la etapa 3 será host y GPU, arranque aislado, escritorio y juegos.
 
-No se ha compilado ni ejecutado ninguna prueba de K1-38. No afirmar 100% todavía.
+K1-38 tuvo compilación y pruebas host en la sesión del 2026-12-10; consultar la medición vigente arriba. No afirmar cierre total mientras queden dependencias transitivas o checks fallidos.
 
 ## K1-39: no mixed graphics publication or old runtime
 

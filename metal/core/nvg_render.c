@@ -4,7 +4,7 @@
 #include "nvg_device_internal.h"
 #include "nvg_texture.h"
 #include "nvg_texture_ext.h"
-#include "../fork-own/nvmtl_draw_cache.h"
+#include "nvg_draw_cache.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -481,7 +481,7 @@ struct rcmd {
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
     float bias, slope, bias_clamp, blend[4];
     uint32_t dyn_dirty;   /* DYN_*: the groups of dynamic state to record before the next draw */
-    nvmtl_draw_cache dc;
+    struct nvg_draw_cache dc;
     struct stage s[NSTAGES];
 };
 
@@ -798,7 +798,7 @@ static VkCommandBuffer segment(struct rcmd *x)
     /* nothing carries over from another command buffer: every binding and dynamic state is recorded again */
     x->bound = VK_NULL_HANDLE;
     x->dyn_dirty = DYN_ALL;
-    nvmtl_dc_invalidate(&x->dc);
+    nvg_draw_cache_reset(&x->dc);
     for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
     x->st.segments++;
     return cb;
@@ -988,7 +988,7 @@ void nvg_render_reset_state(struct nvg_cmd *c)
     visibility_end(x);
     state_defaults(x);
     x->dyn_dirty = DYN_ALL;
-    nvmtl_dc_invalidate(&x->dc);
+    nvg_draw_cache_reset(&x->dc);
     for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
     nvg_cmd_args_encoder_end(c);   /* textures, samplers, useResource/useHeap of the packages: per encoder */
 }
@@ -1368,7 +1368,7 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     if (x->dyn_dirty) dynamic_state(x, cb);
     int er;
     uint32_t restart = ib && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
-    if (nvmtl_dc_topo(&x->dc, 1, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
+    if (nvg_draw_cache_topology(&x->dc, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
     else x->st.binds_skipped++;
     if (er) r->CmdSetPrimitiveRestartEnable(cb, restart ? VK_TRUE : VK_FALSE);
     for (int s = 0; s < NSTAGES; s++) if (stage_bind(x, s, cb)) return VK_NULL_HANDLE;
@@ -1381,7 +1381,7 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         else if (vs->bytes_buf[b]) {
             vb = vs->bytes_buf[b]; off = vs->bytes_off[b];
         } else { nvg_cmd_fail(c, -1, "the vertex descriptor reads buffer %u, which is not set", b); return VK_NULL_HANDLE; }
-        if (nvmtl_dc_vb(&x->dc, 1, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
+        if (nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
         else x->st.binds_skipped++;
         if (vs->buf[b]) {
             struct nvg_hz_use u = { vs->buf[b]->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_VERTEX_ATTRIBUTE_READ, 0 };
@@ -1390,7 +1390,7 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     }
     if (ib) {
         VkIndexType it = itype == NVG_INDEX_UINT32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
-        if (nvmtl_dc_ib(&x->dc, 1, (uint64_t)ib->buffer, ib_off, it)) r->CmdBindIndexBuffer(cb, ib->buffer, ib_off, it);
+        if (nvg_draw_cache_index(&x->dc, (uint64_t)ib->buffer, ib_off, it)) r->CmdBindIndexBuffer(cb, ib->buffer, ib_off, it);
         else x->st.binds_skipped++;
         struct nvg_hz_use u = { ib->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_INDEX_READ, 0 };
         if (use_add(x, &u)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }

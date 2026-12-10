@@ -1,6 +1,6 @@
 /*
- * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h 620.70.06), replacing NullMoth's
- * NVRMFB. Phase F1: one display, its native mode, a CPU-visible scanout buffer in VRAM, hotplug, DPMS, EDID to
+ * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h 620.70.06). Phase: one display, its
+ * native mode, a CPU-visible scanout buffer in VRAM, hotplug, DPMS, EDID to
  * IODisplay, hardware vblank. No acceleration (NVGAccelerator), no gamma, no hardware cursor yet.
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -202,20 +202,14 @@ static void nvgfbWaitRegister(NVGFramebuffer *fb);
 static void nvgfbWaitUnregister(NVGFramebuffer *fb);
 
 /*
- * NVGFramebufferClaim (target only). On the K1 boot (-nvoff xnvg=1) the fork's NVRMBootFB (IOPCIDevice, category
- * IOFramebuffer, probe 25000) publishes the firmware framebuffer, which lives at BAR1 + 0. Once NVGRM's RM owns the
- * card, BAR1 offsets are the RM's (64 MiB on the 5050 under K1) and that image freezes (K1, 2026-12-04): WindowServer
- * would keep drawing through BAR1 + 0 into whatever the RM mapped there, beside NVGFramebuffer's own display. With
- * nvgfb=1 on that boot this claim (probe 35000, above NVRMFBClaim's 30000) holds the card's IOFramebuffer category
- * so NVRMBootFB never starts; it publishes nothing. Any other boot: probe declines and nothing changes.
- * Still wanted once K1 moves the console into the RM's resized BAR1 (D-K34 setConsoleInfo, D-K35 IODeviceMemory at
- * 0x7c00000000, 8 GiB): the firmware image then sits on valid memory, but inside the range the RM allocates from,
- * and NVRMBootFB has no way to reserve it. One owner of the scanout per GPU: NVGFramebuffer.
+ * NVGFramebufferClaim (target only). It participates only in the explicitly selected independent K1 profile
+ * (xnvg=1, nvgfb=1), and owns the NVIDIA display function's IOFramebuffer match category before NVGFramebuffer starts.
+ * This keeps firmware framebuffer publication from competing with the RM-owned BAR1 aperture. Normal boots and K1
+ * boots without NVGFramebuffer selected are unaffected.
  */
 static bool nvgfbK1Boot()
 {
-    char b[8];
-    return (nvgfbArgs() & NVGFB_ARG_ON) && nvgfbArgIs1("xnvg") && PE_parse_boot_argn("-nvoff", b, sizeof b);
+    return (nvgfbArgs() & NVGFB_ARG_ON) && nvgfbArgIs1("xnvg");
 }
 class NVGFramebufferClaim : public IOService {
     OSDeclareDefaultStructors(NVGFramebufferClaim)

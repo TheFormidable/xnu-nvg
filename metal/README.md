@@ -1,14 +1,13 @@
 # metal/: NVGMetal
 
-NVGMetal is the Metal implementation of xnu-nvg for NVIDIA's proprietary driver, meant to replace the Metal plugin
-derived from NullMoth (the fork `TheFormidable/nvidia-macos-driver`) with one written from behaviour specifications and
-our own tests. Nothing of it runs yet; this folder holds the design and the first contracts (phase M1).
+NVGMetal is the independent Metal implementation in xnu-nvg for NVIDIA's proprietary driver. Its production sources
+must build from this repository's contracts and the official NVIDIA/Khronos interfaces; they must not include or link
+the NullMoth/Fable fork, Mesa NVK/NAK, or code staged under `fork-own/`. Host tests and source comparisons are not
+runtime dependencies. The current work is still under development and hardware behavior remains unverified on K1.
 
-Decisions of 2026-12-03 (Isaac): NVGMetal lives here, in one canonical repository for the whole driver infrastructure
-(MetalTest stays separate); one ELF runtime per process shared by graphics, CUDA, NGX/DLSS and video; the only shader
-frontend is AIR -> NVVM graphics, and the SPIR-V carrier of phase S1 is provisional only; the fork's plugin may act as
-a per-app selector in M6, never as a permanent dependency; transparent device rebuild is postponed; design and
-research of an independent XNU kernel driver may start, but the operating kext is not replaced.
+Decision: NVGMetal and its kernel interfaces are reconstructed here. The historical migration plan below is not
+current policy where it proposes installing or retaining the fork as a fallback. Production selection is exclusively
+the independent `xnvg-v1`/NVGRM route; the K1 boot gate is `xnvg=1`.
 
 | path | what |
 |---|---|
@@ -29,7 +28,7 @@ research of an independent XNU kernel driver may start, but the operating kext i
 | `core/nvg_metallib.{h,c}` | NVGMetal M3: reads a Metal library container (a `.metallib`, or `libraryDataContents` of a library Apple's compiler built) without Apple's frameworks: picks the AIR64 slice of a universal file, lists the functions (name, kind, hash) and gives each one's wrapped AIR module for air2nvvm. Every offset is bounds-checked; a malformed container is refused with a reason. Host tests `core/test_metallib.c` (synthetic fixture, every truncation, corrupted fields); on the macOS 26.7.3 system libraries it reads SkyLight 31, QuartzCore 180 (universal), CoreImage 60/75/228/612 functions |
 | `core/nvg_device.{h,c}` | NVGMetal M3: the device layer the Objective-C frontal calls. Creates the VkInstance/VkDevice from the driver's own `vkGetInstanceProcAddr` (refuses with the reason when timeline semaphores, synchronization2, buffer device address or shaderInt64 are missing; enables pipeline binaries and external fd memory/semaphores when offered), buffers per `MTLStorageMode` with their GPU address, suballocated by `nvg_alloc` and released only after the GPU is done with them, kernels against Binding ABI v2 (address table at set 0 binding 640 as a dynamic uniform buffer, 48 bytes of push with the dispatch region), `setBytes` and tables in per-command-buffer upload chunks, `dispatchThreads` with partial threadgroups at the edges (up to 8 regions, a pipeline variant per edge size), blits (copy, fill), a hazard point per dispatch and blit. Host test `core/test_device.c` on Mesa lavapipe with the Khronos validation and synchronization validation layers: every thread's position, threadgroup size and threadgroup position checked against Metal's rules |
 | `frontal/` | NVGMetal M3 frontal (Objective-C): `NVGMTLDevice` over `MTLIOAccelDevice`, buffers, libraries from metallib containers, compute pipelines through AIR -> NVVM -> S3, queues, command buffers, compute and blit encoders; `build_macos.sh` builds `NVGMetal.bundle` (see `frontal/README.md`) |
-| `fork-own/` | our own code from the fork's Metal plugin (every line by Isaac or Claude, by `git blame`), unchanged, with its host tests: surface fence bookkeeping, two-plane surfaces, WindowServer capture rules, command buffer and texture lifetimes, the OpenGL renderer's waits and flushes (see `fork-own/README.md`) |
+| `fork-own/` | historical comparison fixtures only. Production code must not include these headers; replace any remaining helper use with an independently specified `nvg_*` implementation before deleting the comparison fixtures. |
 | `caps/formats-620.70.06.json`, `caps/sparse-formats-620.70.06.txt` | the driver's format features (n8) and sparse granularities (probe P1), the vectors of `core/test_core.c` |
 | `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
 
