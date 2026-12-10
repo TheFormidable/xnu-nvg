@@ -179,7 +179,14 @@ NV_STATUS NV_API_CALL nv_alloc_pages(nv_state_t *nv, NvU32 page_count, NvU64 pag
                                             contiguous ? pow2_at_least(chunk_bytes) : (contig_chunk ? (PG << at->order) : PG),
                                             contig_chunk, mask, cache, &kva);
         if (at->chunks[c] == NULL) {
-            nv_printf(NV_DBG_INFO, "NVRM: VM: nv_alloc_pages: failed to allocate memory\n");
+            /* errors level (K1 24H241, 2026-12-10): every later vkAllocateMemory failed without a word from the
+             * kernel; a refused chunk here (page tables, sysmem) would be one silent cause. Rate-limited. */
+            static volatile NvU32 refused;
+            NvU32 nref = __atomic_add_fetch(&refused, 1, __ATOMIC_RELAXED);
+            if (nref <= 32 || (nref % 256) == 0)
+                nv_printf(NV_DBG_ERRORS, "NVRM-xnu: nv_alloc_pages refused #%u: chunk %llu of %u, %llu bytes, %s, %llu pages\n",
+                          nref, (unsigned long long)c, at->nchunks, (unsigned long long)chunk_bytes,
+                          contiguous ? "contiguous" : (contig_chunk ? "large page" : "4 KiB pages"), (unsigned long long)page_count);
             alloc_destroy(at);
             return NV_ERR_NO_MEMORY;
         }
@@ -354,6 +361,11 @@ NV_STATUS NV_API_CALL os_lock_user_pages(void *address, NvU64 page_count, void *
     l->page_count = page_count;
     l->wired = nvxnu_kpi_user_wire((NvU64)(NvUPtr)address, page_count << PG_SH, write);
     if (l->wired == NULL) {
+        static volatile NvU32 refused;
+        NvU32 nref = __atomic_add_fetch(&refused, 1, __ATOMIC_RELAXED);
+        if (nref <= 32 || (nref % 256) == 0)
+            nv_printf(NV_DBG_ERRORS, "NVRM-xnu: os_lock_user_pages refused #%u: %llu pages at 0x%llx (%s)\n", nref,
+                      (unsigned long long)page_count, (unsigned long long)(NvUPtr)address, write ? "write" : "read");
         os_free_mem(l);
         return NV_ERR_INVALID_ADDRESS;  /* as Linux when fewer pages than asked could be pinned */
     }
