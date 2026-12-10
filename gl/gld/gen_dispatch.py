@@ -59,7 +59,7 @@ def param_name(p, i):
 
 def parse_members(text):
     t = strip_comments(text)
-    m = re.search(r"typedef\s+struct\s+GLIFunctionDispatchRec\s*\{(.*?)\}\s*GLIFunctionDispatch\s*;", t, re.S)
+    m = re.search(r"typedef\s+struct\s+_*GLIFunctionDispatchRec\s*\{(.*?)\}\s*GLIFunctionDispatch\s*;", t, re.S)
     if not m:
         raise ValueError("gliDispatch.h: no GLIFunctionDispatchRec struct")
     members, seen = [], set()
@@ -84,11 +84,22 @@ def parse_members(text):
 
 
 def parse_macro_names(text):
-    """GL name -> member, from CGLMacro.h's #defines (continuation lines joined)."""
+    """GL name -> member, from CGLMacro.h's #defines (continuation lines joined). The SDK spells the call
+    (*(CGL_MACRO_CONTEXT)->disp.member)(...); the host fixture spells it (cgl_ctx->disp.member)(...);
+    glCreateShader and glCreateProgram put casts in front."""
     t = strip_comments(text.replace("\\\n", " "))
     pairs = {}
-    for m in re.finditer(r"^\s*#\s*define\s+(gl\w+)\s*\([^)]*\)\s*\(?\s*cgl_ctx\s*->\s*disp\s*\.\s*(\w+)\s*\)?\s*\(", t, re.M):
+    for m in re.finditer(r"^\s*#\s*define\s+(gl\w+)\s*\([^)]*\)[^\n]*?\b(?:cgl_ctx|CGL_MACRO_CONTEXT)\s*\)?\s*->\s*disp\s*\.\s*(\w+)\s*\)?\s*\(", t, re.M):
         pairs[m.group(1)] = m.group(2)
+    # aliases (#define glBindBufferBase glBindBufferBaseEXT, #define glActiveTextureARB glActiveTexture): a name takes
+    # the member of the name it stands for, through chains
+    alias = dict(re.findall(r"^\s*#\s*define\s+(gl\w+)\s+(gl\w+)\s*$", t, re.M))
+    for name in alias:
+        seen, target = {name}, alias[name]
+        while target in alias and target not in seen:
+            seen.add(target); target = alias[target]
+        if name not in pairs and target in pairs:
+            pairs[name] = pairs[target]
     return pairs
 
 

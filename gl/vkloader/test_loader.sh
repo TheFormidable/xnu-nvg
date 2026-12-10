@@ -5,7 +5,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${TMPDIR:-/tmp}/nvg-gl-loader-test.$$
 cc=${CC:-cc}
-trap 'rm -f "$out".*' EXIT
+trap 'rm -rf "$out".*' EXIT
 for san in address,undefined thread; do
     $cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=$san -fno-sanitize-recover=all -fno-omit-frame-pointer \
         -o "$out.t" "$here/test_loader.c" "$here/nvg_gl_loader.c" -lpthread
