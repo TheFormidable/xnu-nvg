@@ -25,3 +25,8 @@ aliases), 205 by none: mostly GL 3.1-4.1 core entries CGLMacro.h never spells (s
 ProgramUniform*, the double-precision uniforms, tessellation, transform feedback 2/3, viewport arrays, TexStorage*,
 subroutines, program binaries) plus a few vendor ones (NV combiners, ATI PN triangles, APPLE responsible process).
 Those need another source of names (gl3.h's prototypes) before GL 4.1 can be served.
+
+GL3b (#174, header prototypes as a second source of names): 968 of the 975 members are reached (198 only through a
+prototype of gl.h/gl3.h/glext.h), 7 by no name: sample_pass, bind/delete/gen/is_vertex_array_ARB,
+label_object_with_responsible_process_APPLE, multi_draw_elements_indirect_APPLE. dispatch-map.json is now GL3b's; its
+.inc compiles with -Werror against the 24H241 SDK.
