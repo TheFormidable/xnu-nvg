@@ -36,8 +36,8 @@ actuales están en [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md).
 hasta volver a validarlo con la configuración independiente en K1.
 
 Última medición local (2026-12-10): build independiente completo PASS; K1 `prepare` PASS (herramientas de usuario,
-sin escritura EFI/USB). En host Darwin: NVGFramebuffer 452/452, NVGA RM 3405/3405, núcleo NVGAccelerator 247/247,
-suite de acelerador completa PASS y Metal core 3195 checks PASS. La suite de Metal omite las pruebas que dependen
+sin escritura EFI/USB). En host Darwin: NVGFramebuffer 452/452; NVGA RM 128/128, CE 3405/3405, VA 34/34 y perf 114/114;
+núcleo NVGAccelerator 247/247 y suite completa de acelerador PASS; Metal core 3195 checks PASS. La suite de Metal omite las pruebas que dependen
 del loader Vulkan ausente. Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`), y el
 harness host de NVGDisplay usa ensamblador GNU no aceptado por Apple clang. Ninguno de estos resultados es una
 prueba de GPU física. La máquina sigue en su arranque legado; K1 requiere firmware local y validación física con

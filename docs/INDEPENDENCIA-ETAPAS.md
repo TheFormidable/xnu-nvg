@@ -4,9 +4,9 @@ Decisión del propietario, 2026-12-08: cerrar las dependencias y funciones de pr
 
 ## Medición vigente — 2026-12-10 (actualizada)
 
-- Rama local: `chatgpt/independence-stage1`, HEAD `7c089444`; `main` no se modificó. El checkout remoto necesita sincronización de refs antes de publicar esta actualización.
+- Rama local y GitHub: `chatgpt/independence-stage1`, commit `556111f`; `main` no se modificó.
 - Build independiente de todos los componentes: PASS. K1 `prepare`: PASS (herramientas de usuario, sin tocar EFI/USB); el firmware aún no está instalado en la ruta K1.
-- Host Darwin: NVGFramebuffer 452/452, NVGA RM/CE/VA/perf 3405/3405 (desglose en sus runners), núcleo NVGAccelerator 247/247 y suite completa de acelerador PASS; NVGMetal core 3195 checks PASS. `kernel/accel/host/run_host.sh` también pasó los bloques de eventos, presentación, planificador de blits, locks, caché, pixel conversion, geometría, RMC, perf y framebuffer registration, con sanitizadores donde los configura el runner.
+- Host Darwin: NVGFramebuffer 452/452; NVGA RM 128/128, CE 3405/3405, VA 34/34 y perf 114/114; núcleo NVGAccelerator 247/247 y suite completa de acelerador PASS; NVGMetal core 3195 checks PASS. `kernel/accel/host/run_host.sh` también pasó los bloques de eventos, presentación, planificador de blits, locks, caché, pixel conversion, geometría, RMC, perf y framebuffer registration, con sanitizadores donde los configura el runner.
 - Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`); NVGDisplay host harness encuentra ensamblador GNU no aceptado por Apple clang. Las pruebas Vulkan runtime se omiten por falta de loader/headers. Ninguno es resultado de GPU física.
 - La ruta de producción de NVGMetal retiró sus includes de `metal/fork-own` para presentación, geometría de IOSurface y caché de bindings; ahora usa helpers propios `nvg_*`. El inventario sigue abierto: archivos de comparación y referencias documentales antiguas permanecen y no se consideran dependencias productivas sin una auditoría transitiva.
 - En esta máquina no existe `/Users/ike/xnu-nvg-lab` ni `~/xnu-nvg-lab`; no se usaron rutas previas como si existieran. `main` sigue intacta.
