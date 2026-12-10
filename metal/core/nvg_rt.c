@@ -511,8 +511,9 @@ static int copy_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst
     if (!src->built) { nvg_cmd_fail(c, -1, "copy of an acceleration structure that was never built"); return -1; }
     if (mode == VK_COPY_ACCELERATION_STRUCTURE_MODE_CLONE_KHR && dst->size < src->size) { nvg_cmd_fail(c, -1, "copy destination is smaller than its source"); return -1; }
     if (as_ensure(c, dst, src->type)) return -1;
-    struct nvg_hz_use u[2] = { { src->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_COPY, NVG_ACCESS_AS_READ, 0 },
-                               { dst->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_COPY, NVG_ACCESS_AS_WRITE | NVG_ACCESS_AS_READ, 0 } };
+    /* rayTracingMaintenance1 is not enabled: the copy runs in the BUILD stage (the COPY stage needs that extension) */
+    struct nvg_hz_use u[2] = { { src->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ, 0 },
+                               { dst->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_WRITE | NVG_ACCESS_AS_READ, 0 } };
     if (nvg_cmd_point(c, u, 2)) return -1;
     VkCopyAccelerationStructureInfoKHR ci = { VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR, NULL, src->handle, dst->handle, mode };
     rt->Copy(nvg_cb_vk(c->cb), &ci);
