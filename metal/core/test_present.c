@@ -407,7 +407,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(r == 0 && b);
     if (!a || !b) return;
     /* imports: 2 here, 4 formats, the copy route's and the pitch-192 surface; refused: surface 9, once by each route */
-    CHECK(nvg_present_stats(d).textures == 2 && nvg_present_stats(d).imports == 2 + 6 && nvg_present_stats(d).import_refused == 2);
+    CHECK(nvg_present_stats(d).textures == 2 + 1 && nvg_present_stats(d).imports == 2 + 6 && nvg_present_stats(d).import_refused == 2);   /* + surface 40's copy-route image, kept idle */
 
     /* a plane another grant already reserved larger than the image needs (23rd K1: WindowServer's planes, 28672 for an
      * alloc of 26624): the grant asks exactly that reservation, which NVGA accepts; anything else it refuses */
@@ -597,7 +597,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     nvg_present_texture_destroy(d, a);
     nvg_present_texture_destroy(d, b);
     nvg_device_collect(d);
-    CHECK(nvg_present_stats(d).textures == 0);
+    CHECK(nvg_present_stats(d).textures == 1);   /* surface 40's copy-route image, kept idle (shared by later textures of it) */
     /* a texture the frontal never destroyed goes with the device */
     r = nvg_present_texture_create(d, &t64, &s8, &x, why, sizeof why);
     CHECK(r == 0 && x);
@@ -707,6 +707,9 @@ static void copy_route_tests(struct nvg_device *d, struct nvg_cq *q)
     PFN_vkCmdCopyImageToBuffer to_buffer = (PFN_vkCmdCopyImageToBuffer)nvg_dev_proc(d, "vkCmdCopyImageToBuffer");
     PFN_vkMapMemory map = (PFN_vkMapMemory)nvg_dev_proc(d, "vkMapMemory");
     PFN_vkUnmapMemory unmap = (PFN_vkUnmapMemory)nvg_dev_proc(d, "vkUnmapMemory");
+    /* memory freed by the tests before is recycled by this one's imports: syncval 1.3.275 does not follow the host waits
+     * on the timeline that made it safe (same as the buffer tests), so the device is waited for in its own terms */
+    d->vk.DeviceWaitIdle(d->dev);
     const struct nvg_present_stats s0 = nvg_present_stats(d);
     enum { W = 36, H = 16, ROW = 160 };
     k_surface(42, 0);
@@ -777,8 +780,17 @@ static void copy_route_tests(struct nvg_device *d, struct nvg_cq *q)
         unmap(dev, find(42, 0)->memory);
     }
     nvg_buffer_destroy(d, dst);
+    /* the copy route's image is shared like P3's: another texture of the same surface and descriptor is the same one,
+     * and with no texture left it is kept for the next */
+    struct nvg_surface_texture *st2 = NULL;
+    CHECK(nvg_present_texture_create(d, &td, &pl, &st2, why, sizeof why) == 0 && st2 == st && st->users == 2);
+    const uint64_t imports = nvg_present_stats(d).imports;
+    nvg_present_texture_destroy(d, st2);
     nvg_present_texture_destroy(d, st);
-    CHECK(nvg_present_stats(d).copy_textures == s0.copy_textures);
+    CHECK(st->users == 0 && nvg_present_stats(d).copy_textures == s0.copy_textures + 1);
+    CHECK(nvg_present_texture_create(d, &td, &pl, &st2, why, sizeof why) == 0 && st2 == st && st->users == 1);
+    CHECK(nvg_present_stats(d).imports == imports);   /* no second import of the plane */
+    nvg_present_texture_destroy(d, st2);
 }
 
 
