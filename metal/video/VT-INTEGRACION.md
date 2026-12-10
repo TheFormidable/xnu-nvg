@@ -1,0 +1,31 @@
+# NVGVideo en VideoToolbox: diseño con lo medido en 24H241
+
+Fuentes: `macos-24H241/README.md` (censo, solo CPU) y `nvg_vt.{h,c}` (capa probada en el host). Nada de esto se ha ejecutado en el Mac con GPU.
+
+## Hecho (probado en el host, con el doble del driver)
+
+`nvg_vt.h`: la forma que necesita un decodificador de VideoToolbox, sin tipos de Apple. Entra una muestra (una imagen, con longitudes de 4 bytes, más avcC/hvcC de la descripción de formato). Cada frame sale por `deliver` en orden de pantalla, escrito en los planos del buffer que dé `acquire`: NV12 como `420v` y P010 como `x420`. Códigos de estado de `VTErrors.h`: -12909 datos malos, -12910 formato no soportado, -12911 fallo del decodificador, -12904 sin memoria. Un SPS nuevo se resuelve dentro (se vacía el flujo viejo y se repite la muestra); ningún clip lo ejercita todavía. `nvg_vt_pixel_formats` da la lista de formatos que anuncia el decodificador, medida con `nvg_video_get_info`. `test_video.sh` lo ejecuta (modo `vt-h264`/`vt-hevc`) en los 9 clips.
+
+## El plugin (pendiente; solo se puede construir y medir en el Mac)
+
+`vtplugin/Info.plist.template`: un BNDL con `CMClassImplementations` como los decodificadores de Apple del censo: `CMClassID = com.apple.videotoolbox.videodecoder`, `CMFactoryFunction`, `VTCodecType = avc1/hvc1/hev1`, `VTIsHardwareAccelerated`, `VTRating`. `CMDependencies.IORegistryRequiredKey = NVGVideoDecode` hace que VideoToolbox solo lo ofrezca si esa propiedad existe en el IORegistry. Ningún kext la publica hoy; NVGA debe ponerla solo cuando la cola de vídeo haya funcionado en la GPU. Así no se anuncia nada que no se haya probado.
+
+El código del plugin (la función `NVGVideoDecoder_CreateInstance` y la tabla de métodos del decodificador) usa SPI de VideoToolbox no documentada. **Hace falta un segundo censo antes de escribirlo:** la firma de la factoría y la tabla de métodos de un decodificador de Apple, que se leen desmontando el BNDL de Apple, con `otool -tV`, sin copiar código. No se escribe a ciegas.
+
+## El obstáculo: el sandbox de VTDecoderXPCService
+
+Los decodificadores por hardware corren allí. Su sandbox deniega por defecto y solo deja `iokit-open` a AVD, ProRes, JPEG, Athena, Afterburner y la paravirtualización de VT, más lo que cubra `(system-graphics)`. `disable-library-validation` sí permite cargar nuestro bundle sin firma de Apple y `/Library/Video/Plug-Ins` es legible. Pero el runtime de NVGVideo (`nvg_runtime_open` y Vulkan) abre `XnuNvgRMT` y `NVGAccelerator`, y eso podría negarse. Tres caminos:
+
+| ruta | qué es | depende de |
+|---|---|---|
+| A. En proceso | el plugin llama `nvg_video_open` dentro de VTDecoderXPCService | que `(system-graphics)` admita los user clients de NVGA y de RMT. Medible con una sonda |
+| B. Servicio aparte | el plugin es cliente de un servicio mach/XPC (`nvgvideod`, launchd, fuera del sandbox) que decodifica; los frames vuelven por IOSurface | que el sandbox deje `mach-lookup` a ese servicio. Medible con una sonda; si no, no hay B |
+| C. Registro en proceso del cliente | la app llama `VTRegisterVideoDecoder` ella misma | solo vale para apps nuestras, no para el sistema |
+
+Recomendación: medir A y B con la misma sonda (un BNDL mínimo que registre la decisión del sandbox en `os_log` al cargarse: `IOServiceOpen` de cada clase de NVGA y `bootstrap_look_up` de un servicio de prueba). Es la primera prueba del hilo K1. Si A pasa, B no hace falta. Si NVGA tiene que ser `IOAccelSharedUserClient2` para entrar por `(system-graphics)`, eso es un cambio de NVGA (hilo NVG-ACC), no del plugin.
+
+## Pedidos a otros hilos (no hechos aquí)
+
+- NVG-ACC: publicar `NVGVideoDecode` en el IORegistry cuando la cola de vídeo funcione, y la clase de user client admisible desde el sandbox si hace falta.
+- K1 (con autorización escrita de Isaac): la sonda de sandbox, luego decodificar los clips y comparar con los md5 de `gen_corpus.sh`.
+- Salida IOSurface sin copia: espera el plano 1 de nv12 de NVGA. Mientras, `acquire` entrega los planos bloqueados de la IOSurface y se copia.

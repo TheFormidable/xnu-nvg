@@ -24,7 +24,7 @@ srcs="$here/nvg_nal.c $here/nvg_h264.c $here/nvg_hevc.c"
 $cc $cflags -o "$tmp/dump" "$here/dump_headers.c" $srcs
 $cc $cflags -o "$tmp/dpb" "$here/test_dpb.c" $srcs "$here/nvg_dpb.c"
 $cc $cflags -o "$tmp/dpbu" "$here/test_dpb_unit.c" "$here/nvg_dpb.c" $srcs
-$cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" $srcs "$here/nvg_dpb.c" -lpthread
+$cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" "$here/nvg_vt.c" $srcs "$here/nvg_dpb.c" -lpthread
 "$tmp/dpbu"
 n=0
 for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
@@ -34,6 +34,7 @@ for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
     ffprobe -v error -select_streams v -show_entries frame=pkt_pos -of csv=p=0 "$f" | tr -d ',' > "$tmp/pos.txt"
     "$tmp/dpb" $codec "$f" "$tmp/pos.txt"
     "$tmp/vid" $codec "$f"
+    "$tmp/vid" vt-$codec "$f"
     n=$((n + 1))
 done
 [ $n -gt 0 ] || { echo "no clips"; exit 1; }
