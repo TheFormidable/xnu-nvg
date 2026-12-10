@@ -12,6 +12,7 @@
  *                      linked code (package 7)
  *   NVGMTLParallelRender.m  the parallel render encoder: sub-encoders recorded on the app's threads, replayed into one
  *                      render encoder (package Angry Birds)
+ *   NVGMTLMetal4.m     Metal 4 allocator and argument-table objects (not advertised as Metal 4 family support yet)
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
  * another file (Objective-C would pick one of them silently). */
