@@ -14,6 +14,7 @@
 #include <IOKit/IOKitKeys.h>
 #include <IOKit/IODeviceTreeSupport.h>
 #include <libkern/OSAtomic.h>
+#include <kern/thread_call.h>
 #include <mach/kmod.h>
 #include <pexpert/pexpert.h>
 #include "nvxnu_service.h"
@@ -137,14 +138,17 @@ bool XnuNvgRM::start(IOService *provider)
     workerDone = IOLockAlloc();
     if (workerDone == nullptr)
         goto fail;
+    holdBoot();
     retain();  /* held by the worker until it ends */
     if (nvxnu_kpi_thread_start(worker, this) != 0) {
         release();
+        releaseBoot("no worker");
         goto fail;
     }
     return true;  /* the boot goes on; the worker publishes the service when the RM has the GPU */
 
 fail:
+    dropHoldCap();
     if (workerDone != nullptr) {
         IOLockFree(workerDone);
         workerDone = nullptr;
@@ -154,6 +158,64 @@ fail:
     pci = nullptr;
     IOService::stop(provider);
     return false;
+}
+
+/* D-K43, as NullMoth's NVRM boot hold: the service stays busy from start until the worker ends, so WindowServer's
+ * IOKitWaitQuiet returns only once the RM has the GPU (BAR1 moved and settled, RM initialised) and never builds its
+ * GPU while the card is being moved underneath it. A cap (xnvgholdcap=<s>, 20..600, default 60) lets go of a stuck
+ * worker; xnvghold=0 turns the hold off. Released once, whichever comes first. */
+void XnuNvgRM::holdBoot()
+{
+    int off = 1;
+    if (PE_parse_boot_argn("xnvghold", &off, sizeof off) && off == 0)
+        return;
+    unsigned cap = 60;
+    if (PE_parse_boot_argn("xnvgholdcap", &cap, sizeof cap) && (cap < 20 || cap > 600))
+        cap = 60;
+    holdCap = thread_call_allocate(&XnuNvgRM::holdCapFired, this);
+    if (holdCap == nullptr)
+        return;
+    adjustBusy(1);
+    holding = 1;
+    setProperty("xnvg-boot-hold", "holding");
+    uint64_t dl;
+    clock_interval_to_deadline(cap, kSecondScale, &dl);
+    retain();  /* for the cap call */
+    if (thread_call_enter_delayed(holdCap, dl))
+        release();
+    nvxnu_kpi_crumb("boot-hold", cap);
+}
+
+void XnuNvgRM::releaseBoot(const char *why)
+{
+    if (!OSCompareAndSwap(1, 0, &holding))
+        return;
+    adjustBusy(-1);
+    setProperty("xnvg-boot-hold", why);
+    IOLog("XnuNvgRM: boot hold released (%s)\n", why);
+}  /* the cap still fires once and finds nothing held */
+
+/* thread_call_cancel_wait is private KPI: a cap still pending is cancelled and freed; one that has fired is left to
+ * end on its own (it holds its own reference), and its call is not freed. */
+void XnuNvgRM::dropHoldCap()
+{
+    if (holdCap != nullptr && thread_call_cancel(holdCap)) {
+        release();
+        thread_call_free(holdCap);
+    }
+    holdCap = nullptr;
+}
+
+void XnuNvgRM::holdCapFired(thread_call_param_t p0, thread_call_param_t)
+{
+    XnuNvgRM *self = static_cast<XnuNvgRM *>(p0);
+    if (OSCompareAndSwap(1, 0, &self->holding)) {
+        self->adjustBusy(-1);
+        self->setProperty("xnvg-boot-hold", "cap: the GPU was not ready in time");
+        IOLog("XnuNvgRM: boot hold released by its cap; the probe is still running\n");
+        nvxnu_kpi_crumb("boot-hold-cap", 0);
+    }
+    self->release();
 }
 
 /* The module and the device, as Linux's module init and PCI probe, on a thread of their own. Crumbs before and after
@@ -191,6 +253,7 @@ void XnuNvgRM::worker(void *arg)
     self->registerService();  /* the RMT user client is reached through this service */
     nvxnu_uvm_publish(self);  /* K-UVM: /dev/nvidia-uvm, only if the UVM backend starts (absent before U2) */
 out:
+    self->releaseBoot(dev != nullptr ? "GPU ready" : "probe ended without the GPU");
     IOLockLock(self->workerDone);
     self->workerRunning = false;
     IOLockWakeup(self->workerDone, (void *)&self->workerRunning, false);  /* the event is the address: drop volatile */
@@ -222,6 +285,8 @@ void XnuNvgRM::stop(IOService *provider)
         IOLockFree(workerDone);
         workerDone = nullptr;
     }
+    releaseBoot("stopped");
+    dropHoldCap();
     IOService::stop(provider);
 }
 
