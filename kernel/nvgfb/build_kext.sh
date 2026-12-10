@@ -26,9 +26,10 @@ NVI=(-isystem "$KAPI" -isystem "$T/src/nvidia-modeset/interface" -isystem "$T/sr
      -isystem "$T/src/common/sdk/nvidia/inc" -isystem "$T/kernel-open/common/inc"
      -isystem "$T/src/common/unix/common/inc" -isystem "$T/src/common/shared/inc")
 COMMON=(-arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL
-        -isystem "$KH" -I "$X/include" "${NVI[@]}" -Wall -Werror -Wno-unused-command-line-argument)
+        -isystem "$KH" -I "$X/include" -I "$X/../audio/include" "${NVI[@]}" -Wall -Werror -Wno-unused-command-line-argument)
 mkdir -p "$O/obj-$V"
 xcrun clang "${COMMON[@]}" -std=gnu11 -c "$X/src/nvgfb_core.c" -o "$O/obj-$V/nvgfb_core.o"
+xcrun clang "${COMMON[@]}" -std=gnu11 -c "$X/../audio/src/nvgau_core.c" -o "$O/obj-$V/nvgau_core.o"
 xcrun clang "${COMMON[@]}" -std=gnu11 -DNVGFB_BUNDLE_ID="$ID" -DNVGFB_VERSION="\"$VERSION\"" \
     -c "$X/src/nvgfb_kmod.c" -o "$O/obj-$V/nvgfb_kmod.o"
 xcrun clang++ "${COMMON[@]}" -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext \

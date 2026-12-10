@@ -26,6 +26,8 @@ extern unsigned char nvxnu_host_pci_cfg[4096];
 extern unsigned char nvxnu_host_bridge_cfg[4096];
 extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
+extern unsigned char nvxnu_host_pci_cfg_audio[4096];
+extern int nvxnu_host_pci_audio_present;
 extern unsigned long long nvxnu_host_console_phys;
 extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
 extern int nvxnu_host_console_mode, nvxnu_host_console_silenced, nvxnu_host_rmcons;
@@ -839,6 +841,43 @@ int main(void)
         CHECK(nv_i2c_add_adapter(NULL, 0) == NULL, "no OS I2C adapter");
         EXPECT(nv_i2c_transfer(NULL, 0, 0x50, NULL, 0), NV_OK);
         EXPECT(nv_i2c_bus_status(NULL, 0, &scl, &sda), NV_ERR_GENERIC);
+    }
+
+    /* display audio: nv_audio_dynamic_power wakes the card's HD audio function (D3hot -> D0), nothing else */
+    {
+        static nvxnu_gpu_t ag;
+        unsigned char *c = nvxnu_host_pci_cfg_audio;
+        const unsigned pm = 0x60;                     /* power management capability: id 1, next 0, PMCSR at +4 */
+
+        memset(&ag, 0, sizeof ag);
+        ag.nv.pci_info.bus = 1;
+        memset(c, 0, 4096);
+        c[0] = 0xde; c[1] = 0x10; c[2] = 0x34; c[3] = 0x12;      /* NVIDIA, some device */
+        c[9] = 0x00; c[10] = 0x03; c[11] = 0x04;                 /* prog-if 0, subclass 3, class 4: 0x040300, HD audio */
+        c[6] = 0x10;                                             /* status: capability list */
+        c[0x34] = (unsigned char)pm; c[pm] = 1; c[pm + 1] = 0;
+        c[pm + 4] = 3; c[pm + 5] = 0x81;                         /* PMCSR: D3hot, PME_En (bit 8), PME_Status (bit 15) set */
+        nvxnu_host_pci_audio_present = 1;
+        nv_audio_dynamic_power(&ag.nv);
+        CHECK((c[pm + 4] & 3) == 0, "audio function woken to D0");
+        CHECK(c[pm + 5] == 0x01, "PME_En kept, PME_Status not written back as 1");
+        c[pm + 4] = 3;
+        ag.nv.pci_info.function = 1;                              /* asked about the audio function itself: nothing */
+        nv_audio_dynamic_power(&ag.nv);
+        CHECK((c[pm + 4] & 3) == 3, "only the display function's call acts");
+        ag.nv.pci_info.function = 0;
+        c[11] = 0x03;                                             /* a display class function is never touched */
+        nv_audio_dynamic_power(&ag.nv);
+        CHECK((c[pm + 4] & 3) == 3, "not an HD audio controller: left alone");
+        c[11] = 0x04; c[1] = 0x80;                                /* another vendor */
+        nv_audio_dynamic_power(&ag.nv);
+        CHECK((c[pm + 4] & 3) == 3, "not NVIDIA: left alone");
+        c[1] = 0x10; c[6] = 0;                                    /* no capability list */
+        nv_audio_dynamic_power(&ag.nv);
+        CHECK((c[pm + 4] & 3) == 3, "no capability list: left alone");
+        nvxnu_host_pci_audio_present = 0;
+        nv_audio_dynamic_power(&ag.nv);                           /* no audio function: no crash */
+        nv_audio_dynamic_power(NULL);
     }
 
     /* system memory, kernel and DMA mappings, user pages: nv.c, nv-vm.c, nv-dma.c, os-mlock.c */

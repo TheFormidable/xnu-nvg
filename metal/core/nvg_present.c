@@ -17,7 +17,8 @@ int nvg_present_format(uint32_t mtl, uint32_t *vk, uint32_t *bytes, uint32_t *bl
 struct present_dev {
     atomic_int refs;                   /* the device, and every command buffer whose holds are still out */
     pthread_mutex_t mu;                /* everything below */
-    int attached;
+    int attached;                      /* a kernel side is attached (NVGA's, or only the CPU's for route P3) */
+    int full;                          /* ... and it has NVGA's functions: routes P1 and P2 are possible */
     struct nvg_present_kernel k;
     struct nvg_surface_texture *list;
     struct nvg_present_stats st;
@@ -28,6 +29,10 @@ struct present_dev {
 };
 
 /* this device's own holds on a plane (under pd->mu): a reader never waits for itself, its queue orders its writes */
+static uint64_t now_ns(void);
+struct present_dev;
+static void p3_free_all(struct nvg_device *d, struct present_dev *pd);
+static void p3_trim(struct nvg_device *d, struct present_dev *pd);
 static uint32_t *own_slot(struct present_dev *pd, uint32_t surface, uint32_t plane, int make)
 {
     for (size_t i = 0; i < pd->nown; i++)
@@ -60,6 +65,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
 {
     struct present_dev *pd = p;
     /* textures the frontal never destroyed: their images and memory go with the device (the GPU is idle) */
+    p3_free_all(d, pd);
     while (pd->list) nvg_present_texture_destroy(d, pd->list);
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
@@ -67,7 +73,8 @@ static void pd_destroy(struct nvg_device *d, void *p)
 static struct present_dev *pd_of(struct nvg_device *d, int make) { return nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy); }
 
 enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32, LOG_SEED = 64,
-       LOG_REFRESH_MOVED = 128, LOG_NOT_OWNER = 256, LOG_COMPOSITOR = 512, LOG_READER = 1024 };
+       LOG_REFRESH_MOVED = 128, LOG_NOT_OWNER = 256, LOG_COMPOSITOR = 512, LOG_READER = 1024, LOG_CPU_IN = 2048,
+       LOG_CPU_OUT = 4096 };
 /* one line per kind of refusal, so a frame loop that keeps failing does not flood the log */
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...)
@@ -95,12 +102,16 @@ static int commit_hook(struct nvg_cmd *c)
 int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k)
 {
     struct present_dev *pd = pd_of(d, 1);
-    if (!pd || !k || !k->vram_fd || !k->vram_fd_close || !k->surf_state || !k->surf_dirty || !k->hold || !k->seed ||
-        !k->refresh) return -1;
+    if (!pd || !k || !k->seed) return -1;
+    /* NVGA's functions all or none; none leaves only the CPU route, which needs the CPU's side of the surface */
+    const int some = k->vram_fd || k->vram_fd_close || k->surf_state || k->surf_dirty || k->hold || k->refresh;
+    const int full = k->vram_fd && k->vram_fd_close && k->surf_state && k->surf_dirty && k->hold && k->refresh;
+    if (some && !full) return -1;
+    if (!some && !(k->cpu_begin && k->cpu_end)) return -1;
     pthread_mutex_lock(&pd->mu);
     int rc = 0;
     if (pd->attached && memcmp(&pd->k, k, sizeof *k)) rc = -1;
-    else { pd->k = *k; pd->attached = 1; }
+    else { pd->k = *k; pd->attached = 1; pd->full = full; }
     pthread_mutex_unlock(&pd->mu);
     if (!rc) nvg_dev_commit_hook(d, NVG_EXT_PRESENT, commit_hook);   /* every command buffer may write an IOSurface */
     return rc;
@@ -292,7 +303,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     struct present_dev *pd = pd_of(d, 1);
     if (!pd) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     pthread_mutex_lock(&pd->mu);
-    const int attached = pd->attached;
+    const int attached = pd->full;
     const struct nvg_present_kernel k = pd->k;
     pthread_mutex_unlock(&pd->mu);
     if (!attached) { nvg_say(why, why_len, "no NVGAccelerator: IOSurface video memory is reached only through it"); return -1; }
@@ -311,7 +322,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
         int *refs = NULL;
         pthread_mutex_lock(&pd->mu);
         for (x = pd->list; x; x = x->next)
-            if (x->surface == p->surface && x->plane == p->plane && x->tex && !x->copy && !x->buf && !x->stale && x->memory &&
+            if (x->surface == p->surface && x->plane == p->plane && x->tex && !x->cpu && !x->copy && !x->buf && !x->stale && x->memory &&
                 x->bytes == bytes)
                 break;
         if (x) {
@@ -430,32 +441,59 @@ static int p2_create(struct nvg_device *d, struct present_dev *pd, const struct 
                      const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
                      struct nvg_surface_texture **out, char *why, size_t why_len);
 
+static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct nvg_present_kernel *k,
+                     const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, const char *prior,
+                     struct nvg_surface_texture **out, char *why, size_t why_len);
+
+static void say_more(char *why, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static void say_more(char *why, size_t n, const char *fmt, ...)
+{
+    const size_t used = why ? strlen(why) : 0;
+    if (!why || used + 1 >= n) return;
+    va_list a; va_start(a, fmt); vsnprintf(why + used, n - used, fmt, a); va_end(a);
+}
+
 int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
                                struct nvg_surface_texture **out, char *why, size_t why_len)
 {
     int tried = 0;
     const int r = exact_create(d, desc, p, out, &tried, why, why_len);
-    if (!r || !tried) return r;   /* (VK_ERROR_OUT_OF_HOST_MEMORY is -1 too: a refusal and no memory look alike here) */
-    /* the exact import was refused for this plane: the copy route, with both reasons if it fails too */
+    if (!r) return 0;   /* (VK_ERROR_OUT_OF_HOST_MEMORY is -1 too: a refusal and no memory look alike here) */
     struct present_dev *pd = pd_of(d, 0);
     if (!pd) return r;
     pthread_mutex_lock(&pd->mu);
     const struct nvg_present_kernel k = pd->k;
+    const int attached = pd->attached, full = pd->full;
     pthread_mutex_unlock(&pd->mu);
-    char why2[256];
-    const int r2 = p2_create(d, pd, &k, desc, p, out, why2, sizeof why2);
-    if (!r2) {
-        if (k.log) {   /* every surface on the copy route, with the reason the exact import gave (NVG-ACC's log) */
-            char line[400];
-            snprintf(line, sizeof line, "IOSurface %u plane %u: by the copy route (two copies a frame); the exact import was refused: %s",
-                     p->surface, p->plane, why ? why : "?");
-            k.log(k.ctx, line);
+    char prior[512];
+    snprintf(prior, sizeof prior, "%s", why && why[0] ? why : "refused");
+    /* P2 when the exact import was refused for this plane after the route was possible at all */
+    if (full && tried) {
+        char why2[256] = "";
+        const int r2 = p2_create(d, pd, &k, desc, p, out, why2, sizeof why2);
+        if (!r2) {
+            if (k.log) {   /* every surface on the copy route, with the reason the exact import gave (NVG-ACC's log) */
+                char line[640];
+                snprintf(line, sizeof line, "IOSurface %u plane %u: by the copy route (two copies a frame); the exact import was refused: %s",
+                         p->surface, p->plane, prior);
+                k.log(k.ctx, line);
+            }
+            if (why && why_len) nvg_say(why, why_len, "ok (copy route)");
+            return 0;
         }
-        if (why && why_len) nvg_say(why, why_len, "ok (copy route)");
-        return 0;
+        say_more(prior, sizeof prior, "; the copy route failed too: %s", why2);
     }
-    const size_t used = why ? strlen(why) : 0;
-    if (why && used + 1 < why_len) snprintf(why + used, why_len - used, "; the copy route failed too: %s", why2);
+    /* P3: nothing here is NVGA's, so a plane NVGA cannot hold still gets a texture (SkyLight aborts on nil) */
+    if (attached && k.seed && k.cpu_begin && k.cpu_end) {
+        char why3[256] = "";
+        const int r3 = p3_create(d, pd, &k, desc, p, prior, out, why3, sizeof why3);
+        if (!r3) {
+            if (why && why_len) nvg_say(why, why_len, "ok (CPU route)");
+            return 0;
+        }
+        say_more(prior, sizeof prior, "; the CPU route failed too: %s", why3);
+    }
+    if (why && why_len) nvg_say(why, why_len, "%s", prior);
     return r;
 }
 
@@ -605,7 +643,7 @@ int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_pla
     struct present_dev *pd = pd_of(d, 1);
     if (!pd) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     pthread_mutex_lock(&pd->mu);
-    const int attached = pd->attached;
+    const int attached = pd->full;
     const struct nvg_present_kernel k = pd->k;
     pthread_mutex_unlock(&pd->mu);
     if (!attached) { nvg_say(why, why_len, "no NVGAccelerator: IOSurface video memory is reached only through it"); return -1; }
@@ -696,9 +734,16 @@ static void st_free_memory(struct nvg_device *d, struct nvg_surface_texture *st)
     free(st);
 }
 
+static void p3_unuse(struct nvg_device *d, struct present_dev *pd, struct nvg_surface_texture *st);
+
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
 {
     if (!st) return;
+    if (st->cpu) {   /* a P3 image is shared and kept: the texture lets go of it, the cache frees it later */
+        struct present_dev *pd = pd_of(d, 0);
+        if (pd) p3_unuse(d, pd, st);
+        return;
+    }
     st_unlink(d, st);
     if (st->tex) nvg_texture_destroy(d, st->tex);   /* its image and views by the textures package's deferred release */
     if (st->buf) nvg_buffer_destroy(d, st->buf);    /* foreign: the device's deferred release leaves the memory alone */
@@ -755,7 +800,7 @@ static int collect(struct present_dev *pd, struct nvg_hz *local, struct nvg_pres
     *out = NULL; *blocks = NULL; *n = 0; *recs = NULL; *nrecs = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (nvg_hz_written(local, rid_of(st)) != 1) continue;   /* not written by this command buffer */
+        if (st->cpu || nvg_hz_written(local, rid_of(st)) != 1) continue;   /* not written by this command buffer (P3: no NVGA) */
         /* Bound each record so command-buffer bookkeeping cannot grow without limit. */
         size_t r = 0;
         for (; r < *nrecs; r++) {
@@ -785,7 +830,7 @@ static int collect(struct present_dev *pd, struct nvg_hz *local, struct nvg_pres
                 struct held *h = &(*out)[*n];
                 h->surface = (*recs)[r].surface[i]; h->plane = pl; h->hold = 0;
                 for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
-                    if (st->surface == h->surface && st->plane == pl && !st->stale) { (*blocks)[*n] = st->block; break; }
+                    if (!st->cpu && st->surface == h->surface && st->plane == pl && !st->stale) { (*blocks)[*n] = st->block; break; }
                 (*n)++;
             }
     pd->st.overflow_records += overflow;
@@ -797,7 +842,7 @@ static void mark_stale(struct present_dev *pd, uint32_t surface, uint32_t plane)
 {
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
-        if (st->surface == surface && st->plane == plane) st->stale = 1;
+        if (!st->cpu && st->surface == surface && st->plane == plane) st->stale = 1;
     pd->st.moved++;
     pthread_mutex_unlock(&pd->mu);
 }
@@ -811,7 +856,7 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
     int rc = 0, seed_err = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
+        if (st->cpu || nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer (P3: seeds are its own) */
         if (st->stale) {
             nvg_say(why, why_len, "IOSurface %u plane %u: stale import; recreate the resource", st->surface, st->plane);
             rc = -2;
@@ -853,7 +898,7 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
         }
         pthread_mutex_lock(&pd->mu);
         for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
-            if (st->surface == v[i].surface && st->plane == v[i].plane) st->seed = v[i].seed;
+            if (!st->cpu && st->surface == v[i].surface && st->plane == v[i].plane) st->seed = v[i].seed;
         pthread_mutex_unlock(&pd->mu);
     }
     pthread_mutex_lock(&pd->mu);
@@ -885,7 +930,7 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     struct wait_plane *v = NULL; size_t n = 0, cap = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        if (st->stale || nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
+        if (st->cpu || st->stale || nvg_hz_written(local, rid_of(st)) < 0) continue;   /* not used by this command buffer */
         uint32_t *own = own_slot(pd, st->surface, st->plane, 0);
         if (own && *own) continue;
         size_t i = 0;
@@ -1000,7 +1045,351 @@ static int p2_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
     return 0;
 }
 
-int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
+/* ---- route P3: a private image the CPU keeps in step with the plane ------------------------------------------------ */
+/* Nothing here asks NVGA for anything: the image is the device's own memory (nvg_texture_create), the plane is reached
+ * through the IOSurface's own lock (struct nvg_present_kernel.cpu_begin/cpu_end), like the fork's private surfaces.
+ *   in : before a command buffer that uses the image, when the plane's seed is not the one the image was last in step
+ *        with (or never was): the plane's rows are copied to a staging buffer under a read lock, and from it into the
+ *        image by a command buffer of presentation's own, submitted before the user's (like route P2).
+ *   out: at the end of a command buffer that wrote the image: its pixels are copied to a staging buffer; when the
+ *        command buffer has completed, they are copied to the plane's pages under a write lock, and the seed the unlock
+ *        left is the image's own (so the next use does not copy them back in).
+ * The image is shared by every texture of the same (surface, plane, descriptor), and kept for a while after the last
+ * (CoreAnimation wraps the same surfaces every frame). The image holds a reference to the IOSurface as long as it lives. */
+#define P3_KEEP_BYTES (256ull << 20)
+
+static uint64_t p3_bytes(const struct nvg_surface_texture *st) { return (uint64_t)st->width * st->bpe * st->height; }
+
+/* frees an image no list holds (the GPU may still use it: the textures package defers the release) */
+static void p3_free(struct nvg_device *d, struct present_dev *pd, struct nvg_surface_texture *st)
+{
+    if (st->tex) nvg_texture_destroy(d, st->tex);
+    if (pd->k.surface_release && st->owner) pd->k.surface_release(pd->k.ctx, st->owner);
+    free(st);
+}
+
+/* the idle images the cache lets go of: the old ones, and the oldest while there are too many or they weigh too much.
+ * force: all of them. Unlinked under the lock, freed after it. */
+static void p3_evict(struct nvg_device *d, struct present_dev *pd, int force)
+{
+    struct nvg_surface_texture *gone = NULL;
+    const uint64_t now = now_ns();
+    pthread_mutex_lock(&pd->mu);
+    for (;;) {
+        uint32_t idle = 0; uint64_t bytes = 0;
+        struct nvg_surface_texture **oldest = NULL;
+        struct nvg_surface_texture **victim = NULL;
+        for (struct nvg_surface_texture **pp = &pd->list; *pp; pp = &(*pp)->next) {
+            struct nvg_surface_texture *x = *pp;
+            if (!x->cpu || x->users) continue;
+            idle++; bytes += p3_bytes(x);
+            if (!oldest || x->idle_ns < (*oldest)->idle_ns) oldest = pp;
+            if (!victim && (force || now - x->idle_ns >= NVG_PRESENT_P3_KEEP_NS)) victim = pp;
+        }
+        if (!victim && oldest && (idle > NVG_PRESENT_P3_KEEP_MAX || bytes > P3_KEEP_BYTES)) victim = oldest;
+        if (!victim) break;
+        struct nvg_surface_texture *x = *victim;
+        *victim = x->next;
+        x->next = gone; gone = x;
+        pd->st.textures--; pd->st.cpu_evicted++;
+    }
+    pthread_mutex_unlock(&pd->mu);
+    while (gone) { struct nvg_surface_texture *x = gone; gone = x->next; p3_free(d, pd, x); }
+}
+
+static void p3_free_all(struct nvg_device *d, struct present_dev *pd)
+{
+    struct nvg_surface_texture *gone = NULL;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture **pp = &pd->list; *pp;) {
+        struct nvg_surface_texture *x = *pp;
+        if (!x->cpu) { pp = &x->next; continue; }
+        *pp = x->next; x->next = gone; gone = x; pd->st.textures--;
+    }
+    pthread_mutex_unlock(&pd->mu);
+    while (gone) { struct nvg_surface_texture *x = gone; gone = x->next; p3_free(d, pd, x); }
+}
+
+static void p3_trim(struct nvg_device *d, struct present_dev *pd) { p3_evict(d, pd, 0); }
+
+static void p3_unuse(struct nvg_device *d, struct present_dev *pd, struct nvg_surface_texture *st)
+{
+    pthread_mutex_lock(&pd->mu);
+    if (st->users && !--st->users) st->idle_ns = now_ns();
+    pthread_mutex_unlock(&pd->mu);
+    p3_trim(d, pd);
+}
+
+static int same_desc(const struct nvg_texture_desc *a, const struct nvg_texture_desc *b)
+{
+    return a->type == b->type && a->pixel_format == b->pixel_format && a->width == b->width && a->height == b->height &&
+           a->depth == b->depth && a->mip_levels == b->mip_levels && a->array_length == b->array_length &&
+           a->sample_count == b->sample_count && a->usage == b->usage && a->storage == b->storage && a->swizzle == b->swizzle;
+}
+
+static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct nvg_present_kernel *k,
+                     const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, const char *prior,
+                     struct nvg_surface_texture **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    uint32_t vk = 0, bpe = 0, bw = 0, bh = 0; const char *name = "?";
+    if (!p->owner) { nvg_say(why, why_len, "the plane has no IOSurface to lock"); return -1; }
+    if (desc->type != NVG_TEX_2D || desc->depth > 1 || desc->mip_levels > 1 || desc->array_length > 1 || desc->sample_count > 1) {
+        nvg_say(why, why_len, "only a 2D texture of one mip level, one slice and one sample"); return -1;
+    }
+    if (nvg_present_format(desc->pixel_format, &vk, &bpe, &bw, &bh, &name) || !vk || bw != 1 || bh != 1 || !bpe) {
+        nvg_say(why, why_len, "pixel format %u has no plain texel to copy by rows", desc->pixel_format); return -1;
+    }
+    if (p->bytes_per_element && p->bytes_per_element != bpe) {
+        nvg_say(why, why_len, "%s has %u bytes a texel, the plane %u", name, bpe, p->bytes_per_element); return -1;
+    }
+    if (!desc->width || !desc->height || (uint64_t)desc->width * bpe > p->bytes_per_row || desc->height > p->height ||
+        (p->alloc && p->offset + (uint64_t)p->bytes_per_row * desc->height > p->alloc)) {
+        nvg_say(why, why_len, "%s %ux%u does not fit the plane (%u bytes a row x %u)", name, desc->width, desc->height,
+                p->bytes_per_row, p->height);
+        return -1;
+    }
+    /* the same surface, plane and descriptor: the image is shared (live, or cached after its last texture) */
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *x = pd->list; x; x = x->next)
+        if (x->cpu && x->surface == p->surface && x->plane == p->plane && x->row_bytes == p->bytes_per_row &&
+            same_desc(&x->tex->desc, desc)) {
+            x->users++;
+            pd->st.cpu_shared++;
+            pthread_mutex_unlock(&pd->mu);
+            *out = x;
+            return 0;
+        }
+    pthread_mutex_unlock(&pd->mu);
+    p3_trim(d, pd);
+    struct nvg_texture *t = NULL;
+    int r = nvg_texture_create(d, desc, &t, why, why_len);
+    if (r || !t) return r ? r : -1;
+    struct nvg_surface_texture *st = calloc(1, sizeof *st);
+    if (!st) { nvg_texture_destroy(d, t); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    st->tex = t; st->cpu = 1; st->users = 1; st->surface = p->surface; st->plane = p->plane; st->owner = p->owner;
+    st->row_bytes = p->bytes_per_row; st->width = desc->width; st->height = desc->height; st->bpe = bpe;
+    st->bytes = (uint64_t)p->bytes_per_row * desc->height;
+    if (k->surface_retain) k->surface_retain(k->ctx, p->owner);
+    pthread_mutex_lock(&pd->mu);
+    st->next = pd->list; pd->list = st;
+    pd->st.textures++; pd->st.cpu_textures++;
+    pthread_mutex_unlock(&pd->mu);
+    if (k->log) {   /* every surface on this route, with what the others said (NVG-ACC's log) */
+        char line[768];
+        snprintf(line, sizeof line, "IOSurface %u plane %u %s %ux%u: by the CPU route (a private image the CPU keeps in step); "
+                 "NVGA's routes: %s", p->surface, p->plane, name, desc->width, desc->height, prior && prior[0] ? prior : "not attached");
+        k->log(k->ctx, line);
+    }
+    *out = st;
+    return 0;
+}
+
+/* ---- P3 at commit ---- */
+struct p3_out { struct nvg_surface_texture *st; struct nvg_buffer *b; };
+struct p3_after { void (*fn)(void *); void *ctx; };
+struct p3_cmd {                         /* the command buffer's P3 work after the GPU (slot NVG_EXT_PRESENT of the command) */
+    atomic_int refs;                    /* the command (until released) and the completion handler */
+    struct nvg_device *d;
+    struct present_dev *pd;             /* referenced for the life of this */
+    struct p3_out *outs; size_t nouts, capouts;
+    struct p3_after *after; size_t nafter, capafter;
+    int armed;
+};
+
+static void p3cmd_unref(struct p3_cmd *pc)
+{
+    if (atomic_fetch_sub(&pc->refs, 1) != 1) return;
+    for (size_t i = 0; i < pc->nouts; i++) {   /* the command buffer never ran: no pixels to copy, the images are let go */
+        nvg_buffer_destroy(pc->d, pc->outs[i].b);
+        p3_unuse(pc->d, pc->pd, pc->outs[i].st);
+    }
+    free(pc->outs); free(pc->after);
+    struct present_dev *pd = pc->pd;
+    free(pc);
+    pd_unref(pd);
+}
+static void *p3cmd_make(struct nvg_cmd *c)
+{
+    struct present_dev *pd = pd_of(c->d, 0);
+    struct p3_cmd *pc = pd ? calloc(1, sizeof *pc) : NULL;
+    if (!pc) return NULL;
+    atomic_init(&pc->refs, 1);
+    atomic_fetch_add(&pd->refs, 1);
+    pc->d = c->d; pc->pd = pd;
+    return pc;
+}
+static void p3cmd_release(struct nvg_cmd *c, void *p) { (void)c; p3cmd_unref(p); }
+
+int nvg_present_after_out(struct nvg_cmd *c, void (*fn)(void *), void *ctx)
+{
+    struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, p3cmd_make, p3cmd_release);
+    if (!pc || nvg_grow((void **)&pc->after, &pc->capafter, pc->nafter + 1, sizeof *pc->after)) return -1;
+    pc->after[pc->nafter++] = (struct p3_after){ fn, ctx };
+    return 0;
+}
+
+/* the command buffer has completed: the images it wrote go to the planes' pages, then the work queued after them */
+static void p3_done(void *ctx, struct nvg_cb *cb)
+{
+    struct p3_cmd *pc = ctx;
+    struct present_dev *pd = pc->pd;
+    const int ok = nvg_cb_status(cb) == NVG_CB_COMPLETED;
+    uint64_t outs = 0, bytes = 0, failed = 0;
+    for (size_t i = 0; i < pc->nouts; i++) {
+        struct nvg_surface_texture *st = pc->outs[i].st;
+        struct nvg_buffer *b = pc->outs[i].b;
+        int good = 0;
+        if (ok) {
+            void *base = NULL;
+            const int e = pd->k.cpu_begin(pd->k.ctx, st->owner, st->plane, 1, &base);
+            if (e || !base)
+                say_once(pd, LOG_CPU_OUT, "IOSurface %u plane %u: the CPU could not lock the plane to write the GPU's pixels "
+                         "(errno %d): they are not in the surface", st->surface, st->plane, e);
+            else {
+                const size_t tight = (size_t)st->width * st->bpe;
+                for (uint32_t y = 0; y < st->height; y++)
+                    memcpy((char *)base + (size_t)y * st->row_bytes, (const char *)b->contents + (size_t)y * tight, tight);
+                uint32_t after = 0;
+                const int e2 = pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 1, &after);
+                pthread_mutex_lock(&pd->mu);
+                if (!e2) { st->seed = after; st->synced = 1; } else st->synced = 0;   /* seed unknown: copy it back in next */
+                pthread_mutex_unlock(&pd->mu);
+                good = 1; outs++; bytes += (uint64_t)tight * st->height;
+            }
+        }
+        if (!good) {
+            failed++;
+            pthread_mutex_lock(&pd->mu); st->synced = 0; pthread_mutex_unlock(&pd->mu);
+        }
+        nvg_buffer_destroy(pc->d, b);
+        p3_unuse(pc->d, pd, st);
+    }
+    pc->nouts = 0;
+    pthread_mutex_lock(&pd->mu);
+    pd->st.cpu_outs += outs; pd->st.cpu_out_bytes += bytes; pd->st.cpu_out_failed += failed;
+    pthread_mutex_unlock(&pd->mu);
+    for (size_t i = 0; i < pc->nafter; i++) pc->after[i].fn(pc->after[i].ctx);
+    pc->nafter = 0;
+    p3cmd_unref(pc);
+}
+
+struct p3_job { struct nvg_surface_texture *st; int written, upload; uint32_t seed_now; struct nvg_buffer *b; };
+
+/* The P3 images the command buffer uses: copied in from their planes (those whose seed moved, in a command buffer of
+ * presentation's own submitted before this one) and, for those it wrote, copied to a staging buffer at its end. 0, or -1 */
+static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *local, char *why, size_t why_len)
+{
+    struct nvg_device *d = c->d;
+    struct p3_job *j = NULL; size_t n = 0, cap = 0;
+    int rc = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
+        if (!st->cpu || !st->users) continue;
+        const int w = nvg_hz_written(local, st->tex->rid);
+        if (w < 0) continue;   /* not used by this command buffer */
+        if (nvg_grow((void **)&j, &cap, n + 1, sizeof *j)) { rc = -1; break; }
+        st->users++;           /* kept for the command buffer, and for its copy out */
+        j[n++] = (struct p3_job){ st, w == 1, 0, 0, NULL };
+    }
+    pthread_mutex_unlock(&pd->mu);
+    if (rc) { for (size_t i = 0; i < n; i++) p3_unuse(d, pd, j[i].st); free(j); nvg_say(why, why_len, "no memory"); return -1; }
+    if (!n) return 0;
+    PFN_vkCmdCopyBufferToImage in = (PFN_vkCmdCopyBufferToImage)nvg_dev_proc(d, "vkCmdCopyBufferToImage");
+    PFN_vkCmdCopyImageToBuffer back = (PFN_vkCmdCopyImageToBuffer)nvg_dev_proc(d, "vkCmdCopyImageToBuffer");
+    if (!in || !back) { rc = -1; nvg_say(why, why_len, "the driver has no buffer/image copies"); goto done; }
+    struct nvg_cmd *ci = NULL;
+    uint64_t ups = 0, upbytes = 0;
+    for (size_t i = 0; i < n && !rc; i++) {   /* in: the plane's rows into a staging buffer, then into the image */
+        struct nvg_surface_texture *st = j[i].st;
+        uint32_t now = 0;
+        const int se = pd->k.seed(pd->k.ctx, st->owner, &now);
+        pthread_mutex_lock(&pd->mu);
+        j[i].upload = !st->synced || se || now != st->seed;
+        pthread_mutex_unlock(&pd->mu);
+        j[i].seed_now = now;
+        if (!j[i].upload) continue;
+        const uint64_t bytes = p3_bytes(st);
+        int r = nvg_buffer_create(d, bytes, NVG_STORAGE_SHARED, &j[i].b);
+        if (r || !j[i].b) { nvg_say(why, why_len, "no memory for the %llu bytes of IOSurface %u plane %u", (unsigned long long)bytes,
+                                     st->surface, st->plane); rc = -1; break; }
+        void *base = NULL;
+        const int e = pd->k.cpu_begin(pd->k.ctx, st->owner, st->plane, 0, &base);
+        if (e || !base) {
+            say_once(pd, LOG_CPU_IN, "IOSurface %u plane %u: the CPU could not lock the plane to read it (errno %d): the "
+                     "command buffer that uses it is refused", st->surface, st->plane, e);
+            nvg_say(why, why_len, "IOSurface %u plane %u: the CPU could not lock the plane (errno %d)", st->surface, st->plane, e);
+            rc = -1; break;
+        }
+        const size_t tight = (size_t)st->width * st->bpe;
+        for (uint32_t y = 0; y < st->height; y++)
+            memcpy((char *)j[i].b->contents + (size_t)y * tight, (const char *)base + (size_t)y * st->row_bytes, tight);
+        uint32_t after = 0;
+        pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 0, &after);
+        if (!ci) {
+            pthread_mutex_lock(&pd->mu);
+            if (!pd->cq) { VkResult vr = VK_SUCCESS; pd->cq = nvg_cq_create(nvg_device_queue(d), 0, &vr); }
+            struct nvg_cq *cq = pd->cq;
+            pthread_mutex_unlock(&pd->mu);
+            ci = cq ? nvg_cmd_create(d, cq) : NULL;
+            if (!ci) { nvg_say(why, why_len, "no command buffer for the copies in"); rc = -1; break; }
+        }
+        const struct nvg_hz_use u[2] = { { st->tex->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST },
+                                         { j[i].b->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 } };
+        if (nvg_cmd_point(ci, u, 2)) { nvg_say(why, why_len, "the copy in from an IOSurface plane could not be recorded"); rc = -1; break; }
+        const VkBufferImageCopy rg = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { st->width, st->height, 1 } };
+        in(nvg_cb_vk(nvg_cmd_cb(ci)), j[i].b->buffer, st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &rg);
+        ups++; upbytes += bytes;
+    }
+    if (ci) {
+        struct nvg_cb *cb = nvg_cmd_cb(ci);
+        nvg_cb_retain(cb);
+        if (!rc && nvg_cb_commit(cb)) { rc = -1; nvg_say(why, why_len, "the copies in from the IOSurface planes could not be submitted"); }
+        nvg_cmd_release(ci);
+        if (!rc) nvg_cb_wait_submitted(cb);   /* before this command buffer is: the queue's tracker has the copies' writes */
+        nvg_cb_release(cb);
+    }
+    for (size_t i = 0; i < n; i++) {          /* the staging of the copies in is done with (released after the GPU) */
+        if (j[i].b) { nvg_buffer_destroy(d, j[i].b); j[i].b = NULL; }
+        if (!rc && j[i].upload) {
+            pthread_mutex_lock(&pd->mu);
+            j[i].st->seed = j[i].seed_now; j[i].st->synced = 1;
+            pthread_mutex_unlock(&pd->mu);
+        }
+    }
+    pthread_mutex_lock(&pd->mu);
+    pd->st.cpu_uploads += ups; pd->st.cpu_upload_bytes += upbytes;
+    pthread_mutex_unlock(&pd->mu);
+    if (rc) goto done;
+    /* out: for each image this command buffer wrote, to a staging buffer at its end; the handler does the rest */
+    for (size_t i = 0; i < n && !rc; i++) {
+        if (!j[i].written) continue;
+        struct nvg_surface_texture *st = j[i].st;
+        struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, p3cmd_make, p3cmd_release);
+        struct nvg_buffer *b = NULL;
+        if (!pc || nvg_grow((void **)&pc->outs, &pc->capouts, pc->nouts + 1, sizeof *pc->outs) ||
+            nvg_buffer_create(d, p3_bytes(st), NVG_STORAGE_SHARED, &b) || !b) {
+            nvg_say(why, why_len, "no memory for the copy of IOSurface %u plane %u back to its pages", st->surface, st->plane);
+            rc = -1; break;
+        }
+        const struct nvg_hz_use u[2] = { { st->tex->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC },
+                                         { b->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+        if (nvg_cmd_point(c, u, 2)) { nvg_buffer_destroy(d, b); nvg_say(why, why_len, "the copy back to an IOSurface plane could not be recorded"); rc = -1; break; }
+        const VkBufferImageCopy rg = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { st->width, st->height, 1 } };
+        back(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b->buffer, 1, &rg);
+        pthread_mutex_lock(&pd->mu); st->users++; pthread_mutex_unlock(&pd->mu);   /* the copy out's own use */
+        pc->outs[pc->nouts++] = (struct p3_out){ st, b };
+    }
+done:
+    for (size_t i = 0; i < n; i++) {
+        if (j[i].b) nvg_buffer_destroy(d, j[i].b);
+        p3_unuse(d, pd, j[i].st);        /* this function's use; a queued copy out took its own */
+    }
+    free(j);
+    return rc ? -1 : 0;
+}
+
+static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
 {
     struct nvg_device *d = c->d;
     struct present_dev *pd = pd_of(d, 0);
@@ -1020,6 +1409,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
         return wr;
     }
     if (p2_copies(pd, c, local, why, why_len)) return -2;   /* the hook fails the command buffer with why */
+    if (p3_copies(pd, c, local, why, why_len)) return -2;
     struct nvg_present_record *recs = NULL; size_t nrecs = 0, n = 0;
     struct held *h = NULL; uint32_t *blocks = NULL;
     if (collect(pd, local, &recs, &nrecs, &h, &blocks, &n)) { free(recs); return -1; }
@@ -1105,4 +1495,24 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
         return -1;
     }
     return (int)opened;
+}
+
+/* the commit hook's whole work: holds and copies, then the one completion handler of this command buffer's P3 copies out
+ * and the work queued after them (nvg_present_after_out) */
+int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
+{
+    struct nvg_device *d = c->d;
+    struct present_dev *pd = pd_of(d, 0);
+    const int r = commit_main(c, why, why_len);
+    if (r < 0 || !pd) return r;
+    struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, NULL, NULL);
+    if (!pc || pc->armed || (!pc->nouts && !pc->nafter)) return r;
+    atomic_fetch_add(&pc->refs, 1);
+    if (nvg_cb_on_completed(nvg_cmd_cb(c), p3_done, pc)) {   /* no more handlers: what was queued after is lost, say so */
+        p3cmd_unref(pc);
+        nvg_say(why, why_len, "no memory for the completion of the CPU route's copies");
+        return -2;
+    }
+    pc->armed = 1;
+    return r;
 }
