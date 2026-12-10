@@ -181,22 +181,23 @@ static int clip3(int lo, int hi, int x) { return x < lo ? lo : x > hi ? hi : x; 
 static int inverse_recenter(int r, int v) { return v > 2 * r ? v : (v & 1) ? r - ((v + 1) >> 1) : r + (v >> 1); }
 static int decode_subexp(nvg_br *b, int num_syms)
 {
-    int i = 0, mk = 0, k = 3;
+    /* the run of subexp_more_bits is one traced element (value = ones, bits = bits read), as the reference parser's trace shows it */
+    int i = 0, mk = 0, k = 3, ones = 0, nread = 0;
     for (;;) {
         int b2 = i ? k + i - 1 : k, a = 1 << b2;
-        if (num_syms <= mk + 3 * a) return (int)ns(b, "subexp_final_bits", (uint32_t)(num_syms - mk)) + mk;
-        if (nvg_u(b, "subexp_more_bits", 1)) { i++; mk += a; }
-        else return (int)nvg_u(b, "subexp_bits", b2) + mk;
+        if (num_syms <= mk + 3 * a) {
+            if (b->trace && !b->err && nread) b->trace(b->tctx, "subexp_more_bits", ones, nread);
+            return (int)ns(b, "subexp_final_bits", (uint32_t)(num_syms - mk)) + mk;
+        }
+        nread++;
+        if (nvg_bits_raw(b, 1)) { i++; ones++; mk += a; }
+        else {
+            if (b->trace && !b->err) b->trace(b->tctx, "subexp_more_bits", ones, nread);
+            return (int)nvg_u(b, "subexp_bits", b2) + mk;
+        }
         if (b->err) return 0;
     }
 }
-static int decode_unsigned_subexp_with_ref(nvg_br *b, int mx, int r)
-{
-    int v = decode_subexp(b, mx);
-    return (r << 1) <= mx ? inverse_recenter(r, v) : mx - 1 - inverse_recenter(mx - 1 - r, v);
-}
-static int decode_signed_subexp_with_ref(nvg_br *b, int low, int high, int r) { return decode_unsigned_subexp_with_ref(b, high - low, r - low) + low; }
-
 static const int8_t default_lf_ref[8] = { 1, 0, 0, 0, -1, 0, -1, -1 };
 
 typedef struct fh {
@@ -499,7 +500,11 @@ static void read_global_param(fh *f, StdVideoAV1GlobalMotion *g, int type, int r
     }
     int prec_diff = WARPEDMODEL_PREC_BITS - prec_bits, round = (idx % 3) == 2 ? (1 << WARPEDMODEL_PREC_BITS) : 0, sub = (idx % 3) == 2 ? (1 << prec_bits) : 0;
     int mx = 1 << abs_bits, r = (f->prev_gm[ref][idx] >> prec_diff) - sub;
-    g->gm_params[ref][idx] = (decode_signed_subexp_with_ref(f->b, -mx, mx + 1, r) * (1 << prec_diff)) + round;
+    /* decode_signed_subexp_with_ref(-mx, mx + 1, r), open-coded: the reference trace shows the raw subexp value as gm_params[ref][idx] */
+    int mxs = 2 * mx + 1, rr = r + mx, v = decode_subexp(f->b, mxs);
+    if (f->b->trace && !f->b->err) f->b->trace(f->b->tctx, nvg_nm(f->b, "gm_params[%d][%d]", ref, idx), v, 0);
+    int dv = ((rr << 1) <= mxs ? inverse_recenter(rr, v) : mxs - 1 - inverse_recenter(mxs - 1 - rr, v)) - mx;
+    g->gm_params[ref][idx] = (dv * (1 << prec_diff)) + round;
 }
 
 static void global_motion_params(fh *f)
