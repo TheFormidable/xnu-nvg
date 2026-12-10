@@ -21,10 +21,13 @@ export ASAN_OPTIONS=detect_leaks=0
 san="-fsanitize=address,undefined -fno-omit-frame-pointer"
 cflags="-std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers $san -I$here $inc"
 srcs="$here/nvg_nal.c $here/nvg_h264.c $here/nvg_hevc.c"
-$cc $cflags -o "$tmp/dump" "$here/dump_headers.c" $srcs
+fsrcs="$here/nvg_av1.c $here/nvg_vp9.c $here/nvg_fdpb.c"
+$cc $cflags -o "$tmp/dump" "$here/dump_headers.c" $srcs $fsrcs
 $cc $cflags -o "$tmp/dpb" "$here/test_dpb.c" $srcs "$here/nvg_dpb.c"
 $cc $cflags -o "$tmp/dpbu" "$here/test_dpb_unit.c" "$here/nvg_dpb.c" $srcs
-$cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" "$here/nvg_vt.c" $srcs "$here/nvg_dpb.c" -lpthread
+$cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" "$here/nvg_venc.c" "$here/nvg_vt.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+$cc $cflags -o "$tmp/venc" "$here/test_venc.c" "$here/nvg_video.c" "$here/nvg_venc.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+"$tmp/venc" | tail -1 | grep -q "test_venc PASS" || { "$tmp/venc"; echo "test_venc FAIL"; exit 1; }
 "$tmp/dpbu"
 n=0
 for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
@@ -37,5 +40,24 @@ for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
     "$tmp/vid" vt-$codec "$f"
     n=$((n + 1))
 done
-[ $n -gt 0 ] || { echo "no clips"; exit 1; }
-echo "test_video.sh PASS ($n clips)"
+cmp_ivf() { out=$(python3 -I "$here/cmp_ivf.py" $codec "$f" "$tmp/dump" 2>&1) || { echo "$out" | head -20; echo "cmp_ivf FAIL $f"; exit 1; }; }
+# AV1 and VP9: header parsers against trace_headers (element by element), then the backend against the double of the driver
+m=0
+for f in "$corpus"/vp9_*.ivf "$corpus"/av1_*.ivf; do
+    [ -e "$f" ] || continue
+    b=$(basename "$f" .ivf); case $b in vp9_*) codec=vp9;; *) codec=av1;; esac
+    frames=$(grep -vc '^#' "$corpus/$b.md5" 2>/dev/null || echo 0)
+    case $b in
+    *_refused) cmp_ivf; "$tmp/vid" $codec "$f" - 0 refused;;
+    *grain*) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames" grain;;
+    *) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames";;
+    esac
+    m=$((m + 1))
+done
+# VP9 superframes with several frames in one packet and one-byte show_existing_frame packets (what the encoders above do not emit)
+if [ -e "$corpus/vp9_p0.ivf" ]; then
+    want=$(python3 -I "$here/synth_vp9.py" "$corpus/vp9_p0.ivf" "$tmp/vp9_synth.ivf")
+    "$tmp/vid" vp9 "$tmp/vp9_synth.ivf" - "$want"; m=$((m + 1))
+fi
+[ $((n + m)) -gt 0 ] || { echo "no clips"; exit 1; }
+echo "test_video.sh PASS ($n H.264/HEVC clips, $m AV1/VP9 clips)"
