@@ -17,6 +17,7 @@
 #include <pthread.h>
 #include <limits.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* refusals reach the unified log too */
 int *nvg_errno_location(void);
 static int linux_error(int e){
     switch(e){

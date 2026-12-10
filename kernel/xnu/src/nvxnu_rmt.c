@@ -402,6 +402,18 @@ static void log_refusal(const nvxnu_file_t *f, NvU32 cmd, const void *arg, NvU32
               (int)f->pid, what, a, b, (unsigned long long)x, (unsigned long long)y, st);
 }
 
+/* An escape that fails before RM writes a status (validation, or rm_ioctl itself refusing it) reaches the caller only as
+ * EINVAL, which the ICD turns into -2 like any refusal: said here too, with the same budget as log_refusal. */
+static void log_ioctl_failure(const nvxnu_file_t *f, NvU32 cmd, NvU32 size, const char *why)
+{
+    static volatile NvU32 seen;
+    NvU32 n = __atomic_add_fetch(&seen, 1, __ATOMIC_RELAXED);
+    if (n > 64 && (n % 256) != 0)
+        return;
+    nv_printf(NV_DBG_ERRORS, "NVRM-xnu: rmt ioctl failed #%u (pid %d): escape 0x%x, %u bytes: %s\n", n,
+              f != NULL ? (int)f->pid : -1, cmd, size, why);
+}
+
 int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
 {
     nvxnu_file_t *f = conn;
@@ -411,8 +423,10 @@ int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
 
     if (f == NULL || arg == NULL || size > NV_ABSOLUTE_MAX_IOCTL_SIZE || !nvxnu_may_sleep())
         return -NVXNU_EINVAL;
-    if (validate(cmd, size) != NV_OK)
+    if (validate(cmd, size) != NV_OK) {
+        log_ioctl_failure(f, cmd, size, "the escape or its size is not accepted");
         return -NVXNU_EINVAL;
+    }
     if (cmd == NV_ESC_IOCTL_XFER_CMD) {
         nv_printf(NV_DBG_ERRORS, "NVRM: XFER is not carried by RMT: send the escape and its size\n");
         return -NVXNU_EINVAL;
@@ -510,8 +524,10 @@ int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
         return 0;
     }
     default:
-        if (rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size) != NV_OK)
+        if (rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size) != NV_OK) {
+            log_ioctl_failure(f, cmd, size, "rm_ioctl failed");
             return -NVXNU_EINVAL;
+        }
         track_clients(f, cmd, arg, size);
         log_refusal(f, cmd, arg, size);
         return 0;

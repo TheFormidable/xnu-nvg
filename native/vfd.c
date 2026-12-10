@@ -12,6 +12,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#include "nvg_note.h"   /* refusals reach the unified log too (WindowServer drops stderr) */
 #ifndef __APPLE__
 #include <sys/mman.h>
 #include <unistd.h>
@@ -20,6 +21,13 @@
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #endif
+/* A root marked uncertain refuses every later call with EBUSY (16), which the ICD reports as -2 for every allocation that
+ * follows: the K1 24H241 pattern of 2026-12-10 (one failure, then all). The first mark of a root says where it came from. */
+static void nvg_mark_uncertain(int *u,const char *fn,int line){
+    if(!*u)fprintf(stderr,"NVG_ROOT_UNCERTAIN fn=%s line=%d: this descriptor's RM calls are refused from now on\n",fn,line);
+    *u=1;
+}
+#define NVG_UNCERTAIN(o_) nvg_mark_uncertain(&(o_)->root_uncertain,__func__,__LINE__)
 #define MAX 128          /* descriptors (handles) open at once */
 /* Objects outlive their descriptors: a /dev/nvidia0 description stays alive while the guest's mmap through it does,
  * exactly as Linux keeps a VMA after close(). NVIDIA's driver opens one description per mapping and closes it at once,
@@ -1260,7 +1268,7 @@ static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc&&(q.client!=o->root||q.object!=o->channel_obj||q.cmd!=arg->cmd||
                 q.flags||q.params!=pointer||q.size!=sizeof(word)||q.status==UINT32_MAX||
                 (!q.status&&arg->cmd!=NVG_CHANNEL_TOKEN&&word.value!=expected)))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{
                 if(!q.status){
                     if(arg->cmd==NVG_CHANNEL_BIND)o->channel_bound=1;
@@ -1302,7 +1310,7 @@ static int channel_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc&&(q.client!=o->root||q.object!=o->channel_obj||q.cmd!=NVG_CHANNEL_SCHEDULE||
                 q.flags||q.params!=pointer||q.size!=sizeof(payload)||q.status==UINT32_MAX||
                 (!q.status&&memcmp(&payload,&input,sizeof(payload)))))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{
                 if(!q.status)o->channel_scheduled=input.enable;
                 arg->status=q.status;
@@ -1453,7 +1461,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                 if(!rc&&(q.client!=root->handle||q.object!=root->handle||q.cmd!=arg->cmd||q.flags||
                          q.params!=(uintptr_t)&data||q.size!=bytes||q.status==UINT32_MAX))rc=5;
                 int transition=arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS;
-                if(rc&&transition)o->root_uncertain=1;
+                if(rc&&transition)NVG_UNCERTAIN(o);
                 if(!rc&&!q.status){
                     unsigned n=0,m=0;
                     if(arg->cmd==NVG_GPU_PROBED_IDS){
@@ -2193,35 +2201,35 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
              q.size!=size||q.status==UINT32_MAX||
              (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj||q.object==o->tsg_obj||q.object==o->ctx_obj||q.object==o->channel_obj||q.object==o->notifier_obj||q.object==o->notifier_dma||q.object==o->usermode_obj||q.object==o->engine_objs[0]||q.object==o->engine_objs[1]||q.object==o->engine_objs[2]||q.object==o->engine_objs[3]||q.object==o->transfer_obj||q.object==o->transfer_va))||
              (q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){
         /* Track the returned handle before validating payload: it belongs to
          * this connection even if the backend returns an unexpected size. */
         *target=q.object;
         if(arg->cls==NVG_RM_VASPACE){
-            if(va.base<NVG_VA_BASE||va.size<=va.base){o->root_uncertain=1;return 5;}
+            if(va.base<NVG_VA_BASE||va.size<=va.base){NVG_UNCERTAIN(o);return 5;}
             o->va_base=va.base;o->va_end=va.size;
             va.pad=va.pad2=0;
             memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
         }else if(arg->cls==NVG_RM_CTXSHARE){
-            if(ctx.vaspace!=o->va_obj||ctx.flags||ctx.reserved){o->root_uncertain=1;return 5;}
+            if(ctx.vaspace!=o->va_obj||ctx.flags||ctx.reserved){NVG_UNCERTAIN(o);return 5;}
             memcpy((void*)(uintptr_t)arg->params,&ctx,sizeof(ctx));
         }else if(arg->cls==NVG_RM_GPFIFO){
             o->channel_entries=channel.fifo_entries;
         }else if(requested_size){
-            if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){o->root_uncertain=1;return 5;}
+            if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){NVG_UNCERTAIN(o);return 5;}
             if(arg->cls==NVG_RM_VIRTUAL_MEMORY){
                 if(mem.offset<o->va_base||(mem.offset&4095)||mem.offset>=o->va_end||
-                   mem.size>o->va_end-mem.offset){o->root_uncertain=1;return 5;}
+                   mem.size>o->va_end-mem.offset){NVG_UNCERTAIN(o);return 5;}
                 if(target==&o->transfer_va){
                     if(mem.size!=NVG_VRAM_BYTES||mem.offset>(UINT64_C(1)<<40)-mem.size||
-                       (mem.offset<o->virt_base+o->virt_size&&o->virt_base<mem.offset+mem.size)){o->root_uncertain=1;return 5;}
+                       (mem.offset<o->virt_base+o->virt_size&&o->virt_base<mem.offset+mem.size)){NVG_UNCERTAIN(o);return 5;}
                     o->transfer_base=mem.offset;o->transfer_va_size=mem.size;
                 }else{o->virt_base=mem.offset;o->virt_size=mem.size;}
             }else if(target==&o->transfer_obj){
-                if(mem.size!=NVG_VRAM_BYTES){o->root_uncertain=1;return 5;}o->transfer_size=mem.size;
+                if(mem.size!=NVG_VRAM_BYTES){NVG_UNCERTAIN(o);return 5;}o->transfer_size=mem.size;
             }else if(arg->cls==NVG_RM_LOCAL_MEMORY)o->local_size=mem.size;
-            else if(target==&o->notifier_obj){if(mem.size!=NVG_NOTIFIER_BYTES){o->root_uncertain=1;return 5;}o->notifier_size=mem.size;}
+            else if(target==&o->notifier_obj){if(mem.size!=NVG_NOTIFIER_BYTES){NVG_UNCERTAIN(o);return 5;}o->notifier_size=mem.size;}
             else o->sys_size=mem.size;
             mem.pad=mem.pad2=0;
             /* This allocation-only gate does not expose unverified mappings. */
@@ -2248,7 +2256,7 @@ static int alloc_discovery_root(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.cls!=NVG_ROOT_CLIENT||q.parent||q.params||q.size||q.status==UINT32_MAX||
         (!q.status&&(!q.object||(q.root&&q.root!=q.object)||find_discovery_root(o,q.object)))||
         (q.status&&(q.root||q.object))))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){free(o->roots[k].heaps);o->roots[k]=(struct discovery_root){.handle=q.object};}
     *arg=q;return 0;
 }
@@ -2313,7 +2321,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
     if(rc){
         fprintf(stderr,"NVG_DEVICE_NATIVE_REJECT rc=%d status=0x%x client=0x%x native_object=0x%x share=0x%x\n",
             rc,q.status,r->handle,q.object,share);
-        o->root_uncertain=1;return rc;
+        NVG_UNCERTAIN(o);return rc;
     }
     if(!q.status&&share!=r->handle)
         fprintf(stderr,"NVG_SHARED_DEVICE_NATIVE client=0x%x share=0x%x native_object=0x%x\n",r->handle,share,q.object);
@@ -2353,7 +2361,7 @@ static int alloc_discovery_subdevice(struct object *o,struct nvg_rm_alloc *arg){
              q.params!=(uintptr_t)&s||q.size!=sizeof(s)||q.status==UINT32_MAX||
              (!q.status&&(!q.object||root_native_used(r,q.object)))||
              (q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){r->subdevice_guest=arg->object;r->subdevice_native=q.object;}
     arg->status=q.status;return 0;
 }
@@ -2403,12 +2411,12 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
                  q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
                  (!q.status&&(!q.object||root_native_used(r,q.object)))||
                  (q.status&&q.object)))rc=5;
-        if(rc){o->root_uncertain=1;return rc;}
+        if(rc){NVG_UNCERTAIN(o);return rc;}
         if(!q.status){
             r->xva[slot].guest=arg->object;r->xva[slot].native=q.object;
             if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
                (va.base&4095u)||(va.size&4095u)){
-                o->root_uncertain=1;return 5;
+                NVG_UNCERTAIN(o);return 5;
             }
             r->xva[slot].base=va.base;r->xva[slot].limit=va.base+(va.size-1);
             va.pad=va.pad2=0;
@@ -2431,14 +2439,14 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
              q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
              (!q.status&&(!q.object||root_native_used(r,q.object)))||
              (q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){
         r->va_guest=arg->object;r->va_native=q.object;r->va_uvm=uvm_owned;r->va_uvm_serial=0;
         /* NVIDIA NV_VASPACE_ALLOCATION_PARAMETERS: base=0 requests RM's
          * default, NOT a mapping at zero (ALLOW_ZERO_ADDRESS is not set). */
         if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
            (va.base&4095u)||(va.size&4095u)){
-            o->root_uncertain=1;return 5;
+            NVG_UNCERTAIN(o);return 5;
         }
         /* vaspace_api.c: vaSize = vasLimit - vaBase + 1.
          * Store the inclusive absolute end, NOT the returned length. */
@@ -2490,7 +2498,7 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
             if(!rc&&(q.client!=dst->handle||q.parent!=dst->device_native||
                      q.object!=arg->object||q.source_client!=src->handle||
                      q.source_object!=src->va_native||q.flags||q.status==UINT32_MAX))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{
                 if(!q.status){dst->va_guest=arg->object;dst->va_native=q.object;dst->va_base=src->va_base;dst->va_limit=src->va_limit;}
                 arg->status=q.status;
@@ -2559,7 +2567,7 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_LEGACY_VIRTUAL_NATIVE_REJECT rc=%d status=0x%x native_object=0x%x base=0x%llx end=0x%llx returned_limit=0x%llx\n",
             rc,q.status,q.object,(unsigned long long)r->va_base,
             (unsigned long long)r->va_limit,(unsigned long long)p.limit);
-        o->root_uncertain=1;return rc;
+        NVG_UNCERTAIN(o);return rc;
     }
     if(!q.status){p.vaspace=in.vaspace;p.pad=0;memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));}
     arg->status=q.status;return 0;
@@ -2571,7 +2579,7 @@ static int free_discovery_legacy(struct object *o,struct discovery_root *r,struc
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->legacy_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->legacy_native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->legacy_native=r->legacy_guest=0;
     arg->status=q.status;return 0;
 }
@@ -2595,7 +2603,7 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object};arg->status=q.status;}
     fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
@@ -2657,7 +2665,7 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_CONTEXT_DMA||
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status){r->notifiers[k]=(struct discovery_notifier){.guest=arg->object, .native=q.object,.memory=in.memory,.offset=in.offset,.limit=in.limit};
         for(unsigned x=0;x<DISCOVERY_NOTIFIER_MAX;x++)if(r->released_notifiers[x]==arg->object)r->released_notifiers[x]=0;}arg->status=q.status;}
     fprintf(stderr,"NVG_ICD_NOTIFIER_NATIVE rc=%d status=0x%x\n",rc,q.status);
@@ -2690,7 +2698,7 @@ static int worker_free_notifier(struct object *o,struct discovery_root *r,struct
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=n->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=n->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;else{*status=q.status;if(!q.status)*n=(struct discovery_notifier){0};}
+    if(rc)NVG_UNCERTAIN(o);else{*status=q.status;if(!q.status)*n=(struct discovery_notifier){0};}
     return rc;
 }
 
@@ -2755,7 +2763,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=NVG_RM_GPFIFO||q.params!=(uintptr_t)&p||
        q.size!=sizeof(p)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.parent_guest=arg->parent,.parent_native=parent,
             .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine,.error=in.error,.ecc=in.ecc,
@@ -2797,7 +2805,7 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.cls!=arg->cls||q.params!=(size?(uintptr_t)p:0)||
        q.size!=size||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)c->engines[k]=(struct discovery_engine){.guest=arg->object,.native=q.object,.cls=arg->cls};arg->status=q.status;
         if(!q.status&&size==16){uint32_t result[4]={2,0,16,p[3]};rc=caps_copyout(arg->params,result,sizeof(result));}}
     fprintf(stderr,"NVG_ICD_ENGINE_NATIVE class=0x%x rc=%d status=0x%x\n",arg->cls,rc,q.status);
@@ -2855,11 +2863,11 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 struct nvg_rm_control q={.client=r->handle,.object=c->native,.cmd=arg->cmd,.params=(uintptr_t)&p,.size=size,.status=UINT32_MAX};
                 rc=root_discovery(context,o->cookie,&q);
                 if(!rc&&(q.client!=r->handle||q.object!=c->native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)&p||q.size!=size||q.status==UINT32_MAX))rc=5;
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 else{
                     if(!q.status){
                         if(arg->cmd==NVG_CHANNEL_BIND)c->bound=1;
-                        else if(arg->cmd==NVG_CHANNEL_SCHEDULE){c->scheduled=requested_enable;if(p.sched.enable!=requested_enable||p.sched.skip_enable||p.sched.skip_submit){o->root_uncertain=1;rc=5;}}
+                        else if(arg->cmd==NVG_CHANNEL_SCHEDULE){c->scheduled=requested_enable;if(p.sched.enable!=requested_enable||p.sched.skip_enable||p.sched.skip_submit){NVG_UNCERTAIN(o);rc=5;}}
                         else if(arg->cmd==NVG_CHANNEL_TOKEN)rc=caps_copyout(arg->params,&p.w,4);
                         else if(arg->cmd==NVG_CHANNEL_CLASS_ENGINE){
                             if(p.cls.object!=native_object||p.cls.class_id!=cls)rc=5;
@@ -2900,7 +2908,7 @@ static int worker_alloc_sem(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=NVG_RM_SEMAPHORE||
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)r->sems[k]=(struct discovery_semaphore){.guest=arg->object,.native=q.object,.memory=in.memory,.max_memory=in.max_memory};arg->status=q.status;}
     fprintf(stderr,"NVG_ICD_SEMAPHORE_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
@@ -2912,7 +2920,7 @@ static int worker_sem_binding(struct object *o,struct discovery_root *r,struct d
     int rc=root_discovery(context,o->cookie,&q);
     if(!rc&&(q.client!=r->handle||q.object!=sem->native||q.cmd!=cmd||q.flags||
        q.params!=(uintptr_t)&local||q.size!=sizeof(local)||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;else *status=q.status;
+    if(rc)NVG_UNCERTAIN(o);else *status=q.status;
     return rc;
 }
 static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
@@ -2985,7 +2993,7 @@ static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg){
             struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_GR_ZCULL_BIND,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_GR_ZCULL_BIND||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{
                 if(!q.status){*set=1;*pin=virt?virt->handle:0;}
                 arg->status=q.status;
@@ -3019,7 +3027,7 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg){
             struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_GR_PREEMPTION_MODE,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_GR_PREEMPTION_MODE||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
-            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
             fprintf(stderr,"NVG_ICD_PREEMPTION_MODE_NATIVE target=%s flags=0x%x gfxp=%u cilp=%u rc=%d status=0x%x\n",c?"channel":"tsg",p.flags,p.gfxp,p.cilp,rc,q.status);
         }
     }
@@ -3047,7 +3055,7 @@ static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg){
             struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_EVENT_SET_NOTIFICATION,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_EVENT_SET_NOTIFICATION||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
-            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
             fprintf(stderr,"NVG_EVENT_NOTIFICATION_NATIVE event=%u action=%u rc=%d status=0x%x\n",p.event,p.action,rc,q.status);
         }
     }
@@ -3075,7 +3083,7 @@ static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg){
             struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_EVENT_SET_TRIGGER_FIFO,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_EVENT_SET_TRIGGER_FIFO||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
-            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
             fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_NATIVE rc=%d status=0x%x\n",rc,q.status);
         }
     }
@@ -3108,7 +3116,7 @@ static int worker_alloc_mapper(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=NVG_RM_MEMORY_MAPPER||
        q.params!=(uintptr_t)&np||q.size!=sizeof(np)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)r->mappers[k]=(struct discovery_mapper){.guest=arg->object,.native=q.object,.semaphore=p.semaphore,.notification=p.notification};arg->status=q.status;}
     fprintf(stderr,"NVG_MAPPER_NATIVE rc=%d status=0x%x queue=%u\n",rc,q.status,p.max_queue);
     return rc;
@@ -3117,7 +3125,7 @@ static int worker_free_mapper(struct object *o,struct discovery_root *r,struct d
     struct nvg_rm_free q={.root=r->handle,.parent=r->subdevice_native,.object=m->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.object!=m->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;else{*status=q.status;if(!q.status)*m=(struct discovery_mapper){0};}
+    if(rc)NVG_UNCERTAIN(o);else{*status=q.status;if(!q.status)*m=(struct discovery_mapper){0};}
     return rc;
 }
 static int worker_free_mappers(struct object *o,struct discovery_root *r,uint32_t *status){
@@ -3220,7 +3228,7 @@ static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
                     rc=root_discovery(context,o->cookie,&c);
                     if(!rc&&(c.client!=r->handle||c.object!=m->native||c.cmd!=NVG_MAPPER_SUBMIT||c.flags||
                        c.params!=(uintptr_t)q||c.size!=sizeof(*q)||c.status==UINT32_MAX||q->processed>q->count))rc=5;
-                    if(rc)o->root_uncertain=1;
+                    if(rc)NVG_UNCERTAIN(o);
                     else{arg->status=c.status;processed=q->processed;}
                     fprintf(stderr,"NVG_MAPPER_SUBMIT_NATIVE rc=%d status=0x%x count=%u processed=%u maps=%u unmaps=%u waits=%u signals=%u\n",
                         rc,c.status,q->count,q->processed,n[NVG_MAPPER_OP_MAP],n[NVG_MAPPER_OP_UNMAP],n[NVG_MAPPER_OP_WAIT],n[NVG_MAPPER_OP_SIGNAL]);
@@ -3239,7 +3247,7 @@ static int worker_free_sem(struct object *o,struct discovery_root *r,struct disc
     struct nvg_rm_free q={.root=r->handle,.parent=r->subdevice_native,.object=sem->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.object!=sem->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;else{*status=q.status;if(!q.status)*sem=(struct discovery_semaphore){0};}
+    if(rc)NVG_UNCERTAIN(o);else{*status=q.status;if(!q.status)*sem=(struct discovery_semaphore){0};}
     return rc;
 }
 
@@ -3251,7 +3259,7 @@ static int worker_free_event(struct object *o,struct discovery_root *r,struct di
     struct nvg_rm_free q={.root=r->handle,.parent=e->parent_native,.object=e->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=e->parent_native||q.object!=e->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{*status=q.status;if(!q.status)event_unpin(e);}
     fprintf(stderr,"NVG_RM_EVENT_FREE_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
@@ -3273,7 +3281,7 @@ static int worker_free_engine(struct object *o,struct discovery_root *r,struct d
     struct nvg_rm_free q={.root=r->handle,.parent=c->native,.object=e->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.object!=e->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{*status=q.status;if(!q.status)*e=(struct discovery_engine){0};}
     return rc;
 }
@@ -3285,7 +3293,7 @@ static int worker_free_channel(struct object *o,struct discovery_root *r,struct 
         struct nvg_rm_control q={.client=r->handle,.object=c->native,.cmd=NVG_CHANNEL_SCHEDULE,.params=(uintptr_t)&p,.size=3,.status=UINT32_MAX};
         int rc=root_discovery(context,o->cookie,&q);
         if(!rc&&(q.client!=r->handle||q.object!=c->native||q.cmd!=NVG_CHANNEL_SCHEDULE||q.flags||q.params!=(uintptr_t)&p||q.size!=3||q.status==UINT32_MAX))rc=5;
-        if(rc){o->root_uncertain=1;return rc;}if(q.status){*status=q.status;return 0;}c->scheduled=0;
+        if(rc){NVG_UNCERTAIN(o);return rc;}if(q.status){*status=q.status;return 0;}c->scheduled=0;
     }
     for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(c->sem[k].surface){
         struct discovery_semaphore *sem=worker_find_sem(r,c->sem[k].surface);
@@ -3300,7 +3308,7 @@ static int worker_free_channel(struct object *o,struct discovery_root *r,struct 
     struct nvg_rm_free q={.root=r->handle,.parent=c->parent_native,.object=c->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=c->parent_native||q.object!=c->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{*status=q.status;if(!q.status)*c=(struct discovery_channel){0};}
     return rc;
 }
@@ -3339,7 +3347,7 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.cls!=NVG_RM_CTXSHARE||
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status){t->ctx_guest[slot]=arg->object;t->ctx_native[slot]=q.object;}arg->status=q.status;}
     fprintf(stderr,"NVG_CTXSHARE_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
@@ -3351,7 +3359,7 @@ static int free_discovery_ctx(struct object *o,struct discovery_root *r,struct d
     struct nvg_rm_free q={.root=r->handle,.parent=t->native,.object=t->ctx_native[c],.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.object!=t->ctx_native[c]||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)t->ctx_guest[c]=t->ctx_native[c]=0;arg->status=q.status;}
     return rc;
 }
@@ -3363,7 +3371,7 @@ static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct n
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->tsg[k].native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->tsg[k].native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)r->tsg[k]=(struct discovery_tsg){0};arg->status=q.status;}
     return rc;
 }
@@ -3422,14 +3430,14 @@ static int alloc_discovery_xvres(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VIRTUAL_MEMORY||
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){
         r->xva[k].res_guest=arg->object;r->xva[k].res_native=q.object;
         /* RM keeps the range: the same offset and size, the same VA space; virtual_mem.c returns limit = size - 1 */
         if(p.offset!=in.offset||p.size!=in.size||p.limit!=in.size-1||p.vaspace!=r->xva[k].native){
             fprintf(stderr,"NVG_CUDA_RESERVE_MISMATCH offset=0x%llx size=0x%llx limit=0x%llx\n",
                     (unsigned long long)p.offset,(unsigned long long)p.size,(unsigned long long)p.limit);
-            o->root_uncertain=1;return 5;
+            NVG_UNCERTAIN(o);return 5;
         }
         p.vaspace=in.vaspace;p.pad=p.pad2=0;
         memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));
@@ -3444,7 +3452,7 @@ static int free_discovery_xvres(struct object *o,struct discovery_root *r,struct
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->xva[k].res_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->xva[k].res_native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->xva[k].res_guest=r->xva[k].res_native=0;
     arg->status=q.status;return 0;
 }
@@ -3458,7 +3466,7 @@ static int free_discovery_xva(struct object *o,struct discovery_root *r,struct n
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->xva[k].native||
              q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)memset(&r->xva[k],0,sizeof(r->xva[k]));
     arg->status=q.status;return 0;
 }
@@ -3484,7 +3492,7 @@ static int free_discovery_va(struct object *o,struct discovery_root *r,struct nv
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->va_native||
              q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){r->va_native=r->va_guest=0;r->va_base=r->va_limit=0;r->va_uvm=0;r->va_uvm_serial=0;}
     arg->status=q.status;return 0;
 }
@@ -3532,7 +3540,7 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=arg->cls||
         q.params!=ptr||q.size!=size||q.status==UINT32_MAX||
         (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->subres[k]=(struct discovery_subres){.guest=arg->object,.native=q.object,.cls=arg->cls,.bar1=arg->cls==NVG_RM_HOPPER_USERMODE?p.um.bar1:0};
     arg->status=q.status;return 0;
 }
@@ -3606,7 +3614,7 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
     unsigned j=s->map_target-1;
     if(!pmap_end||j>=OBJECT_MAX||!objects[j].refs)return 5;
     int rc=pmap_end(context,o->cookie,objects[j].cookie,r->handle,r->subdevice_native,s->native,&s->map,cpu_only,status);
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
         uint64_t bytes=s->map.bytes;uint32_t request=s->map.request_flags;
         if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
@@ -3653,7 +3661,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                     p.bytes!=arg->length||p.request_flags!=native_flags||!nvg_map_reply_profile_valid(p.reply_flags,native_flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
                 if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->guest_flags=cuda_usermode||cuda_rusd?guest_flags:0;d->map_sink=1;d->refs++;}
-                if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
+                if(rc){if(!p.safe_failure||p.rm_live||p.io_live)NVG_UNCERTAIN(o);}
                 else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags|(cuda_usermode||cuda_rusd?guest_flags:0);}}
                 fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u guest_flags=0x%x\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1,guest_flags);
             }
@@ -3699,7 +3707,7 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
         else{
             uint32_t status=UINT32_MAX;rc=pmap_update(context,o->cookie,r->handle,r->subdevice_native,s->native,&s->map,&status);
             if(!rc&&status==UINT32_MAX)rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{arg->status=status;if(!status)s->updated=1;}
             fprintf(stderr,"NVG_PERSISTENT_MAP_UPDATE rc=%d status=0x%x\n",rc,status);
         }
@@ -3757,7 +3765,7 @@ static int free_discovery_subres(struct object *o,struct discovery_root *r,struc
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||
         q.object!=r->subres[k].native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->subres[k]=(struct discovery_subres){0};
     arg->status=q.status;return 0;
 }
@@ -3781,7 +3789,7 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->subdevice_native||
              q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->subdevice_native=r->subdevice_guest=0;
     arg->status=q.status;return 0;
 }
@@ -3899,7 +3907,7 @@ static int import_surface(struct object *s,struct object *e,struct nvg_rm_contro
     if(!rc&&(q.client!=r->handle||q.parent!=r->device_native||q.object!=input->object||q.source_client!=g.source_client||
        q.source_object!=g.source_memory||q.flags||q.status==UINT32_MAX))rc=5;
     fprintf(stderr,"NVG_SURFACE_DUP rc=%d status=0x%x\n",rc,q.status);
-    if(rc){s->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(s);return rc;}
     if(!q.status){
         r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=g.size};
         if(k>=r->heaps_hw)r->heaps_hw=k+1;
@@ -4032,7 +4040,7 @@ int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const
                        q.params!=(uintptr_t)&data||q.size!=sizeof(data)||q.status==UINT32_MAX||
                        memcmp(&data,&before,sizeof(data))))rc=5;
                     /* a transport failure may have committed the dup: the root's names are no longer known */
-                    if(rc)s->root_uncertain=1;
+                    if(rc)NVG_UNCERTAIN(s);
                     else{
                         if(!q.status){
                             r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=e->export_size};
@@ -4059,7 +4067,7 @@ static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct di
     int rc=dma_unmap(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=virt->bound_memory||
         q.dma_offset!=virt->bound_offset||q.size!=size||q.flags||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     *status=q.status;
     if(!q.status){virt->bound_memory=0;virt->bound_offset=virt->bound_size=0;}
     return 0;
@@ -4070,7 +4078,7 @@ static int sparse_unbind(struct object *o,struct discovery_root *r,struct discov
     int rc=dma_unmap(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=b->memory||
         q.dma_offset!=b->offset||q.size!=b->size||q.flags||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     *status=q.status;if(!q.status)*b=(struct discovery_sparse_bind){0};
     return 0;
 }
@@ -4121,7 +4129,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){if(extra)*extra=(struct discovery_heap_extra){0};else *slot=0;}
     arg->status=q.status;return 0;
 }
@@ -4329,7 +4337,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
                   in->range_end-q.data.alloc.offset<q.data.alloc.size-1)))rc=5;
         }
     }
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;if(!q.status){arg->total=q.total;arg->free=q.free;memset(&arg->data,0,sizeof(arg->data));arg->data.alloc=q.data.alloc;arg->data.alloc.pad=arg->data.alloc.pad2=0;}}
     fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx offset=0x%llx\n",kind,rc,q.status,(unsigned long long)q.data.alloc.size,(unsigned long long)q.data.alloc.offset);
     return rc;
@@ -4430,7 +4438,7 @@ static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct 
     if(!rc&&!q.status)
         r->heaps[k]=(struct discovery_heap_extra){.handle=in.memory,.owner=r->handle,.osdesc=1,.size=bytes,.osdesc_va=in.descriptor};
     if(!rc&&!q.status&&k>=r->heaps_hw)r->heaps_hw=k+1;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;arg->data.osdesc.memory=q.status?in.memory:q.data.osdesc.memory;}
     fprintf(stderr,"NVG_OSDESC_NATIVE rc=%d status=0x%x memory=0x%x bytes=0x%llx %s\n",rc,q.status,in.memory,(unsigned long long)bytes,writable?"rw":"ro");
     return rc;
@@ -4496,7 +4504,7 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
                             (q.data.alloc.size<4096||q.data.alloc.size>65536)))rc=5;
                     }
                 }
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 else{
                     arg->status=q.status;
                     if(!q.status){
@@ -4537,7 +4545,7 @@ static int alloc_discovery_display(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||
         q.cls!=NVG_RM_DISPLAY_COMMON||q.params||q.size||q.status==UINT32_MAX||
         (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){r->display_guest=arg->object;r->display_native=q.object;}
     arg->status=q.status;return 0;
 }
@@ -4548,7 +4556,7 @@ static int free_discovery_display(struct object *o,struct discovery_root *r,stru
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||
         q.object!=r->display_native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->display_guest=r->display_native=0;
     arg->status=q.status;return 0;
 }
@@ -4595,7 +4603,7 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
                         q.object!=arg->object||q.cls!=NVG_RM_LEGACY_LOCAL_USER||
                         q.flags!=0x10000u||q.fd!=-1||q.memory||q.status==UINT32_MAX||
                         (!q.status&&(!q.limit||q.limit>=NVG_DEVICE_ADVANCED_VA))))rc=5;
-                    if(rc)o->root_uncertain=1;
+                    if(rc)NVG_UNCERTAIN(o);
                     else{
                         if(!q.status){r->fbmem_guest=arg->object;r->fbmem_native=q.object;arg->limit=q.limit;}
                         arg->status=q.status;
@@ -4610,7 +4618,7 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
                 if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_REGISTER_MEMORY||
                     q.params||q.size||q.status==UINT32_MAX||
                     (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 else{
                     if(!q.status){r->regmem_guest=arg->object;r->regmem_native=q.object;}
                     arg->limit=UINT64_C(0xffffffff);arg->status=q.status;
@@ -4626,7 +4634,7 @@ static int free_discovery_regmem(struct object *o,struct discovery_root *r,struc
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||
         q.object!=r->regmem_native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->regmem_guest=r->regmem_native=0;
     arg->status=q.status;return 0;
 }
@@ -4635,7 +4643,7 @@ static int free_discovery_fbmem(struct object *o,struct discovery_root *r,struct
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->fbmem_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->fbmem_native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->fbmem_guest=r->fbmem_native=0;
     arg->status=q.status;return 0;
 }
@@ -4699,7 +4707,7 @@ static int free_discovery_device(struct object *o,struct discovery_root *r,struc
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.object!=r->device_native||
              q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->device_native=r->device_guest=r->share_client=0;
     arg->status=q.status;return 0;
 }
@@ -4721,7 +4729,7 @@ static int alloc_discovery_cc(struct object *o,struct nvg_rm_alloc *arg){
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.cls!=NVG_RM_CONF_COMPUTE||q.params!=(uintptr_t)&client||
         q.size!=sizeof(client)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){r->cc_guest=arg->object;r->cc_native=q.object;}
     arg->status=q.status;return 0;
 }
@@ -4730,7 +4738,7 @@ static int free_discovery_cc(struct object *o,struct discovery_root *r,struct nv
     struct nvg_rm_free q={.root=r->handle,.parent=r->handle,.object=r->cc_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.object!=r->cc_native||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status)r->cc_guest=r->cc_native=0;
     arg->status=q.status;return 0;
 }
@@ -4789,7 +4797,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     struct nvg_rm_free q={.root=root->handle,.object=root->handle,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=root->handle||q.object!=root->handle||q.parent||q.status==UINT32_MAX))rc=5;
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){free(root->heaps);*root=(struct discovery_root){0};}
     q.parent=guest_parent;*arg=q;return 0;
 }
@@ -4828,10 +4836,10 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
             if(!rc&&(response.cls!=NVG_ROOT_CLIENT||response.parent||response.params||response.size||
                       response.status==UINT32_MAX||
                       (!response.status&&(!response.object||(response.root&&response.root!=response.object)))))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{
                 if(!response.status)o->root=response.object;
-                else if(response.object||response.root){o->root_uncertain=1;rc=5;}
+                else if(response.object||response.root){NVG_UNCERTAIN(o);rc=5;}
                 if(!rc)*arg=response;
             }
         }
@@ -4911,7 +4919,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 rc=root_free(context,o->cookie,&response);
                 if(!rc&&(response.root!=o->root||response.object!=*target||response.parent!=parent||
                          response.status==UINT32_MAX))rc=5;
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 else{
                     if(!response.status){
                         if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;o->token_word=0;o->channel_entries=0;o->submit_attempted=o->packet_verified=0;}
@@ -4970,7 +4978,7 @@ int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
         else{
             struct nvg_notification sample={0};
             rc=notifier_read(context,o->cookie,o->root,o->subdevice_obj,o->notifier_obj,o->notifier_size,&sample);
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else *out=(struct nvg_notifier_result){
                 sample.info32==o->token_word,!!(sample.timestamp[0]||sample.timestamp[1]),
                 sample.info16,sample.status};
@@ -5001,7 +5009,7 @@ int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
         else{
             uint32_t value=0;
             rc=userd_read(context,o->cookie,o->root,o->subdevice_obj,o->local_obj,o->local_size,&value);
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else *out=value;
         }
     }
@@ -5031,7 +5039,7 @@ int nvg_vfd_usermode_probe(nvg_vfd fd,struct nvg_map_result *out){
             rc=usermode_map(context,o->cookie,o->root,o->subdevice_obj,o->usermode_obj,&result);
             if(!rc&&(result.phase!=8||result.status||result.bytes!=NVG_USERMODE_BYTES||result.verified))rc=5;
             o->usermode_verified=!rc;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             *out=result;
         }
     }
@@ -5065,7 +5073,7 @@ int nvg_vfd_packet_probe(nvg_vfd fd,struct nvg_map_result *out){
                 rc=packet_stage(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->sys_size,o->virt_base,&result);
                 if(!rc&&(result.phase!=8||result.status||result.bytes!=o->sys_size||result.verified!=o->sys_size*4))rc=5;
                 o->sys_zero=!rc;o->packet_verified=!rc;
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 *out=result;
             }
         }
@@ -5131,7 +5139,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
                  result.published!=count||!result.token_match||result.value!=nvg_release_value(count-1)||
                  result.waves!=nvg_submit_waves(count)||result.doorbell!=result.waves||
                  (nvg_is_copy(count)&&result.reserved!=NVG_COPY_BYTES*(count/2))))))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             *out=result;
         }
     }
@@ -5160,7 +5168,7 @@ static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,in
                 if(memory==o->notifier_obj)o->notifier_zero=!rc&&zero;
                 else if(memory==o->transfer_obj)o->transfer_zero=!rc&&zero;
                 else if(local)o->local_zero=!rc&&zero;else {o->sys_zero=!rc&&zero;o->packet_verified=0;}
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
             }
         }
     }
@@ -5252,7 +5260,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
             }
         }
     }
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
     fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx phys_offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset,(unsigned long long)arg->offset);
     return rc;
@@ -5282,7 +5290,7 @@ static int engine_map_locked(struct object *o,struct discovery_root *r,struct nv
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=e->native||
         q.offset||q.length!=NVG_ENGINE_MAP_BYTES||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{
         if(!q.status){e->mapped=1;e->map_offset=q.dma_offset;}
         arg->status=q.status;arg->dma_offset=q.dma_offset;
@@ -5296,7 +5304,7 @@ static int engine_unmap(struct object *o,struct discovery_root *r,struct discove
     int rc=dma_unmap(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=e->native||
         q.dma_offset!=e->map_offset||q.size!=size||q.flags||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{*status=q.status;if(!q.status){e->mapped=0;e->map_offset=0;}}
     fprintf(stderr,"NVG_ENGINE_UNMAP_NATIVE class=0x%x rc=%d status=0x%x\n",e->cls,rc,q.status);
     return rc;
@@ -5368,7 +5376,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         virt->bound_memory=phys->handle;virt->bound_offset=q.dma_offset;virt->bound_size=q.length;
         if(q.dma_offset!=0&&q.dma_offset!=virt->offset)rc=5;
     }
-    if(rc)o->root_uncertain=1;
+    if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
     fprintf(stderr,"NVG_WORKER_DMA_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x\n",rc,q.status,(unsigned long long)arg->length,arg->flags);
     return rc;
@@ -5440,7 +5448,7 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         int rc=dma_unmap(context,o->cookie,&q);
         if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory||
             q.dma_offset!=arg->dma_offset||q.size!=arg->size||q.flags||q.status==UINT32_MAX))rc=5;
-        if(rc)o->root_uncertain=1;else arg->status=q.status;
+        if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
         fprintf(stderr,"NVG_WORKER_SPARSE_UNMAP_NATIVE rc=%d status=0x%x offset=0x%llx size=0x%llx\n",rc,q.status,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size);
         return rc;
     }
@@ -5477,7 +5485,7 @@ int nvg_vfd_dma_map(nvg_vfd fd,struct nvg_dma_map *arg){
                 if(!rc&&(q.root!=o->root||q.device!=o->device_obj||q.dma!=va||q.memory!=arg->memory||
                          q.offset||q.length!=size||q.status==UINT32_MAX||
                          (!q.status&&q.dma_offset!=0&&q.dma_offset!=base)))rc=5;
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 else{
                     if(!q.status){if(extra)o->transfer_bound=q.memory;else o->dma_memory=q.memory;}
                     arg->status=q.status;arg->dma_offset=q.dma_offset;
@@ -5509,7 +5517,7 @@ int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
             rc=dma_unmap(context,o->cookie,&q);
             if(!rc&&(q.root!=o->root||q.device!=o->device_obj||q.dma!=va||q.memory!=memory||
                      q.dma_offset!=base||q.status==UINT32_MAX))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{if(!q.status){if(extra){o->transfer_bound=0;o->transfer_zero=0;}else{o->dma_memory=0;o->packet_verified=0;}}arg->status=q.status;}
         }
     }
@@ -5686,7 +5694,7 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
                 struct nvg_os_event q={.client=r->handle,.device=r->device_native,.fd=index,.status=UINT32_MAX};
                 rc=os_event(context,d->cookie,cmd,&q);
                 if(!rc&&(q.client!=r->handle||q.device!=r->device_native||q.fd!=index||q.status==UINT32_MAX))rc=5;
-                if(rc)o->root_uncertain=1;
+                if(rc)NVG_UNCERTAIN(o);
                 else{
                     arg->status=q.status;
                     if(!q.status){
@@ -5829,7 +5837,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
             rc=root_alloc(context,o->cookie,&q);
             if(!rc&&(q.root!=r->handle||q.parent!=parent_native||q.cls!=arg->cls||q.params!=(uintptr_t)&n||
                q.size!=sizeof(n)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
-            if(rc)o->root_uncertain=1;
+            if(rc)NVG_UNCERTAIN(o);
             else{
                 arg->status=q.status;
                 if(!q.status){
