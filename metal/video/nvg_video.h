@@ -35,10 +35,28 @@ typedef struct nvg_video_codec_info {
     uint32_t std_header_version;
 } nvg_video_codec_info;
 
+/* What the driver says about one codec's encode (H.264, HEVC, AV1), measured, never assumed. */
+typedef struct nvg_video_enc_info {
+    int codec;
+    int in_queue;                  /* the encode queue family lists the operation */
+    int implemented;               /* nvg_venc_* encodes it */
+    int probed;                    /* a profile answered vkGetPhysicalDeviceVideoCapabilitiesKHR */
+    uint32_t min_width, min_height, max_width, max_height;
+    uint32_t max_dpb_slots, max_active_refs;
+    uint32_t bitstream_offset_align, bitstream_size_align;
+    uint32_t rate_control_modes;   /* VkVideoEncodeRateControlModeFlagsKHR (0 = driver default only) */
+    uint32_t feedback_flags;       /* VkVideoEncodeFeedbackFlagsKHR the driver supports */
+    uint32_t max_p_refs;           /* codec-specific limit of references of a predicted picture */
+    int32_t min_qp, max_qp;        /* QP (H.264/HEVC) or q index (AV1) */
+    uint32_t formats;              /* bit 0: 8-bit 4:2:0, bit 1: 10-bit 4:2:0 */
+    uint32_t std_header_version;
+} nvg_video_enc_info;
+
 typedef struct nvg_video_info {
     uint32_t decode_family, encode_family;     /* UINT32_MAX when absent */
     uint32_t decode_ops, encode_ops;           /* VkVideoCodecOperationFlagsKHR as the queue family lists them */
     nvg_video_codec_info dec[4];               /* H.264, HEVC, AV1, VP9 */
+    nvg_video_enc_info enc[3];                 /* H.264, HEVC, AV1 */
     char device_name[256];
     uint32_t vendor_id;
 } nvg_video_info;
@@ -75,5 +93,33 @@ int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why
 /* Copies the frame's visible area into dst[0] (luma) and dst[1] (interleaved chroma) with the given strides in bytes. */
 int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], char *why, size_t why_len);
 void nvg_vdec_release(nvg_vdec *d, const nvg_frame *f);
+
+
+/* ---- encode (nvg_venc.c): H.264, HEVC and AV1 over VK_KHR_video_encode_*. IPPP: an IDR/key frame every idr_period frames, every other
+ * picture predicted from the last num_refs pictures; no B pictures, one slice/tile per picture. Constant QP, or CBR/VBR when the driver lists them. */
+typedef struct nvg_venc nvg_venc;
+typedef struct nvg_venc_config {
+    int codec;                     /* NVG_VCODEC_H264, NVG_VCODEC_H265, NVG_VCODEC_AV1 */
+    uint32_t width, height;        /* visible size; the coded size is rounded up to the codec's alignment and cropped back */
+    int bit_depth;                 /* 8 (NV12) or 10 (P010) */
+    uint32_t fps_num, fps_den;
+    int rate_control;              /* 0 constant QP, 1 CBR, 2 VBR */
+    int qp;                        /* constant QP (H.264/HEVC 0..51, AV1 q index 0..255); 0 = 26 or 128 */
+    uint64_t bitrate, max_bitrate; /* bits per second for CBR/VBR */
+    uint32_t idr_period;           /* frames between IDR/key frames; 0 = the encoder's maximum */
+    int num_refs;                  /* references per predicted picture, 1..driver limit (0 = 1) */
+} nvg_venc_config;
+typedef struct nvg_packet {
+    const uint8_t *data; size_t size;  /* valid until the next nvg_venc_encode/destroy; an access unit: H.264/HEVC Annex B (parameter sets before each IDR), AV1 low-overhead OBUs */
+    int key;                           /* IDR / key frame */
+    uint64_t user;
+} nvg_packet;
+
+int nvg_venc_create(nvg_video *v, const nvg_venc_config *cfg, nvg_venc **out, char *why, size_t why_len);
+void nvg_venc_destroy(nvg_venc *e);
+/* Parameter sets as the driver wrote them (H.264 SPS+PPS, HEVC VPS+SPS+PPS, AV1 sequence header OBU), for an avcC/hvcC/av1C builder. */
+int nvg_venc_headers(nvg_venc *e, const uint8_t **data, size_t *size);
+/* One picture in NV12/P010 planes (stride in bytes). force_key requests an IDR. */
+int nvg_venc_encode(nvg_venc *e, const uint8_t *plane[2], const size_t stride[2], int force_key, uint64_t user, nvg_packet *out, char *why, size_t why_len);
 
 #endif

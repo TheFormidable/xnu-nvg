@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_video.h"
+#include "nvg_video_priv.h"
 #include "nvg_dpb.h"
 #include "nvg_nal.h"
 
@@ -17,43 +18,6 @@
 
 #define MAXSLICES 1024
 #define NSLOTS_MAX NVG_DPB_MAX_SLOTS
-
-#define INSTANCE_FNS(X) \
-    X(DestroyInstance) X(EnumeratePhysicalDevices) X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceQueueFamilyProperties2) \
-    X(GetPhysicalDeviceMemoryProperties) X(EnumerateDeviceExtensionProperties) X(GetPhysicalDeviceFeatures2) \
-    X(GetPhysicalDeviceVideoCapabilitiesKHR) X(GetPhysicalDeviceVideoFormatPropertiesKHR) X(CreateDevice) X(GetDeviceProcAddr)
-#define DEVICE_FNS(X) \
-    X(DestroyDevice) X(GetDeviceQueue) X(CreateVideoSessionKHR) X(DestroyVideoSessionKHR) X(GetVideoSessionMemoryRequirementsKHR) \
-    X(BindVideoSessionMemoryKHR) X(CreateVideoSessionParametersKHR) X(DestroyVideoSessionParametersKHR) X(CreateImage) X(DestroyImage) \
-    X(GetImageMemoryRequirements) X(AllocateMemory) X(FreeMemory) X(BindImageMemory) X(CreateImageView) X(DestroyImageView) \
-    X(CreateBuffer) X(DestroyBuffer) X(GetBufferMemoryRequirements) X(BindBufferMemory) X(MapMemory) X(UnmapMemory) \
-    X(FlushMappedMemoryRanges) X(InvalidateMappedMemoryRanges) X(CreateCommandPool) X(DestroyCommandPool) X(AllocateCommandBuffers) \
-    X(BeginCommandBuffer) X(EndCommandBuffer) X(ResetCommandBuffer) X(CmdBeginVideoCodingKHR) X(CmdEndVideoCodingKHR) \
-    X(CmdControlVideoCodingKHR) X(CmdDecodeVideoKHR) X(CmdPipelineBarrier2) X(CmdCopyImageToBuffer) X(CreateFence) X(DestroyFence) \
-    X(WaitForFences) X(ResetFences) X(QueueSubmit) X(CreateQueryPool) X(DestroyQueryPool) X(ResetQueryPool) X(GetQueryPoolResults) \
-    X(CmdBeginQuery) X(CmdEndQuery) X(QueueWaitIdle)
-
-typedef struct vkfns {
-#define DECL(n) PFN_vk##n n;
-    INSTANCE_FNS(DECL) DEVICE_FNS(DECL)
-#undef DECL
-} vkfns;
-
-struct nvg_video {
-    PFN_vkGetInstanceProcAddr gipa;
-    vkfns vk;
-    VkInstance instance; VkPhysicalDevice phys; VkDevice dev; VkQueue queue;
-    VkPhysicalDeviceMemoryProperties mem;
-    nvg_video_info info;
-    int has_query_reset;
-    pthread_mutex_t qmu;
-};
-
-static void say(char *why, size_t n, const char *fmt, ...)
-{
-    if (!why || !n) return;
-    va_list ap; va_start(ap, fmt); vsnprintf(why, n, fmt, ap); va_end(ap);
-}
 
 /* ------------------------------------------------------------------ profiles */
 
@@ -255,7 +219,7 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
     if (!gipa) { say(why, why_len, "no vkGetInstanceProcAddr"); return NVG_VIDEO_E_DEVICE; }
     nvg_video *v = calloc(1, sizeof *v);
     if (!v) { say(why, why_len, "out of memory"); return NVG_VIDEO_E_NOMEM; }
-    pthread_mutex_init(&v->qmu, NULL);
+    pthread_mutex_init(&v->qmu, NULL); pthread_mutex_init(&v->eqmu, NULL);
     v->gipa = gipa;
     v->info.decode_family = v->info.encode_family = UINT32_MAX;
     PFN_vkCreateInstance CreateInstance = (PFN_vkCreateInstance)gipa(NULL, "vkCreateInstance");
@@ -308,13 +272,19 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext) { say(why, why_len, "out of memory"); goto fail; }
     v->vk.EnumerateDeviceExtensionProperties(v->phys, NULL, &ne, ext);
-    const char *names[16]; uint32_t nn = 0;
+    const char *names[24]; uint32_t nn = 0;
     const char *want[] = { "VK_KHR_video_queue", "VK_KHR_video_decode_queue", "VK_KHR_video_decode_h264", "VK_KHR_video_decode_h265",
                            "VK_KHR_video_decode_av1", "VK_KHR_video_decode_vp9" };
     for (size_t k = 0; k < sizeof want / sizeof *want; k++) {
         int must = k < 2;
         if (has_ext(ext, ne, want[k])) names[nn++] = want[k];
         else if (must) { say(why, why_len, "the driver does not offer %s", want[k]); free(ext); goto fail; }
+    }
+    if (v->info.encode_family != UINT32_MAX && has_ext(ext, ne, "VK_KHR_video_encode_queue")) {
+        v->enc_ok = 1;
+        names[nn++] = "VK_KHR_video_encode_queue";
+        static const char *const eexts[] = { "VK_KHR_video_encode_h264", "VK_KHR_video_encode_h265", "VK_KHR_video_encode_av1" };
+        for (size_t k = 0; k < 3; k++) if (has_ext(ext, ne, eexts[k])) names[nn++] = eexts[k];
     }
     free(ext);
     VkPhysicalDeviceVulkan13Features f13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
@@ -328,16 +298,20 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
     VkPhysicalDeviceHostQueryResetFeatures eq = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES };
     e13.synchronization2 = VK_TRUE; e13.pNext = &eq; eq.hostQueryReset = fq.hostQueryReset;
     float prio = 1.0f;
-    VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, v->info.decode_family, 1, &prio };
-    VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e13, 0, 1, &qci, 0, NULL, nn, names, NULL };
+    VkDeviceQueueCreateInfo qci[2] = { { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, v->info.decode_family, 1, &prio },
+                                       { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, v->info.encode_family, 1, &prio } };
+    uint32_t nqci = v->enc_ok && v->info.encode_family != v->info.decode_family ? 2 : 1;
+    VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e13, 0, nqci, qci, 0, NULL, nn, names, NULL };
     if ((r = v->vk.CreateDevice(v->phys, &dci, NULL, &v->dev))) { say(why, why_len, "vkCreateDevice: %d", r); v->dev = VK_NULL_HANDLE; goto fail; }
 #define DPA(name) (v->vk.name = (PFN_vk##name)v->vk.GetDeviceProcAddr(v->dev, "vk" #name));
     DEVICE_FNS(DPA)
 #define NEEDD(n) if (!v->vk.n) { say(why, why_len, "the driver's device lacks vk" #n); goto fail; }
     NEEDD(GetDeviceQueue) NEEDD(CreateVideoSessionKHR) NEEDD(CmdDecodeVideoKHR) NEEDD(CmdPipelineBarrier2) NEEDD(QueueSubmit) NEEDD(CreateImage)
     v->vk.GetDeviceQueue(v->dev, v->info.decode_family, 0, &v->queue);
+    if (v->enc_ok) v->vk.GetDeviceQueue(v->dev, v->info.encode_family, 0, &v->equeue);
     v->vk.GetPhysicalDeviceMemoryProperties(v->phys, &v->mem);
     for (int c = NVG_VCODEC_H264; c <= NVG_VCODEC_VP9; c <<= 1) probe_codec(v, c);
+    if (v->enc_ok) nvg_venc_probe(v);
     *out = v;
     return NVG_VIDEO_OK;
 fail:
@@ -350,13 +324,13 @@ void nvg_video_close(nvg_video *v)
     if (!v) return;
     if (v->dev && v->vk.DestroyDevice) v->vk.DestroyDevice(v->dev, NULL);
     if (v->instance && v->vk.DestroyInstance) v->vk.DestroyInstance(v->instance, NULL);
-    pthread_mutex_destroy(&v->qmu);
+    pthread_mutex_destroy(&v->qmu); pthread_mutex_destroy(&v->eqmu);
     free(v);
 }
 
 const nvg_video_info *nvg_video_get_info(const nvg_video *v) { return &v->info; }
 
-static int find_mem(const nvg_video *v, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid)
+int nvg_find_mem(const nvg_video *v, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid)
 {
     for (uint32_t i = 0; i < v->mem.memoryTypeCount; i++)
         if ((bits & (1u << i)) && (v->mem.memoryTypes[i].propertyFlags & want) == want && !(v->mem.memoryTypes[i].propertyFlags & avoid)) return (int)i;
