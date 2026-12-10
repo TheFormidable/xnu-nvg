@@ -23,6 +23,8 @@ struct present_dev {
     struct nvg_surface_texture *list;
     struct idle_import *idle;          /* P1 imports no texture holds now, newest first */
     int closing;                       /* the device is going: nothing more is kept idle */
+    struct { uint32_t surface, plane; } stuck[16];   /* planes whose writer outlived the wait (wait_foreign_writers) */
+    uint32_t nstuck;
     struct nvg_present_stats st;
     uint32_t logged;                   /* kinds of refusal already logged (one line each) */
     struct own_hold { uint32_t surface, plane, n; } *own;   /* this device's holds still out, by plane */
@@ -1039,7 +1041,10 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
 
 /* Another task's writes to a plane this command buffer uses (WindowServer sampling an app's drawable): NVGA says the
  * plane is not ready while a write hold of someone else is out or a CPU lock writes it. The commit waits for it, on
- * this thread, with a pause that grows from 20 us to 1 ms, up to reader_timeout_ns; then it refuses submission.
+ * this thread, with a pause that grows from 20 us to 1 ms, up to reader_timeout_ns; then it reads the plane as it is and
+ * does not wait for that plane again until NVGA says it is ready (K1 24H241 18:46: a hold of ControlCenter, whose channel
+ * had faulted, made WindowServer's command buffer fail, and SkyLight then composes by CPU). NullMoth's fork also lets a
+ * reader go on after its bound.
  * Planes with a hold of this device are skipped: its own queue orders its own writes. Returns the planes waited for. */
 struct wait_plane { uint32_t surface, plane; };
 static uint64_t now_ns(void)
@@ -1072,8 +1077,16 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     }
     pthread_mutex_unlock(&pd->mu);
     size_t busy = 0;
-    for (size_t i = 0; i < n; i++)
-        if (!plane_ready(pd, v[i].surface, v[i].plane)) v[busy++] = v[i];
+    for (size_t i = 0; i < n; i++) {
+        const int ready = plane_ready(pd, v[i].surface, v[i].plane);
+        pthread_mutex_lock(&pd->mu);
+        uint32_t k = 0;
+        while (k < pd->nstuck && !(pd->stuck[k].surface == v[i].surface && pd->stuck[k].plane == v[i].plane)) k++;
+        const int stuck = k < pd->nstuck;
+        if (stuck && ready) pd->stuck[k] = pd->stuck[--pd->nstuck];   /* the write completed after all */
+        pthread_mutex_unlock(&pd->mu);
+        if (!ready && !stuck) v[busy++] = v[i];   /* a stuck writer is waited for once, not at every commit */
+    }
     if (!busy) { free(v); return 0; }
     const uint64_t t0 = now_ns();
     const uint64_t limit = pd->k.reader_timeout_ns ? pd->k.reader_timeout_ns : NVGA_HOLD_OPEN_TIMEOUT_NS + 500000000ull;
@@ -1082,8 +1095,8 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     while (busy) {
         if (now_ns() - t0 >= limit) {
             timeouts = busy;
-            say_once(pd, LOG_READER, "IOSurface %u plane %u: another task's write was still out after %llu ms; this command buffer "
-                     "is refused", v[0].surface, v[0].plane, (unsigned long long)(limit / 1000000ull));
+            say_once(pd, LOG_READER, "IOSurface %u plane %u: another task's write was still out after %llu ms; reading it as it "
+                     "is", v[0].surface, v[0].plane, (unsigned long long)(limit / 1000000ull));
             break;
         }
         struct timespec ts = { 0, (long)pause };
@@ -1097,9 +1110,13 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     const uint64_t dt = now_ns() - t0;
     pthread_mutex_lock(&pd->mu);
     pd->st.reader_waits += waited_planes; pd->st.reader_wait_ns += dt; pd->st.reader_timeouts += timeouts;
+    for (size_t i = 0; i < busy && pd->nstuck < sizeof pd->stuck / sizeof *pd->stuck; i++) {
+        pd->stuck[pd->nstuck].surface = v[i].surface;
+        pd->stuck[pd->nstuck++].plane = v[i].plane;
+    }
     pthread_mutex_unlock(&pd->mu);
     free(v);
-    return timeouts ? -2 : 0;
+    return 0;
 }
 
 /* ---- the copy route (P2) at commit ------------------------------------------------------------------------------ */
@@ -1550,7 +1567,7 @@ static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
     if (fr) return fr;
     const int wr = wait_foreign_writers(pd, local);
     if (wr) {
-        nvg_say(why, why_len, "IOSurface writer not confirmed complete");
+        nvg_say(why, why_len, "no memory to wait for the IOSurface writers");
         return wr;
     }
     if (p2_copies(pd, c, local, why, why_len)) return -2;   /* the hook fails the command buffer with why */

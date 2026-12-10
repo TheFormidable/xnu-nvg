@@ -65,7 +65,7 @@ struct nvg_present_kernel {
     int (*refresh)(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
     void (*log)(void *ctx, const char *line);                  /* optional: one line per kind of refusal */
     /* How long a command buffer waits, at commit, for another task's writes to a plane it uses (SURF_STATE not ready)
-     * before refusing submission: 0 is NVGA_HOLD_OPEN_TIMEOUT_NS + 500 ms. */
+     * before it reads the plane as it is: 0 is NVGA_HOLD_OPEN_TIMEOUT_NS + 500 ms. */
     uint64_t reader_timeout_ns;
     /* The CPU side of the IOSurface, for route P3 (a private image synchronised by the CPU, no NVGA): lock plane
      * `plane` of owner (kIOSurfaceLockReadOnly when !write), its base address; cpu_end unlocks it and says the seed the
@@ -201,7 +201,7 @@ void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture 
  * commit hook (nvg_dev_commit_hook, slot NVG_EXT_PRESENT), so the frontal's nvg_cmd_commit_hooks runs it for every
  * command buffer. Returns the number of planes held, or -1 (no memory: nothing was opened; the hook then fails the
  * command buffer), or -2 when a refresh was refused (why: the hook fails the command buffer with it; nothing was
- * opened). A refused hold, DIRTY or foreign-writer wait fails the command buffer before submission. */
+ * opened). A refused hold or DIRTY fails the command buffer before submission; a foreign writer that outlives the wait does not. */
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 
 struct nvg_present_stats {
@@ -222,7 +222,7 @@ struct nvg_present_stats {
     uint64_t refreshed, refresh_refused;   /* grants again after a CPU write (seed moved) */
     uint64_t reader_waits;         /* planes a commit waited for: another task's write was still out (app -> WindowServer) */
     uint64_t reader_wait_ns;       /* total time those waits took */
-    uint64_t reader_timeouts;      /* waits that expired at reader_timeout_ns (submission refused) */
+    uint64_t reader_timeouts;      /* waits that expired at reader_timeout_ns (read as it was) */
     uint32_t last_status;          /* the last NVGA status that was not OK */
 };
 struct nvg_present_stats nvg_present_stats(struct nvg_device *d);
