@@ -224,6 +224,7 @@ int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b);
 /* a Vulkan instance or physical-device entry point (vkGetPhysicalDeviceFormatProperties2, ...); NULL when none */
 PFN_vkVoidFunction nvg_dev_iproc(struct nvg_device *d, const char *name);
 /* a memory type with every want bit, best with pref and without avoid; -1 when none */
+int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type);
 int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
                       VkMemoryPropertyFlags avoid);
 /* the memory types nvg_buffer_create uses per storage mode (NVG_STORAGE_*) and for upload chunks */
