@@ -46,6 +46,7 @@
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
+#include "llvm/Transforms/Utils/LowerSwitch.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "air2nvvm_api.h"
 #include <array>
@@ -100,10 +101,24 @@ static bool has(const MDNode *n, StringRef s) {
   for (auto &op : n->operands()) if (mdstr(op) == s) return true;
   return false;
 }
+// an integer given by metadata: literal, or the global a static initializer filled (Metal writes an argument's
+// location and array length that way when they depend on function constants)
+static bool intValue(const Metadata *m, int64_t &v) {
+  auto *c = dyn_cast_or_null<ConstantAsMetadata>(m);
+  if (!c) return false;
+  auto *ci = dyn_cast<ConstantInt>(c->getValue());
+  if (!ci)
+    if (auto *g = dyn_cast<GlobalVariable>(c->getValue()->stripPointerCasts()))
+      if (g->isConstant() && g->hasDefinitiveInitializer()) ci = dyn_cast<ConstantInt>(g->getInitializer());
+  if (!ci) return false;
+  v = ci->getSExtValue();
+  return true;
+}
 // the integer after a named key (air.location_index i32 N)
 static int64_t after(const MDNode *n, StringRef key, int64_t dflt = -1) {
+  int64_t v;
   for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
-    if (mdstr(n->getOperand(i)) == key && isInt(n->getOperand(i + 1))) return mdint(n->getOperand(i + 1));
+    if (mdstr(n->getOperand(i)) == key && intValue(n->getOperand(i + 1), v)) return v;
   return dflt;
 }
 static std::string afterStr(const MDNode *n, StringRef key) {
@@ -155,7 +170,7 @@ static std::string argReflection(const MDNode *args) {
     else continue;
     int64_t loc = after(n, "air.location_index", -1), count = 1;
     for (unsigned i = 0; i + 2 < n->getNumOperands(); ++i)
-      if (mdstr(n->getOperand(i)) == "air.location_index" && isInt(n->getOperand(i + 2))) count = mdint(n->getOperand(i + 2));
+      if (mdstr(n->getOperand(i)) == "air.location_index") intValue(n->getOperand(i + 2), count);
     std::string access = has(n, "air.read_write") ? "read_write" : has(n, "air.write") ? "write" : "read";
     j += std::string(first ? "" : ",") + "{\"name\":\"" + jsonEsc(afterStr(n, "air.arg_name")) + "\",\"kind\":\"" + kind +
          "\",\"index\":" + std::to_string(loc) + ",\"count\":" + std::to_string(count) + ",\"access\":\"" + access +
@@ -2614,7 +2629,7 @@ static std::vector<unsigned> ctaRegTargets(unsigned threads) {
   return r;
 }
 
-struct Opts { std::string templates, dpTemplates, opt, tess; };
+struct Opts { std::string templates, dpTemplates, opt, tess; bool noSmemSpill = false; };
 
 static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
   static const std::map<std::string, std::pair<const char *, int>> stage = {
@@ -2688,6 +2703,9 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
         size_t vs, ve, c; unsigned ls[3] = {1, 1, 1}; const char *names[3] = {"localSizeX", "localSizeY", "localSizeZ"};
         for (int i = 0; i < 3; ++i) { if (!fieldAt(y, names[i], vs, ve, c)) fail("stage", "no localSize"); ls[i] = (unsigned)std::stoul(y.substr(c + 1, ve - c - 1), nullptr, 0); }
         std::vector<unsigned> regs = ctaRegTargets(ls[0] * ls[1] * ls[2]);
+        // one target (the most registers a thread of one CTA per SM may have): NVIDIA's compiler then has no occupancy
+        // to gain by spilling registers to shared memory (NVuc section 0x3c, which no S3 export has shown)
+        if (o.noSmemSpill) regs.resize(1);
         if (k == "numCtaRegTargets") v = "  numCtaRegTargets: " + hex(regs.size(), 8);
         else { v = "  ctaRegTargets:"; for (unsigned x : regs) v += "\n    - " + std::to_string(x); }
       }
@@ -2738,6 +2756,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--dp-templates") glvcOpts.dpTemplates = next();
       else if (a == "--opt") glvcOpts.opt = next();
       else if (a == "--tess") glvcOpts.tess = next();
+      else if (a == "--no-smem-spill") glvcOpts.noSmemSpill = true;
       else if (a == "--set") setOverride = std::stoi(next());
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
@@ -3191,7 +3210,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       if (mdstr(n->getOperand(1)) != "air.texture") continue;
       int64_t loc = after(n, "air.location_index", -1), count = 1;
       for (unsigned i = 0; i + 2 < n->getNumOperands(); ++i)
-        if (mdstr(n->getOperand(i)) == "air.location_index" && isInt(n->getOperand(i + 2))) count = mdint(n->getOperand(i + 2));
+        if (mdstr(n->getOperand(i)) == "air.location_index") intValue(n->getOperand(i + 2), count);
       if (loc >= 0) X.fetchBase = std::max<unsigned>(X.fetchBase, (unsigned)(loc + std::max<int64_t>(count, 1)));
     }
     for (const MDOperand &op : ins->operands()) {
@@ -3223,13 +3242,17 @@ static int run(int argc, const char *const *argv, Io *io) {
         v = (X.allSsbo || X.ssboIdx.count(loc)) ? X.ssboBase(loc, ty, ro) : X.tableEntry(loc, ty);
       } else if (kind == "air.texture") {
         TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
-        t.slot = after(n, "air.location_index");
+        int tloc = (int)after(n, "air.location_index");
+        if (tloc < 0) fail("metadata", "texture without a constant location_index");
+        t.slot = tloc;
         if (has(n, "air.write") || has(n, "air.read_write")) t.storage = true;
         if (X.texHeap && !t.storage) t.heap = true;
         else t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
         X.resById[nextId] = t; v = X.placeholderFor(nextId++, ty);
       } else if (kind == "air.sampler") {
-        TexInfo s; s.slot = after(n, "air.location_index"); s.dim = "sampler";
+        int sloc = (int)after(n, "air.location_index");
+        if (sloc < 0) fail("metadata", "sampler without a constant location_index");
+        TexInfo s; s.slot = sloc; s.dim = "sampler";
         s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
         X.resById[nextId] = s; v = X.placeholderFor(nextId++, ty);
       } else if (tgArg) {
@@ -3769,6 +3792,18 @@ static int run(int argc, const char *const *argv, Io *io) {
     if (!X.attrProps.empty())
       M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
           {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
+
+    // a kernel's switch becomes compare-and-branch: NVIDIA's compiler turns a dense one into a BRX jump table, whose
+    // NVuc sections (16, 0x1210) the S3 writer has measured in fragment stages only (kind_known)
+    if (X.stage == "kernel") {
+      LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+      PassBuilder pb;
+      pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+      pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+      FunctionPassManager fpm; fpm.addPass(LowerSwitchPass());
+      for (Function &f : M)
+        if (!f.isDeclaration()) fpm.run(f, fam);
+    }
 
     std::string verr; raw_string_ostream vos(verr);
     if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));

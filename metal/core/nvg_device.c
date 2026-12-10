@@ -1369,7 +1369,7 @@ int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
     }
     if (r) {
         if (ib != one) free(ib);
-        char which[112] = "";
+        char which[200] = "";   /* the longest form: GCC refuses a snprintf that may truncate */
         if (r < 0) {   /* K1 24H241 (16:47): name the use that failed, not only that one did */
             struct nvg_hz *qh = nvg_pq_hazards_lock(c->d->pq);
             for (size_t i = 0; i < n && !which[0]; i++) {

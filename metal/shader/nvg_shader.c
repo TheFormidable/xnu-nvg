@@ -229,7 +229,7 @@ static void stage_key(const struct nvg_shader *s, int stage, int gstage, const s
                       const char *const *argv, const void *air, size_t air_len, uint8_t key[32]) {
     struct nvg_sha256 h;
     nvg_sha256_init(&h);
-    nvg_sha256_field(&h, "nvg_shader stage 1", 18);
+    nvg_sha256_field(&h, "nvg_shader stage 2", 18);   /* 2: location globals, switch lowering, spill retry */
     nvg_sha256_u32(&h, (uint32_t)stage);
     nvg_sha256_u32(&h, (uint32_t)(stage == AIR2NVVM_KERNEL ? s->has_layout : 0));
     if (stage != AIR2NVVM_KERNEL) {   /* the GLVC's state keys, field by field (no padding bytes) */
@@ -314,6 +314,8 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         return NVG_SHADER_OK;
     }
 
+    int no_spill = 0;
+again:;
     struct air2nvvm_out t;
     int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
     if (r) {
@@ -369,6 +371,16 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     struct nvg_s3_compile_info ci;
     int c = nvg_s3_compile_info(s->cc, out->glvc, out->glvc_len, &out->nvuc, &out->nvuc_len, &ci);
     if (c) { out->error = fmt("nvg_s3_compile %d", c); return c == NVG_S3_COMPILE_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_COMPILE; }
+    uint32_t kind = 0;
+    /* section 0x3c: NVIDIA's compiler spilled registers to shared memory, which the state words of no export cover.
+     * Compiled again with one register target it does not (kernel sweep of 2026-12-10: 363 of 380). */
+    if (stage == AIR2NVVM_KERNEL && !no_spill && n < (int)(sizeof a / sizeof *a) &&
+        nvg_s3_nvuc_unknown_kind(out->nvuc, out->nvuc_len, &kind) == 1 && kind == 0x3c) {
+        a[n++] = "--no-smem-spill";
+        no_spill = 1;
+        nvg_shader_stage_free(out);
+        goto again;
+    }
     if (stage == AIR2NVVM_KERNEL) out->use |= (ci.bank0_16 > 0xffffu ? 0xffffu : ci.bank0_16) << 16;
     if (s->cache || (sc && sc->record)) {   /* a store that fails (disk full, sandbox) only costs the next compile */
         struct nvg_sc_entry ne = { out->info, out->use, out->links, out->nvuc, out->nvuc_len };
