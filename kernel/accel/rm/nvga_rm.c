@@ -125,7 +125,10 @@ static uint32_t be_share(void *ctx, uint32_t rm_memory, uint32_t client, int gra
     o.params.share.hObject = rm_memory;
     o.params.share.sharePolicy.target = client;
     o.params.share.sharePolicy.type = RS_SHARE_TYPE_CLIENT;
-    o.params.share.sharePolicy.action = grant ? 0 : RS_SHARE_ACTION_FLAG_REVOKE;
+    /* COMPOSE: without it the RM replaces the object's whole share list (rs_client.c, clientShareResource), so a grant or
+     * a revoke for one process took away every other one's right to dup the plane. K1 24H241 18:46: WindowServer's second
+     * import of surfaces it shares with other processes answered 0x1b, and those surfaces went to the CPU route. */
+    o.params.share.sharePolicy.action = RS_SHARE_ACTION_FLAG_COMPOSE | (grant ? 0 : RS_SHARE_ACTION_FLAG_REVOKE);
     RS_ACCESS_MASK_ADD(&o.params.share.sharePolicy.accessMask, RS_ACCESS_DUP_OBJECT);
     nvga_call(rm, &o);
     rm->last_status = o.params.share.status;

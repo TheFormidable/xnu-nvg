@@ -240,8 +240,8 @@ static void test_memory(void)
     CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 1) == NV_OK);
     CHECK(R.last_share.hClient == KCLIENT && R.last_share.hObject == h);
     CHECK(R.last_share.sharePolicy.target == 0xc1d0aaaa && R.last_share.sharePolicy.type == RS_SHARE_TYPE_CLIENT);
-    CHECK(R.last_share.sharePolicy.action == 0 && RS_ACCESS_MASK_TEST(&R.last_share.sharePolicy.accessMask, RS_ACCESS_DUP_OBJECT));
-    CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 0) == NV_OK && R.last_share.sharePolicy.action == RS_SHARE_ACTION_FLAG_REVOKE);
+    CHECK(R.last_share.sharePolicy.action == RS_SHARE_ACTION_FLAG_COMPOSE && RS_ACCESS_MASK_TEST(&R.last_share.sharePolicy.accessMask, RS_ACCESS_DUP_OBJECT));
+    CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 0) == NV_OK && R.last_share.sharePolicy.action == (RS_SHARE_ACTION_FLAG_COMPOSE | RS_SHARE_ACTION_FLAG_REVOKE));
     CHECK(be.share(be.ctx, 0x1234, 0xc1d0aaaa, 1) == NV_ERR_INVALID_OBJECT_HANDLE);
 
     /* ownership */
