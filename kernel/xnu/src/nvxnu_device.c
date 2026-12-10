@@ -238,14 +238,27 @@ static void trigger_flr_if_requested(nvxnu_gpu_t *g)
 static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
 {
     unsigned long long base = nvxnu_kpi_k1_bar1_base();
-    int rc;
+    int rc, quiet;
 
     if (base == 0)
         return;
+    /* D-K41: no console access through BAR1 while it moves; given back when nothing moved */
+    quiet = nvxnu_kpi_console_quiet(pi->bar[1].phys, pi->bar[1].size, 1);
     rc = nvxnu_pci_place_bar1(os_device, nvxnu_kpi_pci_upstream_bridge(os_device), pi, base, nvxnu_kpi_cpu_phys_bits());
     nvxnu_kpi_crumb(rc == 1 ? "bar1-placed" : "bar1-left", rc);
-    if (rc != 1)
+    if (rc != 1) {
+        if (quiet == 2)
+            (void)nvxnu_kpi_console_quiet(pi->bar[1].phys, pi->bar[1].size, 0);
         return;
+    }
+    /* D-K41, as NullMoth's NVRM (nvrmAutoGoSettleMs: 500 ms with BAR1 placed, 10 s on Turing): the card settles after
+     * the move before anything touches it; xnvgsettle=<ms> overrides (0: none) */
+    {
+        int ms = nvxnu_kpi_boot_int("xnvgsettle", 500);
+        if (ms > 0)
+            nvxnu_kpi_sleep_ms((unsigned int)(ms > 120000 ? 120000 : ms));
+        nvxnu_kpi_crumb("bar1-settled", ms);
+    }
     rc = nvxnu_pci_bar1_console_follow(os_device);  /* D-K34/D-K36 */
     nv_printf(NV_DBG_ERRORS, "NVRM: boot console %s\n",
               rc == 2 ? "silenced until a framebuffer takes over (it sat in the old BAR1)" :

@@ -317,9 +317,13 @@ static void fr_desk_maybe(void)
     uint32_t no = 0;
     if (!__atomic_compare_exchange_n(&g_desk_once, &no, 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
         return;
+    // thread_call_enter returns TRUE when the call was already pending: a fresh call answers FALSE (the 24H241 K1 log
+    // said "ya en cola" for the call that then armed the display)
     thread_call_t c = thread_call_allocate(fr_desk_call, nullptr);
-    if (!c || !thread_call_enter(c))
-        IOLog("NVGA: 0.6.4 nvgadesk: %s\n", c ? "ya en cola" : "sin memoria para el thread call");
+    if (!c)
+        IOLog("NVGA: 0.6.4 nvgadesk: sin memoria para el thread call\n");
+    else if (thread_call_enter(c))
+        IOLog("NVGA: 0.6.4 nvgadesk: ya en cola\n");
     else
         IOLog("NVGA: 0.6.4 nvgadesk: armando pantalla y Metal desde el kernel\n");
 }
