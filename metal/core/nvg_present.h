@@ -137,6 +137,7 @@ struct nvg_surface_texture {
     uint32_t seed;                 /* the plane's seed as of its last grant (read before it) */
     struct nvg_surface_texture *next;   /* the device's list (internal) */
     int *mem_refs;                 /* exact textures of one plane in this process share its import: the last frees it */
+    uint64_t alloc;                /* P1: bytes of the imported memory (an idle import serves an image that fits in it) */
     /* route P3 (a private image the CPU keeps in step with the plane; nothing here is NVGA's) */
     uint32_t cpu;                  /* 1: this is a P3 image; tex only, no memory of the plane */
     uint32_t users;                /* P3: textures (and copy-outs in flight) on the image; 0 = cached, idle */
@@ -167,6 +168,10 @@ void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_textur
  * cannot be recycled under the cache: the fork's cookie has nothing to detect here. */
 #define NVG_PRESENT_P3_KEEP_NS  2000000000ull
 #define NVG_PRESENT_P3_KEEP_MAX 128u
+/* P1: an import whose last texture went is kept, with its IOSurface retained, for the next texture of the same plane
+ * (NullMoth's nvmtl_import_cache.h: CoreAnimation wraps the same few surfaces in a new texture every frame) */
+#define NVG_PRESENT_P1_KEEP_NS  2000000000ull
+#define NVG_PRESENT_P1_KEEP_MAX 32u
 /* Work to do once the copy-outs of cmd's command buffer are done (route P3 writes the plane's pages after the GPU):
  * fn(ctx) runs on the completion thread after them, or at completion when the command buffer has none. Use it for
  * presentDrawable of a texture whose st->cpu is set, so WindowServer is told about pixels that are in the plane. Call it

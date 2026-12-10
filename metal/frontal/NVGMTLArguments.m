@@ -604,6 +604,42 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 @end
 static char kNoCopyReleaseKey;
 
+/* K1 24H241 18:03: WindowServer's 66 MB and 16 MB read-only no-copy ranges: the ICD will not import them and then
+ * refused a Shared copy of that size (-2, with no call to the RM; small ones work). Their copy goes to video memory
+ * instead, in 4 MB pieces; -contents stays the caller's pages, which are read only, so both keep the same bytes. */
+@interface NVGMTLUploadedBuffer : NVGMTLBuffer {
+@public
+    void *_pages;
+}
+@end
+@implementation NVGMTLUploadedBuffer
+- (void *)contents { return _pages; }
+@end
+static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger length, MTLResourceOptions options)
+{
+    struct nvg_buffer *b = NULL;
+    if (nvg_buffer_create(device.core, length, NVG_STORAGE_PRIVATE, &b)) return nil;
+    NVGMTLUploadedBuffer *dst = [[NVGMTLUploadedBuffer alloc] initWithDevice:device buffer:b options:options];
+    if (!dst) return nil;
+    dst->_pages = p;
+    const NSUInteger piece = length < (4u << 20) ? length : (4u << 20);
+    id<MTLBuffer> stage = [device newBufferWithLength:piece options:MTLResourceStorageModeShared];
+    id<MTLCommandQueue> q = stage ? [device newCommandQueue] : nil;
+    if (!q) return nil;
+    for (NSUInteger at = 0; at < length; at += piece) {
+        const NSUInteger n = length - at < piece ? length - at : piece;
+        memcpy(stage.contents, (const uint8_t *)p + at, n);
+        id<MTLCommandBuffer> cb = [q commandBuffer];
+        id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
+        [blit copyFromBuffer:stage sourceOffset:0 toBuffer:dst destinationOffset:at size:n];
+        [blit endEncoding];
+        [cb commit];
+        [cb waitUntilCompleted];
+        if (cb.status != MTLCommandBufferStatusCompleted) return nil;
+    }
+    return dst;
+}
+
 @implementation NVGMTLDevice (Arguments)
 /* Tier 2 (gpuResourceID and gpuAddress written by the app) is implemented; it is announced once the GPU probe passes.
  * argumentBuffersSupport is package P6's (NVGMTLCaps.m): Tier 2 when the claim ARGBUF_TIER2 has that run. */
@@ -670,6 +706,8 @@ static char kNoCopyReleaseKey;
     }
     MTLResourceOptions own = (options & ~MTLResourceStorageModeMask) | MTLResourceStorageModeShared;
     id<MTLBuffer> copy = [self newBufferWithBytes:p length:length options:own];
+    if (!copy && (copy = uploaded_copy(self, p, length, own)))
+        NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): copied to video memory", (unsigned long)length, p);
     if (!copy) { NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes at %p): the copy failed too", (unsigned long)length, p); return nil; }
     if (deallocator) {
         NVGMTLNoCopyRelease *rel = [NVGMTLNoCopyRelease new];

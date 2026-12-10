@@ -84,6 +84,8 @@ static VkResult build_render(void *ctx, const VkGraphicsPipelineCreateInfo *ci, 
     struct render_src _src;
     struct nvg_render_pipeline *_p;
     BOOL _icb;
+@public
+    BOOL _skip;   /* a placeholder of a pipeline that could not be built (compositor only): its draws are left out */
 }
 @synthesize label = _label;
 - (void)dealloc
@@ -152,8 +154,8 @@ static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render
     return nil;
 }
 
-static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
-                                              NSError **error)
+static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d,
+                                                    MTLPipelineOption options, NSError **error)
 {
     NSString *label = d.label;
     NVGMTLFunction *vf = (NVGMTLFunction *)d.vertexFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
@@ -217,6 +219,26 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
     int r = nvg_render_pipeline_create(device.core, &pd, build_render, k, &p->_p, why, sizeof why);
     NVGMTLArchiveScopeEnd(&as);
     if (r) { if (error) *error = pipe_error(label, @"%s (%d)", why, r); return nil; }
+    return p;
+}
+/* K1 24H241 18:03: CoreAnimation got nil for one pipeline and WindowServer died, a 40 s watchdog and a hard reboot
+ * after it. In the compositor a pipeline that cannot be built is now one that draws nothing: a layer is missing on
+ * screen and the session lives. Every one is logged. NVG_PIPELINE_PLACEHOLDER=0 gives nil as Metal would. */
+static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
+                                              NSError **error)
+{
+    NSError *e = nil;
+    NVGMTLRenderPipelineState *p = make_render_exact(device, d, options, &e);
+    const char *env = getenv("NVG_PIPELINE_PLACEHOLDER");
+    if (!p && !strcmp(getprogname(), "WindowServer") && !(env && env[0] == '0') && d.vertexFunction && d.fragmentFunction) {
+        p = [NVGMTLRenderPipelineState new];
+        p->_device = device; p->_label = d.label; p->_skip = YES;
+        NVGMTLLog("placeholder pipeline %s (%s + %s): its draws are left out: %s", (d.label ?: @"").UTF8String,
+                  d.vertexFunction.name.UTF8String, d.fragmentFunction.name.UTF8String,
+                  e.localizedDescription.UTF8String ?: "no reason");
+        return p;
+    }
+    if (error) *error = e;
     return p;
 }
 @end
@@ -473,6 +495,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     struct nvg_cmd *_c;
     NSString *_label;
     id _pipeline;   /* the bound pipeline, held so that setting it again costs nothing (Core Animation does per draw) */
+    BOOL _skip;     /* it is a placeholder: no draw reaches the core */
     id _dss;        /* the bound depth-stencil state, likewise */
 }
 @synthesize label = _label;
@@ -496,6 +519,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
 {
     if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
     _pipeline = state;
+    _skip = state && ((NVGMTLRenderPipelineState *)state)->_skip;
     [_cb keep:state];
     nvg_render_set_pipeline(_c, state ? ((NVGMTLRenderPipelineState *)state).core : NULL);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_VERTEX, state);
@@ -582,15 +606,15 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 /* -- draws -- */
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
 {
-    nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, (uint32_t)bi);
+    if (!_skip) nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, (uint32_t)bi);
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic
 {
-    nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, 0);
+    if (!_skip) nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, 0);
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n
 {
-    nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, 1, 0);
+    if (!_skip) nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, 1, 0);
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib
             indexBufferOffset:(NSUInteger)io instanceCount:(NSUInteger)ic baseVertex:(NSInteger)bv baseInstance:(NSUInteger)bi
@@ -607,6 +631,7 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
                   ib ? object_getClassName(ib) : "nil", (unsigned long)ib.length, (unsigned long)ib.storageMode,
                   (unsigned long)ic, (long)bv, (unsigned long)bi, core ? "yes" : "NO");
     }
+    if (_skip) return;
     nvg_render_draw_indexed(_c, (uint32_t)t, (uint32_t)n, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io, (uint32_t)ic,
                             (int32_t)bv, (uint32_t)bi);
 }
@@ -623,13 +648,13 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 - (void)drawPrimitives:(MTLPrimitiveType)t indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
     [_cb keep:b];
-    nvg_render_draw_indirect(_c, (uint32_t)t, b ? ((NVGMTLBuffer *)b).core : NULL, o);
+    if (!_skip) nvg_render_draw_indirect(_c, (uint32_t)t, b ? ((NVGMTLBuffer *)b).core : NULL, o);
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib indexBufferOffset:(NSUInteger)io
                indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
     [_cb keep:ib]; [_cb keep:b];
-    nvg_render_draw_indexed_indirect(_c, (uint32_t)t, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io,
+    if (!_skip) nvg_render_draw_indexed_indirect(_c, (uint32_t)t, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io,
                                      b ? ((NVGMTLBuffer *)b).core : NULL, o);
 }
 

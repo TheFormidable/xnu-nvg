@@ -21,11 +21,23 @@ struct present_dev {
     int full;                          /* ... and it has NVGA's functions: routes P1 and P2 are possible */
     struct nvg_present_kernel k;
     struct nvg_surface_texture *list;
+    struct idle_import *idle;          /* P1 imports no texture holds now, newest first */
+    int closing;                       /* the device is going: nothing more is kept idle */
     struct nvg_present_stats st;
     uint32_t logged;                   /* kinds of refusal already logged (one line each) */
     struct own_hold { uint32_t surface, plane, n; } *own;   /* this device's holds still out, by plane */
     size_t nown, capown;
     struct nvg_cq *cq;                 /* the copy route's command buffers (copies in), made at the first one */
+};
+
+/* An imported plane between two textures of it. Its surface stays retained, so the id cannot name another one. */
+struct idle_import {
+    VkDeviceMemory memory;
+    uint32_t surface, plane, block, seed;
+    uint64_t bytes, alloc, idle_ns;
+    void *owner;
+    int stale;
+    struct idle_import *next;
 };
 
 /* this device's own holds on a plane (under pd->mu): a reader never waits for itself, its queue orders its writes */
@@ -34,6 +46,8 @@ struct present_dev;
 static void p3_free_all(struct nvg_device *d, struct present_dev *pd);
 static void st_destroy_now(struct nvg_device *d, struct nvg_surface_texture *st);
 static void p3_trim(struct nvg_device *d, struct present_dev *pd);
+static void idle_trim(struct nvg_device *d, struct present_dev *pd, int force);
+static void free_memory(struct nvg_device *d, void *arg);
 static uint32_t *own_slot(struct present_dev *pd, uint32_t surface, uint32_t plane, int make)
 {
     for (size_t i = 0; i < pd->nown; i++)
@@ -66,8 +80,12 @@ static void pd_destroy(struct nvg_device *d, void *p)
 {
     struct present_dev *pd = p;
     /* textures the frontal never destroyed: their images and memory go with the device (the GPU is idle) */
+    pthread_mutex_lock(&pd->mu);
+    pd->closing = 1;
+    pthread_mutex_unlock(&pd->mu);
     p3_free_all(d, pd);
     while (pd->list) st_destroy_now(d, pd->list);
+    idle_trim(d, pd, 1);
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
 }
@@ -332,6 +350,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
         }
         const VkDeviceMemory shared = refs ? x->memory : VK_NULL_HANDLE;
         const uint32_t xblock = refs ? x->block : 0;
+        const uint64_t xalloc = refs ? x->alloc : 0;
         pthread_mutex_unlock(&pd->mu);
         if (refs) {
             uint32_t seed = 0;
@@ -349,7 +368,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
                 return tr ? tr : VK_ERROR_OUT_OF_HOST_MEMORY;
             }
             st->tex = t; st->memory = shared; st->mem_refs = refs; st->surface = p->surface; st->plane = p->plane;
-            st->bytes = bytes; st->owner = p->owner; st->seed = seed; st->block = xblock;
+            st->bytes = bytes; st->owner = p->owner; st->seed = seed; st->block = xblock; st->alloc = xalloc;
             if (k.log) {
                 char line[160];
                 snprintf(line, sizeof line, "IOSurface %u plane %u: another texture on the memory this process imported already",
@@ -362,6 +381,41 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
             pthread_mutex_unlock(&pd->mu);
             *out = st;
             return 0;
+        }
+    }
+    idle_trim(d, pd, 0);
+    {
+        struct idle_import *e = NULL;
+        pthread_mutex_lock(&pd->mu);
+        for (struct idle_import **pp = &pd->idle; *pp; pp = &(*pp)->next) {
+            struct idle_import *x = *pp;
+            if (x->surface == p->surface && x->plane == p->plane && x->bytes == bytes && x->alloc >= alloc && !x->stale) {
+                *pp = x->next; e = x; break;
+            }
+        }
+        pthread_mutex_unlock(&pd->mu);
+        if (e) {
+            struct nvg_texture *t = NULL;
+            const int tr = nvg_texture_create_on_memory_ex(d, desc, e->memory, 0, p->bytes_per_row,
+                                                           VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, &t, why, why_len);
+            struct nvg_surface_texture *st = (!tr && t) ? calloc(1, sizeof *st) : NULL;
+            if (st) {
+                /* seed as the memory last saw it: a CPU write since then is granted again at the first commit */
+                st->tex = t; st->memory = e->memory; st->surface = p->surface; st->plane = p->plane; st->bytes = bytes;
+                st->alloc = e->alloc; st->owner = p->owner; st->seed = e->seed; st->block = e->block;
+                if (k.surface_release) k.surface_release(k.ctx, e->owner);
+                free(e);
+                pthread_mutex_lock(&pd->mu);
+                st->next = pd->list; pd->list = st;
+                pd->st.textures++;
+                pthread_mutex_unlock(&pd->mu);
+                *out = st;
+                return 0;
+            }
+            if (t) nvg_texture_destroy(d, t);
+            if (nvg_dev_defer_fn(d, free_memory, (void *)e->memory)) { d->vk.DeviceWaitIdle(d->dev); free_memory(d, (void *)e->memory); }
+            if (k.surface_release) k.surface_release(k.ctx, e->owner);
+            free(e);
         }
     }
     /* The driver's LINEAR image may need more than the plane's bytes: its height is padded (a 1920x1080 BGRA8 image
@@ -416,7 +470,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     struct nvg_surface_texture *st = calloc(1, sizeof *st);
     if (!st) { nvg_texture_destroy(d, t); d->vk.FreeMemory(d->dev, mem, NULL); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     st->tex = t; st->memory = mem; st->surface = p->surface; st->plane = p->plane; st->bytes = bytes;
-    st->owner = p->owner; st->seed = seed;
+    st->owner = p->owner; st->seed = seed; st->alloc = alloc;
     /* the name of the video memory now: a later DIRTY that names it says MOVED once NVGA moved the plane */
     struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
     const int sse = k.surf_state(k.ctx, &s);
@@ -739,12 +793,59 @@ static void st_unlink(struct nvg_device *d, struct nvg_surface_texture *st)
         if (*pp == st) { *pp = st->next; pd->st.textures--; if (st->copy) pd->st.copy_textures--; else if (st->buf) pd->st.buffers--; break; }
     pthread_mutex_unlock(&pd->mu);
 }
+/* 1: the exact texture's import is kept for the next one of its plane (it owns st->memory now) */
+static int idle_keep(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    if (!st->tex || st->buf || st->cpu || st->copy || st->stale || !st->owner || !st->memory) return 0;
+    struct present_dev *pd = pd_of(d, 0);
+    if (!pd) return 0;
+    pthread_mutex_lock(&pd->mu);
+    const struct nvg_present_kernel k = pd->k;
+    const int closing = pd->closing;
+    pthread_mutex_unlock(&pd->mu);
+    if (closing || !k.surface_retain || !k.surface_release) return 0;
+    struct idle_import *e = calloc(1, sizeof *e);
+    if (!e) return 0;
+    *e = (struct idle_import){ .memory = st->memory, .surface = st->surface, .plane = st->plane, .block = st->block,
+                               .seed = st->seed, .bytes = st->bytes, .alloc = st->alloc, .idle_ns = now_ns(), .owner = st->owner };
+    k.surface_retain(k.ctx, e->owner);
+    pthread_mutex_lock(&pd->mu);
+    e->next = pd->idle; pd->idle = e;
+    pthread_mutex_unlock(&pd->mu);
+    return 1;
+}
+/* the idle imports that are stale, older than NVG_PRESENT_P1_KEEP_NS or beyond the newest NVG_PRESENT_P1_KEEP_MAX;
+ * force: all of them. Unlinked under the lock, freed after it. */
+static void idle_trim(struct nvg_device *d, struct present_dev *pd, int force)
+{
+    struct idle_import *gone = NULL;
+    const uint64_t now = now_ns();
+    pthread_mutex_lock(&pd->mu);
+    const struct nvg_present_kernel k = pd->k;
+    uint32_t kept = 0;
+    for (struct idle_import **pp = &pd->idle; *pp;) {
+        struct idle_import *x = *pp;
+        if (!force && !x->stale && now - x->idle_ns < NVG_PRESENT_P1_KEEP_NS && kept < NVG_PRESENT_P1_KEEP_MAX) {
+            kept++; pp = &x->next; continue;
+        }
+        *pp = x->next; x->next = gone; gone = x;
+    }
+    pthread_mutex_unlock(&pd->mu);
+    while (gone) {
+        struct idle_import *x = gone; gone = x->next;
+        if (nvg_dev_defer_fn(d, free_memory, (void *)x->memory)) { d->vk.DeviceWaitIdle(d->dev); free_memory(d, (void *)x->memory); }
+        if (k.surface_release) k.surface_release(k.ctx, x->owner);
+        free(x);
+    }
+}
+
 static void st_free_memory(struct nvg_device *d, struct nvg_surface_texture *st)
 {
     if (st->mem_refs) {   /* shared import: only the last texture on it frees the memory */
         if (__atomic_sub_fetch(st->mem_refs, 1, __ATOMIC_ACQ_REL) != 0) { free(st); return; }
         free(st->mem_refs);
     }
+    if (idle_keep(d, st)) { free(st); return; }
     /* queued after the resource's release, so it runs after it: the memory outlives what is bound to it */
     if (nvg_dev_defer_fn(d, free_memory, (void *)st->memory)) {
         /* no memory for the entry: the GPU may still use the memory, so it goes once the device is idle */
@@ -869,6 +970,8 @@ static void mark_stale(struct present_dev *pd, uint32_t surface, uint32_t plane)
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
         if (!st->cpu && st->surface == surface && st->plane == plane) st->stale = 1;
+    for (struct idle_import *e = pd->idle; e; e = e->next)
+        if (e->surface == surface && e->plane == plane) e->stale = 1;
     pd->st.moved++;
     pthread_mutex_unlock(&pd->mu);
 }
