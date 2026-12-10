@@ -10,6 +10,7 @@ sobre NVGMetal (sigue siendo el predeterminado); NVGGL no se publica ni se anunc
 | `vkloader/` | `libvulkan.1.dylib` de NVGGL: las entradas de loader que Zink resuelve (`vkGetInstanceProcAddr`, `vkCreateInstance`, ...), respondidas con el `vkGetInstanceProcAddr` del driver vía `nvg_runtime_vk`. Sin loader Khronos, sin capas, sin fallback | hecho, prueba de host (`sh gl/vkloader/test_loader.sh`, ASan/UBSan y TSan); el proveedor NGI solo compila aquí y corre en el Mac |
 | `caps/` | requisitos de Zink por versión de GL (`gl-requirements.json`) contra los datos medidos del driver (`check_gl_claims.py`); `gl-claims-620.70.06.json` es el techo de lo que se puede reclamar | hecho: ningún nivel refutado, candidato máximo GL 4.6, **0 reclamos activos** |
 | `zink/` | `build_zink.sh` y `mvk-shim`: Mesa Zink sin parchear (25.3.6), cabeceras MoltenVK que no definen `MVK_VERSION` | compila en el Mac |
+| `gld/` | GL3a: `gen_dispatch.py` genera de `gliDispatch.h` y `CGLMacro.h` del SDK (solo cabeceras públicas) los thunks que llenan la tabla de despacho de un contexto con las entradas de Mesa/Zink, y `dispatch-map.json` con los miembros que ningún nombre GL alcanza | hecho con cabeceras de prueba (`sh gl/gld/test/run.sh`); sin correr contra el SDK real |
 | `macos-24H241/` | nombres exportados de `AppleMetalOpenGLRenderer` (134) y GLEngine (20), leídos en el Mac | dato para GL3 |
 
 Pruebas: `python3 -I gl/caps/test_check_gl_claims.py`, `python3 -I gl/caps/check_gl_claims.py`, `sh gl/vkloader/test_loader.sh`
