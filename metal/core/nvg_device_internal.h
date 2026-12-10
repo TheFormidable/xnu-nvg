@@ -186,7 +186,7 @@ struct nvg_cmd {
     struct chunk *chunks;             /* chunks[0] is the one being filled */
     atomic_int refs;                  /* the caller and, once committed, the completion handler */
     int error;
-    char text[160];
+    char text[256];
     /* compute state */
     int in_compute;
     struct nvg_kernel *kernel;

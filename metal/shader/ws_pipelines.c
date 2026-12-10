@@ -140,14 +140,29 @@ static int run(int argc, char **argv)
     if (argc < 7) return 2;
     const char *dump = argc == 8 ? argv[7] : NULL;
     char p[1024];
-    snprintf(p, sizeof p, "%s/libnvidia-gpucomp.so.620.70.06", argv[2]);
-    void *gc = dlopen(p, RTLD_NOW | RTLD_LOCAL);
-    snprintf(p, sizeof p, "%s/libnvidia-glvkspirv.so.620.70.06", argv[2]);
-    void *gv = dlopen(p, RTLD_NOW | RTLD_LOCAL);
-    if (!gc || !gv) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 2; }
-    struct nvg_s3_compiler *cc = nvg_s3_compiler_create((nvg_s3_lookup_fn)dlsym(gv, "__nvvm_p9Q27wN5qg"),
-                                                        (nvg_s3_getif_fn)dlsym(gc, "nvGetCompilerInterface"));
-    struct nvg_shader *s = cc ? nvg_shader_create(cc, argv[3], argv[4], 2) : NULL;
+    void *lookup = NULL, *getif = NULL;
+    const size_t al = strlen(argv[2]);
+    if (al > 6 && !strcmp(argv[2] + al - 6, ".dylib")) {
+        /* macOS: the facade (libnvg_vulkan.dylib) maps the Linux libraries; no GPU, no RM (nvg_loader.c) */
+        setenv("NVG_OFFLINE_COMPILE", "1", 1);
+        void *f = dlopen(argv[2], RTLD_NOW | RTLD_LOCAL);
+        void *(*vs)(const char *, const char *) = f ? (void *(*)(const char *, const char *))dlsym(f, "nvg_backend_vendor_symbol_v1") : NULL;
+        if (vs) { lookup = vs("libnvidia-glvkspirv.so.620.70.06", "__nvvm_p9Q27wN5qg");
+                  getif = vs("libnvidia-gpucomp.so.620.70.06", "nvGetCompilerInterface"); }
+        if (!lookup || !getif) {
+            const char *(*err)(void) = f ? (const char *(*)(void))dlsym(f, "nvg_backend_error_v1") : NULL;
+            fprintf(stderr, "facade: %s\n", !f ? dlerror() : err ? err() : "no vendor symbols"); return 2;
+        }
+    } else {
+        snprintf(p, sizeof p, "%s/libnvidia-gpucomp.so.620.70.06", argv[2]);
+        void *gc = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+        snprintf(p, sizeof p, "%s/libnvidia-glvkspirv.so.620.70.06", argv[2]);
+        void *gv = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+        if (!gc || !gv) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 2; }
+        lookup = dlsym(gv, "__nvvm_p9Q27wN5qg"); getif = dlsym(gc, "nvGetCompilerInterface");
+    }
+    struct nvg_s3_compiler *cc = nvg_s3_compiler_create((nvg_s3_lookup_fn)lookup, (nvg_s3_getif_fn)getif);
+    struct nvg_shader *s = cc ? nvg_shader_create(cc, argv[3], argv[4], getenv("WSP_OPT") ? atoi(getenv("WSP_OPT")) : 2) : NULL;
     if (!s) { fprintf(stderr, "compiler refused\n"); return 2; }
     /* the bundle's layouts, as nvg_frontal_open sets them (Resources/compute-layout, Resources/graphics-layout) */
     char r1[1024], r2[1024], r3[1024];

@@ -856,7 +856,7 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     if(rc){*nvg_errno_location()=rc;return -1;}
     return 0;
 }
-int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
+static int ioctl_abi_inner(int fd,unsigned long request,...){
     {
         uint32_t token;
         if(!nvg_guest_uvm_token(fd,&token)){
@@ -1060,4 +1060,22 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     va_list ap;va_start(ap,request);
     struct nvg_rm_card *arg=va_arg(ap,struct nvg_rm_card *);
     va_end(ap);return ioctl_result(fd,request,nvg_guest_card(fd,arg,bytes/sizeof(*arg)));
+}
+/* K1 24H241 (16:47): every call the ICD made goes to the facade's ring (not to the log), so that a failure inside the
+ * driver is preceded by what it asked and got (nvg_note.h). */
+int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
+    va_list ap;va_start(ap,request);void *arg=va_arg(ap,void *);va_end(ap);
+    int rc=ioctl_abi_inner(fd,request,arg);
+    int saved=errno;
+    if(rc||!arg)nvg_note_trail("ioctl fd=%d 0x%lx rc=%d errno=%d",fd,request,rc,rc<0?*nvg_errno_location():0);
+    else if(request==NVG_IOCTL_RM_CONTROL){const struct nvg_rm_control *c=arg;
+        nvg_note_trail("control object=0x%x cmd=0x%x size=%u status=0x%x",c->object,c->cmd,c->size,c->status);}
+    else if(request==NVG_IOCTL_HEAP32){const struct nvg_heap32 *h=arg;
+        nvg_note_trail("heap32 fn=%u status=0x%x type=%u flags=0x%x attr=0x%x size=0x%llx free=0x%llx",h->function,h->status,
+            h->data.alloc.type,h->data.alloc.flags,h->data.alloc.attr,(unsigned long long)h->data.alloc.size,(unsigned long long)h->free);}
+    else if(request==NVG_IOCTL_RM_ALLOC64){const struct nvg_rm_alloc64 *a=arg;
+        nvg_note_trail("alloc parent=0x%x object=0x%x class=0x%x status=0x%x",a->parent,a->object,a->cls,a->status);}
+    else nvg_note_trail("ioctl fd=%d 0x%lx ok",fd,request);
+    errno=saved;
+    return rc;
 }

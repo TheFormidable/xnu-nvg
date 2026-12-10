@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core device layer (nvg_device.h). */
 #include "nvg_device_internal.h"
+#include "nvg_facade_flush.h"
 #include "../../include/nvg_binding_abi.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -59,6 +60,33 @@ static int host_visible(const struct nvg_device *d, uint32_t type)
 {
     return (d->mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
 }
+/* K1 24H241 (16:03-16:47): a 63 MiB buffer and a 4K RGBA16F image were refused with no refusal of the facade. Say what
+ * the driver answered, what it believes is free, and the facade's last calls (the first 8 refusals). */
+static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, VkResult r)
+{
+    static atomic_int said;
+    if (atomic_fetch_add(&said, 1) >= 8) return;
+    char heaps[200] = "no budget query";
+    PFN_vkGetPhysicalDeviceMemoryProperties2 q =
+        (PFN_vkGetPhysicalDeviceMemoryProperties2)d->gipa(d->instance, "vkGetPhysicalDeviceMemoryProperties2");
+    if (q) {
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT b = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT };
+        VkPhysicalDeviceMemoryProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, &b };
+        q(d->phys, &p2);
+        size_t at = 0;
+        for (uint32_t i = 0; i < p2.memoryProperties.memoryHeapCount && at < sizeof heaps; i++)
+            at += (size_t)snprintf(heaps + at, sizeof heaps - at, " heap%u size %llu budget %llu used %llu;", i,
+                                   (unsigned long long)p2.memoryProperties.memoryHeaps[i].size,
+                                   (unsigned long long)b.heapBudget[i], (unsigned long long)b.heapUsage[i]);
+    }
+    nvg_facade_flush("vkAllocateMemory refused");
+    fprintf(stderr, "nvg: vkAllocateMemory of %llu bytes (type %u, heap %u) answered %d;%s\n", (unsigned long long)size, type,
+            type < d->mem.memoryTypeCount ? d->mem.memoryTypes[type].heapIndex : 99, r, heaps);
+#ifdef __APPLE__
+    syslog(LOG_NOTICE, "NVGMetal: vkAllocateMemory of %llu bytes (type %u, heap %u) answered %d;%s", (unsigned long long)size, type,
+           type < d->mem.memoryTypeCount ? d->mem.memoryTypes[type].heapIndex : 99, r, heaps);
+#endif
+}
 static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
 {
     struct nvg_device *d = ctx;
@@ -66,7 +94,7 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, size, type };
     VkDeviceMemory m;
     VkResult r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
-    if (r) return r;
+    if (r) { block_refused(d, type, size, r); return r; }
     if (host_visible(d, type)) {
         void *p = NULL;
         if ((r = d->vk.MapMemory(d->dev, m, 0, VK_WHOLE_SIZE, 0, &p)) || map_put(d, (uint64_t)m, p)) {
@@ -1341,8 +1369,20 @@ int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
     }
     if (r) {
         if (ib != one) free(ib);
-        nvg_cmd_fail(c, -1, "hazards: %s (%d)", r < 0 ? "a resource the device does not know, a range outside it or two layouts"
-                                                       : "image barriers", r);
+        char which[112] = "";
+        if (r < 0) {   /* K1 24H241 (16:47): name the use that failed, not only that one did */
+            struct nvg_hz *qh = nvg_pq_hazards_lock(c->d->pq);
+            for (size_t i = 0; i < n && !which[0]; i++) {
+                uint32_t m = 0, l = 0;
+                if (nvg_hz_shape(qh, u[i].rid, &m, &l)) snprintf(which, sizeof which, "; use %zu of %zu: resource %u is not tracked (destroyed?)", i, n, (unsigned)u[i].rid);
+                else if (m && (!u[i].mip_count || !u[i].layer_count || u[i].base_mip + u[i].mip_count > m || u[i].base_layer + u[i].layer_count > l || !u[i].layout))
+                    snprintf(which, sizeof which, "; use %zu of %zu: resource %u mips %u+%u layers %u+%u of %ux%u, layout %u", i, n,
+                             (unsigned)u[i].rid, u[i].base_mip, u[i].mip_count, u[i].base_layer, u[i].layer_count, m, l, u[i].layout);
+            }
+            nvg_pq_hazards_unlock(c->d->pq);
+        }
+        nvg_cmd_fail(c, -1, "hazards: %s (%d)%s", r < 0 ? "a resource the device does not know, a range outside it or two layouts"
+                                                       : "image barriers", r, which);
         return -1;
     }
     int e = nvg_cb_barrier(c->cb, &b);
