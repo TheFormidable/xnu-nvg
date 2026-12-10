@@ -24,8 +24,15 @@ export CC CXX
 : > "$O/core-errors.log"
 xargs -0 -n4 -P "$J" sh -c 'if [ "$0" = CXX ]; then C=$CXX; else C=$CC; fi; eval "$C -fPIE $1 -Wno-unused-command-line-argument -c $2 -o $3"' < "$O/jobs.bin" 2>>"$O/core-errors.log"
 for a in turing ampere hopper blackwell gb20x; do
-  printf '\t.section .rodata\n\t.globl _binary_%s_shaders_xz_start\n\t.globl _binary_%s_shaders_xz_end\n\t.p2align 4\n_binary_%s_shaders_xz_start:\n\t.incbin "%s"\n_binary_%s_shaders_xz_end:\n\t.section .note.GNU-stack,"",@progbits\n' \
-    "$a" "$a" "$a" "$D/${a}_shaders.xz" "$a" > "$O/${a}_shaders.s"
+  if [ "$(uname -s)" = Darwin ]; then
+    # Apple's assembler consumes Mach-O section names and has no ELF .note.GNU-stack section.
+    # Mach-O's C ABI prefixes C identifiers with one underscore; emit the corresponding assembler names here.
+    printf '\t.section __TEXT,__const\n\t.globl __binary_%s_shaders_xz_start\n\t.globl __binary_%s_shaders_xz_end\n\t.p2align 4\n__binary_%s_shaders_xz_start:\n\t.incbin "%s"\n__binary_%s_shaders_xz_end:\n' \
+      "$a" "$a" "$a" "$D/${a}_shaders.xz" "$a" > "$O/${a}_shaders.s"
+  else
+    printf '\t.section .rodata\n\t.globl _binary_%s_shaders_xz_start\n\t.globl _binary_%s_shaders_xz_end\n\t.p2align 4\n_binary_%s_shaders_xz_start:\n\t.incbin "%s"\n_binary_%s_shaders_xz_end:\n\t.section .note.GNU-stack,"",@progbits\n' \
+      "$a" "$a" "$a" "$D/${a}_shaders.xz" "$a" > "$O/${a}_shaders.s"
+  fi
   $CC -c "$O/${a}_shaders.s" -o "$O/core/${a}_shaders.o"
 done
 echo "D1 host core objects $(ls "$O/core" | wc -l)"

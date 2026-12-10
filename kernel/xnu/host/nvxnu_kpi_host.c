@@ -1,5 +1,5 @@
 /*
- * D-K14 conformance harness: nvxnu_kpi.h on a Linux host, with pthreads. Test-only; never part of the kext.
+ * D-K14 conformance harness: nvxnu_kpi.h on a Linux or Darwin host, with pthreads. Test-only; never part of the kext.
  *
  * It does not simulate a GPU or the RM. It only stands in for XNU so the NVIDIA side of the layer can be run and
  * its return codes compared with Linux's. "Interrupts disabled" and "inside rm_isr" are per-thread flags the test
@@ -112,7 +112,15 @@ void nvxnu_kpi_spin_delay_us(unsigned int us)
 void nvxnu_kpi_sleep_ms(unsigned int ms) { usleep(ms * 1000u); }
 
 unsigned int nvxnu_kpi_cpu_count(void)  { return (unsigned int)sysconf(_SC_NPROCESSORS_CONF); }
-unsigned int nvxnu_kpi_cpu_number(void) { return (unsigned int)sched_getcpu(); }
+unsigned int nvxnu_kpi_cpu_number(void)
+{
+#if defined(__APPLE__)
+    /* Darwin has no sched_getcpu; host tests do not model CPU affinity or migration. */
+    return 0;
+#else
+    return (unsigned int)sched_getcpu();
+#endif
+}
 int nvxnu_kpi_flush_cache_all(void)     { return -1; }
 unsigned long long nvxnu_kpi_tsc_frequency_hz(void) { return 0; }
 
@@ -412,7 +420,16 @@ int nvxnu_kpi_thread_start(void (*fn)(void *arg), void *arg)
     if (r != 0) { free(t); return -1; }
     return 0;
 }
-unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)gettid(); }
+unsigned long long nvxnu_kpi_thread_id(void)
+{
+#if defined(__APPLE__)
+    uint64_t id = 0;
+    (void)pthread_threadid_np(NULL, &id);
+    return (unsigned long long)id;
+#else
+    return (unsigned long long)gettid();
+#endif
+}
 
 /* --- platform --- */
 int nvxnu_kpi_is_notebook(void) { return nvxnu_host_notebook; }

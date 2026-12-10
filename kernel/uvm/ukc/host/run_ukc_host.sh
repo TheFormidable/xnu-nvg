@@ -20,4 +20,18 @@ done
 $CC $SAN -Wall -Werror -I "$X/include" -c "$X/host/nvxnu_kpi_host.c" -o "$O/nvxnu_kpi_host.o"
 $CC $SAN -Wall -Werror -I "$X/include" -c "$H/ukc_kpi_host.c" -o "$O/ukc_kpi_host.o"
 $CC $SAN -o "$O/test_ukc" "${objs[@]}" "$O/nvxnu_kpi_host.o" "$O/ukc_kpi_host.o" -lpthread
-timeout 300 "$O/test_ukc"
+if command -v timeout >/dev/null 2>&1; then
+  timeout 300 "$O/test_ukc"
+else
+  python3 - "$O/test_ukc" <<'PY'
+import subprocess
+import sys
+
+try:
+    result = subprocess.run([sys.argv[1]], timeout=300)
+except subprocess.TimeoutExpired:
+    print("test_ukc timed out after 300 seconds", file=sys.stderr)
+    raise SystemExit(124)
+raise SystemExit(result.returncode)
+PY
+fi
