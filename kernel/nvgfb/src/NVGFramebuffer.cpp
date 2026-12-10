@@ -1,7 +1,7 @@
 /*
  * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h 620.70.06). Phase: one display, its
  * native mode, a CPU-visible scanout buffer in VRAM, hotplug, DPMS, EDID to
- * IODisplay, hardware vblank. No acceleration (NVGAccelerator), no gamma, no hardware cursor yet.
+ * IODisplay, hardware vblank and the NVKMS premultiplied ARGB cursor plane. No acceleration (NVGAccelerator) or gamma yet.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Every nvgfb_* call runs on the framebuffer's work loop (fGate). KAPI callbacks only count and schedule:
@@ -79,6 +79,8 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
+    bool fCursorVisible = false;
+    SInt32 fCursorX = 0, fCursorY = 0;
     unsigned fPixelRejectLogs = 0;
     uint64_t fHotplugDeadline = 0;  /* first observation, never renewed by an uncertain probe */
     struct nvgfb_hp fHP = {};       /* gate only */
@@ -136,6 +138,8 @@ private:
     static IOReturn gFlipDone(OSObject *o, void *, void *, void *, void *);
     static IOReturn gSetMode(OSObject *o, void *mode, void *, void *, void *);
     static IOReturn gPower(OSObject *o, void *st, void *, void *, void *);
+    static IOReturn gCursorImage(OSObject *o, void *image, void *, void *, void *);
+    static IOReturn gCursorState(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gEdid(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gDiag(OSObject *o, void *, void *, void *, void *);
     static void diagFire(thread_call_param_t p, thread_call_param_t);
@@ -180,6 +184,8 @@ public:
     IOReturn getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
     IOReturn getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
     IOReturn setDisplayMode(IODisplayModeID mode, IOIndex depth) override;
+    IOReturn setCursorImage(void *cursorImage) override;
+    IOReturn setCursorState(SInt32 x, SInt32 y, bool visible) override;
     IOReturn getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation *info) override;
     IODeviceMemory *getApertureRange(IOPixelAperture ap) override;
     IODeviceMemory *getVRAMRange() override;

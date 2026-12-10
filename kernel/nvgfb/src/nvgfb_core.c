@@ -106,6 +106,8 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
     d->caps.min_w = ri->caps.minWidthInPixels; d->caps.min_h = ri->caps.minHeightInPixels;
     d->caps.max_w = ri->caps.maxWidthInPixels; d->caps.max_h = ri->caps.maxHeightInPixels;
     d->caps.max_cursor = ri->caps.maxCursorSizeInPixels;
+    d->caps.cursor_comp_modes = ri->caps.validCursorCompositionModes;
+    d->caps.cursor_formats = ri->caps.supportedCursorSurfaceMemoryFormats;
     d->caps.has_vidmem = ri->caps.hasVideoMemory;
     d->caps.primary_formats = ri->supportedSurfaceMemoryFormats[NVKMS_KAPI_LAYER_PRIMARY_IDX];
     d->caps.primary_comp_modes = ri->caps.layer[NVKMS_KAPI_LAYER_PRIMARY_IDX].validCompositionModes;
@@ -150,6 +152,7 @@ void nvgfb_close(struct nvgfb_dev *d)
     }
     d->ext_front = 0;
     for (i = 0; i < NVGFB_NUM_BUFFERS; i++) nvgfb_buffer_free(d, &d->buf[i]);
+    nvgfb_buffer_free(d, &d->cursor);
     if (d->dev) {
         if (d->owner) d->k->releaseOwnership(d->dev);
         d->k->freeDevice(d->dev);
@@ -492,15 +495,16 @@ NvBool nvgfb_scanout_span(NvU32 pitch, NvU32 w, NvU32 h, NvU64 size, NvU64 mappe
            rows <= size && rows <= mapped ? NV_TRUE : NV_FALSE;
 }
 
-enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
-                                     enum NvKmsSurfaceMemoryFormat fmt, NvBool map_kernel)
+static enum nvgfb_status buffer_alloc_formats(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
+                                              enum NvKmsSurfaceMemoryFormat fmt, NvBool map_kernel,
+                                              NvU64 supported_formats)
 {
     struct NvKmsKapiAllocateMemoryParams mp;
     struct NvKmsKapiCreateSurfaceParams sp;
     NvU8 compressible = 0;
     NvU32 bpp = nvgfb_bytes_per_pixel(fmt);
 
-    if (!bpp || !(d->caps.primary_formats & (1ull << fmt))) return fail(d, NVGFB_ERR_FORMAT, "format");
+    if (!bpp || fmt >= 64 || !(supported_formats & (1ull << fmt))) return fail(d, NVGFB_ERR_FORMAT, "format");
     if (!w || !h || (d->caps.max_w && w > d->caps.max_w) || (d->caps.max_h && h > d->caps.max_h))
         return fail(d, NVGFB_ERR_SIZE, "surface size");
     NvU32 pitch = nvgfb_pitch(w, bpp, d->caps.pitch_align);
@@ -539,6 +543,12 @@ enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b
     return NVGFB_OK;
 }
 
+enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
+                                     enum NvKmsSurfaceMemoryFormat fmt, NvBool map_kernel)
+{
+    return buffer_alloc_formats(d, b, w, h, fmt, map_kernel, d ? d->caps.primary_formats : 0);
+}
+
 void nvgfb_buffer_free(struct nvgfb_dev *d, struct nvgfb_buffer *b)
 {
     if (!d || !d->k || !b) return;
@@ -546,6 +556,48 @@ void nvgfb_buffer_free(struct nvgfb_dev *d, struct nvgfb_buffer *b)
     if (b->surf) d->k->destroySurface(d->dev, b->surf);
     if (b->mem) d->k->freeMemory(d->dev, b->mem);
     b->kva = 0; b->surf = 0; b->mem = 0; b->size = 0;
+}
+
+int nvgfb_cursor_supported(const struct nvgfb_caps *caps)
+{
+    const NvU64 format = 1ull << NvKmsSurfaceMemoryFormatA8R8G8B8;
+    const NvU32 blend = 1u << NVKMS_COMPOSITION_BLENDING_MODE_PREMULT_ALPHA;
+    return caps && caps->max_cursor && (caps->cursor_formats & format) && (caps->cursor_comp_modes & blend);
+}
+
+enum nvgfb_status nvgfb_cursor_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h)
+{
+    if (!d || !b || !nvgfb_cursor_supported(&d->caps) || !w || !h || w > d->caps.max_cursor || h > d->caps.max_cursor)
+        return fail(d, NVGFB_ERR_ARGS, "cursor allocation arguments/capabilities");
+    return buffer_alloc_formats(d, b, w, h, NvKmsSurfaceMemoryFormatA8R8G8B8, NV_TRUE, d->caps.cursor_formats);
+}
+
+NvS16 nvgfb_cursor_coord(NvS32 coord)
+{
+    if (coord < -32768) return (NvS16)-32768;
+    if (coord > 32767) return (NvS16)32767;
+    return (NvS16)coord;
+}
+
+enum nvgfb_status nvgfb_cursor_update(struct nvgfb_dev *d, struct NvKmsKapiSurface *surf, NvS32 x, NvS32 y)
+{
+    struct NvKmsKapiRequestedModeSetConfig *cfg;
+    struct NvKmsKapiHeadRequestedConfig *head;
+    if (!d || !d->dev || !d->k || !d->head_on || d->head >= NVKMS_KAPI_MAX_HEADS ||
+        !nvgfb_cursor_supported(&d->caps) || (surf && !d->k->applyModeSetConfig))
+        return fail(d, NVGFB_ERR_ARGS, "cursor update arguments/capabilities");
+    cfg = &d->cfg;
+    z(cfg, sizeof *cfg);
+    cfg->headsMask = 1u << d->head;
+    head = &cfg->headRequestedConfig[d->head];
+    head->cursorRequestedConfig.surface = surf;
+    head->cursorRequestedConfig.dstX = nvgfb_cursor_coord(x);
+    head->cursorRequestedConfig.dstY = nvgfb_cursor_coord(y);
+    head->cursorRequestedConfig.compParams.compMode = NVKMS_COMPOSITION_BLENDING_MODE_PREMULT_ALPHA;
+    head->cursorRequestedConfig.compParams.surfaceAlpha = 0;
+    head->cursorRequestedConfig.flags.surfaceChanged = NV_TRUE;
+    head->cursorRequestedConfig.flags.dstXYChanged = NV_TRUE;
+    return nvgfb_apply(d, cfg, 0);
 }
 
 /* ---- mode set requests ------------------------------------------------------------------------------------- */
@@ -611,8 +663,7 @@ void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head
         layer_clear(&h->layerRequestedConfig[l].config);
         layer_flags_all(&h->layerRequestedConfig[l]);
     }
-    h->cursorRequestedConfig.flags.surfaceChanged = NV_TRUE;   /* cursor off until the IOKit side sets one */
-    h->cursorRequestedConfig.flags.dstXYChanged = NV_TRUE;
+    /* Cursor state is a separate partial KAPI update and survives primary-layer flips/modesets. */
     pl = &h->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
     primary_layer(&pl->config, surf, src_w, src_h, NV_FALSE);
 }
@@ -668,10 +719,11 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
         return fail(d, NVGFB_ERR_VALIDATE, "applyModeSetConfig(validate)");
     }
     z(reply, sizeof *reply);
-    if (d->notif) {   /* the slot this commit will use reads "not begun" until the display writes it */
+    if (d->notif) {   /* arm only when this commit changes the primary layer; cursor-only updates have no flip witness */
         NvU32 h;
         for (h = 0; h < NVKMS_KAPI_MAX_HEADS; h++)
-            if (cfg->headsMask & (1u << h))
+            if ((cfg->headsMask & (1u << h)) &&
+                cfg->headRequestedConfig[h].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].flags.surfaceChanged)
                 d->notif(d->notif_ctx, d->dev, h, NVKMS_KAPI_LAYER_PRIMARY_IDX, NVGFB_NOTIF_ARM, 0);
     }
     if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_TRUE)) {

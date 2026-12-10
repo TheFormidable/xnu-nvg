@@ -93,6 +93,8 @@ struct nvgfb_caps {
     NvU32 pitch_align;
     NvU32 min_w, min_h, max_w, max_h;
     NvU32 max_cursor;
+    NvU32 cursor_comp_modes;
+    NvU64 cursor_formats;
     NvU32 has_vidmem;
     NvU64 primary_formats;
     NvU32 primary_comp_modes;
@@ -184,6 +186,7 @@ struct nvgfb_dev {
     NvU32  mode;                 /* index into disp[active_disp].modes */
     NvU8   head_on;
     struct nvgfb_buffer buf[NVGFB_NUM_BUFFERS];
+    struct nvgfb_buffer cursor;          /* one premultiplied ARGB cursor surface, owned until replaced/close */
     struct nvgfb_flip flip;
     /* F3 */
     struct nvgfb_scache scache[NVGFB_SURF_CACHE];
@@ -272,6 +275,11 @@ NvBool nvgfb_scanout_span(NvU32 pitch, NvU32 w, NvU32 h, NvU64 size, NvU64 mappe
 enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
                                      enum NvKmsSurfaceMemoryFormat fmt, NvBool map_kernel);
 void nvgfb_buffer_free(struct nvgfb_dev *d, struct nvgfb_buffer *b);
+/* Host-testable NVKMS hardware-cursor capability, allocation and update path. */
+int nvgfb_cursor_supported(const struct nvgfb_caps *caps);
+enum nvgfb_status nvgfb_cursor_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h);
+enum nvgfb_status nvgfb_cursor_update(struct nvgfb_dev *d, struct NvKmsKapiSurface *surf, NvS32 x, NvS32 y);
+NvS16 nvgfb_cursor_coord(NvS32 coord);
 
 /* ---- mode set and flip ------------------------------------------------------------------------------------- */
 
