@@ -22,11 +22,14 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as o:
             r = run(FIX, o, "--include", '"fixture_types.h"')
             self.assertEqual(r.returncode, 0, r.stdout)
-            self.assertIn("members 9, reached by a GL name 8, no name reaches 1", r.stdout)
+            self.assertIn("members 13, reached by a GL name 11 (3 of them only by a header prototype), no name reaches 2", r.stdout)
             m = json.loads((pathlib.Path(o) / "dispatch-map.json").read_text())
-            self.assertEqual(m["unserved"], ["apple_only"])
+            self.assertEqual(m["unserved"], ["apple_only", "twin"])   # twin: glTwinARB and glTwinEXT, ambiguous
             by = {x["member"]: x for x in m["map"]}
             self.assertEqual(by["tex_a"]["gl_names"], ["glTexA", "glTexAEXT"])
+            self.assertEqual((by["bind_vertex_array"]["gl_names"], by["bind_vertex_array"]["how"]), (["glBindVertexArray"], "prototype"))
+            self.assertEqual(by["gen_samplers"]["gl_names"], ["glGenSamplers"])
+            self.assertEqual(by["finish_fence"]["gl_names"], ["glFinishFenceAPPLE"])   # vendor suffix dropped from the GL name
             self.assertEqual(by["is_texture"]["params"], [["GLuint", "arg0"]])
             self.assertEqual(by["multi_a"]["params"], [["GLenum", "target"], ["const GLfloat *", "m"]])
             self.assertEqual(by["get_string"]["ret"], "const GLubyte *")
