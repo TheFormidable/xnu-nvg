@@ -83,7 +83,7 @@ El kext instalado (`com.nullmoth.NVRM` 0.1, `/Library/Extensions/NVRM.kext`) reg
 | `os_is_init_ns` | procesos | espacio de nombres inicial de Linux: en XNU siempre es `NV_TRUE` |
 | `os_lookup_user_io_memory` | memoria de usuario | registrar memoria MMIO de un proceso. Hay que ver con K0c quién lo pide |
 
-Durante la ejecución (MetalTest, la fachada, las ventanas de esta semana) **no se registró ninguna llamada a un stub**. La superficie que la RTX 5050 ejercita de verdad es la que el fork ya implementa, y las 6 de arranque son de bajo riesgo. Los datos están en el Mac, en `~/nullmoth-claude/grupoE-k0/`.
+Durante la ejecución (MetalTest, la fachada, las ventanas de esa semana) **no se registró ninguna llamada a un stub**. La superficie que la RTX 5050 ejercitaba era la implementada por el driver de referencia. Datos: archivo local del laboratorio anterior (ruta no disponible).
 
 **K0c, requisitos comprobados en el Mac:**
 - No hay KDK instalado.

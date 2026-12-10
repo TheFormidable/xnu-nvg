@@ -124,7 +124,7 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   arranca y NVRMFB (probe 1000) se queda el nub antes de que se pruebe el puente (900). El target tampoco enlaza
   contra NVGDisplay (punteros por el nub, `nvgDisplayPointers`) para poder vivir en el mismo auxKC.
   Sesión agrupada con K1: arranque 1 perfil f1, arranque 2 perfil K1 (que exige `-nvoff`), arranque 3 sin stick.
-- **boot-args del perfil** (los actuales son `keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth -amfipassbeta
+- **Nota histórica (2026-12-04):** el bloque siguiente describe un perfil experimental anterior a K1 y no es una receta vigente. El script `kernel/k1/k1_usb.sh` construye perfiles independientes y elimina los argumentos heredados de framebuffer/acelerador (`nvfb=1`, `nvaccel=1`, `nvfbheads=4`, `nvfbhidpi=1`); verificar siempre con `status` y el diagnóstico K1 antes de una prueba física. En aquel perfil los argumentos eran `keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth -amfipassbeta
   ipc_control_port_options=0 revpatch=sbvmm,cpuname nvfbhidpi=1 -v nvguvm.uvm_debug_prints=1`): quitar `nvfb=1`,
   `nvaccel=1`, `nvfbheads=4` y `nvfbhidpi=1`; añadir `nvgfb=1`. NVRMFB y NVAccel siguen cargando desde /L/E pero no
   arrancan sin su boot-arg (`start` lo comprueba); el puente solo usa el nub 0 de NVRMDisplay. Resumen: los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**

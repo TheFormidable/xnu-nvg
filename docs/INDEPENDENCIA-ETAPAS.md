@@ -2,13 +2,15 @@
 
 Decisión del propietario, 2026-12-08: cerrar las dependencias y funciones de producción antes de considerar la etapa completa; compilación y pruebas son puertas separadas, y CI no demuestra independencia. El registro por etapa abajo conserva lo que se conocía al escribirla; las líneas que dicen “sin pruebas” son históricas.
 
-## Medición vigente — 2026-12-10
+## Medición vigente — 2026-12-10 (actualizada)
 
-- Rama local: `chatgpt/independence-stage1`, base `e04fb91`; `main` no se modificó.
+- Rama local: `chatgpt/independence-stage1`, HEAD `7c089444`; `main` no se modificó. El checkout remoto necesita sincronización de refs antes de publicar esta actualización.
 - Build independiente de todos los componentes: PASS. K1 `prepare`: PASS (herramientas de usuario, sin tocar EFI/USB); el firmware aún no está instalado en la ruta K1.
-- Host: NVGFramebuffer 452/452, NVGA RM 3405/3405, NVGMetal core 3195 checks PASS. El núcleo de NVGAccelerator falla 22/238 checks en holds, page-off y semáforos; requiere corrección antes de declarar esa área cerrada.
+- Host Darwin: NVGFramebuffer 452/452, NVGA RM/CE/VA/perf 3405/3405 (desglose en sus runners), núcleo NVGAccelerator 247/247 y suite completa de acelerador PASS; NVGMetal core 3195 checks PASS. `kernel/accel/host/run_host.sh` también pasó los bloques de eventos, presentación, planificador de blits, locks, caché, pixel conversion, geometría, RMC, perf y framebuffer registration, con sanitizadores donde los configura el runner.
 - Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`); NVGDisplay host harness encuentra ensamblador GNU no aceptado por Apple clang. Las pruebas Vulkan runtime se omiten por falta de loader/headers. Ninguno es resultado de GPU física.
-- La ruta de producción de NVGMetal acaba de retirar sus includes de `metal/fork-own` para presentación, geometría de IOSurface y caché de bindings; ahora usa helpers propios `nvg_*`. Falta extender el inventario a todos los módulos de `metal/fork-own` y `kernel/accel/fork` antes de borrar material de comparación.
+- La ruta de producción de NVGMetal retiró sus includes de `metal/fork-own` para presentación, geometría de IOSurface y caché de bindings; ahora usa helpers propios `nvg_*`. El inventario sigue abierto: archivos de comparación y referencias documentales antiguas permanecen y no se consideran dependencias productivas sin una auditoría transitiva.
+- En esta máquina no existe `/Users/ike/xnu-nvg-lab` ni `~/xnu-nvg-lab`; no se usaron rutas previas como si existieran. `main` sigue intacta.
+- No hay validación física independiente: el arranque actual sigue usando argumentos heredados y el firmware K1 no está preparado en la ruta validada. No se cargaron/instalaron kexts, ni se tocó EFI/USB, ni se reinició.
 
 Estos resultados miden pruebas concretas, no cobertura porcentual ni cumplimiento total de la etapa 1.
 

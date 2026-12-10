@@ -97,7 +97,7 @@ command buffers encoded by the GPU (ICB_GPU).
 
 Evidence format of a probe (nvgmetal_caps, nvgmetal_icb...): one line per section `section <name> PASS|FAIL k/n`, last
 line `NVGMETAL_<PROBE> PASS|FAIL k/n`; the claim's `evidence` is `<boot> <probe> <section(s)> <output folder> <last
-line>`, for example `K1-14 nvgmetal_icb cpu-render,cpu-compute ~/nullmoth-claude/k1/<out> NVGMETAL_ICB PASS 40/40`.
+line>`, for example `K1-14 nvgmetal_icb cpu-render,cpu-compute <out> NVGMETAL_ICB PASS 40/40`.
 
 Until Mac2 is ON, F3 validation boots that run MetalTest or games use `probe-claims.txt` with `FAMILY_COMMON1
 FAMILY_COMMON2 ICB_GPU FAMILY_COMMON3 BC FAMILY_MAC2` (one per line; ICB is ON already), logged as not validated.
@@ -106,7 +106,7 @@ probe-claims.txt.
 
 ## What WindowServer asks NVGMetal (D8)
 
-Static read of the dyld shared cache of the Mac's macOS 26, CPU only (`~/nullmoth-claude/k1/caps-ws1/report.md`):
+Static read of the dyld shared cache of the Mac's macOS 26, CPU only (archived on the Mac; its former local path is unavailable):
 which `MTLDevice` selectors WindowServer, SkyLight, QuartzCore, CoreImage and MetalKit call, and what NVGMetal answers.
 
 | Who | Asks | NVGMetal answers | Why it is honest |
@@ -132,7 +132,7 @@ logged once per selector and argument:
 
 MTLAddDevice asserts `[newDevice conformsToProtocol:@protocol(MTLDeviceSPI)]` (line 1055 of its assertions); NVGMTLDevice
 gets the protocol in `+load` (NVGMTLDevice.m). Of its 561 required methods, 10 were answered by nobody in the class chain
-(Mac census `~/nullmoth-claude/k1/caps-addev1/spi_gap.txt`, none of them called on the device by WindowServer, SkyLight,
+(Mac census archived on the Mac; its former local path is unavailable, none of them called on the device by WindowServer, SkyLight,
 QuartzCore, AppKit, CoreImage, MetalKit or CoreGraphics). `NVGMTLSPI.m` answers them honestly or refuses:
 `supportsSampleCount:` = `supportsTextureSampleCount:` (NVGMTLCaps.m, nvg_caps); `single/half/doubleFPConfig` = 0 (no
 float behaviour validated on the GPU yet); `metalAssertionsEnabled` keeps what is set, default NO; the

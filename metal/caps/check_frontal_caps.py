@@ -30,7 +30,7 @@ REVIEWED = {
 }
 
 # required methods of Metal's MTLDeviceSPI (NVGMTLDevice conforms to it: MTLAddDevice asserts it) that Metal's base
-# classes do not answer (census ~/nullmoth-claude/k1/caps-addev1/spi_gap.txt, macOS 25G342): the frontal must define
+# classes do not answer (census archived on the Mac; former local lab path unavailable, macOS 25G342): the frontal must define
 # each, or a caller that trusts the conformance crashes with an unrecognized selector
 SPI_REQUIRED = {'singleFPConfig', 'halfFPConfig', 'doubleFPConfig', 'metalAssertionsEnabled', 'setMetalAssertionsEnabled:',
                 'supportsSampleCount:', 'newIndirectCommandBufferWithDescriptor:maxCount:options:',

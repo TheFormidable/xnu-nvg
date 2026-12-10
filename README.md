@@ -35,11 +35,13 @@ identificar si es una prueba de host, una compilación, o una ejecución sobre h
 actuales están en [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). El trabajo no se declara operativo
 hasta volver a validarlo con la configuración independiente en K1.
 
-El estado medido del 2026-12-10: build independiente completo PASS; K1 `prepare` PASS (herramientas de usuario,
-sin escritura EFI/USB); framebuffer host 452/452 y RM del acelerador 3405/3405 PASS; Metal core 3195 checks PASS.
-La suite host del núcleo de NVGAccelerator falla 22/238 checks en holds, page-off y semáforos. Algunos harnesses
-Linux no compilan en el host Darwin y las pruebas Vulkan de runtime se omiten por falta de loader/headers. Nada de
-esto cuenta como prueba física; K1 aún requiere firmware local y una sesión autorizada sobre hardware.
+Última medición local (2026-12-10): build independiente completo PASS; K1 `prepare` PASS (herramientas de usuario,
+sin escritura EFI/USB). En host Darwin: NVGFramebuffer 452/452, NVGA RM 3405/3405, núcleo NVGAccelerator 247/247,
+suite de acelerador completa PASS y Metal core 3195 checks PASS. La suite de Metal omite las pruebas que dependen
+del loader Vulkan ausente. Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`), y el
+harness host de NVGDisplay usa ensamblador GNU no aceptado por Apple clang. Ninguno de estos resultados es una
+prueba de GPU física. La máquina sigue en su arranque legado; K1 requiere firmware local y validación física con
+la configuración independiente. No se instaló/cargó ningún kext ni se modificó EFI/USB o el arranque.
 
 ## Estructura
 

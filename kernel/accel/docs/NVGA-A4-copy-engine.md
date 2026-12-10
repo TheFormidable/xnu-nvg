@@ -89,7 +89,7 @@ quede antes de liberar la superficie.
 
 ## 7. Prueba en la tarjeta (K1)
 
-1. **Mac, solo compilar:** `kernel/accel/control/build_kext.sh ~/nullmoth-claude/deps/ogkm620 OUT`. Comprueba con
+1. **Mac, solo compilar:** `kernel/accel/control/build_kext.sh vendor-local/ogkm620 OUT`. Comprueba con
    kmutil símbolos, globales (D-K23), FPU/SSE y marcos de pila; ahora compila también `rm/nvga_ce.c` y
    `nvga_ctl_ce.c`. `kernel/accel/kext/build_kext.sh` también compila `nvga_ce.c` (si no, no enlaza).
 2. **Arranque K1** con `nvga=1` y NVGAControl inyectado desde el stick (`k1_usb.sh ... --nvga OUT`).

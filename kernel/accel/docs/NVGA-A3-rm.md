@@ -88,7 +88,7 @@ globales a `__cxa_atexit`, cosa que el clang de Apple no hace para kexts (el bin
 
 ## 6. Lo que falta para la prueba física
 
-- **Lote del Mac (solo compilar):** `kernel/accel/control/build_kext.sh ~/nullmoth-claude/deps/ogkm620 OUT`. Compila el
+- **Lote del Mac (solo compilar):** `kernel/accel/control/build_kext.sh vendor-local/ogkm620 OUT`. Compila el
   núcleo, el backend y el kext, y comprueba con kmutil (libraries y print-diagnostics) que no hay símbolos sin resolver,
   globales que choquen con el kernel (D-K23), instrucciones FPU/SSE ni marcos de pila grandes. También compila
   `nvga_ctl` y vuelve a compilar NVGAccelerator A2 con `kmod_info`.

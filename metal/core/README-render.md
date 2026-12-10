@@ -96,8 +96,9 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 ## Sonda GPU
 
 ```
-metal/frontal/build_macos.sh ~/nullmoth-claude/k1/nvgmetal-render-outN
-~/nullmoth-claude/k1/nvgmetal-render-outN/nvgmetal_render ~/nullmoth-claude/k1/nvgmetal-render-outN/NVGMetal.bundle ~/nullmoth-claude/k1/nvgmetal-render-outN/nvgmetal_render.metallib
+OUT=$(mktemp -d)
+metal/frontal/build_macos.sh "$OUT"
+"$OUT/nvgmetal_render" "$OUT/NVGMetal.bundle" "$OUT/nvgmetal_render.metallib"
 ```
 
 La de composición: `~/.../nvgmetal_composite ~/.../NVGMetal.bundle ~/.../nvgmetal_composite.metallib`, última línea
