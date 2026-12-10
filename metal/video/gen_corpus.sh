@@ -16,8 +16,27 @@ $q $src -c:v libx264 -profile:v high -x264-params crop-rect=0,0,0,0 -vf scale=31
 $q $src -c:v libx265 -x265-params log-level=error:bframes=3:keyint=30 -f hevc hevc_main.265
 $q $src -c:v libx265 -pix_fmt yuv420p10le -x265-params log-level=error:bframes=4:b-pyramid=1:ref=4:keyint=45:scaling-list=default -f hevc hevc_main10.265
 $q $src -c:v libx265 -x265-params log-level=error:slices=3:wpp=1:weightp=1:keyint=20:open-gop=1 -f hevc hevc_slices.265
-$q $src -c:v libvpx-vp9 -b:v 300k -g 30 -f ivf vp9_p0.ivf
-$q $src -c:v libaom-av1 -cpu-used 8 -b:v 300k -g 30 -f ivf av1_main.ivf
+# VP9 and AV1: an encoder missing from this FFmpeg only skips its clips (try)
+try() { "$@" 2>/dev/null || echo "gen_corpus: skipped $(basename "$*" | tr ' ' _ | cut -c1-40) (encoder not available)" >&2; }
+src2="-f lavfi -i testsrc2=size=640x360:rate=30 -t 2"
+try $q $src -c:v libvpx-vp9 -b:v 300k -g 30 -f ivf vp9_p0.ivf
+try $q $src2 -c:v libvpx-vp9 -b:v 400k -g 60 -auto-alt-ref 1 -lag-in-frames 16 -aq-mode 3 -f ivf vp9_arf_seg.ivf
+try $q $src2 -c:v libvpx-vp9 -b:v 600k -g 30 -tile-columns 2 -tile-rows 1 -error-resilient 1 -f ivf vp9_tiles_er.ivf
+try $q $src2 -c:v libvpx-vp9 -pix_fmt yuv420p10le -profile:v 2 -b:v 500k -g 30 -f ivf vp9_p2.ivf
+try $q $src2 -c:v libvpx-vp9 -pix_fmt yuv444p -profile:v 1 -b:v 500k -g 30 -f ivf vp9_p1_444_refused.ivf
+try $q $src -c:v libaom-av1 -cpu-used 8 -b:v 300k -g 30 -f ivf av1_main.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 4 -b:v 400k -g 60 -lag-in-frames 16 -aom-params enable-restoration=1:deltaq-mode=1 -f ivf av1_arf_lr.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -b:v 500k -g 30 -tile-columns 2 -tile-rows 1 -aom-params sb-size=128:aq-mode=1 -f ivf av1_tiles.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -b:v 500k -g 30 -aom-params film-grain-test=2 -f ivf av1_grain.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -pix_fmt yuv420p10le -b:v 500k -g 30 -f ivf av1_10bit.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -b:v 500k -g 30 -error-resilient 1 -aom-params tune-content=screen -f ivf av1_er_sc.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -pix_fmt yuv444p -b:v 800k -g 30 -f ivf av1_444_refused.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -pix_fmt gray -b:v 300k -g 30 -f ivf av1_mono_refused.ivf
+try $q $src2 -c:v libaom-av1 -cpu-used 8 -still-picture 1 -frames:v 1 -f ivf av1_still.ivf
+try $q $src2 -c:v libsvtav1 -b:v 500k -g 30 -svtav1-params superres-mode=1:superres-denom=12 -f ivf av1_svt_superres.ivf
+try $q $src2 -c:v libsvtav1 -b:v 500k -g 30 -svtav1-params resize-mode=1:resize-denom=12 -f ivf av1_svt_resize.ivf
+try $q $src2 -c:v libsvtav1 -b:v 500k -g 30 -f ivf av1_svt.ivf
+try $q $src2 -c:v librav1e -b 500k -g 30 -f ivf av1_rav1e.ivf
 for f in *.264 *.265 *.ivf; do
   [ -e "$f" ] || continue
   ffmpeg -hide_banner -loglevel error -y -i "$f" -f framemd5 -fps_mode passthrough "${f%.*}.md5" 2>/dev/null || true
