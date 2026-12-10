@@ -230,6 +230,8 @@ uint32_t nvg_dev_storage_type(const struct nvg_device *d, int storage);
 /* memory from the device's allocator (VkDeviceMemory al->memory at al->offset; *map the CPU address when the type is
  * host visible, else NULL), and its release; nvg_dev_free_memory only once the GPU is done (nvg_dev_defer_fn) */
 int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, void **map);
+/* What the device's allocator holds, for a refusal's reason: "in use ... MiB in ... allocations, ... blocks, ... dedicated". */
+void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n);
 void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al);
 /* fn(d, arg) once the physical queue completed everything submitted so far (at once if nothing is in flight), run
  * without d->mu held (fn may free memory). 0, or -1 on no memory (fn was not queued). */
