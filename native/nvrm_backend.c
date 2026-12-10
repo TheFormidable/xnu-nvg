@@ -765,5 +765,6 @@ int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     memset(out,0,sizeof(*out));return 0;
 }
 const char *nvg_nvrm_adapter_name(void){return "none";}
+int nvg_nvrm_transport_service_count_v1(void){return -1;}
 int nvg_nvrm_independent_transport_v1(void){return 0;}
 #endif

@@ -118,6 +118,7 @@ int rmt_fable_caps_word(void *ctx, uintptr_t conn, uint64_t *word);
  * service. caps_word: the same layout as fable-v0's selector-7 word (bit 0 map, bit 1 event reason). */
 extern const struct rmt_adapter rmt_xnvg_v1;
 int rmt_xnvg_present(void);
+int rmt_xnvg_service_count(void); /* -1 query error, otherwise matching-service count */
 int rmt_xnvg_caps_word(void *ctx, uintptr_t conn, uint64_t *word);
 int rmt_xnvg_caps_raw(void *ctx, uintptr_t conn, uint64_t out[3]);
 #endif
