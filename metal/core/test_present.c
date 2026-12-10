@@ -796,7 +796,7 @@ static void copy_route_tests(struct nvg_device *d, struct nvg_cq *q)
 
 /* ---- route P3: a private image the CPU keeps in step with the plane (no NVGA at all) --------------------------------- */
 /* the IOSurface's CPU side: memory per plane, a seed that a write lock moves, and the locks counted */
-static struct cpu_plane { uint32_t surface; uint8_t *mem; size_t size; uint32_t seed; int open_r, open_w, fail_r, fail_w; } CP[128];
+static struct cpu_plane { uint32_t surface; uint8_t *mem; size_t size; uint32_t seed; int open_r, open_w, fail_r, fail_w; } CP[256];
 static unsigned ncp, cp_retained, cp_released, cp_locks_r, cp_locks_w;
 static struct cpu_plane *cpf(void *owner) { const uint32_t id = (uint32_t)((uintptr_t)owner >> 8); for (unsigned i = 0; i < ncp; i++) if (CP[i].surface == id) return &CP[i]; return NULL; }
 static struct cpu_plane *cp_add(uint32_t id, size_t size)
@@ -1014,13 +1014,22 @@ static void cpu_route_tests(void)
         }
         for (unsigned i = 0; i < n; i++) nvg_present_texture_destroy(d, v[i]);
         CHECK(nvg_present_stats(d).cpu_evicted > ev0);
-        struct timespec ts5 = { 5, 300000000 };
+        struct timespec ts5 = { NVG_PRESENT_P3_KEEP_NS / 1000000000ull, 300000000 };
         nanosleep(&ts5, NULL);
         struct nvg_surface_plane p0 = one_plane(100, 8, 8, 32, 4);
         struct nvg_surface_texture *y = NULL;
         CHECK(nvg_present_texture_create(d, &ts, &p0, &y, why, sizeof why) == 0 && y);
         CHECK(nvg_present_stats(d).textures == 1);               /* this one: every idle image expired */
         nvg_present_texture_destroy(d, y);
+        /* an image larger than the cache's bytes (64 MiB) is not kept once idle: 4096x4096 BGRA is 64 MiB, plus a row more */
+        struct nvg_texture_desc tb = tdesc(BGRA8, 4096, 4112);
+        struct nvg_surface_plane pb = one_plane(300, 4096, 4112, 4096 * 4, 4);
+        cp_add(300, (size_t)4096 * 4 * 4112);
+        struct nvg_surface_texture *bg = NULL;
+        const uint64_t ev1 = nvg_present_stats(d).cpu_evicted;
+        CHECK(nvg_present_texture_create(d, &tb, &pb, &bg, why, sizeof why) == 0 && bg);
+        nvg_present_texture_destroy(d, bg);
+        CHECK(nvg_present_stats(d).cpu_evicted > ev1 && nvg_present_stats(d).textures == 0);   /* the oldest first, then it */
     }
     CHECK(cp_released > 0 && cp_retained > cp_released - 1);
     nvg_cq_destroy(q);
