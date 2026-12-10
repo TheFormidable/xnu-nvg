@@ -66,11 +66,11 @@ static void rules(void)
     struct nvg_texture_desc small = tdesc(BGRA8, 800, 600);
     CHECK(nvg_present_check(&small, &p, why, sizeof why) == 0);            /* a texture inside the plane */
     struct nvg_texture_desc big = tdesc(BGRA8, 1921, 1080);
-    CHECK(nvg_present_check(&big, &p, why, sizeof why) == -1 && strstr(why, "not the plane's size"));
+    CHECK(nvg_present_check(&big, &p, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_surface_plane odd = one_plane(5, 1920, 1080, 7690, 4);
-    CHECK(nvg_present_check(&t, &odd, why, sizeof why) == -1 && strstr(why, "multiple of 32"));
+    CHECK(nvg_present_check(&t, &odd, why, sizeof why) == -1 && strstr(why, "32-byte aligned"));
     struct nvg_texture_desc f16 = tdesc(RGBA16F, 1920, 1080);
-    CHECK(nvg_present_check(&f16, &p, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    CHECK(nvg_present_check(&f16, &p, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_texture_desc depth = tdesc(DEPTH32F, 1920, 1080);
     CHECK(nvg_present_check(&depth, &p, why, sizeof why) == -1 && strstr(why, "cannot be placed"));
     struct nvg_texture_desc vol = tdesc(BGRA8, 1920, 1080); vol.type = NVG_TEX_3D;
@@ -80,7 +80,7 @@ static void rules(void)
     struct nvg_texture_desc ml = tdesc(BGRA8, 1920, 1080); ml.storage = 3;
     CHECK(nvg_present_check(&ml, &p, why, sizeof why) == -1 && strstr(why, "memoryless"));
     struct nvg_surface_plane past = p; past.alloc = 7680ull * 1000;
-    CHECK(nvg_present_check(&t, &past, why, sizeof why) == -1 && strstr(why, "past the allocation"));
+    CHECK(nvg_present_check(&t, &past, why, sizeof why) == -1 && strstr(why, "exceeds grant or allocation bounds"));
     struct nvg_surface_plane noid = p; noid.surface = 0;
     CHECK(nvg_present_check(&t, &noid, why, sizeof why) == -1);
     /* two planes: each texture is exactly its plane, the planes do not overlap */
@@ -88,11 +88,11 @@ static void rules(void)
     struct nvg_surface_plane p0 = nv12(6, 0), p1 = nv12(6, 1);
     CHECK(nvg_present_check(&y, &p0, why, sizeof why) == 0);
     CHECK(nvg_present_check(&c, &p1, why, sizeof why) == 0);
-    CHECK(nvg_present_check(&y, &p1, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    CHECK(nvg_present_check(&y, &p1, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_texture_desc ysmall = tdesc(R8, 64, 64);
-    CHECK(nvg_present_check(&ysmall, &p0, why, sizeof why) == -1 && strstr(why, "not the plane's size"));
+    CHECK(nvg_present_check(&ysmall, &p0, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_surface_plane over = p1; over.offset = 128ull * 32;
-    CHECK(nvg_present_check(&c, &over, why, sizeof why) == -1 && strstr(why, "share bytes"));
+    CHECK(nvg_present_check(&c, &over, why, sizeof why) == -1 && strstr(why, "overlap"));
     struct nvg_surface_plane three = p0; three.planes = 3;
     CHECK(nvg_present_check(&y, &three, why, sizeof why) == -1 && strstr(why, "3 planes"));
     struct nvg_surface_plane idx = p0; idx.plane = 2;
@@ -105,7 +105,7 @@ static void rules(void)
     CHECK(nvg_present_check(&f16, &rgha, why, sizeof why) == 0);
     struct nvg_texture_desc l10r = tdesc(BGR10A2, 1920, 1080);
     CHECK(nvg_present_check(&l10r, &p, why, sizeof why) == 0);
-    CHECK(nvg_present_check(&l10r, &rgha, why, sizeof why) == -1 && strstr(why, "pixel size"));
+    CHECK(nvg_present_check(&l10r, &rgha, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_surface_plane l008 = one_plane(11, 100, 50, 128, 1), c08 = one_plane(12, 100, 50, 224, 2);
     struct nvg_texture_desc r8 = tdesc(R8, 100, 50), rg8 = tdesc(RG8, 100, 50);
     CHECK(nvg_present_check(&r8, &l008, why, sizeof why) == 0);
@@ -135,6 +135,7 @@ static struct {
     uint32_t next_block, next_hold;
     uint32_t refresh_status;     /* what a refresh answers (a test sets a refusal) */
     unsigned closed_fds, logs;
+    char last_log[512];          /* the last line logged */
     uint64_t last_grant;         /* the bytes the last grant asked for */
     pthread_mutex_t mu;
 } K = { .hold_limit = 8, .mu = PTHREAD_MUTEX_INITIALIZER };
@@ -263,7 +264,12 @@ static void cpu_write(uint32_t s, uint32_t p)   /* IOSurfaceUnlock after a write
     find(s, p)->seed++;
     pthread_mutex_unlock(&K.mu);
 }
-static void k_log(void *ctx, const char *line) { (void)ctx; K.logs++; fprintf(stderr, "test_present: log: %s\n", line); }
+static void k_log(void *ctx, const char *line)
+{
+    (void)ctx; K.logs++;
+    snprintf(K.last_log, sizeof K.last_log, "%s", line);
+    fprintf(stderr, "test_present: log: %s\n", line);
+}
 static unsigned holds_out(uint32_t s, uint32_t p)
 {
     pthread_mutex_lock(&K.mu);
@@ -371,14 +377,21 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
         struct nvg_surface_plane np = one_plane(40, 40, 16, 160, 4);
         struct nvg_surface_texture *nt = NULL;
         const uint64_t refused = nvg_present_stats(d).import_refused;
+        /* the exact import is refused before anything reaches the kernel; the surface then goes by the copy route (P2),
+         * and the log line keeps the exact import's reason with both numbers */
         int nr = nvg_present_texture_create(d, &nd, &np, &nt, why, sizeof why);
-        CHECK(nr == -1 && !nt && strstr(why, "rows of 192") && strstr(why, "160 bytes a row"));
-        CHECK(count(EV_GRANT, 40, -1) == 0 && count(EV_STATE, 40, -1) == 0);
-        CHECK(nvg_present_stats(d).import_refused == refused);   /* no import was tried */
-        /* the same surface with the pitch the driver uses: fine */
-        struct nvg_surface_plane wp = one_plane(40, 40, 16, 192, 4);
+        if (nr) fprintf(stderr, "  copy route: %s\n", why);
+        CHECK(nr == 0 && nt && nt->copy && nt->tex && nt->buf && strstr(K.last_log, "copy route") &&
+              strstr(K.last_log, "rows of 192") && strstr(K.last_log, "160 bytes a row"));
+        CHECK(count(EV_GRANT, 40, -1) == 1);                      /* one grant: the copy route's buffer */
+        CHECK(nvg_present_stats(d).import_refused == refused);   /* the exact import never reached the kernel */
+        if (nt) nvg_present_texture_destroy(d, nt);
+        nt = NULL;
+        /* a surface with the pitch the driver uses: the exact import */
+        k_surface(43, 0);
+        struct nvg_surface_plane wp = one_plane(43, 40, 16, 192, 4);
         nr = nvg_present_texture_create(d, &nd, &wp, &nt, why, sizeof why);
-        CHECK(nr == 0 && nt);
+        CHECK(nr == 0 && nt && !nt->copy);
         if (nt) nvg_present_texture_destroy(d, nt);
     }
 
@@ -393,7 +406,21 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;
-    CHECK(nvg_present_stats(d).textures == 2 && nvg_present_stats(d).imports == 2 + 5 && nvg_present_stats(d).import_refused == 1);
+    /* imports: 2 here, 4 formats, the copy route's and the pitch-192 surface; refused: surface 9, once by each route */
+    CHECK(nvg_present_stats(d).textures == 2 && nvg_present_stats(d).imports == 2 + 6 && nvg_present_stats(d).import_refused == 2);
+
+    /* a plane another grant already reserved larger than the image needs (23rd K1: WindowServer's planes, 28672 for an
+     * alloc of 26624): the grant asks exactly that reservation, which NVGA accepts; anything else it refuses */
+    {
+        k_surface(64, 0);
+        find(64, 0)->reserved = 28672;
+        struct nvg_surface_plane rp = one_plane(64, 64, 32, 256, 4);
+        struct nvg_surface_texture *rt = NULL;
+        r = nvg_present_texture_create(d, &t64, &rp, &rt, why, sizeof why);
+        if (r) fprintf(stderr, "  reserved: %s\n", why);
+        CHECK(r == 0 && rt && K.last_grant == 28672);   /* not the image's 8192 */
+        if (rt) nvg_present_texture_destroy(d, rt);
+    }
 
     /* a plane another grant already reserved larger than the image needs (23rd K1: WindowServer's planes, 28672 for an
      * alloc of 26624): the grant asks exactly that reservation, which NVGA accepts; anything else it refuses */
@@ -482,18 +509,22 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "stale import"));
     nvg_cmd_release(c);
 
-    /* 4. the kernel refuses a hold (its per-plane limit): counted and logged, the frame is still drawn */
+    /* 4. the kernel refuses a hold (its per-plane limit): counted and logged once, and the command buffer is refused
+     *    before submission with the reason (a write nobody holds could be read half drawn) */
     K.hold_limit = 0;
     const unsigned logs = K.logs;
     c = nvg_cmd_create(d, q);
     use_image(c, b->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
     clear(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
-    CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0);
+    CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "write hold refused"));
+    nvg_cmd_release(c);
     CHECK(nvg_present_stats(d).holds_refused == 1 && nvg_present_stats(d).last_status == NVGA_ST_LIMIT && K.logs == logs + 1);
+    CHECK(holds_out(8, 0) == 0);
     K.hold_limit = 8;
 
     /* 4b. NVGA F4: the plane is WindowServer's. ABI 1.3 answers COMPOSITOR, an older NVGA NOT_OWNER: each counted apart
-     *     (not a refused hold), logged once per kind, the write still lands and no hold is left to release */
+     *     (not a refused hold), logged once per kind; another process's write to it is refused before submission, and
+     *     no hold is left to release */
     for (uint32_t kind = 1; kind <= 2; kind++) {
         find(8, 0)->compositor = kind;
         const unsigned logs2 = K.logs;
@@ -501,7 +532,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
             c = nvg_cmd_create(d, q);
             use_image(c, b->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
             clear(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
-            CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0);
+            CHECK(nvg_cmd_commit_hooks(c) == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "write hold refused"));
+            nvg_cmd_release(c);
         }
         CHECK(nvg_present_stats(d).holds_compositor == 2 && nvg_present_stats(d).holds_not_owner == (kind == 2 ? 2u : 0u));
         CHECK(nvg_present_stats(d).holds_refused == 1 && K.logs == logs2 + 1 && holds_out(8, 0) == 0);
@@ -665,6 +697,90 @@ static void buffer_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_present_stats(d).buffers == s0.buffers);
 }
 
+/* the copy route (P2): a surface whose rows the driver's LINEAR image cannot match (lavapipe: 36 texels of BGRA8 take
+ * 192 bytes, the surface has 160): the texture is an image of its own, filled from the plane (rows of 40 texels) before
+ * each command buffer that uses it and copied back after each that writes it, under the plane's hold */
+static void copy_route_tests(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[400];
+    PFN_vkCmdClearColorImage clear = (PFN_vkCmdClearColorImage)nvg_dev_proc(d, "vkCmdClearColorImage");
+    PFN_vkCmdCopyImageToBuffer to_buffer = (PFN_vkCmdCopyImageToBuffer)nvg_dev_proc(d, "vkCmdCopyImageToBuffer");
+    PFN_vkMapMemory map = (PFN_vkMapMemory)nvg_dev_proc(d, "vkMapMemory");
+    PFN_vkUnmapMemory unmap = (PFN_vkUnmapMemory)nvg_dev_proc(d, "vkUnmapMemory");
+    const struct nvg_present_stats s0 = nvg_present_stats(d);
+    enum { W = 36, H = 16, ROW = 160 };
+    k_surface(42, 0);
+    struct nvg_texture_desc td = tdesc(BGRA8, W, H);
+    struct nvg_surface_plane pl = one_plane(42, W, H, ROW, 4);
+    struct nvg_surface_texture *st = NULL;
+    int r = nvg_present_texture_create(d, &td, &pl, &st, why, sizeof why);
+    if (r) fprintf(stderr, "  copy route: %s\n", why);
+    CHECK(r == 0 && st && st->copy && st->tex && st->buf && st->row_texels == ROW / 4 && st->bytes == (uint64_t)ROW * H);
+    if (!st) return;
+    CHECK(nvg_present_stats(d).copy_textures == s0.copy_textures + 1);
+    VkDevice dev = nvg_device_vk(d);
+    uint8_t *m = NULL;
+    /* the plane's bytes, padding included */
+    CHECK(map(dev, find(42, 0)->memory, 0, VK_WHOLE_SIZE, 0, (void **)&m) == 0 && m);
+    if (!m) return;
+    for (uint32_t i = 0; i < ROW * H; i++) m[i] = (uint8_t)(i * 7u + 3u);
+    unmap(dev, find(42, 0)->memory);
+
+    /* 1. a command buffer reads the texture: the plane was copied in first (rows of 40 texels into an image of 36) */
+    struct nvg_buffer *dst = NULL;
+    CHECK(nvg_buffer_create(d, W * H * 4, NVG_STORAGE_SHARED, &dst) == 0 && dst);
+    if (!dst) return;
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    use_image(c, st->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    use_buffer(c, dst, NVG_ACCESS_TRANSFER_WRITE);
+    VkBufferImageCopy rg = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { W, H, 1 } };
+    to_buffer(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->buffer, 1, &rg);
+    int held = -1;
+    CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+    CHECK(held == 0);   /* a read takes no hold */
+    {
+        int ok = 1;
+        for (uint32_t y = 0; y < H; y++)
+            for (uint32_t x = 0; x < W * 4; x++)
+                if (((const uint8_t *)dst->contents)[y * W * 4 + x] != (uint8_t)((y * ROW + x) * 7u + 3u)) ok = 0;
+        CHECK(ok);
+    }
+    struct nvg_present_stats s1 = nvg_present_stats(d);
+    CHECK(s1.copies_in == s0.copies_in + 1 && s1.copies_out == s0.copies_out);
+
+    /* 2. a command buffer writes it: copied back at its end, the plane held while the GPU runs; the padding stays */
+    c = nvg_cmd_create(d, q);
+    use_image(c, st->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+    VkClearColorValue red = { .float32 = { 1.0f, 0.0f, 0.0f, 1.0f } };   /* BGRA8 bytes 00 00 ff ff */
+    VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+    clear(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
+    held = -1;
+    CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+    CHECK(held == 1);
+    wait_released(42, 0);
+    CHECK(count(EV_OPEN, 42, NVG_CB_NOT_ENQUEUED) == 1 && count(EV_DIRTY, 42, NVG_CB_NOT_ENQUEUED) == 1);
+    CHECK(count(EV_CANCEL, 42, NVG_CB_COMPLETED) == 1);
+    struct nvg_present_stats s2 = nvg_present_stats(d);
+    CHECK(s2.copies_in == s1.copies_in + 1 && s2.copies_out == s1.copies_out + 1);
+    m = NULL;
+    CHECK(map(dev, find(42, 0)->memory, 0, VK_WHOLE_SIZE, 0, (void **)&m) == 0 && m);
+    if (m) {
+        int px = 1, pad = 1;
+        for (uint32_t y = 0; y < H; y++)
+            for (uint32_t x = 0; x < ROW; x++) {
+                const uint8_t v = m[y * ROW + x];
+                if (x < W * 4) { if (v != ((x % 4) < 2 ? 0x00 : 0xff)) px = 0; }
+                else if (v != (uint8_t)((y * ROW + x) * 7u + 3u)) pad = 0;
+            }
+        CHECK(px);    /* the frame reached the surface */
+        CHECK(pad);   /* the rows' padding is the surface's, untouched */
+        unmap(dev, find(42, 0)->memory);
+    }
+    nvg_buffer_destroy(d, dst);
+    nvg_present_texture_destroy(d, st);
+    CHECK(nvg_present_stats(d).copy_textures == s0.copy_textures);
+}
+
 int main(void)
 {
     rules();
@@ -682,7 +798,7 @@ int main(void)
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
     CHECK(q != NULL);
-    if (q) { device_tests(d, q); buffer_tests(d, q); nvg_cq_destroy(q); }
+    if (q) { device_tests(d, q); buffer_tests(d, q); copy_route_tests(d, q); nvg_cq_destroy(q); }
     /* the planes' memory is the kernel's: it goes first (an import is a VkDeviceMemory of its own) */
     free_planes(d);
     nvg_device_destroy(d);   /* destroys the texture left behind, then its memory */
