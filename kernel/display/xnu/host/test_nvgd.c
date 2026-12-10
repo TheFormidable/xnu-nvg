@@ -479,8 +479,9 @@ static void test_console(void)
     log_reset();
     CHECK(nvgd_console_start(0x300) == NVGD_CONSOLE_PENDING, "GPU 0x300: queued");
     nvgd_console_test_flush();
-    CHECK(nvgd_console_state(0x300) == NVGD_CONSOLE_FAILED && con_n == 7 && con_calls[6] == 'g',
-          "grabOwnership failure: no release");
+    CHECK(nvgd_console_state(0x300) == NVGD_CONSOLE_FAILED && con_n == 8 &&
+          con_calls[6] == 'g' && con_calls[7] == 'f',
+          "grabOwnership failure: no release, allocated device freed");
     CHECK(strstr(nvxnu_host_log, "grabOwnership failed") != NULL, "the failing step is logged");
     CHECK(nvgd_console_state(0x999) == NVGD_CONSOLE_OFF, "unknown GPU: off");
     nvgd_console_fini();

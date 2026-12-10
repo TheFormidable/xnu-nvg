@@ -6,8 +6,8 @@ Medición de cobertura por familias funcionales, con estado sustentado en el ár
 
 - **Código**: existe una ruta propia identificable en xnu-nvg. Esto no afirma compatibilidad completa.
 - **Host/build**: hay compilación y/o pruebas CPU registradas en esta rama. No demuestra ejecución en la GPU.
-- **Hardware**: solo se marca cuando existe una prueba física trazable de esta reconstrucción. Actualmente no hay pruebas físicas independientes del escritorio K1.
-- “Parcial” y “pendiente” significan que la cobertura de función del fork todavía no está igualada. No se calculan porcentajes: las áreas no tienen denominadores homogéneos y los resultados de host no miden API coverage.
+- **Hardware**: solo se marca cuando existe una prueba física trazable de esta reconstrucción. Esta revisión no valida en K1 el escritorio completo del HEAD actual.
+- Los recuentos de checks son aserciones de tests, no líneas cubiertas ni porcentaje de paridad. “Parcial” y “pendiente” significan que no se ha demostrado equivalencia funcional del fork.
 
 ## Matriz
 
@@ -22,19 +22,59 @@ Medición de cobertura por familias funcionales, con estado sustentado en el ár
 | Colas, fences, recuperación de canal y uploads asíncronos | **Parcial — código + host; hardware no** | NVGRM/NVGAccelerator/NVGMetal propios cubren colas, fences, buffers y varias reglas de recuperación. Harnesses host pasan, pero no prueban semáforos/fault recovery reales bajo carga de GPU ni equivalencia con los escenarios de Fable. |
 | ZCULL y write-combining/PAT | **Parcial / hardware no** | Hay soporte/investigación en el runtime y medición de PAT en el roadmap; falta una prueba de ZCULL y una medición reproducible de upload/CPU en K1. |
 | DLSS / MetalFX / Frame Generation | **Parcial — experimental** | Existe integración NGX/DLSS y pruebas históricas en otras configuraciones/stages; en esta reconstrucción independiente el puente MetalFX→NGX y la ruta RTX requieren validación. No se cuenta como paridad funcional hasta repetir en la rama y hardware objetivo. |
-| Screen sharing y capturas de WindowServer | **Parcial — código/host** | Hay ABI y código de superficies/captura en NVGAccelerator y módulos Metal propios; falta validar el flujo completo con WindowServer y aplicaciones reales en K1 y medir esperas. |
+| Screen sharing, capturas de WindowServer y clientes CPU | **Parcial — código/host; E2E pendiente** | Hay ABI y código de superficies/captura en NVGAccelerator y módulos Metal propios, pero no se ha medido el bloqueo de WindowServer al leer capturas desde Firefox/OBS/Zoom. Falta la latencia y espera que el fork publica. |
 | Monitoring, NVML y políticas de energía | **Parcial — código/host** | Hay `libnvg_nvml` y módulos de telemetría; app NVMetrics y controles de ventilador no son parte de xnu-nvg. Boost, sleep con VRAM retenida y caché GPU requieren pruebas por hardware; las herramientas de instalación/monitorización separadas de Fable no cuentan como código de driver. |
+| Selección de GPU, GPU primaria automática y sistemas híbridos | **Pendiente de paridad integral** | La arquitectura propia selecciona dispositivos y expone el acelerador, pero esta medición no demuestra cambio de GPU primaria, coordinación Intel/AMD+NVIDIA, consumo por aplicación ni recuperación de pantalla en equipos híbridos. Requiere pruebas con más de una GPU y registro de selección por proceso. |
+| Audio HDMI/DisplayPort | **Pendiente** | No se encontró una ruta propia equivalente de detección, mapeo de conectores y volumen de audio de pantalla. El audio HDMI depende de RM, framebuffer y servicios de audio; no se infiere cobertura desde los módulos de display. |
+| Ray tracing, consultas HWRT y curvas | **Sin paridad demostrada** | El compilador y backend no anuncian una ruta RTX de ray tracing como capacidad disponible. No hay una sonda de hardware ni corpus de consultas/curvas que permita atribuir esta función al runtime propio. |
 | VideoToolbox encode/decode | **Pendiente de paridad demostrada** | El proyecto documenta módulos de vídeo opcionales/runtime y dependencias Vulkan, pero no hay en esta medición una ruta VideoToolbox encode/decode integrada y validada en xnu-nvg. Debe tratarse como brecha hasta demostrar sesiones reales; VP9/AV1 de RTX 50 conserva la limitación indicada por Fable. |
-| Soporte de macOS 10.7–14 | **Fuera del alcance validado actual** | La reconstrucción y build de esta rama se centra en el macOS del host K1 actual. No se verificaron SDK, ABI ni arranques antiguos. Fable también declara que sus kits antiguos no han corrido en una tarjeta. |
+| Firefox/Chromium, WebGL y WebGPU | **Parcial por backend; matriz de apps pendiente** | Metal/Vulkan propios pueden servir a clientes compatibles, pero no hay evidencia de que los procesos de navegador, sus sandboxes y WebGPU funcionen como en Fable. Safari requiere una ruta distinta y tampoco se declara acelerado aquí. |
+| Instalación, selección de kit y soporte macOS 10.7–14 | **Fuera del alcance validado** | El árbol no aporta paridad demostrada con el empaquetador de una sola entrega ni con kits por versión. No se compilan ni arrancan aquí esas combinaciones de SDK/KDK; no se atribuye soporte por tener código legado. |
+| Instalación, firma/AMFI y recuperación | **Fuera del alcance de esta reconstrucción** | xnu-nvg desarrolla componentes propios y no replica el instalador de Fable, su registro de aprobación de kexts ni el flujo opcional AMFIAnchor. Esta diferencia de distribución no equivale a una brecha de renderizado, pero impide afirmar paridad del producto completo. |
+| NVMetrics, UI de monitorización y control de ventiladores | **Fuera del repositorio** | xnu-nvg contiene telemetría y `libnvg_nvml`; no incluye la aplicación NVMetrics ni afirma equivalencia de su UI, políticas o control experimental del ventilador. |
 | CUDA | **Sin paridad; no se atribuye a Fable** | Fable declara expresamente que no ofrece CUDA. xnu-nvg tiene trabajo propio de CUDA/UVM en etapas separadas, pero no es requisito para igualar una función que Fable no ofrece. |
+
+## Inventario por componente
+
+El fork organiza sus funciones de producto en más componentes que las extensiones de kernel. Esta tabla evita equiparar “kext independiente” con una función de usuario: Metal, Zink y Vulkan son plugins/runtimes; NVMetrics es un producto compañero. Las etiquetas de estado se basan en fuentes localizadas en este checkout, no en nombres de carpetas.
+
+| Componente del fork | Cobertura identificada en xnu-nvg | Validación que falta para paridad |
+|---|---|---|
+| NVRM / gestión de GPU | Implementación XNU/RM independiente, GSP, canales, memoria, DMA, interrupciones y recuperación con suites host | Arranque y carga sostenida en K1; fault recovery, reset y suspend/resume físicos |
+| NVFramebuffer / display | `kernel/nvgfb` y `kernel/display`; pruebas host de modos, asignación, registro y hotplug | Conector/EDID/modos, cursor, backlight, DPMS, hotplug y audio en K1 |
+| NVAccelerator | `kernel/accel` y `kernel/accel/rm`; ABI de superficies, colas y registro del framebuffer con harnesses host | WindowServer real, multi-head, screen sharing, IOSurface import/export y recuperación bajo carga |
+| NVGMetal | `metal/core`, `metal/frontal`, shader compiler AIR→NVVM y probes compute/render/texture/presentation/sync | Ejecutar todos los probes sobre RTX 5050 y probar apps/WindowServer; MTL4 sigue como interfaz parcial y no anunciada |
+| OpenGL/Zink | No existe backend OpenGL de producción: no se incluye Mesa NVK/NAK | Decidir/implementar una traducción propia compatible con el backend oficial o registrar incompatibilidad; no portar NVK/NAK |
+| Vulkan ICD | ICD y loader bridge propios sobre la ruta NVIDIA oficial, con pruebas de preflight y host | Loader Khronos presente, conformidad, swapchains y ejecución física de aplicaciones |
+| NGX / DLSS / MetalFX | Trabajo experimental separado; no equivale todavía al servicio de escalado/interpolación que publica Fable | Integración RTX real, calidad, frame pacing, compatibilidad de versiones y consumo de VRAM |
+| Vídeo / VideoToolbox | No se verificó un componente xnu-nvg equivalente en la ruta de producto activa | Decode/encode por hardware con clientes, sandbox, formatos y límites de la RTX probados |
+| Telemetría / NVML / energía | `libnvg_nvml` y telemetría propia; sin equivalente de la app NVMetrics | Lecturas bajo carga, selección multi-GPU, boost, ventiladores y sleep/wake en el equipo objetivo |
+
+La referencia es el README y el índice de documentación de Fable, leídos en `fable` (`README.md`, blob `69f7fbafd4d22c53ce262f649f8784a49bbc7dde`; `docs/README.md`, blob `460e64dba3d4878324e77bf9910b793bb6e5ef4e`) junto con el commit fijado al inicio. La tabla compara el alcance de producto anunciado; no implica que cada afirmación de Fable haya sido verificada independientemente.
+
+## Validación host de esta revisión
+
+Ejecutado el 10 de diciembre de 2026 en Intel x86_64, macOS 15.8.3, con Xcode SDK 26.2, OGKM 620.70.06, Vulkan-Headers 1.4.370 y LLVM 20.1.8:
+
+- `bash tools/build-independent.sh test`: **PASS** (ABI, TLS, RMT, S3, NVML, NGI refusals y AIR→NVVM fixtures).
+- `bash kernel/nvgfb/host/run_host_tests.sh ...`: **PASS**, 452/452 checks del core.
+- `bash kernel/accel/host/run_host.sh ...`: **PASS**; core 247, eventos 154, presentación 143, rectángulos 121.949, registro 172 y familias de píxeles/geometría/RMC/performance.
+- `bash kernel/accel/rm/host/run_rm_host.sh ...`: **PASS**; RM 128, copy engine 3.405, VA map 34 y performance RM 114.
+- `bash kernel/display/xnu/host/run_host.sh ...`: **PASS**, 86/86; runner y stand-in KPI adaptados a Darwin.
+- `bash kernel/xnu/host/run_conformance.sh ...`: **PASS**, 545/545; UVM connection y RM client también pasan, este último 629/629.
+- `bash kernel/uvm/ukc/host/run_ukc_host.sh ...`: **PASS**; runner usa timeout compatible con Darwin.
+- `bash metal/core/test_core.sh`: **PASS**, core 3.195, ejecución 3.212 y contenedor metallib 835 checks; claims 33/33 y selectors 32/32.
+- `bash tools/build-independent.sh test --with-real-icd`: compiló la fachada NVIDIA, pero el **preflight real se detuvo** porque falta el servicio `XnuNvgRM` del arranque K1 independiente. No creó un `VkDevice`, no envió trabajo GPU y no cargó ningún kext.
+
+Los tests Vulkan que requieren loader/lavapipe, validación Khronos o `/usr/include/vulkan` se saltaron: este macOS tiene headers fijados en `vendor-local`, pero no el loader Vulkan de Linux que esos scripts comprueban. Todo PASS anterior a la enumeración real es de host/CPU y fixtures; no valida escritorio acelerado ni hardware RTX.
 
 ## Prioridad de cierre
 
-1. Completar una tabla selector por selector de Metal 4 y separar wrappers triviales de funciones que exigen nuevos comandos/sync.
-2. Cerrar y probar Metal base en K1: pipeline, textura, render, presentación, fences y recuperación; publicar solo capacidades que pasan la sonda.
-3. Cerrar ejecución real de Vulkan ICD y ampliar el corpus de shaders, render y presentación.
-4. Diseñar la brecha de OpenGL acelerado respetando la prohibición de NVK/NAK en producción.
-5. Probar captura/WindowServer, NGX/MetalFX, telemetría/energía y vídeo como flujos de extremo a extremo; declarar incompatibilidades de hardware donde corresponda.
-6. Separar soporte por versión de macOS y por GPU; no extrapolar el único host que Fable reporta.
+1. En K1, cerrar la ruta de pantalla/Metal base: arranque alternativo, modo, render, presentación, fences, multi-head y recuperación; no tocar EFI ni cargar kext sin autorización separada.
+2. Cerrar ejecución real del Vulkan ICD y ampliar el corpus de shaders, render y presentación.
+3. Resolver la ruta OpenGL como diseño independiente compatible con el backend oficial o declarar la brecha; NVK/NAK no entra en producción.
+4. Validar captura de WindowServer, NGX/MetalFX, telemetría/energía, audio y vídeo como flujos de extremo a extremo.
+5. Completar el inventario selector por selector de Metal 4; los wrappers no anuncian la familia mientras no exista un camino de ejecución comprobable.
+6. Separar compatibilidad por versión de macOS, GPU y tipo de máquina; no extrapolar el único host que Fable reporta.
 
 La rama `fable` se mantiene como referencia de requisitos y evidencia publicada. No se incorpora su código, NullMoth, Mesa NVK ni NAK al runtime de producción.
