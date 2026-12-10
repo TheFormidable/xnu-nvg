@@ -4280,8 +4280,10 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
      * (GPU_CACHEABLE, default ZBC), 64 KiB aligned (4 MiB observed by native/inproc/test_import_fd). */
     if(a->flags==0xa0100u&&a->attr==0x1002000u&&a->attr2==4&&a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 145: the VA of device-local memory RM placed noncontiguous (attr PAGE_SIZE_BIG|PHYSICALITY_NONCONTIGUOUS,
-     * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. */
-    if(a->flags==0xa0100u&&a->attr==0x9000000u&&(a->attr2==5||a->attr2==6)&&a->alignment==65536&&!(a->size&65535u))return 2;
+     * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. COMPR_ANY
+     * (0x9002000) with the default ZBC (attr2 4): 16.5 MiB, K1 24H241 17:40, WindowServer; refused it spilled. */
+    if(a->flags==0xa0100u&&(a->attr==0x9000000u||a->attr==0x9002000u)&&(a->attr2==4||a->attr2==5||a->attr2==6)&&
+       a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;
     return 0;
@@ -4383,17 +4385,21 @@ static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *
 #define NVG_OSDESC_MAX (UINT64_C(1)<<30)
 #ifdef __APPLE__
 static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
+#define NVG_OSDESC_WHY(w) do{fprintf(stderr,"NVG_OSDESC_RANGE %s at=0x%llx region=0x%llx size=0x%llx prot=0x%x max=0x%x tag=%u write_asked=%d\n",\
+        (w),(unsigned long long)at,(unsigned long long)a,(unsigned long long)sz,info.protection,info.max_protection,info.user_tag,writable);}while(0)
     mach_vm_address_t at=va;const mach_vm_address_t end=va+bytes;
     while(at<end){
         mach_vm_address_t a=at;mach_vm_size_t sz=0;natural_t depth=64;
         vm_region_submap_info_data_64_t info;mach_msg_type_number_t n=VM_REGION_SUBMAP_INFO_COUNT_64;
-        if(mach_vm_region_recurse(mach_task_self(),&a,&sz,&depth,(vm_region_recurse_info_t)&info,&n)!=KERN_SUCCESS)return 0;
-        if(a>at)return 0;                                   /* a hole */
-        if(!(info.protection&VM_PROT_READ)||(writable&&!(info.protection&VM_PROT_WRITE)))return 0;
-        if(a+sz<=at)return 0;
+        memset(&info,0,sizeof info);
+        if(mach_vm_region_recurse(mach_task_self(),&a,&sz,&depth,(vm_region_recurse_info_t)&info,&n)!=KERN_SUCCESS){NVG_OSDESC_WHY("no region");return 0;}
+        if(a>at){NVG_OSDESC_WHY("hole");return 0;}
+        if(!(info.protection&VM_PROT_READ)||(writable&&!(info.protection&VM_PROT_WRITE))){NVG_OSDESC_WHY("protection");return 0;}
+        if(a+sz<=at){NVG_OSDESC_WHY("short");return 0;}
         at=a+sz;
     }
     return 1;
+#undef NVG_OSDESC_WHY
 }
 static uint64_t osdesc_page_size(void){return vm_page_size;}
 #else
