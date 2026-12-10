@@ -50,6 +50,15 @@ app GL -> OpenGL.framework -> GLEngine -> [GL3] bundle NVGGL (renderer GLD) -> a
 | GL4 | conformidad: lista de extensiones GL realmente respaldadas, `GL_RENDERER` honesto, corpus de apps (juegos GL, Firefox, Blender) | K1 | pendiente |
 | GL5 | rendimiento: subidas de búfer sin espera, ZCULL, cola de presentación | K1 | pendiente |
 
+### Política de miembros sin servir (GL3b, decisión propuesta)
+
+La tabla de un contexto nunca es mixta: o NVGGL sirve **todos** los miembros que el perfil del contexto puede alcanzar, o el
+contexto se queda con el renderer de Apple **antes de tocar nada** (como la guarda del fork, pero la decisión es nuestra). El
+generador da `served[]` y los nombres de los miembros; el adaptador compara contra la lista de miembros del perfil (legacy 2.1 o
+core 3.2/4.1) y registra por qué rechazó. Los miembros que ningún nombre alcanza (`dispatch-map.json`) se resuelven con una
+segunda fuente de nombres (prototipos de `gl3.h`/`gl.h`/`glext.h`, nombre sin guiones bajos ni mayúsculas, sufijo de proveedor
+solo si no hay ambigüedad), y los que sigan sin nombre se listan para decidirlos uno a uno, no se rellenan con una función vacía.
+
 ## 4. Techo de reclamos medido en GL0
 
 `gl/caps/check_gl_claims.py` evalúa los requisitos de Zink por versión (docs.mesa3d.org, leídos el 10-dic; releer contra el
