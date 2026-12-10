@@ -15,7 +15,8 @@ The Objective-C side of NVGMetal: the classes Metal talks to. Metal loads `NVGMe
 
 What M3 does not offer yet fails visibly (nil with an `NSError`, or the command buffer ends in
 `MTLCommandBufferStatusError` with the reason) and is logged: textures, samplers, render, events, presentation,
-argument buffers, indirect dispatch, `newBufferWithBytesNoCopy`, vector and struct function constants. The device
+argument buffers, indirect dispatch, `newBufferWithBytesNoCopy`, and struct/array function constants. Scalar and fixed
+vector function constants are supported by air2nvvm; see `metal/core/README-args.md`. The device
 answers `supportsFamily:` only for what it honours (Common1, Mac2).
 
 Function constants (by index or by name, scalar types) reach air2nvvm as `--fc`. A compute pipeline's

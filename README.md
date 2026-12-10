@@ -9,6 +9,9 @@ incluye Mesa NVK ni NAK.
 la tarjeta, cómo se activa cada pieza y qué quedó fuera y por qué. El historial de stages 0.1–144 está en
 [docs/HISTORIAL-STAGES.md](docs/HISTORIAL-STAGES.md).
 
+La comparación funcional, medida contra `TheFormidable/nvidia-macos-driver` rama `fable`, está en
+[docs/PARIDAD-FABLE.md](docs/PARIDAD-FABLE.md). Distingue código, pruebas de host y evidencia en hardware.
+
 ## Etapa 1: independencia del código
 
 La rama de trabajo `chatgpt/independence-stage1` elimina las dependencias operativas del fork antes de compilar o probar. Véase [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). Los resultados siguientes son históricos, no validación de esta rama.

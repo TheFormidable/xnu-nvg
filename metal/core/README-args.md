@@ -31,7 +31,7 @@ sonda GPU: `metal/frontal/tools/nvgmetal_args.{m,metal}`.
 - No-copy sin la extensión, con puntero o longitud no alineados a `minImportedHostPointerAlignment`, o en Private.
 - `useResource` de un objeto que NVGMetal no rastrea: el command buffer termina en error con el motivo.
 - `MTLStructType`/`MTLPointerType` en la reflexión (Metal no permite construirlos): `bufferStructType` = nil.
-- Constantes de función vector/struct: las rechaza air2nvvm (pendiente de que las pliegue).
+- Constantes de función escalares y vectores de longitud fija: air2nvvm las pliega (`--fc idx=x:y:z:w`, o un valor para difundirlo a todos los elementos). Las constantes de estructura y arreglo se rechazan con error explícito.
 
 ## Contrato con los otros paquetes
 
