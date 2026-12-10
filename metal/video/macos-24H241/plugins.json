@@ -1,0 +1,1059 @@
+{
+ "dirs": {
+  "/Library/Video/Plug-Ins": [],
+  "/Library/Video/Professional Video Workflow Plug-Ins": [],
+  "/System/Library/Video/Plug-Ins": [
+   {
+    "bundle": "AV1DecoderSW.bundle",
+    "executable": "AV1DecoderSW",
+    "identifier": "com.apple.AV1DecoderSW",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.av1.sw",
+      "CMClassImplementationName": "SW AV1 Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "AV1Decoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "av01"
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleAVEEncoder.bundle",
+    "executable": "AppleAVEEncoder",
+    "identifier": "com.apple.AppleAVEEncoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.hevc.ave",
+      "CMClassImplementationName": "HEVC (AVE)",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOAVEHEVCEncode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "AVEEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "hvc1",
+       "VTInstanceLimit": 1,
+       "VTIsHardwareAccelerated": true,
+       "VTPerProfileDetails": {
+        "1": {
+         "VTMaxEncodeLevel": 156
+        },
+        "2": {
+         "VTMaxEncodeLevel": 156
+        }
+       },
+       "VTQualityRating": 90,
+       "VTRating": 400,
+       "VTSupportedProfileArray": [
+        1,
+        2
+       ]
+      },
+      "VTCodecName": "HEVC",
+      "VTEncoderName": "Apple HEVC (AVE)"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "35"
+   },
+   {
+    "bundle": "AppleAfterburnerProResDecoder.bundle",
+    "executable": "AppleAfterburnerProResDecoder",
+    "identifier": "com.apple.AppleAfterburnerProResDecoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.prores.afterburner",
+      "CMClassImplementationName": "Apple Afterburner ProRes Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOAfterburnerProResDecode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "Afterburner_VTDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "ap4x",
+        "ap4h",
+        "apch",
+        "apcn",
+        "apcs",
+        "apco",
+        "aprx",
+        "aprh",
+        "aprn",
+        "aprs",
+        "apro"
+       ],
+       "VTIsHardwareAccelerated": true,
+       "VTRating": 1000
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "6.1"
+   },
+   {
+    "bundle": "AppleGVAHEVCDecoder.bundle",
+    "executable": "AppleGVAHEVCDecoder",
+    "identifier": "com.apple.AppleGVAHEVCDecoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.hevc.gva",
+      "CMClassImplementationName": "HEVC HW Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOGVAHEVCDecode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "GVACODEC_VTDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "hvc1",
+       "VTIORegistryCapabilitiesKey": "IOGVAHEVCDecodeCapabilities",
+       "VTIsHardwareAccelerated": true
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.qhvc.gva",
+      "CMClassImplementationName": "QHVC (GVA)",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOGVAHEVCDecode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "GVACODEC_QHVC_VTDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "qhvc",
+       "VTIORegistryCapabilitiesKey": "IOGVAHEVCDecodeCapabilities",
+       "VTIsHardwareAccelerated": true
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.chvc.gva",
+      "CMClassImplementationName": "CHVC (GVA)",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOGVAHEVCDecode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "GVACODEC_QHVC_VTDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "chvc",
+       "VTIORegistryCapabilitiesKey": "IOGVAHEVCDecodeCapabilities",
+       "VTIsHardwareAccelerated": true
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "10.0.20"
+   },
+   {
+    "bundle": "AppleGVAHEVCEncoder.bundle",
+    "executable": "AppleGVAHEVCEncoder",
+    "identifier": "com.apple.AppleGVAHEVCEncoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.hevc.gva",
+      "CMClassImplementationName": "HEVC HW Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOGVAHEVCEncode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "HEVCEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "hvc1",
+       "VTIORegistryCapabilitiesKey": "IOGVAHEVCEncodeCapabilities",
+       "VTIsHardwareAccelerated": true
+      },
+      "VTCodecName": "HEVC",
+      "VTEncoderName": "Apple HEVC (HW)"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "93"
+   },
+   {
+    "bundle": "AppleGVAVPXDecoder.bundle",
+    "executable": "AppleGVAVPXDecoder",
+    "identifier": "com.apple.AppleGVAVPXDecoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.vpx.gva",
+      "CMClassImplementationName": "VPX HW Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOGVAXDecode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "GVACODEC_VTDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "vp09",
+       "VTIsHardwareAccelerated": true
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.qvpx.gva",
+      "CMClassImplementationName": "VPX HW Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOGVAXDecode"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "i386"
+      ],
+      "CMFactoryFunction": "GVACODEC_VTDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "qvp9",
+       "VTIsHardwareAccelerated": true
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "10.0.20"
+   },
+   {
+    "bundle": "AppleH263.bundle",
+    "executable": "AppleH263",
+    "identifier": "com.apple.vcp.AppleH263",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.h263",
+      "CMClassImplementationName": "H.263 Video Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "VCH263VideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "h263",
+       "VTRating": 0
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.h263",
+      "CMClassImplementationName": "H.263 Video Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "VCH263VideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "h263",
+       "VTRating": -10
+      },
+      "VTCodecName": "H.263",
+      "VTEncoderName": "Apple H.263 (SW)"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleH264SW.bundle",
+    "executable": "AppleH264SW",
+    "identifier": "com.apple.VCPAVC",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.avc.vcp",
+      "CMClassImplementationName": "VCP AVC Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "H264VideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "avc1",
+       "VTRating": 200,
+       "VTSupportedProfileArray": [
+        1,
+        2,
+        3
+       ]
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.h264",
+      "CMClassImplementationName": "VCP AVC Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "H264VideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "avc1",
+       "VTRating": 200
+      },
+      "VTCodecName": "H.264",
+      "VTEncoderName": "Apple H.264 (SW)"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleMCTF.bundle",
+    "executable": "AppleMCTF",
+    "identifier": "com.apple.AppleMCTF",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.temporalfilter",
+      "CMClassImplementationID": "com.apple.videotoolbox.temporalfilter.mctf",
+      "CMClassImplementationName": "Motion Compensated Temporal Filter",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "MCTFCanDo420",
+       "IORegistryServiceName": "AppleAVE2Driver"
+      },
+      "CMExecutableArchitectures": [
+       "arm64"
+      ],
+      "CMFactoryFunction": "AVE_MCTF_Plugin_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTIORegistryCapabilitiesKey": "IOAVEMCTFFilterCapabilities",
+       "VTTemporalFilterClass": "TemporalNoiseReduction"
+      },
+      "VTTemporalFilterClassName": "Motion Compensated Temporal Filter",
+      "VTTemporalFilterName": "Motion Compensated Temporal Filter"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleMP4V.bundle",
+    "executable": "AppleMP4V",
+    "identifier": "com.apple.vcp.AppleMP4V",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.mp4v",
+      "CMClassImplementationName": "VCP MPEG4 Video Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "MPEG4VideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "mp4v"
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleProResCodec.bundle",
+    "executable": "AppleProResCodec",
+    "identifier": "com.apple.proapps.AppleProResCodec",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.prores",
+      "CMClassImplementationName": "Apple ProRes Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "ap4x",
+        "ap4h",
+        "apch",
+        "apcn",
+        "apcs",
+        "apco"
+       ]
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.prores-4444xq",
+      "CMClassImplementationName": "Apple ProRes 4444 XQ Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "ap4x"
+      },
+      "VTCodecName": "Apple ProRes 4444 XQ",
+      "VTEncoderName": "Apple ProRes 4444 XQ"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.prores-4444",
+      "CMClassImplementationName": "Apple ProRes 4444 Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "ap4h"
+      },
+      "VTCodecName": "Apple ProRes 4444",
+      "VTEncoderName": "Apple ProRes 4444"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.prores-422hq",
+      "CMClassImplementationName": "Apple ProRes 422 HQ Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apch"
+      },
+      "VTCodecName": "Apple ProRes 422 HQ",
+      "VTEncoderName": "Apple ProRes 422 HQ"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.prores-422",
+      "CMClassImplementationName": "Apple ProRes 422 Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apcn"
+      },
+      "VTCodecName": "Apple ProRes 422",
+      "VTEncoderName": "Apple ProRes 422"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.prores-422lt",
+      "CMClassImplementationName": "Apple ProRes 422 LT Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apcs"
+      },
+      "VTCodecName": "Apple ProRes 422 LT",
+      "VTEncoderName": "Apple ProRes 422 LT"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.prores-422proxy",
+      "CMClassImplementationName": "Apple ProRes 422 Proxy Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "IcpVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apco"
+      },
+      "VTCodecName": "Apple ProRes 422 Proxy",
+      "VTEncoderName": "Apple ProRes 422 Proxy"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "3.13.0"
+   },
+   {
+    "bundle": "AppleProResHWDecoder.bundle",
+    "executable": "AppleProResHWDecoder",
+    "identifier": "com.apple.AppleProResHWDecoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.appleproreshw",
+      "CMClassImplementationName": "AppleProRes Decoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWDecode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "ap4x",
+        "ap4h",
+        "apch",
+        "apcn",
+        "apcs",
+        "apco",
+        "aprn",
+        "aprh"
+       ],
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTRating": 500
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleProResHWEncoder.bundle",
+    "executable": "AppleProResHWEncoder",
+    "identifier": "com.apple.AppleProResHWEncoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.appleproreshw.4444xq",
+      "CMClassImplementationName": "AppleProRes 4444 XQ Encoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWEncode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "ap4x",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 500
+      },
+      "VTCodecName": "AppleProResHW 4444 XQ",
+      "VTEncoderName": "AppleProResHW 4444 XQ"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.appleproreshw.4444",
+      "CMClassImplementationName": "AppleProRes 4444 Encoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWEncode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "ap4h",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 500
+      },
+      "VTCodecName": "AppleProResHW 4444",
+      "VTEncoderName": "AppleProResHW 4444"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.appleproreshw.422hq",
+      "CMClassImplementationName": "AppleProRes 422 HQ Encoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWEncode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apch",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 500
+      },
+      "VTCodecName": "AppleProResHW 422 HQ",
+      "VTEncoderName": "AppleProResHW 422 HQ"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.appleproreshw.422",
+      "CMClassImplementationName": "AppleProRes 422 Encoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWEncode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apcn",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 500
+      },
+      "VTCodecName": "AppleProResHW 422",
+      "VTEncoderName": "AppleProResHW 422"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.appleproreshw.422lt",
+      "CMClassImplementationName": "AppleProRes 422 LT Encoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWEncode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apcs",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 500
+      },
+      "VTCodecName": "AppleProResHW 422 LT",
+      "VTEncoderName": "AppleProResHW 422 LT"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.appleproreshw.422proxy",
+      "CMClassImplementationName": "AppleProRes 422 Proxy Encoder - HW",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOProResHWEncode"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "ProResEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "apco",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 500
+      },
+      "VTCodecName": "AppleProResHW 422 Proxy",
+      "VTEncoderName": "AppleProResHW 422 Proxy"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleProResRAWCodec.bundle",
+    "executable": "AppleProResRAWCodec",
+    "identifier": "com.apple.proapps.AppleProResRAWCodec",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.prores-raw",
+      "CMClassImplementationName": "Apple ProRes RAW Decoder",
+      "CMClassImplementationVersion": 11000,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "PRRVideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "aprh",
+        "aprn"
+       ]
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.11.0"
+   },
+   {
+    "bundle": "AppleVideoDecoder.bundle",
+    "executable": "AppleVideoDecoder",
+    "identifier": "com.apple.AppleVideoDecoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.avd.hevc",
+      "CMClassImplementationName": "Apple Video Decoder - HEVC family",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOAVDHEVCDecodeCapabilities"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "AppleAVDWrapperHEVCDecoderCreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "hvc1",
+        "qhvc",
+        "chvc"
+       ],
+       "VTIORegistryCapabilitiesKey": "IOAVDHEVCDecodeCapabilities",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTRating": 400
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.avd.avc",
+      "CMClassImplementationName": "Apple Video Decoder - AVC family",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOAVDHEVCDecodeCapabilities"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "AppleAVDWrapperH264DecoderCreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "avc1",
+        "drmi",
+        "zavc",
+        "cavc",
+        "qavc"
+       ],
+       "VTIORegistryCapabilitiesKey": "IOAVDH264DecodeCapabilities",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTRating": 400
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.avd.vp9",
+      "CMClassImplementationName": "Apple Video Decoder - VP9 family",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOAVDHEVCDecodeCapabilities"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "AppleAVDWrapperLghrnDecoderCreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "vp09",
+        "qvp9"
+       ],
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTRating": 400
+      }
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.avd.av1",
+      "CMClassImplementationName": "Apple Video Decoder - AV1 family",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "IOAVDAV1DecodeCapabilities"
+      },
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64e"
+      ],
+      "CMFactoryFunction": "AppleAVDWrapperFghrnDecoderCreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "av01",
+        "qav1"
+       ],
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTRating": 400
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "AppleVideoEncoder.bundle",
+    "executable": "AppleVideoEncoder",
+    "identifier": "com.apple.AppleVideoEncoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.ave.hevc",
+      "CMClassImplementationName": "Apple Video Encoder - HEVC family",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "arm64"
+      ],
+      "CMFactoryFunction": "AVE_Plugin_HEVC_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "hvc1",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTQualityRating": 90,
+       "VTRating": 400,
+       "VTSupportedProfileArray": [
+        1,
+        2,
+        4
+       ]
+      },
+      "VTCodecName": "HEVC",
+      "VTEncoderName": "Apple HEVC (HW)",
+      "VTSupportsMultiPass": true
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.ave.avc",
+      "CMClassImplementationName": "Apple Video Encoder - AVC family",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "arm64e"
+      ],
+      "CMFactoryFunction": "AVE_Plugin_AVC_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "avc1",
+       "VTIsHardwareAccelerated": true,
+       "VTIsParavirtualizationAware": true,
+       "VTRating": 400
+      },
+      "VTCodecName": "H.264",
+      "VTEncoderName": "Apple H.264 (HW)",
+      "VTSupportsMultiPass": true
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.motionestimationprocessor",
+      "CMClassImplementationID": "com.apple.videotoolbox.motionestimationprocessor.ave",
+      "CMClassImplementationName": "Low Resolution Motion Estimation",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "arm64"
+      ],
+      "CMFactoryFunction": "AVE_VT_OF_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTIsHardwareAccelerated": true
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "JPEGVideoDecoder.bundle",
+    "executable": "JPEGVideoDecoder",
+    "identifier": "com.apple.JPEGVideoDecoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.jpeg.ajpeg",
+      "CMClassImplementationName": "JPEG Video Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "AppleJPEGNumCores"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e",
+       "x86_64"
+      ],
+      "CMFactoryFunction": "H1JPEGVideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": [
+        "jpeg",
+        "dmb1"
+       ],
+       "VTIsHardwareAccelerated": true
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "JPEGVideoEncoder.bundle",
+    "executable": "JPEGVideoEncoder",
+    "identifier": "com.apple.JPEGVideoEncoder",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.jpeg.ajpeg",
+      "CMClassImplementationName": "JPEG Video Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMDependencies": {
+       "IORegistryRequiredKey": "AppleJPEGNumCores"
+      },
+      "CMExecutableArchitectures": [
+       "arm64e",
+       "x86_64"
+      ],
+      "CMFactoryFunction": "H1JPEGEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "jpeg",
+       "VTIsHardwareAccelerated": true
+      },
+      "VTCodecName": "JPEG",
+      "VTEncoderName": "JPEG (HW)"
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "1.0"
+   },
+   {
+    "bundle": "VCPHEVC.bundle",
+    "executable": "VCPHEVC",
+    "identifier": "com.apple.VCPHEVC",
+    "implementations": [
+     {
+      "CMClassID": "com.apple.videotoolbox.videoencoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videoencoder.hevc.vcp",
+      "CMClassImplementationName": "VCP HEVC Encoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "HEVCVideoEncoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "hvc1",
+       "VTQualityRating": 100,
+       "VTRating": 0,
+       "VTSupportedProfileArray": [
+        1,
+        2,
+        3
+       ]
+      },
+      "VTCodecName": "HEVC",
+      "VTEncoderName": "Apple HEVC (SW)"
+     },
+     {
+      "CMClassID": "com.apple.videotoolbox.videodecoder",
+      "CMClassImplementationID": "com.apple.videotoolbox.videodecoder.hevc.vcp",
+      "CMClassImplementationName": "VCP HEVC Decoder",
+      "CMClassImplementationVersion": 1,
+      "CMExecutableArchitectures": [
+       "x86_64",
+       "arm64"
+      ],
+      "CMFactoryFunction": "HEVCVideoDecoder_CreateInstance",
+      "CMManufacturer": "Apple",
+      "CMMatchingInfo": {
+       "VTCodecType": "hvc1",
+       "VTPerProfileDetails": {
+        "1": {
+         "VTMaxPlaybackLevel": 150
+        },
+        "2": {
+         "VTMaxPlaybackLevel": 150
+        }
+       },
+       "VTSupportedProfileArray": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     }
+    ],
+    "other_vt_keys": [],
+    "version": "0.9.1"
+   }
+  ]
+ },
+ "os_build": "24H241"
+}

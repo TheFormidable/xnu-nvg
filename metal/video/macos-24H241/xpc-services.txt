@@ -1,0 +1,8 @@
+== VTDecoderXPCService
+{"RunLoopType":"NSRunLoop","ServiceType":"Application","_SandboxProfile":"VTDecoderSandboxProfile"}
+{"com.apple.developer.hardened-process":true,"com.apple.private.codec-registry":true,"com.apple.private.proreshw":true,"com.apple.security.exception.mach-lookup.global-name":["com.apple.powerlog.plxpclogger.xpc"],"com.apple.security.cs.disable-library-validation":true}
+VTDecoderSandboxProfile.sb
+== VTDecoderXPCServiceZonto
+{"RunLoopType":"NSRunLoop","ServiceType":"Application","_SandboxProfile":"VTDecoderSandboxProfile"}
+{"com.apple.developer.hardened-process":true,"com.apple.private.codec-registry":true,"com.apple.private.proreshw":true,"com.apple.security.exception.mach-lookup.global-name":["com.apple.powerlog.plxpclogger.xpc"],"com.apple.security.cs.disable-library-validation":true}
+VTDecoderSandboxProfile.sb

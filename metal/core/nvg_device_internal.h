@@ -16,7 +16,7 @@
 #include <stdatomic.h>
 
 /* one slot per package (struct nvg_device.ext, struct nvg_cmd.ext) */
-enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5, NVG_EXT_ICB = 6,
+enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5, NVG_EXT_ICB = 6, NVG_EXT_RT = 7,
        NVG_EXT_SLOTS = 8 };
 
 struct nvg_cmd;
@@ -127,6 +127,7 @@ struct nvg_device {
     VkPhysicalDeviceMemoryProperties mem;
     uint32_t type_private, type_shared, type_upload;
     uint64_t ubo_align;
+    VkBufferUsageFlags extra_usage;   /* added to every buffer: the acceleration-structure bits when ray tracing is enabled */
     pthread_mutex_t mu;               /* allocator, rid table, mappings, deferred list, chunk pool, descriptor pools */
     struct nvg_allocator *alloc;
     struct nvg_rid_table *rids;
@@ -223,6 +224,7 @@ int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b);
 /* a Vulkan instance or physical-device entry point (vkGetPhysicalDeviceFormatProperties2, ...); NULL when none */
 PFN_vkVoidFunction nvg_dev_iproc(struct nvg_device *d, const char *name);
 /* a memory type with every want bit, best with pref and without avoid; -1 when none */
+int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type);
 int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
                       VkMemoryPropertyFlags avoid);
 /* the memory types nvg_buffer_create uses per storage mode (NVG_STORAGE_*) and for upload chunks */
@@ -230,6 +232,8 @@ uint32_t nvg_dev_storage_type(const struct nvg_device *d, int storage);
 /* memory from the device's allocator (VkDeviceMemory al->memory at al->offset; *map the CPU address when the type is
  * host visible, else NULL), and its release; nvg_dev_free_memory only once the GPU is done (nvg_dev_defer_fn) */
 int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, void **map);
+/* What the device's allocator holds, for a refusal's reason: "in use ... MiB in ... allocations, ... blocks, ... dedicated". */
+void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n);
 void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al);
 /* fn(d, arg) once the physical queue completed everything submitted so far (at once if nothing is in flight), run
  * without d->mu held (fn may free memory). 0, or -1 on no memory (fn was not queued). */

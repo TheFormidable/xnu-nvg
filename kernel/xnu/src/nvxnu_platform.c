@@ -98,7 +98,44 @@ NV_STATUS NV_API_CALL nv_indicate_idle(nv_state_t *nv)     { (void)nv; return NV
 NV_STATUS NV_API_CALL nv_indicate_not_idle(nv_state_t *nv) { (void)nv; return NV_ERR_NOT_SUPPORTED; }
 void      NV_API_CALL nv_idle_holdoff(nv_state_t *nv)      { (void)nv; }
 NvBool    NV_API_CALL nv_dynamic_power_available(nv_state_t *nv) { (void)nv; return NV_FALSE; }
-void      NV_API_CALL nv_audio_dynamic_power(nv_state_t *nv) { (void)nv; }
+
+/* Display audio (kernel/audio/docs/AUDIO-00-diseno.md §4). The RM calls this when it is about to touch the card's HD audio
+ * function (ELD, audio state on a hotplug). Linux wakes the companion device through runtime PM. Here the function is
+ * found next to the GPU (same domain, bus and slot, function 1), accepted only when it is an NVIDIA HD audio controller
+ * (vendor 0x10de, class 0x0403), and if its PMCSR says D3hot it is put back in D0 with the 10 ms the PCI PM
+ * specification asks for. It is never put to sleep from here: the OS's own HDA driver owns that. PME_Status (write 1 to
+ * clear) is written back as 0 so a pending wake event is not discarded. Thread context only, as the PCI KPI needs. */
+void NV_API_CALL nv_audio_dynamic_power(nv_state_t *nv)
+{
+    unsigned short ven = 0, dev = 0;
+    unsigned int v = 0, ptr, id, next, guard, pmcsr, off = 0;
+    void *h;
+
+    if (nv == NULL || nv->pci_info.function != 0 || !nvxnu_may_sleep())
+        return;
+    h = nvxnu_kpi_pci_find(nv->pci_info.domain, nv->pci_info.bus, nv->pci_info.slot, 1, &ven, &dev);
+    if (h == NULL)
+        return;
+    if (ven != 0x10de || nvxnu_kpi_pci_cfg_read(h, 8, 4, &v) != 0 || (v >> 8) != 0x040300u)
+        return;
+    if (nvxnu_kpi_pci_cfg_read(h, 6, 2, &v) != 0 || !(v & 0x10u) || nvxnu_kpi_pci_cfg_read(h, 0x34, 1, &ptr) != 0)
+        return;
+    for (ptr &= ~3u, guard = 0; ptr >= 0x40 && ptr < 0x100 && guard < 48; guard++) {   /* capability list */
+        if (nvxnu_kpi_pci_cfg_read(h, ptr, 1, &id) != 0 || nvxnu_kpi_pci_cfg_read(h, ptr + 1, 1, &next) != 0)
+            return;
+        if (id == 0x01u) {                                   /* power management: PMCSR at +4 */
+            off = ptr + 4;
+            break;
+        }
+        ptr = next & ~3u;
+    }
+    if (off == 0 || nvxnu_kpi_pci_cfg_read(h, off, 2, &pmcsr) != 0 || (pmcsr & 3u) == 0)
+        return;                                              /* no PM capability, or already D0 */
+    if (nvxnu_kpi_pci_cfg_write(h, off, 2, pmcsr & ~0x8003u) != 0)
+        return;
+    nvxnu_kpi_sleep_ms(10);
+    nvxnu_kpi_crumb("audio-wake", (long long)(pmcsr & 3u));
+}
 
 /* Linux registers PM notifiers to save video memory before suspend. This layer registers no IOKit sleep/wake
  * interest yet, so it must not claim to: the RM then uses its path for kernels without suspend notifiers. */

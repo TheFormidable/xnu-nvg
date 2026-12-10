@@ -4,7 +4,8 @@
  *
  * Opens libnvg_vulkan.dylib, makes a VkInstance, takes the one physical device and prints JSON with the instance and
  * device extensions (with spec versions), the core properties and driver identity, queue families (with video codec
- * operations when the headers know VK_KHR_video_queue), memory types and heaps, and the feature structs of the
+ * operations when the headers know VK_KHR_video_queue), memory types and heaps, every VkPhysicalDeviceLimits member and
+ * the subgroup properties (GL0b), and the feature structs of the
  * extensions the NVGMetal design depends on (metal/docs/01-contrato-metal.md §7). No VkDevice is created and nothing is
  * submitted to the GPU: it is the lightest proprietary-driver touch that answers "which extensions and features".
  *
@@ -99,7 +100,8 @@ int main(int argc, char **argv) {
     if (n != 1) { fprintf(stderr, "NVG_CAPS FAIL %u physical devices (expected 1)\n", n); vkDestroyInstance(inst, NULL); return 2; }
     vkEnumeratePhysicalDevices(inst, &n, &pd);
 
-    VkPhysicalDeviceDriverProperties drv = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, NULL, 0, "", "", {0} };
+    VkPhysicalDeviceVulkan11Properties v11 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES, NULL, {0}, {0}, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    VkPhysicalDeviceDriverProperties drv = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, &v11, 0, "", "", {0} };
     VkPhysicalDeviceProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv, {0} };
     vkGetPhysicalDeviceProperties2(pd, &p2);
     api_version = p2.properties.apiVersion;
@@ -116,6 +118,123 @@ int main(int argc, char **argv) {
            VK_API_VERSION_PATCH(api_version), p->driverVersion, drv.driverID);
     json_str(drv.driverName); printf(", \"driver_info\": "); json_str(drv.driverInfo);
     printf(", \"pipeline_cache_uuid\": "); hex16(p->pipelineCacheUUID); printf("},\n");
+
+    /* GL0b (gl/docs/00-diseno-gl-zink.md): every VkPhysicalDeviceLimits member, in vulkan_core.h's order, and the
+     * subgroup properties of VkPhysicalDeviceVulkan11Properties, for the GL claims Zink can make. */
+    const VkPhysicalDeviceLimits *L = &p->limits;
+    int k = 0;
+    printf("  \"limits\": {");
+    printf("%s\"maxImageDimension1D\": %u", k++ ? ", " : "", (unsigned)L->maxImageDimension1D);
+    printf("%s\"maxImageDimension2D\": %u", k++ ? ", " : "", (unsigned)L->maxImageDimension2D);
+    printf("%s\"maxImageDimension3D\": %u", k++ ? ", " : "", (unsigned)L->maxImageDimension3D);
+    printf("%s\"maxImageDimensionCube\": %u", k++ ? ", " : "", (unsigned)L->maxImageDimensionCube);
+    printf("%s\"maxImageArrayLayers\": %u", k++ ? ", " : "", (unsigned)L->maxImageArrayLayers);
+    printf("%s\"maxTexelBufferElements\": %u", k++ ? ", " : "", (unsigned)L->maxTexelBufferElements);
+    printf("%s\"maxUniformBufferRange\": %u", k++ ? ", " : "", (unsigned)L->maxUniformBufferRange);
+    printf("%s\"maxStorageBufferRange\": %u", k++ ? ", " : "", (unsigned)L->maxStorageBufferRange);
+    printf("%s\"maxPushConstantsSize\": %u", k++ ? ", " : "", (unsigned)L->maxPushConstantsSize);
+    printf("%s\"maxMemoryAllocationCount\": %u", k++ ? ", " : "", (unsigned)L->maxMemoryAllocationCount);
+    printf("%s\"maxSamplerAllocationCount\": %u", k++ ? ", " : "", (unsigned)L->maxSamplerAllocationCount);
+    printf("%s\"bufferImageGranularity\": %llu", k++ ? ", " : "", (unsigned long long)L->bufferImageGranularity);
+    printf("%s\"sparseAddressSpaceSize\": %llu", k++ ? ", " : "", (unsigned long long)L->sparseAddressSpaceSize);
+    printf("%s\"maxBoundDescriptorSets\": %u", k++ ? ", " : "", (unsigned)L->maxBoundDescriptorSets);
+    printf("%s\"maxPerStageDescriptorSamplers\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageDescriptorSamplers);
+    printf("%s\"maxPerStageDescriptorUniformBuffers\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageDescriptorUniformBuffers);
+    printf("%s\"maxPerStageDescriptorStorageBuffers\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageDescriptorStorageBuffers);
+    printf("%s\"maxPerStageDescriptorSampledImages\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageDescriptorSampledImages);
+    printf("%s\"maxPerStageDescriptorStorageImages\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageDescriptorStorageImages);
+    printf("%s\"maxPerStageDescriptorInputAttachments\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageDescriptorInputAttachments);
+    printf("%s\"maxPerStageResources\": %u", k++ ? ", " : "", (unsigned)L->maxPerStageResources);
+    printf("%s\"maxDescriptorSetSamplers\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetSamplers);
+    printf("%s\"maxDescriptorSetUniformBuffers\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetUniformBuffers);
+    printf("%s\"maxDescriptorSetUniformBuffersDynamic\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetUniformBuffersDynamic);
+    printf("%s\"maxDescriptorSetStorageBuffers\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetStorageBuffers);
+    printf("%s\"maxDescriptorSetStorageBuffersDynamic\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetStorageBuffersDynamic);
+    printf("%s\"maxDescriptorSetSampledImages\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetSampledImages);
+    printf("%s\"maxDescriptorSetStorageImages\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetStorageImages);
+    printf("%s\"maxDescriptorSetInputAttachments\": %u", k++ ? ", " : "", (unsigned)L->maxDescriptorSetInputAttachments);
+    printf("%s\"maxVertexInputAttributes\": %u", k++ ? ", " : "", (unsigned)L->maxVertexInputAttributes);
+    printf("%s\"maxVertexInputBindings\": %u", k++ ? ", " : "", (unsigned)L->maxVertexInputBindings);
+    printf("%s\"maxVertexInputAttributeOffset\": %u", k++ ? ", " : "", (unsigned)L->maxVertexInputAttributeOffset);
+    printf("%s\"maxVertexInputBindingStride\": %u", k++ ? ", " : "", (unsigned)L->maxVertexInputBindingStride);
+    printf("%s\"maxVertexOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxVertexOutputComponents);
+    printf("%s\"maxTessellationGenerationLevel\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationGenerationLevel);
+    printf("%s\"maxTessellationPatchSize\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationPatchSize);
+    printf("%s\"maxTessellationControlPerVertexInputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationControlPerVertexInputComponents);
+    printf("%s\"maxTessellationControlPerVertexOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationControlPerVertexOutputComponents);
+    printf("%s\"maxTessellationControlPerPatchOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationControlPerPatchOutputComponents);
+    printf("%s\"maxTessellationControlTotalOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationControlTotalOutputComponents);
+    printf("%s\"maxTessellationEvaluationInputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationEvaluationInputComponents);
+    printf("%s\"maxTessellationEvaluationOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxTessellationEvaluationOutputComponents);
+    printf("%s\"maxGeometryShaderInvocations\": %u", k++ ? ", " : "", (unsigned)L->maxGeometryShaderInvocations);
+    printf("%s\"maxGeometryInputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxGeometryInputComponents);
+    printf("%s\"maxGeometryOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxGeometryOutputComponents);
+    printf("%s\"maxGeometryOutputVertices\": %u", k++ ? ", " : "", (unsigned)L->maxGeometryOutputVertices);
+    printf("%s\"maxGeometryTotalOutputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxGeometryTotalOutputComponents);
+    printf("%s\"maxFragmentInputComponents\": %u", k++ ? ", " : "", (unsigned)L->maxFragmentInputComponents);
+    printf("%s\"maxFragmentOutputAttachments\": %u", k++ ? ", " : "", (unsigned)L->maxFragmentOutputAttachments);
+    printf("%s\"maxFragmentDualSrcAttachments\": %u", k++ ? ", " : "", (unsigned)L->maxFragmentDualSrcAttachments);
+    printf("%s\"maxFragmentCombinedOutputResources\": %u", k++ ? ", " : "", (unsigned)L->maxFragmentCombinedOutputResources);
+    printf("%s\"maxComputeSharedMemorySize\": %u", k++ ? ", " : "", (unsigned)L->maxComputeSharedMemorySize);
+    printf("%s\"maxComputeWorkGroupCount\": [%u,%u,%u]", k++ ? ", " : "", (unsigned)L->maxComputeWorkGroupCount[0], (unsigned)L->maxComputeWorkGroupCount[1], (unsigned)L->maxComputeWorkGroupCount[2]);
+    printf("%s\"maxComputeWorkGroupInvocations\": %u", k++ ? ", " : "", (unsigned)L->maxComputeWorkGroupInvocations);
+    printf("%s\"maxComputeWorkGroupSize\": [%u,%u,%u]", k++ ? ", " : "", (unsigned)L->maxComputeWorkGroupSize[0], (unsigned)L->maxComputeWorkGroupSize[1], (unsigned)L->maxComputeWorkGroupSize[2]);
+    printf("%s\"subPixelPrecisionBits\": %u", k++ ? ", " : "", (unsigned)L->subPixelPrecisionBits);
+    printf("%s\"subTexelPrecisionBits\": %u", k++ ? ", " : "", (unsigned)L->subTexelPrecisionBits);
+    printf("%s\"mipmapPrecisionBits\": %u", k++ ? ", " : "", (unsigned)L->mipmapPrecisionBits);
+    printf("%s\"maxDrawIndexedIndexValue\": %u", k++ ? ", " : "", (unsigned)L->maxDrawIndexedIndexValue);
+    printf("%s\"maxDrawIndirectCount\": %u", k++ ? ", " : "", (unsigned)L->maxDrawIndirectCount);
+    printf("%s\"maxSamplerLodBias\": %.9g", k++ ? ", " : "", (double)L->maxSamplerLodBias);
+    printf("%s\"maxSamplerAnisotropy\": %.9g", k++ ? ", " : "", (double)L->maxSamplerAnisotropy);
+    printf("%s\"maxViewports\": %u", k++ ? ", " : "", (unsigned)L->maxViewports);
+    printf("%s\"maxViewportDimensions\": [%u,%u]", k++ ? ", " : "", (unsigned)L->maxViewportDimensions[0], (unsigned)L->maxViewportDimensions[1]);
+    printf("%s\"viewportBoundsRange\": [%.9g,%.9g]", k++ ? ", " : "", (double)L->viewportBoundsRange[0], (double)L->viewportBoundsRange[1]);
+    printf("%s\"viewportSubPixelBits\": %u", k++ ? ", " : "", (unsigned)L->viewportSubPixelBits);
+    printf("%s\"minMemoryMapAlignment\": %llu", k++ ? ", " : "", (unsigned long long)L->minMemoryMapAlignment);
+    printf("%s\"minTexelBufferOffsetAlignment\": %llu", k++ ? ", " : "", (unsigned long long)L->minTexelBufferOffsetAlignment);
+    printf("%s\"minUniformBufferOffsetAlignment\": %llu", k++ ? ", " : "", (unsigned long long)L->minUniformBufferOffsetAlignment);
+    printf("%s\"minStorageBufferOffsetAlignment\": %llu", k++ ? ", " : "", (unsigned long long)L->minStorageBufferOffsetAlignment);
+    printf("%s\"minTexelOffset\": %d", k++ ? ", " : "", (int)L->minTexelOffset);
+    printf("%s\"maxTexelOffset\": %u", k++ ? ", " : "", (unsigned)L->maxTexelOffset);
+    printf("%s\"minTexelGatherOffset\": %d", k++ ? ", " : "", (int)L->minTexelGatherOffset);
+    printf("%s\"maxTexelGatherOffset\": %u", k++ ? ", " : "", (unsigned)L->maxTexelGatherOffset);
+    printf("%s\"minInterpolationOffset\": %.9g", k++ ? ", " : "", (double)L->minInterpolationOffset);
+    printf("%s\"maxInterpolationOffset\": %.9g", k++ ? ", " : "", (double)L->maxInterpolationOffset);
+    printf("%s\"subPixelInterpolationOffsetBits\": %u", k++ ? ", " : "", (unsigned)L->subPixelInterpolationOffsetBits);
+    printf("%s\"maxFramebufferWidth\": %u", k++ ? ", " : "", (unsigned)L->maxFramebufferWidth);
+    printf("%s\"maxFramebufferHeight\": %u", k++ ? ", " : "", (unsigned)L->maxFramebufferHeight);
+    printf("%s\"maxFramebufferLayers\": %u", k++ ? ", " : "", (unsigned)L->maxFramebufferLayers);
+    printf("%s\"framebufferColorSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->framebufferColorSampleCounts);
+    printf("%s\"framebufferDepthSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->framebufferDepthSampleCounts);
+    printf("%s\"framebufferStencilSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->framebufferStencilSampleCounts);
+    printf("%s\"framebufferNoAttachmentsSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->framebufferNoAttachmentsSampleCounts);
+    printf("%s\"maxColorAttachments\": %u", k++ ? ", " : "", (unsigned)L->maxColorAttachments);
+    printf("%s\"sampledImageColorSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->sampledImageColorSampleCounts);
+    printf("%s\"sampledImageIntegerSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->sampledImageIntegerSampleCounts);
+    printf("%s\"sampledImageDepthSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->sampledImageDepthSampleCounts);
+    printf("%s\"sampledImageStencilSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->sampledImageStencilSampleCounts);
+    printf("%s\"storageImageSampleCounts\": %u", k++ ? ", " : "", (unsigned)L->storageImageSampleCounts);
+    printf("%s\"maxSampleMaskWords\": %u", k++ ? ", " : "", (unsigned)L->maxSampleMaskWords);
+    printf("%s\"timestampComputeAndGraphics\": %u", k++ ? ", " : "", (unsigned)L->timestampComputeAndGraphics);
+    printf("%s\"timestampPeriod\": %.9g", k++ ? ", " : "", (double)L->timestampPeriod);
+    printf("%s\"maxClipDistances\": %u", k++ ? ", " : "", (unsigned)L->maxClipDistances);
+    printf("%s\"maxCullDistances\": %u", k++ ? ", " : "", (unsigned)L->maxCullDistances);
+    printf("%s\"maxCombinedClipAndCullDistances\": %u", k++ ? ", " : "", (unsigned)L->maxCombinedClipAndCullDistances);
+    printf("%s\"discreteQueuePriorities\": %u", k++ ? ", " : "", (unsigned)L->discreteQueuePriorities);
+    printf("%s\"pointSizeRange\": [%.9g,%.9g]", k++ ? ", " : "", (double)L->pointSizeRange[0], (double)L->pointSizeRange[1]);
+    printf("%s\"lineWidthRange\": [%.9g,%.9g]", k++ ? ", " : "", (double)L->lineWidthRange[0], (double)L->lineWidthRange[1]);
+    printf("%s\"pointSizeGranularity\": %.9g", k++ ? ", " : "", (double)L->pointSizeGranularity);
+    printf("%s\"lineWidthGranularity\": %.9g", k++ ? ", " : "", (double)L->lineWidthGranularity);
+    printf("%s\"strictLines\": %u", k++ ? ", " : "", (unsigned)L->strictLines);
+    printf("%s\"standardSampleLocations\": %u", k++ ? ", " : "", (unsigned)L->standardSampleLocations);
+    printf("%s\"optimalBufferCopyOffsetAlignment\": %llu", k++ ? ", " : "", (unsigned long long)L->optimalBufferCopyOffsetAlignment);
+    printf("%s\"optimalBufferCopyRowPitchAlignment\": %llu", k++ ? ", " : "", (unsigned long long)L->optimalBufferCopyRowPitchAlignment);
+    printf("%s\"nonCoherentAtomSize\": %llu", k++ ? ", " : "", (unsigned long long)L->nonCoherentAtomSize);
+    printf("},\n");
+    printf("  \"subgroup\": {\"size\": %u, \"supported_stages\": %u, \"supported_operations\": %u, \"quad_operations_in_all_stages\": %u, "
+           "\"max_multiview_view_count\": %u, \"max_per_set_descriptors\": %u, \"max_memory_allocation_size\": %llu},\n",
+           v11.subgroupSize, v11.subgroupSupportedStages, v11.subgroupSupportedOperations, v11.subgroupQuadOperationsInAllStages,
+           v11.maxMultiviewViewCount, v11.maxPerSetDescriptors, (unsigned long long)v11.maxMemoryAllocationSize);
 
     printf("  \"instance_extensions\": {");
     for (uint32_t i = 0; i < in; i++) { printf("%s", i ? ", " : ""); json_str(iext[i].extensionName); printf(": %u", iext[i].specVersion); }
@@ -209,6 +328,21 @@ int main(int argc, char **argv) {
 #endif
 #ifdef VK_KHR_ray_query
     FEAT(VkPhysicalDeviceRayQueryFeaturesKHR, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, "VK_KHR_ray_query", 0);
+#endif
+#ifdef VK_EXT_transform_feedback
+    FEAT(VkPhysicalDeviceTransformFeedbackFeaturesEXT, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT, "VK_EXT_transform_feedback", 0);
+#endif
+#ifdef VK_EXT_conditional_rendering
+    FEAT(VkPhysicalDeviceConditionalRenderingFeaturesEXT, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CONDITIONAL_RENDERING_FEATURES_EXT, "VK_EXT_conditional_rendering", 0);
+#endif
+#ifdef VK_EXT_custom_border_color
+    FEAT(VkPhysicalDeviceCustomBorderColorFeaturesEXT, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT, "VK_EXT_custom_border_color", 0);
+#endif
+#ifdef VK_EXT_depth_clip_enable
+    FEAT(VkPhysicalDeviceDepthClipEnableFeaturesEXT, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT, "VK_EXT_depth_clip_enable", 0);
+#endif
+#ifdef VK_EXT_image_2d_view_of_3d
+    FEAT(VkPhysicalDeviceImage2DViewOf3DFeaturesEXT, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_2D_VIEW_OF_3D_FEATURES_EXT, "VK_EXT_image_2d_view_of_3d", 0);
 #endif
     printf("\n  }\n}\n");
     vkDestroyInstance(inst, NULL);

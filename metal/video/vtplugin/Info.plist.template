@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NVGVideo's VideoToolbox decoder bundle (BNDL). Keys as the census of 24H241 found them in Apple's own decoders
+     (macos-24H241/plugins.json). The factory symbol and the bundle's build are the Mac's job (docs: ../VT-INTEGRACION.md).
+     NOT installed anywhere by this repository: /Library/Video/Plug-Ins is written only by Isaac. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>org.xnu-nvg.nvgvideo.decoder</string>
+  <key>CFBundleName</key><string>NVGVideoDecoder</string>
+  <key>CFBundlePackageType</key><string>BNDL</string>
+  <key>CFBundleExecutable</key><string>NVGVideoDecoder</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CMClassImplementations</key>
+  <array>
+    <dict>
+      <key>CMClassID</key><string>com.apple.videotoolbox.videodecoder</string>
+      <key>CMClassImplementationID</key><string>org.xnu-nvg.nvgvideo.decoder.avc</string>
+      <key>CMClassImplementationName</key><string>NVGVideo H.264/HEVC (Vulkan Video)</string>
+      <key>CMManufacturer</key><string>xnu-nvg</string>
+      <key>CMExecutableArchitectures</key><array><string>x86_64</string></array>
+      <key>CMFactoryFunction</key><string>NVGVideoDecoder_CreateInstance</string>
+      <key>CMMatchingInfo</key>
+      <dict>
+        <!-- avc1, hvc1, hev1: the codecs nvg_vt.c accepts. Add 'av01'/'vp09' only when their decode is proved. -->
+        <key>VTCodecType</key><array><string>avc1</string><string>hvc1</string><string>hev1</string></array>
+        <key>VTIsHardwareAccelerated</key><true/>
+        <key>VTRating</key><integer>100</integer>
+      </dict>
+      <key>CMDependencies</key>
+      <dict>
+        <!-- The decoder is offered only when this IORegistry property exists. NVGA (or NVGAControl) must publish it once
+             the video queue is known to work; the name is ours and not yet published by any kext. -->
+        <key>IORegistryRequiredKey</key><string>NVGVideoDecode</string>
+      </dict>
+    </dict>
+  </array>
+</dict></plist>

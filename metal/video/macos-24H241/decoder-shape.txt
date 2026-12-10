@@ -1,0 +1,23 @@
+== AppleH264SW
+factory H264VideoDecoder_CreateInstance: argument registers read before CMDerivedObjectCreate: %rdx %rsi
+vtable at 0x21fb58: reserved 0, CMBaseClass* -> 0x21fb74, decoder class* -> 0x21fbd4
+CMBaseClass: version 1, derivedStorageSize 1152, slots equal invalidate finalize copyDebugDescription copyProperty setProperty notificationBarrier protocolVTable: - - fn fn fn fn - -
+decoder class: version 3, the next 12 pointer slots: fn fn fn - - fn - fn fn - - fn
+== VCPHEVC
+factory HEVCVideoDecoder_CreateInstance: argument registers read before CMDerivedObjectCreate: %rdx %rsi
+vtable at 0x23de08: reserved 0, CMBaseClass* -> 0x23de24, decoder class* -> 0x23de84
+CMBaseClass: version 1, derivedStorageSize 1088, slots equal invalidate finalize copyDebugDescription copyProperty setProperty notificationBarrier protocolVTable: - fn fn fn fn fn - -
+decoder class: version 3, the next 12 pointer slots: fn fn fn - - fn - fn fn - - fn
+== AV1DecoderSW
+factory AV1Decoder_CreateInstance: argument registers read before CMDerivedObjectCreate: %rdx %rsi
+vtable at 0x197f50: reserved 0, CMBaseClass* -> 0x197f6c, decoder class* -> 0x197fcc
+CMBaseClass: version 1, derivedStorageSize 8, slots equal invalidate finalize copyDebugDescription copyProperty setProperty notificationBarrier protocolVTable: - fn fn fn fn fn - -
+decoder class: version 3, the next 12 pointer slots: fn fn fn - - fn fn fn fn fn - -
+== AppleGVAHEVCDecoder
+factory GVACODEC_VTDecoder_CreateInstance: argument registers read before CMDerivedObjectCreate: %rdx %rsi
+vtable at 0x102e: reserved 0, CMBaseClass* -> 0x0, decoder class* -> 0x0
+== AppleVideoDecoder
+factory AppleAVDWrapperHEVCDecoderCreateInstance: argument registers read before CMDerivedObjectCreate: %rdx %rsi %edi
+vtable at 0x1b6a50: reserved 0, CMBaseClass* -> 0x1b6a68, decoder class* -> 0x1b6ac4
+CMBaseClass: version 1, derivedStorageSize 16960, slots equal invalidate finalize copyDebugDescription copyProperty setProperty notificationBarrier protocolVTable: - fn fn fn fn fn - -
+decoder class: version 4, the next 12 pointer slots: fn fn fn - - fn - fn fn - fn -
