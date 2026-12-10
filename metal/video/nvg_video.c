@@ -12,11 +12,15 @@
 #if defined(__has_include)
 #  if __has_include(<vk_video/vulkan_video_codec_av1std_decode.h>)
 #    include <vk_video/vulkan_video_codec_av1std_decode.h>
-#    define NVG_HAVE_AV1_STD 1
+#    ifdef VK_KHR_VIDEO_DECODE_AV1_SPEC_VERSION   /* the std header can ship before vulkan_core.h has the extension */
+#      define NVG_HAVE_AV1_STD 1
+#    endif
 #  endif
 #  if __has_include(<vk_video/vulkan_video_codec_vp9std_decode.h>)
 #    include <vk_video/vulkan_video_codec_vp9std_decode.h>
-#    define NVG_HAVE_VP9_STD 1
+#    ifdef VK_KHR_VIDEO_DECODE_VP9_SPEC_VERSION
+#      define NVG_HAVE_VP9_STD 1
+#    endif
 #  endif
 #endif
 

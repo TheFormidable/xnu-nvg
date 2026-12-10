@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -v
       - run: git clone -q --depth 1 -b v1.4.309 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: sh metal/video/test_video.sh
         env:
           NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
