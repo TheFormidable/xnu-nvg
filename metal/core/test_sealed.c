@@ -26,6 +26,15 @@ int main(void)
     f.r[0].external_pager = 1; CHECK(!nvg_seal_range(0x1000, 0x3000, fq, &f), "pager"); f.r[0].external_pager = 0;
     f.r[0].protection = 0; CHECK(!nvg_seal_range(0x1000, 0x3000, fq, &f), "unreadable"); f.r[0].protection = 1;
     CHECK(!nvg_seal_range(0, 0x1000, fq, &f) && !nvg_seal_range(0x1000, 0, fq, &f), "null or empty");
+    char why[160];
+    f.r[0].share_mode = 4;
+    CHECK(!nvg_seal_range(0x1000, 0x3000, fq, &f) && nvg_seal_range_readonly(0x1000, 0x3000, fq, &f, why, sizeof why) &&
+          strstr(why, "share mode 4"), "shared read-only: not sealed, read only, described");
+    f.r[1].protection = 3;
+    CHECK(!nvg_seal_range_readonly(0x1000, 0x3000, fq, &f, why, sizeof why), "a writable region is not read only");
+    f.r[1].protection = 1; f.r[0].share_mode = 2;
+    f.r[1].start = 0x4000; CHECK(!nvg_seal_range_readonly(0x1000, 0x3000, fq, &f, why, sizeof why) && strstr(why, "hole"), "hole described");
+    f.r[1].start = 0x3000;
 #ifdef __APPLE__
     size_t n = 64u << 20;   /* a 4K RGBA16F frame's worth */
     unsigned char *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
@@ -42,6 +51,7 @@ int main(void)
                                      (mach_vm_address_t)(uintptr_t)s, FALSE, &cur, &max, VM_INHERIT_SHARE);
     mprotect(s, 1 << 20, PROT_READ);
     CHECK(kr == KERN_SUCCESS && !nvg_seal_range_here(s, 1 << 20), "memory mapped twice is not sealed");
+    { char w[160]; CHECK(nvg_seal_readonly_here(s, 1 << 20, w, sizeof w), "memory mapped twice, read only here: read only"); }
     if (kr == KERN_SUCCESS) mach_vm_deallocate(mach_task_self(), twin, 1 << 20);
     munmap(s, 1 << 20);
     int fd = open("/usr/lib/dyld", O_RDONLY);

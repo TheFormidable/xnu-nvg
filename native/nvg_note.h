@@ -32,6 +32,36 @@ static inline int nvg_note_worth(const char *s)
     return nvg_note_nonzero_field(s, " rc=") || nvg_note_nonzero_field(s, " status=0x");
 }
 
+/* The lines that report nothing wrong are kept in a ring (the last NVG_NOTE_RING of this source file), and the ring goes
+ * to the log just before a refusal or when nvg_note_flush is called: the K1 24H241 boot of 16:03 had a 66 MB texture
+ * refused with no refusal line at all, and the calls that came before it were what was missing. */
+#define NVG_NOTE_RING 48
+#define NVG_NOTE_LINE 320
+#ifdef __APPLE__
+#include <pthread.h>
+static pthread_mutex_t nvg_note_mu = PTHREAD_MUTEX_INITIALIZER;
+static char nvg_note_ring[NVG_NOTE_RING][NVG_NOTE_LINE];
+static unsigned nvg_note_head, nvg_note_count;
+static void nvg_note_flush_locked(const char *why)
+{
+    if (!nvg_note_count) return;
+    syslog(LOG_NOTICE, "NVGMetal facade: the %u calls before (%s):", nvg_note_count, why);
+    unsigned first = (nvg_note_head + NVG_NOTE_RING - nvg_note_count) % NVG_NOTE_RING;
+    for (unsigned i = 0; i < nvg_note_count; i++) syslog(LOG_NOTICE, "NVGMetal facade   %s", nvg_note_ring[(first + i) % NVG_NOTE_RING]);
+    nvg_note_count = 0;
+}
+static void nvg_note_flush(const char *why) __attribute__((unused));
+static void nvg_note_flush(const char *why)
+{
+    pthread_mutex_lock(&nvg_note_mu);
+    nvg_note_flush_locked(why ? why : "asked");
+    pthread_mutex_unlock(&nvg_note_mu);
+}
+#else
+static void nvg_note_flush(const char *why) __attribute__((unused));
+static void nvg_note_flush(const char *why) { (void)why; }
+#endif
+
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...) __attribute__((format(printf, 2, 3), unused));
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
 {
@@ -45,11 +75,22 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
         va_start(ap, fmt);
         vsnprintf(line, sizeof line, fmt, ap);
         va_end(ap);
+        size_t n = strlen(line);
+        if (n && line[n - 1] == '\n') line[n - 1] = 0;
+        pthread_mutex_lock(&nvg_note_mu);
         if (nvg_note_worth(line)) {
-            static _Atomic unsigned seen;
-            unsigned k = atomic_fetch_add(&seen, 1);
-            if (k < 256 || (k % 256) == 0) syslog(LOG_NOTICE, "NVGMetal facade #%u: %s", k + 1, line);
+            static unsigned seen;
+            unsigned k = seen++;
+            if (k < 256 || (k % 256) == 0) {
+                nvg_note_flush_locked("a refusal");
+                syslog(LOG_NOTICE, "NVGMetal facade #%u: %s", k + 1, line);
+            }
+        } else {
+            snprintf(nvg_note_ring[nvg_note_head], NVG_NOTE_LINE, "%s", line);
+            nvg_note_head = (nvg_note_head + 1) % NVG_NOTE_RING;
+            if (nvg_note_count < NVG_NOTE_RING) nvg_note_count++;
         }
+        pthread_mutex_unlock(&nvg_note_mu);
     }
 #endif
     return w;

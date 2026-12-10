@@ -338,6 +338,12 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2&&a->data.alloc.attr==0xa2020004u&&a->data.alloc.size==0x870000){
+        /* K1 24H241 16:03: RM rounds a system-memory image's VA reservation to 2 MiB (0x870000 -> 0xa00000) */
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&a->data.alloc.attr2==4&&
+               a->data.alloc.alignment==65536&&!a->data.alloc.width&&!a->data.alloc.height);
+        a->data.alloc.size=0xa00000;a->data.alloc.offset=0x14000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2){   /* typed sparse residency color image */
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
                (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u||a->data.alloc.attr==0xa2020004u)&&a->data.alloc.attr2==4&&
@@ -1432,6 +1438,14 @@ int main(void){
                      * huge pages or uncached system memory stay refused */
                     struct nvg_heap32 txs=tx;txs.data.alloc.offset=0;txs.data.alloc.attr=0xa2020004u;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txs)&&!txs.status&&txs.data.alloc.offset==0x14000000);
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    /* the 8.4 MiB copy-route image of 16:03, without extent: RM's 2 MiB rounding is accepted, the root stays usable */
+                    struct nvg_heap32 txr=tx;txr.data.alloc.offset=0;txr.data.alloc.attr=0xa2020004u;txr.data.alloc.size=0x870000;
+                    txr.data.alloc.width=0;txr.data.alloc.height=0;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txr)&&!txr.status&&txr.data.alloc.size==0xa00000&&txr.data.alloc.offset==0x14000000);
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    struct nvg_heap32 txs2=tx;txs2.data.alloc.offset=0;txs2.data.alloc.attr=0xa2020004u;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txs2)&&!txs2.status);
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
                     const uint32_t sysbad[]={0xa2020034u,0xa2022004u,0xa3820004u,0x02020004u,0xa6020004u};
                     for(unsigned k=0;k<sizeof sysbad/sizeof *sysbad;k++){
