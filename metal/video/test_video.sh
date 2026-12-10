@@ -40,6 +40,7 @@ for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
     "$tmp/vid" vt-$codec "$f"
     n=$((n + 1))
 done
+cmp_ivf() { out=$(python3 -I "$here/cmp_ivf.py" $codec "$f" "$tmp/dump" 2>&1) || { echo "$out" | head -20; echo "cmp_ivf FAIL $f"; exit 1; }; }
 # AV1 and VP9: header parsers against trace_headers (element by element), then the backend against the double of the driver
 m=0
 for f in "$corpus"/vp9_*.ivf "$corpus"/av1_*.ivf; do
@@ -47,9 +48,9 @@ for f in "$corpus"/vp9_*.ivf "$corpus"/av1_*.ivf; do
     b=$(basename "$f" .ivf); case $b in vp9_*) codec=vp9;; *) codec=av1;; esac
     frames=$(grep -vc '^#' "$corpus/$b.md5" 2>/dev/null || echo 0)
     case $b in
-    *_refused) python3 -I "$here/cmp_ivf.py" $codec "$f" "$tmp/dump" >/dev/null || { echo "cmp_ivf FAIL $f"; exit 1; }; "$tmp/vid" $codec "$f" - 0 refused;;
-    *grain*) python3 -I "$here/cmp_ivf.py" $codec "$f" "$tmp/dump" >/dev/null || { echo "cmp_ivf FAIL $f"; exit 1; }; "$tmp/vid" $codec "$f" - "$frames" grain;;
-    *) python3 -I "$here/cmp_ivf.py" $codec "$f" "$tmp/dump" >/dev/null || { echo "cmp_ivf FAIL $f"; exit 1; }; "$tmp/vid" $codec "$f" - "$frames";;
+    *_refused) cmp_ivf; "$tmp/vid" $codec "$f" - 0 refused;;
+    *grain*) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames" grain;;
+    *) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames";;
     esac
     m=$((m + 1))
 done
