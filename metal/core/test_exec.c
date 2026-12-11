@@ -166,6 +166,7 @@ static int shape_of(void *ctx, nvg_rid rid, uint32_t *mips, uint32_t *layers)
     (void)ctx;
     if (rid == 300) { *mips = 0; *layers = 0; return 0; }
     if (rid == 301) { *mips = 2; *layers = 1; return 0; }
+    if (rid >= 1000 && rid < 1300) { *mips = 0; *layers = 0; return 0; }
     return -1;
 }
 
@@ -227,6 +228,24 @@ static void test_hazards_local(void)
     nvg_hz_destroy(c1); nvg_hz_destroy(c2); nvg_hz_destroy(c3); nvg_hz_destroy(q);
 }
 
+/* One point whose first uses make the local table grow: the rows gathered before the growth moved (K1 24H241 13:18,
+ * 13:21: WindowServer died opening Launchpad, a command buffer with hundreds of new resources). */
+static void test_hazards_local_grow(void)
+{
+    struct nvg_hz *q = nvg_hz_create();
+    struct nvg_hz_image_barrier ib[8];
+    struct nvg_hz_barriers o = { .image = ib, .image_cap = 8 };
+    struct nvg_hz_use u[250];
+    for (int i = 0; i < 250; i++) {
+        nvg_hz_add_buffer(q, 1000 + (nvg_rid)i);
+        u[i] = buf(1000 + (nvg_rid)i, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ);
+    }
+    struct nvg_hz *c = nvg_hz_create_local(shape_of, NULL);
+    CHECK(nvg_hz_point(c, u, 250, &o) == 0, "250 first uses in one point");
+    CHECK(nvg_hz_resolve(q, c, &o) == 0, "resolved");
+    nvg_hz_destroy(c); nvg_hz_destroy(q);
+}
+
 /* ---- allocator ---- */
 struct fake_mem { int blocks, frees, fail_next; uint64_t next; };
 static int fm_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
@@ -281,6 +300,7 @@ int main(void)
     test_hazards_images();
     test_hazards_many();
     test_hazards_local();
+    test_hazards_local_grow();
     test_allocator();
     printf("nvg_exec: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
