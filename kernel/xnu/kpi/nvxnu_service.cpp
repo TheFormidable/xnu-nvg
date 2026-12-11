@@ -24,6 +24,7 @@
 extern "C" {
 #include "nvxnu_kpi.h"
 #include "nvxnu_pat.h"
+#include "nvxnu_pcie.h"
 #include "nvxnu_glue.h"
 #include "nvg_rm_ptrs.h"
 }
@@ -146,6 +147,21 @@ bool XnuNvgRM::start(IOService *provider)
         IOLog("XnuNvgRM: page attribute table %s%s\n", text, changed ? " (entry 6 put back to WC by nvgpatwc=1)" : "");
         setProperty("xnvg-pat", text);
         setProperty("xnvg-pat-wc", (unsigned long long)(v.wc < 0 ? 0xffffffffu : (unsigned)v.wc), 32);
+    }
+    {   /* what link did the card train to (nvxnu_pcie.h)? read only: config space is never written here */
+        IOByteCount cap = 0;
+
+        if (d->findPCICapability(0x10, &cap) != 0 && cap != 0) {
+            struct nvxnu_pcie_link l;
+            char text[120];
+
+            nvxnu_pcie_link_decode(d->configRead32((IOByteCount)(cap + 0x0c)),
+                                   (UInt32)d->configRead16((IOByteCount)(cap + 0x12)), &l);
+            nvxnu_pcie_link_text(text, sizeof text, &l);
+            IOLog("XnuNvgRM: PCIe link %s\n", text);
+            setProperty("xnvg-pcie", text);
+            setProperty("xnvg-pcie-narrow", (unsigned long long)nvxnu_pcie_link_narrow(&l), 32);
+        }
     }
     setProperty("xnvg-state", "starting");
     workerDone = IOLockAlloc();

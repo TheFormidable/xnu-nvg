@@ -26,3 +26,6 @@ $CC $SAN -o "$O/test_core" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_core.o"
 $CC $SAN $W $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_gc.c" -o "$O/test_gc.o"
 $CC $SAN -o "$O/test_gc" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_gc.o"
 "$O/test_gc" | tee "$O/test_gc.txt"
+# HDR capability of the sink from its EDID (nvgfb_hdr), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/src/nvgfb_hdr.c" "$X/host/test_hdr.c" -o "$O/test_hdr"
+"$O/test_hdr" | tee "$O/test_hdr.txt"

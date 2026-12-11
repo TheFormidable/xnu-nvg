@@ -27,6 +27,7 @@
 #pragma clang diagnostic ignored "-Wshorten-64-to-32"
 #include "nvgfb_core.h"
 #include "nvgfb_gc.h"
+#include "nvgfb_hdr.h"
 #include "nvgfb_provider.h"
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
@@ -439,6 +440,18 @@ void NVGFramebuffer::publishAudio()
                                         p->edid_len, &err);
         if (ch || err) FBLOG("audio: connector %u %s connected %u changes 0x%x (%s)", p->connector,
                              ct == NVGAU_CONN_DP ? "DP" : "HDMI", p->connected, ch, nvgau_status_name(err));
+    }
+    {   /* what HDR the first connected sink offers (nvgfb_hdr.h); read only, the head is not touched */
+        char hdr[160];
+        struct nvgfb_hdr_caps hc = {};
+        nvgfb_hdr_text(hdr, sizeof hdr, &hc);   /* "none" until a sink is found below */
+        for (NvU32 i = 0; i < fD->ndisplays; i++) {
+            const struct nvgfb_display *p = &fD->disp[i];
+            if (!p->connected || !nvgfb_hdr_parse(p->edid, p->edid_len, &hc)) continue;
+            nvgfb_hdr_text(hdr, sizeof hdr, &hc);
+            break;
+        }
+        setProperty("nvg-hdr", hdr);
     }
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);

@@ -63,9 +63,17 @@ Todo con código propio, usando el fork solo como guía de comportamiento. **Sol
 | NVG-RMP (NVGRM) | Veredicto de la tabla PAT del CPU (¿el write-combining de BAR1 es real? las tablas "fix PAT" de AMD dejan la entrada 6 en UC-); publica `xnvg-pat`; `nvgpatwc=1` repone la entrada 6 a WC en todos los CPU | `kernel/xnu/include/nvxnu_pat.h`, `kpi/nvxnu_kpi_xnu.c` | solo lectura y registro; escribe con `nvgpatwc=1` | `host/test_pat.c` 25 checks |
 | NVG-ACC (NVGA) | Ritmo de las lecturas RM de la telemetría: una lectura lenta (> 500 ms) pausa 20 s, tres seguidas la paran hasta el reinicio (un firmware sin respuesta ya no sujeta los cerrojos del RM ni frena el apagado) | `kernel/accel/kext/nvga_fam_perf_core.c` | activo | `test_nvga_fam_perf` 259 checks |
 
+Segunda tanda (11-dic), igual criterio (código propio desde las especificaciones PCIe/CTA-861; solo host):
+
+| Kext | Hueco cerrado | Dónde | Estado por defecto | Pruebas de host |
+|---|---|---|---|---|
+| NVG-RMP | Enlace PCIe negociado frente a lo que soporta la tarjeta (x16 en ranura x4, Gen1), plan de ASPM L1 (capacidades + latencia aceptada por la tarjeta), tamaño de BAR por sondeo y rango asignado por el firmware, estado de ReBAR, máquina de estados de RTD3 (suspender, `_OFF`; `_ON`, reanudar) | `kernel/xnu/include/nvxnu_pcie.h`, `nvxnu_rtd3.h`, `kpi/nvxnu_service.cpp` | `xnvg-pcie` solo lectura; ASPM y RTD3 **sin enganchar** (necesitan K1) | `host/test_pcie.c` 260 checks |
+| NVG-FBR | Capacidad HDR del monitor desde su EDID (bloque CTA-861 HDR Static Metadata, colorimetría BT.2020, luminancias) y los metadatos del infoframe; publica `nvg-hdr` | `kernel/nvgfb/include/nvgfb_hdr.h`, `src/nvgfb_hdr.c`, `NVGFramebuffer.cpp` | solo lectura; **no se emite HDR** (IOGraphics no tiene atributo público; falta superficie FP16/PQ) | `host/test_hdr.c` 31 checks |
+| NVG-MTL | Política del paginador de VRAM: qué imágenes residentes pasan a memoria de sistema (LRU, no en uso ni en vuelo, protección reciente, forzado) y espera sin bloqueo tras el desalojo | `metal/core/nvg_pager.h` | **sin enganchar**: falta la migración de la imagen y la reescritura de su ranura | `test_pager.c` 17 checks |
+
 Además, arreglos de build de host heredados: inicializadores designados en `block_refused` (gcc/clang con `-Werror`) y el doble `nvg_s3_nvuc_unknown_kind` de `test_shader_cache.c`. `test_present_xproc` falla igual sin estos cambios con Mesa 25.2 (no tocado).
 
-**Lo que sigue faltando frente al fork** (por kext, ver las tablas de arriba): NVG-RMP: tabla de fences y espera de eventos del RM (`nvrm_fence_table`, `nvrm_evwait`), notas de canal, política de arranque/apagado de BAR1 grande, DMA/IOMMU, RTD3/ASPM (portátiles); NVG-FBR: cola de bloques de VRAM por clase y borrado por copy engine, HDR, DDC/I2C y retroiluminación, rotación y modos DSR/surround, sueño/despertar; NVG-ACC: desalojo de residencia y multi-GPU; NVG-MTL: Metal 4 completo (cola, command buffer, encoders, compilador), desalojo de residencia (res2), constantes de función de estructura/array, RT en GPU.
+**Lo que sigue faltando frente al fork** (por kext, ver las tablas de arriba): NVG-RMP: tabla de fences y espera de eventos del RM (`nvrm_fence_table`, `nvrm_evwait`), notas de canal, política de arranque/apagado de BAR1 grande, DMA/IOMMU, enganchar ASPM/RTD3 (portátiles, K1); NVG-FBR: cola de bloques de VRAM por clase y borrado por copy engine, emitir HDR, DDC/I2C y retroiluminación, rotación y modos DSR/surround, sueño/despertar; NVG-ACC: desalojo de residencia y multi-GPU; NVG-MTL: Metal 4 completo (cola, command buffer, encoders, compilador), migración de imágenes para el paginador (res2), constantes de función de estructura/array, RT en GPU.
 
 ## Validación host de esta revisión
 

@@ -42,3 +42,6 @@ $CC $SAN -std=c11 -Wall -Wextra -Werror -I "$X/include" "$X/src/nvxnu_rmt_new.c"
 # NVGRM: page attribute table verdict (nvxnu_pat.h), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_pat.c" -o "$O/test_pat"
 "$O/test_pat"
+# NVGRM: PCIe link / ASPM / BAR sizing / runtime D3 (nvxnu_pcie.h, nvxnu_rtd3.h), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_pcie.c" -o "$O/test_pcie"
+"$O/test_pcie"
