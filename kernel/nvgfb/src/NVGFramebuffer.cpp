@@ -84,6 +84,7 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile SInt32 fFlipEvents = 0;                /* FLIP_OCCURRED on our head's primary layer, not yet consumed */
     volatile SInt32 fHead = -1;                     /* head being driven, read by the callbacks */
     volatile SInt64 fVblCount = 0;
+    volatile SInt64 fVblDelivered = 0, fVblRegs = 0, fVblStates = 0;   /* ioreg: did the vblank reach IOFramebuffer's client (K1 24H241 14:59: apps stopped refreshing) */
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
@@ -574,6 +575,8 @@ void NVGFramebuffer::publishFlipStats()
         { "sem-stale", f->sem_stale }, { "cancels", f->cancels }, { "hard-abandons", f->hard_abandons },
         { "pending", f->queued != NVGFB_NO_INDEX }, { "nocommits", f->nocommits }, { "waited-vblanks", f->waited_vblanks },
         { "notifier", fNotif != nullptr }, { "vblanks", (unsigned long long)fVblCount },
+        { "vbl-delivered", (unsigned long long)fVblDelivered }, { "vbl-registers", (unsigned long long)fVblRegs },
+        { "vbl-state-changes", (unsigned long long)fVblStates }, { "vbl-on", __atomic_load_n(&fVblOn, __ATOMIC_ACQUIRE) ? 1ull : 0ull },
         /* gamma, hardware cursor and VRR (nvgfb_gc): what a K1 needs to see that they ran */
         { "gamma-commits", fGc ? fGc->gamma_commits : 0 }, { "gamma-fails", fGc ? fGc->gamma_fails : 0 },
         { "cursor-commits", fGc ? fGc->cursor_commits : 0 }, { "cursor-fails", fGc ? fGc->cursor_fails : 0 },
@@ -599,7 +602,7 @@ void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
         }
         IOLockUnlock(fb->fConnLock);
     }
-    if (proc && !fb->fStopping) proc(target, ref);
+    if (proc && !fb->fStopping) { OSIncrementAtomic64(&fb->fVblDelivered); proc(target, ref); }
     if (target) target->release();
     fb->release();   /* the retain kick() took */
 }
@@ -1779,6 +1782,7 @@ IOReturn NVGFramebuffer::registerForInterruptType(IOSelect type, IOFBInterruptPr
         IOLockLock(fConnLock);
         if (fVblProc) { IOLockUnlock(fConnLock); return kIOReturnBusy; }
         fVblProc = proc; fVblTarget = target; fVblRef = ref;
+        OSIncrementAtomic64(&fVblRegs);
         __atomic_store_n(&fVblOn, true, __ATOMIC_RELEASE);
         IOLockUnlock(fConnLock);
         if (iref) *iref = (void *)&fVblProc;
@@ -1818,6 +1822,7 @@ IOReturn NVGFramebuffer::setInterruptState(void *iref, UInt32 state)
         IOLockLock(fConnLock);
         if (!fVblProc) { IOLockUnlock(fConnLock); return kIOReturnNotReady; }
         __atomic_store_n(&fVblOn, state != 0, __ATOMIC_RELEASE);
+        OSIncrementAtomic64(&fVblStates);
         IOLockUnlock(fConnLock); return kIOReturnSuccess;
     }
     if (iref == (void *)&fConnProc && fConnLock) {
