@@ -566,6 +566,10 @@ void NVGFramebuffer::publishFlipStats()
         { "sem-stale", f->sem_stale }, { "cancels", f->cancels }, { "hard-abandons", f->hard_abandons },
         { "pending", f->queued != NVGFB_NO_INDEX }, { "nocommits", f->nocommits }, { "waited-vblanks", f->waited_vblanks },
         { "notifier", fNotif != nullptr }, { "vblanks", (unsigned long long)fVblCount },
+        /* gamma, hardware cursor and VRR (nvgfb_gc): what a K1 needs to see that they ran */
+        { "gamma-commits", fGc ? fGc->gamma_commits : 0 }, { "gamma-fails", fGc ? fGc->gamma_fails : 0 },
+        { "cursor-commits", fGc ? fGc->cursor_commits : 0 }, { "cursor-fails", fGc ? fGc->cursor_fails : 0 },
+        { "vrr-on", fGc ? (unsigned long long)fGc->vrr_on : 0 },
     };
     for (unsigned i = 0; i < sizeof kv / sizeof kv[0]; i++) {
         OSNumber *n = OSNumber::withNumber(kv[i].v, 64);
