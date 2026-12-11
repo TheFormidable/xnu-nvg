@@ -179,6 +179,33 @@ static void device_tests(struct nvg_device *d)
     CHECK(good); CHECK(edge);
     CHECK(o[37 * 23] == 0);
 
+    /* 2b. more groups than maxComputeWorkGroupCount in y (K1: MetalTest bigGrid, 2 x 70000 groups wrote only 4464 rows) */
+    {
+        struct nvg_buffer *bi = mk(d, 140000 * 4, NVG_STORAGE_SHARED), *bo = mk(d, 140000 * 4, NVG_STORAGE_SHARED),
+                          *bf = mk(d, 140000 * 16, NVG_STORAGE_SHARED);
+        for (uint32_t i = 0; i < 140000; i++) ((uint32_t *)bi->contents)[i] = i * 5 + 3;
+        c = nvg_cmd_create(d, q);
+        nvg_compute_begin(c);
+        nvg_compute_set_kernel(c, k);
+        nvg_compute_set_buffer(c, 0, bi, 0);
+        nvg_compute_set_buffer(c, 1, bo, 0);
+        uint32_t mc[2] = { 2, 7 };
+        nvg_compute_set_bytes(c, 2, mc, sizeof mc);
+        nvg_compute_set_buffer(c, 3, bf, 0);
+        uint32_t big[3] = { 2, 70000, 1 }, one3[3] = { 1, 1, 1 };
+        CHECK(nvg_compute_dispatch_groups(c, big, one3) == 0);
+        nvg_compute_end(c);
+        run(d, q, c);
+        uint32_t *bov = bo->contents, *bfv = bf->contents;
+        int bg = 1, bp = 1;
+        for (uint32_t i = 0; i < 140000; i++) {
+            bg &= bov[i] == (i * 5 + 3) * 2 + 7;
+            bp &= (bfv[4 * i + 1] & 0xffff) == i % 2 && (bfv[4 * i + 1] >> 16) == ((i / 2) & 0xffff);
+        }
+        CHECK(bg); CHECK(bp);
+        nvg_buffer_destroy(d, bi); nvg_buffer_destroy(d, bo); nvg_buffer_destroy(d, bf);
+    }
+
     /* 3. serial hazards: dispatch A writes out from in; dispatch B reads out (as buffer 0) into priv, a blit copies priv
      *    back into in's second half; a fill and a copy in another command buffer, all checked at the end */
     c = nvg_cmd_create(d, q);

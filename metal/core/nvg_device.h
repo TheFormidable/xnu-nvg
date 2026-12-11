@@ -56,6 +56,7 @@ struct nvg_device_caps {
     uint32_t pipeline_binary, external_memory_fd, external_semaphore_fd;
     uint32_t max_threads_per_group;               /* maxComputeWorkGroupInvocations */
     uint32_t max_group_size[3];
+    uint32_t max_group_count[3];       /* maxComputeWorkGroupCount: a larger dispatch is cut in slices (65535 in y and z on NVIDIA) */
     uint32_t max_threadgroup_memory;              /* maxComputeSharedMemorySize */
     /* optional, enabled when the driver has them (the frontal announces only what is here) */
     uint32_t sampler_anisotropy, image_cube_array, texture_bc;

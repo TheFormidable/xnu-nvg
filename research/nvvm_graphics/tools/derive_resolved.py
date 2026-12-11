@@ -164,7 +164,7 @@ def main():
     n, rules, obs = derive(a[0], a[1], '--no-lower' not in sys.argv)
     open_ = [(k, r) for k, r in rules.items() if r[0] == '?']
     print(f'{n} compiles, {len(rules)} (context, word) pairs, {len(rules) - len(open_)} explained, {len(open_)} open')
-    for (key, k), r in sorted(rules.items(), key=lambda t: (t[0][0], t[0][1])):
+    for (key, k), r in sorted(rules.items(), key=lambda t: (t[0][0][:6], -1 if t[0][0][6] is None else t[0][0][6], t[0][1])):
         if r[0] != 'keep':
             cls, model, kind, flags, w1, nz, dk = key
             print(f'  class 0x{cls:04x} model {model} {kind:4} flags 0x{flags:x} w1 {w1} '

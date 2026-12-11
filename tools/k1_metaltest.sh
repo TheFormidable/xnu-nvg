@@ -1,8 +1,8 @@
 #!/bin/bash
 # tools/k1_metaltest.sh [MetalTest dir]: the MetalTest runs the parity thread asked for, in one go, on a K1 with the NVGMetal of #189/#190
 # installed. No sudo. Output: k1-results/metaltest-<date>/ (run logs per pass, the refused NVuc dumps, report.json of the five).
-# MetalFX is never in --only (it aborts the whole process). Pass 1: the five failing tests with NVG_S3_DUMP_REFUSED. Passes 2-4:
-# dispatch_nonuniform_shapes alone, normal, NVG_REGION_DEBUG=1, NVG_REGION_DEBUG=2.
+# MetalFX is never in --only (it aborts the whole process). The five tests that failed on 2026-12-11 with NVG_S3_DUMP_REFUSED
+# (the region passes of dispatch_nonuniform_shapes are gone: its failure was bigGrid, 2 x 70000 groups, not the regions).
 # After it, tools/k1_oracles.sh (pb47 texel-buffer layouts, pb48 tessellation NVuc; see docs/K1-PLAN.md).
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,9 +18,5 @@ run() { # name, env..., -- args
 }
 ONLY=math_precision,int64_math,dispatch_nonuniform_shapes,texture_buffer_offsets,tessellation_quad
 run five NVG_S3_DUMP_REFUSED="$D/nuvc"
-ONLY=dispatch_nonuniform_shapes
-run dispatch-normal X=1
-run dispatch-region1 NVG_REGION_DEBUG=1
-run dispatch-region2 NVG_REGION_DEBUG=2
 ws1=$(pgrep -x WindowServer | head -1)
 echo "WindowServer $ws0 -> $ws1"; ls -la "$D/nuvc"; echo "$D"

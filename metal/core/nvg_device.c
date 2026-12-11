@@ -573,6 +573,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const VkPhysicalDeviceLimits *lim = &d->caps.props.limits;
     d->caps.max_threads_per_group = lim->maxComputeWorkGroupInvocations;
     memcpy(d->caps.max_group_size, lim->maxComputeWorkGroupSize, sizeof d->caps.max_group_size);
+    memcpy(d->caps.max_group_count, lim->maxComputeWorkGroupCount, sizeof d->caps.max_group_count);
     d->caps.max_threadgroup_memory = lim->maxComputeSharedMemorySize;
     d->ubo_align = lim->minUniformBufferOffsetAlignment > TABLE_BYTES ? lim->minUniformBufferOffsetAlignment : TABLE_BYTES;
     {   /* the types every buffer of each kind can use: ask the driver with a probe buffer */
@@ -1566,32 +1567,6 @@ int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
     return 0;
 }
 
-/* K1 instrumentation of dispatchThreads with a grid that is not a multiple of the threadgroup (MetalTest
- * dispatch_nonuniform_shapes: the first element of the edge region stayed 0 on the GPU, lavapipe passes). Every dispatch
- * of more than one region logs (at most 48 per process) its grid, its regions, their pipelines and push words, so the log
- * of one run shows which shapes fail and whether two regions share a pipeline. NVG_REGION_DEBUG=1 puts a compute barrier
- * between the regions, =2 runs them in reverse order: two runs of the failing test tell a push-constant or ordering
- * cause from a variant cause. Debug only; remove after the K1 that answers it. */
-static int region_debug(void)
-{
-    static int v = -1;
-    if (v < 0) { const char *e = getenv("NVG_REGION_DEBUG"); v = e ? atoi(e) : 0; }
-    return v;
-}
-static void region_probe(const uint32_t threads[3], const uint32_t tg[3], const struct nvg_region *reg, const VkPipeline *pipe, unsigned nr)
-{
-    static _Atomic unsigned logged;
-    if (nr < 2 || atomic_fetch_add(&logged, 1) >= 48) return;
-    fprintf(stderr, "nvg: dispatch %ux%ux%u threads, threadgroup %ux%ux%u, %u regions (NVG_REGION_DEBUG=%d):", threads[0], threads[1], threads[2],
-            tg[0], tg[1], tg[2], nr, region_debug());
-    for (unsigned i = 0; i < nr; i++) {
-        fprintf(stderr, " [local %ux%ux%u groups %ux%ux%u thread_base %u,%u,%u group_base %u,%u,%u pipeline %p]", reg[i].local[0], reg[i].local[1],
-                reg[i].local[2], reg[i].groups[0], reg[i].groups[1], reg[i].groups[2], reg[i].thread_base[0], reg[i].thread_base[1],
-                reg[i].thread_base[2], reg[i].group_base[0], reg[i].group_base[1], reg[i].group_base[2], (void *)pipe[i]);
-    }
-    fputc('\n', stderr);
-}
-
 static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t tg[3], const uint32_t groups_total[3])
 {
     struct nvg_device *d = c->d;
@@ -1633,21 +1608,30 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
     if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, k->buffer))) return -1;
     d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &set, 1, &off);
     if (nvg_cmd_args_prepare(c, NVG_LAYOUT_COMPUTE, cb, d->layout, VK_PIPELINE_BIND_POINT_COMPUTE)) return -1;
-    region_probe(threads, tg, reg, pipe, nr);
-    const int sep = nr > 1 && region_debug() == 1;   /* NVG_REGION_DEBUG=1: a compute barrier between the regions */
     for (unsigned n = 0; n < nr; n++) {
-        unsigned i = nr > 1 && region_debug() == 2 ? nr - 1 - n : n;   /* NVG_REGION_DEBUG=2: the regions in reverse order */
+        unsigned i = n;
         if (pipe[i] != c->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe[i]); c->bound = pipe[i]; }
-        uint32_t w[12];
-        nvg_dispatch_push(&reg[i], threads, groups_total, w);
-        d->vk.CmdPushConstants(cb, d->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof w, w);
-        d->vk.CmdDispatch(cb, reg[i].groups[0], reg[i].groups[1], reg[i].groups[2]);
-        if (sep && n + 1 < nr) {
-            struct nvg_hz_barriers hb = { VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT,
-                                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                                          VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT, 0, 0, NULL, 0 };
-            if (nvg_cb_barrier(c->cb, &hb)) { nvg_cmd_fail(c, -1, "barrier"); return -1; }
-        }
+        /* a region with more groups than maxComputeWorkGroupCount in a dimension (Metal allows 2 x 70000 groups, the
+         * hardware 65535 in y and z) runs in slices, each with its own group and thread base: K1 24H241 MetalTest
+         * dispatch_nonuniform_shapes' bigGrid wrote only the first 4464 rows of a 2 x 70000 dispatch */
+        uint32_t mx[3];
+        for (int k = 0; k < 3; k++) mx[k] = d->caps.max_group_count[k] ? d->caps.max_group_count[k] : 65535u;
+        for (uint32_t z0 = 0; z0 < reg[i].groups[2]; z0 += mx[2])
+            for (uint32_t y0 = 0; y0 < reg[i].groups[1]; y0 += mx[1])
+                for (uint32_t x0 = 0; x0 < reg[i].groups[0]; x0 += mx[0]) {
+                    struct nvg_region s = reg[i];
+                    const uint32_t o[3] = { x0, y0, z0 };
+                    for (int k = 0; k < 3; k++) {
+                        uint32_t left = reg[i].groups[k] - o[k];
+                        s.groups[k] = left < mx[k] ? left : mx[k];
+                        s.group_base[k] += o[k];
+                        s.thread_base[k] += o[k] * reg[i].local[k];
+                    }
+                    uint32_t w[12];
+                    nvg_dispatch_push(&s, threads, groups_total, w);
+                    d->vk.CmdPushConstants(cb, d->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof w, w);
+                    d->vk.CmdDispatch(cb, s.groups[0], s.groups[1], s.groups[2]);
+                }
     }
     return 0;
 }
