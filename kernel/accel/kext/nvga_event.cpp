@@ -23,8 +23,7 @@
 // lock (signalStamp and the RM run after it is let go), because waitForStamp calls enableStampInterrupt (which takes
 // g_ev.lock) with the event machine's own lock held.
 //
-// Memory maps: commitIntoGPUPageTable (slot 46) maps an IOSurface plane's video memory (NVGAVidMemory) at the map's
-// GPU address in NVGA's RM VA space (rm/nvga_vamap.c); system memory and memory without a plane are refused, counted.
+// Memory maps: commitIntoGPUPageTable (slot 46) succeeds for every map: the family's page tables carry no GPU work.
 #include "NVGAccelerator.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
@@ -45,9 +44,6 @@ static_assert(NVGA_EV_ABANDON_NS < NVGA_EV_FAMILY_HANG_NS, "and well before the 
 // IOAccelEventMachine2 (25G342): the stamp address table setStampBaseAddress builds (0x14b778be)
 #define EM_STAMP_TABLE 0x28
 // IOAccelMemoryMap (25G342, 0x118 bytes): its memory, flags, and the flag of a reserved (user-chosen) address
-#define MAP_MEMORY     0x18
-#define MAP_FLAGS      0x10
-#define MAP_RESERVED   0x4000u   // reserveGPUVirtualAddress (0x14bb75ae): length in +0xc8, slot 50
 
 #define PUMP_POLL_NS     (1000ull * 1000)          // no RM callbacks (nvgace off): poll while a value is pending
 #define PUMP_BACKSTOP_NS (16ull * 1000 * 1000)     // callbacks on: a missed wake-up costs at most this
@@ -388,154 +384,34 @@ void nvgak::ev_hold_armed(NVGAccelerator *a, uint32_t id, uint32_t plane, NVGARe
 
 // ---- the family's GPU page tables ----
 
-// The family's lock for a slot it may call with or without it.
-static bool map_lock(NVGAccelerator *a, bool *took)
+// The family's GPU address spaces carry no GPU work of NVGA's: Metal runs through NVGMetal's own RM mappings and the
+// display scans out by NVKMS handle, so nothing reads what a map's address would hold. A commit is the family's
+// bookkeeping and always succeeds: there is no entry to write. Refusing it failed IOAccelResource2::prepare, and with
+// it every display transaction ("transaction ID generated error 0xe00002be", K1 12-11 03:04): the RM window the map
+// went into could not be reserved (status 0x1a).
+nvga_ret_t NVGAMemoryMap::commitIntoGPUPageTable()   // slot 46: true when committed (commit_pte)
 {
-    *took = false;
-    if (nvgak::fam_held())
-        return true;
-    if (!a || !nvgak::fam_lock(a))
-        return false;
-    *took = true;
-    return true;
+    NVGA_SLOT("NVGAMemoryMap::commitIntoGPUPageTable");
+    __atomic_add_fetch(&g_ev.st.commits, 1u, __ATOMIC_RELAXED);
+    return 1;
 }
 
-enum map_why { MAP_OK = 0, MAP_SYS = 1, MAP_NO_PLANE = 2, MAP_SIZE = 3 };
-
-// Under the family's lock: what the map stands for, when it is a plane's video memory.
-static uint32_t map_target(NVGAccelerator *a, NVGAMemoryMap *m, uint32_t *h, uint64_t *va, uint64_t *bytes)
-{
-    OSObject *mem = *(OSObject *const volatile *) ((const uint8_t *) m + MAP_MEMORY);
-    NVGAVidMemory *vm = OSDynamicCast(NVGAVidMemory, mem);
-    if (!vm)
-        return MAP_SYS;   // system memory (NVGASysMemory): its RM object is the next step (§12)
-    NVGAResource *res = OSDynamicCast(NVGAResource, (OSObject *) vm->nv.res);
-    struct nvga_plane *p = res && res->nv.id ? core_plane(nvgak::a4_core(a), res->nv.id, res->nv.plane) : nullptr;
-    if (!p || !p->rm_memory || !vm->nv.backed)
-        return MAP_NO_PLANE;
-    const uint32_t flags = *(const volatile uint32_t *) ((const uint8_t *) m + MAP_FLAGS);
-    uint64_t len = (flags & MAP_RESERVED) ? (uint64_t) m->getAssignedGPUVirtualAddressLength() : (uint64_t) m->getLength();
-    if (len > UINT64_MAX - 0xfffu) return MAP_SIZE;
-    len = (len + 0xfffu) & ~0xfffull;
-    if (!len || len > p->vram_bytes)
-        return MAP_SIZE;   // more GPU addresses than the plane has memory: refused, never a partial map
-    *h = p->rm_memory;
-    *va = (uint64_t) m->getGPUVirtualAddress();
-    *bytes = len;
-    return MAP_OK;
-}
-
-nvga_ret_t NVGAMemoryMap::commitIntoGPUPageTable()   // slot 46: true when committed (commit_pte 0x14bb77d0)
-{
-    // A pipe's framebuffer resource (nvga_present.cpp): the family must map it for the pipe to become active; no GPU
-    // work goes through these page tables (A3m §4), so there is no entry to write.
-    NVGAVidMemory *fbres = OSDynamicCast(NVGAVidMemory, *(OSObject *const volatile *) ((const uint8_t *) this + MAP_MEMORY));
-    if (fbres && fbres->nv.fbres) {
-        NVGA_SLOT("NVGAMemoryMap::commitIntoGPUPageTable (framebuffer resource)");
-        return 1;
-    }
-    NVGAccelerator *a = nvgak::accelerator();
-    bool took;
-    if (!map_lock(a, &took)) {
-        NVGA_NOT_YET("NVGAMemoryMap::commitIntoGPUPageTable (no family lock)");
-        return 0;
-    }
-    struct nvga_rm *rm = nvgak::a4_rm(a);
-    uint32_t h = 0;
-    uint64_t va = 0, bytes = 0;
-    const uint32_t why = rm ? map_target(a, this, &h, &va, &bytes) : (uint32_t) MAP_NO_PLANE;
-    uint32_t st = why;
-    if (why == MAP_OK) {
-        if (nv.committed && h == nv.h_memory && va == nv.va && bytes == nv.bytes) {
-            if (took) nvgak::fam_unlock(a);
-            return 1;
-        }
-        if (nv.committed && nvga_vamap_unmap(rm, &g_ev.va, nv.h_memory, nv.va) != 0) {
-            g_ev.st.commit_failed++;
-            if (took) nvgak::fam_unlock(a);
-            return 0;
-        }
-        nv.committed = 0;
-        if (!g_ev.va.open && !__atomic_load_n(&g_ev.stop, __ATOMIC_ACQUIRE))
-            nvga_vamap_open(&g_ev.va);
-        st = nvga_vamap_map(rm, &g_ev.va, h, va, bytes);
-        if (st == 0) {
-            nv.h_memory = h, nv.va = va, nv.bytes = bytes, nv.committed = 1;
-            g_ev.st.commits++;
-        } else {
-            g_ev.st.commit_failed++;
-        }
-    } else {
-        why == MAP_SYS ? g_ev.st.commit_sys++ : g_ev.st.commit_no_plane++;
-    }
-    if (took)
-        nvgak::fam_unlock(a);
-    if (why == MAP_SYS)
-        NVGA_NOT_YET("NVGAMemoryMap::commitIntoGPUPageTable refused (system memory)");
-    else if (why != MAP_OK)
-        NVGA_NOT_YET("NVGAMemoryMap::commitIntoGPUPageTable refused (not a plane's video memory)");
-    else if (st)
-        NVGA_NOT_YET("NVGAMemoryMap::commitIntoGPUPageTable refused by the RM");
-    else
-        NVGA_SLOT("NVGAMemoryMap::commitIntoGPUPageTable");
-    return st == 0 ? 1 : 0;
-}
-
-static void map_release(NVGAMemoryMap *m)
-{
-    NVGAccelerator *a = nvgak::accelerator();
-    bool took;
-    if (!m->nv.committed || !map_lock(a, &took))
-        return;
-    if (struct nvga_rm *rm = nvgak::a4_rm(a))
-        nvga_vamap_unmap(rm, &g_ev.va, m->nv.h_memory, m->nv.va);
-    m->nv.committed = 0;
-    g_ev.st.releases++;
-    if (took)
-        nvgak::fam_unlock(a);
-}
-
-nvga_ret_t NVGAMemoryMap::releaseFromGPUPageTable()   // slot 47 (release_pte 0x14bb7488)
+nvga_ret_t NVGAMemoryMap::releaseFromGPUPageTable()   // slot 47 (release_pte)
 {
     NVGA_SLOT("NVGAMemoryMap::releaseFromGPUPageTable");
-    map_release(this);
+    __atomic_add_fetch(&g_ev.st.releases, 1u, __ATOMIC_RELAXED);
     return 0;
 }
 
-// update_pte (0x14bb7834): after the map's event, when its memory changed (flag 0x400). The mapping follows the plane's
-// current video memory: unchanged, nothing; moved, unmapped and mapped again; gone, unmapped.
-nvga_ret_t NVGAMemoryMap::updateGPUPageTable()   // slot 48
+nvga_ret_t NVGAMemoryMap::updateGPUPageTable()   // slot 48 (update_pte): nothing was written, nothing follows
 {
     NVGA_SLOT("NVGAMemoryMap::updateGPUPageTable");
-    NVGAccelerator *a = nvgak::accelerator();
-    bool took;
-    if (!map_lock(a, &took))
-        return 0;
-    g_ev.st.updates++;
-    struct nvga_rm *rm = nvgak::a4_rm(a);
-    uint32_t h = 0;
-    uint64_t va = 0, bytes = 0;
-    const uint32_t why = rm ? map_target(a, this, &h, &va, &bytes) : (uint32_t) MAP_NO_PLANE;
-    if (rm && nv.committed && (why != MAP_OK || h != nv.h_memory || va != nv.va || bytes != nv.bytes)) {
-        if (nvga_vamap_unmap(rm, &g_ev.va, nv.h_memory, nv.va) != 0) {
-            g_ev.st.commit_failed++;
-            if (took) nvgak::fam_unlock(a);
-            return 0;
-        }
-        nv.committed = 0;
-        if (why == MAP_OK && nvga_vamap_map(rm, &g_ev.va, h, va, bytes) == 0) {
-            nv.h_memory = h, nv.va = va, nv.bytes = bytes, nv.committed = 1;
-            g_ev.st.remaps++;
-        }
-    }
-    if (took)
-        nvgak::fam_unlock(a);
+    __atomic_add_fetch(&g_ev.st.updates, 1u, __ATOMIC_RELAXED);
     return 0;
 }
 
 void NVGAMemoryMap::free()   // slot 18
 {
-    map_release(this);
     IOAccelMemoryMap::free();
 }
 
