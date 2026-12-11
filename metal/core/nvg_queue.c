@@ -31,6 +31,7 @@ struct part {
     int touched;                     /* something was recorded into vk through nvg_cb_vk / nvg_cb_barrier */
 };
 
+struct cbpin { void *a, *b; nvg_cb_unpin_fn fn; };
 struct nvg_cb {
     struct nvg_cq *cq;
     VkCommandPool pool;              /* one pool per command buffer: Metal records command buffers of one queue on
@@ -57,6 +58,9 @@ struct nvg_cb {
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
     struct nvg_hz *hz;               /* local tracker, created on first use */
+    struct cbpin *pins;              /* resources this command buffer keeps from being moved (nvg_cb_pin) */
+    uint32_t npins, cappins;
+    uint32_t *pinht, pinhtcap;       /* open-addressing index of pins (entry + 1; 0 empty) */
     VkCommandBuffer prologue;        /* barriers resolved at submit time; allocated on first need */
     VkResult prep;                   /* submit-time preparation result */
     /* times */
@@ -204,8 +208,53 @@ static void read_ticks(struct nvg_pq *pq, struct nvg_cb *cb)
     cb->ticks_ok = 1;
 }
 
+/* ---- pins ------------------------------------------------------------------------------------------------------ */
+/* A command buffer pins what it has recorded a handle of (nvg_cb_pin) until it completes, fails or is dropped; the
+ * unpin runs before the command buffer leaves the pending list, so nothing deferred on nvg_pq_retired can be freed
+ * under it. */
+static void cb_unpin_all(struct nvg_cb *cb)
+{
+    for (uint32_t i = 0; i < cb->npins; i++) cb->pins[i].fn(cb->pins[i].a, cb->pins[i].b);
+    cb->npins = 0;
+    if (cb->pinht) memset(cb->pinht, 0, cb->pinhtcap * sizeof *cb->pinht);
+}
+static uint32_t pin_hash(const void *a, const void *b, uint32_t cap)
+{
+    uint64_t x = ((uint64_t)(uintptr_t)a * 0x9e3779b97f4a7c15ull) ^ ((uint64_t)(uintptr_t)b * 0xc2b2ae3d27d4eb4full);
+    return (uint32_t)(x >> 29) & (cap - 1);
+}
+int nvg_cb_pin(struct nvg_cb *cb, void *a, void *b, nvg_cb_unpin_fn fn)
+{
+    if (!cb || !fn || cb->committed) return -1;
+    if (cb->pinhtcap) {
+        for (uint32_t i = pin_hash(a, b, cb->pinhtcap), k = 0; k < cb->pinhtcap; i = (i + 1) & (cb->pinhtcap - 1), k++) {
+            uint32_t e = cb->pinht[i];
+            if (!e) break;
+            if (cb->pins[e - 1].a == a && cb->pins[e - 1].b == b) return 1;
+        }
+    }
+    if (cb->npins * 2 >= cb->pinhtcap) {   /* load factor 1/2: rebuild the index at twice the size */
+        uint32_t nc = cb->pinhtcap ? cb->pinhtcap * 2 : 64;
+        uint32_t *n = calloc(nc, sizeof *n);
+        if (!n) return -1;
+        for (uint32_t j = 0; j < cb->npins; j++) {
+            uint32_t i = pin_hash(cb->pins[j].a, cb->pins[j].b, nc);
+            while (n[i]) i = (i + 1) & (nc - 1);
+            n[i] = j + 1;
+        }
+        free(cb->pinht); cb->pinht = n; cb->pinhtcap = nc;
+    }
+    if (grow((void **)&cb->pins, &cb->cappins, cb->npins, sizeof *cb->pins)) return -1;
+    cb->pins[cb->npins] = (struct cbpin){ a, b, fn };
+    uint32_t i = pin_hash(a, b, cb->pinhtcap);
+    while (cb->pinht[i]) i = (i + 1) & (cb->pinhtcap - 1);
+    cb->pinht[i] = ++cb->npins;
+    return 0;
+}
+
 static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
 {
+    cb_unpin_all(cb);
     if (err == VK_SUCCESS) read_ticks(pq, cb);
     pthread_mutex_lock(&pq->mu);
     cb->error = err;
@@ -922,6 +971,8 @@ struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult
 
 static void cb_free_struct(struct nvg_cb *cb)
 {
+    cb_unpin_all(cb);
+    free(cb->pins); free(cb->pinht);
     nvg_hz_destroy(cb->hz);
     for (uint32_t i = 0; i < cb->capparts; i++) { free(cb->parts[i].waits); free(cb->parts[i].signals); }
     free(cb->parts); free(cb->xvk);
@@ -963,6 +1014,7 @@ static void cb_unref(struct nvg_cb *cb)
 }
 static void cb_recycle(struct nvg_cb *cb)
 {
+    cb_unpin_all(cb);   /* dropped before it completed (never committed, or failed on submit) */
     struct nvg_cq *cq = cb->cq;
     pthread_mutex_lock(&cq->mu);
     cb->next_cb = cq->free;

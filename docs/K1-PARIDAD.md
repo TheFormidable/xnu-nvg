@@ -30,7 +30,8 @@ ioreg -rxw0 -c NVGAccelerator | grep -E 'pace-'
 2. **Cursor**: mover el ratón unos segundos, pasar sobre ventanas y el Dock. Esperado: sin parpadeo ni cursor doble; `cursor-commits` sube, `cursor-fails` = 0.
 3. **VRR**: el MP242L no lo soporta; esperado `vrr-on` = 0 y ningún efecto. No cuenta como fallo.
 4. **Puerta de VRAM** (NVGMetal): `NVG_VRAM_GATE=1 <app Metal que llene VRAM>` desde Terminal. Esperado en el log: líneas `SPILLED ... soft VRAM gate` cuando queda poco margen y ninguna textura -2. Para WindowServer hace falta el entorno que da el instalador: no activarla ahí en este arranque.
-5. **PAT** (solo si 2 dijo UC-): segundo arranque con `nvgpatwc=1`; esperado `xnvg-pat` "entry 6 = WC (put back)" y subida a VRAM más rápida; si el sistema se vuelve inestable, quitar el boot-arg.
+5. **Paginador de VRAM** (NVGMetal, opcional): `NVG_PAGER=1 NVG_VRAM_GATE=1 <app Metal que llene VRAM>`. Esperado en stderr: `nvg: pager is moving N MiB of cold images to system memory`, sin texturas -2 ni colores corruptos al volver a usar lo movido. Pegar las líneas del paginador. No activarlo en WindowServer en este arranque.
+6. **PAT** (solo si 2 dijo UC-): segundo arranque con `nvgpatwc=1`; esperado `xnvg-pat` "entry 6 = WC (put back)" y subida a VRAM más rápida; si el sistema se vuelve inestable, quitar el boot-arg.
 
 ## 4. Qué pegar de vuelta
 
@@ -43,6 +44,5 @@ La salida de los tres `ioreg` de arriba antes y después de las pruebas 1-2, y `
 | ASPM L1 (`nvxnu_aspm_plan`) | decide, no escribe | falta leer el puerto superior y un K1 que lo valide |
 | RTD3 (`nvxnu_rtd3.h`) | máquina de estados | exige `_PR3` en la placa; es un portátil/ACPI; no aplica a este hackintosh de sobremesa |
 | Emitir HDR | solo capacidad (`nvg-hdr`) | IOGraphics no tiene atributo público y faltan superficie FP16/PQ; el monitor es SDR, así que no se puede validar aquí |
-| Migración de imágenes para el paginador (`nvg_pager.h`) | solo política | NVGMetal no registra qué command buffers (aun sin enviar) usan cada textura; mover una imagen con comandos grabados rompería. Primero hace falta ese registro de uso |
 | Tabla de fences / espera de eventos del fork | no aplica | son el contrato entre su kext y NVK; nuestra pila usa los holds y el event machine de NVGA y los semáforos de NVGMetal |
 | DDC/I2C y retroiluminación | no aplica con este monitor | la KAPI de NVKMS no los expone; irían por RM controls y un monitor DDC/CI |

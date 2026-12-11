@@ -40,7 +40,7 @@ struct tvk {
  * function that needs it is refused with the reason, never approximated. */
 struct tfeat { int anisotropy, cube_array, mirror_clamp, minmax, storage_ms, bc; };
 
-struct imap_e { nvg_rid rid; VkImage image; VkImageAspectFlags aspect; };
+struct imap_e { nvg_rid rid; VkImage image; VkImageAspectFlags aspect; struct nvg_texture *tex; };
 struct samp;
 struct linal { uint32_t mtl; uint64_t align; };
 
@@ -56,8 +56,16 @@ struct tdev {
     struct linal *lin; size_t nlin, caplin;
     pthread_mutex_t xmu;              /* CPU copies through the GPU (replace / read of optimal textures) */
     struct nvg_cq *cq;
+    struct nvg_cq *pcq;               /* the pager's copies (pmu) */
     struct nvg_buffer *stage;         /* their staging buffer (Shared), grown by powers of two */
     atomic_int hooked;                /* the argument hook is registered */
+    /* the VRAM pager (nvg_texture_pager.c): textures it may move, the pager's own serial lock, and the wait of a pin
+     * that meets a move in progress */
+    struct nvg_texture *mv_head;      /* td->mu */
+    pthread_mutex_t pmu;
+    pthread_cond_t mvcv;              /* td->mu */
+    int pager_on;
+    _Atomic uint64_t pg_moves, pg_bytes, pg_refused, pg_failed;   /* statistics */
 };
 extern const struct nvg_args_hook nvg_tex_args_hook;
 
@@ -80,6 +88,14 @@ struct tpkg {
     struct att *att; size_t natt, capatt;
     void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */
     void *on_release_arg;
+    /* the pager (roots only) */
+    int movable;                      /* own memory, optimal tiling, one sample, colour: the pager may move it */
+    _Atomic int vram;                         /* its memory is device-local */
+    _Atomic int pins;                 /* command buffers that hold this image's handles (nvg_tex_pin) */
+    _Atomic int moving;               /* a move is in progress: pins wait for it */
+    _Atomic uint64_t last_use;        /* nvg_pq_committed + 1 at the latest pin */
+    struct nvg_texture *mv_prev, *mv_next;   /* td->mu: the list of movable textures */
+    int mv_on;
 };
 static inline struct tpkg *tpkg(const struct nvg_texture *t) { return (struct tpkg *)t->package; }
 
@@ -92,6 +108,21 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
                 uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags handle_types, struct nvg_texture **out,
                 char *why, size_t why_len);
 void nvg_tex_on_release(struct nvg_texture *t, void (*fn)(struct nvg_device *, void *), void *arg);
+
+/* ---- pins and the pager (nvg_texture_pager.c) ---------------------------------------------------------------------- */
+struct nvg_cmd;
+/* The command buffer of c keeps t's handles (image, views, descriptor slot) valid until it completes: call before
+ * reading any of them. A failure to pin fails the command buffer. Cheap and idempotent per command buffer. */
+void nvg_tex_pin(struct nvg_cmd *c, struct nvg_texture *t);
+/* The same for a resource id (useResource); ids that are not movable textures are ignored. */
+void nvg_tex_pin_rid(struct nvg_cmd *c, nvg_rid rid);
+/* Registration of a movable root texture, and its removal (before its last reference goes). */
+void nvg_tex_pager_add(struct nvg_device *d, struct tdev *td, struct nvg_texture *t);
+void nvg_tex_pager_remove(struct tdev *td, struct nvg_texture *t);
+/* Drops one reference of a root (pager and pins use it). */
+void nvg_tex_unref(struct nvg_device *d, struct nvg_texture *t);
+/* Makes the pager hook of the device when NVG_PAGER=1 (called once, when the device's texture state is made). */
+void nvg_tex_pager_init(struct nvg_device *d, struct tdev *td);
 
 /* aspect for copies of the texture's format: color, depth, stencil, or both */
 VkImageAspectFlags nvg_tex_aspect(const struct nvg_texture *t);

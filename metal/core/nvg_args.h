@@ -56,6 +56,8 @@ struct nvg_args_heap_info nvg_args_heap_info(struct nvg_device *d);
 /* A texture's index: sampled (or VK_NULL_HANDLE) at binding 0, storage (or VK_NULL_HANDLE) at binding 2. 0 on failure,
  * with the reason. */
 uint32_t nvg_args_heap_texture(struct nvg_device *d, VkImageView sampled, VkImageView storage, char *why, size_t why_len);
+/* Rewrites the views of an index that exists (the VRAM pager moved the image). Only when no command buffer holds it. */
+void nvg_args_heap_update_texture(struct nvg_device *d, uint32_t index, VkImageView sampled, VkImageView storage);
 /* A texture buffer's index (same space as textures): uniform texel view at 3, storage texel view at 4. */
 uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, VkBufferView storage, char *why, size_t why_len);
 uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, size_t why_len);
