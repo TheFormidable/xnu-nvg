@@ -28,6 +28,8 @@ Comprobación (sin sudo), debe decir el bundle nuevo y ningún `STOP`: `/Users/i
 
 **A3. Boot-args del stick K1** (los de siempre más lo de paridad): `-v nvgfbearly=1 nvgahold=1 nvgfbgamma=1 nvgfbvrr=1`. **No** `nvgpatwc=1` todavía (solo si la lectura de `xnvg-pat` dice UC-). El stick debe ser `k1uvm-acc` (RMP #100).
 
+**Boot-args mínimos (11-dic, desde que NVGA/NVGFB se compilen con este cambio):** basta `-v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1` (+ `nvgfbgamma=1` solo para la prueba B5). `xnvg>=1` ya enciende NVGA, NVGAccelerator y NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son ahora el comportamiento por defecto. Interruptores de emergencia: `nvga=0`, `nvgaccel=0`, `nvgfb=0`, `nvgfbearly=0`, `nvgahold=0`, `nvgadesk=0`. `nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Los builds `*-k1plan2` ya hechos **no** llevan este cambio: con ellos se sigue usando la línea anterior.
+
 **A4. Apagado limpio**: menú Apple → Reiniciar (o pedírselo al hilo del Mac), luego arrancar K1 desde el USB.
 
 ## Fase B · En K1 (pruebas, ~10 min con el escritorio puesto)

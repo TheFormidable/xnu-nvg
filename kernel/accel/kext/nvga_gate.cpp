@@ -38,6 +38,7 @@
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSNumber.h>
+#include "nvga_bootarg.h"
 #include <sys/proc.h>
 #include <sys/sysctl.h>
 #include <string.h>
@@ -79,14 +80,12 @@ static IOService *nvga_rm_service(IOService *provider)
 
 IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
 {
-    int on = 0;
     char build[32] = {0};
-    if (!PE_parse_boot_argn("nvga", &on, sizeof(on)) || on != 1)
+    if (!nvga_gate_on("nvga"))   // K1 mode (xnvg>=1) is enough; nvga=0 is the emergency switch
         return nullptr;
     // A3m: a second opt-in of its own, so that a K1 boot can carry NVGAControl (nvga=1) without the accelerator, whose
     // first boots may disturb WindowServer (docs/NVGA-A3m-metal.md §6)
-    on = 0;
-    if (!PE_parse_boot_argn("nvgaccel", &on, sizeof(on)) || on != 1)
+    if (!nvga_gate_on("nvgaccel"))
         return nullptr;
     if (!nvgak::layout_allows(provider))   // A6: logged and published by the guard
         return nullptr;
