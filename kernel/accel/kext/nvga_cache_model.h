@@ -150,25 +150,26 @@ static inline void nvga_po_words(volatile uint16_t *w, uint16_t bit, uint32_t va
         w[6] = (uint16_t) (w[6] & ~bit);
 }
 
-/* A CPU writer may have changed the IOSurface since NVGA last made its video memory current: the IOSurface's two
- * counters (shared page +0xc, bumped by processorDataUpdated and set_current_device_cache, and +0x10, bumped by
- * unlockSurface; 25G342) are not what NVGA saw. Read without the IOSurface's lock: a torn or racing read only makes
- * NVGA page on once more. */
+/* A CPU writer may have changed the IOSurface since NVGA last made its video memory current: the IOSurface's seed (shared page
+ * +0xc, the low half of the counters: bumped by processorDataUpdated and set_current_device_cache; 25G342) is not what NVGA saw.
+ * This is what IOSurfaceGetSeed returns, and what the fork compares (nvmtl_vram_tag_current: its tag is the seed of its last
+ * write; a read-only lock does not move it). +0x10 (the high half) counts every unlockSurface, a read-only lock's too (the CPU
+ * route of NVGMetal and the compositor's reads take one a frame): it is not a write and is not looked at. K1 24H241 17:35, with
+ * it compared: 30 page-ons a second, 17.5 MiB each, with the desktop quiet. Read without the IOSurface's lock: a torn or racing
+ * read only makes NVGA page on once more. */
 static inline int nvga_po_cpu_may_have_written(uint64_t seen, int seen_valid, uint64_t now)
 {
-    return !seen_valid || seen != now;
+    return !seen_valid || (uint32_t) seen != (uint32_t) now;
 }
 
-/* NVGA's own IOSurfaceDeviceCache::setCurrent bumps +0xc (the low half of the counters), so without this every grant and export
- * paged the surface on again (K1 24H241 16:5x: 277 page-ons in 10 s, 17.5 MiB each, 28 a second, one per flip). When nothing
- * else had moved since the acquire (seen == before) and +0x10 (unlockSurface, a CPU unlock; the high half) did not change
- * across the call, the bump is NVGA's own and the counters seen become what the call left; otherwise seen stays and the next
- * acquire pages on. */
+/* NVGA's own IOSurfaceDeviceCache::setCurrent bumps the seed too (the fork records the seed after its own dirty mark for the same
+ * reason): when nothing else had moved it since the acquire (seen == before), the bump is NVGA's own and the seed seen becomes
+ * what the call left; otherwise seen stays and the next acquire pages on. */
 static inline uint64_t nvga_po_absorb_own(uint64_t seen, int seen_valid, uint64_t before, uint64_t after)
 {
-    if (!seen_valid || seen != before || (after >> 32) != (before >> 32))
+    if (!seen_valid || (uint32_t) seen != (uint32_t) before)
         return seen;
-    return after;
+    return (seen & ~0xffffffffull) | (uint32_t) after;
 }
 
 /* P6: getLevelOffset (slot 60) and getBackingLevelOffset (61) of a plane NVGA owns. A plane is one face and one
