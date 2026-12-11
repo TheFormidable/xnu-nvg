@@ -110,7 +110,7 @@ class NVGFramebuffer : public IOFramebuffer {
     thread_call_t fCurCall = nullptr;
     SInt32 fCurX = 0, fCurY = 0;
     bool fCurVis = false, fCurSent = false;
-    bool fNoGamma = true, fNoCursor = true;         /* off unless boot-args nvgfbgamma=1 / nvgfbcursor=1 */
+    bool fNoGamma = true, fNoCursor = true;         /* gamma: boot-arg nvgfbgamma=1; cursor: on unless nvgfbcursor=0 */
     bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
     UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
     static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
@@ -346,9 +346,12 @@ bool NVGFramebuffer::start(IOService *provider)
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall || !fPollCall) return false;
     fStartLock = IOLockAlloc();
     if (!fStartLock) return false;
-    /* opt-in until a K1 has run them: boot-args nvgfbgamma=1 and nvgfbcursor=1 (the cursor then reports itself as hardware) */
+    /* gamma is opt-in until a K1 has run it: boot-arg nvgfbgamma=1. The hardware cursor is on (nvgfbcursor=0 turns it
+     * off): the software cursor is drawn into the boot surface, which the screen no longer scans out once the display
+     * pipe flips its own surfaces (K1 12-11 03:14: no pointer). */
     fNoGamma = !nvgfbArgIs1("nvgfbgamma");
-    fNoCursor = !nvgfbArgIs1("nvgfbcursor");
+    int cursorArg = 1;
+    fNoCursor = PE_parse_boot_argn("nvgfbcursor", &cursorArg, sizeof cursorArg) && cursorArg == 0;
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
