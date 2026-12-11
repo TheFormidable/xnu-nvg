@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-oracle-run.sh TAG [SECONDS] [--sweep|--render|--ca|--local|--switch] (pb-gkey-run.sh --oracle | --oracle-sweep): pb41, the oracle of NVGMetal's
+# research/nvvm_graphics/pb/pb-oracle-run.sh TAG [SECONDS] [--sweep|--render|--ca|--local|--switch|--texel|--tess] (pb-gkey-run.sh --oracle | --oracle-sweep): pb41, the oracle of NVGMetal's
 # fixed pipeline layouts (metal/core/nvg_device.h: compute {args, empty, heap}, graphics {vertex args, fragment args,
 # heap}, 48 B of push constants). layout_oracle.c creates the driver's own SPIR-V pipelines against the device's layouts
 # with CAPTURE_DATA and exports every stage's binary; nothing is dispatched or drawn.
@@ -12,13 +12,16 @@
 #   --ca (pb44): the same with layout_oracle's Core Animation variants (color formats, premultiplied blending, write masks)
 #   --local (pb45): the same with layout_oracle's local-memory variants (fragment, vertex and compute)
 #   --switch (pb46): the same with layout_oracle's switch variants (BRX jump tables, NVuc sections 0x10 and 4624)
+#   --texel (pb47) and --tess (pb48): WITH the hook (LOWERDUMP, like the plain run): layouts that do not exist in NVGMetal
+#   yet. texel: set 0 with texel-buffer bands, or with mutable descriptors (a texture_buffer's [[texture(n)]]); tess: the
+#   graphics layout with the tessellation stages, and quad and triangle tessellated pipelines (NVuc of every stage)
 # In the cloud: derive_resolved.py --no-lower --c-rules per model gives the rules of each layout, a lower.txt of each
 # layout its layout.txt, and the exports each layout's S3 state block.
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, o1/probe.log, o1/*.{key,bin}, hook-o1/}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb; RA=$X/research/nvvm_graphics
-T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }
+T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-oracle-run.sh: $D exists"; exit 2; }
 bash "$P/build_oracle_macos.sh" || exit 2
@@ -37,7 +40,7 @@ if [ $SW = 1 ]; then
 else
   ( cd "$D/o1" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/o1/glcache" NVG_LINK_INTERPOSE="$H" \
       NVG_AIR2NVVM_DIR="$D/hook-o1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET= \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/o1/probe.log" 2>&1 )
+      "$X/s145/run_to.sh" "$S" "$B" "$ICD" $HM > "$D/o1/probe.log" 2>&1 )
 fi
 rc=$?
 echo "== o1 rc=$rc"; grep -E '^ORACLE ' "$D/o1/probe.log" | cut -c1-200

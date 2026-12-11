@@ -321,7 +321,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
-    const char *want[16]; uint32_t nw = 0;
+    const char *want[20]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
@@ -358,6 +358,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     else if (has_ext(ext, ne, "VK_EXT_calibrated_timestamps")) { d->caps.calibrated_timestamps = 2; want[nw++] = "VK_EXT_calibrated_timestamps"; }
     int want_rt = (info->flags & NVG_DEV_RAY_TRACING) && has_ext(ext, ne, "VK_KHR_acceleration_structure") &&
                   has_ext(ext, ne, "VK_KHR_ray_query") && has_ext(ext, ne, "VK_KHR_deferred_host_operations");
+    const int probe_mut = (info->flags & NVG_DEV_PROBE) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -372,7 +373,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkPhysicalDeviceRayQueryFeaturesKHR frq = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
     VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT fpg = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PAGEABLE_DEVICE_LOCAL_MEMORY_FEATURES_EXT };
     VkPhysicalDeviceMemoryPriorityFeaturesEXT fmp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT };
+    VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT fmut = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT };
     void *ftail = divisor ? (void *)&fdiv : NULL;
+    if (probe_mut) { fmut.pNext = ftail; ftail = &fmut; }
     if (pageable_ext) { fpg.pNext = ftail; fmp.pNext = &fpg; ftail = &fmp; }
     if (want_rt) { frq.pNext = ftail; fas.pNext = &frq; ftail = &fas; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
@@ -490,6 +493,13 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkPhysicalDeviceMemoryPriorityFeaturesEXT emp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT,
                                                       .memoryPriority = VK_TRUE };
     if (d->caps.pageable) { epg.pNext = e13.pNext; emp.pNext = &epg; e13.pNext = &emp; }
+    VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT emut = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT,
+                                                              .mutableDescriptorType = VK_TRUE };
+    if (probe_mut && fmut.mutableDescriptorType) {
+        d->caps.mutable_descriptors = 1;
+        emut.pNext = e13.pNext; e13.pNext = &emut;
+        want[nw++] = "VK_EXT_mutable_descriptor_type";
+    }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
@@ -526,6 +536,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
     e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
     e2.features.vertexPipelineStoresAndAtomics = f2.features.vertexPipelineStoresAndAtomics;
+    if ((info->flags & NVG_DEV_PROBE) && f2.features.tessellationShader) { e2.features.tessellationShader = VK_TRUE; d->caps.tessellation = 1; }
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
