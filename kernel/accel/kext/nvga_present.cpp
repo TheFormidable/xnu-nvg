@@ -114,11 +114,16 @@ struct ps_flip {                           // a flip the core asked for, for the
 
 struct ps_done { uint32_t head, home; int32_t status; };
 
-enum { REC_FREE = 0, REC_QUEUED = 1, REC_DONE = 2 };
+// REC_PENDING (0.6.22): performTransaction only notes the transaction; the work loop queues it in the core under the family's
+// lock. The family calls performTransaction under the display pipe's lock and its own paths take the accelerator's lock first,
+// so taking the accelerator's lock there deadlocked the two (K1 24H241 16:03). The fork's performTransaction takes none.
+enum { REC_FREE = 0, REC_QUEUED = 1, REC_DONE = 2, REC_PENDING = 3 };
 struct ps_rec {
     const void *txn;
     uint32_t state, head, surface, plane;
     uint64_t t_commit;
+    OSObject *surf;                        // REC_PENDING: retained, until the work loop queued it or gave it up
+    uint32_t pplane, tries;
 };
 
 struct nvga_pipe_state {
@@ -731,6 +736,33 @@ static struct {
     struct NvKmsKapiMemory *fg[PS_KM];
 } g_run;
 
+static uint32_t ps_queue(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t vsync, struct ps_rec *rec);
+
+// Pending transactions that cannot be queued (no core, no lock path): completed without a scan-out, never left for good.
+static void ps_drop_pending(void)
+{
+    OSObject *drop[PS_PIPES * PS_RECS];
+    unsigned n = 0;
+    IOLockLock(g_ps.lock);
+    for (unsigned i = 0; i < PS_PIPES; i++) {
+        struct nvga_pipe_state *s = g_ps.pipes[i];
+        for (unsigned j = 0; s && j < PS_RECS; j++)
+            if (s->recs[j].state == REC_PENDING) {
+                if (s->recs[j].surf)
+                    drop[n++] = s->recs[j].surf;
+                const void *txn = s->recs[j].txn;
+                bzero(&s->recs[j], sizeof(s->recs[j]));
+                s->recs[j].txn = txn;
+                s->recs[j].state = REC_DONE;
+                s->refused++;
+                s->signal = true;
+            }
+    }
+    IOLockUnlock(g_ps.lock);
+    for (unsigned i = 0; i < n; i++)
+        drop[i]->release();
+}
+
 static void ps_run(void)
 {
     NVGAccelerator *a = g_ps.a;
@@ -810,6 +842,52 @@ static void ps_run(void)
                     m->size = ps_round(((uint64_t) idx[i] + 1) * g_ps.rm->sem_stride, 4096);
                     m->ss = nullptr;
                 }
+                // the transactions performTransaction left (REC_PENDING), queued in the core now, under the family's lock
+                for (unsigned i = 0; i < PS_PIPES; i++) {
+                    for (unsigned j = 0; j < PS_RECS; j++) {
+                        IOLockLock(g_ps.lock);
+                        struct nvga_pipe_state *s = g_ps.pipes[i];
+                        if (!s || s->recs[j].state != REC_PENDING) {
+                            IOLockUnlock(g_ps.lock);
+                            continue;
+                        }
+                        OSObject *surf = s->recs[j].surf;
+                        const uint32_t pl = s->recs[j].pplane, tries = s->recs[j].tries;
+                        const void *txn = s->recs[j].txn;
+                        IOLockUnlock(g_ps.lock);
+                        struct ps_rec r;
+                        bzero(&r, sizeof(r));
+                        const uint32_t st = ps_queue(a, surf, pl, 1, &r);
+                        bool give_up = false;
+                        IOLockLock(g_ps.lock);
+                        s = g_ps.pipes[i];   // the pipe may have gone meanwhile (its record with it, the surface released there)
+                        if (s && s->recs[j].state == REC_PENDING && s->recs[j].txn == txn) {
+                            if (st == NVGA_ST_OK) {
+                                r.txn = txn;
+                                r.state = REC_QUEUED;
+                                s->recs[j] = r;
+                                s->ours++;
+                                give_up = true;   // the surface is released below: the core holds what it needs
+                            } else if (st == NVGA_ST_LIMIT && tries < 200) {
+                                s->recs[j].tries = tries + 1;   // the next pass or tick asks again
+                                more = true;
+                            } else {
+                                s->refused++;
+                                s->last_refusal = st;
+                                bzero(&s->recs[j], sizeof(s->recs[j]));
+                                s->recs[j].txn = txn;
+                                s->recs[j].state = REC_DONE;   // completed without a scan-out: the next one carries newer content
+                                s->signal = true;
+                                give_up = true;
+                            }
+                        } else {
+                            surf = nullptr;
+                        }
+                        IOLockUnlock(g_ps.lock);
+                        if (give_up && surf)
+                            surf->release();
+                    }
+                }
                 IOLockLock(g_ps.lock);
                 for (unsigned i = 0; i < PS_PIPES; i++) {
                     struct nvga_pipe_state *s = g_ps.pipes[i];
@@ -824,8 +902,12 @@ static void ps_run(void)
                     waiting |= core->heads[h].q[0].state == NVGA_TX_WAITING;
                 woken = waiting && g_ps.rm && g_ps.rm->sem_wakeups && nvga_pres_waits_woken(core);
                 snap = g_ps.pres.stats;
+            } else {
+                ps_drop_pending();
             }
             nvgak::fam_unlock(a);
+        } else {
+            ps_drop_pending();
         }
 
         // without it: flips, forgets, imports, the pool
@@ -1182,6 +1264,9 @@ static void ps_pipe_gone(NVGADisplayPipe *p)
             g_ps.pipes[i] = nullptr;
     p->ps = nullptr;
     IOLockUnlock(g_ps.lock);
+    for (unsigned j = 0; j < PS_RECS; j++)
+        if (s->recs[j].state == REC_PENDING && s->recs[j].surf)
+            s->recs[j].surf->release();
     IOFree(s, sizeof(*s));
 }
 
@@ -1273,42 +1358,25 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
         return ps_complete_now(s, txn);
     }
     s->from_resource += by_resource ? 1 : 0;
-    // K1 24H241 16:03 (nvgace=1): the family runs performTransaction under the display pipe's lock, and its own paths take
-    // the accelerator's lock first and the pipe's second. Waiting here for the accelerator's lock deadlocked the two
-    // ("NVGADisplayPipe" and "NVGAccelerator" threads, WindowServer's watchdog, panic). After 200 ms the transaction is
-    // completed without a scan-out (the next one carries newer content) and the pipe's lock goes back.
-    if (!nvgak::fam_lock_for(a, 200)) {
-        s->lock_timeouts++;
-        return ps_complete_now(s, txn);
-    }
+    // No lock of the family's here (see REC_PENDING): the transaction is left for the work loop.
     unsigned slot = PS_RECS;
     IOLockLock(g_ps.lock);
     for (unsigned j = 0; j < PS_RECS && slot == PS_RECS; j++)
         if (s->recs[j].state == REC_FREE)
             slot = j;
+    if (slot != PS_RECS) {
+        bzero(&s->recs[slot], sizeof(s->recs[slot]));
+        surf->retain();
+        s->recs[slot].txn = txn;
+        s->recs[slot].surf = surf;
+        s->recs[slot].pplane = plane;
+        s->recs[slot].state = REC_PENDING;
+    }
     IOLockUnlock(g_ps.lock);
     if (slot == PS_RECS) {
-        nvgak::fam_unlock(a);
         s->full++;
         return (nvga_ret_t) kIOReturnNotReady;
     }
-    struct ps_rec rec;
-    bzero(&rec, sizeof(rec));
-    const uint32_t st = ps_queue(a, surf, plane, 1, &rec);
-    if (st == NVGA_ST_OK) {
-        rec.txn = txn;
-        rec.state = REC_QUEUED;
-        IOLockLock(g_ps.lock);   // before the family's lock goes: the work loop sees it with the queue it belongs to
-        s->recs[slot] = rec;
-        IOLockUnlock(g_ps.lock);
-    }
-    nvgak::fam_unlock(a);
-    if (st != NVGA_ST_OK) {
-        s->refused++;
-        s->last_refusal = st;
-        return st == NVGA_ST_LIMIT ? (nvga_ret_t) kIOReturnNotReady : ps_complete_now(s, txn);
-    }
-    s->ours++;
     ps_kick();
     return kIOReturnSuccess;
 }
