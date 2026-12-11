@@ -230,6 +230,15 @@ public:
 
 OSDefineMetaClassAndStructors(NVGFramebuffer, IOFramebuffer)
 
+// The class IOKit creates (Info.plist IOClass). CoreDisplay (24H241, GetGPUVendorForFramebufferService) reads the GPU
+// vendor from the framebuffer's class name: without "Intel", "AMD", "AppleParavirt" or "NVDA" in it, it never uses
+// IOPresentment and the frames stay on the legacy surface path (black screen). NullMoth's is NVRMNVDAFramebuffer.
+// Matching by "NVGFramebuffer" still finds it, as its superclass.
+class NVGNVDAFramebuffer : public NVGFramebuffer {
+    OSDeclareDefaultStructors(NVGNVDAFramebuffer)
+};
+OSDefineMetaClassAndStructors(NVGNVDAFramebuffer, NVGFramebuffer)
+
 static void nvgfbWaitRegister(NVGFramebuffer *fb);
 static void nvgfbWaitUnregister(NVGFramebuffer *fb);
 
