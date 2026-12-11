@@ -104,6 +104,9 @@ else
   echo "UNWIND_BRIDGE SKIP: needs macOS and ld.lld for the ELF fixture"
 fi
 
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 test_heap_profile.c -o ../build/test_heap_profile
+../build/test_heap_profile
+
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_card.c -o ../build/test_rm_card
 ../build/test_rm_card
 
