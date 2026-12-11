@@ -434,6 +434,7 @@ int main(void)
            cp->vertex_divisor, cp->vertex_divisor_zero, cp->external_memory_host,
            (unsigned long long)cp->host_pointer_alignment, cp->drm_format_modifier, cp->calibrated_timestamps);
     {   /* the unified memory manager: the working set follows the driver's budget, never above the heap, never zero */
+        CHECK(!cp->pageable || cp->memory_budget);   /* the driver's pager needs its figures */
         const uint64_t ws = nvg_device_working_set(d);
         CHECK(ws > 0 && ws <= cp->device_local_bytes);
         const char *had = getenv("NVG_WS_RESERVE_MB");
@@ -452,6 +453,13 @@ int main(void)
         pthread_mutex_lock(&d->mu); const struct nvg_alloc_stats again = nvg_alloc_stats(d->alloc); pthread_mutex_unlock(&d->mu);
         CHECK(again.blocks == b0 && again.pooled == kept.pooled - 1);
         nvg_dev_free_memory(d, &al2);
+        /* a priority hint on a dedicated allocation: reaches the driver's pager when it has one, nothing otherwise */
+        struct nvg_allocation big;
+        CHECK(nvg_dev_alloc_memory(d, 0, 5u << 20, 4096, &big, NULL) == 0 && big.dedicated);
+        nvg_dev_memory_priority(d, &big, 0.8f);
+        nvg_dev_memory_priority(d, &al2, 0.8f);   /* a freed, non-dedicated one: ignored */
+        printf("test_device: driver pages device-local memory: %u\n", cp->pageable);
+        nvg_dev_free_memory(d, &big);
     }
     nvg_dev_set_args_hook(d, NVG_EXT_APPS, &test_hook);
     device_tests(d);
