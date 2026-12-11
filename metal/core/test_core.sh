@@ -31,6 +31,10 @@ rm -f "$out.tool" "$out.glvc"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.vg" "$here/test_vramgate.c" && "$out.vg" || { rm -f "$out.vg"; exit 1; }
 rm -f "$out.vg"
+# the VRAM pager policy (which resident images move out when the card is short)
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.pg" "$here/test_pager.c" && "$out.pg" || { rm -f "$out.pg"; exit 1; }
+rm -f "$out.pg"
 # execution model (NVGMetal M3): resource ids, hazards, allocator
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"
