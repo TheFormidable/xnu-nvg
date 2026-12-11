@@ -22,7 +22,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 T=$(cd "${1:?OGKM_TREE}" && pwd) || exit 2
 mkdir -p "${2:?OUT_DIR}" && O=$(cd "$2" && pwd) || exit 2
 X=$(cd "$(dirname "$0")" && pwd); A=$(cd "$X/.." && pwd)
-ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.6.15
+ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.6.16
 LOG=$O/build.log; SUM=$O/nvga-a3m-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }

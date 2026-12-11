@@ -427,6 +427,13 @@ static uint32_t map_target(NVGAccelerator *a, NVGAMemoryMap *m, uint32_t *h, uin
 
 nvga_ret_t NVGAMemoryMap::commitIntoGPUPageTable()   // slot 46: true when committed (commit_pte 0x14bb77d0)
 {
+    // A pipe's framebuffer resource (nvga_present.cpp): the family must map it for the pipe to become active; no GPU
+    // work goes through these page tables (A3m §4), so there is no entry to write.
+    NVGAVidMemory *fbres = OSDynamicCast(NVGAVidMemory, *(OSObject *const volatile *) ((const uint8_t *) this + MAP_MEMORY));
+    if (fbres && fbres->nv.fbres) {
+        NVGA_SLOT("NVGAMemoryMap::commitIntoGPUPageTable (framebuffer resource)");
+        return 1;
+    }
     NVGAccelerator *a = nvgak::accelerator();
     bool took;
     if (!map_lock(a, &took)) {

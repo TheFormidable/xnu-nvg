@@ -162,6 +162,7 @@ public:
     nvga_ret_t performTransaction(IOAccelDisplayPipeTransaction2 *) override;
     nvga_ret_t isTransactionComplete(IOAccelDisplayPipeTransaction2 *) override;
     nvga_ret_t framebuffer_terminated() override;
+    nvga_ret_t initFramebufferResource(unsigned int, IOAccelResource2 *) override;   // slot 267
     NVGA_IOFAM_PURE_IOAccelLegacyDisplayPipe
     NVGA_IOFAM_FORWARD_IOAccelLegacyDisplayPipe
 
