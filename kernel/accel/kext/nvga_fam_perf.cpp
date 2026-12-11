@@ -127,6 +127,7 @@ static void publish_diag(struct nvga_perf *p, const char *rm_state)
     set_num(d, "merges-written", p->merges_written);
     p->a->setProperty("nvga-perf", d);
     d->release();
+    nvgak::a4_publish_copy_stats(p->a);
 }
 
 // ---- the sampler (private work loop) ----

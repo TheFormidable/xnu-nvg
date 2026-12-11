@@ -32,6 +32,7 @@ void count_call(unsigned kind, uint32_t selector, IOReturn rc);
 // nvga_surf.cpp (A4, docs/NVGA-A4-superficies.md): NVGA's own user client and IOSurface planes in video memory
 // state of A4 at start (no RM call, no GPU open): NVGRM's table and the PCI function; false: no memory
 bool a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, uint32_t slot, uint32_t function);
+void a4_publish_copy_stats(NVGAccelerator *a);   // ioreg "nvga-copy-stats": what the page-on/page-off copies cost
 // before the family stops: every plane paged off if its video memory is the newest copy, then freed; RM closed
 void a4_stop(NVGAccelerator *a);
 // Publisher work loop: retire detached planes once outstanding work is complete.

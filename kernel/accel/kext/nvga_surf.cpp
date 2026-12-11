@@ -185,6 +185,8 @@ static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t
 static struct nvga_a4 *g_a4;   // one accelerator: a4_copy finds the wrapped copy here
 
 // The core's page-on/page-off: the IOSurface's pages are wired (prepare) for the copy and only for it.
+static struct { volatile uint64_t calls, bytes, ns, max_ns, failed; } g_copy_stats[2];   // [0] page-off, [1] page-on
+
 static uint32_t a4_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram)
 {
     struct nvga_a4 *s = __atomic_load_n(&g_a4, __ATOMIC_ACQUIRE);
@@ -196,9 +198,44 @@ static uint32_t a4_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
         IOLog("NVGA: A4: prepare de la IOSurface 0x%x\n", p);
         return 1;
     }
+    uint64_t t0 = 0, t1 = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
     uint32_t st = s->rm_copy(ctx, rm_memory, sys_cookie, bytes, to_vram);
+    absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
     md->complete(to_vram ? kIODirectionOut : kIODirectionIn);
+    const int k = to_vram ? 1 : 0;
+    const uint64_t dt = t1 - t0;
+    OSIncrementAtomic64((volatile SInt64 *) &g_copy_stats[k].calls);
+    OSAddAtomic64((SInt64) bytes, (volatile SInt64 *) &g_copy_stats[k].bytes);
+    OSAddAtomic64((SInt64) dt, (volatile SInt64 *) &g_copy_stats[k].ns);
+    if (dt > g_copy_stats[k].max_ns) g_copy_stats[k].max_ns = dt;
+    if (st) OSIncrementAtomic64((volatile SInt64 *) &g_copy_stats[k].failed);
     return st;
+}
+
+// ioreg "nvga-copy-stats": page-off (the CPU reads video memory, BAR1 reads ran at 9 MiB/s on the 11th K1) and page-on
+// counted, with the bytes and the wall time they took. K1 24H241 15:51: WindowServer's thread spent 90% in the kernel
+// at 12 flips a second and nothing said where.
+void nvgak::a4_publish_copy_stats(NVGAccelerator *a)
+{
+    OSDictionary *d = OSDictionary::withCapacity(12);
+    if (!d)
+        return;
+    static const char *const names[2] = { "page-off", "page-on" };
+    for (int k = 0; k < 2; k++) {
+        char key[32];
+        const struct { const char *suffix; uint64_t v; } kv[] = {
+            { "-calls", g_copy_stats[k].calls }, { "-mib", g_copy_stats[k].bytes >> 20 },
+            { "-ms", g_copy_stats[k].ns / 1000000ull }, { "-max-ms", g_copy_stats[k].max_ns / 1000000ull },
+            { "-failed", g_copy_stats[k].failed },
+        };
+        for (unsigned i = 0; i < sizeof kv / sizeof kv[0]; i++) {
+            snprintf(key, sizeof key, "%s%s", names[k], kv[i].suffix);
+            if (OSNumber *n = OSNumber::withNumber(kv[i].v, 64)) { d->setObject(key, n); n->release(); }
+        }
+    }
+    a->setProperty("nvga-copy-stats", d);
+    d->release();
 }
 
 // ---- state ----
