@@ -158,7 +158,7 @@ struct nvg_allocation {
     uint32_t dedicated;     /* 1: memory is this allocation's own */
     uint32_t block, node;   /* internal */
 };
-struct nvg_alloc_stats { uint64_t blocks, block_bytes, dedicated, dedicated_bytes, used_bytes, allocations; };
+struct nvg_alloc_stats { uint64_t blocks, block_bytes, dedicated, dedicated_bytes, used_bytes, allocations, pooled, pooled_bytes; };
 struct nvg_allocator;
 struct nvg_allocator *nvg_allocator_create(nvg_block_alloc_fn alloc, nvg_block_free_fn release, void *ctx);
 /* Frees every block; the caller has freed its allocations first (they are counted as leaks in the return value). */
@@ -166,8 +166,15 @@ uint64_t nvg_allocator_destroy(struct nvg_allocator *a);
 /* align must be a power of two (VkMemoryRequirements::alignment). Returns 0, or the callback's error, or -1 for a
  * bad argument. */
 int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint64_t align, struct nvg_allocation *out);
-/* Releases the range; an empty block is given back to the driver at once (no cache yet: measured first). */
+/* Releases the range. A block that becomes empty is kept for reuse while fewer than the pool's maximum are kept
+ * (nvg_alloc_set_pool; 0 at creation: given back at once) and given back to the driver otherwise. */
 void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al);
+/* The most empty blocks kept for reuse (the unified memory manager sets it from the driver's budget, nvg_memmgr.h);
+ * lowering it gives the surplus back now. */
+void nvg_alloc_set_pool(struct nvg_allocator *a, uint32_t max_blocks);
+/* Gives back every kept empty block (a request the driver refused is retried after this by nvg_alloc itself).
+ * Returns how many were released. */
+uint32_t nvg_alloc_trim(struct nvg_allocator *a);
 struct nvg_alloc_stats nvg_alloc_stats(const struct nvg_allocator *a);
 
 #endif
