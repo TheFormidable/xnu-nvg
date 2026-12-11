@@ -52,6 +52,21 @@ El fork organiza sus funciones de producto en más componentes que las extension
 
 La referencia es el README y el índice de documentación de Fable, leídos en `fable` (`README.md`, blob `69f7fbafd4d22c53ce262f649f8784a49bbc7dde`; `docs/README.md`, blob `460e64dba3d4878324e77bf9910b793bb6e5ef4e`) junto con el commit fijado al inicio. La tabla compara el alcance de producto anunciado; no implica que cada afirmación de Fable haya sido verificada independientemente.
 
+## Avance 11-dic: huecos de los cuatro kext (hilo "Completar NVG-RMP, FBR, ACC y MTL")
+
+Todo con código propio, usando el fork solo como guía de comportamiento. **Solo pruebas de host; nada probado en la GPU.** Lo que depende de hardware queda **apagado por defecto** hasta que un K1 lo ejecute.
+
+| Kext | Hueco del fork cerrado | Dónde | Estado por defecto | Pruebas de host |
+|---|---|---|---|---|
+| NVG-FBR (NVGFramebuffer) | Gamma (LUT de salida, formato nvidia-drm, dos ranuras, un fallo conserva la anterior), cursor por hardware (plano A8R8G8B8 premultiplicado, mover = solo posición), VRR, escala de gamma por canal (CoreDisplay), suelo de reserva 4K y ajuste de EDID tardío | `kernel/nvgfb/src/nvgfb_gc.c`, `NVGFramebuffer.cpp` | gamma `nvgfbgamma=1`, cursor `nvgfbcursor=1`, VRR `nvgfbvrr=1`; escala de gamma siempre | `host/test_gc.c` 100 checks + 452 del núcleo |
+| NVG-MTL (NVGMetal) | Puerta suave de VRAM: con `VK_EXT_memory_budget`, una imagen que no deje margen (1/16 del presupuesto, 64-512 MiB) va a memoria de sistema antes de que el driver la rechace | `metal/core/nvg_vramgate.h`, `nvg_device.c`, `nvg_texture.c` | apagada; `NVG_VRAM_GATE=1` | `test_vramgate.c` 18 checks |
+| NVG-RMP (NVGRM) | Veredicto de la tabla PAT del CPU (¿el write-combining de BAR1 es real? las tablas "fix PAT" de AMD dejan la entrada 6 en UC-); publica `xnvg-pat`; `nvgpatwc=1` repone la entrada 6 a WC en todos los CPU | `kernel/xnu/include/nvxnu_pat.h`, `kpi/nvxnu_kpi_xnu.c` | solo lectura y registro; escribe con `nvgpatwc=1` | `host/test_pat.c` 25 checks |
+| NVG-ACC (NVGA) | Ritmo de las lecturas RM de la telemetría: una lectura lenta (> 500 ms) pausa 20 s, tres seguidas la paran hasta el reinicio (un firmware sin respuesta ya no sujeta los cerrojos del RM ni frena el apagado) | `kernel/accel/kext/nvga_fam_perf_core.c` | activo | `test_nvga_fam_perf` 259 checks |
+
+Además, arreglos de build de host heredados: inicializadores designados en `block_refused` (gcc/clang con `-Werror`) y el doble `nvg_s3_nvuc_unknown_kind` de `test_shader_cache.c`. `test_present_xproc` falla igual sin estos cambios con Mesa 25.2 (no tocado).
+
+**Lo que sigue faltando frente al fork** (por kext, ver las tablas de arriba): NVG-RMP: tabla de fences y espera de eventos del RM (`nvrm_fence_table`, `nvrm_evwait`), notas de canal, política de arranque/apagado de BAR1 grande, DMA/IOMMU, RTD3/ASPM (portátiles); NVG-FBR: cola de bloques de VRAM por clase y borrado por copy engine, HDR, DDC/I2C y retroiluminación, rotación y modos DSR/surround, sueño/despertar; NVG-ACC: desalojo de residencia y multi-GPU; NVG-MTL: Metal 4 completo (cola, command buffer, encoders, compilador), desalojo de residencia (res2), constantes de función de estructura/array, RT en GPU.
+
 ## Validación host de esta revisión
 
 Ejecutado el 10 de diciembre de 2026 en Intel x86_64, macOS 15.8.3, con Xcode SDK 26.2, OGKM 620.70.06, Vulkan-Headers 1.4.370 y LLVM 20.1.8:

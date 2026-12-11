@@ -64,6 +64,7 @@ struct nvgfb_gc {
     struct NvKmsKapiSurface *c_shown;
     NvS32  c_x, c_y;
     NvU64  cursor_commits, cursor_fails;
+    NvU8   vrr_on;                              /* variable refresh requested for the head (a display that supports it) */
 };
 
 /* Attach zeroed state to the device. nvgfb_light then carries the LUT and the cursor into every modeset. */
@@ -80,6 +81,10 @@ void nvgfb_gc_modeset_done(struct nvgfb_dev *d);
  * *applied is 1 when a commit went through. A failed commit keeps the previous LUT in hardware. */
 enum nvgfb_status nvgfb_gc_set_gamma(struct nvgfb_dev *d, NvU32 channels, NvU32 count, NvU32 width, const void *data,
                                      NvU32 *applied);
+/* Variable refresh rate on the driven head. NVGFB_ERR_UNSUPPORTED when the display does not offer it. Carried through
+ * modesets (nvgfb_gc_decorate). */
+enum nvgfb_status nvgfb_gc_set_vrr(struct nvgfb_dev *d, NvBool on);
+
 /* The cursor image (straight ARGB, w x h), its plane made on first use. NVGFB_ERR_UNSUPPORTED when the device cannot
  * show a premultiplied A8R8G8B8 cursor of that size. */
 enum nvgfb_status nvgfb_gc_cursor_image(struct nvgfb_dev *d, const NvU32 *argb, NvU32 w, NvU32 h);

@@ -374,6 +374,7 @@ void nvgfb_gc_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequestedC
     const struct nvgfb_gc *g;
     if (!d || !d->gc || !h) return;
     g = d->gc;
+    if (g->vrr_on) { h->modeSetConfig.vrrEnabled = NV_TRUE; h->flags.vrrEnabledChanged = NV_TRUE; }
     if (g->gamma_on && g->olut_cur) nvgfb_head_olut(h, g->olut_cur);
     if (g->csurf && g->c_have_image && g->c_visible) {
         h->cursorRequestedConfig.surface = g->csurf;
@@ -382,6 +383,26 @@ void nvgfb_gc_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequestedC
         h->cursorRequestedConfig.dstX = nvgfb_cursor_clamp(g->c_x);
         h->cursorRequestedConfig.dstY = nvgfb_cursor_clamp(g->c_y);
     }
+}
+
+enum nvgfb_status nvgfb_gc_set_vrr(struct nvgfb_dev *d, NvBool on)
+{
+    struct nvgfb_gc *g;
+    struct NvKmsKapiHeadRequestedConfig *h;
+    enum NvKmsFlipResult fr;
+    enum nvgfb_status s;
+    if (!d || !d->gc || !d->k) return NVGFB_ERR_ARGS;
+    g = d->gc;
+    if (on && gc_lit(d) && !d->disp[d->active_disp].vrr) return NVGFB_ERR_UNSUPPORTED;
+    if (!gc_lit(d)) { g->vrr_on = on ? 1 : 0; return NVGFB_OK; }   /* the next modeset carries it */
+    if ((on ? 1 : 0) == g->vrr_on) return NVGFB_OK;
+    h = gc_head_cfg(d);
+    h->modeSetConfig.vrrEnabled = on ? NV_TRUE : NV_FALSE;
+    h->flags.vrrEnabledChanged = NV_TRUE;
+    s = gc_commit(d, &fr);
+    if (s != NVGFB_OK) return s;
+    g->vrr_on = on ? 1 : 0;
+    return NVGFB_OK;
 }
 
 void nvgfb_gc_modeset_done(struct nvgfb_dev *d)

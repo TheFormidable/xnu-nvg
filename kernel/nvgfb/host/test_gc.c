@@ -229,12 +229,37 @@ static void t_cursor(void)
     free(g); free(d);
 }
 
+static void t_vrr(void)
+{
+    struct nvgfb_dev *d = mkdev(0);
+    struct nvgfb_gc *g = calloc(1, sizeof *g);
+    nvgfb_gc_attach(d, g);
+    CHECK(nvgfb_gc_set_vrr(d, NV_TRUE) == NVGFB_OK && g->vrr_on == 1);          /* not lit: stored for the next modeset */
+    { struct NvKmsKapiRequestedModeSetConfig c; memset(&c, 0, sizeof c);
+      nvgfb_gc_decorate(d, &c.headRequestedConfig[1]);
+      CHECK(c.headRequestedConfig[1].modeSetConfig.vrrEnabled && c.headRequestedConfig[1].flags.vrrEnabledChanged); }
+    d->active_disp = 0; d->mode = 0; d->head = 1; d->head_on = 1;
+    d->disp[0].vrr = 0;
+    CHECK(nvgfb_gc_set_vrr(d, NV_TRUE) == NVGFB_ERR_UNSUPPORTED);                /* lit, display without VRR */
+    d->disp[0].vrr = 1;
+    F.commits = 0;
+    CHECK(nvgfb_gc_set_vrr(d, NV_TRUE) == NVGFB_OK && F.commits == 0);           /* already on: nothing sent */
+    CHECK(nvgfb_gc_set_vrr(d, NV_FALSE) == NVGFB_OK && F.commits == 1 && g->vrr_on == 0);
+    CHECK(!F.last.headRequestedConfig[1].modeSetConfig.vrrEnabled && F.last.headRequestedConfig[1].flags.vrrEnabledChanged);
+    CHECK(!F.last.headRequestedConfig[1].flags.modeChanged);
+    CHECK(nvgfb_gc_set_vrr(d, NV_TRUE) == NVGFB_OK && F.commits == 2 && F.last.headRequestedConfig[1].modeSetConfig.vrrEnabled);
+    F.refuse_commit = 1;
+    CHECK(nvgfb_gc_set_vrr(d, NV_FALSE) == NVGFB_ERR_COMMIT && g->vrr_on == 1);   /* a refused commit changes nothing */
+    F.refuse_commit = 0;
+    nvgfb_gc_release(d); free(g); free(d);
+}
+
 int main(void)
 {
     T.versionString = "620.70.06";
     T.allocateMemory = f_amem; T.freeMemory = f_fmem; T.mapMemory = f_map; T.unmapMemory = f_unmap;
     T.createSurface = f_csurf; T.destroySurface = f_dsurf; T.applyModeSetConfig = f_apply;
-    t_pure(); t_gamma(); t_cursor();
+    t_pure(); t_gamma(); t_cursor(); t_vrr();
     printf("nvgfb gc: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

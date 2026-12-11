@@ -32,6 +32,10 @@
 #include "nvgau_core.h"
 #pragma clang diagnostic pop
 
+/* IOGraphics' attribute selectors for the per-channel gamma scale (IOGraphicsTypes.h, IOGRAPHICSTYPES_REV 54) */
+#define kIORedGammaScaleAttribute_NVGFB   kIOFBRedGammaScaleAttribute
+#define kIOGreenGammaScaleAttribute_NVGFB kIOFBGreenGammaScaleAttribute
+#define kIOBlueGammaScaleAttribute_NVGFB  kIOFBBlueGammaScaleAttribute
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
 
 static bool nvgfbArgIs1(const char *name)
@@ -106,6 +110,9 @@ class NVGFramebuffer : public IOFramebuffer {
     SInt32 fCurX = 0, fCurY = 0;
     bool fCurVis = false, fCurSent = false;
     bool fNoGamma = true, fNoCursor = true;         /* off unless boot-args nvgfbgamma=1 / nvgfbcursor=1 */
+    bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
+    UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
+    static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
     static void curFire(thread_call_param_t p, thread_call_param_t);
     static IOReturn gCursor(OSObject *o, void *, void *, void *, void *);
     static IOReturn gGamma(OSObject *o, void *args, void *, void *, void *);
@@ -332,6 +339,7 @@ bool NVGFramebuffer::start(IOService *provider)
     /* opt-in until a K1 has run them: boot-args nvgfbgamma=1 and nvgfbcursor=1 (the cursor then reports itself as hardware) */
     fNoGamma = !nvgfbArgIs1("nvgfbgamma");
     fNoCursor = !nvgfbArgIs1("nvgfbcursor");
+    fVrrArg = nvgfbArgIs1("nvgfbvrr");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
@@ -1417,6 +1425,23 @@ IOReturn NVGFramebuffer::getAttribute(IOSelect a, uintptr_t *v)
         if (v) *v = cap ? 1 : 0;
         return kIOReturnSuccess;
     }
+    case kIORedGammaScaleAttribute_NVGFB:
+    case kIOGreenGammaScaleAttribute_NVGFB:
+    case kIOBlueGammaScaleAttribute_NVGFB:
+        /* CoreDisplay asks for the per-channel scale at the login window and, unanswered, skips the display's calibration
+         * profile until a session sets one. 1.0 in 16.16 fixed point unless WindowServer set another. */
+        if (v) *v = fGammaScale[a == kIOGreenGammaScaleAttribute_NVGFB ? 1 : a == kIOBlueGammaScaleAttribute_NVGFB ? 2 : 0];
+        return kIOReturnSuccess;
+    case kIOFBVariableRefreshRate: {
+        IOReturn r = kIOReturnUnsupported;
+        if (!fVrrArg) return r;
+        readGated([&]() -> IOReturn {
+            const struct nvgfb_display *p = activeDisplay();
+            if (p && p->vrr && fGc && fD->gc == fGc) { if (v) *v = fGc->vrr_on ? 1 : 0; r = kIOReturnSuccess; }
+            return kIOReturnSuccess;
+        });
+        return r;
+    }
     case kIOPowerAttribute:
         if (v) { *v = 0; readGated([&]() -> IOReturn { *v = (fLit && fD->head_on) ? 2 : 0; return kIOReturnSuccess; }); }
         return kIOReturnSuccess;
@@ -1552,8 +1577,25 @@ void NVGFramebuffer::curFire(thread_call_param_t p, thread_call_param_t)
     me->release();   /* the retain kick() took */
 }
 
+IOReturn NVGFramebuffer::gVrr(OSObject *o, void *on, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fOpened || !fb->fGc || fb->fD->gc != fb->fGc) return kIOReturnUnsupported;
+    enum nvgfb_status s = nvgfb_gc_set_vrr(fb->fD, on ? NV_TRUE : NV_FALSE);
+    FBLOG("variable refresh %s: %s", on ? "on" : "off", nvgfb_status_name(s));
+    return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnUnsupported;
+}
+
 IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
 {
+    if (a == kIORedGammaScaleAttribute_NVGFB || a == kIOGreenGammaScaleAttribute_NVGFB || a == kIOBlueGammaScaleAttribute_NVGFB) {
+        fGammaScale[a == kIOGreenGammaScaleAttribute_NVGFB ? 1 : a == kIOBlueGammaScaleAttribute_NVGFB ? 2 : 0] = (UInt32)v;
+        return kIOReturnSuccess;
+    }
+    if (a == kIOFBVariableRefreshRate) {
+        if (!fVrrArg || !fGate || fStopping) return kIOReturnUnsupported;
+        return fGate->runAction(gVrr, (void *)(uintptr_t)(v ? 1 : 0));
+    }
     if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 2 only) */
         FBLOG("power state %lu", (unsigned long)v);
         if (!fGate) return kIOReturnNotReady;
