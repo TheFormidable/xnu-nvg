@@ -1,0 +1,3 @@
+MetalTest 0.3 on K1 (24H241), 2026-12-11 ~16:55-17:01 local (UTC-5), RTX 5050, NVGMetal bundle without #187 pageable memory.
+- report.json / run.log: last pass, the 5 failing tests alone (math_precision, int64_math, dispatch_nonuniform_shapes, texture_buffer_offsets, tessellation_quad), run 17:00:25-17:00:30. The release plugin writes no driver log (report.driver.log does not exist); run.log carries the NVG_* stderr and system-log-extract.txt the unified log of that window.
+- report-full-run2.json / run-full-run2.log: tests after metalfx_spatial: 17 PASS, 5 FAIL, 4 unsupported. run-full-run1.log: 19 PASS, then metalfx_spatial aborts the process (computeFunction must not be nil).
