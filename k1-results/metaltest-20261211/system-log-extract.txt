@@ -1,0 +1,572 @@
+17:00:20.923 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17216: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+17:00:21.135 I  kernel[0:4cad] (Quarantine) responsibility for MetalTest[3508] set to that of MetalTest[3508]: /Users/ike/nullmoth-claude/k1/metaltest-src/build/MetalTest
+17:00:21.139 Df kernel[0:4cad] map_with_linking_np: [3508(MetalTest)]: region 0, not code signed
+17:00:21.147 Df kernel[0:4cae] map_with_linking_np: [3508(MetalTest)]: region 0, not code signed
+17:00:21.153 A  MetalTest[3508:4cae] (libsystem_info.dylib) Retrieve User by ID
+17:00:21.153 I  opendirectoryd[129:4c0b] [com.apple.opendirectoryd:session] UID: 501, EUID: 501, GID: 20, EGID: 20, PID: 3508, PROC: MetalTest RPC: getpwuid, Module: SystemCache, rpc_version: 2, uid: 501
+17:00:21.153 Df MetalTest[3508:4cae] [com.apple.xpc:connection] [0x7ff078716730] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+17:00:21.153 A  MetalTest[3508:4cae] (CoreFoundation) Loading Preferences From User CFPrefsD
+17:00:21.153 A  MetalTest[3508:4cae] (CoreFoundation) Loading Preferences From User CFPrefsD
+17:00:21.154 Df MetalTest[3508:4cae] [com.apple.xpc:connection] [0x7ff079008b90] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+17:00:21.156 I  MetalTest[3508:4cae] [com.apple.CarbonCore:coreservicesdaemon] SCSession():SCSession( id=100, this=0x0x7ff079006ec0 option=65538) created, forUID=501 mach_port_t=0x2403.
+17:00:21.156 I  MetalTest[3508:4cae] [com.apple.CarbonCore:coreservicesdaemon] SCSession():SCSession( id=101, this=0x0x7ff079006fc0 option=65538) created, forUID=501 mach_port_t=0x2903.
+17:00:21.156 I  MetalTest[3508:4cae] [com.apple.CarbonCore:coreservicesdaemon] connectToCoreServicesD():Instantiating server (coreservicesd based) SCSession, port=0x2403 serverOptions=0x10002.
+17:00:21.187 A  MetalTest[3508:4cae] (libsystem_info.dylib) Membership API: translate identifier
+17:00:21.187 I  opendirectoryd[129:2e68] [com.apple.opendirectoryd:session] UID: 501, EUID: 501, GID: 20, EGID: 20, PID: 3508, PROC: MetalTest RPC: mbr_identifier_translate, Module: SystemCache, Type: <private>, Value: <private>, Requesting: <private>
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801823 size=420 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801801 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801315 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801352 size=32 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800102 size=588 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800142 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080012f size=1824 status=0x56
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800119 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801201 size=32 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801206 size=40 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080121b size=10264 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d0007f class=0x0 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x204 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d00080 class=0x0 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00080 cmd=0x288 size=3076 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x201 size=128 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x202 size=40 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x205 size=32 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d0007f native_object=0xcaf00000
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d0007f native_object=0xcaf00000 va_size=0x10000000000
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xc1d0007f object=0xbeef0003 class=0x80 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x202 size=40 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x201 size=128 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x202 size=40 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x205 size=32 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x102 size=108 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+17:00:21.706 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #1: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+17:00:21.707 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade: the 1 calls before (a refusal):
+17:00:21.707 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+17:00:21.707 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade: the 8 calls before (a refusal):
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc01c4634 ok
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0202 class=0x70 status=0x0
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x80110 attr=0x16000000 size=0x10000 free=0x0
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x275 size=268 status=0x0
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef0032 class=0x2081 status=0x0
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d0007f object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+17:00:21.710 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #4: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+17:00:21.711 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade: the 5 calls before (a refusal):
+17:00:21.712 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc020462a rc=-1 errno=95
+17:00:21.712 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+17:00:21.712 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20803d07 size=1 status=0x0
+17:00:21.712 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x201 size=128 status=0x0
+17:00:21.712 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x205 size=32 status=0x0
+17:00:21.712 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #5: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.775 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x11a40000
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+17:00:21.776 Df MetalTest[3508:4cae] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/MetalTest/b69d2d7396d1453e86bdfea92cc0a021eb80e297ca8299cfe49c851aecd7c5fd: 189 KiB
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/MetalTest/recipes.nvgrc: 85
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: ICB               YES
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+17:00:21.961 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 10755 (registry id 0x1000003f0) for MetalTest: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+17:00:22.017 I  bluetoothd[3512:4cfa] [com.apple.CarbonCore:coreservicesdaemon] SCSession():SCSession( id=100, this=0x0x7fae28a040b0 option=65538) created, forUID=0 mach_port_t=0x3103.
+17:00:22.017 I  bluetoothd[3512:4cfa] [com.apple.CarbonCore:coreservicesdaemon] connectToCoreServicesD():Instantiating server (coreservicesd based) SCSession, port=0x3103 serverOptions=0x10002.
+17:00:22.061 Df MetalTest[3508:4cae] [com.apple.runningboard:connection] Initializing connection
+17:00:22.061 Df MetalTest[3508:4cae] [com.apple.runningboard:process] Removing all cached process handles
+17:00:22.061 Df MetalTest[3508:4cb1] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+17:00:22.061 Df MetalTest[3508:4cb1] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+17:00:22.061 Df MetalTest[3508:4cb1] [com.apple.xpc:connection] [0x7ff078758860] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+17:00:22.061 Df runningboardd[166:4ca6] [com.apple.runningboard:process] Resolved pid 3508 to [anon<MetalTest>(501):3508]
+17:00:22.061 Df runningboardd[166:4ca6] [com.apple.runningboard:process] [anon<MetalTest>(501):3508] is not RunningBoard jetsam managed.
+17:00:22.061 Df runningboardd[166:4ca6] [com.apple.runningboard:process] [anon<MetalTest>(501):3508] This process will not be managed.
+17:00:22.061 Df runningboardd[166:4ca6] [com.apple.runningboard:ttl] Now tracking process: [anon<MetalTest>(501):3508]
+17:00:22.062 I  runningboardd[166:4ca3] [com.apple.runningboard:message] PERF: Received request from [anon<MetalTest>(501):3508] (euid 501, auid 501) (persona (null)): handshakeWithRequest:
+17:00:22.062 Df runningboardd[166:4ca3] [com.apple.runningboard:connection] Setting client for [anon<MetalTest>(501):3508] as ready
+17:00:22.063 Df MetalTest[3508:4cb1] [com.apple.runningboard:connection] Handshake succeeded
+17:00:22.063 Df MetalTest[3508:4cb1] [com.apple.runningboard:connection] Identity resolved as anon<MetalTest>(501)
+17:00:22.065 Df MetalTest[3508:4cae] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+17:00:22.065 Df MetalTest[3508:4cae] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+17:00:22.066 A  MetalTest[3508:4d23] (CoreFoundation) Loading Preferences From User CFPrefsD
+17:00:22.067 E  MetalTest[3508:4d23] [com.apple.CFNetwork:Default] NSURLConnection finished with error - code -1002
+17:00:22.069 Df MetalTest[3508:4d23] [com.apple.CFNetwork:Summary] Task <FF139302-4BA0-4C9F-9868-7F5A549D6D8A>.<0> summary for task failure {transaction_duration_ms=3, response_status=-1, cache_hit=false}
+17:00:22.069 Df MetalTest[3508:4d23] [com.apple.xpc:connection] [0x7ff038707a40] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+17:00:22.070 I  MetalTest[3508:4d23] [com.apple.CoreAnalytics:client] Daemon status changed from 0 to 1
+17:00:22.077 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: render pipeline MFX_NPRenderPipelineState: no vertex function
+17:00:22.077 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: render pipeline MFX_NPRenderPipelineState: no vertex function
+17:00:22.077 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: render pipeline MFX_ScaleRenderPipelineStateV1: no vertex function
+17:00:22.077 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: render pipeline MFX_ScaleRenderPipelineStateV1: no vertex function
+17:00:22.077 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: render pipeline MFX_SharpenRenderPipelineStateV1: no vertex function
+17:00:22.077 Df MetalTest[3508:4cae] (NVGMetal) NVGMetal: render pipeline MFX_SharpenRenderPipelineStateV1: no vertex function
+17:00:22.078 E  MetalTest[3508:4cae] (Metal) -[MTLComputePipelineDescriptorInternal setComputeFunction:withType:], line 800: error '<private>'
+17:00:22.078 Df kernel[0:4cae] MetalTest[3508] Corpse allowed 1 of 5
+17:00:22.117 Df runningboardd[166:4ca3] [com.apple.runningboard:process] XPC connection invalidated: [anon<MetalTest>(501):3508]
+17:00:22.118 Df runningboardd[166:4ca3] [com.apple.runningboard:process] [anon<MetalTest>(501):3508] termination reported by proc_exit
+17:00:22.118 I  opendirectoryd[129:4b78] [com.apple.opendirectoryd:session] PID: 3508, Client: 'MetalTest', exited with 0 session(s), 0 node(s) and 0 active request(s)
+17:00:22.119 I  ReportCrash[562:445c] osa_update: Pid 3508 'MetalTest' CORPSE: Parsing KCData
+17:00:22.119 I  ReportCrash[562:445c] osa_update: Pid 3508 'MetalTest' CORPSE: Extracting
+17:00:22.227 Df runningboardd[166:4baa] [com.apple.runningboard:process] Removing process: [anon<MetalTest>(501):3508]
+17:00:22.227 I  runningboardd[166:4baa] [com.apple.runningboard:job] Cleaning out [anon<MetalTest>(501):3508] from job manager
+17:00:22.227 Df runningboardd[166:4baa] [com.apple.runningboard:general] removeJobWithInstance called for identity without existing job [anon<MetalTest>(501):3508]
+17:00:22.227 Df runningboardd[166:4baa] [com.apple.runningboard:process] Removing assertions for terminated process: [anon<MetalTest>(501):3508]
+17:00:22.227 I  runningboardd[166:4baa] [com.apple.runningboard:process] Ended tracking state for process identity anon<MetalTest>(501)
+17:00:22.397 I  ReportCrash[562:445c] osa_update: Pid 3508 'MetalTest' CORPSE: Capture Complete
+17:00:22.397 Df ReportCrash[562:445c] Formulating fatal 309 report for corpse[3508] MetalTest
+17:00:22.399 Df osanalyticshelper[636:44fd] (OSAnalytics) creating type 309 as /Users/ike/Library/Logs/DiagnosticReports/.MetalTest-2026-12-11-170022.ips
+17:00:22.400 Df osanalyticshelper[636:44fd] S3. helper service utilizing back-channel with file descriptor for payload
+17:00:22.400 I  ReportCrash[562:44f6] osa_update: Pid 3508 'MetalTest' CORPSE: Persisting
+17:00:22.403 Df osanalyticshelper[636:44fd] (OSAnalytics) Saved type '309(<private>)' report (2 of max 25) at /Users/ike/Library/Logs/DiagnosticReports/MetalTest-2026-12-11-170022.ips
+17:00:22.403 Df osanalyticshelper[636:44fd] xpc log creation type 309 result success: /Users/ike/Library/Logs/DiagnosticReports/MetalTest-2026-12-11-170022.ips
+17:00:22.403 Df ReportCrash[562:445c] (OSAnalytics) client log create type 309 result success: /Users/ike/Library/Logs/DiagnosticReports/MetalTest-2026-12-11-170022.ips
+17:00:22.403 Df ReportCrash[562:445c] no MetricKit for process MetalTest type 309 bundleId (null)
+17:00:22.406 Df ReportCrash[562:445c] recordCrashEvent; isBeta 0, log: '/Users/ike/Library/Logs/DiagnosticReports/MetalTest-2026-12-11-170022.ips'
+17:00:23.083 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17280: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+17:00:25.216 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17344: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+17:00:25.846 I  kernel[0:4d5d] (Quarantine) responsibility for MetalTest[3528] set to that of MetalTest[3528]: /Users/ike/nullmoth-claude/k1/metaltest-src/build/MetalTest
+17:00:25.849 Df kernel[0:4d5d] map_with_linking_np: [3528(MetalTest)]: region 0, not code signed
+17:00:25.856 Df kernel[0:4d5e] map_with_linking_np: [3528(MetalTest)]: region 0, not code signed
+17:00:25.862 A  MetalTest[3528:4d5e] (libsystem_info.dylib) Retrieve User by ID
+17:00:25.862 I  opendirectoryd[129:2e68] [com.apple.opendirectoryd:session] UID: 501, EUID: 501, GID: 20, EGID: 20, PID: 3528, PROC: MetalTest RPC: getpwuid, Module: SystemCache, rpc_version: 2, uid: 501
+17:00:25.862 Df MetalTest[3528:4d5e] [com.apple.xpc:connection] [0x7fc0f9714f30] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+17:00:25.862 A  MetalTest[3528:4d5e] (CoreFoundation) Loading Preferences From User CFPrefsD
+17:00:25.863 A  MetalTest[3528:4d5e] (CoreFoundation) Loading Preferences From User CFPrefsD
+17:00:25.863 Df MetalTest[3528:4d5e] [com.apple.xpc:connection] [0x7fc0f9718de0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+17:00:25.865 I  MetalTest[3528:4d5e] [com.apple.CarbonCore:coreservicesdaemon] SCSession():SCSession( id=100, this=0x0x7fc0f97171b0 option=65538) created, forUID=501 mach_port_t=0x2803.
+17:00:25.865 I  MetalTest[3528:4d5e] [com.apple.CarbonCore:coreservicesdaemon] SCSession():SCSession( id=101, this=0x0x7fc0f97172b0 option=65538) created, forUID=501 mach_port_t=0x2903.
+17:00:25.865 I  MetalTest[3528:4d5e] [com.apple.CarbonCore:coreservicesdaemon] connectToCoreServicesD():Instantiating server (coreservicesd based) SCSession, port=0x2803 serverOptions=0x10002.
+17:00:25.896 A  MetalTest[3528:4d5e] (libsystem_info.dylib) Membership API: translate identifier
+17:00:25.896 I  opendirectoryd[129:4b78] [com.apple.opendirectoryd:session] UID: 501, EUID: 501, GID: 20, EGID: 20, PID: 3528, PROC: MetalTest RPC: mbr_identifier_translate, Module: SystemCache, Type: <private>, Value: <private>, Requesting: <private>
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801823 size=420 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801801 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801315 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801352 size=32 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800102 size=588 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800142 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080012f size=1824 status=0x56
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800119 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801201 size=32 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801206 size=40 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080121b size=10264 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d00084 class=0x0 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x204 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d00085 class=0x0 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00085 cmd=0x288 size=3076 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x201 size=128 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x202 size=40 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x205 size=32 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00084 native_object=0xcaf00000
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d00084 native_object=0xcaf00000 va_size=0x10000000000
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xc1d00084 object=0xbeef0003 class=0x80 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x202 size=40 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x201 size=128 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x202 size=40 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x205 size=32 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x102 size=108 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+17:00:26.415 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #1: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+17:00:26.416 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade: the 1 calls before (a refusal):
+17:00:26.416 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+17:00:26.416 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade: the 8 calls before (a refusal):
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc01c4634 ok
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0202 class=0x70 status=0x0
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x80110 attr=0x16000000 size=0x10000 free=0x0
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x275 size=268 status=0x0
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef0032 class=0x2081 status=0x0
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d00084 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+17:00:26.418 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #4: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade: the 5 calls before (a refusal):
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc020462a rc=-1 errno=95
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20803d07 size=1 status=0x0
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x201 size=128 status=0x0
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x205 size=32 status=0x0
+17:00:26.420 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #5: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x11a40000
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+17:00:26.501 Df MetalTest[3528:4d5e] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/MetalTest/b69d2d7396d1453e86bdfea92cc0a021eb80e297ca8299cfe49c851aecd7c5fd: 189 KiB
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/MetalTest/recipes.nvgrc: 85
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: ICB               YES
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+17:00:26.683 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 10755 (registry id 0x1000003f0) for MetalTest: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+17:00:26.783 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: kernel mathOracle (32x1x1): nvg_shader: the kernel's code has opcode 0x310, which no disassembled NVuc has shown (nvg_s3_opclass.h): its memory class decides S3 state +0x2dc
+17:00:26.783 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: compute pipeline mathOracle: mathOracle (32x1x1): nvg_shader: the kernel's code has opcode 0x310, which no disassembled NVuc has shown (nvg_s3_opclass.h): its memory class decides S3 state +0x2dc (-8)
+17:00:26.785 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: kernel int64Oracle (32x1x1): nvg_s3_compute_pipeline -3: compute NVuc: section kind 23 (0x17) no driver export of that stage has shown
+17:00:26.785 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: compute pipeline int64Oracle: int64Oracle (32x1x1): nvg_s3_compute_pipeline -3: compute NVuc: section kind 23 (0x17) no driver export of that stage has shown (-3)
+17:00:27.293 Df MetalTest[3528:4d5f] (NVGMetal) NVGMetal: pipeline recipes: 85 of 85 ready in 610 ms (0 refused, 0 of another build)
+17:00:27.365 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17408: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+17:00:28.136 I  ContextStoreAgent[460:4d0e] [com.apple.launchservices:cas] information in shared memory for 0x0-0x31031 with seed 522 was still valid, so using cached info { "ApplicationType"="BackgroundOnly", , "BuildMachineOSBuild"="23A344014", , "BundleIdentifierLowerCase"="com.apple.coresimulator.coresimulatorservice", , "CFBundleDevelopmentRegion"="English", , "CFBundleExecutable"="com.apple.
+17:00:29.498 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17472: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+17:00:30.040 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: newTextureWithDescriptor:offset:bytesPerRow: (format 125, 1000x1, offset 16, bytesPerRow 16000) refused: MTLTextureTypeTextureBuffer: needs texel-buffer usage on buffers and a binding type for texel buffers in the layout (asked of the integrator); not implemented yet
+17:00:30.044 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: render pipeline : vertex buffer 0: step function 4 (tessellation): not supported (-1)
+17:00:30.044 Df MetalTest[3528:4d5e] (NVGMetal) NVGMetal: render pipeline : vertex buffer 0: step function 4 (tessellation): not supported (-1)
+17:00:30.337 I  opendirectoryd[129:4b78] [com.apple.opendirectoryd:session] PID: 3528, Client: 'MetalTest', exited with 0 session(s), 0 node(s) and 0 active request(s)
+17:00:31.682 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17536: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+17:00:33.170 Df WindowServer[159:335] (NVGMetal) NVGMetal: presentation: IOSurface 66 plane 0 BGRA8Unorm 1904x954: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1904x954 out with rows of 7680 bytes at offset 0, not the 7616 bytes a row the memory has (alloc 7326720)
+17:00:33.178 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 66 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+17:00:33.398 Df WindowServer[159:335] (NVGMetal) NVGMetal: presentation: IOSurface 65 plane 0 BGRA8Unorm 1904x954: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1904x954 out with rows of 7680 bytes at offset 0, not the 7616 bytes a row the memory has (alloc 7326720)
+17:00:34.238 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17600: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
