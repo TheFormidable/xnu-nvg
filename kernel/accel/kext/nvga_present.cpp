@@ -653,6 +653,21 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("pipe-active", active); PUT("pipe-wsaa-deferred", deferred); PUT("pipe-last-refusal", last_refusal);
     PUT("pipe-from-resource", from_resource); PUT("pipe-txn-mask", last_mask); PUT("pipe-txn-planes", last_planes);
 #undef PUT
+    {   // 0.6.20: ioreg is gone after a reboot and the log is not: the display path in one line, while it changes
+        static uint64_t seen_sum;   // the work loop only
+        static uint32_t lines;
+        const uint64_t sum = ours + base + refused + no_surface + full + ps->flips + ps->flip_waits +
+                             ps->flip_not_scanout + ps->flip_wrong_size + ps->flip_refused + ps->scan_allocs +
+                             ps->scan_alloc_failed + g_ps.st.dones;
+        if (sum != seen_sum && lines < 120) {
+            seen_sum = sum, lines++;
+            IOLog("NVGA: present: txn %llu base %llu refused %llu (0x%llx) nosurf %llu full %llu | flips %llu waits %llu "
+                  "done %llu not-scanout %llu wrong-size %llu flip-refused %llu (0x%x) | scan-allocs %llu failed %llu "
+                  "plain %llu\n", ours, base, refused, last_refusal, no_surface, full, ps->flips, ps->flip_waits,
+                  (uint64_t) g_ps.st.dones, ps->flip_not_scanout, ps->flip_wrong_size, ps->flip_refused,
+                  ps->last_flip_status, ps->scan_allocs, ps->scan_alloc_failed, ps->plain_allocs);
+        }
+    }
     // 0.6.3 (23.º K1, "Unable to find display pipe for IOFB service"): what the family's IOAccelDisplayPipe::init
     // writes on the framebuffer (IOAccelTypes = the accelerator's path, IOAccelIndex, IOAccelRevision), as it reads
     // now, beside the accelerator's own path and the framebuffer's class and provider. Only read here.
