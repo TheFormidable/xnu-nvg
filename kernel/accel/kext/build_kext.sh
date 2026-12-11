@@ -22,7 +22,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 T=$(cd "${1:?OGKM_TREE}" && pwd) || exit 2
 mkdir -p "${2:?OUT_DIR}" && O=$(cd "$2" && pwd) || exit 2
 X=$(cd "$(dirname "$0")" && pwd); A=$(cd "$X/.." && pwd)
-ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.6.17
+ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.6.18
 LOG=$O/build.log; SUM=$O/nvga-a3m-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
@@ -72,7 +72,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core nvga_fam_fbreg_core; do
   "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/$c.c" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.c (build.log)"
 done
-for c in nvga_fam_ctx nvga_fam_rmc_kext nvga_fam_perf nvga_fam_fbreg; do
+for c in nvga_fam_ctx nvga_fam_rmc_kext nvga_fam_perf nvga_fam_fbreg nvga_agdc; do
   "${CXX[@]}" -c "$X/$c.cpp" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.cpp (build.log)"
 done
 cat > "$O/kmod_info.c" <<EOC
