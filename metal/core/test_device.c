@@ -433,6 +433,26 @@ int main(void)
            cp->storage_write_without_format, cp->storage_multisample, cp->mirror_clamp_to_edge, cp->filter_minmax,
            cp->vertex_divisor, cp->vertex_divisor_zero, cp->external_memory_host,
            (unsigned long long)cp->host_pointer_alignment, cp->drm_format_modifier, cp->calibrated_timestamps);
+    {   /* the unified memory manager: the working set follows the driver's budget, never above the heap, never zero */
+        const uint64_t ws = nvg_device_working_set(d);
+        CHECK(ws > 0 && ws <= cp->device_local_bytes);
+        const char *had = getenv("NVG_WS_RESERVE_MB");
+        setenv("NVG_WS_RESERVE_MB", "0", 1);
+        const uint64_t all = nvg_device_working_set(d);
+        CHECK(all >= ws && all <= cp->device_local_bytes);
+        if (had) setenv("NVG_WS_RESERVE_MB", had, 1); else unsetenv("NVG_WS_RESERVE_MB");
+        /* a block kept empty is reused by the next allocation (no new block from the driver) */
+        struct nvg_allocation al1, al2;
+        CHECK(nvg_dev_alloc_memory(d, 0, 4096, 256, &al1, NULL) == 0);
+        pthread_mutex_lock(&d->mu); const uint64_t b0 = nvg_alloc_stats(d->alloc).blocks; pthread_mutex_unlock(&d->mu);
+        nvg_dev_free_memory(d, &al1);
+        pthread_mutex_lock(&d->mu); const struct nvg_alloc_stats kept = nvg_alloc_stats(d->alloc); pthread_mutex_unlock(&d->mu);
+        CHECK(kept.blocks == b0 && kept.pooled >= 1);
+        CHECK(nvg_dev_alloc_memory(d, 0, 4096, 256, &al2, NULL) == 0);
+        pthread_mutex_lock(&d->mu); const struct nvg_alloc_stats again = nvg_alloc_stats(d->alloc); pthread_mutex_unlock(&d->mu);
+        CHECK(again.blocks == b0 && again.pooled == kept.pooled - 1);
+        nvg_dev_free_memory(d, &al2);
+    }
     nvg_dev_set_args_hook(d, NVG_EXT_APPS, &test_hook);
     device_tests(d);
     CHECK(prepared > 0 && ended > 0);

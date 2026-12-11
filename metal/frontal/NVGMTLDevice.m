@@ -396,15 +396,12 @@ static void nvg_name_missing_selectors(void)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-/* The fork holds 29% of the card back from the recommendation (NVMTL_WS_RESERVE_MB overrides, 0 disables): the driver's
- * own allocations (BAR1 staging, descriptors, imports) are charged to the same heap and fail with OUT_OF_DEVICE_MEMORY
- * when an engine sizes its pools to the whole advertised working set. NVG_WS_RESERVE_MB is ours. */
+/* Not a fixed share of the card (the fork holds 29% back): the budget the driver gives this process now, less a small
+ * margin for what it charges to the same heap itself (nvg_memmgr.h). What a pool sized to it cannot get is collected,
+ * moved by the pager or spilled to system memory by nvg-core. NVG_WS_RESERVE_MB (MiB, 0 = none) overrides the margin. */
 - (uint64_t)recommendedMaxWorkingSetSize
 {
-    const uint64_t all = nvg_device_caps(_core)->device_local_bytes;
-    const char *e = getenv("NVG_WS_RESERVE_MB");
-    const uint64_t reserve = (e && *e) ? (uint64_t)atoll(e) << 20 : all / 100 * 29;
-    return reserve < all ? all - reserve : all;
+    return nvg_device_working_set(_core);
 }
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */

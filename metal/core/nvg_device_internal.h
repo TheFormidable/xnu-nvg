@@ -131,6 +131,7 @@ struct nvg_device {
     VkBufferUsageFlags extra_usage;   /* added to every buffer: the acceleration-structure bits when ray tracing is enabled */
     pthread_mutex_t mu;               /* allocator, rid table, mappings, deferred list, chunk pool, descriptor pools */
     struct nvg_allocator *alloc;
+    uint64_t pool_ms;                 /* last time the allocator's pool followed the card's room (mu) */
     struct nvg_rid_table *rids;
     struct mapping *maps; size_t nmaps, capmaps;
     struct deferred *def; size_t ndef, capdef;

@@ -293,6 +293,40 @@ static void test_allocator(void)
     CHECK(nvg_allocator_destroy(a) == 1, "one leak reported (x)");
 }
 
+/* the pool of empty blocks (unified memory manager): kept up to the maximum, reused first, trimmed on demand and when the
+ * driver refuses a new block */
+static void test_pool(void)
+{
+    struct fake_mem fm = { 0 };
+    struct nvg_allocator *a = nvg_allocator_create(fm_alloc, fm_free, &fm);
+    struct nvg_allocation x, y, z, w;
+    nvg_alloc_set_pool(a, 1);
+    CHECK(nvg_alloc(a, 1, 100, 16, &x) == 0 && nvg_alloc(a, 2, 100, 16, &y) == 0 && fm.blocks == 2, "pool: two blocks");
+    nvg_free(a, &x);
+    CHECK(fm.frees == 0 && nvg_alloc_stats(a).pooled == 1 && nvg_alloc_stats(a).blocks == 2, "pool: first empty block kept");
+    nvg_free(a, &y);
+    CHECK(fm.frees == 1 && nvg_alloc_stats(a).pooled == 1 && nvg_alloc_stats(a).blocks == 1, "pool: second one is over the maximum");
+    CHECK(nvg_alloc(a, 1, 100, 16, &z) == 0 && fm.blocks == 2 && nvg_alloc_stats(a).pooled == 0 && z.offset == 0,
+          "pool: the kept block is reused, no new one from the driver");
+    nvg_free(a, &z);
+    CHECK(nvg_alloc_stats(a).pooled == 1 && nvg_alloc_stats(a).pooled_bytes == NVG_ALLOC_BLOCK, "pool: kept again");
+    /* another type does not take the kept block of the first: a new one, the pool is trimmed when the driver refuses */
+    fm.fail_next = 1;
+    CHECK(nvg_alloc(a, 7, 100, 16, &w) == 0 && nvg_alloc_stats(a).pooled == 0 && fm.frees == 2,
+          "pool: the driver refused, the kept block went back and the request was retried");
+    nvg_free(a, &w);
+    CHECK(nvg_alloc_stats(a).pooled == 1, "pool: kept");
+    nvg_alloc_set_pool(a, 0);
+    CHECK(nvg_alloc_stats(a).pooled == 0 && nvg_alloc_stats(a).blocks == 0 && fm.frees == 3, "pool: lowering the maximum gives it back");
+    nvg_alloc_set_pool(a, 2);
+    CHECK(nvg_alloc(a, 1, 100, 16, &x) == 0 && nvg_alloc(a, 1, 5 << 20, 4096, &y) == 0 && y.dedicated, "pool: dedicated");
+    fm.fail_next = 1;
+    nvg_free(a, &x);
+    CHECK(nvg_alloc(a, 3, 6 << 20, 4096, &z) == 0 && fm.frees == 4, "pool: a refused dedicated request trims and retries");
+    nvg_free(a, &y); nvg_free(a, &z);
+    CHECK(nvg_alloc_trim(a) == 0 && nvg_allocator_destroy(a) == 0, "pool: nothing left to trim, no leaks");
+}
+
 int main(void)
 {
     test_rid();
@@ -302,6 +336,7 @@ int main(void)
     test_hazards_local();
     test_hazards_local_grow();
     test_allocator();
+    test_pool();
     printf("nvg_exec: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
