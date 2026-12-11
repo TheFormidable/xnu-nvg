@@ -222,10 +222,11 @@ static void words(void)
     /* CPU writes seen through the IOSurface's counters */
     CHECK(nvga_po_cpu_may_have_written(0, 0, 0));
     CHECK(!nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x500000004ull));
-    CHECK(nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x600000004ull));
-    /* NVGA's own setCurrent (+0xc) is absorbed only when nothing else moved */
+    CHECK(!nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x600000004ull));   /* +0x10 only: an unlock, a read-only lock's too */
+    CHECK(nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x500000005ull));    /* the seed (+0xc) moved: a CPU write */
+    /* NVGA's own setCurrent (+0xc) is absorbed only when nothing else moved the seed */
     CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000005ull);
-    CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x600000005ull) == 0x500000004ull);   /* a CPU unlock in the call */
+    CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x600000005ull) == 0x500000005ull);   /* an unlock in the call: not the seed */
     CHECK(nvga_po_absorb_own(0x500000003ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000003ull);   /* moved since the acquire */
     CHECK(nvga_po_absorb_own(0x500000004ull, 0, 0x500000004ull, 0x500000005ull) == 0x500000004ull);   /* seen not valid */
 }
