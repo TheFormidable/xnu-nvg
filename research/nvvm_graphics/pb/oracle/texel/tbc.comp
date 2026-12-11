@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_samplerless_texture_functions : require
+// pb47 (layout_oracle texel, layout "band"): compute reads a texel buffer from a new UNIFORM_TEXEL_BUFFER band of set 0
+// (binding 256+n; n = 0, 1 and 14: the stride and the base) and writes a STORAGE_TEXEL_BUFFER one (320+n; n = 0 and 1),
+// as air2nvvm would bind a texture_buffer [[texture(n)]] (read) and a write texture_buffer
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 0, binding = 256) uniform textureBuffer tb0;
+layout(set = 0, binding = 257) uniform textureBuffer tb1;
+layout(set = 0, binding = 270) uniform textureBuffer tb14;
+layout(set = 0, binding = 320, r32ui) uniform uimageBuffer ib0;
+layout(set = 0, binding = 321, r32ui) uniform uimageBuffer ib1;
+layout(buffer_reference, scalar) buffer U { uint v[]; };
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3;
+    if (g >= r0) return;
+    U o = U(t[1]);
+    vec4 a = texelFetch(tb0, int(g)), b = texelFetch(tb1, int(g)), c = texelFetch(tb14, int(g));
+    imageStore(ib0, int(g), uvec4(floatBitsToUint(a.x)));
+    imageStore(ib1, int(g), uvec4(floatBitsToUint(b.y)));
+    o.v[g] = floatBitsToUint(c.z) + uint(textureSize(tb0)) + imageLoad(ib0, int(g)).x;
+}

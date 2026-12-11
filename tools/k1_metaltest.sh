@@ -3,6 +3,7 @@
 # installed. No sudo. Output: k1-results/metaltest-<date>/ (run logs per pass, the refused NVuc dumps, report.json of the five).
 # MetalFX is never in --only (it aborts the whole process). Pass 1: the five failing tests with NVG_S3_DUMP_REFUSED. Passes 2-4:
 # dispatch_nonuniform_shapes alone, normal, NVG_REGION_DEBUG=1, NVG_REGION_DEBUG=2.
+# After it, tools/k1_oracles.sh (pb47 texel-buffer layouts, pb48 tessellation NVuc; see docs/K1-PLAN.md).
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
 M=${1:-$HOME/nullmoth-claude/k1/metaltest-src}

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_samplerless_texture_functions : require
+// pb47 (layout "mutable"): the same through bindings 32+n and 480+n of set 0, which that layout makes
+// VK_EXT_mutable_descriptor_type {SAMPLED_IMAGE, UNIFORM_TEXEL_BUFFER} and {STORAGE_IMAGE, STORAGE_TEXEL_BUFFER}: here used
+// as texel buffers
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 0, binding = 32) uniform textureBuffer tb0;
+layout(set = 0, binding = 33) uniform textureBuffer tb1;
+layout(set = 0, binding = 46) uniform textureBuffer tb14;
+layout(set = 0, binding = 480, r32ui) uniform uimageBuffer ib0;
+layout(set = 0, binding = 481, r32ui) uniform uimageBuffer ib1;
+layout(buffer_reference, scalar) buffer U { uint v[]; };
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3;
+    if (g >= r0) return;
+    U o = U(t[1]);
+    vec4 a = texelFetch(tb0, int(g)), b = texelFetch(tb1, int(g)), c = texelFetch(tb14, int(g));
+    imageStore(ib0, int(g), uvec4(floatBitsToUint(a.x)));
+    imageStore(ib1, int(g), uvec4(floatBitsToUint(b.y)));
+    o.v[g] = floatBitsToUint(c.z) + uint(textureSize(tb0)) + imageLoad(ib0, int(g)).x;
+}
