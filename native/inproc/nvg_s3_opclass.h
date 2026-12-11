@@ -11,8 +11,11 @@
  * The same day, nvrtc 13.5.79 (sm_120) compiled CUDA C++ over the integer, float, bit, shuffle and atomic functions Metal's
  * math library lowers to, and nvdisasm 13.5.37 named the opcodes that table still lacked: PRMT IMNMX FCHK ATOMS UMOV MUFU
  * (immediate form) SHFL REDG FLO POPC (register-uniform forms). 0xc28 DMUL (constant form):
- * sinf/cosf/tanf's large-argument reduction in libdevice multiplies in double; no other double opcode is added until a
- * kernel shows it. */
+ * sinf/cosf/tanf's large-argument reduction in libdevice multiplies in double.
+ * K1 2026-12-11 (math_precision) stopped at 0x229 DADD (nvdisasm 13.5.37 on the refused word). Every double-precision ALU
+ * form nvrtc 13.5.79 emits for sm_120 over a corpus of double operations (add, mul, fma, compare, min/max, rounding,
+ * conversions) was named by nvdisasm 13.5.37 and added: DMUL 0x228/0x828, DADD 0x229/0x429/0xe29, DSETP 0x22a/0x42a, DFMA 0x22b/0x42b/0x82b/0xc2b/
+ * 0xe2b, FRND.F64 0x313, I2F.F64 0xd12, MOV.64 0x402 (none touches memory). */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -37,6 +40,10 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x224, 0 },   /* IMAD */
     { 0x225, 0 },   /* IMAD */
     { 0x227, 0 },   /* IMAD */
+    { 0x228, 0 },   /* DMUL */
+    { 0x229, 0 },   /* DADD */
+    { 0x22a, 0 },   /* DSETP */
+    { 0x22b, 0 },   /* DFMA */
     { 0x230, 0 },   /* HADD2 */
     { 0x231, 0 },   /* HFMA2 */
     { 0x232, 0 },   /* HMUL2 */
@@ -81,6 +88,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x310, 0 },   /* F2F (64-bit float operand) */
     { 0x311, 0 },   /* F2I */
     { 0x312, 0 },   /* I2F */
+    { 0x313, 0 },   /* FRND.F64 */
     { 0x321, 0 },   /* ALD */
     { 0x322, 0 },   /* AST */
     { 0x326, 0 },   /* IPA */
@@ -94,11 +102,15 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x38d, 0 },   /* ATOMS */
     { 0x3a1, 0 },   /* MATCH */
     { 0x3c4, 0 },   /* REDUX */
+    { 0x402, 0 },   /* MOV.64 */
     { 0x407, 0 },   /* SEL */
     { 0x419, 0 },   /* SHF */
     { 0x421, 0 },   /* FADD */
     { 0x423, 0 },   /* FFMA */
     { 0x424, 0 },   /* IMAD */
+    { 0x429, 0 },   /* DADD */
+    { 0x42a, 0 },   /* DSETP */
+    { 0x42b, 0 },   /* DFMA */
     { 0x430, 0 },   /* HADD2 */
     { 0x431, 0 },   /* HFMA2 */
     { 0x434, 0 },   /* HSETP2 */
@@ -136,6 +148,8 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x824, 0 },   /* IMAD */
     { 0x825, 0 },   /* IMAD */
     { 0x827, 0 },   /* IMAD */
+    { 0x828, 0 },   /* DMUL */
+    { 0x82b, 0 },   /* DFMA */
     { 0x82e, 0 },   /* ACQBULK */
     { 0x82f, 0 },   /* ELECT */
     { 0x831, 0 },   /* HFMA2 */
@@ -217,6 +231,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xc24, 0 },   /* IMAD */
     { 0xc25, 0 },   /* IMAD */
     { 0xc28, 0 },   /* DMUL */
+    { 0xc2b, 0 },   /* DFMA */
     { 0xc31, 0 },   /* HFMA2 */
     { 0xc32, 0 },   /* HMUL2 */
     { 0xc35, 0 },   /* IADD */
@@ -232,12 +247,15 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xd07, 0 },   /* FRND */
     { 0xd08, 0 },   /* MUFU */
     { 0xd09, 0 },   /* POPC */
+    { 0xd12, 0 },   /* I2F.F64 */
     { 0xd61, 0 },   /* TEX */
     { 0xd64, 0 },   /* TLD4 */
     { 0xd67, 0 },   /* TLD */
     { 0xe21, 0 },   /* FADD */
     { 0xe23, 0 },   /* FFMA */
     { 0xe24, 0 },   /* IMAD */
+    { 0xe29, 0 },   /* DADD */
+    { 0xe2b, 0 },   /* DFMA */
     { 0xe30, 0 },   /* HADD2 */
     { 0xf60, 0 },   /* TEX */
     { 0xf63, 0 },   /* TLD4 */

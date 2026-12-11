@@ -87,9 +87,9 @@ def main():
     open(f'{t}/vs.nvuc', 'wb').write(b)
     assert subprocess.run([tool, 'build', f'{t}/vs.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     b = bytearray(open(uc, 'rb').read())
-    b[0x20:0x24] = (23).to_bytes(4, 'little')
-    open(f'{t}/k23.nvuc', 'wb').write(b)
-    assert subprocess.run([tool, 'build', f'{t}/k23.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+    b[0x20:0x24] = (99).to_bytes(4, 'little')
+    open(f'{t}/k99.nvuc', 'wb').write(b)
+    assert subprocess.run([tool, 'build', f'{t}/k99.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     run('key', '11' * 16 + '22' * 16, f'{t}/k')
     assert open(f'{t}/k', 'rb').read() == b'\x11' * 16 + b'\x05\0\0\0'
     run('key', '11' * 16 + '22' * 16, f'{t}/k', 'fragment')   # pb12: the fragment binary's key ends in 1, the vertex's in 0
