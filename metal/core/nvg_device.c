@@ -184,7 +184,7 @@ static int heap_budget(struct nvg_device *d, uint32_t type, uint64_t *budget, ui
 }
 
 /* 1 when an allocation of `size` in a device-local type should go to system memory instead. First the dead memory is
- * collected (releases wait for their commit), then the figures are read again; the gate is NVG_VRAM_GATE=0 off and
+ * collected (releases wait for their commit), then the figures are read again; the gate is NVG_VRAM_GATE=1 on (off by default until a K1 has run it) and
  * NVG_VRAM_HEADROOM_MB sets the headroom. */
 int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
 {
@@ -194,7 +194,7 @@ int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
     if (off < 0) {
         const char *e = getenv("NVG_VRAM_GATE"), *h = getenv("NVG_VRAM_HEADROOM_MB");
         head_mb = h ? (uint64_t)strtoull(h, NULL, 10) : 0;
-        off = (e && *e == '0') ? 1 : 0;
+        off = (e && *e == '1') ? 0 : 1;   /* opt-in (NVG_VRAM_GATE=1) until a K1 has run it */
     }
     if (off || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;
     if (!heap_budget(d, type, &budget, &usage)) return 0;

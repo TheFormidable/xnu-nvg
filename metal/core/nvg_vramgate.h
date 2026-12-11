@@ -6,7 +6,7 @@
  * next frame has already failed. The fork asks first (VK_EXT_memory_budget: heapBudget - heapUsage) and puts a
  * resource that would not leave headroom in system memory, keeping the window compositing. Same idea here, own
  * numbers: allocations below kMinGated are never gated (cursors, tiny textures), the headroom is 1/16 of the budget
- * clamped to [64, 512] MiB, and a budget the driver did not report (0) never gates (the RM decides, as before).
+ * clamped to [64, 512] MiB, off unless NVG_VRAM_GATE=1 (no K1 has run it), and a budget the driver did not report (0) never gates (the RM decides, as before).
  */
 #ifndef NVG_VRAMGATE_H
 #define NVG_VRAMGATE_H

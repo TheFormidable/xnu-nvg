@@ -105,7 +105,7 @@ class NVGFramebuffer : public IOFramebuffer {
     thread_call_t fCurCall = nullptr;
     SInt32 fCurX = 0, fCurY = 0;
     bool fCurVis = false, fCurSent = false;
-    bool fNoGamma = false, fNoCursor = false;       /* boot-args nvgfbnogamma=1, nvgfbnocursor=1 */
+    bool fNoGamma = true, fNoCursor = true;         /* off unless boot-args nvgfbgamma=1 / nvgfbcursor=1 */
     static void curFire(thread_call_param_t p, thread_call_param_t);
     static IOReturn gCursor(OSObject *o, void *, void *, void *, void *);
     static IOReturn gGamma(OSObject *o, void *args, void *, void *, void *);
@@ -329,8 +329,9 @@ bool NVGFramebuffer::start(IOService *provider)
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall || !fPollCall) return false;
     fStartLock = IOLockAlloc();
     if (!fStartLock) return false;
-    fNoGamma = nvgfbArgIs1("nvgfbnogamma");
-    fNoCursor = nvgfbArgIs1("nvgfbnocursor");
+    /* opt-in until a K1 has run them: boot-args nvgfbgamma=1 and nvgfbcursor=1 (the cursor then reports itself as hardware) */
+    fNoGamma = !nvgfbArgIs1("nvgfbgamma");
+    fNoCursor = !nvgfbArgIs1("nvgfbcursor");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
