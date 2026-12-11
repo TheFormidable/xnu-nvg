@@ -32,6 +32,7 @@
 //    gives them as the macros below. Without them (a build whose table has none), the count reads as unknown,
 //    found_framebuffer is never called and nothing is written: registration stops at "count-unknown" (level 3 still
 //    delivers the mode change, which touches no table of NVGA's).
+#include "nvga_agdc.h"
 #include "NVGAccelerator.h"
 #include "nvga_fam.h"
 #include NVGA_IOFAM_FIELDS_HEADER   // the build of nvga_env.h's NVGA_IOFAM_HEADER (checked below)
@@ -356,8 +357,8 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
         IOSleep(100);
         t++;
     }
-    fb->release();
     if (t >= 600 || g_fr.stopping) {
+        fb->release();
         IOLog("NVGA: 0.6.5 nvgadesk: NVGFramebuffer sin dispositivo tras 60 s; no se arma nada\n");
         a->setProperty("nvga-desk", "gave up: no NVGFramebuffer device in 60 s");
         a->release();
@@ -373,11 +374,13 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
         // As in the working display-backed path: this accelerator is not headless.
         a->removeProperty("NVAccelHeadless");
         nvgak::metal_arm_kernel(a);
+        nvga_agdc_publish(fb);   // before the hold's release: IOPresentment asks for it when WindowServer starts
         a->setProperty("nvga-desk", "display registered before Metal (nvgadesk=1)");
     } else {
         IOLog("NVGA: K1 nvgadesk: display registration incomplete (%#x); Metal withheld\n", arm);
         a->setProperty("nvga-desk", "display registration incomplete; Metal withheld");
     }
+    fb->release();
     fr_hold_release(arm == kIOReturnSuccess && ready ? "display and Metal armed" : "arming incomplete");
     if (arm == kIOReturnSuccess && ready)
         fr_deliver_deferred(a);   // after the release: only then does anyone open the framebuffer
