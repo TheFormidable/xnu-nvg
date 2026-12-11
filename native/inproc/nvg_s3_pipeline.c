@@ -164,9 +164,12 @@ static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, i
     }
     uint32_t k = 0;
     dump_refused(nvuc, len);
-    if (st == NVG_S3_UNSUPPORTED && nvg_s3_nvuc_unknown_kind(nvuc, len, &k))
-        refuse(c, VK_ERROR_INITIALIZATION_FAILED, "%s NVuc: section kind %u (0x%x) no driver export of that stage has shown",
-               sname(nvuc, len), k, k);
+    if (st == NVG_S3_UNSUPPORTED && nvg_s3_nvuc_unknown_kind(nvuc, len, &k)) {
+        char what[512];
+        nvg_s3_nvuc_describe(nvuc, len, what, sizeof what);
+        refuse(c, VK_ERROR_INITIALIZATION_FAILED, "%s NVuc: section kind %u (0x%x) no driver export of that stage has shown (%s)",
+               sname(nvuc, len), k, k, what);
+    }
     else refuse(c, VK_ERROR_INITIALIZATION_FAILED, "%s NVuc: blob builder status %d", sname(nvuc, len), st);
     return NULL;
 }

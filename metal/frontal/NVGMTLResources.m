@@ -124,6 +124,7 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
     const char *why = NULL;
     if (nvg_mtlb_parse(data.bytes, data.length, &_m, &why)) {
         if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"not a Metal library NVGMetal can read: %s", why);
+        NVGMTLLog("library of %lu bytes refused: %s", (unsigned long)data.length, why ? why : "unreadable");
         return nil;
     }
     NSMutableArray *n = [NSMutableArray arrayWithCapacity:_m.count];
@@ -143,7 +144,13 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
     const struct nvg_mtlb_function *f = nvg_mtlb_find(&_m, name.UTF8String);
     uint32_t t = f ? nvg_mtlb_function_type(f->kind) : 0;
     NVGMTLNoteFunction(name, fc, t != 0);   /* P10: WindowServer's census, nothing in any other process */
-    if (!t) return nil;
+    if (!t) {
+        /* a library of another framework (MetalFX's) whose function this one cannot hand over: nothing else says why the
+         * caller got nil (Apple's code then asserts on it), so the miss is named: absent, or of a kind not read here */
+        if (f) NVGMTLLog("function %s of a library: kind 0x%x is not a vertex, fragment or kernel function this device reads", name.UTF8String, (unsigned)f->kind);
+        else NVGMTLLog("function %s: not in the library (%u functions)", name.UTF8String, (unsigned)_m.count);
+        return nil;
+    }
     NSData *air = [_data subdataWithRange:NSMakeRange((NSUInteger)(f->air - (const uint8_t *)_data.bytes), f->air_size)];
     return [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
 }
