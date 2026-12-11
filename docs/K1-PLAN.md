@@ -1,0 +1,76 @@
+# Plan único del próximo K1 (11-dic 2026)
+
+Objetivo (Isaac, 19:00Z): comprobar **todos** los pendientes de [PENDIENTES.md](PENDIENTES.md) en **un solo reinicio** (APFS sufre con los apagados forzados: reiniciar desde el menú Apple, nunca con el botón).
+Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del Mac ("Integrar trabajo de ChatGPT en main", `~/xnu-nvg`); los de instalación y prueba los lanza Isaac. Todo es copiar y pegar.
+
+## Fase A · Desde el disco normal (antes del K1)
+
+**A1. Compilar** (hilo del Mac, solo CPU). Deja estas tres salidas; si el hilo ya usa otros nombres de carpeta, sustituirlos en A2:
+
+```bash
+cd /Users/ike/xnu-nvg && git pull --ff-only origin claude/nvga-24H241 \
+&& kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga-k1plan \
+&& kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb-k1plan \
+&& metal/frontal/build_macos.sh build/nvgmetal-k1plan && metal/install/make_bundle.sh build/nvgmetal-k1plan
+```
+
+**A2. Instalar** (Isaac, con sudo, uno detrás de otro; cada uno guarda copia y se puede deshacer):
+
+```bash
+sudo /Users/ike/xnu-nvg/kernel/accel/kext/install_auxkc.sh install /Users/ike/xnu-nvg/build/nvga-k1plan
+sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xnu-nvg/build/nvgfb-k1plan/target/NVGFramebuffer.kext
+sudo /Users/ike/xnu-nvg/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg/build/nvgmetal-k1plan/install/NVGMetal.bundle
+```
+
+Comprobación (sin sudo), debe decir el bundle nuevo y ningún `STOP`: `/Users/ike/xnu-nvg/metal/install/nvgmetal_install.sh status`
+
+**A3. Boot-args del stick K1** (los de siempre más lo de paridad): `-v nvgfbearly=1 nvgahold=1 nvgfbgamma=1 nvgfbvrr=1`. **No** `nvgpatwc=1` todavía (solo si la lectura de `xnvg-pat` dice UC-). El stick debe ser `k1uvm-acc` (RMP #100).
+
+**A4. Apagado limpio**: menú Apple → Reiniciar (o pedírselo al hilo del Mac), luego arrancar K1 desde el USB.
+
+## Fase B · En K1 (pruebas, ~10 min con el escritorio puesto)
+
+Antes de cada prueba **apunta la hora** (reloj de la barra). Cada fallo se busca luego por esa hora.
+
+| # | Prueba | Qué esperar | Pendiente que cubre |
+|---|---|---|---|
+| B1 | Esperar 1 min con el escritorio quieto | WindowServer ~3 % CPU (`top -l 2 -n 5 -o cpu`); si ~300 % compone por software | PENDIENTES 0.2 |
+| B2 | Abrir **Launchpad** 3 veces | WS no cae; sin `Xid` | 0.4 (arreglo 0c3e1a4 hazard tracker) |
+| B3 | App de Claude: pedir una respuesta larga y mirar si se actualiza; abrir un menú de Finder y uno de otra app. **Si algo no refresca, anota la hora exacta y no cierres nada** | Se actualiza. Si no: la hora cruza con `log-ws.txt` y los rechazos de import | 0.1 |
+| B4 | Ajustes → Pantallas: cambiar la tasa de refresco **una vez** (85 → 60 → 85) | Imagen vuelve. Si queda negra: esperar 20 s, no tocar nada, ejecutar C1 desde otra máquina por SSH o desde el hilo del Mac; salida de emergencia: desenchufar y volver a enchufar el HDMI | 0.3 |
+| B5 | Night Shift (Centro de control → Pantalla), activar y quitar | La pantalla se calienta y vuelve; `gamma-commits` sube, `gamma-fails` = 0 | FBR gamma |
+| B6 | Mover el ratón, pasar sobre ventanas y Dock | Cursor visible, sin parpadeo; `cursor-commits` sube, `cursor-fails` = 0 | FBR cursor |
+| B7 | Abrir Centro de control y Safari/otra app con vídeo 30 s | Anotar si aparece `Xid 69`; Safari no usará GPU (sandbox) | 0.5, 13 |
+| B8 | Si el sistema se cuelga o la ventana de cierre no termina: `sudo /Users/ike/xnu-nvg/tools/k1_collect.sh --spin 30` antes de forzar nada | Spindump con el detach de XnuNvgRM | RMP detach |
+| B9 | Opcional (puerta de VRAM, solo app Metal desde Terminal, no WS): `NVG_VRAM_GATE=1 <app Metal que llene VRAM>` | Líneas `SPILLED ... soft VRAM gate`, sin -2 | MTL puerta |
+| B10 | Opcional (solo si `xnvg-pat` dice UC-): segundo K1 con `nvgpatwc=1` | `entry 6 = WC (put back)` y subida a VRAM más rápida | RMP PAT |
+
+## Fase C · Recoger todo (un comando)
+
+Nada más iniciar sesión en K1 tras las pruebas (o justo tras el fallo, antes de reiniciar):
+
+```bash
+/Users/ike/xnu-nvg/tools/k1_collect.sh 45
+```
+
+Escribe `~/nullmoth-claude/k1/collect-<fecha>/summary.txt` y un `.tgz`: kexts cargados, propiedades de ioreg (`xnvg-pat`, `xnvg-pcie`, `nvg-hdr`, gamma/cursor/VRR, `pace-*`, `pipe-transactions`, flips), contadores del log (Xid, SPILLED, VRAM -2, rechazos de import, selectores que faltan, `stalling for detach`, pipe no encontrado, escritor atascado), informes de caída desde el arranque, CPU de WindowServer. Pegar `summary.txt` en el hilo; el resto lo leen los hilos desde el Mac.
+
+## Fase D · Volver atrás (si sale negro o inestable)
+
+```bash
+sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xnu-nvg/build/nvgfb-017/target/NVGFramebuffer.kext   # NVGFB anterior que ya dio imagen
+sudo /Users/ike/xnu-nvg/kernel/accel/kext/install_auxkc.sh install /Users/ike/xnu-nvg/build/nvga-0620                              # NVGA 0.6.20
+sudo /Users/ike/xnu-nvg/metal/install/nvgmetal_install.sh restore                                                                 # NVGMetal anterior
+```
+
+Sin pantalla en K1: arrancar el disco normal (el arranque normal no se toca) y repetir C1 desde allí (el log persiste).
+
+## Qué cambia respecto al último K1 (para leer los resultados)
+
+- NVGA 0.6.20 → build actual; NVGFB 0.1.7 → 0.1.8 (tamaño de la cabeza publicado sin el work loop); NVGMetal con hazard tracker (0c3e1a4) y paginador de VRAM cableado (#185: registro de uso por textura + migración asíncrona, sin validar en GPU).
+- Sigue **apagado por defecto**: puerta de VRAM, ASPM, RTD3, HDR, `nvgpatwc`.
+- Cada uno de B1–B10 está ligado a su fila de PENDIENTES.md; tras el K1 se actualiza ese documento con PASS/FAIL por fila.
+
+## Lo que este K1 NO prueba (sigue pendiente)
+
+OpenGL/Zink (GL1b/GL2), vídeo/VideoToolbox y NVGVideo en la RTX, audio HDMI real, RT, Metal 4, DLSS/CUDA, multi-GPU, rotación/DSR/surround, emitir HDR. Cada uno necesita su propio paquete de arranque; ver PENDIENTES.md secciones 9–13.
