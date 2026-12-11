@@ -1,0 +1,236 @@
+# Pendientes de xnu-nvg (inventario único, 11-dic 2026, ~18:40Z)
+
+Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-FABLE.md`, `docs/K1-PARIDAD.md`,
+`docs/PLAN-ESCRITORIO.md`, `docs/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
+Es un inventario, no un plan: solo lectura del código. Nada de esto está validado en GPU salvo lo marcado "K1 OK".
+
+Leyenda. **Prio**: P0 = impide un escritorio usable hoy; P1 = siguiente tras P0; P2 = paridad/funciones; P3 = largo plazo.
+**K1**: sí = exige un arranque físico (hardware); nube = se puede avanzar sin Mac/GPU; Mac = compilar/leer en el Mac sin GPU.
+Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA), MTL=NVGMetal, AIR=air2nvvm.
+
+## Dónde estamos
+
+K1 con `nvgfbearly=1 nvgahold=1`, NVGA 0.6.20 + NVGFB 0.1.7 (nombre con "NVDA" para la ruta AGDC/IOPresentment): **escritorio acelerado en pantalla**,
+WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. Lo que sigue roto o sin probar está abajo.
+
+## 0. Problemas vivos hoy (los trabaja el hilo "Integrar trabajo de ChatGPT en main")
+
+| # | Problema | Estado | Prio | K1 |
+|---|---|---|---|---|
+| 0.1 | Apps no refrescan menús/contenido hasta cerrar y reabrir (chat de Claude no se actualiza al responder o escribir) | **Sin causa confirmada.** Sospecha: ruta de copia (P3) de WS para ventanas pequeñas sin import directo; la copia solo se relee si cambia el contador de la superficie. Falta la hora exacta de un caso para cruzar con el log. Quizá lo explique 0.4 (cada caída de WS reinicia con estado a medias) | P0 | sí (log) |
+| 0.2 | Escritorio "se siente lento" | Sin medir. Candidatos: copia por CPU de P3, WS que cae/reinicia, coste de CPU por command buffer (D5 #133 sin medir en RTX) | P0 | sí |
+| 0.3 | Pantalla negra al cambiar la tasa de refresco | Sin causa. Hay que ver el modeset en NVGFB/DSP con el log del momento (nvgfb-flips, display-out). Salida de emergencia conocida: desenchufar HDMI | P0 | sí |
+| 0.4 | Launchpad tumba WindowServer | Arreglo subido (0c3e1a4: la tabla del *hazard tracker* local crecía y dejaba punteros colgados; ASan lo reproducía). **Sin confirmar en GPU** (pendiente `nvgmetal_install.sh install` y probar) | P0 | sí |
+| 0.5 | Xid 69 aislado del Centro de Control (a los 28 s del arranque) | Visto 1 vez. Antes: SecurityAgent daba 8 Xid 69 (clase ce97, método 0x26c, dato 4). Sin causa; posible efecto visual que falta | P1 | sí |
+| 0.6 | "A WindowServer le falla un shader" (efecto visual) | Sin identificar cuál; en el último arranque no falló. 258/258 funciones compilan en CPU, pero eso no prueba GPU | P1 | sí |
+
+## 1. NVG-FBR (NVGFramebuffer)
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Validar gamma/VRR/cursor/HDR-read | `nvgfbgamma=1 nvgfbvrr=1`; lecturas ioreg y pruebas en `docs/K1-PARIDAD.md` §2–3. El MP242L es SDR y sin VRR | P1 | sí |
+| Notificador KAPI de NVKMS nunca se lee FINISHED | No bloquea (el evento FLIP_OCCURRED es el testigo). Pregunta de coherencia/mapeo de sysmem entre RMP y DSP | P3 | sí |
+| DPMS-off sin validar en tarjeta | | P2 | sí |
+| Emitir HDR | Solo se lee la capacidad (`nvg-hdr`). Falta superficie FP16/PQ y atributo IOGraphics; monitor SDR → no validable aquí | P3 | sí |
+| Rotación, DSR, surround, multi-head, sueño/despertar | Sin código | P2 | sí |
+| Cola de bloques VRAM por clase y borrado por copy engine | Hueco frente al fork | P3 | sí |
+| DDC/I2C y retroiluminación | No los expone la KAPI de NVKMS (no aplica a este monitor) | — | — |
+| Hotplug/EDID con otros monitores | Solo validado con el MSI MP242L | P2 | sí |
+
+## 2. NVG-ACC (NVGAccelerator / NVGA)
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Rutas tras AGDC: validar 0.6.18–0.6.20 al 100 % | La imagen llega, pero falta medir `pipe-transactions`, done-ok y 0 Xid en uso largo | P0 | sí |
+| `NVGA_CAP_RMT` y enganchar pixconv/shapeSurface (P7) | Tras validar la apertura RMT por NVGA; PR #100 (RMP `nvgRmNewClient`) sigue **borrador contra main** | P1 | sí |
+| nv12 plano 1 (una caché por IOSurface, §9.4) | Bloquea vídeo con copia cero; no bloquea escritorio | P1 | nube+sí |
+| Perf bad-ring: valores reales de tracker/count del RM | Pendiente | P2 | sí |
+| TODO(spec 08 §1) fbreg: campos de la display machine | Resuelto en §11.9 para 25G342/24G517; confirmar offsets en 24H241 con el K1 | P2 | sí |
+| TODO T4 (A8 §12.5): comprobar elección de A8 en K1 | Sin hacer | P2 | sí |
+| Desalojo de residencia (res2_evict_hook) | Hueco frente al fork; hace falta el registro de uso de MTL (4.3) | P2 | sí |
+| Multi-GPU | Sin probar (solo 1 GPU) | P3 | sí |
+| Pruebas de PerformanceStatistics (spec 08) | Sin hacer | P3 | sí |
+| 2.º bind del mismo plano/proceso lo rechaza NVGA | Limita la ruta P2 (copia GPU) | P2 | nube |
+
+## 3. NVG-MTL (NVGMetal)
+
+### 3.1 Presentación / WindowServer (D1)
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| **VRAM -2 en WS** | Arreglos subidos (a6618bb recoger+reintentar; d5985e6 SPILLED + reserva 29 %; #178 P3 devuelve inactivas). Falta confirmar que ya no sale -2; si sale con la caché vacía, falta desalojo por residencia | P0 | sí |
+| IOSurface imports rechazados | pitch 64 B vs 128 B del driver (77 rechazos, SecurityAgent BGR10A2); 0x80000002 si la reserva supera 2×. Cubierto por copia P2/P3, pero pierde rendimiento (ver 0.1/0.2). Solución real: modificador DRM con pitch explícito (#139 mide) | P1 | sí |
+| `presentedTime` = 0 en los handlers | CA no marca el frame como mostrado; cruzar con flips/vsync de NVGFB | P1 | sí |
+| P2 crea una imagen por envoltorio (agota VRAM) | Compartir o saltar | P2 | nube |
+| Compilar ObjC (NVGMTLPresent.m, frontal) en el Mac | La nube no compila ObjC; todo cambio de frontal "sin compilar" hasta pasar por el Mac | P1 | Mac |
+| Sonda `nvgmetal_present` (formats, xproc) en GPU | xproc 5/5 en GPU hecho (15.º); formatos/ventana en el estado actual sin repetir | P2 | sí |
+
+### 3.2 Selectores/SPI y caídas fuera de WS
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| iconservicesagent (×6): selector no implementado de CoreImage `CI::DAGPrecompiledKernels` | Red de reenvío SPI-STUB (30b2e75) ya no aborta y registra; falta leer en el log qué selectores faltan y responderlos | P1 | sí |
+| mediaanalysisd: MPS recibe textura nil | Por import rechazado; mitigado por P3. MPSImage validación sin confirmar | P2 | sí |
+| DockHelper `realloc` abort | `NVG_GUEST_HEAP_FATAL` (#158 sigue abierto contra m3; el símbolo ya está en el árbol). Sin confirmar en K1 | P1 | sí |
+| Bits de `MTLFPConfig` (hoy 0) | Sin medir; SPI x10 responden pero no validados en GPU | P2 | sí |
+| Capacidades honestas | Common1/Common2/BC/Tier2/MSAA/ARGBUF_TIER2/ICB_GPU esperan su primera ventana GPU para pasar a ON. Mac2 necesita Common3→ICB. Metal3 NO (falta `VK_EXT_mesh_shader`). ASTC nunca. Un juego puede descartar un device sin familia Mac | P2 | sí |
+| Metal 4 | Solo `MTL4CommandAllocator`/`ArgumentTable`; faltan cola, command buffer, encoders, compiler; no anunciada | P3 | nube+sí |
+
+### 3.3 Registro de uso y paginador de VRAM (en curso hoy)
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Registro de uso por textura (grabado/en vuelo) | Hilo "Completar NVG-RMP…" lo diseña ahora (pedido de Isaac 18:32Z) | P1 | nube |
+| Migración VRAM↔sistema con reescritura de descriptores | Política hecha (`nvg_pager.h`, 17 checks), sin enganchar | P1 | nube+sí |
+| Puerta suave de VRAM (`NVG_VRAM_GATE=1`) | Hecha, apagada; no activar en WS en el primer K1 | P2 | sí |
+
+### 3.4 Sincronización (D6) y render
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Sección "apple" de `nvgmetal_sync` (MTLSharedEvent) en GPU | Sin ejecutar | P2 | sí |
+| Objeto RM que exporta el timeline OPAQUE_FD (NVGA_HOLD_ARM_FD); ¿SET_VALUE dispara el waiter de NVKMS sobre el import del semáforo? | Abierto | P2 | sí |
+| `signalEvent/waitForEvent` de MTL4 | Sin anunciar | P3 | nube |
+| Pitch/ICB, mesh nativo, argument buffers Tier2, sparse/tile/ASTC | Diseñado; parte sin validar en GPU (`xnu-nvg-astc-sparse-tile`, malla nativa) | P2 | sí |
+| Paquetes del juego: Asphalt 8+ y Angry Birds | Inventario API (P9) hecho; huecos de NVGMetal listados; juego **no ejecutado** | P2 | sí |
+| Caché de pipelines por app / MTLBinaryArchive | Hecho en host; sin medir en GPU | P3 | sí |
+| `test_render.c:1006` (UChar3, visibility_buffer UBSan) | CI roja de base heredada (arreglada parcialmente) | P2 | nube |
+
+## 4. NVG-AIR (AIR → NVVM → S3)
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Las 258 funciones de WS compilan en CPU: **ninguna probada en GPU en 24H241** | Medir con `ws_pipelines` en K1 + sondas de pipeline | P1 | sí |
+| Tablas de saltos (secciones 0x10/4624) en compute y vertex | Solo fragment; compute cambia palabras sin atribuir | P2 | sí (nvdisasm nube) |
+| Constantes de función de estructura/array | Escalares/vectores hechos; resto rechazado | P2 | nube |
+| Atómicos de threadgroup: solo add/sub/load/store | Faltan min/max/cas/etc. (op words sin decodificar: 655361, 589825, 196609, 917505) | P2 | nube |
+| Fetch `[[color(n)]]` por copias (#180) | Sin MSAA; sobrescribe el binding de la app en ese slot; sin GPU | P2 | sí |
+| 13 `tile_*` (imageblock) pasan por gemelos no-tile | Wrapper compute del fork solo haría falta para juegos; sin decidir | P3 | — |
+| Blend premultiplicado desde pb44; spills en fragment grandes | Vigilar | P3 | sí |
+| Precisión ULP (#20/#176): `metal_math` | Fusionado, host OK, sin GPU en 24H241. PR #20 queda abierto como borrador (superado). Decisión de Isaac: Metal estricto por defecto, aproximado experimental por app | P2 | sí |
+| `static_init air.convert.f.f32.u.i1` (VT) y FC sin definir = 0 | Visto en el 29.º; confirmar corregido | P2 | sí |
+
+## 5. NVG-RMP (NVGRM)
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| **Cuelgue en detach de XnuNvgRM** ("stalling for detach"), también al apagar | Sin spindump nunca: hay que correr `sudo spindump -notarget 10` en el próximo cuelgue. Informe: `/mnt/project-files/shutdown-stall-1528-disco-fork.txt` (IOServiceTerminateThread, sin frames xnu-nvg). Causa probable en el close de XnuNvgRMT (#100 `nvgRmNewClient`) | P0 | sí |
+| Pánico `IODeviceMemory::metaClass` (arreglado 73f264f); auditado, ningún otro `metaClass` por cast | Confirmar tras arranques largos | P2 | sí |
+| 18 desmontajes sucios APFS en 13 h | Isaac pidió dejarlo; el riesgo son los apagados forzados con pantalla negra y pánicos (los dos de 01:19/01:21 corregidos en 0.6.14). **Mínimos reinicios**. Sin IOMMU en AMD: un fallo de driver podría escribir fuera | P2 | — |
+| ASPM L1 (plan hecho, sin enganchar), RTD3 (exige `_PR3`, portátil), PAT write-combining (`nvgpatwc=1`) | Leer `xnvg-pat` / `xnvg-pcie` primero | P2 | sí |
+| BAR1 de 64 MiB bajo K1 | Rendimiento de subida; PAT/ReBAR | P2 | sí |
+| `fence_table`/`evwait`/`chan_note`/`dma` del fork | No aplican (contrato con NVK); equivalentes propios | — | — |
+| Suspend/resume, reset, fault recovery físicos | Sin probar | P2 | sí |
+| Política BAR1 grande arranque/apagado, DMA/IOMMU | Hueco | P3 | sí |
+
+## 6. NVG-DSP (NVGDisplay / NVKMS port)
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Coherencia de sysmem del notificador (ver 1) | | P3 | sí |
+| Modos con la tasa de refresco (0.3) | NVKMS 620.70.06 sin modificar; sólo capa XNU | P0 | sí |
+| Multi-head/hotplug con otros conectores | Solo HDMI→MP242L probado | P2 | sí |
+
+## 7. Vulkan ICD, runtime y K1
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Preflight real del ICD con `--with-real-icd` | Se detuvo por falta de `XnuNvgRM` en macOS normal; solo corre bajo K1 | P2 | sí |
+| Loader Vulkan/lavapipe/validación en la CI y en el Mac | Muchos tests se saltan en macOS sin loader | P2 | Mac |
+| 1,1 KB retenidos por ciclo de VkDevice en eglcore | Causa desconocida (hilo 3D) | P3 | sí |
+| `xid` de SM/ZCULL; ZCULL sin prueba | | P3 | sí |
+| `test_present_xproc` falla con Mesa 25.2 (entorno) | Corta pasos posteriores de la CI | P2 | nube |
+| CI roja heredada de la base 24H241 (`test_render`, `ctl cpulock`) | #184/#183/#171/#170/#167/#166 se fusionaron con CI roja | P2 | nube |
+| Un `git push` a una rama sin prefijo `claude/` crea rama basura (`nvga-24H241`) | No se pudo borrar | P3 | — |
+
+## 8. Pruebas de K1 planeadas (un solo arranque)
+
+Lista y comandos: `docs/K1-PARIDAD.md`. Norma de Isaac (10-dic): no más arranques hasta que todo esté al 100 % de paridad con el fork; hoy hay arranques por urgencia de pantalla.
+Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica), `nvg-hdr`, `xnvg-pat`, `xnvg-pcie`, puerta VRAM, `pace-*` (ver 2 y 5).
+
+## 9. OpenGL (NVGGL, Zink) — hilo bloqueado a la espera de K1
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| GL1b/GL2 (Zink dibujando) | Esperan K1; Mesa 25.3.6 + Zink compila sin parches pero en darwin no hay libGL sin GLX/EGL: GL1 debe llamar al state tracker directamente | P2 | sí |
+| GL3b: 968/975 miembros nombrados, 7 sin nombre | Política "todo o nada" por contexto; offsets privados GLEngine re-medir | P2 | Mac |
+| Caps GL (limits y 5 structs de features sin medir) | `nvg_caps_dump` en K1 | P2 | sí |
+| Nada de GL se anuncia hasta evidencia en GPU | | — | — |
+
+## 10. Vídeo (NVGVideo / VideoToolbox) — hilo bloqueado
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Ejecutar decode H.264/HEVC/AV1/VP9 en la RTX | Todo sin GPU; comparar framemd5; supuestos por confirmar en `metal/video/README.md` | P1 | sí |
+| Registro VideoToolbox (plugin) | Obstáculo: sandbox de VTDecoderXPCService solo abre user clients de Apple (+system-graphics). Sonda K1: en proceso / servicio aparte / registro en cliente. Falta 2.º censo (factoría y tabla de métodos de un decodificador Apple) y que NVGA publique `NVGVideoDecode` | P1 | sí |
+| Salida IOSurface sin copia (hoy parte del vídeo copia por CPU) | Límite NVGA nv12 plano 1 (2) | P2 | sí |
+| Codificación: B-frames, multi-tesela, capas; registro VT del encode | `test_venc` es un doble, no produce flujo real | P2 | sí |
+| 4:2:2/4:4:4, PAFF | Pendiente | P3 | — |
+| VP9/AV1 en RTX 50: limitación indicada por el fork | Verificar | P3 | sí |
+
+## 11. Audio HDMI/DP y selección de GPU
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Sonido real por HDMI/DP, pines HDA, mapa conector→pin, volumen | Núcleos y publicación hechos (PR #167); nada compilado de los kexts en Mac | P1 | sí+Mac |
+| Selección de GPU con 2+ GPUs; enchufar a `isHeadless`/`isLowPower`/`IOFBDependentID` | Solo lectura (`nvga-gpusel`) | P3 | sí |
+| Compilar NVGFB/`nvga_gpusel.cpp` y conformidad NVGRM del PR #167 | Hilo dijo "Mac inaccesible" | P1 | Mac |
+
+## 12. Ray tracing (PR #169), DLSS/NGX, CUDA, Metal 4, HDR
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| RT en GPU (`NVGMETAL_RAYTRACING=1`): supuestos AS==buffer, winding, buffers CPU-visibles | Probado solo en lavapipe (607 checks). `air.intersect.*` ya medido (ABI nv_rq_*, #171, CI roja). Faltan kernel de conversión de instancias y GPU. **En pausa por Isaac** | P3 | sí |
+| DLSS/MetalFX→NGX: SR funciona físicamente (ngx2a, stage149) | No repetido en esta rama; FG/MFG sin validar; no anunciar | P3 | sí |
+| NGX: `LaunchNGXUpdater` hace pipe+fork+execvp en cada Init | Fuga de 2 fds corregida (#39); `__NV_SIGNED_LOAD_CHECK=none` no usar | P3 | — |
+| CUDA/UVM: U4/U5/U6 PASS (12.º K1); U2 nube (#36, #45) | **En pausa** (foco escritorio+gaming). CUDA no es objetivo; sólo UVM mínimo | P3 | sí |
+| NVML propio (`libnvg_nvml`) | Lecturas bajo carga, boost y ventiladores sin validar | P3 | sí |
+
+## 13. Navegadores y apps
+
+| Pendiente | Detalle | Prio | K1 |
+|---|---|---|---|
+| Safari no usa la GPU por su sandbox | Mismo problema que NullMoth; sin ruta | P2 | sí |
+| Firefox/Chromium/WebGL/WebGPU: matriz de apps sin hacer | | P2 | sí |
+| Screen sharing / captura de WS (Firefox/OBS/Zoom): latencia sin medir | | P2 | sí |
+| App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
+| Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | Hito pendiente tras escritorio estable; benchmark ~150 FPS honestos (metal3) | P2 | sí |
+
+## 14. Ramas y PRs abiertos
+
+| PR | Estado | Acción |
+|---|---|---|
+| #100 `nvgRmNewClient` (borrador, base main) | RMP; hecho cherry-pick en k1-20 | Cerrar la fusión tras validar RMT en NVGA |
+| #158 realloc DockHelper (base m3) | Abierto | Confirmar si el contenido ya está en 24H241 (símbolo presente) y cerrar |
+| #113 texturas README (base m3, conflicto) | Abierto | Llevar o cerrar |
+| #30 K1 primer arranque NVGRM (base stage145) | Abierto, histórico | Cerrar si superado |
+| #20 ULP (borrador) | Superado por #176 | Cerrar |
+| #163 K1-36/37 (ChatGPT, borrador) | Abierto | Decidir |
+| `main` = 39d51150 | Va por detrás de 24H241 | Llevar 24H241 a main cuando Isaac valide paridad |
+
+## 15. Procesos y entorno (para no repetir)
+
+- El Mac: compilar solo con Remote Control; ObjC y kexts **no se compilan en la nube**. Los comandos instalan desde `/Users/ike/xnu-nvg`; `restore` existe para NVGMetal, NVGA y NVGFB (volver a `nvgfb-015` si 017 deja negro).
+- Boot-args K1: `nvgfbearly=1 nvgahold=1` (+ `-v`). Stick con `k1uvm-acc` (RMP #100); con `k1uvm-zero` WS no tiene ICD.
+- Reglas permanentes: nunca simular GPU/RM/fences/extensiones; no quitar validaciones; no parchear libs NVIDIA; no copiar código del fork (PolyForm NC), solo guía de comportamiento.
+- `lldb` en el K1 abre ventana de admin: no usarlo. No relanzar con `relogin` para F4: WS no reinicia.
+- Sin credenciales GitHub en el Mac: push desde la nube o Isaac.
+- Cifras de paridad (RMP ~90, FBR ~85, ACC ~72, MTL ~76) son estimaciones estructurales, no validación.
+
+## 16. Hilos resueltos y qué dejaron colgado
+
+| Hilo (resuelto) | Pendiente que dejó |
+|---|---|
+| Primer arranque con NVGRM propio | Detach XnuNvgRMT (5), Xid 69 SecurityAgent/Control Center (0.5), FC sin definir (4), `k1uvm-acc` obligatorio |
+| Reemplazar NVRMFB con NVGFramebuffer | Notificador sin FINISHED (1), DPMS-off, HDR, rotación, multi-head |
+| Reemplazar NVAccel con NVGAccelerator / Reescribir NVAccel en sala limpia | RMT en NVGA (2), nv12 plano 1, perf bad-ring, multi-GPU, residencia |
+| Sincronizar apps con WindowServer / Presentar WS sobre NVG-MTL / Preparar WS sobre NVGMetal | presentedTime 0, VRAM -2 (3.1), imports rechazados, apps que no refrescan (0.1) |
+| Arreglar la caída de DockHelper | #158 sin confirmar en K1 |
+| Anunciar capacidades honestas | Todos los claims "pendientes de GPU" (3.2) |
+| Implementar texturas/samplers/heaps | Filas compactas de `newTextureWithBytesNoCopy` sin verificar en GPU; PR #113 |
+| Implementar ray tracing | RT en GPU, kernel de instancias |
+| Añadir AV1/VP9 y codificación | Encode real sin GPU |
+| Añadir audio HDMI y selección de GPU | Sonido real, 2 GPUs |
+| Analizar precisión ULP | #20 abierto, GPU en 24H241 |
+| Incorporar CUDA, RT y DLSS / Analizar libcuda / Integrar UVM | Todo en pausa |
+| Diseñar ASTC, sparse y tile | ASTC no soportado; sparse/tile sin GPU |
+| Llevar lo estable a main | main atrasado respecto a 24H241 |
+| Cerrar la fuga del actualizador de NGX | Hecho (#39) |
+| Validar MetalTest en el driver propietario | Solo diagnóstico, sin plugin del fork |
+| Auditar nvdriver / Redactar informes / Instalar NVGMetal en GPUBundles | Sin pendientes propios |

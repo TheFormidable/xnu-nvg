@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* package "texturas", weak: the pager's pin of a texture named by resource id (nvg_texture_ext.h) */
+void nvg_texture_pin_rid(struct nvg_cmd *c, nvg_rid rid) __attribute__((weak));
+
 /* ==== per-device state (slot NVG_EXT_ARGS) ========================================================================== */
 struct space {                     /* one index space of the heap: 1..limit, freed indices reused after the GPU */
     uint32_t next, limit, live;
@@ -309,6 +312,23 @@ uint32_t nvg_args_heap_texture(struct nvg_device *d, VkImageView sampled, VkImag
 {
     return heap_put(d, 0, sampled, storage, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, why, why_len);
 }
+/* The views of an index that exists (the pager moved the image): no command buffer holds the index. */
+void nvg_args_heap_update_texture(struct nvg_device *d, uint32_t index, VkImageView sampled, VkImageView storage)
+{
+    struct args_dev *a = dev_state(d);
+    if (!a || !a->set || !index) return;
+    VkDescriptorImageInfo ii[2] = { { VK_NULL_HANDLE, sampled, VK_IMAGE_LAYOUT_GENERAL }, { VK_NULL_HANDLE, storage, VK_IMAGE_LAYOUT_GENERAL } };
+    VkWriteDescriptorSet w[2];
+    uint32_t nw = 0;
+    if (sampled) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLED, index, 1,
+                                                   VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ii[0], NULL, NULL };
+    if (storage) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE, index, 1,
+                                                   VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii[1], NULL, NULL };
+    if (!nw) return;
+    pthread_mutex_lock(&a->mu);
+    d->vk.UpdateDescriptorSets(d->dev, nw, w, 0, NULL);
+    pthread_mutex_unlock(&a->mu);
+}
 uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, VkBufferView storage, char *why, size_t why_len)
 {
     return heap_put(d, 1, VK_NULL_HANDLE, VK_NULL_HANDLE, uniform, storage, VK_NULL_HANDLE, why, why_len);
@@ -432,6 +452,7 @@ int nvg_args_use(struct nvg_cmd *c, nvg_rid rid, uint32_t usage, uint64_t stages
     int known = nvg_hz_shape(h, rid, &mips, &layers);
     nvg_pq_hazards_unlock(c->d->pq);
     if (known) { nvg_cmd_fail(c, -1, "useResource of a resource the device does not track (0x%llx)", (unsigned long long)rid); return -1; }
+    if (nvg_texture_pin_rid) nvg_texture_pin_rid(c, rid);   /* a movable texture stays where it is until this command buffer is done */
     uint64_t access = 0;
     if (usage & (NVG_USAGE_READ | NVG_USAGE_SAMPLE) || !usage) access |= NVG_ACCESS_SHADER_READ;
     if (usage & NVG_USAGE_WRITE) access |= NVG_ACCESS_SHADER_WRITE;

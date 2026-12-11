@@ -41,7 +41,10 @@ static void *td_make(struct nvg_device *d)
     td->granularity = d->caps.props.limits.bufferImageGranularity ? d->caps.props.limits.bufferImageGranularity : 1;
     pthread_mutex_init(&td->mu, NULL);
     pthread_mutex_init(&td->xmu, NULL);
+    pthread_mutex_init(&td->pmu, NULL);
+    pthread_cond_init(&td->mvcv, NULL);
     nvg_pq_set_image_lookup(d->pq, lookup, td);
+    nvg_tex_pager_init(d, td);
     return td;
 }
 static void td_destroy(struct nvg_device *d, void *p)
@@ -49,9 +52,13 @@ static void td_destroy(struct nvg_device *d, void *p)
     struct tdev *td = p;
     nvg_pq_set_image_lookup(d->pq, NULL, NULL);
     if (td->cq) nvg_cq_destroy(td->cq);
+    if (td->pcq) nvg_cq_destroy(td->pcq);
     if (td->stage) nvg_buffer_destroy(d, td->stage);   /* released after this, with the other deferred releases */
     pthread_mutex_destroy(&td->mu);
     pthread_mutex_destroy(&td->xmu);
+    pthread_mutex_destroy(&td->pmu);
+    pthread_cond_destroy(&td->mvcv);
+    d->pager = NULL;
     free(td->map); free(td->lin);
     free(td);
 }
@@ -81,7 +88,7 @@ struct tfeat nvg_tex_features(struct nvg_device *d)
 /* ---- the queue's image map (rid -> VkImage, aspect) ---------------------------------------------------------------- */
 #define MAP_TOMB 1ull
 static size_t mhash(nvg_rid rid, size_t cap) { return (size_t)((rid * 0x9e3779b97f4a7c15ull) >> 17) & (cap - 1); }
-static int map_put(struct tdev *td, nvg_rid rid, VkImage image, VkImageAspectFlags aspect)
+static int map_put(struct tdev *td, nvg_rid rid, VkImage image, VkImageAspectFlags aspect, struct nvg_texture *tex)
 {
     if ((td->mused + 1) * 4 > td->mcap * 3) {
         size_t nc = td->mcap ? td->mcap * 2 : 64;
@@ -100,7 +107,7 @@ static int map_put(struct tdev *td, nvg_rid rid, VkImage image, VkImageAspectFla
     size_t i = mhash(rid, td->mcap);
     while (td->map[i].rid > MAP_TOMB) i = (i + 1) & (td->mcap - 1);
     if (!td->map[i].rid) td->mused++;
-    td->map[i] = (struct imap_e){ rid, image, aspect };
+    td->map[i] = (struct imap_e){ rid, image, aspect, tex };
     return 0;
 }
 static struct imap_e *map_find(struct tdev *td, nvg_rid rid)
@@ -384,7 +391,7 @@ static int register_image(struct nvg_device *d, struct tdev *td, struct nvg_text
     pthread_mutex_unlock(&d->mu);
     if (!t->rid) return -1;
     pthread_mutex_lock(&td->mu);
-    int e = map_put(td, t->rid, t->image, nvg_tex_aspect(t));
+    int e = map_put(td, t->rid, t->image, nvg_tex_aspect(t), t);
     pthread_mutex_unlock(&td->mu);
     if (!e) {
         struct nvg_hz *h = nvg_pq_hazards_lock(d->pq);
@@ -488,6 +495,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         }
         memory = (VkDeviceMemory)t->al.memory; offset = t->al.offset;
         p->bytes = size;
+        p->vram = type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type);
     } else {
         if (!memory || (mr.alignment && offset % mr.alignment) || (limit && mr.size > limit)) {
             nvg_say(why, n, "the memory given does not fit the image (offset %llu, alignment %llu, %llu bytes needed, %llu there)",
@@ -520,6 +528,11 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     }
     if (register_image(d, td, t)) { nvg_say(why, n, "no resource id or hazard slot left"); r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
     heap_index(d, t);
+    /* the pager may move an image that owns its memory, is optimal-tiled, single-sample and colour (not a render
+     * target of unknown churn, not a depth-stencil), and was not made for export */
+    p->movable = td->pager_on && own && !p->linear && !ht && t->desc.sample_count == 1 &&
+                 !(p->fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && t->aspect == VK_IMAGE_ASPECT_COLOR_BIT;
+    if (p->movable) nvg_tex_pager_add(d, td, t);
     *out = t;
     return 0;
 fail:
@@ -752,11 +765,13 @@ static void release_now(struct nvg_device *d, void *arg)
 static void unref(struct nvg_device *d, struct nvg_texture *t)
 {
     if (atomic_fetch_sub(&tpkg(t)->refs, 1) != 1) return;
+    if (tpkg(t)->mv_on) nvg_tex_pager_remove(nvg_tex_dev(d), t);   /* last reference: the pager must not find it any more */
     if (nvg_dev_defer_fn(d, release_now, t)) {   /* no memory to wait: wait for the GPU instead */
         d->vk.DeviceWaitIdle(d->dev);
         release_now(d, t);
     }
 }
+void nvg_tex_unref(struct nvg_device *d, struct nvg_texture *t) { unref(d, t); }
 void nvg_texture_destroy(struct nvg_device *d, struct nvg_texture *t)
 {
     if (t) unref(d, t);
@@ -1036,3 +1051,391 @@ int nvg_texture_read(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, 
 {
     return cpu_access(d, t, mip, slice, origin, size, bytes, bytes_per_row, bytes_per_image, 0, why, why_len);
 }
+
+/* ==== the VRAM pager ============================================================================================== */
+/* Moves cold images from VRAM to system memory when the card is short (policy: nvg_pager.h). Off unless NVG_PAGER=1.
+ *
+ * What makes a move safe is that the pager moves an image only when NO command buffer holds its handles:
+ *  - every encoder entry point that learns of a texture pins it (nvg_tex_pin, before it reads a handle) in its command
+ *    buffer; the command buffer drops the pin when it completes, fails or is dropped (nvg_cb_pin), before
+ *    nvg_pq_retired can pass it;
+ *  - a pin and a move meet in two flags (pins, moving) with sequentially consistent order: the pager sets `moving`
+ *    and then reads `pins`; a pin adds itself and then reads `moving`. One of them sees the other: the pager gives
+ *    up, or the pin waits for the move to end and then takes the new handles;
+ *  - the copy runs on the device's queue behind everything already submitted; the swap (new image, views, heap
+ *    descriptor, rid map) is done by the copy's completed handler, and the old image, views and memory are freed once
+ *    every command buffer committed by then retired. The pager itself never waits for the GPU, so it can run on any
+ *    thread, including nvg-core's own.
+ * Only a root texture that owns its memory, optimal-tiled, single-sample, colour, with no views and not exported
+ * moves; the rest stay where they are. Only VRAM -> system memory: an evicted image stays there. */
+#include "nvg_pager.h"
+#include <time.h>
+
+static uint64_t pager_hook(struct nvg_device *d, uint64_t want);
+
+void nvg_tex_pager_init(struct nvg_device *d, struct tdev *td)
+{
+    const char *e = getenv("NVG_PAGER");
+    td->pager_on = e && *e == '1';
+    if (td->pager_on) d->pager = pager_hook;
+}
+
+void nvg_tex_pager_add(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(t);
+    (void)d;
+    pthread_mutex_lock(&td->mu);
+    p->mv_prev = NULL; p->mv_next = td->mv_head;
+    if (td->mv_head) tpkg(td->mv_head)->mv_prev = t;
+    td->mv_head = t;
+    p->mv_on = 1;
+    pthread_mutex_unlock(&td->mu);
+}
+void nvg_tex_pager_remove(struct tdev *td, struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(t);
+    if (!td) return;
+    pthread_mutex_lock(&td->mu);
+    if (p->mv_on) {
+        if (p->mv_prev) tpkg(p->mv_prev)->mv_next = p->mv_next; else td->mv_head = p->mv_next;
+        if (p->mv_next) tpkg(p->mv_next)->mv_prev = p->mv_prev;
+        p->mv_on = 0;
+    }
+    pthread_mutex_unlock(&td->mu);
+}
+
+/* ---- pins ---------------------------------------------------------------------------------------------------- */
+static void tex_unpin(void *dv, void *tv)
+{
+    struct nvg_texture *root = tv;
+    atomic_fetch_sub(&tpkg(root)->pins, 1);
+    nvg_tex_unref(dv, root);
+}
+/* root: a movable texture the caller holds a reference on (ref_taken: one more was taken for the pin) */
+static void pin_root(struct nvg_cmd *c, struct nvg_texture *root, int ref_taken)
+{
+    struct tpkg *rp = tpkg(root);
+    struct nvg_device *d = c->d;
+    struct tdev *td = nvg_tex_dev(d);
+    if (!ref_taken) atomic_fetch_add(&rp->refs, 1);
+    int r = td ? nvg_cb_pin(nvg_cmd_cb(c), d, root, tex_unpin) : -1;
+    if (r) {   /* already pinned by this command buffer (its reference is the one that counts), or no memory */
+        atomic_fetch_sub(&rp->refs, 1);
+        if (r < 0) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "pin a texture");
+        return;
+    }
+    atomic_fetch_add(&rp->pins, 1);
+    if (atomic_load(&rp->moving)) {   /* a move began before the pin was visible: wait for it, then use the new handles */
+        pthread_mutex_lock(&td->mu);
+        while (atomic_load(&rp->moving)) pthread_cond_wait(&td->mvcv, &td->mu);
+        pthread_mutex_unlock(&td->mu);
+    }
+    atomic_store(&rp->last_use, nvg_pq_committed(d->pq) + 1);
+}
+void nvg_tex_pin(struct nvg_cmd *c, struct nvg_texture *t)
+{
+    if (!c || !t) return;
+    struct nvg_texture *root = tpkg(t)->root;
+    if (!tpkg(root)->movable) return;
+    pin_root(c, root, 0);
+}
+void nvg_tex_pin_rid(struct nvg_cmd *c, nvg_rid rid)
+{
+    if (!c || !rid) return;
+    struct tdev *td = nvg_tex_dev(c->d);
+    if (!td || !td->pager_on) return;
+    struct nvg_texture *root = NULL;
+    pthread_mutex_lock(&td->mu);
+    struct imap_e *e = map_find(td, rid);
+    if (e && e->tex && tpkg(e->tex)->movable) {
+        int r = atomic_load(&tpkg(e->tex)->refs);
+        while (r > 0 && !atomic_compare_exchange_weak(&tpkg(e->tex)->refs, &r, r + 1)) {}
+        if (r > 0) root = e->tex;
+    }
+    pthread_mutex_unlock(&td->mu);
+    if (root) pin_root(c, root, 1);
+}
+
+/* ---- one move ------------------------------------------------------------------------------------------------- */
+struct old_img {   /* what the swap leaves behind, freed once the GPU is done with it */
+    VkImage image; VkImageView view, storage; int storage_own;
+    struct att *att; size_t natt;
+    struct nvg_allocation al;
+};
+static void old_release(struct nvg_device *d, void *arg)
+{
+    struct old_img *o = arg;
+    struct tdev *td = nvg_tex_dev(d);
+    for (size_t i = 0; i < o->natt; i++) td->vk.DestroyImageView(d->dev, o->att[i].view, NULL);
+    free(o->att);
+    if (o->storage_own && o->storage) td->vk.DestroyImageView(d->dev, o->storage, NULL);
+    if (o->view) td->vk.DestroyImageView(d->dev, o->view, NULL);
+    td->vk.DestroyImage(d->dev, o->image, NULL);
+    nvg_dev_free_memory(d, &o->al);
+    free(o);
+}
+struct move_job {
+    struct nvg_device *d; struct tdev *td; struct nvg_texture *t;   /* t: a reference held by the job */
+    VkImage image; VkImageView view, storage; int storage_own;      /* the new ones */
+    struct nvg_allocation al;
+    uint64_t bytes;
+};
+static void move_end(struct tdev *td, struct tpkg *p)
+{
+    pthread_mutex_lock(&td->mu);
+    atomic_store(&p->moving, 0);
+    pthread_cond_broadcast(&td->mvcv);
+    pthread_mutex_unlock(&td->mu);
+}
+static void move_free_new(struct move_job *j)
+{
+    struct tdev *td = j->td; struct nvg_device *d = j->d;
+    if (j->storage_own && j->storage) td->vk.DestroyImageView(d->dev, j->storage, NULL);
+    if (j->view) td->vk.DestroyImageView(d->dev, j->view, NULL);
+    if (j->image) td->vk.DestroyImage(d->dev, j->image, NULL);
+    if (j->al.memory) nvg_dev_free_memory(d, &j->al);
+}
+/* the swap: the texture takes the new image, views and memory; the heap descriptor and the queue's map follow; the old
+ * ones are freed once the commits made so far retire. 0, or -1 (no memory: nothing changed). */
+static int move_swap(struct move_job *j)
+{
+    struct nvg_device *d = j->d; struct tdev *td = j->td; struct nvg_texture *t = j->t; struct tpkg *p = tpkg(t);
+    struct old_img *o = calloc(1, sizeof *o);
+    if (!o) return -1;
+    pthread_mutex_lock(&td->mu);
+    const uint64_t was = p->bytes;
+    o->image = t->image; o->view = t->view; o->storage = p->storage; o->storage_own = p->storage_own;
+    o->att = p->att; o->natt = p->natt; o->al = t->al;
+    t->image = j->image; t->view = j->view; p->storage = j->storage; p->storage_own = j->storage_own;
+    p->att = NULL; p->natt = p->capatt = 0;
+    t->al = j->al; p->bytes = j->bytes;
+    atomic_fetch_add(&td->pg_moves, 1); atomic_fetch_add(&td->pg_bytes, was);   /* counted before the image counts as moved */
+    p->vram = 0;
+    struct imap_e *m = map_find(td, t->rid);
+    if (m) m->image = t->image;
+    pthread_mutex_unlock(&td->mu);
+#ifdef NVG_TEX_HAVE_ARGS
+    if (p->heap_index) nvg_args_heap_update_texture(d, p->heap_index, nvg_texture_sampled_view(t), p->storage);
+#endif
+    if (nvg_dev_defer_fn(d, old_release, o)) { d->vk.DeviceWaitIdle(d->dev); old_release(d, o); }
+    return 0;
+}
+static void move_finish(struct move_job *j, int ok)
+{
+    struct tdev *td = j->td; struct nvg_device *d = j->d; struct nvg_texture *t = j->t;
+    if (ok && move_swap(j)) ok = 0;
+    if (!ok) {
+        move_free_new(j);
+        atomic_fetch_add(&td->pg_failed, 1);
+    }
+    move_end(td, tpkg(t));
+    free(j);
+    nvg_tex_unref(d, t);   /* the pager's reference, taken for the job */
+}
+/* the copy completed (or failed) */
+static void move_done(void *arg, struct nvg_cb *cb)
+{
+    move_finish(arg, nvg_cb_status(cb) == NVG_CB_COMPLETED);
+}
+
+#define PG_MAX_SUBS 256u
+/* Starts the move of root t (the caller holds a reference). 0: begun, the handler finishes it; 1: refused (the image
+ * stays); < 0: failed. */
+static int page_out_begin(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(t);
+    struct move_job *j = NULL;
+    VkImageMemoryBarrier2 *bar = NULL;
+    VkImageCopy *reg = NULL;
+    uint32_t *lay = NULL;
+    struct nvg_cb *cb = NULL;
+    int rc = -1;
+    atomic_store(&p->moving, 1);
+    const uint32_t nsub = t->mips * t->layers;
+    /* holders: the owner (1) and the pager (1); any pin, view or other holder adds a reference */
+    if (atomic_load(&p->pins) != 0 || atomic_load(&p->refs) != 2 || !p->vram || !nsub || nsub > PG_MAX_SUBS ||
+        atomic_load(&p->last_use) > nvg_pq_retired(d->pq)) { rc = 1; goto fail; }
+    if (!(lay = malloc(nsub * sizeof *lay)) || !(j = calloc(1, sizeof *j))) goto fail;
+    j->d = d; j->td = td; j->t = t;
+    {
+        struct nvg_hz *h = nvg_pq_hazards_lock(d->pq);
+        int unknown = 0;
+        for (uint32_t m = 0; m < t->mips; m++)
+            for (uint32_t l = 0; l < t->layers; l++) {
+                lay[m * t->layers + l] = nvg_hz_layout(h, t->rid, m, l);
+                if (lay[m * t->layers + l] == UINT32_MAX) unknown = 1;
+            }
+        nvg_pq_hazards_unlock(d->pq);
+        if (unknown) { rc = 1; goto fail; }
+    }
+    /* the new image, in system memory */
+    struct image_ci ic;
+    char why[160];
+    if (build(d, td, &t->desc, 0, 0, &ic, why, sizeof why)) goto fail;
+    if (td->vk.CreateImage(d->dev, &ic.ci, NULL, &j->image)) { j->image = VK_NULL_HANDLE; goto fail; }
+    VkMemoryRequirements mr;
+    td->vk.GetImageMemoryRequirements(d->dev, j->image, &mr);
+    {
+        const int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (sys < 0 || nvg_dev_type_device_local(d, (uint32_t)sys)) { rc = 1; goto fail; }
+        const uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
+        j->bytes = (mr.size + g - 1) / g * g;
+        if (nvg_dev_alloc_memory(d, (uint32_t)sys, j->bytes, align, &j->al, NULL)) { memset(&j->al, 0, sizeof j->al); goto fail; }
+    }
+    if (td->vk.BindImageMemory(d->dev, j->image, (VkDeviceMemory)j->al.memory, j->al.offset)) goto fail;
+    {   /* the views of the new image, made on a scratch texture so the live one keeps its own until the swap */
+        struct tex_all *tmp = calloc(1, sizeof *tmp);
+        if (!tmp) goto fail;
+        tmp->p.fmt = p->fmt; tmp->p.usage = p->usage; tmp->t.package = &tmp->p;
+        VkResult vr = make_views(d, td, &tmp->t, j->image, t->desc.type, 0, t->mips, 0, t->layers, t->desc.swizzle);
+        j->view = tmp->t.view; j->storage = tmp->p.storage; j->storage_own = tmp->p.storage_own;
+        free(tmp);
+        if (vr) goto fail;
+    }
+    /* the copy, behind everything already submitted: old layout -> transfer source, new -> transfer destination,
+     * copy every defined subresource, new image back to the layout the hazard tracker believes */
+    {
+        uint32_t ncopy = 0;
+        for (uint32_t i = 0; i < nsub; i++) ncopy += lay[i] != NVG_LAYOUT_UNDEFINED;
+        if (ncopy) {
+            VkResult vr = VK_SUCCESS;
+            /* the pager's own queue (a pass runs under pmu, so this needs no lock): never xmu, which a CPU access holds
+             * while its pin waits for a move to end */
+            if (!td->pcq) td->pcq = nvg_cq_create(d->pq, 4, &vr);
+            if (td->pcq) cb = nvg_cb_create(td->pcq);
+            if (!cb) goto fail;
+            bar = malloc(2 * ncopy * sizeof *bar);
+            reg = malloc(ncopy * sizeof *reg);
+            if (!bar || !reg) goto fail;
+            const VkImageLayout src_l = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst_l = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            uint32_t nb = 0, nr = 0;
+            for (uint32_t m = 0; m < t->mips; m++)
+                for (uint32_t l = 0; l < t->layers; l++) {
+                    const uint32_t L = lay[m * t->layers + l];
+                    if (L == NVG_LAYOUT_UNDEFINED) continue;
+                    VkImageSubresourceRange sr = { VK_IMAGE_ASPECT_COLOR_BIT, m, 1, l, 1 };
+                    bar[nb++] = (VkImageMemoryBarrier2){ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, NULL,
+                        VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                        VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT,
+                        (VkImageLayout)L, src_l, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, t->image, sr };
+                    bar[nb++] = (VkImageMemoryBarrier2){ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, NULL,
+                        VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                        VK_IMAGE_LAYOUT_UNDEFINED, dst_l, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, j->image, sr };
+                    const VkImageSubresourceLayers sl = { VK_IMAGE_ASPECT_COLOR_BIT, m, l, 1 };
+                    const uint32_t depth = t->desc.type == NVG_TEX_3D ? nvg_tex_dim(t->desc.depth, m) : 1;
+                    reg[nr++] = (VkImageCopy){ sl, { 0, 0, 0 }, sl, { 0, 0, 0 },
+                                               { nvg_tex_dim(t->desc.width, m), nvg_tex_dim(t->desc.height, m), depth } };
+                }
+            VkCommandBuffer vk = nvg_cb_vk(cb);
+            VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 0, NULL, 0, NULL, nb, bar };
+            d->qf.CmdPipelineBarrier2(vk, &di);
+            td->vk.CmdCopyImage(vk, t->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, j->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, nr, reg);
+            uint32_t k = 0;
+            for (uint32_t m = 0; m < t->mips; m++)
+                for (uint32_t l = 0; l < t->layers; l++) {
+                    const uint32_t L = lay[m * t->layers + l];
+                    if (L == NVG_LAYOUT_UNDEFINED) continue;
+                    bar[k++] = (VkImageMemoryBarrier2){ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, NULL,
+                        VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                        VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
+                        dst_l, (VkImageLayout)L, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, j->image,
+                        { VK_IMAGE_ASPECT_COLOR_BIT, m, 1, l, 1 } };
+                }
+            di.imageMemoryBarrierCount = k;
+            d->qf.CmdPipelineBarrier2(vk, &di);
+            if (nvg_cb_on_completed(cb, move_done, j)) goto fail;
+            if (nvg_cb_commit(cb)) goto fail;   /* wrong state: it never reached the queue, the handler will not run */
+            nvg_cb_release(cb);                 /* the commit holds its own reference until the buffer completes */
+            free(bar); free(reg); free(lay);
+            return 0;                           /* the job owns the caller's reference now */
+        }
+    }
+    /* nothing defined to copy (the image was never used): the swap needs no GPU work */
+    free(bar); free(reg); free(lay);
+    move_finish(j, 1);
+    return 0;
+fail:
+    if (cb) nvg_cb_release(cb);
+    free(bar); free(reg); free(lay);
+    if (j) { move_free_new(j); free(j); }
+    move_end(td, p);
+    return rc;
+}
+
+/* ---- the pass ------------------------------------------------------------------------------------------------- */
+static uint64_t pager_hook(struct nvg_device *d, uint64_t want)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    static _Thread_local int in_pass;
+    uint64_t moved = 0;
+    if (!td || !td->pager_on || !want || in_pass || !d->pq) return 0;
+    if (pthread_mutex_trylock(&td->pmu)) return 0;     /* a pass is already running */
+    in_pass = 1;
+    const uint64_t drained = nvg_pq_retired(d->pq), now = nvg_pq_committed(d->pq) + 1;
+    size_t n = 0, cap = 0;
+    pthread_mutex_lock(&td->mu);
+    for (struct nvg_texture *t = td->mv_head; t; t = tpkg(t)->mv_next) cap++;
+    pthread_mutex_unlock(&td->mu);
+    struct nvg_pg_item *it = cap ? malloc(cap * sizeof *it) : NULL;
+    struct nvg_texture **tex = cap ? malloc(cap * sizeof *tex) : NULL;
+    uint32_t *out = cap ? malloc(cap * sizeof *out) : NULL, *sc = cap ? malloc(cap * sizeof *sc) : NULL;
+    if (it && tex && out && sc) {
+        pthread_mutex_lock(&td->mu);
+        for (struct nvg_texture *t = td->mv_head; t && n < cap; t = tpkg(t)->mv_next) {
+            const struct tpkg *p = tpkg(t);
+            tex[n] = t;
+            it[n] = (struct nvg_pg_item){ p->bytes, atomic_load(&p->last_use),
+                                          (uint32_t)atomic_load(&p->pins) + (atomic_load(&p->refs) > 1 ? 1u : 0u),
+                                          (p->vram ? NVG_PG_VRAM : 0u) | (atomic_load(&p->moving) ? NVG_PG_PINNED : 0u) };
+            n++;
+        }
+        uint64_t covered = 0;
+        size_t k = nvg_pg_pick(it, n, now, drained, want, out, n, sc, &covered);
+        /* keep the picked alive past the lock: a reference each (never one that is on its way out) */
+        size_t kept = 0;
+        for (size_t i = 0; i < k; i++) {
+            struct tpkg *p = tpkg(tex[out[i]]);
+            int r = atomic_load(&p->refs);
+            while (r > 0 && !atomic_compare_exchange_weak(&p->refs, &r, r + 1)) {}
+            if (r > 0) tex[kept++] = tex[out[i]];
+        }
+        pthread_mutex_unlock(&td->mu);
+        for (size_t i = 0; i < kept; i++) {
+            const uint64_t bytes = tpkg(tex[i])->bytes;
+            const int r = page_out_begin(d, td, tex[i]);
+            if (r == 0) moved += bytes;              /* ownership of the reference went to the job */
+            else {
+                if (r > 0) atomic_fetch_add(&td->pg_refused, 1);
+                else atomic_fetch_add(&td->pg_failed, 1);
+                nvg_tex_unref(d, tex[i]);
+            }
+        }
+    }
+    free(it); free(tex); free(out); free(sc);
+    in_pass = 0;
+    pthread_mutex_unlock(&td->pmu);
+    if (moved) {
+        static unsigned said;
+        if (said++ < 8) fprintf(stderr, "nvg: pager is moving %llu MiB of cold images to system memory (%llu moved so far)\n",
+                                (unsigned long long)(moved >> 20), (unsigned long long)atomic_load(&td->pg_moves));
+    }
+    return moved;
+}
+
+uint64_t nvg_texture_pager_evict(struct nvg_device *d, uint64_t want) { return pager_hook(d, want); }
+int nvg_texture_pager_enabled(struct nvg_device *d)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    return td && td->pager_on;
+}
+void nvg_texture_pager_stats(struct nvg_device *d, uint64_t *moves, uint64_t *bytes, uint64_t *refused, uint64_t *failed)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    uint64_t z = 0;
+    if (!td) { *moves = *bytes = *refused = *failed = z; return; }
+    *moves = atomic_load(&td->pg_moves); *bytes = atomic_load(&td->pg_bytes);
+    *refused = atomic_load(&td->pg_refused); *failed = atomic_load(&td->pg_failed);
+}
+int nvg_texture_in_vram(const struct nvg_texture *t) { return tpkg(tpkg(t)->root)->vram; }
+void nvg_texture_pin(struct nvg_cmd *c, struct nvg_texture *t) { nvg_tex_pin(c, t); }
+void nvg_texture_pin_rid(struct nvg_cmd *c, nvg_rid rid) { nvg_tex_pin_rid(c, rid); }
