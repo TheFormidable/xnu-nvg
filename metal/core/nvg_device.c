@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core device layer (nvg_device.h). */
 #include "nvg_device_internal.h"
+#include "nvg_memmgr.h"
 #include "nvg_vramgate.h"
 #include "nvg_facade_flush.h"
 #include "../../include/nvg_binding_abi.h"
@@ -209,6 +210,47 @@ int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
 int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type)
 {
     return type < d->mem.memoryTypeCount && (d->mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0;
+}
+
+/* ---- the unified memory manager (nvg_memmgr.h): what the driver says is free decides, not a fixed share ------------------ */
+static int first_device_local_type(const struct nvg_device *d, uint32_t *type)
+{
+    for (uint32_t i = 0; i < d->mem.memoryTypeCount; i++)
+        if (nvg_dev_type_device_local(d, i)) { *type = i; return 1; }
+    return 0;
+}
+/* recommendedMaxWorkingSetSize: the device-local budget the driver gives this process now, less a small margin
+ * (NVG_WS_RESERVE_MB, the one override, in MiB; 0 = no margin). Read each time it is asked, so it follows the other
+ * processes on the card. */
+uint64_t nvg_device_working_set(struct nvg_device *d)
+{
+    uint32_t type;
+    uint64_t budget = 0, usage = 0, heap = d->caps.device_local_bytes;
+    const char *e = getenv("NVG_WS_RESERVE_MB");
+    if (first_device_local_type(d, &type)) {
+        heap = d->mem.memoryHeaps[d->mem.memoryTypes[type].heapIndex].size;
+        (void)heap_budget(d, type, &budget, &usage);
+    }
+    return nvg_mm_working_set(heap, budget, e && *e, e && *e ? (uint64_t)atoll(e) : 0);
+}
+/* the allocator's pool of empty blocks follows the room on the card; at most every 100 ms */
+static void pool_tune(struct nvg_device *d)
+{
+    if (!d->alloc) return;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    const uint64_t now = (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+    pthread_mutex_lock(&d->mu);
+    const int due = now - d->pool_ms >= 100;
+    if (due) d->pool_ms = now;
+    pthread_mutex_unlock(&d->mu);
+    if (!due) return;
+    uint32_t type, n = NVG_MM_POOL_BLOCKS;
+    uint64_t budget = 0, usage = 0;
+    if (first_device_local_type(d, &type) && heap_budget(d, type, &budget, &usage)) n = nvg_mm_pool_target(budget, usage, NVG_ALLOC_BLOCK);
+    pthread_mutex_lock(&d->mu);
+    nvg_alloc_set_pool(d->alloc, n);
+    pthread_mutex_unlock(&d->mu);
 }
 
 /* ---- device -------------------------------------------------------------------------------------------------------- */
@@ -515,6 +557,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (!(d->alloc = nvg_allocator_create(block_alloc, block_free, d)) || !(d->rids = nvg_rid_table_create(1u << 20))) {
         nvg_say(why, why_len, "out of memory"); goto fail;
     }
+    nvg_alloc_set_pool(d->alloc, NVG_MM_POOL_BLOCKS);   /* empty blocks are kept for reuse; pool_tune follows the card's room */
 
     /* the fixed layouts of Binding ABI v2 (nvg_device.h): every band, one binding per index, one set per stage */
     static const VkShaderStageFlags stage_bit[NVG_LAYOUT_STAGES] = { VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_STAGE_VERTEX_BIT,
@@ -621,6 +664,7 @@ static void run_ready(struct nvg_device *d)
 }
 void nvg_device_collect(struct nvg_device *d)
 {
+    pool_tune(d);
     uint64_t done = nvg_pq_retired(d->pq), phys = nvg_pq_completed(d->pq);
     pthread_mutex_lock(&d->mu);
     collect_locked(d, done, phys);

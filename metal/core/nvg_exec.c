@@ -570,6 +570,7 @@ struct nvg_allocator {
     void *ctx;
     struct alloc_block *blocks;
     uint32_t nblocks, cap;
+    uint32_t pool_max, pooled;                    /* empty blocks kept for reuse: the most, and how many now */
     struct nvg_alloc_stats st;
 };
 
@@ -649,6 +650,7 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
     out->size = size;
     if (size > NVG_ALLOC_DEDICATED_MAX || align > NVG_ALLOC_DEDICATED_MAX) {
         int rc = a->alloc(a->ctx, memory_type, size, &out->memory);
+        if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, size, &out->memory);   /* the pool never makes it fail */
         if (rc) return rc;
         out->dedicated = 1;
         out->block = NO_BLOCK;
@@ -662,7 +664,7 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
         struct alloc_block *b = &a->blocks[i];
         if (!b->tree || b->type != memory_type) continue;
         if (!tree_take(b->tree, order, &out->node, &out->offset)) {
-            b->count++;
+            if (b->count++ == 0) a->pooled--;   /* an empty block kept for reuse is in use again */
             out->memory = b->handle; out->block = i;
             a->st.allocations++; a->st.used_bytes += NVG_ALLOC_MIN << order;
             return 0;
@@ -681,6 +683,7 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
     if (!tree) return -1;
     uint64_t handle;
     int rc = a->alloc(a->ctx, memory_type, NVG_ALLOC_BLOCK, &handle);
+    if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, NVG_ALLOC_BLOCK, &handle);
     if (rc) { free(tree); return rc; }
     tree_init(tree);
     struct alloc_block *b = &a->blocks[slot];
@@ -706,6 +709,7 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
     tree_give(b->tree, al->node);
     a->st.allocations--; a->st.used_bytes -= NVG_ALLOC_MIN << order;
     if (--b->count == 0) {
+        if (a->pooled < a->pool_max) { a->pooled++; return; }   /* kept empty for the next allocation */
         a->release(a->ctx, b->type, b->handle);
         free(b->tree);
         b->tree = NULL;
@@ -713,4 +717,31 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
     }
 }
 
-struct nvg_alloc_stats nvg_alloc_stats(const struct nvg_allocator *a) { return a->st; }
+/* gives back empty kept blocks until at most `keep` remain; returns how many were released */
+static uint32_t pool_shrink(struct nvg_allocator *a, uint32_t keep)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < a->nblocks && a->pooled > keep; i++) {
+        struct alloc_block *b = &a->blocks[i];
+        if (!b->tree || b->count) continue;
+        a->release(a->ctx, b->type, b->handle);
+        free(b->tree);
+        b->tree = NULL;
+        a->st.blocks--; a->st.block_bytes -= NVG_ALLOC_BLOCK;
+        a->pooled--; n++;
+    }
+    return n;
+}
+uint32_t nvg_alloc_trim(struct nvg_allocator *a) { return pool_shrink(a, 0); }
+void nvg_alloc_set_pool(struct nvg_allocator *a, uint32_t max_blocks)
+{
+    a->pool_max = max_blocks;
+    pool_shrink(a, max_blocks);
+}
+
+struct nvg_alloc_stats nvg_alloc_stats(const struct nvg_allocator *a)
+{
+    struct nvg_alloc_stats s = a->st;
+    s.pooled = a->pooled; s.pooled_bytes = (uint64_t)a->pooled * NVG_ALLOC_BLOCK;
+    return s;
+}
