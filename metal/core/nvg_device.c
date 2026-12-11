@@ -348,7 +348,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* Opt-in (NVG_PAGEABLE=1). With the two extensions on, the driver asks the RM for device-local memory with a profile
      * (flags 0xc10d, attr 0xa3000000, attr2 0x4) that the native heap layer has not been validated for and refuses
      * (errno 95); the driver then dereferences the missing object (K1 24H241 16:41: WindowServer, EXC_BAD_ACCESS at 0x43, a
-     * login loop every 5 s). NVG_PAGEABLE=1 is for a test that has first taught the native layer that profile. */
+     * login loop every 5 s). The native layer now admits that profile (native/rm_heap_profile.h, test_heap_profile.c) but no K1 has run
+     * it since, so this stays opt-in: NVG_PAGEABLE=1 for the K1 that tries it. */
     const char *pg_env = getenv("NVG_PAGEABLE");
     const int pageable_ext = pg_env && pg_env[0] == '1' && d->caps.memory_budget &&
                              has_ext(ext, ne, "VK_EXT_memory_priority") &&
