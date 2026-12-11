@@ -42,6 +42,10 @@ IOReturn new_client(NVGAccelerator *a, task *owner, void *security, unsigned int
 // The family's lock (IOGraphicsAccelerator2 +0x88), taken and given back as the family does it; false: no lock (the
 // family is not started or is going away). Every call below that names it needs it held.
 bool fam_lock(NVGAccelerator *a);
+// The family's lock, given up after `ms` milliseconds: false then, nothing held. For a caller that already holds a lock the family
+// takes the other way round (performTransaction runs under the display pipe's lock; the accelerator's paths take that one under
+// the accelerator lock).
+bool fam_lock_for(NVGAccelerator *a, unsigned ms);
 void fam_unlock(NVGAccelerator *a);
 // Under the family's lock: the nvga core of the accelerator, NULL while NVGA's RM client is not open.
 struct nvga *a4_core(NVGAccelerator *a);
