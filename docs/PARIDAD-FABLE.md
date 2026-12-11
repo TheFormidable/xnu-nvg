@@ -75,6 +75,8 @@ Además, arreglos de build de host heredados: inicializadores designados en `blo
 
 **Lo que sigue faltando frente al fork** (por kext, ver las tablas de arriba): NVG-RMP: tabla de fences y espera de eventos del RM (`nvrm_fence_table`, `nvrm_evwait`), notas de canal, política de arranque/apagado de BAR1 grande, DMA/IOMMU, enganchar ASPM/RTD3 (portátiles, K1); NVG-FBR: cola de bloques de VRAM por clase y borrado por copy engine, emitir HDR, DDC/I2C y retroiluminación, rotación y modos DSR/surround, sueño/despertar; NVG-ACC: desalojo de residencia y multi-GPU; NVG-MTL: Metal 4 completo (cola, command buffer, encoders, compilador), migración de imágenes para el paginador (res2), constantes de función de estructura/array, RT en GPU.
 
+**Aplicabilidad de lo que falta** (revisión de la tanda 3): la tabla de fences y la espera de eventos del fork son el contrato de su kext con NVK (excluido), y nuestra pila ya tiene su equivalente (holds y event machine de NVGA, semáforos de timeline de NVGMetal); RTD3 pide `_PR3` (portátiles); DDC/I2C y retroiluminación no los expone la KAPI de NVKMS. Lo que de verdad queda es: migración de imágenes (falta registrar el uso por command buffer), emitir HDR (falta superficie PQ y atributo de IOGraphics), rotación/DSR/surround, Metal 4 completo, RT en GPU y todo lo que necesita K1: lista y comandos en `docs/K1-PARIDAD.md`.
+
 ## Validación host de esta revisión
 
 Ejecutado el 10 de diciembre de 2026 en Intel x86_64, macOS 15.8.3, con Xcode SDK 26.2, OGKM 620.70.06, Vulkan-Headers 1.4.370 y LLVM 20.1.8:
