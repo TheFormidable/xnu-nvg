@@ -14,13 +14,13 @@ cd /Users/ike/xnu-nvg && git pull --no-edit origin claude/nvga-24H241 \
 && bash metal/frontal/build_macos.sh build/nvgmetal-k1plan2 && bash metal/install/make_bundle.sh build/nvgmetal-k1plan2 build
 ```
 
-Salidas ya hechas: `build/nvga-k1plan` (NVGA, vtables 0 errores, host_check PASS), `build/nvgfb-k1plan/target/NVGFramebuffer.kext` (0.1.8, kmutil resuelve todos los símbolos, pruebas host nvgfb PASS), `build/nvgmetal-k1plan2/install/NVGMetal.bundle` (frontal 082ba8c9, `nvgmetal_install.sh check` PASS; `test_exec` con ASan 3214 comprobaciones, 0 fallos).
+Salidas ya hechas: `build/nvga-k1plan` (NVGA, vtables 0 errores, host_check PASS), `build/nvgfb-k1plan2/target/NVGFramebuffer.kext` (0.1.8, kmutil resuelve todos los símbolos, pruebas host nvgfb PASS), `build/nvgmetal-k1plan2/install/NVGMetal.bundle` (frontal 082ba8c9, `nvgmetal_install.sh check` PASS; `test_exec` con ASan 3214 comprobaciones, 0 fallos).
 
 **A2. Instalar** (Isaac, con sudo, uno detrás de otro; cada uno guarda copia y se puede deshacer):
 
 ```bash
 sudo /Users/ike/xnu-nvg/kernel/accel/kext/install_auxkc.sh install /Users/ike/xnu-nvg/build/nvga-k1plan
-sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xnu-nvg/build/nvgfb-k1plan/target/NVGFramebuffer.kext
+sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xnu-nvg/build/nvgfb-k1plan2/target/NVGFramebuffer.kext
 sudo /Users/ike/xnu-nvg/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg/build/nvgmetal-k1plan2/install/NVGMetal.bundle
 ```
 
@@ -70,7 +70,8 @@ Sin pantalla en K1: arrancar el disco normal (el arranque normal no se toca) y r
 ## Qué cambia respecto al último K1 (para leer los resultados)
 
 - NVGMetal además: `minimumLinearTextureAlignment` responde ≥256 (el driver reserva filas en múltiplos de 128 y ignora el pitch explícito, `native/inproc/test_linear_pitch.c`): las superficies de CoreAnimation deberían entrar por importación exacta, y menos líneas `by the copy route` en el log (Chromium/Electron siguen con filas de 64 y copia). Además las superficies con filas que el driver no puede igualar (Chromium/Electron) van por la ruta de CPU como en el fork de NullMoth, no por la copia de GPU (`NVG_PRESENT_NO_COPY_ROUTE=0` la devuelve); la carpeta del bundle pasó a `nvgmetal-k1plan2`. Incluye 1b5f924 (P3 relee cuando solo la VRAM tiene lo nuevo).
-- NVGA 0.6.20 → build actual; NVGFB 0.1.7 → 0.1.8 (tamaño de la cabeza publicado sin el work loop); NVGMetal con hazard tracker (0c3e1a4) y paginador de VRAM cableado (#185: registro de uso por textura + migración asíncrona, sin validar en GPU).
+- NVGFB 0.1.9 añade contadores de entrega del vblank en `nvgfb-flips` (`vbl-delivered`, `vbl-registers`, `vbl-state-changes`, `vbl-on`): si las apps dejan de refrescar, mirar si `vbl-delivered` sigue subiendo (K1 14:59: 4 flips en 5 min con WindowServer al 1 %, las apps no pedían cuadros).
+- NVGA 0.6.20 → build actual; NVGFB 0.1.7 → 0.1.9 (tamaño de la cabeza publicado sin el work loop); NVGMetal con hazard tracker (0c3e1a4) y paginador de VRAM cableado (#185: registro de uso por textura + migración asíncrona, sin validar en GPU).
 - Sigue **apagado por defecto**: puerta de VRAM, ASPM, RTD3, HDR, `nvgpatwc`.
 - Cada uno de B1–B10 está ligado a su fila de PENDIENTES.md; tras el K1 se actualiza ese documento con PASS/FAIL por fila.
 
