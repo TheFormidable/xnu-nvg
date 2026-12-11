@@ -291,6 +291,11 @@ static void nvg_name_missing_selectors(void)
 
 + (void)load
 {
+    /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
+     * 64 against the driver's 128) goes by the CPU route, as in NullMoth's fork (nvmtlSurfaceIn: the seed and the VRAM
+     * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
+     * twice a frame and left an app's window old on K1 24H241. NVG_PRESENT_NO_COPY_ROUTE=0 brings the copy route back. */
+    setenv("NVG_PRESENT_NO_COPY_ROUTE", "1", 0);
     nvg_name_missing_selectors();
     nvg_add_protection_options();
     nvg_add_resource_spi();
