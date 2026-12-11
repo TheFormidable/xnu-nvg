@@ -65,7 +65,6 @@ void nvga_fam_unlock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator211unlock
 }
 
 #define NVGA_A4_PLANES 256u
-#define NVGA_A4_BUDGET (2ull << 30)   // video memory IOSurface planes may hold; the rest of the 8 GiB is the apps'
 
 // What NVGA keeps beside each core plane it registered (same index as the core's table).
 struct nvga_a4_side {

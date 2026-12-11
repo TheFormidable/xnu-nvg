@@ -31,6 +31,8 @@ struct nvga_cache_vid {
     uint32_t fbres;                 // a display pipe's framebuffer resource: wired and mapped in the family's books only
 };
 
+#define NVGA_A4_BUDGET (2ull << 30)   // video memory IOSurface planes may hold; the rest of the 8 GiB is the apps'
+
 namespace nvgak {
 // ---- nvga_surf.cpp ----
 // The plane geometry NVGA registers (the IOSurface's own, page rounded within its memory): bytes, 0 when NVGA cannot

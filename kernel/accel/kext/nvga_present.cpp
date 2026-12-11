@@ -129,6 +129,9 @@ struct nvga_pipe_state {
     struct ps_rec recs[PS_RECS];
     uint64_t ours, base, refused, no_surface, full;
     uint32_t last_refusal;                 // ps_queue's status of the last transaction refused
+    uint32_t from_resource;                // surfaces found through the plane's resource, not its IOSurface slot
+    uint32_t last_mask;                    // the last transaction without a surface: its planes mask and, per
+    uint64_t last_planes;                  // plane and slot (16 bits each), 0x100 | the resource's type
 };
 
 struct ps_stats {
@@ -625,7 +628,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("swap-presented", g_ps.st.sink_presented); PUT("swap-refused", g_ps.st.sink_refused);
     PUT("root-submits", g_ps.st.submits_root);
     uint64_t ours = 0, base = 0, refused = 0, no_surface = 0, full = 0;
-    uint64_t active = 0, deferred = 0, last_refusal = 0;
+    uint64_t active = 0, deferred = 0, last_refusal = 0, from_resource = 0, last_mask = 0, last_planes = 0;
     IOService *fbs[PS_PIPES] = {};
     IOLockLock(g_ps.lock);
     for (unsigned i = 0; i < PS_PIPES; i++)
@@ -638,6 +641,9 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
             deferred += p[0x282] ? 1 : 0;
             if (g_ps.pipes[i]->last_refusal)
                 last_refusal = g_ps.pipes[i]->last_refusal;
+            from_resource += g_ps.pipes[i]->from_resource;
+            if (g_ps.pipes[i]->no_surface)
+                last_mask = g_ps.pipes[i]->last_mask, last_planes = g_ps.pipes[i]->last_planes;
             if ((fbs[i] = g_ps.pipes[i]->fb))
                 fbs[i]->retain();   // read below without the lock
         }
@@ -645,6 +651,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("pipe-transactions", ours); PUT("pipe-base", base); PUT("pipe-refused", refused);
     PUT("pipe-no-surface", no_surface); PUT("pipe-full", full);
     PUT("pipe-active", active); PUT("pipe-wsaa-deferred", deferred); PUT("pipe-last-refusal", last_refusal);
+    PUT("pipe-from-resource", from_resource); PUT("pipe-txn-mask", last_mask); PUT("pipe-txn-planes", last_planes);
 #undef PUT
     // 0.6.3 (23.º K1, "Unable to find display pipe for IOFB service"): what the family's IOAccelDisplayPipe::init
     // writes on the framebuffer (IOAccelTypes = the accelerator's path, IOAccelIndex, IOAccelRevision), as it reads
@@ -1175,6 +1182,59 @@ void NVGADisplayPipe::free()   // slot 18
     IOAccelLegacyDisplayPipe::free();
 }
 
+// The IOSurface a transaction puts on screen (24H241 IOAccelDisplayPipeTransaction2: two planes of 0x70 bytes at +0x38,
+// each with two IOSurface slots at +0x20 and two resource slots at +0x30). A plane given as an IOSurface has the former;
+// one given as an accelerator surface only its resources, and an IOSurface's resource (type 0xc0) leads back to it.
+static OSObject *ps_txn_find(const void *txn, uint32_t *plane, bool *by_resource, uint64_t *seen)
+{
+    for (uint32_t p = 0; p < 2; p++)
+        for (uint32_t j = 0; j < 2; j++)
+            if (OSObject *surf = nvga_txn_surface(txn, p, j)) {
+                *plane = 0;
+                return surf;
+            }
+    const uint8_t *planes = *(const uint8_t *const *) ((const uint8_t *) txn + 0x38);
+    OSObject *found = nullptr;
+    for (uint32_t p = 0; planes && p < 2; p++)
+        for (uint32_t j = 0; j < 2; j++) {
+            const uint8_t *r = *(const uint8_t *const *) (planes + p * 0x70 + 0x30 + j * 8);
+            if (!r)
+                continue;
+            const uint8_t type = r[0x14];
+            *seen |= (uint64_t) (0x100u | type) << (16 * (p * 2 + j));
+            const uint8_t *cache = type == 0xc0 ? *(const uint8_t *const *) (r + 0xe0) : nullptr;
+            OSObject *surf = cache ? *(OSObject *const *) (cache + 0x10) : nullptr;
+            if (surf && !found) {
+                found = surf;
+                *plane = *(const uint32_t *) (cache + 0x54);
+                *by_resource = true;
+            }
+        }
+    return found;
+}
+
+// A transaction NVGA cannot show is completed at once: answered with an error, the family keeps it in flight and the
+// pipe, and WindowServer behind it, waits on it for ever (K1 12-11: 8 transactions, then none).
+static nvga_ret_t ps_complete_now(struct nvga_pipe_state *s, const void *txn)
+{
+    unsigned slot = PS_RECS;
+    IOLockLock(g_ps.lock);
+    for (unsigned j = 0; j < PS_RECS && slot == PS_RECS; j++)
+        if (s->recs[j].state == REC_FREE)
+            slot = j;
+    if (slot != PS_RECS) {
+        bzero(&s->recs[slot], sizeof(s->recs[slot]));
+        s->recs[slot].txn = txn;
+        s->recs[slot].state = REC_DONE;
+        s->signal = true;
+    }
+    IOLockUnlock(g_ps.lock);
+    if (slot == PS_RECS)
+        return (nvga_ret_t) kIOReturnNotReady;
+    ps_kick();
+    return kIOReturnSuccess;
+}
+
 // On the pipe's work loop, without the family's lock (IOAccelDisplayPipe::event_interrupt_gated, 25G342).
 nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *txn)   // slot 277
 {
@@ -1186,11 +1246,17 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
             s->base++;
         return IOAccelLegacyDisplayPipe::performTransaction(txn);   // the family's: unsupported
     }
-    OSObject *surf = nvga_txn_surface(txn, 0, 0);
-    if (!surf) {
+    uint32_t plane = 0;
+    bool by_resource = false;
+    uint64_t seen = 0;
+    OSObject *surf = ps_txn_find(txn, &plane, &by_resource, &seen);
+    if (!surf) {   // nothing to scan out
         s->no_surface++;
-        return (nvga_ret_t) kIOReturnUnsupported;   // nothing to scan out (or a layer NVGA does not handle): the family's answer
+        s->last_planes = seen;
+        s->last_mask = *(const uint32_t *) ((const uint8_t *) txn + 0x48);
+        return ps_complete_now(s, txn);
     }
+    s->from_resource += by_resource ? 1 : 0;
     if (!nvgak::fam_lock(a))
         return (nvga_ret_t) kIOReturnNotReady;
     unsigned slot = PS_RECS;
@@ -1206,7 +1272,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     }
     struct ps_rec rec;
     bzero(&rec, sizeof(rec));
-    const uint32_t st = ps_queue(a, surf, 0, 1, &rec);
+    const uint32_t st = ps_queue(a, surf, plane, 1, &rec);
     if (st == NVGA_ST_OK) {
         rec.txn = txn;
         rec.state = REC_QUEUED;
@@ -1218,7 +1284,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     if (st != NVGA_ST_OK) {
         s->refused++;
         s->last_refusal = st;
-        return (nvga_ret_t) (st == NVGA_ST_LIMIT ? kIOReturnNotReady : kIOReturnUnsupported);
+        return st == NVGA_ST_LIMIT ? (nvga_ret_t) kIOReturnNotReady : ps_complete_now(s, txn);
     }
     s->ours++;
     ps_kick();

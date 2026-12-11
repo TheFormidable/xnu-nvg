@@ -8,6 +8,7 @@
 #include "nvga_abi.h"
 #include "nvga_event_core.h"
 #include "nvga_fam.h"
+#include "nvga_cache.h"
 
 OSDefineMetaClassAndStructors(NVGAccelerator, IOGraphicsAccelerator2)
 OSDefineMetaClassAndStructors(NVGAEventMachine, IOAccelEventMachineFast2)
@@ -59,6 +60,9 @@ nvga_ret_t NVGAccelerator::populateAccelConfig(IOAccelConfig *c)   // slot 310
     *(uint32_t *) (p + 0x08) = 0x30844300u;
     *(uint32_t *) (p + 0x0c) = 15u;
     *(uint32_t *) (p + 0x18) = NVGA_EV_NUM_STAMPS;   // P5: stamps; the family keeps 8, the rest mirror semaphores
+    // The family's video memory capacity (accel +0xca8, copied to its video memory list at start): left 0, every wire of
+    // its video memory failed ("size 0 bytes") and IOSurface and surface buffers could not be prepared (K1 12-11).
+    *(uint64_t *) (p + 0x20) = NVGA_A4_BUDGET;
     *(uint32_t *) (p + 0x28) = 1u;            // display heads: none driven in A3m; the fork writes its head count
     *(uint32_t *) (p + 0x30) = 0x40004000u;   // 16384 x 16384
     *(uint32_t *) (p + 0x34) = 0x00008000u;
