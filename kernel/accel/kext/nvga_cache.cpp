@@ -20,6 +20,7 @@
 // (acceleratorDidLock/WillUnlock, slots 266/267, record the owner). Every path is counted in nvga-slots.
 #include "NVGAccelerator.h"
 #include "nvga_lock_owner.h"
+#include "nvga_bootarg.h"
 #include <IOKit/IOLib.h>
 #include <kern/clock.h>
 #include <kern/thread.h>
@@ -183,8 +184,34 @@ uint32_t nvgak::cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *su
     // A CPU writer can only have written after a page-off (the words make every CPU lock page off while the video
     // memory is newer), so system memory is current; the video memory is brought up to it.
     const uint64_t now = ios_counters(surf);
-    if (p->rm_memory && (p->valid & NVGA_VALID_SYS) &&
-        nvga_po_cpu_may_have_written(res->nv.seen, (int) res->nv.seen_valid, now)) {
+    bool written = nvga_po_cpu_may_have_written(res->nv.seen, (int) res->nv.seen_valid, now);
+    if (written && p->rm_memory && (p->valid & NVGA_VALID_SYS)) {
+        // K1 24H241 17:4x (0.6.24, setCurrent's own bump absorbed): still ~30 page-ons a second, 17.5 MiB each, with the desktop
+        // quiet. Which counter moved says what writes: +0xc is processorDataUpdated (a CPU write), +0x10 any unlockSurface (a
+        // read-only lock too, which the CPU route of NVGMetal takes on every frame). nvgpageonlow=1 (opt-in, test) pages on only
+        // when +0xc moved.
+        static volatile uint32_t logged;
+        const bool low = (uint32_t) res->nv.seen != (uint32_t) now, high = (res->nv.seen >> 32) != (now >> 32);
+        if (!res->nv.seen_valid)
+            NVGA_SLOT("cache: page-on check, seen not valid");
+        else if (low)
+            NVGA_SLOT("cache: page-on check, +0xc moved");
+        else if (high)
+            NVGA_SLOT("cache: page-on check, only +0x10 moved");
+        if (OSIncrementAtomic((volatile SInt32 *) &logged) < 40)
+            IOLog("NVGA: A4: page-on check, surface %u plane %u bytes %llu seen %llx now %llx\n", res->nv.id, res->nv.plane,
+                  (unsigned long long) res->nv.bytes, (unsigned long long) res->nv.seen, (unsigned long long) now);
+        static int low_only = -1;
+        if (low_only < 0) {
+            uint32_t v = 0;
+            low_only = PE_parse_boot_argn("nvgpageonlow", &v, sizeof v) && v == 1;
+        }
+        if (low_only && res->nv.seen_valid && !low) {
+            NVGA_SLOT("cache: only +0x10 moved, no page-on (nvgpageonlow=1)");
+            written = false;
+        }
+    }
+    if (written && p->rm_memory && (p->valid & NVGA_VALID_SYS)) {
         uint32_t st = nvga_cpu_lock(g, res->nv.id, res->nv.plane, 1);
         if (st == NVGA_ST_OK)
             st = nvga_cpu_unlock(g, res->nv.id, res->nv.plane);
