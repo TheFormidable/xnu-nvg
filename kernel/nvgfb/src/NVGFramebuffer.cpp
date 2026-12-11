@@ -84,6 +84,7 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile SInt32 fFlipEvents = 0;                /* FLIP_OCCURRED on our head's primary layer, not yet consumed */
     volatile SInt32 fHead = -1;                     /* head being driven, read by the callbacks */
     volatile SInt64 fVblCount = 0;
+    volatile bool fVblReg = false;   /* a handler is registered (fVblProc set); read without the lock by the vblank callback */
     volatile SInt64 fVblDelivered = 0, fVblRegs = 0, fVblStates = 0;   /* ioreg: did the vblank reach IOFramebuffer's client (K1 24H241 14:59: apps stopped refreshing) */
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
@@ -528,7 +529,11 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
     NVGFramebuffer *fb = (NVGFramebuffer *)(uintptr_t)data;   /* NVKMS lock held: no KAPI calls here */
     OSIncrementAtomic64(&fb->fVblCount);
     fb->fVblStampNs = timestamp;
-    if (__atomic_load_n(&fb->fVblOn, __ATOMIC_ACQUIRE)) fb->kick(fb->fVblCall);
+    /* Delivered whenever a handler is registered, whatever setInterruptState said: NullMoth's fork ignores that state too
+     * (NVRMNVDAFramebuffer::setInterruptState returns success and the vblank always fires). Gating on it left the apps
+     * without a display-link tick once IOGraphics had switched it off (K1 24H241 14:59: apps stopped refreshing, WindowServer
+     * idle, until another event woke them). */
+    if (__atomic_load_n(&fb->fVblReg, __ATOMIC_ACQUIRE)) fb->kick(fb->fVblCall);
     if (fb->fD && fb->fD->flip.queued != NVGFB_NO_INDEX) fb->kick(fb->fPollCall);   /* a hint; gPoll decides */
 }
 
@@ -596,7 +601,7 @@ void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
     IOFBInterruptProc proc = nullptr; OSObject *target = nullptr; void *ref = nullptr;
     if (fb->fConnLock && !fb->fStopping) {
         IOLockLock(fb->fConnLock);
-        if (__atomic_load_n(&fb->fVblOn, __ATOMIC_ACQUIRE) && fb->fVblProc) {
+        if (fb->fVblProc) {
             proc = fb->fVblProc; target = fb->fVblTarget; ref = fb->fVblRef;
             if (target) target->retain();
         }
@@ -1782,6 +1787,7 @@ IOReturn NVGFramebuffer::registerForInterruptType(IOSelect type, IOFBInterruptPr
         IOLockLock(fConnLock);
         if (fVblProc) { IOLockUnlock(fConnLock); return kIOReturnBusy; }
         fVblProc = proc; fVblTarget = target; fVblRef = ref;
+        __atomic_store_n(&fVblReg, true, __ATOMIC_RELEASE);
         OSIncrementAtomic64(&fVblRegs);
         __atomic_store_n(&fVblOn, true, __ATOMIC_RELEASE);
         IOLockUnlock(fConnLock);
@@ -1806,6 +1812,7 @@ IOReturn NVGFramebuffer::unregisterInterrupt(void *iref)
     if (iref == (void *)&fVblProc && fConnLock) {
         IOLockLock(fConnLock);
         __atomic_store_n(&fVblOn, false, __ATOMIC_RELEASE);
+        __atomic_store_n(&fVblReg, false, __ATOMIC_RELEASE);
         fVblProc = nullptr; fVblTarget = nullptr; fVblRef = nullptr;
         IOLockUnlock(fConnLock); return kIOReturnSuccess;
     }
