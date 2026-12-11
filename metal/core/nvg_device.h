@@ -65,6 +65,7 @@ struct nvg_device_caps {
     uint32_t external_memory_host;                /* VK_EXT_external_memory_host */
     uint64_t host_pointer_alignment;              /* minImportedHostPointerAlignment (0 without it) */
     uint32_t drm_format_modifier;                 /* VK_EXT_image_drm_format_modifier */
+    uint32_t memory_budget;                       /* VK_EXT_memory_budget enabled: the soft VRAM gate has figures to go by */
     uint32_t calibrated_timestamps;               /* 0 none, 1 VK_KHR_calibrated_timestamps, 2 the EXT */
     uint32_t independent_blend, dual_src_blend, fill_mode_non_solid, depth_clamp, depth_bias_clamp, alpha_to_one;
     uint32_t multi_viewport, draw_indirect_first_instance;

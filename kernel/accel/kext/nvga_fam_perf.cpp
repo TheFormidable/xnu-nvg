@@ -52,6 +52,8 @@ struct nvga_perf {
     IOTimerEventSource *sampler, *merger;
     volatile uint32_t stopping;
     uint32_t ticks;
+    struct nvga_perf_pace pace;      // slow RM reads pause the sampler, three in a row stop it (nvga_fam_perf_core.h)
+    bool pace_logged;
     uint32_t open_logged;            // the last open status logged + 1 (0: none yet)
     uint32_t open_fails;             // failed opens in a row
     uint64_t merges, merges_written;
@@ -116,6 +118,9 @@ static void publish_diag(struct nvga_perf *p, const char *rm_state)
     set_num(d, "vram-rm-status", p->rm.fb.status);
     set_num(d, "temperature-reads", st.temp_reads);
     set_num(d, "utilization-reads", st.util_reads);
+    set_num(d, "pace-slow-reads", p->pace.slow_reads);
+    set_num(d, "pace-skipped", p->pace.skipped);
+    set_num(d, "pace-stopped", p->pace.stopped);
     set_num(d, "vram-reads", st.vram_reads);
     set_num(d, "utilization-samples-averaged", st.util_n);
     set_num(d, "merges", p->merges);
@@ -176,7 +181,21 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
         }
         p->ticks = 0;
     }
+    // a firmware that stopped answering must not keep the RM's locks every 250 ms: paused or stopped, no read (the keys
+    // already published age out; none is invented)
+    if (!nvga_perf_pace_due(&p->pace, now_ns())) {
+        p->ticks++;
+        if (p->pace.stopped && !p->pace_logged) {
+            p->pace_logged = true;
+            IOLog("NVGA: perf: %llu lecturas lentas seguidas del RM: telemetría parada hasta el reinicio\n",
+                  (unsigned long long) p->pace.slow_reads);
+        }
+        if (!__atomic_load_n(&p->stopping, __ATOMIC_ACQUIRE) && !p->pace.stopped)
+            t->setTimeoutMS(NVGA_PERF_SAMPLE_MS);
+        return;
+    }
     // the RM reads: no lock held
+    const uint64_t t0 = now_ns();
     const uint32_t tv = nvga_perf_rm_read_temp(&p->rm);
     const bool full = (p->ticks++ % NVGA_PERF_UTIL_EVERY) == 0;
     if (full) {
@@ -184,6 +203,10 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
         nvga_perf_rm_read_fb(&p->rm);
     }
     const uint64_t now = now_ns();
+    if (nvga_perf_pace_after(&p->pace, t0, now))
+        IOLog("NVGA: perf: lectura lenta del RM (%llu ms): pausa de %llu s (%u seguidas)\n",
+              (unsigned long long) ((now - t0) / 1000000ull), (unsigned long long) (NVGA_PERF_BACKOFF_NS / 1000000000ull),
+              p->pace.slow_in_row);
     int lt = 0, lu = 0, lf = 0;
     uint32_t vt = tv, vu = NVGA_PERF_OK, vf = NVGA_PERF_OK;
     IOLockLock(p->lock);
@@ -317,6 +340,7 @@ void nvgak::perf_start(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32
     p->bus = bus, p->slot = slot, p->function = function;
     p->lock = IOLockAlloc();
     nvga_perf_init(&p->st);
+    nvga_perf_pace_init(&p->pace);
     p->sample_loop = IOWorkLoop::workLoop();
     // spec 09 §2: the merge runs on the accelerator's work loop; a private one if it has none
     p->merge_loop = a->getWorkLoop();

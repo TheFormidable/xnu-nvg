@@ -23,6 +23,7 @@
 
 extern "C" {
 #include "nvxnu_kpi.h"
+#include "nvxnu_pat.h"
 #include "nvxnu_glue.h"
 #include "nvg_rm_ptrs.h"
 }
@@ -134,6 +135,18 @@ bool XnuNvgRM::start(IOService *provider)
     pci = d;
     k1_service = this;
     setProperty("xnvg-level", (unsigned long long)nvxnu_kpi_k1_level(), 32);
+    {   /* is a write-combined mapping write-combined here? (nvxnu_pat.h) */
+        unsigned long long found = 0, now = 0;
+        int changed = 0, ok = nvxnu_kpi_pat(&found, &now, &changed);
+        struct nvxnu_pat_verdict v;
+        char text[200];
+
+        nvxnu_pat_decode(now, ok, &v);
+        nvxnu_pat_text(text, sizeof text, found, now, ok, &v);
+        IOLog("XnuNvgRM: page attribute table %s%s\n", text, changed ? " (entry 6 put back to WC by nvgpatwc=1)" : "");
+        setProperty("xnvg-pat", text);
+        setProperty("xnvg-pat-wc", (unsigned long long)(v.wc < 0 ? 0xffffffffu : (unsigned)v.wc), 32);
+    }
     setProperty("xnvg-state", "starting");
     workerDone = IOLockAlloc();
     if (workerDone == nullptr)

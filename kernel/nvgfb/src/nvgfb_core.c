@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "nvgfb_core.h"
+#include "nvgfb_gc.h"
 
 /* Kernel-safe helpers: no libc beyond what both XNU and a host provide as builtins. */
 static void z(void *p, unsigned long n) { unsigned char *c = (unsigned char *)p; while (n--) *c++ = 0; }
@@ -112,6 +113,8 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
     d->caps.vtfb_base = ri->vtFbBaseAddress; d->caps.vtfb_size = ri->vtFbSize;
     d->caps.generic_page_kind = ri->caps.genericPageKind;
     d->caps.contiguous_mappings = ri->caps.contiguousPhysicalMappings;
+    d->caps.cursor_comp_modes = ri->caps.validCursorCompositionModes;
+    d->caps.cursor_formats = ri->caps.supportedCursorSurfaceMemoryFormats;
     d->num_disp_sems = ri->caps.numDisplaySemaphores;
     z(ri, sizeof *ri);
     if (d->caps.num_heads == 0 || d->caps.num_heads > NVKMS_KAPI_MAX_HEADS) {
@@ -149,6 +152,7 @@ void nvgfb_close(struct nvgfb_dev *d)
         z(&d->scache[i], sizeof d->scache[i]);
     }
     d->ext_front = 0;
+    nvgfb_gc_release(d);                                  /* LUT and cursor surfaces, while the KAPI device is alive */
     for (i = 0; i < NVGFB_NUM_BUFFERS; i++) nvgfb_buffer_free(d, &d->buf[i]);
     if (d->dev) {
         if (d->owner) d->k->releaseOwnership(d->dev);
@@ -735,6 +739,7 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
         next = &candidate;
     }
     nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, m->width, m->height, NV_TRUE);
+    nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);   /* the gamma and the cursor survive a mode change */
     s = nvgfb_apply(d, cfg, 0);
     if (s != NVGFB_OK) {
         if (replace) nvgfb_buffer_free(d, &candidate);
@@ -747,6 +752,7 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
         d->buf[0] = candidate;
     }
     d->active_disp = di; d->head = head; d->mode = mi; d->head_on = 1;
+    nvgfb_gc_modeset_done(d);
     d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX; d->ext_front = 0;
     return NVGFB_OK;
 }

@@ -429,8 +429,31 @@ static void test_all(void)
         CHECK(strcmp(nvga_perf_why_name(w), "?") != 0);
 }
 
+static void test_pace(void)
+{
+    struct nvga_perf_pace p;
+    const uint64_t SC = 1000000000ull, MI = 1000000ull;
+    nvga_perf_pace_init(&p);
+    CHECK(nvga_perf_pace_due(&p, 0) == 1 && nvga_perf_pace_due(&p, 5 * SC) == 1);
+    CHECK(nvga_perf_pace_after(&p, 10 * SC, 10 * SC + 40 * MI) == 0 && p.slow_in_row == 0);       /* fast: nothing changes */
+    CHECK(nvga_perf_pace_after(&p, 10 * SC, 10 * SC + NVGA_PERF_HANG_NS) == 0);                   /* exactly the limit is fast */
+    CHECK(nvga_perf_pace_after(&p, 20 * SC, 20 * SC + 700 * MI) == 1 && p.slow_in_row == 1 && p.slow_reads == 1);
+    CHECK(nvga_perf_pace_due(&p, 21 * SC) == 0 && p.skipped == 1);                              /* paused 20 s after the end */
+    CHECK(nvga_perf_pace_due(&p, 20 * SC + 700 * MI + NVGA_PERF_BACKOFF_NS - 1) == 0);
+    CHECK(nvga_perf_pace_due(&p, 20 * SC + 700 * MI + NVGA_PERF_BACKOFF_NS) == 1);              /* over: reads again */
+    CHECK(nvga_perf_pace_after(&p, 50 * SC, 50 * SC + 20 * MI) == 0 && p.slow_in_row == 0);       /* a fast read ends the run */
+    CHECK(nvga_perf_pace_after(&p, 60 * SC, 61 * SC) == 1 && nvga_perf_pace_after(&p, 90 * SC, 91 * SC) == 1);
+    CHECK(p.stopped == 0 && p.slow_in_row == 2);
+    CHECK(nvga_perf_pace_after(&p, 120 * SC, 124 * SC) == 1 && p.stopped == 1);                  /* third in a row: stop */
+    CHECK(nvga_perf_pace_due(&p, 1000 * SC) == 0);                                              /* stopped for the boot */
+    CHECK(nvga_perf_pace_after(&p, 5 * SC, 4 * SC) == 0);                                        /* a clock step back is not slow */
+    nvga_perf_pace_init(&p);
+    CHECK(p.stopped == 0 && p.not_before_ns == 0 && nvga_perf_pace_due(&p, 0) == 1);
+}
+
 int main(void)
 {
+    test_pace();
     test_pick();
     test_temp();
     test_util();

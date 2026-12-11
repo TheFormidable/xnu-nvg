@@ -17,6 +17,12 @@ W="-std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-ini
 # core: the strict warnings the kext build uses on our code
 $CC $SAN $W -Wshadow -Wconversion -Wno-sign-conversion $(inc "$T/src/nvidia-modeset/kapi/interface") \
     -c "$X/src/nvgfb_core.c" -o "$O/nvgfb_core.o"
+$CC $SAN $W -Wshadow -Wconversion -Wno-sign-conversion $(inc "$T/src/nvidia-modeset/kapi/interface") \
+    -c "$X/src/nvgfb_gc.c" -o "$O/nvgfb_gc.o"
 $CC $SAN $W $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_core.c" -o "$O/test_core.o"
-$CC $SAN -o "$O/test_core" "$O/nvgfb_core.o" "$O/test_core.o"
+$CC $SAN -o "$O/test_core" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_core.o"
 "$O/test_core" | tee "$O/test_core.txt"
+# gamma, hardware cursor and scanout reserve (nvgfb_gc)
+$CC $SAN $W $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_gc.c" -o "$O/test_gc.o"
+$CC $SAN -o "$O/test_gc" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_gc.o"
+"$O/test_gc" | tee "$O/test_gc.txt"

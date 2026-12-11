@@ -1,7 +1,7 @@
 /*
  * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h 620.70.06). Phase: one display, its
  * native mode, a CPU-visible scanout buffer in VRAM, hotplug, DPMS, EDID to
- * IODisplay, hardware vblank. No acceleration (NVGAccelerator), no gamma, no hardware cursor yet.
+ * IODisplay, hardware vblank, gamma (output LUT) and hardware cursor (nvgfb_gc). No acceleration (NVGAccelerator).
  * SPDX-License-Identifier: Apache-2.0
  *
  * Every nvgfb_* call runs on the framebuffer's work loop (fGate). KAPI callbacks only count and schedule:
@@ -26,11 +26,16 @@
 #pragma clang diagnostic ignored "-Wsign-conversion"
 #pragma clang diagnostic ignored "-Wshorten-64-to-32"
 #include "nvgfb_core.h"
+#include "nvgfb_gc.h"
 #include "nvgfb_provider.h"
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
 #pragma clang diagnostic pop
 
+/* IOGraphics' attribute selectors for the per-channel gamma scale (IOGraphicsTypes.h, IOGRAPHICSTYPES_REV 54) */
+#define kIORedGammaScaleAttribute_NVGFB   kIOFBRedGammaScaleAttribute
+#define kIOGreenGammaScaleAttribute_NVGFB kIOFBGreenGammaScaleAttribute
+#define kIOBlueGammaScaleAttribute_NVGFB  kIOFBBlueGammaScaleAttribute
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
 
 static bool nvgfbArgIs1(const char *name)
@@ -96,6 +101,24 @@ class NVGFramebuffer : public IOFramebuffer {
     void publishDeferred();
     struct nvgau_ports *fAudio = nullptr;           /* display audio per connector (kernel/audio), allocated on first use */
     void publishAudio();                            /* after every enumeration: ELD per HDMI/DP connector, registry line */
+    /* gamma and hardware cursor (nvgfb_gc.h). fGc is allocated once and attached after every nvgfb_open. The cursor
+     * position is recorded under fCurLock from any context and sent from fCurCall on the work loop, never from the
+     * caller's thread: a move must not wait for the gate or for NVKMS. */
+    struct nvgfb_gc *fGc = nullptr;
+    IOSimpleLock *fCurLock = nullptr;
+    thread_call_t fCurCall = nullptr;
+    SInt32 fCurX = 0, fCurY = 0;
+    bool fCurVis = false, fCurSent = false;
+    bool fNoGamma = true, fNoCursor = true;         /* off unless boot-args nvgfbgamma=1 / nvgfbcursor=1 */
+    bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
+    UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
+    static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
+    static void curFire(thread_call_param_t p, thread_call_param_t);
+    static IOReturn gCursor(OSObject *o, void *, void *, void *, void *);
+    static IOReturn gGamma(OSObject *o, void *args, void *, void *, void *);
+    static IOReturn gCursorImage(OSObject *o, void *args, void *, void *, void *);
+    IOReturn applyGamma(UInt32 channels, UInt32 count, UInt32 width, void *data);
+    bool cursorCapable() const;
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
     struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one fDisp.mem_bar1 reference until releaseAperture */
 
@@ -190,6 +213,10 @@ public:
     IOItemCount getConnectionCount() override { return 1; }
     IOReturn getAttribute(IOSelect a, uintptr_t *v) override;
     IOReturn setAttribute(IOSelect a, uintptr_t v) override;
+    IOReturn setGammaTable(UInt32 ch, UInt32 n, UInt32 w, void *d) override { return applyGamma(ch, n, w, d); }
+    IOReturn setGammaTable(UInt32 ch, UInt32 n, UInt32 w, void *d, bool) override { return applyGamma(ch, n, w, d); }
+    IOReturn setCursorImage(void *cursorImage) override;
+    IOReturn setCursorState(SInt32 x, SInt32 y, bool visible) override;
     IOReturn getAttributeForConnection(IOIndex c, IOSelect a, uintptr_t *v) override;
     IOReturn setAttributeForConnection(IOIndex c, IOSelect a, uintptr_t v) override;
     IOReturn getAppleSense(IOIndex, UInt32 *, UInt32 *, UInt32 *, UInt32 *) override { return kIOReturnUnsupported; }
@@ -309,6 +336,13 @@ bool NVGFramebuffer::start(IOService *provider)
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall || !fPollCall) return false;
     fStartLock = IOLockAlloc();
     if (!fStartLock) return false;
+    /* opt-in until a K1 has run them: boot-args nvgfbgamma=1 and nvgfbcursor=1 (the cursor then reports itself as hardware) */
+    fNoGamma = !nvgfbArgIs1("nvgfbgamma");
+    fNoCursor = !nvgfbArgIs1("nvgfbcursor");
+    fVrrArg = nvgfbArgIs1("nvgfbvrr");
+    fCurLock = IOSimpleLockAlloc();
+    fCurCall = thread_call_allocate(curFire, this);
+    if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
     fWait = (args & NVGFB_ARG_WAIT) != 0;
     FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
     OSNumber *gid = OSDynamicCast(OSNumber, provider->getProperty(NVGFB_GPU_ID_KEY));
@@ -371,7 +405,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall);
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
     if (started) IOFramebuffer::stop(provider);
     else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
@@ -415,6 +449,9 @@ void NVGFramebuffer::publishAudio()
 void NVGFramebuffer::free()
 {
     if (fAudio) { IOFree(fAudio, sizeof *fAudio); fAudio = nullptr; }
+    if (fCurCall) { thread_call_free(fCurCall); fCurCall = nullptr; }
+    if (fGc) { IOFree(fGc, sizeof *fGc); fGc = nullptr; }
+    if (fCurLock) { IOSimpleLockFree(fCurLock); fCurLock = nullptr; }
     if (fGate) { if (getWorkLoop()) getWorkLoop()->removeEventSource(fGate); fGate->release(); fGate = nullptr; }
     if (fHotplugCall) { thread_call_free(fHotplugCall); fHotplugCall = nullptr; }
     if (fFlipCall) { thread_call_free(fFlipCall); fFlipCall = nullptr; }
@@ -919,6 +956,11 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     enum nvgfb_status s = nvgfb_open(fb->fD, &fb->fTable, gid->unsigned32BitValue(), fb, kapiEvent);
     if (s != NVGFB_OK) { FBLOG("open: %s at %s", nvgfb_status_name(s), fb->fD->last_step); return kIOReturnNoDevice; }
     fb->fD->pending_disp = fb->fPending; /* nvgfb_open zeroes the core */
+    if (!fb->fNoGamma || !fb->fNoCursor) {
+        if (!fb->fGc) fb->fGc = (struct nvgfb_gc *)IOMallocZero(sizeof *fb->fGc);
+        if (fb->fGc) nvgfb_gc_attach(fb->fD, fb->fGc);   /* the LUT and the cursor now survive every modeset */
+        else FBLOG("gamma/cursor: no memory, both stay off");
+    }
     fb->fD->no_kernel_map = NV_TRUE;
     fb->fOpened = true;
     fb->fD->defer = semDefer; fb->fD->defer_ctx = fb;
@@ -1377,7 +1419,29 @@ unsigned long NVGFramebuffer::powerStateForDomainState(IOPMPowerFlags domainStat
 IOReturn NVGFramebuffer::getAttribute(IOSelect a, uintptr_t *v)
 {
     switch (a) {
-    case kIOHardwareCursorAttribute: if (v) *v = 0; return kIOReturnSuccess;   /* F1: software cursor */
+    case kIOHardwareCursorAttribute: {   /* 1 only when the device can show a premultiplied A8R8G8B8 cursor */
+        bool cap = false;
+        readGated([&]() -> IOReturn { cap = cursorCapable(); return kIOReturnSuccess; });
+        if (v) *v = cap ? 1 : 0;
+        return kIOReturnSuccess;
+    }
+    case kIORedGammaScaleAttribute_NVGFB:
+    case kIOGreenGammaScaleAttribute_NVGFB:
+    case kIOBlueGammaScaleAttribute_NVGFB:
+        /* CoreDisplay asks for the per-channel scale at the login window and, unanswered, skips the display's calibration
+         * profile until a session sets one. 1.0 in 16.16 fixed point unless WindowServer set another. */
+        if (v) *v = fGammaScale[a == kIOGreenGammaScaleAttribute_NVGFB ? 1 : a == kIOBlueGammaScaleAttribute_NVGFB ? 2 : 0];
+        return kIOReturnSuccess;
+    case kIOFBVariableRefreshRate: {
+        IOReturn r = kIOReturnUnsupported;
+        if (!fVrrArg) return r;
+        readGated([&]() -> IOReturn {
+            const struct nvgfb_display *p = activeDisplay();
+            if (p && p->vrr && fGc && fD->gc == fGc) { if (v) *v = fGc->vrr_on ? 1 : 0; r = kIOReturnSuccess; }
+            return kIOReturnSuccess;
+        });
+        return r;
+    }
     case kIOPowerAttribute:
         if (v) { *v = 0; readGated([&]() -> IOReturn { *v = (fLit && fD->head_on) ? 2 : 0; return kIOReturnSuccess; }); }
         return kIOReturnSuccess;
@@ -1385,8 +1449,153 @@ IOReturn NVGFramebuffer::getAttribute(IOSelect a, uintptr_t *v)
     }
 }
 
+/* ---- gamma and hardware cursor (nvgfb_gc) --------------------------------------------------------------------- */
+
+bool NVGFramebuffer::cursorCapable() const   /* gate held, or from readGated */
+{
+    return !fNoCursor && fGc && fD && fD->gc == fGc && fOpened && nvgfb_cursor_dim(fD->caps.max_cursor) &&
+           (fD->caps.cursor_comp_modes & (1u << NVKMS_COMPOSITION_BLENDING_MODE_PREMULT_ALPHA)) &&
+           (fD->caps.cursor_formats & (1ull << NvKmsSurfaceMemoryFormatA8R8G8B8));
+}
+
+struct nvgfb_gamma_args { UInt32 channels, count, width; const void *data; bool applied; IOReturn rc; };
+
+/* WindowServer's CLUT, committed on its own: no mode change, no flip wait, so Night Shift's gradual changes cannot
+ * blank or stall the screen. A table that does not commit keeps the previous LUT in hardware. */
+IOReturn NVGFramebuffer::gGamma(OSObject *o, void *args, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    struct nvgfb_gamma_args *a = (struct nvgfb_gamma_args *)args;
+    static UInt32 logs;
+    if (!fb->fOpened || !fb->fGc || fb->fD->gc != fb->fGc) { a->rc = kIOReturnSuccess; return a->rc; }
+    NvU32 applied = 0;
+    enum nvgfb_status s = nvgfb_gc_set_gamma(fb->fD, a->channels, a->count, a->width, a->data, &applied);
+    a->applied = applied != 0;
+    if (s == NVGFB_ERR_ARGS) { FBLOG("gamma: refused a table (%u channels, %u entries, %u bits)", a->channels, a->count, a->width); a->rc = kIOReturnBadArgument; }
+    else {
+        if (s != NVGFB_OK && logs++ < 8) FBLOG("gamma: %s at %s; previous LUT kept", nvgfb_status_name(s), fb->fD->last_step);
+        else if (applied && logs++ < 3) FBLOG("gamma: %u-channel %u x %u-bit table applied", a->channels, a->count, a->width);
+        a->rc = kIOReturnSuccess;
+    }
+    return a->rc;
+}
+
+IOReturn NVGFramebuffer::applyGamma(UInt32 channels, UInt32 count, UInt32 width, void *data)
+{
+    if (fNoGamma) return kIOReturnSuccess;
+    if (!data || (channels != 1 && channels != 3) || count < 2 || count > 4096 || width < 1 || width > 16) return kIOReturnBadArgument;
+    if (!fGate || fStopping) return kIOReturnSuccess;
+    /* a client that blanks the table during a reconnect would turn the screen black: keep the previous LUT */
+    if (nvgfb_gamma_all_zero(channels, count, width, data) && fGc && fGc->gamma_on) {
+        FBLOG("gamma: all-black table ignored (previous LUT kept)");
+        return kIOReturnSuccess;
+    }
+    struct nvgfb_gamma_args a = { channels, count, width, data, false, kIOReturnSuccess };
+    fGate->runAction(gGamma, &a);
+    return a.rc;
+}
+
+struct nvgfb_curimg_args { void *image; IOFramebuffer *fb; IOReturn rc; };
+
+IOReturn NVGFramebuffer::gCursorImage(OSObject *o, void *args, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    struct nvgfb_curimg_args *a = (struct nvgfb_curimg_args *)args;
+    a->rc = kIOReturnUnsupported;
+    if (!fb->cursorCapable()) return a->rc;
+    const size_t bytes = (size_t)NVGFB_CURSOR_MAX_DIM * NVGFB_CURSOR_MAX_DIM * sizeof(UInt32);
+    UInt32 *staging = (UInt32 *)IOMallocZero(bytes);
+    if (!staging) { a->rc = kIOReturnNoMemory; return a->rc; }
+    IOHardwareCursorDescriptor d; bzero(&d, sizeof d);
+    d.majorVersion = kHardwareCursorDescriptorMajorVersion;
+    d.minorVersion = kHardwareCursorDescriptorMinorVersion;
+    d.width = NVGFB_CURSOR_MAX_DIM; d.height = NVGFB_CURSOR_MAX_DIM;
+    d.bitDepth = 32;
+    d.supportedSpecialEncodings = kTransparentEncodedPixel;
+    IOHardwareCursorInfo ci; bzero(&ci, sizeof ci);
+    ci.majorVersion = kHardwareCursorInfoMajorVersion;
+    ci.minorVersion = kHardwareCursorInfoMinorVersion;
+    ci.hardwareCursorData = (UInt8 *)staging;
+    const bool converted = fb->convertCursorImage(a->image, &d, &ci);
+    /* the converted image is packed at its own width; the core wants it tightly packed w x h */
+    if (converted && ci.cursorWidth && ci.cursorHeight && ci.cursorWidth <= NVGFB_CURSOR_MAX_DIM && ci.cursorHeight <= NVGFB_CURSOR_MAX_DIM) {
+        enum nvgfb_status s = nvgfb_gc_cursor_image(fb->fD, staging, ci.cursorWidth, ci.cursorHeight);
+        a->rc = s == NVGFB_OK ? kIOReturnSuccess : kIOReturnUnsupported;
+        static UInt32 n;
+        if (n++ < 3) FBLOG("cursor image %ux%u hot %u,%u: %s", (unsigned)ci.cursorWidth, (unsigned)ci.cursorHeight,
+                           (unsigned)ci.cursorHotSpotX, (unsigned)ci.cursorHotSpotY, nvgfb_status_name(s));
+    } else {
+        nvgfb_gc_cursor_drop_image(fb->fD);
+        static UInt32 refused;
+        if (refused++ < 4) FBLOG("cursor conversion declined (%u)", refused);
+    }
+    IOFree(staging, bytes);
+    return a->rc;
+}
+
+IOReturn NVGFramebuffer::setCursorImage(void *cursorImage)
+{
+    if (!fGate || fStopping || fNoCursor) return kIOReturnUnsupported;
+    struct nvgfb_curimg_args a = { cursorImage, this, kIOReturnUnsupported };
+    fGate->runAction(gCursorImage, &a);
+    return a.rc;
+}
+
+/* A move only records the position (any context, no gate) and has the work loop send it. */
+IOReturn NVGFramebuffer::setCursorState(SInt32 x, SInt32 y, bool visible)
+{
+    if (!fCurLock || !fCurCall || fStopping || fNoCursor) return kIOReturnUnsupported;
+    IOInterruptState st = IOSimpleLockLockDisableInterrupt(fCurLock);
+    const bool same = x == fCurX && y == fCurY && visible == fCurVis && fCurSent;
+    fCurX = x; fCurY = y; fCurVis = visible; fCurSent = false;
+    IOSimpleLockUnlockEnableInterrupt(fCurLock, st);
+    if (!same) kick(fCurCall);
+    return kIOReturnSuccess;
+}
+
+IOReturn NVGFramebuffer::gCursor(OSObject *o, void *, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->cursorCapable() || !fb->fD->gc) return kIOReturnUnsupported;
+    SInt32 x, y; bool vis;
+    IOInterruptState st = IOSimpleLockLockDisableInterrupt(fb->fCurLock);
+    x = fb->fCurX; y = fb->fCurY; vis = fb->fCurVis;
+    IOSimpleLockUnlockEnableInterrupt(fb->fCurLock, st);
+    enum nvgfb_status s = nvgfb_gc_cursor_state(fb->fD, x, y, vis ? NV_TRUE : NV_FALSE);
+    if (s == NVGFB_OK) {
+        st = IOSimpleLockLockDisableInterrupt(fb->fCurLock);
+        if (x == fb->fCurX && y == fb->fCurY && vis == fb->fCurVis) fb->fCurSent = true;
+        IOSimpleLockUnlockEnableInterrupt(fb->fCurLock, st);
+    }
+    return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnError;
+}
+
+void NVGFramebuffer::curFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *me = (NVGFramebuffer *)p;
+    if (!me->fStopping && me->fGate) me->fGate->runAction(gCursor);
+    me->release();   /* the retain kick() took */
+}
+
+IOReturn NVGFramebuffer::gVrr(OSObject *o, void *on, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fOpened || !fb->fGc || fb->fD->gc != fb->fGc) return kIOReturnUnsupported;
+    enum nvgfb_status s = nvgfb_gc_set_vrr(fb->fD, on ? NV_TRUE : NV_FALSE);
+    FBLOG("variable refresh %s: %s", on ? "on" : "off", nvgfb_status_name(s));
+    return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnUnsupported;
+}
+
 IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
 {
+    if (a == kIORedGammaScaleAttribute_NVGFB || a == kIOGreenGammaScaleAttribute_NVGFB || a == kIOBlueGammaScaleAttribute_NVGFB) {
+        fGammaScale[a == kIOGreenGammaScaleAttribute_NVGFB ? 1 : a == kIOBlueGammaScaleAttribute_NVGFB ? 2 : 0] = (UInt32)v;
+        return kIOReturnSuccess;
+    }
+    if (a == kIOFBVariableRefreshRate) {
+        if (!fVrrArg || !fGate || fStopping) return kIOReturnUnsupported;
+        return fGate->runAction(gVrr, (void *)(uintptr_t)(v ? 1 : 0));
+    }
     if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 2 only) */
         FBLOG("power state %lu", (unsigned long)v);
         if (!fGate) return kIOReturnNotReady;
