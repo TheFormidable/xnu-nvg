@@ -159,6 +159,28 @@ uint32_t nvga_perf_take_fb(struct nvga_perf_state *s, const struct nvga_perf_fb_
 /* No RM client (not open yet, or stop): every key goes, with that verdict; the runs of failures start again. */
 void     nvga_perf_forget(struct nvga_perf_state *s, uint32_t why);
 
+/* ---- pacing of the RM reads ---- */
+/* A control the firmware does not answer holds the RM's locks until the RM gives up (about 6 s); asked again every 250 ms it
+ * keeps WindowServer and every other client waiting on those locks, and stalls shutdown. The time a read takes includes the
+ * wait for those locks, so one slow read can also be someone else (a mode set, a channel recovery) holding them. So: a read
+ * that took longer than NVGA_PERF_HANG_NS pauses the sampler for NVGA_PERF_BACKOFF_NS; NVGA_PERF_SLOW_STOP slow reads in a
+ * row stop it for this boot; a fast read starts the count again. The keys already published age out as always (5 s for
+ * utilization), they are never made up in the meantime. Same idea as the fork's utilization pacing, own numbers and code. */
+#define NVGA_PERF_HANG_NS     (500ull * 1000 * 1000)
+#define NVGA_PERF_BACKOFF_NS  (20ull * 1000 * 1000 * 1000)
+#define NVGA_PERF_SLOW_STOP   3u
+
+struct nvga_perf_pace {
+    uint64_t not_before_ns;     /* no read before this host time                                            */
+    uint32_t slow_in_row, stopped;
+    uint64_t slow_reads, skipped;   /* counters for nvga-perf                                               */
+};
+void     nvga_perf_pace_init(struct nvga_perf_pace *p);
+/* 1 when a read may be made at now_ns; 0 (counted in skipped) while paused or after a stop. */
+uint32_t nvga_perf_pace_due(struct nvga_perf_pace *p, uint64_t now_ns);
+/* After a pass of reads that began at start_ns and ended at end_ns: 1 when it was slow (and the pause starts at end_ns). */
+uint32_t nvga_perf_pace_after(struct nvga_perf_pace *p, uint64_t start_ns, uint64_t end_ns);
+
 /* ---- the keys ---- */
 #define NVGA_PERF_K_TEMP     0u
 #define NVGA_PERF_K_DEVICE   1u
