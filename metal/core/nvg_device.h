@@ -37,6 +37,7 @@
 struct nvg_device;
 
 #define NVG_DEV_EXPORTABLE_TIMELINE 0x1u   /* physical timeline exportable as an fd (NVGAccelerator holds) */
+#define NVG_DEV_PROBE               0x4u   /* layout oracles only (pb47/pb48): also enable tessellationShader and VK_EXT_mutable_descriptor_type when present; NVGMetal never sets it */
 #define NVG_DEV_RAY_TRACING         0x2u   /* enable VK_KHR_acceleration_structure + VK_KHR_ray_query when the driver has them (nvg_rt.h) */
 struct nvg_device_info {
     PFN_vkGetInstanceProcAddr gipa;   /* the driver's, from nvg_runtime_vk (no loader) */
@@ -71,6 +72,7 @@ struct nvg_device_caps {
     uint32_t independent_blend, dual_src_blend, fill_mode_non_solid, depth_clamp, depth_bias_clamp, alpha_to_one;
     uint32_t multi_viewport, draw_indirect_first_instance;
     uint32_t occlusion_query_precise;
+    uint32_t tessellation, mutable_descriptors;   /* NVG_DEV_PROBE only: enabled features (tessellationShader, VK_EXT_mutable_descriptor_type) */
     uint32_t fragment_stores, vertex_stores;      /* fragment/vertexPipelineStoresAndAtomics (write textures, buffers) */
     uint32_t queue_family;                        /* the family of the one queue (graphics and compute) */
     /* VkPhysicalDeviceVulkan12Properties: the update-after-bind limits per stage (the heap's counts fit in them) */

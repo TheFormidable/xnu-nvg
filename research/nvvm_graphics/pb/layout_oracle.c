@@ -35,7 +35,18 @@
  * nvg_render's create info, and l_comp (compute), for the S3 state words that follow the local memory size.
  * pb46 (second argument "switch"): a switch over 11 cases, which NVIDIA's compiler makes a BRX jump table (NVuc sections
  * 0x10 and 4624, the table read from c[0x1]; QuartzCore's fixed_frag with fc_generic refused): s_frag, s_vert and s_comp.
- * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb47 (second argument "texel"): the layouts NVGMetal does not have yet for a texture_buffer ([[texture(n)]] of a buffer
+ * view): set 0 (and set 1 of graphics) with two new bands, UNIFORM_TEXEL_BUFFER at 256+n and STORAGE_TEXEL_BUFFER at 320+n
+ * (n < 64; layout "band": tb_c compute, tb_g vertex + fragment), or with bindings 32+n and 480+n made
+ * VK_EXT_mutable_descriptor_type {SAMPLED_IMAGE, UNIFORM_TEXEL_BUFFER} / {STORAGE_IMAGE, STORAGE_TEXEL_BUFFER} (layout
+ * "mutable": tm_c compute with texel buffers, tm_x compute with ordinary textures on the same layout, tm_g graphics; the
+ * fork's way). Run with the hook (pb-oracle-run.sh --texel): derive_resolved.py and the layout dumps then give the
+ * words of each new layout, and tm_x says whether an ordinary texture's words change with the mutable binding.
+ * pb48 (second argument "tess"): tessellated draws, vertex + tessellation control + tessellation evaluation + fragment,
+ * on the graphics layout with the tessellation stages added to set 0's and the push range's stage flags: tq_* (a quad
+ * patch, 4 control points, factors from a buffer by the address table) and tt_* (a triangle patch), for the NVuc and
+ * state of each tessellation stage (every stage's binary is exported: <name>-<i>.bin) and the layout words of models 1 and 2.
+ * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -51,6 +62,8 @@
 #include "oracle/render/render_spv.h"
 #include "oracle/local/local_spv.h"
 #include "oracle/switch/switch_spv.h"
+#include "oracle/texel/texel_spv.h"
+#include "oracle/tess/tess_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -80,8 +93,8 @@ static int export_all(const char *name, VkPipeline pipe) {
     VkPipelineBinaryHandlesInfoKHR hi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, 0, NULL };
     VkPipelineBinaryCreateInfoKHR bci = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, NULL, pipe, NULL };
     VkResult r = CreatePipelineBinaries(dev, &bci, NULL, &hi);
-    if (r || !hi.pipelineBinaryCount || hi.pipelineBinaryCount > 3) FAIL("%s binaries rc=%d count %u", name, r, hi.pipelineBinaryCount);
-    VkPipelineBinaryKHR bin[3] = { 0 };
+    if (r || !hi.pipelineBinaryCount || hi.pipelineBinaryCount > 5) FAIL("%s binaries rc=%d count %u", name, r, hi.pipelineBinaryCount);
+    VkPipelineBinaryKHR bin[5] = { 0 };
     hi.pPipelineBinaries = bin;
     if ((r = CreatePipelineBinaries(dev, &bci, NULL, &hi))) FAIL("%s create binaries %d", name, r);
     for (uint32_t i = 0; i < hi.pipelineBinaryCount; i++) {
@@ -219,6 +232,114 @@ static int render_variant(VkPipelineLayout pl, const char *name, const uint32_t 
     return bad;
 }
 
+/* ---- pb47 / pb48: layouts the device does not have ------------------------------------------------------------------- */
+static PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout; static PFN_vkCreatePipelineLayout CreatePipelineLayout;
+
+/* a copy of one of the device's argument-set layouts, with new bands or mutable bindings */
+struct vset {
+    VkDescriptorSetLayoutCreateInfo ci;
+    VkDescriptorSetLayoutBinding *b;
+    VkMutableDescriptorTypeListEXT *lists;
+    VkMutableDescriptorTypeCreateInfoEXT mci;
+};
+static const VkDescriptorType mut_sampled[2] = { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER };
+static const VkDescriptorType mut_storage[2] = { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER };
+/* mut: bindings 32+n and 480+n become mutable; otherwise two bands of 64 texel buffers are added. widen: stage bits added
+ * to every binding (tessellation stages for the vertex set). 0, or -1 */
+static int vset_make(struct vset *v, const VkDescriptorSetLayoutCreateInfo *base, int mut, VkShaderStageFlags widen) {
+    memset(v, 0, sizeof *v);
+    uint32_t n = base->bindingCount, extra = mut ? 0 : 128;
+    v->b = calloc(n + extra, sizeof *v->b);
+    if (!v->b) return -1;
+    memcpy(v->b, base->pBindings, n * sizeof *v->b);
+    VkShaderStageFlags st = 0;
+    for (uint32_t i = 0; i < n; i++) if (v->b[i].binding == 640) st = v->b[i].stageFlags;
+    for (uint32_t i = 0; i < n; i++) v->b[i].stageFlags |= widen;
+    st |= widen;
+    if (mut) {
+        v->lists = calloc(n ? n : 1, sizeof *v->lists);
+        if (!v->lists) return -1;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t bi = v->b[i].binding;
+            if (bi >= 32 && bi < 160 && v->b[i].descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) {
+                v->b[i].descriptorType = VK_DESCRIPTOR_TYPE_MUTABLE_EXT; v->lists[i] = (VkMutableDescriptorTypeListEXT){ 2, mut_sampled };
+            } else if (bi >= 480 && bi < 608 && v->b[i].descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
+                v->b[i].descriptorType = VK_DESCRIPTOR_TYPE_MUTABLE_EXT; v->lists[i] = (VkMutableDescriptorTypeListEXT){ 2, mut_storage };
+            }
+        }
+        v->mci = (VkMutableDescriptorTypeCreateInfoEXT){ VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, base->pNext, n, v->lists };
+    } else {
+        for (uint32_t i = 0; i < 64; i++) {
+            v->b[n + i] = (VkDescriptorSetLayoutBinding){ 256 + i, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1, st, NULL };
+            v->b[n + 64 + i] = (VkDescriptorSetLayoutBinding){ 320 + i, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1, st, NULL };
+        }
+    }
+    v->ci = *base;
+    v->ci.bindingCount = n + extra; v->ci.pBindings = v->b;
+    v->ci.pNext = mut ? (const void *)&v->mci : base->pNext;
+    return 0;
+}
+static void vset_free(struct vset *v) { free(v->b); free(v->lists); memset(v, 0, sizeof *v); }
+
+/* a pipeline layout from three set create infos (fresh set layouts) and one push range; the layout id is printed */
+static VkPipelineLayout mk_layout(const char *what, const VkDescriptorSetLayoutCreateInfo *const sets[NVG_PIPELINE_SETS],
+                                  const VkPushConstantRange *push) {
+    VkDescriptorSetLayout dl[NVG_PIPELINE_SETS];
+    for (uint32_t s = 0; s < NVG_PIPELINE_SETS; s++) {
+        VkResult r = CreateDescriptorSetLayout(dev, sets[s], NULL, &dl[s]);
+        if (r) { printf("ORACLE %s set %u layout: %d\n", what, s, r); return VK_NULL_HANDLE; }
+    }
+    VkPipelineLayoutCreateInfo pli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, NVG_PIPELINE_SETS, dl, 1, push };
+    VkPipelineLayout pl = VK_NULL_HANDLE;
+    VkResult r = CreatePipelineLayout(dev, &pli, NULL, &pl);
+    if (r) { printf("ORACLE %s pipeline layout: %d\n", what, r); return VK_NULL_HANDLE; }
+    struct nvg_s3_id id;
+    nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &id);
+    char w[96]; snprintf(w, sizeof w, "ORACLE layout %s id", what);
+    hex(w, id.b, sizeof id.b);
+    return pl;
+}
+
+/* tessellated draw: vertex + control + evaluation + fragment on a layout, dynamic rendering, patch list */
+static int tess_pipeline(VkPipelineLayout pl, const char *name, const uint32_t *vs, size_t vb, const uint32_t *tc, size_t tcb,
+                         const uint32_t *te, size_t teb, const uint32_t *fs, size_t fb, uint32_t patch_points) {
+    printf("ORACLE tess %s vertex+control+evaluation+fragment, %u control points\n", name, patch_points);
+    VkShaderModule m[4] = { module(vs, vb), module(tc, tcb), module(te, teb), module(fs, fb) };
+    for (int i = 0; i < 4; i++) if (!m[i]) FAIL("%s shader module %d", name, i);
+    static const VkShaderStageFlagBits sb[4] = { VK_SHADER_STAGE_VERTEX_BIT, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
+                                                 VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, VK_SHADER_STAGE_FRAGMENT_BIT };
+    VkPipelineShaderStageCreateInfo st[4];
+    for (int i = 0; i < 4; i++) st[i] = (VkPipelineShaderStageCreateInfo){ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, sb[i], m[i], "main", NULL };
+    VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
+    VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
+                                                  VK_PRIMITIVE_TOPOLOGY_PATCH_LIST, VK_FALSE };
+    VkPipelineTessellationStateCreateInfo ts = { VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO, NULL, 0, patch_points };
+    VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
+    VkPipelineRasterizationStateCreateInfo rz = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, NULL, 0,
+        VK_FALSE, VK_FALSE, VK_POLYGON_MODE_FILL, VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE, VK_FALSE, 0, 0, 0, 1.0f };
+    VkPipelineMultisampleStateCreateInfo ms = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, NULL, 0, VK_SAMPLE_COUNT_1_BIT,
+                                                VK_FALSE, 0, NULL, VK_FALSE, VK_FALSE };
+    VkPipelineColorBlendAttachmentState cba = { 0 }; cba.colorWriteMask = ALL;
+    VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE,
+                                               VK_LOGIC_OP_COPY, 1, &cba, { 0, 0, 0, 0 } };
+    VkDynamicState dyn[2] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, 2, dyn };
+    VkFormat color = VK_FORMAT_R8G8B8A8_UNORM;
+    VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
+    VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
+                                               capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0 };
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 4, st, &vi, &ia, &ts, &vp, &rz, &ms,
+                                        NULL, &cb, &dy, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
+    VkPipeline p = VK_NULL_HANDLE;
+    VkResult r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &ci, NULL, &p);
+    for (int i = 0; i < 4; i++) DestroyShaderModule(dev, m[i], NULL);
+    if (r) FAIL("%s tessellation pipeline %d", name, r);
+    printf("ORACLE %s created\n", name);
+    int bad = export_all(name, p);
+    DestroyPipeline(dev, p, NULL);
+    return bad;
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);   /* the hook's stderr lines interleave in the order they happen */
     if (argc < 2) FAIL("usage: layout_oracle <ICD library>");
@@ -230,7 +351,8 @@ int main(int argc, char **argv) {
     uint32_t ver = 5;
     if (neg(&ver)) FAIL("negotiate");
     int any = getenv("LAYOUT_ORACLE_ANY_DEVICE") && atoi(getenv("LAYOUT_ORACLE_ANY_DEVICE"));
-    struct nvg_device_info info = { (PFN_vkGetInstanceProcAddr)gipa, any ? 0 : 0x10de, 0, "xnu-nvg-layout-oracle" };
+    const int probe = argc > 2 && (!strcmp(argv[2], "texel") || !strcmp(argv[2], "tess"));
+    struct nvg_device_info info = { (PFN_vkGetInstanceProcAddr)gipa, any ? 0 : 0x10de, probe ? NVG_DEV_PROBE : 0, "xnu-nvg-layout-oracle" };
     char why[256];
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) FAIL("nvg_device_create: %s", why);
@@ -241,6 +363,7 @@ int main(int argc, char **argv) {
     PFN_vkGetDeviceProcAddr gdpa = nvg_device_gdpa(d);
 #define D(n) n = (PFN_vk##n)gdpa(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
     D(CreateShaderModule) D(DestroyShaderModule) D(CreateComputePipelines) D(CreateGraphicsPipelines) D(DestroyPipeline)
+    D(CreateDescriptorSetLayout) D(CreatePipelineLayout)
 #undef D
     capture = caps->pipeline_binary != 0;
     if (capture) {
@@ -266,6 +389,64 @@ int main(int argc, char **argv) {
                gs[s] ? gs[s]->bindingCount : 0);
 
     int bad = 0;
+    if (argc > 2 && !strcmp(argv[2], "texel")) {
+        printf("ORACLE probe features: mutable_descriptors %u tessellation %u\n", caps->mutable_descriptors, caps->tessellation);
+        struct vset cb_, g0b, g1b, cm, g0m, g1m;
+        const VkDescriptorSetLayoutCreateInfo *ci[NVG_PIPELINE_SETS];
+        if (vset_make(&cb_, cs[0], 0, 0) || vset_make(&g0b, gs[0], 0, 0) || vset_make(&g1b, gs[1], 0, 0) ||
+            vset_make(&cm, cs[0], 1, 0) || vset_make(&g0m, gs[0], 1, 0) || vset_make(&g1m, gs[1], 1, 0)) FAIL("out of memory");
+        /* layout "band": compute, then vertex + fragment */
+        ci[0] = &cb_.ci; ci[1] = cs[1]; ci[2] = cs[2];
+        VkPipelineLayout lb = mk_layout("texel-band-compute", ci, cp);
+        if (lb) bad |= compute(lb, "tb_c", tx_tbc_comp, sizeof tx_tbc_comp); else bad = 1;
+        ci[0] = &g0b.ci; ci[1] = &g1b.ci; ci[2] = gs[2];
+        VkPipelineLayout gb = mk_layout("texel-band-graphics", ci, gp);
+        if (gb && caps->fragment_stores) bad |= graphics(gb, "tb_g", tx_tbv_vert, sizeof tx_tbv_vert, tx_tbf_frag, sizeof tx_tbf_frag);
+        else printf("ORACLE tb_g skipped: %s\n", gb ? "no fragmentStoresAndAtomics" : "layout refused");
+        /* layout "mutable" (the fork's way) */
+        if (caps->mutable_descriptors) {
+            ci[0] = &cm.ci; ci[1] = cs[1]; ci[2] = cs[2];
+            VkPipelineLayout lm = mk_layout("texel-mutable-compute", ci, cp);
+            if (lm) { bad |= compute(lm, "tm_c", tx_tmc_comp, sizeof tx_tmc_comp); bad |= compute(lm, "tm_x", tx_tmx_comp, sizeof tx_tmx_comp); }
+            else printf("ORACLE tm_c tm_x skipped: layout refused\n");
+            ci[0] = &g0m.ci; ci[1] = &g1m.ci; ci[2] = gs[2];
+            VkPipelineLayout gm = mk_layout("texel-mutable-graphics", ci, gp);
+            if (gm && caps->fragment_stores) bad |= graphics(gm, "tm_g", tx_tmv_vert, sizeof tx_tmv_vert, tx_tmf_frag, sizeof tx_tmf_frag);
+            else printf("ORACLE tm_g skipped: %s\n", gm ? "no fragmentStoresAndAtomics" : "layout refused");
+        } else printf("ORACLE mutable layouts skipped: the device has no VK_EXT_mutable_descriptor_type\n");
+        vset_free(&cb_); vset_free(&g0b); vset_free(&g1b); vset_free(&cm); vset_free(&g0m); vset_free(&g1m);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[2], "tess")) {
+        printf("ORACLE probe features: mutable_descriptors %u tessellation %u\n", caps->mutable_descriptors, caps->tessellation);
+        if (!caps->tessellation) FAIL("the device has no tessellationShader");
+        const VkShaderStageFlags tess = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
+        struct vset g0;
+        memset(&g0, 0, sizeof g0);
+        {   /* set 0 as the device's, stages widened; no extra bands */
+            VkDescriptorSetLayoutBinding *b = malloc(gs[0]->bindingCount * sizeof *b);
+            if (!b) FAIL("out of memory");
+            memcpy(b, gs[0]->pBindings, gs[0]->bindingCount * sizeof *b);
+            for (uint32_t i = 0; i < gs[0]->bindingCount; i++) b[i].stageFlags |= tess;
+            g0.ci = *gs[0]; g0.ci.pBindings = b; g0.b = b;
+        }
+        VkPushConstantRange tp = *gp; tp.stageFlags |= tess;
+        const VkDescriptorSetLayoutCreateInfo *ci[NVG_PIPELINE_SETS] = { &g0.ci, gs[1], gs[2] };
+        VkPipelineLayout tl = mk_layout("tess-graphics", ci, &tp);
+        if (!tl) bad = 1;
+        else {
+            bad |= tess_pipeline(tl, "tq_p", ts_tv_vert, sizeof ts_tv_vert, ts_tq_tesc, sizeof ts_tq_tesc, ts_tq_tese, sizeof ts_tq_tese,
+                                 ts_tf_frag, sizeof ts_tf_frag, 4);
+            bad |= tess_pipeline(tl, "tt_p", ts_tv_vert, sizeof ts_tv_vert, ts_tt_tesc, sizeof ts_tt_tesc, ts_tt_tese, sizeof ts_tt_tese,
+                                 ts_tf_frag, sizeof ts_tf_frag, 3);
+        }
+        vset_free(&g0);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "render")) {
 #define R(n, vs, fs, d, s, m) bad |= render_variant(gl, n, vs, sizeof vs, fs, sizeof fs, d, s, m, VK_FORMAT_R8G8B8A8_UNORM, 0, ALL)
         R("r_plain", rd_gv_vert, rd_fnone_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);

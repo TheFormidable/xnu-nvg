@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+// pb47 (layout "band"): a fragment function reading a texel buffer of its own set 1 (256+n) and writing one (320+n)
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 1, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 1, binding = 259) uniform textureBuffer tb;
+layout(set = 1, binding = 322, r32ui) uniform uimageBuffer ib;
+layout(location = 0) in vec4 col;
+layout(location = 0) out vec4 o;
+void main() {
+    int k = int(gl_FragCoord.x);
+    imageStore(ib, k, uvec4(floatBitsToUint(col.x)));
+    o = col + texelFetch(tb, k);
+}
