@@ -17,7 +17,9 @@ if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; th
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
     VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
         "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_render FAIL"; exit 1; }
-    if grep -q "Validation Error\|SYNC-HAZARD" "$out.log"; then
+    # the one deliberate hazard: t_texture samples a texture that is the pass's own attachment (both in GENERAL, as Metal lets an
+    # app do, K1 24H241 18:03); synchronization validation reports its store as a write after the sampled read
+    if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -v "SYNC-HAZARD-WRITE-AFTER-READ.*vkCmdEndRendering(): pColorAttachments.*prior_usage: SYNC_FRAGMENT_SHADER_SHADER_SAMPLED_READ" | grep -q .; then
         cat "$out.log"; echo "test_render FAIL: validation errors"; exit 1
     fi
     grep "test_render" "$out.log"; echo "test_render: validation and synchronization validation clean"
