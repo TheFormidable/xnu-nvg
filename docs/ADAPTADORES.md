@@ -15,3 +15,7 @@ Si NVIDIA ya tiene una implementación propietaria reutilizable, nuestro código
 | Reserva fija 29 % de `recommendedMaxWorkingSetSize` | Sí (copia del fork) | Ya sustituida por presupuesto dinámico en #186 |
 
 Pendiente de aplicar (todo exige GPU/K1, por la norma de no simular): fetch→local_read y paginador→pageable_device_local_memory. Se hacen detrás de la capacidad del driver (si no está la extensión, no se anuncia), con la ruta actual como interruptor de emergencia hasta validar.
+
+## Actualización 11-dic 21:50Z: paginación del driver y perfil de heap
+
+El K1 de #187 mostró que el driver, con `pageable_device_local_memory` + `memory_priority`, pide al RM memoria local con el perfil `flags 0xc10d, attr 0xa3000000, attr2 4, alineación 64 KiB` (0x870000 observado). Decodificado con `nvos.h` 620.70.06: `PAGE_SIZE_BIG | LOCATION_PCI | COHERENCY_WRITE_BACK`, GPU_CACHEABLE_YES; es decir, el propio RM coloca las páginas y las mueve entre VIDMEM y sistema. La capa nativa lo rechazaba (errno 95) y el driver quedaba con un objeto nulo. Ahora `native/rm_heap_profile.h` (los predicados de perfiles admitidos, extraídos de `vfd.c` para poder probarlos en host con `test_heap_profile.c`) admite ese perfil y su gemelo NONCONTIGUOUS (`0xab000000`, sin observar, como ya ocurre con 0xa2/0xaa). **Falta, y solo lo dirá un K1:** la reserva de VA que el driver haga después para esa memoria (si usa un `attr` de VA aún no admitido, `NVG_HEAP32_ALLOC_SIZE`/`NVG_HEAP32_ALIGNMENT_REFUSED` lo dejarán en el log). Sigue apagado por defecto: `NVG_PAGEABLE=1` en el K1 que lo pruebe.
