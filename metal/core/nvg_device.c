@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core device layer (nvg_device.h). */
 #include "nvg_device_internal.h"
+#include "nvg_vramgate.h"
 #include "nvg_facade_flush.h"
 #include "../../include/nvg_binding_abi.h"
 #include <pthread.h>
@@ -93,8 +94,8 @@ static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, Vk
     PFN_vkGetPhysicalDeviceMemoryProperties2 q =
         (PFN_vkGetPhysicalDeviceMemoryProperties2)d->gipa(d->instance, "vkGetPhysicalDeviceMemoryProperties2");
     if (q) {
-        VkPhysicalDeviceMemoryBudgetPropertiesEXT b = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT };
-        VkPhysicalDeviceMemoryProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, &b };
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT b = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT };
+        VkPhysicalDeviceMemoryProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, .pNext = &b };
         q(d->phys, &p2);
         size_t at = 0;
         for (uint32_t i = 0; i < p2.memoryProperties.memoryHeapCount && at < sizeof heaps; i++)
@@ -158,6 +159,50 @@ int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropert
         if (s > score) { best = (int)i; score = s; }
     }
     return best;
+}
+
+/* The soft VRAM gate (nvg_vramgate.h). The driver's own figures for the heap of `type`: budget and usage. 0 when the
+ * extension is off or the answer is empty (then nothing is gated and the RM decides, as before). */
+static int heap_budget(struct nvg_device *d, uint32_t type, uint64_t *budget, uint64_t *usage)
+{
+    PFN_vkGetPhysicalDeviceMemoryProperties2 q;
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT b;
+    VkPhysicalDeviceMemoryProperties2 p2;
+    uint32_t h;
+    memset(&b, 0, sizeof b); memset(&p2, 0, sizeof p2);
+    b.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+    p2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2; p2.pNext = &b;
+    *budget = *usage = 0;
+    if (!d->caps.memory_budget || type >= d->mem.memoryTypeCount) return 0;
+    q = (PFN_vkGetPhysicalDeviceMemoryProperties2)d->gipa(d->instance, "vkGetPhysicalDeviceMemoryProperties2");
+    if (!q) return 0;
+    q(d->phys, &p2);
+    h = d->mem.memoryTypes[type].heapIndex;
+    if (h >= VK_MAX_MEMORY_HEAPS) return 0;
+    *budget = b.heapBudget[h]; *usage = b.heapUsage[h];
+    return *budget != 0;
+}
+
+/* 1 when an allocation of `size` in a device-local type should go to system memory instead. First the dead memory is
+ * collected (releases wait for their commit), then the figures are read again; the gate is NVG_VRAM_GATE=1 on (off by default until a K1 has run it) and
+ * NVG_VRAM_HEADROOM_MB sets the headroom. */
+int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
+{
+    static int off = -1;
+    static uint64_t head_mb;
+    uint64_t budget, usage, head;
+    if (off < 0) {
+        const char *e = getenv("NVG_VRAM_GATE"), *h = getenv("NVG_VRAM_HEADROOM_MB");
+        head_mb = h ? (uint64_t)strtoull(h, NULL, 10) : 0;
+        off = (e && *e == '1') ? 0 : 1;   /* opt-in (NVG_VRAM_GATE=1) until a K1 has run it */
+    }
+    if (off || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;
+    if (!heap_budget(d, type, &budget, &usage)) return 0;
+    head = nvg_vg_headroom(budget, head_mb);
+    if (!nvg_vg_should_spill(size, budget, usage, head)) return 0;
+    nvg_device_collect(d);
+    if (!heap_budget(d, type, &budget, &usage)) return 0;
+    return nvg_vg_should_spill(size, budget, usage, head);
 }
 
 int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type)
@@ -244,6 +289,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     }
     if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
+    if ((d->caps.memory_budget = has_ext(ext, ne, "VK_EXT_memory_budget"))) want[nw++] = "VK_EXT_memory_budget";
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
     else if (has_ext(ext, ne, "VK_EXT_calibrated_timestamps")) { d->caps.calibrated_timestamps = 2; want[nw++] = "VK_EXT_calibrated_timestamps"; }
     int want_rt = (info->flags & NVG_DEV_RAY_TRACING) && has_ext(ext, ne, "VK_KHR_acceleration_structure") &&

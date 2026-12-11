@@ -254,3 +254,33 @@ const char *nvga_perf_why_name(uint32_t why)
     };
     return why < sizeof names / sizeof names[0] ? names[why] : "?";
 }
+
+/* ---- pacing of the RM reads ---- */
+
+void nvga_perf_pace_init(struct nvga_perf_pace *p)
+{
+    p->not_before_ns = 0; p->slow_in_row = 0; p->stopped = 0; p->slow_reads = 0; p->skipped = 0;
+}
+
+uint32_t nvga_perf_pace_due(struct nvga_perf_pace *p, uint64_t now_ns)
+{
+    if (p->stopped || now_ns < p->not_before_ns) {
+        p->skipped++;
+        return 0;
+    }
+    return 1;
+}
+
+uint32_t nvga_perf_pace_after(struct nvga_perf_pace *p, uint64_t start_ns, uint64_t end_ns)
+{
+    const uint64_t took = end_ns > start_ns ? end_ns - start_ns : 0;
+    if (took <= NVGA_PERF_HANG_NS) {
+        p->slow_in_row = 0;
+        return 0;
+    }
+    p->slow_reads++;
+    p->not_before_ns = end_ns + NVGA_PERF_BACKOFF_NS;
+    if (++p->slow_in_row >= NVGA_PERF_SLOW_STOP)
+        p->stopped = 1;
+    return 1;
+}

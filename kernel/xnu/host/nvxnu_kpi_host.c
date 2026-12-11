@@ -588,6 +588,16 @@ void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20
 
 int nvxnu_kpi_k1_level(void) { return nvxnu_host_k1_level; }
 
+/* the page attribute table: a fixture the tests set (0 and not read by default) */
+unsigned long long nvxnu_host_pat = 0;
+int nvxnu_host_pat_ok = 0;
+int nvxnu_kpi_pat(unsigned long long *found, unsigned long long *now, int *changed)
+{
+    *found = *now = nvxnu_host_pat_ok ? nvxnu_host_pat : 0;
+    *changed = 0;
+    return nvxnu_host_pat_ok;
+}
+
 /* D-K32 fixtures: the bridge's configuration space, the ranges other devices use, the boot-arg. */
 unsigned char nvxnu_host_bridge_cfg[4096];
 int nvxnu_host_has_bridge;

@@ -39,3 +39,9 @@ $CC $SAN -std=c11 -Wall -Wextra -Werror -I "$X/include" "$X/src/nvxnu_uvm_conn.c
 # NVGA A8 §8.1: XnuNvgRM's "nvgRmNewClient" decision (no NVIDIA header, no IOKit)
 $CC $SAN -std=c11 -Wall -Wextra -Werror -I "$X/include" "$X/src/nvxnu_rmt_new.c" "$X/host/test_rmt_new.c" -o "$O/test_rmt_new"
 "$O/test_rmt_new"
+# NVGRM: page attribute table verdict (nvxnu_pat.h), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_pat.c" -o "$O/test_pat"
+"$O/test_pat"
+# NVGRM: PCIe link / ASPM / BAR sizing / runtime D3 (nvxnu_pcie.h, nvxnu_rtd3.h), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_pcie.c" -o "$O/test_pcie"
+"$O/test_pcie"

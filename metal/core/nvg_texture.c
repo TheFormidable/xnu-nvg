@@ -459,17 +459,23 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         if (type < 0) type = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, 0);
         uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
         uint64_t size = (mr.size + g - 1) / g * g;
-        r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
+        /* the soft VRAM gate: the card is near full, so the image goes to system memory now, before the driver refuses
+         * it and the frame that wanted it fails */
+        const int gated = type >= 0 && nvg_dev_vram_gate(d, (uint32_t)type, size);
+        r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
         if (r && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
             /* as the fork does when VRAM is full: the image goes to system memory (slower, still correct) and the
              * window keeps compositing instead of the texture failing. Collect+retry already ran in the allocator. */
             int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
             if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) &&
                 !(r = nvg_dev_alloc_memory(d, (uint32_t)sys, size, align, &t->al, NULL))) {
-                fprintf(stderr, "nvg: image %ux%u %s SPILLED to system memory (%llu bytes): VRAM refused it\n",
-                        desc->width, desc->height, ic.fmt.name, (unsigned long long)size);
+                fprintf(stderr, "nvg: image %ux%u %s SPILLED to system memory (%llu bytes): %s\n",
+                        desc->width, desc->height, ic.fmt.name, (unsigned long long)size,
+                        gated ? "soft VRAM gate" : "VRAM refused it");
                 type = sys;
             }
+            /* the gate is a guess, not a refusal: system memory failing too, the card is asked after all */
+            if (r && gated) r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
         }
         if (r) {
             char held[256];

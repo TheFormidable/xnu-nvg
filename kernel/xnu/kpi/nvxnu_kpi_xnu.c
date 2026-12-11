@@ -762,6 +762,70 @@ int nvxnu_kpi_k1_level(void)
     return level;
 }
 
+/* --- NVGRM: page attribute table (nvxnu_pat.h) ---------------------------------------------------------------------- */
+#include "nvxnu_pat.h"
+extern int rdmsr_carefully(uint32_t msr, uint32_t *lo, uint32_t *hi);   /* i386/proc_reg.h; com.apple.kpi.unsupported */
+extern void mp_rendezvous_no_intrs(void (*action_func)(void *), void *arg);   /* the same, declared again below */
+
+static volatile int nvxnu_pat_changed;
+
+/* One CPU's part: in no-fill cache mode, caches written back, TLB flushed, the table written, caches and TLB again, then
+ * restored, with every other CPU inside the same rendezvous (the order of XNU's own mtrr_update_action: Intel SDM vol. 3A,
+ * "Programming the PAT" and "MTRR Considerations in MP Systems"). */
+static void nvxnu_pat_fix_cpu(void *arg)
+{
+    uint32_t lo = 0, hi = 0;
+    (void)arg;
+    if (rdmsr_carefully(NVXNU_PAT_MSR, &lo, &hi) != 0)
+        return;
+    {
+        const uint64_t pat = (uint64_t)hi << 32 | lo;
+        if (nvxnu_pat_fix_wanted(pat, 1)) {
+            const uint64_t want = nvxnu_pat_with_wc6(pat);
+            uintptr_t cr0, cr3, cr4;
+            const uintptr_t cd = (uintptr_t)1 << 30, nw = (uintptr_t)1 << 29, pge = (uintptr_t)1 << 7;   /* CR0.CD, CR0.NW, CR4.PGE */
+
+            __asm__ volatile("mov %%cr0, %0" : "=r"(cr0));
+            __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
+            __asm__ volatile("mov %0, %%cr0" : : "r"((cr0 | cd) & ~nw) : "memory");
+            __asm__ volatile("wbinvd" : : : "memory");
+            if (cr4 & pge) {
+                __asm__ volatile("mov %0, %%cr4" : : "r"(cr4 & ~pge) : "memory");
+            } else {
+                __asm__ volatile("mov %%cr3, %0" : "=r"(cr3));
+                __asm__ volatile("mov %0, %%cr3" : : "r"(cr3) : "memory");
+            }
+            __asm__ volatile("wrmsr" : : "c"(NVXNU_PAT_MSR), "a"((uint32_t)want), "d"((uint32_t)(want >> 32)) : "memory");
+            __asm__ volatile("wbinvd" : : : "memory");
+            __asm__ volatile("mov %%cr3, %0" : "=r"(cr3));
+            __asm__ volatile("mov %0, %%cr3" : : "r"(cr3) : "memory");
+            __asm__ volatile("mov %0, %%cr0" : : "r"(cr0) : "memory");
+            if (cr4 & pge)
+                __asm__ volatile("mov %0, %%cr4" : : "r"(cr4) : "memory");
+            __sync_fetch_and_add(&nvxnu_pat_changed, 1);
+        }
+    }
+}
+
+int nvxnu_kpi_pat(unsigned long long *found, unsigned long long *now, int *changed)
+{
+    uint32_t lo = 0, hi = 0;
+    int ok = rdmsr_carefully(NVXNU_PAT_MSR, &lo, &hi) == 0;
+    int fix = 0;
+
+    *found = ok ? ((uint64_t)hi << 32 | lo) : 0;
+    *now = *found;
+    *changed = 0;
+    if (ok && nvxnu_pat_fix_wanted(*found, 1) && PE_parse_boot_argn("nvgpatwc", &fix, sizeof(fix)) && fix == 1) {
+        nvxnu_pat_changed = 0;
+        mp_rendezvous_no_intrs(nvxnu_pat_fix_cpu, NULL);
+        *changed = nvxnu_pat_changed;
+        ok = rdmsr_carefully(NVXNU_PAT_MSR, &lo, &hi) == 0;
+        *now = ok ? ((uint64_t)hi << 32 | lo) : 0;
+    }
+    return ok;
+}
+
 /* --- K-UVM U2: what ukc needs beyond this KPI (kernel/uvm/ukc/src/ukc_internal.h; host stand-in
  * kernel/uvm/ukc/host/ukc_kpi_host.c). Defined here, with the KPI, because only this side sees Kernel.framework. ---- */
 
