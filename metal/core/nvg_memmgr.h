@@ -2,6 +2,12 @@
  * nvg_memmgr.h: the policy of the unified memory manager. Pure arithmetic, no Vulkan calls, so test_memmgr.c runs it
  * on any host. SPDX-License-Identifier: Apache-2.0
  *
+ * ADAPTER FIRST: the proprietary driver already has a memory manager (it pages device-local allocations to system
+ * memory by priority when the card is full: VK_EXT_pageable_device_local_memory + VK_EXT_memory_priority, both
+ * reported by 620.70.06). When the device has them (caps.pageable) nvg-core only feeds it (priorities, the budget)
+ * and its own pager and soft gate stay off; what follows is what is ours either way (what to advertise, how
+ * allocations are grouped into blocks) and, where the driver cannot page, the fallback.
+ *
  * One manager, three decisions, all taken from the driver's own figures (VK_EXT_memory_budget: heapBudget and
  * heapUsage of the device-local heap) instead of a fixed share of the card:
  *  - how much working set to advertise (recommendedMaxWorkingSetSize): the budget the driver gives this process now,
