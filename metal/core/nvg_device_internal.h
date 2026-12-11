@@ -123,6 +123,7 @@ struct nvg_device {
     struct vkd vk;
     struct nvg_vk_fns qf;
     struct nvg_pq *pq;
+    uint64_t (*pager)(struct nvg_device *, uint64_t want);   /* the VRAM pager's hook (nvg_texture.c), NULL when off */
     struct nvg_device_caps caps;
     VkPhysicalDeviceMemoryProperties mem;
     uint32_t type_private, type_shared, type_upload;

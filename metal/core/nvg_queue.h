@@ -188,6 +188,11 @@ struct nvg_hz *nvg_cb_hazards(struct nvg_cb *cb);
 /* Records one vkCmdPipelineBarrier2 for these barriers (nothing when there are none). -1 when an image id is unknown
  * to the lookup. */
 int nvg_cb_barrier(struct nvg_cb *cb, const struct nvg_hz_barriers *b);
+/* Keeps something from being moved or freed under the command buffer: fn(a, b) runs once when the command buffer
+ * completes, fails or is dropped (before nvg_pq_retired can pass it). The same (a, b) twice in one command buffer is
+ * pinned once. 0 pinned, 1 already pinned by this command buffer, -1 after commit or on no memory (nothing pinned). */
+typedef void (*nvg_cb_unpin_fn)(void *a, void *b);
+int nvg_cb_pin(struct nvg_cb *cb, void *a, void *b, nvg_cb_unpin_fn fn);
 int nvg_cb_on_scheduled(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx);
 int nvg_cb_on_completed(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx);
 /* encodeWaitForEvent / encodeSignalEvent on a timeline (MTLEvent, MTLSharedEvent), between encoders: the wait holds
