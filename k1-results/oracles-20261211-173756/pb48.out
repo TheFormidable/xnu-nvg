@@ -1,0 +1,29 @@
+ORACLE_BUILD PASS /Users/ike/xnu-nvg/build/layout_oracle 09d435c81ba758db
+0000000000000650 T _nvg_interpose_v1
+HOOK_BUILD PASS /Users/ike/xnu-nvg/build/libair2nvvm_hook.dylib c84a35a84a6df8b5
+== o1 rc=0
+ORACLE device NVIDIA GeForce RTX 5050 vendor 0x10de id 0x2d83 pipeline_binary 1
+ORACLE layout compute id 4f5fc05d61d54b2d1642b200c0280541
+ORACLE layout graphics id c41b41e7a1c99081fc80218062d733a8
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE probe features: mutable_descriptors 1 tessellation 1
+ORACLE layout tess-graphics id 04bb72b13638dae63a0f7d6be0835b72
+ORACLE tess tq_p vertex+control+evaluation+fragment, 4 control points
+ORACLE tq_p created
+ORACLE tq_p-0 exported 6981 bytes key 5881b46a35f0e418b27039e66e45712a01000000
+ORACLE tq_p-1 exported 8420 bytes key 34b3840b780e058a60cdadae991e8bf800000000
+ORACLE tq_p-2 exported 10104 bytes key 5d1bb3c07f1be9c405e57aaf97980d7c03000000
+ORACLE tq_p-3 exported 9157 bytes key 74618bb676932dd76ef14c71e219615304000000
+ORACLE tess tt_p vertex+control+evaluation+fragment, 3 control points
+ORACLE tt_p created
+ORACLE tt_p-0 exported 7000 bytes key 5881b46a35f0e418b27039e66e45712a01000000
+ORACLE tt_p-1 exported 8420 bytes key 34b3840b780e058a60cdadae991e8bf800000000
+ORACLE tt_p-2 exported 8941 bytes key b04773047e0e60b0f1872c7a4833b66004000000
+ORACLE tt_p-3 exported 9951 bytes key c25f9d34f16c40dc28dc20f8aff258ff03000000
+ORACLE PASS
+o1: 8 layout dumps, 8 exports
+WindowServer before: 159 Fri Dec 11 17:34:57 2026    
+WindowServer after:  159 Fri Dec 11 17:34:57 2026    
+guard clean
