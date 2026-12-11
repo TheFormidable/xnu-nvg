@@ -345,7 +345,13 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((d->caps.memory_budget = has_ext(ext, ne, "VK_EXT_memory_budget"))) want[nw++] = "VK_EXT_memory_budget";
     /* the driver's own memory manager: with these it pages device-local allocations out to system memory by priority
      * under pressure, so nothing of ours has to (see nvg_memmgr.h) */
-    const int pageable_ext = d->caps.memory_budget && has_ext(ext, ne, "VK_EXT_memory_priority") &&
+    /* Opt-in (NVG_PAGEABLE=1). With the two extensions on, the driver asks the RM for device-local memory with a profile
+     * (flags 0xc10d, attr 0xa3000000, attr2 0x4) that the native heap layer has not been validated for and refuses
+     * (errno 95); the driver then dereferences the missing object (K1 24H241 16:41: WindowServer, EXC_BAD_ACCESS at 0x43, a
+     * login loop every 5 s). NVG_PAGEABLE=1 is for a test that has first taught the native layer that profile. */
+    const char *pg_env = getenv("NVG_PAGEABLE");
+    const int pageable_ext = pg_env && pg_env[0] == '1' && d->caps.memory_budget &&
+                             has_ext(ext, ne, "VK_EXT_memory_priority") &&
                              has_ext(ext, ne, "VK_EXT_pageable_device_local_memory");
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
     else if (has_ext(ext, ne, "VK_EXT_calibrated_timestamps")) { d->caps.calibrated_timestamps = 2; want[nw++] = "VK_EXT_calibrated_timestamps"; }
