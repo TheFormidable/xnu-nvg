@@ -219,6 +219,11 @@ void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[2
 /* xnvg=<level> in boot-args: 0 or absent, the kext stays inert (no module start, no match); 1, it claims the GPU
  * and probes it, and the GPU is initialised on the first open of a GPU connection, never during boot. */
 int   nvxnu_kpi_k1_level(void);
+/* NVGRM: the CPU's page attribute table (nvxnu_pat.h). Reads IA32_PAT on this CPU into *found (0 when it cannot be read;
+ * the return is 0 then, 1 when it was read). With the boot-arg nvgpatwc=1 and a table whose entry 6 is not
+ * write-combining, entry 6 is put back to WC on every CPU (one change, the other seven entries untouched); *now is
+ * the table afterwards and *changed the CPUs that were rewritten. Without the boot-arg nothing is written. */
+int   nvxnu_kpi_pat(unsigned long long *found, unsigned long long *now, int *changed);
 /* xnvgflr=1 (D-K25): reset the GPU function after a start that failed. Read only when xnvg is 1 or more. */
 int   nvxnu_kpi_k1_flr_on_failure(void);
 /* D-K32: xnvgbar1=<base> (K1 boots only): where BAR1 is placed after its resize; 0 when not given. */
