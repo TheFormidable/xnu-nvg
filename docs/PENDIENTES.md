@@ -4,6 +4,8 @@ Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del 
 `docs/PLAN-ESCRITORIO.md`, `docs/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
 Es un inventario, no un plan: solo lectura del código. Nada de esto está validado en GPU salvo lo marcado "K1 OK".
 
+**Plan de pruebas en K1 para todo esto: [K1-PLAN.md](K1-PLAN.md)** (comandos de compilación, instalación, pruebas B1–B10, recogida con `tools/k1_collect.sh` y vuelta atrás).
+
 Leyenda. **Prio**: P0 = impide un escritorio usable hoy; P1 = siguiente tras P0; P2 = paridad/funciones; P3 = largo plazo.
 **K1**: sí = exige un arranque físico (hardware); nube = se puede avanzar sin Mac/GPU; Mac = compilar/leer en el Mac sin GPU.
 Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA), MTL=NVGMetal, AIR=air2nvvm.
@@ -135,8 +137,8 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | Loader Vulkan/lavapipe/validación en la CI y en el Mac | Muchos tests se saltan en macOS sin loader | P2 | Mac |
 | 1,1 KB retenidos por ciclo de VkDevice en eglcore | Causa desconocida (hilo 3D) | P3 | sí |
 | `xid` de SM/ZCULL; ZCULL sin prueba | | P3 | sí |
-| `test_present_xproc` falla con Mesa 25.2 (entorno) | Corta pasos posteriores de la CI | P2 | nube |
-| CI roja heredada de la base 24H241 (`test_render`, `ctl cpulock`) | #184/#183/#171/#170/#167/#166 se fusionaron con CI roja | P2 | nube |
+| ~~`test_present_xproc` falla~~ **Arreglado 11-dic**: no era Mesa, la prueba seguía la semántica antigua (c09a739: un escritor atascado ya no rechaza el command buffer, se lee tal cual y no se espera de nuevo). Prueba actualizada (39 checks) | Hecho | nube |
+| ~~CI roja heredada (`test_render`, `ctl cpulock`)~~ **Arreglado 11-dic**: `test_render` tropezaba con el único peligro syncval intencionado (textura muestreada que es el attachment, GENERAL); `test_pkg_render.sh` lo admite. `test_core.sh`, accel/audio/gpusel/rm/ctl/nvgfb pasan en local (CI por confirmar tras el push) | Hecho | nube |
 | Un `git push` a una rama sin prefijo `claude/` crea rama basura (`nvga-24H241`) | No se pudo borrar | P3 | — |
 
 ## 8. Pruebas de K1 planeadas (un solo arranque)
