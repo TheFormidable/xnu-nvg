@@ -156,11 +156,15 @@ int main(void) {
     uc_with4(uc, sizeof uc, f2f, 4, NVG_S3_STAGE_COMPUTE);
     CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.global_load && !m.global_store && !m.unknown_op);
     /* the description of a refused NVuc: its sections and the record of the unknown one */
-    uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 23);
+    uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 99);
     char what[256]; uint32_t kk = 0;
-    CHECK(nvg_s3_nvuc_unknown_kind(uc, sizeof uc, &kk) && kk == 23);
+    /* 23 55 58 83 in compute: int64 division's subroutines (K1 2026-12-11 int64_math, CALL.REL), known there */
+    uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 23);
+    CHECK(!nvg_s3_nvuc_unknown_kind(uc, sizeof uc, &kk));
+    uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 99);
+    CHECK(nvg_s3_nvuc_unknown_kind(uc, sizeof uc, &kk) && kk == 99);
     nvg_s3_nvuc_describe(uc, sizeof uc, what, sizeof what);
-    CHECK(strstr(what, "23(16)") && strstr(what, "first unknown record 00000017"));
+    CHECK(strstr(what, "99(16)") && strstr(what, "first unknown record 00000063"));
     nvg_s3_nvuc_describe(uc, sizeof uc, what, 12);
     CHECK(strlen(what) < 12);
     printf("%s\n", fails ? "FAIL" : "PASS");
