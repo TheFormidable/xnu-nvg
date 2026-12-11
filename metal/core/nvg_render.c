@@ -17,6 +17,7 @@ void nvg_texture_destroy(struct nvg_device *, struct nvg_texture *) __attribute_
 void nvg_blit_copy_texture(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3], const uint32_t[3],
                            struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3]) __attribute__((weak));
 void nvg_stage_set_texture(struct nvg_cmd *, int, uint32_t, struct nvg_texture *) __attribute__((weak));
+void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
 
 #define NSTAGES 2
 #define MAX_RVARIANTS 12u
@@ -604,6 +605,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     if (a->load > NVG_LOAD_CLEAR || a->store > NVG_STORE_CUSTOM_RESOLVE) REFUSE("%s attachment: load or store action out of range", kn[kind]);
     if (a->store == NVG_STORE_CUSTOM_RESOLVE) REFUSE("%s attachment: MTLStoreActionCustomSampleDepthStore: programmable sample positions are not supported", kn[kind]);
     o->tex = t; o->load = a->load; o->store = a->store;
+    if (nvg_texture_pin) nvg_texture_pin(x->c, t);   /* before its attachment view is read */
     o->view = nvg_texture_attachment_view(d, t, a->level, base, layers);
     if (!o->view) REFUSE("%s attachment: no view of level %u, slice %u", kn[kind], a->level, base);
     uint32_t w = t->desc.width >> a->level, h = t->desc.height >> a->level;
@@ -655,6 +657,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     if (rh < ext->height) ext->height = rh;
     if (rt->image == t->image) REFUSE("%s attachment: resolve target aliases the multisample image", kn[kind]);
     o->res = rt;
+    if (nvg_texture_pin) nvg_texture_pin(x->c, rt);
     o->res_view = nvg_texture_attachment_view(d, rt, a->resolve_level, rb, layers);
     if (!o->res_view) REFUSE("%s attachment: no view of the resolve texture", kn[kind]);
     if (kind == 0) {

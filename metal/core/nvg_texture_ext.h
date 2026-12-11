@@ -137,6 +137,20 @@ void nvg_static_samplers_release(struct nvg_device *d, struct nvg_static_sampler
 /* setComputePipelineState / setRenderPipelineState: a stage's slots 16-31 become the pipeline's constexpr samplers
  * (NULL or none: cleared), until the next pipeline or the end of the encoder */
 void nvg_stage_set_static_samplers(struct nvg_cmd *c, int stage, const struct nvg_static_samplers *ss);
+/* The command buffer of c keeps this texture (or the texture with this resource id) where it is until it completes: the
+ * encoders call it before reading a handle of it. No-ops unless the pager is on and the texture can move. */
+void nvg_texture_pin(struct nvg_cmd *c, struct nvg_texture *t);
+void nvg_texture_pin_rid(struct nvg_cmd *c, nvg_rid rid);
+/* ---- the VRAM pager (NVG_PAGER=1; nvg_pager.h) -------------------------------------------------------------------
+ * Moves cold images from VRAM to system memory when the card is short. Asks no waiting of the caller: the copy runs on
+ * the device's queue and the images are swapped when it completes. nvg_texture_pager_evict returns the bytes whose move
+ * it began (their VRAM is free once the copy completed and the commits made by then retired). */
+uint64_t nvg_texture_pager_evict(struct nvg_device *d, uint64_t want);
+int nvg_texture_pager_enabled(struct nvg_device *d);
+void nvg_texture_pager_stats(struct nvg_device *d, uint64_t *moves, uint64_t *bytes, uint64_t *refused, uint64_t *failed);
+/* 1 when the texture's memory is device-local (the root's, for a view) */
+int nvg_texture_in_vram(const struct nvg_texture *t);
+
 /* make the device's texture state now (and so register the argument hook): the frontal calls it when the device opens */
 int nvg_texture_package_init(struct nvg_device *d);
 #endif
