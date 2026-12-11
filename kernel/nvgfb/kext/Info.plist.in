@@ -31,7 +31,7 @@
 			<key>CFBundleIdentifier</key>
 			<string>@BUNDLE_ID@</string>
 			<key>IOClass</key>
-			<string>NVGFramebuffer</string>
+			<string>NVGNVDAFramebuffer</string>
 			<key>IOProviderClass</key>
 			<string>@PROVIDER@</string>
 			<key>IOProbeScore</key>
