@@ -122,7 +122,7 @@ struct plane_k {
     uint64_t size; uint32_t type;
     uint64_t reserved;           /* a reservation another grant made before this process (0: none): SURF_STATE says it,
                                   * and a grant of any other size is refused (NVGA does not grow or shrink one) */
-    uint32_t block, granted, dirty, holds[8], valid_vram;
+    uint32_t block, granted, dirty, holds[8], valid_vram, refuse_grant;   /* refuse_grant: every grant of the plane fails (the CPU route's last rung) */
     uint32_t seed, refreshed;    /* IOSurfaceGetSeed (a CPU write moves it); grants again */
     uint32_t compositor;         /* WindowServer took it first (NVGA F4): holds from anyone else are refused, 1: COMPOSITOR (ABI 1.3), 2: NOT_OWNER (older) */
 };
@@ -159,7 +159,7 @@ static int k_vram_fd(void *ctx, uint32_t s, uint32_t p, uint64_t bytes, uint64_t
     struct plane_k *x = find(s, p);
     int e = 0;
     K.last_grant = bytes;
-    if (!x || !bytes || bytes < alloc || bytes % 4096) e = 2;   /* the grant covers the image, in pages (NVGA rounds its own reservation) */
+    if (!x || !bytes || bytes < alloc || bytes % 4096 || x->refuse_grant) e = 2;   /* the grant covers the image, in pages (NVGA rounds its own reservation) */
     else if (x->reserved && bytes != x->reserved) e = 2;           /* 23rd K1: asked 65536 of a plane reserved at 28672 */
     else {
         VkDevice dev = nvg_device_vk(K.d);
@@ -807,9 +807,13 @@ static struct cpu_plane *cp_add(uint32_t id, size_t size)
 static int c_seed(void *ctx, void *owner, uint32_t *seed) { (void)ctx; struct cpu_plane *x = cpf(owner); if (!x) return 22; *seed = x->seed; return 0; }
 static int c_begin(void *ctx, void *owner, uint32_t plane, int write, void **base)
 {
-    (void)ctx; (void)plane;
+    (void)ctx;
     struct cpu_plane *x = cpf(owner);
     if (!x || (write ? x->fail_w : x->fail_r)) return 35;
+    pthread_mutex_lock(&K.mu);                  /* IOSurfaceLock pages the plane off: the system copy is valid again */
+    struct plane_k *pk = find(x->surface, plane);
+    if (pk) pk->valid_vram = 0;
+    pthread_mutex_unlock(&K.mu);
     if (write) { x->open_w++; cp_locks_w++; } else { x->open_r++; cp_locks_r++; }
     *base = x->mem;
     return 0;
@@ -826,6 +830,7 @@ static int c_end(void *ctx, void *owner, uint32_t plane, int write, uint32_t *se
 static void c_retain(void *ctx, void *owner) { (void)ctx; (void)owner; cp_retained++; }
 static void c_release(void *ctx, void *owner) { (void)ctx; (void)owner; cp_released++; }
 static void cp_write(struct cpu_plane *x, size_t off, uint8_t v) { x->mem[off] = v; x->seed++; }
+static void cp_write_noseed(struct cpu_plane *x, size_t off, uint8_t v) { x->mem[off] = v; }   /* a GPU write paged off: the seed stays */
 /* commit like the frontal, wait for the completion handlers' copy out too (the waiters wake before them) */
 static int submit3(struct nvg_device *d, struct nvg_cmd *c, uint64_t outs_after)
 {
@@ -868,6 +873,50 @@ static int read_all(struct nvg_device *d, struct nvg_cq *q, struct nvg_surface_t
 }
 static int g_after;
 static void after_fn(void *ctx) { (void)ctx; g_after++; }
+
+/* An app's GPU write to a plane NVGA knows: the seed does not move, but only the video memory is valid (NVGA's SURF_STATE).
+ * The P3 image is copied in again (the CPU lock pages the plane off, so its system copy is valid again), and not again until
+ * the next GPU write: WindowServer's menus and app windows stay current (K1 11-dic: apps did not refresh until reopened). */
+static void cpu_gpu_newer_test(void)
+{
+    char why[600];
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_gpu_newer" };
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    CHECK(d != NULL);
+    if (!d) return;
+    K.d = d;
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    CHECK(q != NULL);
+    if (!q) { nvg_device_destroy(d); return; }
+    enum { W = 36, H = 16, ROW = 160 };
+    struct nvg_texture_desc td = tdesc(BGRA8, W, H);
+    struct nvg_surface_plane pl = one_plane(71, W, H, ROW, 4);
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, c_seed, k_refresh, k_log, 0, c_begin, c_end, c_retain, c_release };
+    CHECK(nvg_present_attach(d, &k) == 0);
+    k_surface(71, 0);                                           /* NVGA knows the plane but grants none of it: the CPU route */
+    struct plane_k *x71 = find(71, 0);
+    x71->reserved = 4096; x71->refuse_grant = 1;
+    struct cpu_plane *c71 = cp_add(71, (size_t)ROW * H);
+    struct nvg_surface_texture *st = NULL;
+    int r = nvg_present_texture_create(d, &td, &pl, &st, why, sizeof why);
+    if (r || !st || !st->cpu) fprintf(stderr, "  gpu newer: %s\n", why);
+    CHECK(r == 0 && st && st->cpu);
+    if (!st || !st->cpu) { nvg_cq_destroy(q); nvg_device_destroy(d); return; }
+    uint8_t px[W * H * 4];
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 1);
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 1);   /* nothing changed */
+    x71->valid_vram = 1;                                        /* the app's GPU wrote it: only the video memory is valid */
+    cp_write_noseed(c71, 3, 0x5A);                              /* (the page-off the lock does brings the new bytes) */
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 2 && px[3] == 0x5A);
+    CHECK(x71->valid_vram == 0);                                /* paged off: both copies valid again */
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 2);
+    x71->valid_vram = 1;
+    CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 3);
+    nvg_present_texture_destroy(d, st);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+}
 
 static void cpu_route_tests(void)
 {
@@ -1060,6 +1109,7 @@ int main(void)
     free_planes(d);
     nvg_device_destroy(d);   /* destroys the texture left behind, then its memory */
     cpu_route_tests();
+    cpu_gpu_newer_test();
     printf("test_present: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
