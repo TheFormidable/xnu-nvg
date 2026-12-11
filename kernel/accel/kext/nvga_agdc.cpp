@@ -13,6 +13,7 @@
 #include <IOKit/IOUserClient.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/pci/IOPCIDevice.h>
+#include <IOKit/graphics/IOFramebuffer.h>
 #include "nvga_agdc.h"
 
 struct AGDCClientState_t;
@@ -58,7 +59,34 @@ struct nvga_agdc_gpu {             // command 0x980
     IOService *pci;
     IOService *framebuffer[20];
 };
+struct nvga_agdc_timing {          // 0x94 bytes
+    uint32_t insets_and_signal[7];
+    uint64_t pixel_clock, min_pixel_clock, max_pixel_clock;   // Hz
+    uint32_t h_active, h_blank, h_sync_offset, h_sync_width;
+    uint32_t v_active, v_blank, v_sync_offset, v_sync_width;
+    uint32_t borders[4];
+    uint32_t h_sync_config, h_sync_level, v_sync_config, v_sync_level;
+    uint32_t links, v_blank_extension;
+    uint16_t pixel_encoding, bits_per_component, colorimetry, dynamic_range;
+    uint16_t dsc[4];
+    uint8_t  reserved[8];
+};
+struct nvga_agdc_link {            // command 0x921: in with the framebuffer's index, out filled
+    int32_t  id;
+    int32_t  group;
+    uint64_t flags;
+    nvga_agdc_timing timing;
+    uint32_t port, stream, state;
+};
+struct nvga_agdc_caps {            // command 0x711: in with index, capability type and room for 8 entries
+    uint32_t index, type, count;
+    uint8_t  entry[8][0x32c];
+};
 #pragma pack(pop)
+static_assert(sizeof(nvga_agdc_timing) == 0x94, "AGDC timing is 0x94 bytes");
+static_assert(sizeof(nvga_agdc_link) == 0xb0, "AGDC link config is 0xb0 bytes");
+static_assert(sizeof(nvga_agdc_caps) == 0x196c, "AGDC extended capability is 0x196c bytes");
+#define NVGA_AGDC_CAP_PLANE_SCALER 0x10u
 static_assert(sizeof(nvga_agdc_vendor) == 0x2c, "AGDC vendor info is 0x2c bytes");
 static_assert(sizeof(nvga_agdc_gpu) == 0xdc, "AGDC GPU capability is 0xdc bytes");
 
@@ -72,10 +100,28 @@ public:
     using AppleGraphicsDeviceControl::vendor_doDeviceAttribute;
     IOReturn vendor_doDeviceAttribute(unsigned int cmd, unsigned long *in, unsigned long inSize, unsigned long *out,
                                       unsigned long *outSize, IOExternalMethodArguments *args) override;
+    bool timing(IODetailedTimingInformationV2 *t);
 };
 OSDefineMetaClassAndStructors(NVGADeviceControl, AppleGraphicsDeviceControl)
 
-IOReturn NVGADeviceControl::vendor_doDeviceAttribute(unsigned int cmd, unsigned long *, unsigned long inSize,
+// The framebuffer's current timing (its startup one before the first mode set), through IOFramebuffer's own calls.
+bool NVGADeviceControl::timing(IODetailedTimingInformationV2 *t)
+{
+    IOFramebuffer *f = fb && fb->metaCast("IOFramebuffer") ? static_cast<IOFramebuffer *>(fb) : nullptr;
+    IODisplayModeID mode = 0;
+    IOIndex depth = 0;
+    if (!f || (f->getCurrentDisplayMode(&mode, &depth) != kIOReturnSuccess &&
+               f->getStartupDisplayMode(&mode, &depth) != kIOReturnSuccess))
+        return false;
+    IOTimingInformation info;
+    bzero(&info, sizeof info);
+    if (f->getTimingInfoForDisplayMode(mode, &info) != kIOReturnSuccess || !(info.flags & kIODetailedTimingValid))
+        return false;
+    *t = info.detailedInfo.v2;
+    return t->horizontalActive && t->verticalActive && t->pixelClock;
+}
+
+IOReturn NVGADeviceControl::vendor_doDeviceAttribute(unsigned int cmd, unsigned long *in, unsigned long inSize,
                                                      unsigned long *out, unsigned long *outSize, IOExternalMethodArguments *)
 {
     setProperty("nvga-agdc-calls", __atomic_add_fetch(&calls, 1u, __ATOMIC_RELAXED), 32);
@@ -100,6 +146,62 @@ IOReturn NVGADeviceControl::vendor_doDeviceAttribute(unsigned int cmd, unsigned 
         g->max_framebuffers = 1;
         g->pci = pci;
         g->framebuffer[0] = fb;
+        return kIOReturnSuccess;
+    }
+    // IOPresentment reads the display's capabilities with these two; it gives up on the pipe without either (0x80e,
+    // 0x2006). Every other capability type of 0x711 may be refused: it then leaves that feature out.
+    if (cmd == 0x921) {
+        if (!in || !out || !outSize || inSize != sizeof(nvga_agdc_link) || *outSize != sizeof(nvga_agdc_link))
+            return kIOReturnBadArgument;
+        const int32_t id = ((const nvga_agdc_link *) in)->id;
+        IODetailedTimingInformationV2 t;
+        if (id != 0 || !timing(&t)) {
+            IOLog("NVGA: AGDC link config of framebuffer %d not answered\n", id);
+            return kIOReturnNotFound;
+        }
+        nvga_agdc_link *l = (nvga_agdc_link *) out;
+        bzero(l, sizeof *l);
+        l->id = id;
+        l->group = -1;
+        l->flags = 0x1 | 0x2 | 0x8;   // bit 0: IOPresentment goes on to ask for the link's capabilities
+        l->timing.pixel_clock = l->timing.min_pixel_clock = l->timing.max_pixel_clock = t.pixelClock;
+        l->timing.h_active = t.horizontalActive;
+        l->timing.h_blank = t.horizontalBlanking;
+        l->timing.h_sync_offset = t.horizontalSyncOffset;
+        l->timing.h_sync_width = t.horizontalSyncPulseWidth;
+        l->timing.v_active = t.verticalActive;
+        l->timing.v_blank = t.verticalBlanking;
+        l->timing.v_sync_offset = t.verticalSyncOffset;
+        l->timing.v_sync_width = t.verticalSyncPulseWidth;
+        l->timing.h_sync_config = t.horizontalSyncConfig ? 1 : 0;
+        l->timing.v_sync_config = t.verticalSyncConfig ? 1 : 0;
+        l->timing.links = 1;
+        l->timing.pixel_encoding = 1;       // RGB 4:4:4
+        l->timing.bits_per_component = 2;   // 8
+        l->timing.colorimetry = 1;
+        l->timing.dynamic_range = 1;
+        l->port = 1;
+        l->state = 1;
+        return kIOReturnSuccess;
+    }
+    if (cmd == 0x711 && in && out && outSize && inSize == sizeof(nvga_agdc_caps) && *outSize == sizeof(nvga_agdc_caps) &&
+        ((const nvga_agdc_caps *) in)->type == NVGA_AGDC_CAP_PLANE_SCALER) {
+        const uint32_t index = ((const nvga_agdc_caps *) in)->index;
+        IODetailedTimingInformationV2 t;
+        if (index != 0 || !timing(&t))
+            return kIOReturnNotFound;
+        nvga_agdc_caps *c = (nvga_agdc_caps *) out;   // may be the input buffer: read above, cleared here
+        bzero(c, sizeof *c);
+        c->index = index;
+        c->type = NVGA_AGDC_CAP_PLANE_SCALER;
+        c->count = 1;   // one plane, no scaling: source and destination are the mode's size
+        const uint32_t w = t.horizontalActive, h = t.verticalActive, formats = 0x70007;
+        const struct { uint16_t at; uint32_t v; } f[] = {
+            { 0x000, 0x80004 }, { 0x01c, 1 }, { 0x024, h }, { 0x028, w }, { 0x02c, h }, { 0x030, w }, { 0x034, formats },
+            { 0x1a4, 1 }, { 0x1ac, h }, { 0x1b0, w }, { 0x1b4, h }, { 0x1b8, w }, { 0x1bc, formats },
+        };
+        for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++)
+            memcpy(&c->entry[0][f[i].at], &f[i].v, sizeof f[i].v);
         return kIOReturnSuccess;
     }
     const uint32_t n = __atomic_add_fetch(&refused, 1u, __ATOMIC_RELAXED);
