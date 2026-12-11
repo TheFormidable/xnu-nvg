@@ -209,6 +209,11 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
     }else if(!error){
         int64_t start=poll_clock_ms(),deadline=timeout<0?-1:start+timeout;
         if(start<0)error=5;
+        /* A call that sits here for a long time (a driver thread waiting on an RM event and a pipe) used to wake 500 times a
+         * second, twice (the host poll, then the IOConnect that samples the event count): K1 24H241 16:54, ~1250 wakes/s
+         * per GPU process. The slice grows while nothing happens (2, 4, 8, then 16 ms), and a call that returns starts
+         * again at 2 ms, so an event after a pause waits 16 ms at the most. */
+        unsigned idle=0;
         for(int slice=0;!error;){
             int old=errno;rc=poll(p,(nfds_t)n,slice);int e=errno;errno=old;
             if(rc<0){error=err(e);break;}
@@ -219,7 +224,9 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
             int64_t now=poll_clock_ms();
             if(now<0){error=5;break;}
             if(deadline>=0&&now>=deadline)break;
-            slice=deadline<0||deadline-now>2?2:(int)(deadline-now);
+            idle++;
+            int cap=idle<16?2:idle<32?4:idle<48?8:16;
+            slice=deadline<0||deadline-now>cap?cap:(int)(deadline-now);
         }
     }
     for(size_t i=0;i<n;i++)drop(p[i].fd);
