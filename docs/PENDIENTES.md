@@ -239,6 +239,8 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 
 ## 17. Boot-args y ramas (11-dic, pedido de Isaac)
 
+- Norma 11-dic 21:26Z: adaptar, no reimplementar (ver [ADAPTADORES.md](ADAPTADORES.md)): candidatos a sustituir = fetch por copias → local_read y paginador propio → pageable_device_local_memory.
+
 - **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` pasan a ser por defecto (`=0` los apaga). Siguen opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgfbvrr` (monitor sin VRR, se puede retirar), `nvgpatwc`, `NVG_VRAM_GATE`. Aún por recompilar y probar en K1.
 - **Reserva del 29 %** (`NVG_WS_RESERVE_MB`, copiada del fork): es solo el tope de `recommendedMaxWorkingSetSize` que se anuncia, no VRAM apartada; aun así es fija. La sustituye el gestor de memoria unificado (bajo demanda, libera cuando es seguro, pequeño pool reutilizable) que lleva el hilo de paridad.
 - **Ramas**: 207 en el remoto; 159 están totalmente contenidas en `claude/nvga-24H241` (lista y SHA en [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md)). Lista nombre→SHA en RAMAS-BORRADAS.md (para restaurarlas); este entorno no puede borrarlas: lo ejecuta Isaac con `bash tools/borrar_ramas.sh --yes`. Las otras 38 tienen commits propios (muchas ya entraron por squash); revisar una a una.
