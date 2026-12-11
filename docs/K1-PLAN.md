@@ -9,17 +9,17 @@ Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del 
 
 ```bash
 cd /Users/ike/xnu-nvg && git pull --no-edit origin claude/nvga-24H241 \
-&& bash kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga-k1plan \
-&& bash kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb-k1plan \
+&& bash kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga-k1plan2 \
+&& bash kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb-k1plan2 \
 && bash metal/frontal/build_macos.sh build/nvgmetal-k1plan2 && bash metal/install/make_bundle.sh build/nvgmetal-k1plan2 build
 ```
 
-Salidas ya hechas: `build/nvga-k1plan` (NVGA, vtables 0 errores, host_check PASS), `build/nvgfb-k1plan2/target/NVGFramebuffer.kext` (0.1.8, kmutil resuelve todos los símbolos, pruebas host nvgfb PASS), `build/nvgmetal-k1plan2/install/NVGMetal.bundle` (frontal 082ba8c9, `nvgmetal_install.sh check` PASS; `test_exec` con ASan 3214 comprobaciones, 0 fallos).
+Salidas ya hechas: `build/nvga-k1plan2` (NVGA, vtables 0 errores, host_check PASS), `build/nvgfb-k1plan2/target/NVGFramebuffer.kext` (0.1.8, kmutil resuelve todos los símbolos, pruebas host nvgfb PASS), `build/nvgmetal-k1plan2/install/NVGMetal.bundle` (frontal 082ba8c9, `nvgmetal_install.sh check` PASS; `test_exec` con ASan 3214 comprobaciones, 0 fallos).
 
 **A2. Instalar** (Isaac, con sudo, uno detrás de otro; cada uno guarda copia y se puede deshacer):
 
 ```bash
-sudo /Users/ike/xnu-nvg/kernel/accel/kext/install_auxkc.sh install /Users/ike/xnu-nvg/build/nvga-k1plan
+sudo /Users/ike/xnu-nvg/kernel/accel/kext/install_auxkc.sh install /Users/ike/xnu-nvg/build/nvga-k1plan2
 sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xnu-nvg/build/nvgfb-k1plan2/target/NVGFramebuffer.kext
 sudo /Users/ike/xnu-nvg/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg/build/nvgmetal-k1plan2/install/NVGMetal.bundle
 ```
