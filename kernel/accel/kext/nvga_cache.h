@@ -28,6 +28,7 @@ struct nvga_cache_res {
 struct nvga_cache_vid {
     void *res;                      // IOAccelResource2 *, not retained (the resource owns its video memory)
     uint64_t backed;                // bytes of the core plane's video memory behind it, 0 when not backed
+    uint32_t fbres;                 // a display pipe's framebuffer resource: wired and mapped in the family's books only
 };
 
 namespace nvgak {

@@ -506,6 +506,7 @@ nvga_ret_t NVGAVidMemory::init(IOGraphicsAccelerator2 *a, IOAccelShared2 *shared
 {
     nv.res = res;
     nv.backed = 0;
+    nv.fbres = 0;
     return IOAccelVidMemory::init(a, shared, res, bytes, param);
 }
 
@@ -564,6 +565,10 @@ uint32_t nvgak::cache_wire(NVGAResource *res)
 // deviceCacheForIOSurface calls this without the family's lock; another caller may hold it.
 nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
 {
+    if (nv.fbres) {   // NVGADisplayPipe::initFramebufferResource: no GPU work reads it, so nothing to back
+        NVGA_SLOT("NVGAVidMemory::allocPhysical (framebuffer resource)");
+        return 1;
+    }
     NVGAResource *res = OSDynamicCast(NVGAResource, (OSObject *) nv.res);
     // The device cache's IOSurface, read from the resource's cache now: allocPhysical runs when the family wires the
     // video memory (IOAccelVidMemory::wire), long after slot 62, so slot 62's pointer is never used here.

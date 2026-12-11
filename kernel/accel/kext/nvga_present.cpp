@@ -128,6 +128,7 @@ struct nvga_pipe_state {
     bool signal;                           // a record completed: wake the pipe
     struct ps_rec recs[PS_RECS];
     uint64_t ours, base, refused, no_surface, full;
+    uint32_t last_refusal;                 // ps_queue's status of the last transaction refused
 };
 
 struct ps_stats {
@@ -624,18 +625,26 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("swap-presented", g_ps.st.sink_presented); PUT("swap-refused", g_ps.st.sink_refused);
     PUT("root-submits", g_ps.st.submits_root);
     uint64_t ours = 0, base = 0, refused = 0, no_surface = 0, full = 0;
+    uint64_t active = 0, deferred = 0, last_refusal = 0;
     IOService *fbs[PS_PIPES] = {};
     IOLockLock(g_ps.lock);
     for (unsigned i = 0; i < PS_PIPES; i++)
         if (g_ps.pipes[i]) {
             ours += g_ps.pipes[i]->ours, base += g_ps.pipes[i]->base, refused += g_ps.pipes[i]->refused;
             no_surface += g_ps.pipes[i]->no_surface, full += g_ps.pipes[i]->full;
+            // the family's gates before performTransaction (IOAccelDisplayPipeUserClient2::transactionEnd, 24H241)
+            const uint8_t *p = (const uint8_t *) g_ps.pipes[i]->pipe;
+            active += p[0x298] ? 1 : 0;
+            deferred += p[0x282] ? 1 : 0;
+            if (g_ps.pipes[i]->last_refusal)
+                last_refusal = g_ps.pipes[i]->last_refusal;
             if ((fbs[i] = g_ps.pipes[i]->fb))
                 fbs[i]->retain();   // read below without the lock
         }
     IOLockUnlock(g_ps.lock);
     PUT("pipe-transactions", ours); PUT("pipe-base", base); PUT("pipe-refused", refused);
     PUT("pipe-no-surface", no_surface); PUT("pipe-full", full);
+    PUT("pipe-active", active); PUT("pipe-wsaa-deferred", deferred); PUT("pipe-last-refusal", last_refusal);
 #undef PUT
     // 0.6.3 (23.º K1, "Unable to find display pipe for IOFB service"): what the family's IOAccelDisplayPipe::init
     // writes on the framebuffer (IOAccelTypes = the accelerator's path, IOAccelIndex, IOAccelRevision), as it reads
@@ -1112,6 +1121,33 @@ nvga_ret_t NVGADisplayPipe::init(IOGraphicsAccelerator2 *accel, IOAccelDisplayMa
     return ok;
 }
 
+// The pipe's framebuffer resource (IOAccelDisplayPipe::init_framebuffer_resource, from displayModeDidChange). The pipe
+// is active (+0x298), and takes transactions, only with video memory here that the family can wire and map. Its default
+// (IOAccelDisplayMachine::initFramebufferResource) returns none, so every transaction answered kIOReturnNotReady and the
+// GPU compositor's frames never reached the screen (K1 12-11). The memory stands for the framebuffer in the family's
+// books only; NVGA's frames reach the screen by NVGFramebuffer's flips.
+nvga_ret_t NVGADisplayPipe::initFramebufferResource(unsigned int index, IOAccelResource2 *res)   // slot 267
+{
+    NVGA_SLOT("NVGADisplayPipe::initFramebufferResource");
+    struct nvga_pipe_state *s = ps;
+    NVGAccelerator *a = g_ps.a;
+    if (!s || !s->nvgfb || !g_ps.armed || !a || !res)
+        return IOAccelLegacyDisplayPipe::initFramebufferResource(index, res);
+    const uint64_t bytes = *(const uint64_t *) ((const uint8_t *) res + 0xc8);   // pitch x height, set by the family
+    if (!bytes)
+        return 0;
+    OSObject *o = (OSObject *) (uintptr_t) a->createVidMemory(nullptr, res, bytes, nullptr);
+    NVGAVidMemory *vm = OSDynamicCast(NVGAVidMemory, o);
+    if (!vm) {
+        NVGA_NOT_YET("NVGADisplayPipe::initFramebufferResource (no video memory object)");
+        if (o)
+            o->release();
+        return 0;
+    }
+    vm->nv.fbres = 1;
+    return (nvga_ret_t) (uintptr_t) vm;
+}
+
 static void ps_pipe_gone(NVGADisplayPipe *p)
 {
     struct nvga_pipe_state *s = p->ps;
@@ -1181,6 +1217,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     nvgak::fam_unlock(a);
     if (st != NVGA_ST_OK) {
         s->refused++;
+        s->last_refusal = st;
         return (nvga_ret_t) (st == NVGA_ST_LIMIT ? kIOReturnNotReady : kIOReturnUnsupported);
     }
     s->ours++;

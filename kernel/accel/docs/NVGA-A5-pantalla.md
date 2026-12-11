@@ -177,6 +177,13 @@ lleva SSE).
   sin registro, la base.
 - `signalTransactionInterrupt` de la base: el work loop la llama por pipe al completar.
 
+**Pipe activo (0.6.16, K1 12-11).** `transactionEnd` responde NotReady antes de `performTransaction` si el pipe no está
+activo (+0x298), y solo lo activa `init_framebuffer_resource` cuando `initFramebufferResource` (ranura 267) entrega
+memoria de vídeo que la familia puede cablear y mapear. La base no entrega ninguna: con el compositor de GPU la pantalla
+quedaba en negro. NVGA entrega un `NVGAVidMemory` marcado `fbres` (como el `NVDisplayPipe` del fork): `allocPhysical` y
+`commitIntoGPUPageTable` aceptan sin respaldar nada, porque ningún trabajo de GPU pasa por las tablas de la familia
+(A3m §4). `nvga-present` publica `pipe-active`, `pipe-wsaa-deferred` y `pipe-last-refusal`.
+
 ## 7. Armado
 
 `setProperties {"nvga-present": true|false}`, solo root. Al armar se publica `IOAccelDisplayPipeCapabilities
