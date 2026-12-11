@@ -93,6 +93,12 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | Paquetes del juego: Asphalt 8+ y Angry Birds | Inventario API (P9) hecho; huecos de NVGMetal listados; juego **no ejecutado** | P2 | sí |
 | Caché de pipelines por app / MTLBinaryArchive | Hecho en host; sin medir en GPU | P3 | sí |
 | `test_render.c:1006` (UChar3, visibility_buffer UBSan) | CI roja de base heredada (arreglada parcialmente) | P2 | nube |
+- **MetalTest en K1 (11-dic, k1-results/metaltest-20261211)**: 17 PASS, 5 FAIL, 4 no soportadas, y metalfx_spatial aborta el proceso.
+  - math_precision: opcode 0x310 = F2F (f32↔f64), nombrado por nvdisasm 13.5.37 sobre palabras de ptxas; se añaden además PRMT, IMNMX, FCHK, ATOMS, UMOV, MUFU (inmediato), SHFL, REDG (clase 2), FLO, POPC y DMUL (reducción de sinf/cosf/tanf) a `nvg_s3_opclass.h`. Falta K1 para confirmar que no aparece otro opcode (el error ahora imprime la palabra de 128 bits).
+  - int64_math: sección NVuc 23 en compute (probable subrutina con CALL.REL: 23/55/58/83 solo se midieron en vértice/malla). No se admite sin muestra: el rechazo ahora lista las secciones y el registro de la desconocida; con `NVG_S3_DUMP_REFUSED=<dir>` se vuelca el NVuc para leerlo con nvuc.py.
+  - metalfx_spatial: MetalFX recibe `nil` de `newFunctionWithName:` o de la biblioteca y Apple aborta (aserción en `setComputeFunction:`); ahora cada fallo se registra (biblioteca rechazada, función ausente o de tipo no leído). Causa sin determinar hasta el K1.
+  - dispatch_nonuniform_shapes (índice 8928 = primer elemento de la región de borde; en lavapipe pasa): sospecha de que el push constant de la 2.ª región no surta efecto en la ruta S3; sin datos de GPU no se toca.
+  - texture_buffer_offsets (MTLTextureTypeTextureBuffer) y tessellation_quad (stepFunction de teselación): funciones grandes sin hacer.
 
 ## 4. NVG-AIR (AIR → NVVM → S3)
 

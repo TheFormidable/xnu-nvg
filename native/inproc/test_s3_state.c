@@ -150,6 +150,19 @@ int main(void) {
     uc_with4(uc, sizeof uc, ald_vid, 2, NVG_S3_STAGE_VERTEX); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.instance_id);
     uc_with4(uc, sizeof uc, ipa_flat, 2, NVG_S3_STAGE_FRAGMENT); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.flat_input && !m.instance_id);
     uc_with4(uc, sizeof uc, ipa_pass, 2, NVG_S3_STAGE_FRAGMENT); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.flat_input);
+    /* K1 2026-12-11 math_precision: the f32<->f64 conversions ptxas emitted for sm_120, named F2F by nvdisasm 13.5.37 (0x310) */
+    static const uint32_t f2f[][4] = { { 0x00167310, 0x0000000a, 0x00301000, 0x000e6200 }, { 0x00137310, 0x0000000a, 0x0030d000, 0x000ea200 },
+                                       { 0x00047310, 0x00000004, 0x00201800, 0x010f2400 }, { 0x0000794d, 0, 0, 0 } };
+    uc_with4(uc, sizeof uc, f2f, 4, NVG_S3_STAGE_COMPUTE);
+    CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.global_load && !m.global_store && !m.unknown_op);
+    /* the description of a refused NVuc: its sections and the record of the unknown one */
+    uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 23);
+    char what[256]; uint32_t kk = 0;
+    CHECK(nvg_s3_nvuc_unknown_kind(uc, sizeof uc, &kk) && kk == 23);
+    nvg_s3_nvuc_describe(uc, sizeof uc, what, sizeof what);
+    CHECK(strstr(what, "23(16)") && strstr(what, "first unknown record 00000017"));
+    nvg_s3_nvuc_describe(uc, sizeof uc, what, 12);
+    CHECK(strlen(what) < 12);
     printf("%s\n", fails ? "FAIL" : "PASS");
     return fails != 0;
 }
