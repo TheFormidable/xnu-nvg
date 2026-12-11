@@ -127,6 +127,28 @@ static void family_unlock_(NVGAccelerator *a, bool pin)
     IOLockUnlock(*(IOLock *volatile *) ((uint8_t *) a + 0x88));
 }
 
+static bool family_lock_for(NVGAccelerator *a, unsigned ms)
+{
+    if (!a) return false;
+    uint8_t *b = (uint8_t *) a;
+    IOLock *lk = *(IOLock *volatile *) (b + 0x88);
+    if (!lk)
+        return false;
+    OSIncrementAtomic((volatile SInt32 *) (b + 0x90));
+    bool got = IOLockTryLock(lk);
+    for (unsigned i = 0; !got && i < ms; i++) {
+        IOSleep(1);
+        got = IOLockTryLock(lk);
+    }
+    OSDecrementAtomic((volatile SInt32 *) (b + 0x90));
+    if (!got)
+        return false;
+    nvga_fam_lock_busy(a);
+    a->acceleratorDidLock("NVGA", 0);
+    nvgak::owner_pin();
+    return true;
+}
+
 static bool family_lock(NVGAccelerator *a) { return family_lock_(a, true); }
 static void family_unlock(NVGAccelerator *a) { family_unlock_(a, true); }
 
@@ -893,6 +915,11 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
 bool nvgak::fam_lock(NVGAccelerator *a)
 {
     return family_lock(a);
+}
+
+bool nvgak::fam_lock_for(NVGAccelerator *a, unsigned ms)
+{
+    return family_lock_for(a, ms);
 }
 
 void nvgak::fam_unlock(NVGAccelerator *a)

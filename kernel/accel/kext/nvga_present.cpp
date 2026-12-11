@@ -127,7 +127,7 @@ struct nvga_pipe_state {
     bool nvgfb;                            // it answered nvgfbExportPointers
     bool signal;                           // a record completed: wake the pipe
     struct ps_rec recs[PS_RECS];
-    uint64_t ours, base, refused, no_surface, full;
+    uint64_t ours, base, refused, no_surface, full, lock_timeouts;
     uint32_t last_refusal;                 // ps_queue's status of the last transaction refused
     uint32_t from_resource;                // surfaces found through the plane's resource, not its IOSurface slot
     uint32_t last_mask;                    // the last transaction without a surface: its planes mask and, per
@@ -627,7 +627,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("invalidations", g_ps.st.invalidations); PUT("binds", g_ps.st.binds); PUT("bind-status", g_ps.st.last_bind_status);
     PUT("swap-presented", g_ps.st.sink_presented); PUT("swap-refused", g_ps.st.sink_refused);
     PUT("root-submits", g_ps.st.submits_root);
-    uint64_t ours = 0, base = 0, refused = 0, no_surface = 0, full = 0;
+    uint64_t ours = 0, base = 0, refused = 0, no_surface = 0, full = 0, lock_timeouts = 0;
     uint64_t active = 0, deferred = 0, last_refusal = 0, from_resource = 0, last_mask = 0, last_planes = 0;
     IOService *fbs[PS_PIPES] = {};
     IOLockLock(g_ps.lock);
@@ -635,6 +635,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
         if (g_ps.pipes[i]) {
             ours += g_ps.pipes[i]->ours, base += g_ps.pipes[i]->base, refused += g_ps.pipes[i]->refused;
             no_surface += g_ps.pipes[i]->no_surface, full += g_ps.pipes[i]->full;
+            lock_timeouts += g_ps.pipes[i]->lock_timeouts;
             // the family's gates before performTransaction (IOAccelDisplayPipeUserClient2::transactionEnd, 24H241)
             const uint8_t *p = (const uint8_t *) g_ps.pipes[i]->pipe;
             active += p[0x298] ? 1 : 0;
@@ -651,7 +652,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("pipe-transactions", ours); PUT("pipe-base", base); PUT("pipe-refused", refused);
     PUT("pipe-no-surface", no_surface); PUT("pipe-full", full);
     PUT("pipe-active", active); PUT("pipe-wsaa-deferred", deferred); PUT("pipe-last-refusal", last_refusal);
-    PUT("pipe-from-resource", from_resource); PUT("pipe-txn-mask", last_mask); PUT("pipe-txn-planes", last_planes);
+    PUT("pipe-from-resource", from_resource); PUT("pipe-lock-timeouts", lock_timeouts); PUT("pipe-txn-mask", last_mask); PUT("pipe-txn-planes", last_planes);
 #undef PUT
     {   // 0.6.20: ioreg is gone after a reboot and the log is not: the display path in one line, while it changes
         static uint64_t seen_sum;   // the work loop only
@@ -1272,8 +1273,14 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
         return ps_complete_now(s, txn);
     }
     s->from_resource += by_resource ? 1 : 0;
-    if (!nvgak::fam_lock(a))
-        return (nvga_ret_t) kIOReturnNotReady;
+    // K1 24H241 16:03 (nvgace=1): the family runs performTransaction under the display pipe's lock, and its own paths take
+    // the accelerator's lock first and the pipe's second. Waiting here for the accelerator's lock deadlocked the two
+    // ("NVGADisplayPipe" and "NVGAccelerator" threads, WindowServer's watchdog, panic). After 200 ms the transaction is
+    // completed without a scan-out (the next one carries newer content) and the pipe's lock goes back.
+    if (!nvgak::fam_lock_for(a, 200)) {
+        s->lock_timeouts++;
+        return ps_complete_now(s, txn);
+    }
     unsigned slot = PS_RECS;
     IOLockLock(g_ps.lock);
     for (unsigned j = 0; j < PS_RECS && slot == PS_RECS; j++)
