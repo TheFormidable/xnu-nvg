@@ -27,6 +27,10 @@ $cc -std=c11 -O1 -Wall -Wextra -Werror -pedantic -o "$out.tool" "$here/glvc_stat
 g=$root/research/nvvm_graphics/pb/payload/blobs/tk-0.glvc
 "$out.tool" "$g" "$out.glvc" object > /dev/null && cmp -s "$g" "$out.glvc" && echo "glvc_state_tool PASS" || { echo "glvc_state_tool FAIL"; rm -f "$out.tool" "$out.glvc"; exit 1; }
 rm -f "$out.tool" "$out.glvc"
+# the soft VRAM gate policy
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.vg" "$here/test_vramgate.c" && "$out.vg" || { rm -f "$out.vg"; exit 1; }
+rm -f "$out.vg"
 # execution model (NVGMetal M3): resource ids, hazards, allocator
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"

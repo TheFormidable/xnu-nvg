@@ -99,6 +99,8 @@ struct nvgfb_caps {
     NvU64 vtfb_base, vtfb_size;  /* firmware console framebuffer as NVKMS sees it (GOP) */
     NvU8  generic_page_kind;
     NvBool contiguous_mappings;
+    NvU32 cursor_comp_modes;     /* validCursorCompositionModes */
+    NvU64 cursor_formats;        /* supportedCursorSurfaceMemoryFormats */
 };
 
 #define NVGFB_EXT_BUF        0xfffffffeu  /* buffer index meaning "an external (NVGAccelerator) surface" */
@@ -168,7 +170,9 @@ struct nvgfb_flip {
 enum { NVGFB_NOTIF_ARM = 0, NVGFB_NOTIF_QUERY = 1 };
 typedef int (*nvgfb_notif_fn)(void *ctx, struct NvKmsKapiDevice *dev, NvU32 head, NvU32 layer, int op, NvU64 *ts);
 
+struct nvgfb_gc;
 struct nvgfb_dev {
+    struct nvgfb_gc *gc;                  /* gamma and cursor (nvgfb_gc.h), NULL until attached */
     const struct NvKmsKapiFunctionsTable *k;
     struct NvKmsKapiDevice *dev;
     NvU32  gpu_id;
