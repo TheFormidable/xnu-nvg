@@ -79,8 +79,9 @@ static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t
 
 IOService *NVGAControl::probe(IOService *provider, SInt32 *score)
 {
-    int on = 0;
-    if (!PE_parse_boot_argn("nvga", &on, sizeof(on)) || on != 1)
+    int on = 0, lvl = 0;   // K1 mode (xnvg>=1) is enough; nvga=0 is the emergency switch
+    const bool given = PE_parse_boot_argn("nvga", &on, sizeof(on));
+    if (given ? on != 1 : !(PE_parse_boot_argn("xnvg", &lvl, sizeof(lvl)) && lvl >= 1))
         return nullptr;
     if (!provider->metaCast("XnuNvgRM") || provider->isInactive())
         return nullptr;

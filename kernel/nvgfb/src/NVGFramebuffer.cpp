@@ -44,6 +44,12 @@ static bool nvgfbArgIs1(const char *name)
     int v = 0;
     return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
 }
+/* a behaviour a K1 has validated: on unless the boot-arg is 0 (the emergency switch) */
+static bool nvgfbDefaultOn(const char *name)
+{
+    int v = 1;
+    return !PE_parse_boot_argn(name, &v, sizeof v) || v != 0;
+}
 
 /* boot-arg nvgfb=N, a bit mask (boot-args are cut at 255 characters: the 6th K1 boot lost nvgfb that way):
  *   1 start (required), 2 wait for debug.nvgfb_open=1, 4 test pattern. nvgfb=7 = nvgfb=1 nvgfbwait=1 nvgfbpattern=1,
@@ -51,8 +57,10 @@ static bool nvgfbArgIs1(const char *name)
 enum { NVGFB_ARG_ON = 1, NVGFB_ARG_WAIT = 2, NVGFB_ARG_PATTERN = 4 };
 static unsigned nvgfbArgs()
 {
-    int v = 0;
-    if (!PE_parse_boot_argn("nvgfb", &v, sizeof v) || v < 1 || v > 7 || !(v & NVGFB_ARG_ON)) return 0;
+    int v = 0, k1 = 0;
+    /* K1 mode (xnvg >= 1) is enough to turn NVGFramebuffer on; nvgfb=N still selects the debug bits, nvgfb=0 is the emergency switch */
+    if (!PE_parse_boot_argn("nvgfb", &v, sizeof v)) v = (PE_parse_boot_argn("xnvg", &k1, sizeof k1) && k1 >= 1) ? NVGFB_ARG_ON : 0;
+    if (v < 1 || v > 7 || !(v & NVGFB_ARG_ON)) return 0;
     unsigned f = (unsigned)v;
     if (nvgfbArgIs1("nvgfbwait")) f |= NVGFB_ARG_WAIT;
     if (nvgfbArgIs1("nvgfbpattern")) f |= NVGFB_ARG_PATTERN;
@@ -390,9 +398,9 @@ bool NVGFramebuffer::start(IOService *provider)
      * so thread calls and NVGAccelerator's exports drop out), and WindowServer's first look finds a lit display with
      * its modes. enableController then finds it open. 8e72a56's thread call could not do this: without a controller
      * there is no work loop, so it never ran before WindowServer's own open. */
-    if (nvgfbArgIs1("nvgfbearly")) {
+    if (nvgfbDefaultOn("nvgfbearly")) {   /* validated (K1 11-dic: the desktop on the screen); nvgfbearly=0 turns it off */
         IOReturn r = gEnable(this, nullptr, nullptr, nullptr, nullptr);
-        FBLOG("nvgfbearly=1: GPU opened before registering: 0x%x, lit %d", r, fLit);
+        FBLOG("nvgfbearly: GPU opened before registering: 0x%x, lit %d", r, fLit);
     }
     if (!IOFramebuffer::start(provider)) { closeDevice(); return false; }   /* registers; IOFBController opens us later */
     fFbStarted = true;

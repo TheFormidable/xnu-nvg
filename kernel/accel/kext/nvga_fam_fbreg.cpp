@@ -43,6 +43,7 @@
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSNumber.h>
+#include "nvga_bootarg.h"
 #include <libkern/c++/OSString.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"   // IOPCIDevice, as nvga_gate.cpp and NVGRM use it
@@ -389,8 +390,7 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
 
 static void fr_desk_maybe(void)
 {
-    uint32_t v = 0;
-    if (!PE_parse_boot_argn("nvgadesk", &v, sizeof v) || v != 1)
+    if (!nvga_default_on("nvgadesk"))   // on by default since 11-dic (K1 26th: validated); nvgadesk=0 is the emergency switch
         return;
     uint32_t no = 0;
     if (!__atomic_compare_exchange_n(&g_desk_once, &no, 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
@@ -401,8 +401,7 @@ static void fr_desk_maybe(void)
     // the registry is quiet (IOFramebuffer::open, "power driver" right after the release), so the hold waited the
     // whole 60 s for a device it was itself keeping closed, and nvgadesk gave up. Kept for a framebuffer that opens
     // inside its own start, as NullMoth's NVRMFB does.
-    uint32_t holdon = 0;
-    if (PE_parse_boot_argn("nvgahold", &holdon, sizeof holdon) && holdon == 1) {
+    if (nvga_default_on("nvgahold")) {   // on by default (K1 11-dic: nvgfbearly + nvgahold gave the desktop); nvgahold=0 turns it off
         IOLockLock(g_fr.lock);
         NVGAccelerator *a = g_fr.stopping ? nullptr : g_fr.a;
         if (a)
