@@ -186,8 +186,30 @@ static void op_rescan(void *ctx)
         IOLog("NVGA: A8 fbreg: sin IOPCIDevice; el barrido de la familia no se repite\n");
 }
 
+// Under the registration lock. IOFramebuffer::getWorkLoop() is NULL until IOFramebuffer::open() made its controller,
+// and the family's displayModeDidChange asks the framebuffer for an attribute through that controller: K1 24H241
+// 2026-12-11 01:20, nvgfbearly=1 + nvgahold=1 armed before anyone had opened it, page fault at 0x120 in
+// IOFramebuffer::getAttributeExt.
+static volatile uint32_t g_fr_mc_deferred;   // a mode change waits for the framebuffers to be opened
+
+static bool fr_fbs_open(void)
+{
+    for (uint32_t h = 0; h < NVGA_FBREG_HEADS; h++) {
+        IOService *fb = (IOService *) g_fr.r.slot[h].fb;
+        if (fb && (g_fr.r.piped & (1u << h)) && !fb->getWorkLoop())
+            return false;
+    }
+    return true;
+}
+
 static void op_mode_change(void *ctx)
 {
+    if (!fr_fbs_open()) {
+        __atomic_store_n(&g_fr_mc_deferred, 1u, __ATOMIC_RELEASE);
+        IOLog("NVGA: A8 fbreg: framebuffer sin abrir; el cambio de modo espera a que lo abran\n");
+        return;
+    }
+    __atomic_store_n(&g_fr_mc_deferred, 0u, __ATOMIC_RELEASE);
     fr_machine(ctx)->display_mode_will_change(0);   // slot 281
     fr_machine(ctx)->display_mode_did_change(0);    // slot 282: the new pipes come alive
 }
@@ -284,6 +306,26 @@ static void fr_hold_cap(thread_call_param_t, thread_call_param_t)
     fr_hold_release("cap: arming did not end in time");
 }
 
+static IOReturn fr_level(NVGAccelerator *a, uint32_t level);
+
+// The mode change an arm left for later (op_mode_change), delivered once the framebuffers are open: asked every 100 ms
+// for up to 60 s, then 2 s more, for the controller is there before enableController returns.
+static void fr_deliver_deferred(NVGAccelerator *a)
+{
+    for (unsigned t = 0; t < 600 && !g_fr.stopping && __atomic_load_n(&g_fr_mc_deferred, __ATOMIC_ACQUIRE); t++) {
+        IOSleep(100);
+        IOLockLock(g_fr.lock);
+        const bool open = fr_fbs_open();
+        IOLockUnlock(g_fr.lock);
+        if (!open)
+            continue;
+        IOSleep(2000);
+        const IOReturn r = fr_level(a, 3);
+        IOLog("NVGA: A8 fbreg: cambio de modo aplazado, entregado (%#x)\n", r);
+        return;
+    }
+}
+
 static void fr_desk_call(thread_call_param_t, thread_call_param_t)
 {
     NVGAccelerator *a = nullptr;
@@ -336,8 +378,10 @@ static void fr_desk_call(thread_call_param_t, thread_call_param_t)
         IOLog("NVGA: K1 nvgadesk: display registration incomplete (%#x); Metal withheld\n", arm);
         a->setProperty("nvga-desk", "display registration incomplete; Metal withheld");
     }
-    a->release();
     fr_hold_release(arm == kIOReturnSuccess && ready ? "display and Metal armed" : "arming incomplete");
+    if (arm == kIOReturnSuccess && ready)
+        fr_deliver_deferred(a);   // after the release: only then does anyone open the framebuffer
+    a->release();
 }
 
 static void fr_desk_maybe(void)
