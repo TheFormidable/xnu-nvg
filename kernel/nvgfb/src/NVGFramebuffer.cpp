@@ -148,6 +148,14 @@ public:   /* F3 exports (nvgfb_export.h) run these on the gate */
     static IOReturn gCancel(OSObject *o, void *head, void *, void *, void *);
     static IOReturn gMemRM(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gHeadInfo(OSObject *o, void *args, void *, void *, void *);
+    /* The head's size for NVGAccelerator, read without the gate: its present thread must never wait on the controller
+     * work loop, which WindowServer holds across a mode change while it waits for that very thread (K1 24H241 13:35:
+     * WindowServer hung changing the refresh rate, NVGAccelerator's ps_refresh_head blocked in nvgfb_head_info). The
+     * gate's side writes it (snapHead, a sequence lock); the reader takes the last complete one. */
+    struct HeadSnap { volatile uint32_t gen; uint32_t head, w, h, pitch_align; uint64_t formats; int result; };
+    HeadSnap fSnap = {};
+    void snapHead();
+    struct SnapOnExit { NVGFramebuffer *f; ~SnapOnExit() { f->snapHead(); } };
     /* NVGFB_EXPORT_PTRS_FN: the export table for a client that does not link against us (nvgfb_export.h) */
     IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
                                   void *p1, void *p2, void *p3, void *p4) APPLE_KEXT_OVERRIDE;
@@ -626,6 +634,7 @@ IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
 IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *notification, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    SnapOnExit snap_ = { fb };
     if (fb->fStopping) return kIOReturnNotReady;
     if (!fb->fOpened) {
         if (!fb->fOpenWanted) return kIOReturnNotReady;
@@ -730,6 +739,7 @@ static void nvgfbRegister(NVGFramebuffer *fb) { OSCompareAndSwapPtr(nullptr, fb,
 
 void NVGFramebuffer::closeDevice()
 {
+    SnapOnExit snap_ = { this };
     setProperty("NVGFBScanoutReady", kOSBooleanFalse);
     fHotplugDeadline = 0; fHP = {};
     setProperty("NVGFBHotplugPending", kOSBooleanFalse);
@@ -831,6 +841,16 @@ IOReturn NVGFramebuffer::gMemRM(OSObject *o, void *args, void *, void *, void *)
 
 struct nvgfb_head_info_args { uint32_t head, w, h, pitch_align; uint64_t formats; int result; };
 
+void NVGFramebuffer::snapHead()
+{
+    nvgfb_head_info_args a = {};
+    gHeadInfo(this, &a, nullptr, nullptr, nullptr);
+    __atomic_add_fetch(&fSnap.gen, 1, __ATOMIC_SEQ_CST);   /* odd: being written */
+    fSnap.head = a.head; fSnap.w = a.w; fSnap.h = a.h; fSnap.pitch_align = a.pitch_align; fSnap.formats = a.formats;
+    fSnap.result = a.result;
+    __atomic_add_fetch(&fSnap.gen, 1, __ATOMIC_SEQ_CST);
+}
+
 IOReturn NVGFramebuffer::gHeadInfo(OSObject *o, void *args, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
@@ -922,7 +942,15 @@ extern "C" int nvgfb_head_info(uint32_t *head, uint32_t *width, uint32_t *height
     if (!fb || !fb->gate()) return NVGFB_ERR_ARGS;
     struct nvgfb_head_info_args a = {};
     a.result = NVGFB_ERR_ARGS;
-    fb->gate()->runAction(NVGFramebuffer::gHeadInfo, &a);
+    for (int tries = 0; tries < 16; tries++) {   /* the last complete snapshot: no gate */
+        const uint32_t g = __atomic_load_n(&fb->fSnap.gen, __ATOMIC_SEQ_CST);
+        if (g & 1) continue;
+        const NVGFramebuffer::HeadSnap c = { g, fb->fSnap.head, fb->fSnap.w, fb->fSnap.h, fb->fSnap.pitch_align,
+                                             fb->fSnap.formats, fb->fSnap.result };
+        if (__atomic_load_n(&fb->fSnap.gen, __ATOMIC_SEQ_CST) != g) continue;
+        a.head = c.head; a.w = c.w; a.h = c.h; a.pitch_align = c.pitch_align; a.formats = c.formats; a.result = c.result;
+        break;
+    }
     if (a.result != 0) return a.result;
     if (head) *head = a.head;
     if (width) *width = a.w;
@@ -1049,6 +1077,7 @@ static void console_quiet_undo(IOService *s)
 
 IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 {
+    SnapOnExit snap_ = { this };
     const bool wasLit = fLit;
     const bool hadAperture = fAperture != nullptr;
     setProperty("NVGFBScanoutReady", kOSBooleanFalse);
@@ -1357,6 +1386,7 @@ IOReturn NVGFramebuffer::setDisplayMode(IODisplayModeID mode, IOIndex depth)
 IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    SnapOnExit snap_ = { fb };
     NvU32 mi = fb->modeIndex((IODisplayModeID)(uintptr_t)mode);
     if (mi == NVGFB_NO_INDEX) return kIOReturnBadArgument;
     if (!nvgfb_hp_can_flip(&fb->fHP)) return kIOReturnNotReady;
