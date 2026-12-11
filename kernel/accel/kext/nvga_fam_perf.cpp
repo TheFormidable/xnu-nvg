@@ -196,6 +196,16 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
         vf = nvga_perf_take_fb(&p->st, &p->rm.fb, &lf);
     }
     IOLockUnlock(p->lock);
+    // As NullMoth's NVRM: the card's memory on its PCI device, which is where System Information reads it (without it,
+    // it shows the framebuffer's aperture: "7 MB").
+    if (full && vf == NVGA_PERF_OK) {
+        IOService *pci = p->a->getProvider();
+        const uint64_t kib = p->rm.fb.kib[NVGA_PERF_FB_TOTAL];
+        if (pci && !pci->getProperty("VRAM,totalsize")) {
+            pci->setProperty("VRAM,totalsize", kib << 10, 64);
+            pci->setProperty("VRAM,totalMB", kib >> 10, 32);
+        }
+    }
     log_first(lt, "Temperature(C)", vt, tv == NVGA_PERF_OK ? p->rm.temp.status : p->rm.info.status);
     log_first(lu, "la utilización", vu, p->rm.util.status);
     if (lu && vu == NVGA_PERF_BAD_RING)   // 0.6.2 (21st K1): what the RM answered, to fix the ring's reading
