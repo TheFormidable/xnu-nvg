@@ -131,6 +131,7 @@ struct nvg_device {
     VkBufferUsageFlags extra_usage;   /* added to every buffer: the acceleration-structure bits when ray tracing is enabled */
     pthread_mutex_t mu;               /* allocator, rid table, mappings, deferred list, chunk pool, descriptor pools */
     struct nvg_allocator *alloc;
+    PFN_vkSetDeviceMemoryPriorityEXT set_priority;   /* loaded on first use */
     uint64_t pool_ms;                 /* last time the allocator's pool followed the card's room (mu) */
     struct nvg_rid_table *rids;
     struct mapping *maps; size_t nmaps, capmaps;
@@ -227,6 +228,8 @@ int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b);
 PFN_vkVoidFunction nvg_dev_iproc(struct nvg_device *d, const char *name);
 /* a memory type with every want bit, best with pref and without avoid; -1 when none */
 int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type);
+/* priority hint for the driver's pager (dedicated device-local allocation; no-op when the driver does not page) */
+void nvg_dev_memory_priority(struct nvg_device *d, const struct nvg_allocation *al, float priority);
 /* the soft VRAM gate: 1 when `size` bytes in this device-local type should go to system memory (nvg_vramgate.h) */
 int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size);
 int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,

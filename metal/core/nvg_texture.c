@@ -495,6 +495,9 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         }
         memory = (VkDeviceMemory)t->al.memory; offset = t->al.offset;
         p->bytes = size;
+        /* what a frame draws into stays resident longest when the driver has to page something out */
+        if (ic.ci.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))
+            nvg_dev_memory_priority(d, &t->al, 0.8f);
         p->vram = type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type);
     } else {
         if (!memory || (mr.alignment && offset % mr.alignment) || (limit && mr.size > limit)) {
@@ -1076,6 +1079,8 @@ static uint64_t pager_hook(struct nvg_device *d, uint64_t want);
 void nvg_tex_pager_init(struct nvg_device *d, struct tdev *td)
 {
     const char *e = getenv("NVG_PAGER");
+    /* off unless asked for: where the driver pages (VK_EXT_pageable_device_local_memory) it is the manager, and ours is
+     * the fallback for a driver that does not */
     td->pager_on = e && *e == '1';
     if (td->pager_on) d->pager = pager_hook;
 }

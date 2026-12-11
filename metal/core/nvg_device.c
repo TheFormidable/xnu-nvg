@@ -197,7 +197,7 @@ int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
         head_mb = h ? (uint64_t)strtoull(h, NULL, 10) : 0;
         off = (e && *e == '1') ? 0 : 1;   /* opt-in (NVG_VRAM_GATE=1) until a K1 has run it */
     }
-    if (off || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;
+    if (off || d->caps.pageable || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;   /* the driver pages */
     if (!heap_budget(d, type, &budget, &usage)) return 0;
     head = nvg_vg_headroom(budget, head_mb);
     if (!nvg_vg_should_spill(size, budget, usage, head)) return 0;
@@ -210,6 +210,16 @@ int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
 int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type)
 {
     return type < d->mem.memoryTypeCount && (d->mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0;
+}
+
+/* A hint to the driver's own pager: which dedicated device-local allocation to keep resident longest (0..1, the default
+ * is 0.5). Only where the driver pages (caps.pageable); otherwise nothing happens. */
+void nvg_dev_memory_priority(struct nvg_device *d, const struct nvg_allocation *al, float priority)
+{
+    if (!d->caps.pageable || !al->dedicated || !al->memory || !nvg_dev_type_device_local(d, al->memory_type)) return;
+    if (!d->set_priority)
+        d->set_priority = (PFN_vkSetDeviceMemoryPriorityEXT)d->gdpa(d->dev, "vkSetDeviceMemoryPriorityEXT");
+    if (d->set_priority) d->set_priority(d->dev, (VkDeviceMemory)al->memory, priority);
 }
 
 /* ---- the unified memory manager (nvg_memmgr.h): what the driver says is free decides, not a fixed share ------------------ */
@@ -311,7 +321,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
-    const char *want[12]; uint32_t nw = 0;
+    const char *want[16]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
@@ -333,6 +343,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
     if ((d->caps.memory_budget = has_ext(ext, ne, "VK_EXT_memory_budget"))) want[nw++] = "VK_EXT_memory_budget";
+    /* the driver's own memory manager: with these it pages device-local allocations out to system memory by priority
+     * under pressure, so nothing of ours has to (see nvg_memmgr.h) */
+    const int pageable_ext = d->caps.memory_budget && has_ext(ext, ne, "VK_EXT_memory_priority") &&
+                             has_ext(ext, ne, "VK_EXT_pageable_device_local_memory");
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
     else if (has_ext(ext, ne, "VK_EXT_calibrated_timestamps")) { d->caps.calibrated_timestamps = 2; want[nw++] = "VK_EXT_calibrated_timestamps"; }
     int want_rt = (info->flags & NVG_DEV_RAY_TRACING) && has_ext(ext, ne, "VK_KHR_acceleration_structure") &&
@@ -349,7 +363,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* ray tracing (nvg_rt.h) is opt-in: the proprietary driver loads its CUDA module for a device that enables it */
     VkPhysicalDeviceAccelerationStructureFeaturesKHR fas = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
     VkPhysicalDeviceRayQueryFeaturesKHR frq = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
+    VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT fpg = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PAGEABLE_DEVICE_LOCAL_MEMORY_FEATURES_EXT };
+    VkPhysicalDeviceMemoryPriorityFeaturesEXT fmp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT };
     void *ftail = divisor ? (void *)&fdiv : NULL;
+    if (pageable_ext) { fpg.pNext = ftail; fmp.pNext = &fpg; ftail = &fmp; }
     if (want_rt) { frq.pNext = ftail; fas.pNext = &frq; ftail = &fas; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
@@ -428,6 +445,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         d->extra_usage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
                          VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
     }
+    if (pageable_ext && fpg.pageableDeviceLocalMemory && fmp.memoryPriority) {
+        d->caps.pageable = 1;
+        want[nw++] = "VK_EXT_memory_priority"; want[nw++] = "VK_EXT_pageable_device_local_memory";
+    }
     if (divisor && fdiv.vertexAttributeInstanceRateDivisor) {
         d->caps.vertex_divisor = divisor;
         d->caps.vertex_divisor_zero = fdiv.vertexAttributeInstanceRateZeroDivisor;
@@ -457,6 +478,11 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                                              .accelerationStructure = VK_TRUE };
     VkPhysicalDeviceRayQueryFeaturesKHR erq = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, .rayQuery = VK_TRUE };
     if (d->caps.accel_struct) { eas.pNext = e13.pNext; erq.pNext = &eas; e13.pNext = &erq; }
+    VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT epg = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PAGEABLE_DEVICE_LOCAL_MEMORY_FEATURES_EXT,
+                                                                 .pageableDeviceLocalMemory = VK_TRUE };
+    VkPhysicalDeviceMemoryPriorityFeaturesEXT emp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT,
+                                                      .memoryPriority = VK_TRUE };
+    if (d->caps.pageable) { epg.pNext = e13.pNext; emp.pNext = &epg; e13.pNext = &emp; }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
