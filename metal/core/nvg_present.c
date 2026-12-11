@@ -777,6 +777,9 @@ static int p2_create(struct nvg_device *d, struct present_dev *pd, const struct 
     st->owner = p->owner; st->seed = seed; st->block = block;
     st->copy = 1; st->row_texels = p->bytes_per_row / bpe;
     st->users = 1; st->row_bytes = p->bytes_per_row; st->width = desc->width; st->height = desc->height; st->bpe = bpe;
+    /* as P3: the image outlives the texture that made it (p2_find), so it holds the surface it reads the seed of.
+     * K1 24H241 18:58 and 19:02: WindowServer died in IOSurfaceGetSeed on a menu bar surface already released. */
+    if (k->surface_retain) k->surface_retain(k->ctx, p->owner);
     pthread_mutex_lock(&pd->mu);
     st->next = pd->list; pd->list = st;
     pd->st.textures++; pd->st.copy_textures++; pd->st.imports++;
@@ -1213,6 +1216,7 @@ static void p3_free(struct nvg_device *d, struct present_dev *pd, struct nvg_sur
     if (st->copy) {   /* a P2 image, kept idle: its resources and the import's memory after them */
         nvg_texture_destroy(d, st->tex);
         if (st->buf) nvg_buffer_destroy(d, st->buf);
+        if (pd->k.surface_release && st->owner) pd->k.surface_release(pd->k.ctx, st->owner);
         st_free_memory(d, st);
         return;
     }
