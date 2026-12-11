@@ -200,6 +200,7 @@ int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
     if (!heap_budget(d, type, &budget, &usage)) return 0;
     head = nvg_vg_headroom(budget, head_mb);
     if (!nvg_vg_should_spill(size, budget, usage, head)) return 0;
+    if (d->pager) (void)d->pager(d, size);   /* start moving cold images out; what that frees shows up as it retires */
     nvg_device_collect(d);
     if (!heap_budget(d, type, &budget, &usage)) return 0;
     return nvg_vg_should_spill(size, budget, usage, head);
@@ -659,6 +660,9 @@ static int alloc_retry(struct nvg_device *d, uint32_t type, uint64_t size, uint6
     if (!e && base) *base = map_get(d, al->memory);
     pthread_mutex_unlock(&d->mu);
     if (!e || !d->pq) return e;
+    /* the VRAM is full of images nobody is using: the pager (NVG_PAGER=1) starts moving the coldest ones to system
+     * memory; the loop below collects what their move frees as it retires */
+    if (d->pager && nvg_dev_type_device_local(d, type)) (void)d->pager(d, size);
     struct timespec t0; clock_gettime(CLOCK_MONOTONIC, &t0);
     long budget = 250;
     const char *env = getenv("NVG_ALLOC_RETRY_MS");

@@ -91,6 +91,7 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
     struct tdev *td;
     if (c->error || !(td = tdc(c))) return;
     if (!src || !dst) { nvg_cmd_fail(c, -1, "copy with no texture"); return; }
+    nvg_tex_pin(c, src); nvg_tex_pin(c, dst);
     const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
     if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || fs->block_h != fd->block_h) {
         nvg_cmd_fail(c, -1, "copy between %s and %s: texels of different sizes", fs->name, fd->name); return;
@@ -135,6 +136,7 @@ void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struc
 {
     struct tdev *td;
     if (c->error || !(td = tdc(c))) return;
+    if (src && dst) { nvg_tex_pin(c, src); nvg_tex_pin(c, dst); }
     if (!src || !dst || src->image == dst->image) { nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: needs two different textures"); return; }
     const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
     uint32_t mips = src->mips < dst->mips ? src->mips : dst->mips;
@@ -178,6 +180,7 @@ static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
 {
     if (c->error || !tdc(c)) return -1;
     if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
+    nvg_tex_pin(c, t);   /* the pager keeps its hands off the image until this command buffer is done */
     VkImageAspectFlags as; uint32_t bpb;
     if (transfer_usage(c, t, to_texture ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||
         copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s)) return -1;
@@ -257,6 +260,7 @@ void nvg_blit_generate_mipmaps(struct nvg_cmd *c, struct nvg_texture *t)
     struct tdev *td;
     if (c->error || !(td = tdc(c))) return;
     if (!t) { nvg_cmd_fail(c, -1, "generateMipmaps with no texture"); return; }
+    nvg_tex_pin(c, t);
     if (transfer_usage(c, t, VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) return;
     const struct nvg_texfmt *f = &tpkg(t)->fmt;
     const uint32_t need = 0x400 | 0x800 | 0x1000;   /* BLIT_SRC, BLIT_DST, SAMPLED_IMAGE_FILTER_LINEAR */
@@ -321,6 +325,7 @@ void nvg_stage_set_texture(struct nvg_cmd *c, int stage, uint32_t index, struct 
     if (!stage_ok(c, stage)) return;
     if (index >= NVG_BIND_TEXTURE_COUNT) { nvg_cmd_fail(c, -1, "texture index %u is past the table (%u)", index, NVG_BIND_TEXTURE_COUNT); return; }
     if (t && !nvg_tex_dev(c->d)) { nvg_cmd_fail(c, VK_ERROR_INITIALIZATION_FAILED, "textures: no device state"); return; }
+    nvg_tex_pin(c, t);   /* before any handle of it is read at a draw or dispatch */
     struct tcmd *s = tcmd(c, t != NULL);
     if (!s) return;
     struct tstage *st = &s->st[stage];
