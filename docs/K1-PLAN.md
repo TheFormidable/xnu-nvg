@@ -5,14 +5,16 @@ Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del 
 
 ## Fase A · Desde el disco normal (antes del K1)
 
-**A1. Compilar** (hilo del Mac, solo CPU). Deja estas tres salidas; si el hilo ya usa otros nombres de carpeta, sustituirlos en A2:
+**A1. Compilar**: **HECHO** (11-dic 14:30 hora del Mac, HEAD con 1b5f924, el arreglo de alineación 256 y el hazard tracker; solo CPU). Si hay que repetirlo, estos son los comandos verificados (el tercero necesita el segundo argumento `build`; el `git pull` solo si la rama avanzó):
 
 ```bash
-cd /Users/ike/xnu-nvg && git pull --ff-only origin claude/nvga-24H241 \
-&& kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga-k1plan \
-&& kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb-k1plan \
-&& metal/frontal/build_macos.sh build/nvgmetal-k1plan && metal/install/make_bundle.sh build/nvgmetal-k1plan
+cd /Users/ike/xnu-nvg && git pull --no-edit origin claude/nvga-24H241 \
+&& bash kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga-k1plan \
+&& bash kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb-k1plan \
+&& bash metal/frontal/build_macos.sh build/nvgmetal-k1plan && bash metal/install/make_bundle.sh build/nvgmetal-k1plan build
 ```
+
+Salidas ya hechas: `build/nvga-k1plan` (NVGA, vtables 0 errores, host_check PASS), `build/nvgfb-k1plan/target/NVGFramebuffer.kext` (0.1.8, kmutil resuelve todos los símbolos, pruebas host nvgfb PASS), `build/nvgmetal-k1plan/install/NVGMetal.bundle` (frontal 082ba8c9, `nvgmetal_install.sh check` PASS; `test_exec` con ASan 3214 comprobaciones, 0 fallos).
 
 **A2. Instalar** (Isaac, con sudo, uno detrás de otro; cada uno guarda copia y se puede deshacer):
 
@@ -67,6 +69,7 @@ Sin pantalla en K1: arrancar el disco normal (el arranque normal no se toca) y r
 
 ## Qué cambia respecto al último K1 (para leer los resultados)
 
+- NVGMetal además: `minimumLinearTextureAlignment` responde ≥256 (el driver reserva filas en múltiplos de 128 y ignora el pitch explícito, `native/inproc/test_linear_pitch.c`): las superficies de CoreAnimation deberían entrar por importación exacta, y menos líneas `by the copy route` en el log (Chromium/Electron siguen con filas de 64 y copia). Incluye 1b5f924 (P3 relee cuando solo la VRAM tiene lo nuevo).
 - NVGA 0.6.20 → build actual; NVGFB 0.1.7 → 0.1.8 (tamaño de la cabeza publicado sin el work loop); NVGMetal con hazard tracker (0c3e1a4) y paginador de VRAM cableado (#185: registro de uso por textura + migración asíncrona, sin validar en GPU).
 - Sigue **apagado por defecto**: puerta de VRAM, ASPM, RTD3, HDR, `nvgpatwc`.
 - Cada uno de B1–B10 está ligado a su fila de PENDIENTES.md; tras el K1 se actualiza ese documento con PASS/FAIL por fila.
