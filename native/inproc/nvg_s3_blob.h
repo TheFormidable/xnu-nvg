@@ -133,6 +133,9 @@ void nvg_s3_state_graphics_mem(uint8_t state[NVG_S3_STATE_SIZE], int fragment, c
 /* 1 and the first section kind no export of the NVuc's stage has shown (what makes the builders return
  * NVG_S3_UNSUPPORTED), 0 when every kind is known or the NVuc is not one */
 int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind);
+/* For the log of that refusal: the stage, every section's kind and size, and the record (32 bytes) of the first unknown
+ * one, as text (a section nobody has measured is read offline from this and from NVG_S3_DUMP_REFUSED's file) */
+void nvg_s3_nvuc_describe(const uint8_t *uc, size_t len, char *out, size_t n);
 
 /* NVG_S3_STAGE_* of an NVuc, or -1 when it is not an NVuc of a known stage. */
 int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len);

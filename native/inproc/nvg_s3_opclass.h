@@ -5,7 +5,14 @@
  * 0x897: SM120 UIADD3.64 verified by NVIDIA nvdisasm 13.5.37 on exact K1-31 words,
  * GitHub Actions run 47626170132 (no global or surface access).
  * The 21 rows of the 2026-12-10 kernel sweep (UVIMNMX ... HADD2) were named by the same nvdisasm 13.5.37
- * (workflow sass-names.yml, tools/oracle/words.txt, run 48658685590). */
+ * (workflow sass-names.yml, tools/oracle/words.txt, run 48658685590).
+ * 0x310: F2F.F32.F64 / F2F.F32.F64.RZ / F2F.F64.F32 (cvt between f32 and f64, K1 2026-12-11 math_precision), named by
+ * nvdisasm 13.5.37 over the words ptxas 13.5.79 emitted for sm_120 (last three lines of oracle/words.txt).
+ * The same day, nvrtc 13.5.79 (sm_120) compiled CUDA C++ over the integer, float, bit, shuffle and atomic functions Metal's
+ * math library lowers to, and nvdisasm 13.5.37 named the opcodes that table still lacked: PRMT IMNMX FCHK ATOMS UMOV MUFU
+ * (immediate form) SHFL REDG FLO POPC (register-uniform forms). 0xc28 DMUL (constant form):
+ * sinf/cosf/tanf's large-argument reduction in libdevice multiplies in double; no other double opcode is added until a
+ * kernel shows it. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -21,6 +28,8 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x211, 0 },   /* LEA */
     { 0x212, 0 },   /* LOP3 */
     { 0x213, 0 },   /* IABS */
+    { 0x216, 0 },   /* PRMT */
+    { 0x217, 0 },   /* IMNMX */
     { 0x219, 0 },   /* SHF */
     { 0x220, 0 },   /* FMUL */
     { 0x221, 0 },   /* FADD */
@@ -62,12 +71,14 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x2ca, 0 },   /* R2UR */
     { 0x300, 0 },   /* FLO */
     { 0x301, 0 },   /* BREV */
+    { 0x302, 0 },   /* FCHK */
     { 0x304, 0 },   /* F2F */
     { 0x305, 0 },   /* F2I */
     { 0x306, 0 },   /* I2F */
     { 0x307, 0 },   /* FRND */
     { 0x308, 0 },   /* MUFU */
     { 0x309, 0 },   /* POPC */
+    { 0x310, 0 },   /* F2F (64-bit float operand) */
     { 0x311, 0 },   /* F2I */
     { 0x312, 0 },   /* I2F */
     { 0x321, 0 },   /* ALD */
@@ -80,6 +91,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x386, 2 },   /* STG */
     { 0x387, 0 },   /* STL */
     { 0x388, 0 },   /* STS */
+    { 0x38d, 0 },   /* ATOMS */
     { 0x3a1, 0 },   /* MATCH */
     { 0x3c4, 0 },   /* REDUX */
     { 0x407, 0 },   /* SEL */
@@ -92,6 +104,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x434, 0 },   /* HSETP2 */
     { 0x454, 0 },   /* UFADD */
     { 0x455, 0 },   /* UFFMA */
+    { 0x482, 0 },   /* UMOV */
     { 0x499, 0 },   /* USHF */
     { 0x4a4, 0 },   /* UIMAD */
     { 0x547, 0 },   /* BRA */
@@ -153,6 +166,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x8a5, 0 },   /* UIMAD */
     { 0x8a6, 0 },   /* UIMAD */
     { 0x8cb, 0 },   /* CS2UR */
+    { 0x908, 0 },   /* MUFU */
     { 0x918, 0 },   /* NOP */
     { 0x919, 0 },   /* S2R */
     { 0x91a, 0 },   /* DEPBAR */
@@ -176,10 +190,12 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x986, 2 },   /* STG */
     { 0x987, 0 },   /* STL */
     { 0x988, 0 },   /* STS */
+    { 0x989, 0 },   /* SHFL */
     { 0x98c, 0 },   /* ATOMS */
     { 0x98e, 2 },   /* REDG */
     { 0x992, 0 },   /* MEMBAR */
     { 0x99c, 4 },   /* SUST */
+    { 0x9a6, 2 },   /* REDG */
     { 0x9a8, 2 },   /* ATOMG */
     { 0x9ac, 0 },   /* LDCU */
     { 0x9c3, 0 },   /* S2UR */
@@ -200,6 +216,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xc23, 0 },   /* FFMA */
     { 0xc24, 0 },   /* IMAD */
     { 0xc25, 0 },   /* IMAD */
+    { 0xc28, 0 },   /* DMUL */
     { 0xc31, 0 },   /* HFMA2 */
     { 0xc32, 0 },   /* HMUL2 */
     { 0xc35, 0 },   /* IADD */
@@ -209,10 +226,12 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xc48, 0 },   /* VIMNMX */
     { 0xc82, 0 },   /* UMOV */
     { 0xc87, 0 },   /* USEL */
+    { 0xd00, 0 },   /* FLO */
     { 0xd05, 0 },   /* F2I */
     { 0xd06, 0 },   /* I2F */
     { 0xd07, 0 },   /* FRND */
     { 0xd08, 0 },   /* MUFU */
+    { 0xd09, 0 },   /* POPC */
     { 0xd61, 0 },   /* TEX */
     { 0xd64, 0 },   /* TLD4 */
     { 0xd67, 0 },   /* TLD */

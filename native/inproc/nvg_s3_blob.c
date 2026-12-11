@@ -2,6 +2,7 @@
  * S3 pipeline binary builder for NVIDIA's proprietary ICD 620.70.06: see nvg_s3_blob.h. Host-testable C, no GPU. */
 #include "nvg_s3_blob.h"
 #include "nvg_s3_opclass.h"
+#include <stdio.h>
 #include <string.h>
 
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -178,6 +179,28 @@ int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind) {
         if (!kind_known((uint32_t)stage, k)) { *kind = k; return 1; }
     }
     return 0;
+}
+
+void nvg_s3_nvuc_describe(const uint8_t *uc, size_t len, char *out, size_t n) {
+    uint32_t cnt, total; uint64_t base;
+    size_t o = 0;
+    if (!out || !n) return;
+    out[0] = 0;
+    int stage = nvg_s3_nvuc_stage(uc, len);
+    if (stage < 0 || uc_check(uc, len, &cnt, &total, &base)) return;
+    o += (size_t)snprintf(out + o, n - o, "stage %d, sections", stage);
+    int shown = 0;
+    for (uint32_t i = 0; i < cnt && o < n; i++) {
+        uint32_t k = rd32(uc + UC_SECTIONS + UC_REC * i);
+        o += (size_t)snprintf(out + o, n - o, " %u(%u)", k, rd32(uc + UC_SECTIONS + UC_REC * i + 4));
+        if (!shown && !kind_known((uint32_t)stage, k) && o < n) {
+            o += (size_t)snprintf(out + o, n - o, "; first unknown record");
+            for (int b = 0; b < (int)UC_REC && o < n; b += 4)
+                o += (size_t)snprintf(out + o, n - o, " %08x", rd32(uc + UC_SECTIONS + UC_REC * i + b));
+            shown = 1;
+        }
+    }
+    if (o >= n) out[n - 1] = 0;
 }
 
 int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {

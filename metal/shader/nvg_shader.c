@@ -497,10 +497,13 @@ VkResult nvg_shader_compute_plan(struct nvg_shader *s, const struct nvg_shader_f
     struct nvg_s3_mem m;
     int mr = nvg_s3_nvuc_memory(k->nvuc, k->nvuc_len, &m);
     if (mr || m.generic) {   /* an opcode nvdisasm never named for us, or generic LD/ST: its class is not known */
-        if (error) *error = fmt(mr == NVG_S3_UNSUPPORTED ? "nvg_shader: the kernel's code has opcode 0x%03x, which no "
-                                                            "disassembled NVuc has shown (nvg_s3_opclass.h): its memory class decides S3 state +0x2dc"
-                                                          : "nvg_shader: kernel NVuc unreadable or with generic memory instructions (%x)",
-                                mr == NVG_S3_UNSUPPORTED ? m.unknown_op : (unsigned)mr);
+        /* the whole 128-bit word goes in the message: it is what research/nvvm_graphics/tools/oracle/words.txt takes to
+         * have nvdisasm name the opcode (K1 24H241 2026-12-11, math_precision: 0x310) */
+        if (error) *error = mr == NVG_S3_UNSUPPORTED
+            ? fmt("nvg_shader: the kernel's code has opcode 0x%03x, which no disassembled NVuc has shown (nvg_s3_opclass.h): "
+                  "its memory class decides S3 state +0x2dc; word 0x%08x 0x%08x 0x%08x 0x%08x", m.unknown_op,
+                  m.unknown_words[0], m.unknown_words[1], m.unknown_words[2], m.unknown_words[3])
+            : fmt("nvg_shader: kernel NVuc unreadable or with generic memory instructions (%x)", (unsigned)mr);
         nvg_shader_stage_free(k);
         return VK_ERROR_FEATURE_NOT_PRESENT;
     }
