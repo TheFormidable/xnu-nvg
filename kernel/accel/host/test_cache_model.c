@@ -223,6 +223,11 @@ static void words(void)
     CHECK(nvga_po_cpu_may_have_written(0, 0, 0));
     CHECK(!nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x500000004ull));
     CHECK(nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x600000004ull));
+    /* NVGA's own setCurrent (+0xc) is absorbed only when nothing else moved */
+    CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000005ull);
+    CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x600000005ull) == 0x500000004ull);   /* a CPU unlock in the call */
+    CHECK(nvga_po_absorb_own(0x500000003ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000003ull);   /* moved since the acquire */
+    CHECK(nvga_po_absorb_own(0x500000004ull, 0, 0x500000004ull, 0x500000005ull) == 0x500000004ull);   /* seen not valid */
 }
 
 /* P6: the level offsets of a plane NVGA owns */
