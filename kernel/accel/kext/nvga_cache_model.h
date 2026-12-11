@@ -159,6 +159,18 @@ static inline int nvga_po_cpu_may_have_written(uint64_t seen, int seen_valid, ui
     return !seen_valid || seen != now;
 }
 
+/* NVGA's own IOSurfaceDeviceCache::setCurrent bumps +0xc (the low half of the counters), so without this every grant and export
+ * paged the surface on again (K1 24H241 16:5x: 277 page-ons in 10 s, 17.5 MiB each, 28 a second, one per flip). When nothing
+ * else had moved since the acquire (seen == before) and +0x10 (unlockSurface, a CPU unlock; the high half) did not change
+ * across the call, the bump is NVGA's own and the counters seen become what the call left; otherwise seen stays and the next
+ * acquire pages on. */
+static inline uint64_t nvga_po_absorb_own(uint64_t seen, int seen_valid, uint64_t before, uint64_t after)
+{
+    if (!seen_valid || seen != before || (after >> 32) != (before >> 32))
+        return seen;
+    return after;
+}
+
 /* P6: getLevelOffset (slot 60) and getBackingLevelOffset (61) of a plane NVGA owns. A plane is one face and one
  * level, pitch-linear: face 0, level 0 starts at 0 in the video memory and at sys_off in the IOSurface's memory, with
  * bpr bytes per row. Anything else, or no plane (bound 0), is refused: offset 0, *pitch 0. ok says which. */

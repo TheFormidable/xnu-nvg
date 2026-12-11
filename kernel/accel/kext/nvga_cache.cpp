@@ -215,9 +215,20 @@ void nvgak::cache_current(OSObject *cache, OSObject *surf)
 {
     if (!cache)
         return;
+    const uint64_t before = surf ? ios_counters(surf) : 0;
     nvga_ios_cache_set_current(cache);
     NVGA_SLOT("cache: IOSurfaceDeviceCache::setCurrent");
-    (void)surf;   // seed is captured by cache_acquire, never by publication
+    // setCurrent bumps the surface's +0xc counter itself: that is not a CPU write (nvga_po_absorb_own), or every grant and
+    // export would page the surface on again.
+    NVGAResource *res = surf ? nvgak::cache_resource(cache) : nullptr;
+    if (res && __atomic_load_n(&res->nv.seen_valid, __ATOMIC_ACQUIRE)) {
+        const uint64_t seen = __atomic_load_n(&res->nv.seen, __ATOMIC_RELAXED);
+        const uint64_t now = nvga_po_absorb_own(seen, 1, before, ios_counters(surf));
+        if (now != seen) {
+            __atomic_store_n(&res->nv.seen, now, __ATOMIC_RELAXED);
+            NVGA_SLOT("cache: setCurrent's own counter bump absorbed");
+        }
+    }
 }
 
 // ---- NVGAResource: the device cache's resource ----
