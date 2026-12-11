@@ -117,7 +117,8 @@ struct hz_res {
     struct hz_sub *sub;              /* mips * layers entries (1 for a buffer) */
 };
 struct hz_pending {
-    struct hz_res *res;
+    struct hz_res *res;              /* points into tab: valid only until tab grows (nvg_hz_point resolves it again by rid) */
+    nvg_rid rid;
     uint32_t sub;
     uint64_t stages, access;
     uint32_t layout;
@@ -455,9 +456,14 @@ int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, stru
                 }
                 s->pt_serial = h->serial;
                 s->pt_index = (uint32_t)np;
-                h->pend[np++] = (struct hz_pending){ r, si, us->stages, us->access, us->layout };
+                h->pend[np++] = (struct hz_pending){ r, r->rid, si, us->stages, us->access, us->layout };
             }
     }
+    /* a first use above may have grown the table (hz_add), which moves every row: the pointers gathered before it
+     * dangle (K1 24H241 13:18 and 13:21: WindowServer aborted in malloc, then read a null row in hz_step, on opening
+     * Launchpad). Find each row again. */
+    for (size_t i = 0; i < np; i++)
+        if (!(h->pend[i].res = hz_find(h, h->pend[i].rid))) return -1;
     /* 2. evaluate (nothing is committed yet) */
     for (size_t i = 0; i < np; i++) {
         struct hz_pending *p = &h->pend[i];
@@ -503,7 +509,7 @@ static int hz_resolve_pass(struct nvg_hz *q, const struct nvg_hz *cb, struct nvg
         for (size_t k = 0; k < ns; k++) {
             const struct hz_sub *ls = &lr->sub[k];
             if (!ls->first) continue;
-            struct hz_pending p = { qr, (uint32_t)k, ls->first_stages, ls->first_access, ls->first_layout };
+            struct hz_pending p = { qr, qr->rid, (uint32_t)k, ls->first_stages, ls->first_access, ls->first_layout };
             struct hz_step st;
             hz_eval(qr, &qr->sub[k], &p, &st);
             if (!commit) {
