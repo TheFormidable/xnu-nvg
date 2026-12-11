@@ -1,0 +1,55 @@
+== k1_collect Fri Dec 11 17:40:45 -05 2026 · últimos 5 min · /Users/ike/nullmoth-claude/k1/collect-20261211-174045
+boot-args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1
+boot: { sec = 1797028495, usec = 492384 } Fri Dec 11 17:34:55 2026
+kexts xnu-nvg cargados: 5
+     88    1 0xffffff80043ce000 0x11b0000  0x11b0000  com.theformidable.xnu-nvg.NVGRM (620.70.06) A10E3445-9827-3126-8A8E-4B86B148F608 <18 9 7 6 3 1>
+    102    0 0xffffff800557e000 0x1a7000   0x1a7000   com.theformidable.xnu-nvg.NVGDisplay (620.70.06) 92075C37-D02D-33DF-B8E0-46FD0E2B572C <88 7 6 3>
+    103    0 0xffffff8005725000 0x26000    0x26000    com.theformidable.xnu-nvg.NVGAControl (0.3.0) 99EC0810-9C02-3322-8423-CE0CE0FFDCAE <18 9 7 6 3 1
+    127    0 0xffffff7f971cb000 0x174b4    0x174b4    com.theformidable.xnu-nvg.NVGFramebuffer (0.1.10) 27ED139D-E4AE-394B-A9EA-BC18416371FA <122 9 7 
+    131    1 0xffffff7f97177000 0x3a498    0x3a498    com.theformidable.xnu-nvg.NVGAccelerator (0.6.24) B10680BB-886E-3C5C-8FB7-060C9BBAD5B3 <130 123 
+-- NVG-RMP
+  |   "xnvg-state" = "ready"
+  |   "xnvg-uvm" = "ready"
+-- NVG-FBR
+  |   "nvg-audio" = "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+  |   "nvgfb-flips" = {"gamma-commits"=0x0,"cursor-fails"=0x0,"vbl-delivered"=0x50df,"vbl-state-changes"=0x4fca,"vbl-on"=0x0,"stale-events"=0x21d2,"by-notifier"
+  |   "nvg-audio-ports" = 0x1
+-- NVG-ACC
+  |   "nvga-wsurf" = {"fill-color"=0x0,"copy-to-buffer"=0x0,"dirty-bits"=0x11,"swap-presented"=0x0,"blit-clipped"=0x0,"blit-unlocked"=0x0,"blit-geometry"=0x0,"s
+  |   "nvga-gpusel" = "primary=0x100000400(only) 0x100000400:primary,screen,integrated"
+  |   "nvga-slots" = {"NVGAccelerator::newDisplayMachine"=0x1,"cache: deviceCacheForIOSurface"=0x87f1,"NVGADisplayPipe::isTransactionComplete"=0x4376,"NVGAMemor
+  |   "nvga-events" = {"map-commits"=0xb,"arms"=0x0,"va-windows"=0x0,"holds-merged"=0x0,"signals"=0x0,"map-failed"=0x0,"va-bytes"=0x0,"abandoned"=0x0,"va-unmaps
+  |   "nvga-fbreg" = {"armed"=Yes,"count-after"=0x1,"heads-registered"=0x1,"status"="done","poisoned"=No,"family-fields"="known","bad-levels"=0x0,"duplicates"=0
+  |   "nvga-rm-version" = "620.70.06"
+  |   "nvga-perf" = {"pace-slow-reads"=0x0,"temperature"="ok","merges-written"=0xb7,"utilization-rm-status"=0x0,"vram-rm-status"=0x0,"temperature-reads"=0x541,"
+  |   "nvga-present-armed" = Yes
+  |   "nvga-state" = "started"
+  |   "MetalPluginName" = "../../../Library/GPUBundles/NVGMetal"
+  |   "nvga-present" = {"wl-gen-sleeps"=0x0,"nvgfb-dones"=0x21d0,"pipe-full"=0x0,"formats"=0x9ffffefff,"nvgfb-forget-parked"=0x0,"wl-kicks"=0x6598,"flip-not-sca
+-- contadores del log (últimos 5 min)
+     0  Xid (errores de GPU)
+     0  imágenes a memoria de sistema (SPILLED)
+     0  VRAM -2 rescatado (rescued after)
+    16  rechazos de import IOSurface
+     0  selectores no implementados
+     0  stalling for detach
+     0  pipe de pantalla no encontrado
+     0  escritor atascado (leído tal cual)
+     0  mensajes hazard
+     0  heap del guest
+-- informes de caída/pánico desde el arranque: 0
+-- CPU ahora
+
+PID   COMMAND          %CPU
+159   WindowServer     81.4
+4139  top              11.4
+0     kernel_task      9.7 
+495   Claude           8.5 
+625   Claude Helper (R 7.7 
+642   Claude Helper    7.1 
+380   ControlCenter    3.6 
+292   com.apple.AppleU 2.5 
+WindowServer CPU: 57.3 %
+apfs unclean: 2
+listo: /Users/ike/nullmoth-claude/k1/collect-20261211-174045.tgz  (y /Users/ike/nullmoth-claude/k1/collect-20261211-174045/summary.txt)
