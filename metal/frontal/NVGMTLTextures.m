@@ -528,7 +528,13 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
 }
 - (NSUInteger)minimumLinearTextureAlignmentForPixelFormat:(MTLPixelFormat)pf
 {
-    return package_ready(self) ? (NSUInteger)nvg_texture_linear_alignment(self.core, (uint32_t)pf) : 0;
+    if (!package_ready(self)) return 0;
+    /* CoreAnimation sizes the rows of the IOSurfaces it makes by this answer. The proprietary driver lays a linear
+     * image's rows out at multiples of 128 bytes (and refuses another pitch, native/inproc/test_linear_pitch.c, K1
+     * 24H241), so a surface at the default 64-byte rows takes the copy route, two copies a frame. NullMoth's fork answers
+     * no less than 256, Apple's own ruler on the dGPUs, for the same reason. */
+    const NSUInteger a = (NSUInteger)nvg_texture_linear_alignment(self.core, (uint32_t)pf);
+    return a && a < 256 ? 256 : a;
 }
 - (NSUInteger)minimumTextureBufferAlignmentForPixelFormat:(MTLPixelFormat)pf
 {
