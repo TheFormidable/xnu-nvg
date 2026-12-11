@@ -1471,7 +1471,15 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         uint32_t now = 0;
         const int se = pd->k.seed(pd->k.ctx, st->owner, &now);
         pthread_mutex_lock(&pd->mu);
-        j[i].upload = !st->synced || se || now != st->seed;
+        /* The seed moves only with a CPU write. A plane an app's GPU wrote (a hold retired, SURF_DIRTY) is new content with
+         * the seed where it was: NVGA says so as "only the video memory is valid"; the CPU lock below pages it off, which
+         * makes the system copy valid again, so the next use is skipped until the next GPU write. The fork does the same with
+         * a generation it bumps at each publication (plugin NVMTLObjects.m nvmtlSurfaceIn: seed AND vram gen). A page-off
+         * by a third party between two uses hides one write: NVGA has no generation to tell it by. */
+        struct nvga_surf_state ss = { .surface = st->surface, .plane = st->plane, .status = UINT32_MAX };
+        const int ste = pd->k.surf_state ? pd->k.surf_state(pd->k.ctx, &ss) : -1;
+        const int gpu_newer = !ste && ss.status == NVGA_ST_OK && (ss.valid & NVGA_VALID_VRAM) && !(ss.valid & NVGA_VALID_SYS);
+        j[i].upload = !st->synced || se || now != st->seed || gpu_newer;
         pthread_mutex_unlock(&pd->mu);
         j[i].seed_now = now;
         if (!j[i].upload) continue;
