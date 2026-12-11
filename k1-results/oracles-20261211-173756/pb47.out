@@ -1,0 +1,37 @@
+ORACLE_BUILD PASS /Users/ike/xnu-nvg/build/layout_oracle 09d435c81ba758db
+0000000000000650 T _nvg_interpose_v1
+HOOK_BUILD PASS /Users/ike/xnu-nvg/build/libair2nvvm_hook.dylib c84a35a84a6df8b5
+== o1 rc=0
+ORACLE device NVIDIA GeForce RTX 5050 vendor 0x10de id 0x2d83 pipeline_binary 1
+ORACLE layout compute id 4f5fc05d61d54b2d1642b200c0280541
+ORACLE layout graphics id c41b41e7a1c99081fc80218062d733a8
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE probe features: mutable_descriptors 1 tessellation 1
+ORACLE layout texel-band-compute id cbfaf7d0864f66aece6d757863dcfb11
+ORACLE compute tb_c compute
+ORACLE tb_c created
+ORACLE tb_c-0 exported 9084 bytes key db7aa711f7a79bf62a3d4a3e7df9f23005000000
+ORACLE layout texel-band-graphics id 306bc612b32f9ef4cea4673e0e57ee25
+ORACLE graphics tb_g vertex+fragment
+ORACLE tb_g created
+ORACLE tb_g-0 exported 7801 bytes key 8b7a62311553bddb856e50c34b51935f01000000
+ORACLE tb_g-1 exported 8857 bytes key 1b5ade743a5476e2bdf8b9f562afaf3400000000
+ORACLE layout texel-mutable-compute id 776ada7c6040088776eb4ab1168c7f93
+ORACLE compute tm_c compute
+ORACLE tm_c created
+ORACLE tm_c-0 exported 9114 bytes key 351acd03f87f133a350977f4dc4593a905000000
+ORACLE compute tm_x compute
+ORACLE tm_x created
+ORACLE tm_x-0 exported 8915 bytes key 94c20e0b4c51a612c06e6243b9914cfd05000000
+ORACLE layout texel-mutable-graphics id 114ec6bb964140a353b6b752607a6d4e
+ORACLE graphics tm_g vertex+fragment
+ORACLE tm_g created
+ORACLE tm_g-0 exported 8858 bytes key c4b516af4d396d11fc3a11bd70c32d8e00000000
+ORACLE tm_g-1 exported 7800 bytes key f331324b629b2a6b5a5a78caea02c33401000000
+ORACLE PASS
+o1: 7 layout dumps, 7 exports
+WindowServer before: 159 Fri Dec 11 17:34:57 2026    
+WindowServer after:  159 Fri Dec 11 17:34:57 2026    
+guard clean
