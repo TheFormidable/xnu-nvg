@@ -15,7 +15,7 @@
  *
  * Identity (32 bytes, nvg_shader_cache_identity): what makes a stored result valid at all. The NVGMetal binary (its
  * build id: air2nvvm, nvg_shader and the state keys are linked into it), air2nvvm's GLVC templates, the device
- * templates, the compute layout's measured words, and the GPU and driver (vendor, device, driverVersion,
+ * templates, the compute layout's measured words, the device's layout flags (tessellation layout, texel buffers), and the GPU and driver (vendor, device, driverVersion,
  * pipelineCacheUUID: NVIDIA's compiler comes with the driver). Anything else: other identity, so nothing matches.
  *
  * Key (32 bytes, made by nvg_shader): the stage, the function's AIR bytes, every air2nvvm option of that compile
@@ -51,8 +51,8 @@ struct nvg_sc_id { uint8_t b[32]; };
 /* The identity: build_id (the NVGMetal image's LC_UUID, or any bytes that change with every build), the three resource
  * directories (each may be NULL: hashed as absent), and the GPU and driver. -1 when a directory cannot be read. */
 int nvg_shader_cache_identity(const void *build_id, size_t build_id_len, const char *templates, const char *dp_templates,
-                              const char *compute_layout, uint32_t vendor, uint32_t device, uint32_t driver_version,
-                              const uint8_t pipeline_cache_uuid[16], struct nvg_sc_id *out);
+                              const char *compute_layout, uint32_t layout_flags, uint32_t vendor, uint32_t device,
+                              uint32_t driver_version, const uint8_t pipeline_cache_uuid[16], struct nvg_sc_id *out);
 
 /* ---- entries ------------------------------------------------------------------------------------------------------ */
 struct nvg_sc_entry {                /* a stage: its NVuc and reflection; a function's reflection alone: nvuc_len 0 */
