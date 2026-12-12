@@ -23,6 +23,7 @@ layout(vertices = NOUT) out;
 layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
 layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
 layout(buffer_reference, scalar) buffer F { float v[]; };
+// FPUSH (pb50): the factor buffer's address in push words r10/r11 instead of address-table entry 1 (NVGMetal's table has no free slot)
 layout(location = 0) in vec4 cpin[];
 layout(location = 0) out vec4 cpout[];
 #ifdef EXTRA
@@ -41,7 +42,11 @@ void main() {
     cp2out[gl_InvocationID] = cp2in[j] * 2.0;
 #endif
     if (i == 0u) {
+#ifdef FPUSH
+        F f = F(uint64_t(r10) | (uint64_t(r11) << 32));
+#else
         F f = F(t[1]);
+#endif
         uint b = gl_PrimitiveID * NF;
         gl_TessLevelOuter[0] = f.v[b]; gl_TessLevelOuter[1] = f.v[b + 1u];
 #if defined(D_QUAD)

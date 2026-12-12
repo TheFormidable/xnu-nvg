@@ -18,6 +18,16 @@
 layout(DOM, SPACING, WINDING POINTM) in;
 layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
 layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+#ifdef RES
+// RES (pb50): what a post-tessellation vertex function reads under the widened layout: a vertex-set texture (32) and sampler (160),
+// the heap's sampled images and samplers (set 2, bindings 0 and 1, indexed non-uniformly by push words), a buffer through the table
+#extension GL_EXT_nonuniform_qualifier : require
+layout(set = 0, binding = 32) uniform texture2D tx;
+layout(set = 0, binding = 160) uniform sampler sm;
+layout(set = 2, binding = 0) uniform texture2D ht[];
+layout(set = 2, binding = 1) uniform sampler hs[];
+layout(buffer_reference, scalar) buffer Q { vec4 v[]; };
+#endif
 layout(location = 0) in vec4 cp[];
 layout(location = 0) out vec4 col;
 #ifdef EXTRA
@@ -48,6 +58,10 @@ void main() {
 #endif
 #ifdef EXTRA
     col2 = cp2[0] + cp2[1];
+#endif
+#ifdef RES
+    Q q = Q(t[2]);
+    c += textureLod(sampler2D(tx, sm), p.zw, 0.0) + textureLod(sampler2D(ht[nonuniformEXT(r0)], hs[nonuniformEXT(r1)]), p.zw, 0.0) + q.v[gl_PrimitiveID];
 #endif
     col = c;
     gl_Position = vec4(p.xy, 0.0, 1.0);
