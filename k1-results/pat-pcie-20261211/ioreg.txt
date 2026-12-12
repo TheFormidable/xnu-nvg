@@ -1,0 +1,4 @@
+    | |   |   | | |   "xnvg-pat" = "0x0007010600070106 (found 0x0007010600070106; entry 6 UC-, entry 2 UC-; AMD fix-PAT (default)): write-combined mappings are uncached-minus: one store at a time through BAR1 unless an MTRR marks it WC"
+    | |   |   | | |   "xnvg-pat-wc" = 0
+    | |   |   | | |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+    | |   |   | | |   "xnvg-pcie-narrow" = 1
