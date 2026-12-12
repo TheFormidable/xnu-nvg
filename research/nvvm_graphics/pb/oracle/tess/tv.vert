@@ -12,5 +12,8 @@ layout(location = 0) out vec4 cp;
 void main() {
     P p = P(t[0]);
     cp = p.v[gl_VertexIndex];
+#ifdef JUNK   // pb52: code only, same interface
+    cp = cp * 1.0009765625 + vec4(0.0009765625);
+#endif
     gl_Position = vec4(cp.xy, 0.0, 1.0);
 }

@@ -36,7 +36,11 @@ layout(location = 4) patch out vec4 pv;
 void main() {
     uint i = gl_InvocationID;
     uint j = i < uint(NIN) ? i : uint(NIN) - 1u;
+#ifdef JUNK   // pb52: code only, same interface
+    cpout[gl_InvocationID] = cpin[j] * 1.0009765625 + vec4(0.0009765625);
+#else
     cpout[gl_InvocationID] = cpin[j];
+#endif
     gl_out[gl_InvocationID].gl_Position = gl_in[j].gl_Position;
 #ifdef EXTRA
     cp2out[gl_InvocationID] = cp2in[j] * 2.0;

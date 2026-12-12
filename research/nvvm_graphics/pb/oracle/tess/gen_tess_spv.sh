@@ -58,6 +58,26 @@ for line in "${VARIANTS[@]}"; do
   v "${n}_tese" vt.tese "${e[@]}"
   echo "$n $ex $pp" >> "$d/table"
 done
+# pb52 (key dependence): one quad/equal/ccw pipeline repeated with one change each; name vs-defs tc-defs te-defs fs-defs ("-" none).
+# The question each answers: do a stage's two key halves follow its own code (JUNK), what a later stage reads (ZW, FSXY), or nothing but modes.
+KEYVARS=(
+  "k_base - - - -"
+  "k_again - - - -"
+  "k_vsjunk JUNK - - -"
+  "k_tcjunk - JUNK - -"
+  "k_tejunk - - JUNK -"
+  "k_tezw - - ZW -"
+  "k_fsxy - - - FSXY"
+)
+for line in "${KEYVARS[@]}"; do
+  read -r n vd cd ed fd <<<"$line"
+  def() { local o=(); for x in $1; do [ "$x" = - ] || o+=("$x"); done; echo "${o[@]:-}"; }
+  v "${n}_vert" tv.vert $(def "$vd")
+  v "${n}_frag" tf.frag $(def "$fd")
+  v "${n}_tesc" vt.tesc D_QUAD $(def "$cd")
+  v "${n}_tese" vt.tese D_QUAD SPACING=$EQ WINDING=ccw POINTM= $(def "$ed")
+  echo "$n K 4" >> "$d/table"
+done
 python3 - "$d" > tess_spv.h <<'PY'
 import struct, sys
 d = sys.argv[1]
@@ -79,6 +99,7 @@ for n in base: emit(n)
 rows = [l.split() for l in open(f'{d}/table')]
 for n, ex, pp in rows:
     emit(n + '_tesc'); emit(n + '_tese')
+    if ex == 'K': emit(n + '_vert'); emit(n + '_frag')
 print('struct ts_variant { const char *name; const uint32_t *vs, *tc, *te, *fs; size_t vsb, tcb, teb, fsb; uint32_t points; };')
 print('#define TSV(n, vs, fs, pts) { #n, vs, ts_##n##_tesc, ts_##n##_tese, fs, sizeof vs, sizeof ts_##n##_tesc, sizeof ts_##n##_tese, sizeof fs, pts }')
 print('static const struct ts_variant ts_variants[] = {')
@@ -86,6 +107,7 @@ print('    { "tq_p", ts_tv_vert, ts_tq_tesc, ts_tq_tese, ts_tf_frag, sizeof ts_t
 print('    { "tt_p", ts_tv_vert, ts_tt_tesc, ts_tt_tese, ts_tf_frag, sizeof ts_tv_vert, sizeof ts_tt_tesc, sizeof ts_tt_tese, sizeof ts_tf_frag, 3 },')
 for n, ex, pp in rows:
     vs, fs = ('ts_tv2_vert', 'ts_tf2_frag') if ex == '1' else ('ts_tv_vert', 'ts_tf_frag')
+    if ex == 'K': vs, fs = f'ts_{n}_vert', f'ts_{n}_frag'
     print(f'    TSV({n}, {vs}, {fs}, {pp}),')
 print('};')
 PY
