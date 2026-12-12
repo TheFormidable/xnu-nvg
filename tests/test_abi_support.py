@@ -311,12 +311,12 @@ class ABI_Test(unittest.TestCase):
         h=ctypes.CDLL(None)
         for guest in (False,True):
             a=ABI(p,guest_fd=guest)
-            self.assertIsNone(a.resolve('fork','libpthread.so.0','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('reference','libpthread.so.0','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('gnu_get_libc_version','libc.so.6','GLIBC_2.2.5',h)[0])
         a=ABI(p,guest_fd=True,isolated_worker=True)
-        self.assertTrue(a.resolve('fork','libpthread.so.0','GLIBC_2.2.5',h)[0])
-        self.assertIsNone(a.resolve('fork','libpthread.so.0','GLIBC_9.9',h)[0])
-        self.assertIsNone(a.resolve('fork','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertTrue(a.resolve('reference','libpthread.so.0','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('reference','libpthread.so.0','GLIBC_9.9',h)[0])
+        self.assertIsNone(a.resolve('reference','libc.so.6','GLIBC_2.2.5',h)[0])
 
     def test_worker_termination_subprocess(self):
         import subprocess,signal,tempfile

@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Regenerate the RM <-> OS boundary inventory of NVIDIA open-gpu-kernel-modules (pista K, K0a).
 
-  python3 -I gen_os_boundary.py OGKM_TREE [FORK_NVRM_DIR] > ogkm-<version>-os-boundary.csv
+  python3 -I gen_os_boundary.py OGKM_TREE [REF_NVRM_DIR] > ogkm-<version>-os-boundary.csv
 
-OGKM_TREE is a checkout of NVIDIA/open-gpu-kernel-modules at the version the userland uses. FORK_NVRM_DIR (optional) is
-the fork's kexts/NVRM: only function *names* are looked up there, to mark which ones its port names; no code is read
+OGKM_TREE is a checkout of NVIDIA/open-gpu-kernel-modules at the version the userland uses. REF_NVRM_DIR (optional) is
+the reference driver's kexts/NVRM: only function *names* are looked up there, to mark which ones its port names; no code is read
 into the output. Categories come from name patterns and are a starting point for the hand review of K0b."""
 import csv
 import pathlib
@@ -64,17 +64,17 @@ def category(fn):
 
 def main():
     tree = pathlib.Path(sys.argv[1])
-    fork = ''
+    reference = ''
     if len(sys.argv) > 2:
-        fork = '\n'.join(p.read_text(errors='ignore') for p in pathlib.Path(sys.argv[2]).glob('*.c*'))
+        reference = '\n'.join(p.read_text(errors='ignore') for p in pathlib.Path(sys.argv[2]).glob('*.c*'))
     os_h = tree / 'src/nvidia/arch/nvalloc/unix/include/os-interface.h'
     nv_h = tree / 'kernel-open/common/inc/nv.h'
     out = csv.writer(sys.stdout, lineterminator='\n')
-    out.writerow(['function', 'side', 'category', 'relevant_desktop_dgpu', 'named_in_fork_port'])
+    out.writerow(['function', 'side', 'category', 'relevant_desktop_dgpu', 'named_in_ref_port'])
     for side, header in (('os', os_h), ('nv', nv_h), ('rm', nv_h)):
         for fn in names(header, side):
             cat = category(fn)
-            named = 'yes' if fork and re.search(r'[\s*]' + fn + r'\s*\(', fork) else ('no' if fork else '')
+            named = 'yes' if reference and re.search(r'[\s*]' + fn + r'\s*\(', reference) else ('no' if reference else '')
             out.writerow([fn, side, cat, 'no' if cat in NOT_DESKTOP else 'yes', named])
 
 

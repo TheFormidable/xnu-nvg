@@ -950,7 +950,7 @@ NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
 NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000000 offset=0x0
 NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=67108864 identity_mismatch=0x0 linear_present=1
 NVG_MAP_IOKIT_REPLY kr=0x0 bytes=67108864 address_present=1

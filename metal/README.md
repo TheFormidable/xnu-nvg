@@ -2,11 +2,11 @@
 
 NVGMetal is the independent Metal implementation in xnu-nvg for NVIDIA's proprietary driver. Its production sources
 must build from this repository's contracts and the official NVIDIA/Khronos interfaces; they must not include or link
-the NullMoth/Fable fork, Mesa NVK/NAK, or code staged under `fork-own/`. Host tests and source comparisons are not
+the reference driver, Mesa NVK/NAK, or code staged under `reuse-own/`. Host tests and source comparisons are not
 runtime dependencies. On K1 (24H241) WindowServer already composes the desktop through NVGMetal; what is validated on the GPU and what is not is tracked in `../docs/PENDIENTES.md` (section 3) and `docs/09-capacidades-medidas.md`.
 
 Decision: NVGMetal and its kernel interfaces are reconstructed here. The historical migration plan below is not
-current policy where it proposes installing or retaining the fork as a fallback. Production selection is exclusively
+current policy where it proposes installing or retaining the reference driver as a fallback. Production selection is exclusively
 the independent `xnvg-v1`/NVGRM route; the K1 boot gate is `xnvg=1`.
 
 | path | what |
@@ -29,11 +29,11 @@ the independent `xnvg-v1`/NVGRM route; the K1 boot gate is `xnvg=1`.
 | `core/nvg_device.{h,c}` | NVGMetal M3: the device layer the Objective-C frontal calls. Creates the VkInstance/VkDevice from the driver's own `vkGetInstanceProcAddr` (refuses with the reason when timeline semaphores, synchronization2, buffer device address or shaderInt64 are missing; enables pipeline binaries and external fd memory/semaphores when offered), buffers per `MTLStorageMode` with their GPU address, suballocated by `nvg_alloc` and released only after the GPU is done with them, kernels against Binding ABI v2 (address table at set 0 binding 640 as a dynamic uniform buffer, 48 bytes of push with the dispatch region), `setBytes` and tables in per-command-buffer upload chunks, `dispatchThreads` with partial threadgroups at the edges (up to 8 regions, a pipeline variant per edge size), blits (copy, fill), a hazard point per dispatch and blit. Host test `core/test_device.c` on Mesa lavapipe with the Khronos validation and synchronization validation layers: every thread's position, threadgroup size and threadgroup position checked against Metal's rules |
 | `video/` | NVGVideo, hardware decode over Vulkan Video of the proprietary driver (design `docs/06-video-audio.md`, status in `video/README.md`): own parsers of H.264 and HEVC parameter sets and slice headers straight into the Khronos `StdVideo*` structures (compared element by element, bits included, with FFmpeg's `trace_headers` on 9 clips), the DPB (POC, sliding window/MMCO, RPS, output order equal to FFmpeg's), and the backend (`nvg_video.c`: queue family, profile, DPB image array, session and parameters, per-picture begin/decode/end, NV12/P010 read-back with crop). Host test `video/test_video.sh` (the Vulkan side runs against a double of the driver that checks the spec rules; **not run on the RTX yet**). AV1/VP9 decode and all encode: not implemented |
 | `frontal/` | NVGMetal M3 frontal (Objective-C): `NVGMTLDevice` over `MTLIOAccelDevice`, buffers, libraries from metallib containers, compute pipelines through AIR -> NVVM -> S3, queues, command buffers, compute and blit encoders; `build_macos.sh` builds `NVGMetal.bundle` (see `frontal/README.md`) |
-| `fork-own/` | historical comparison fixtures only. Production code must not include these headers; replace any remaining helper use with an independently specified `nvg_*` implementation before deleting the comparison fixtures. |
+| `reuse-own/` | historical comparison fixtures only. Production code must not include these headers; replace any remaining helper use with an independently specified `nvg_*` implementation before deleting the comparison fixtures. |
 | `caps/formats-620.70.06.json`, `caps/sparse-formats-620.70.06.txt` | the driver's format features (n8) and sparse granularities (probe P1), the vectors of `core/test_core.c` |
 | `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
 
 Host tests: `bash native/test_rmt_table.sh`, `python3 -I metal/caps/check_caps.py` and `sh metal/core/test_core.sh` and `sh metal/video/test_video.sh` (Linux and macOS; the latter needs ffmpeg). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
 
-New code here is Apache-2.0. Code from the fork's `plugin/` is not copied; the fork is a behaviour reference and the
+New code here is Apache-2.0. Code from the reference driver's `plugin/` is not copied; the reference driver is a behaviour reference and the
 recovery path while NVGMetal is built.

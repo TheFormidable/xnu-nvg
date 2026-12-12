@@ -8,7 +8,7 @@
  * clients would take the screen away, so every condition of nvxnu_rtd3_may_off must hold, and the whole thing is off
  * unless the boot-arg nvgrtd3=1 asked for it. Nothing here touches hardware; the kext supplies the five actions.
  * Not wired to a kext yet: it needs a K1 on a machine whose card has a _PR3 resource. Reference for the behaviour:
- * the fork's NVRM (nv_rtd3_policy.h); no code taken from it.
+ * The reference driver's NVRM (nv_rtd3_policy.h); no code taken from it.
  */
 #ifndef NVXNU_RTD3_H
 #define NVXNU_RTD3_H

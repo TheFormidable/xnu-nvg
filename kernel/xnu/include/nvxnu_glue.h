@@ -36,7 +36,7 @@ void  nvxnu_module_stop(void);   /* after every nvxnu_device_remove */
 void *nvxnu_device_probe(void *os_device);
 void  nvxnu_device_remove(void *device);  /* waits for its last close */
 /* D-K42, at power-off or restart (XnuNvgRM::systemWillShutdown): as nv_pci_shutdown, the interrupt off and bus
- * mastering cleared, and, as NullMoth's NVRM, the firmware's BAR layout back. The RM keeps its state: nothing waits
+ * mastering cleared, and, as the reference driver's NVRM, the firmware's BAR layout back. The RM keeps its state: nothing waits
  * for clients, which are still open when the system goes down. Never undone; the device is not used afterwards. */
 void  nvxnu_device_shutdown(void *os_device, void *device);
 

@@ -16,7 +16,7 @@ NVGAccelerator. Diseño: `metal/docs/05-iosurface-presentacion.md`. Lado del ker
 
 ### Ruta de la VRAM
 
-`newTextureWithDescriptor:iosurface:plane:` → `nvg_present_check` (reglas del fork, `nvmtl_plane_alias.h`) →
+`newTextureWithDescriptor:iosurface:plane:` → `nvg_present_check` (reglas de la referencia, `nvmtl_plane_alias.h`) →
 `nvg_present_import_shape` (requisitos de la imagen LINEAR con memoria externa OPAQUE_FD; el driver dice si se puede
 importar) → `nvg_surface_vram_fd_v1(surface, plane, bytes)` del facade → `vkAllocateMemory` con
 `VkImportMemoryFdInfoKHR` (dentro, vfd hace `SURF_GRANT` de NVGA y el DUP RM) → `nvg_texture_create_on_memory_ex`
@@ -25,7 +25,7 @@ ni copia (ruta P1 del doc 05).
 
 NVGA lee la geometría de cada plano de la propia IOSurface: solo viajan el índice del plano y sus bytes
 (`bytesPerRow × alto`). Las superficies de dos planos (NV12/'420v') van en VRAM enteras: cada textura es exactamente su
-plano (regla del fork).
+plano (regla de la referencia).
 
 Flip sin copia (acordado con NVGA A5): NVGA decide en el **primer** GRANT/EXPORT de un plano si su VRAM es memoria de
 scanout (contigua, KAPI `SCANOUT`). Solo lo es si en ese momento el plano mide exactamente el modo activo de la cabeza,
@@ -63,7 +63,7 @@ CANCEL vale como «escritura terminada» para NVGA (A5): el plano queda listo y 
 v1 añade al frame la latencia del hilo de compleción. v2 armará el hold (`NVGA_HOLD_ARM_FD` con el timeline) para que la
 pantalla espere al semáforo en hardware, sin CPU en el camino; con un único hold armado NVGA hace el flip enseguida.
 
-Duplicados y planos por superficie: `nvmtl_fence_hold` del fork (16 superficies por registro; la 17.ª abre otro).
+Duplicados y planos por superficie: `nvmtl_fence_hold` de la referencia (16 superficies por registro; la 17.ª abre otro).
 
 ## D1: WindowServer de punta a punta (05-dic)
 
@@ -105,7 +105,7 @@ por tipo; el frame se dibuja igual. `MOVED` en `DIRTY` marca las texturas de ese
 ## Qué falta por validar en GPU (nada de esto se ha ejecutado en la tarjeta)
 
 1. Que bajo NVGRM el `SURF_GRANT` de NVGA y el DUP de vfd den una memoria que el ICD importe (vfd lo registra como heap
-   físico del tamaño concedido). En el fork esta ruta ya funcionó (Stage 145).
+   físico del tamaño concedido). En la referencia esta ruta ya funcionó (Stage 145).
 2. Que el `rowPitch` LINEAR del driver coincida con el `bytesPerRow` de las IOSurfaces de `CAMetalLayer` (o el
    modificador lineal explícito de `VK_EXT_image_drm_format_modifier`).
 3. Que `CAMetalLayer` acepte NVGMTLDevice y cree sus drawables por `newTextureWithDescriptor:iosurface:plane:` (censo,
@@ -120,7 +120,7 @@ por tipo; el frame se dibuja igual. `MOVED` en `DIRTY` marca las texturas de ese
 Tercer escalón de la textura IOSurface: import exacto (P1) → copia con buffer importado (P2) → P3. P3 no pide nada a NVGA:
 la imagen es memoria propia del dispositivo y el plano se alcanza con el lock de la IOSurface
 (`nvg_present_kernel.cpu_begin/cpu_end`; el frontal usa `IOSurfaceLock` y el seed que devuelve `IOSurfaceUnlock`). Es la
-conducta del fork: `newTextureWithDescriptor:iosurface:plane:` no devuelve nil por pitch, grant o bind rechazado (SkyLight
+conducta de la referencia: `newTextureWithDescriptor:iosurface:plane:` no devuelve nil por pitch, grant o bind rechazado (SkyLight
 aborta con nil); solo por falta de memoria propia o un formato/descriptor que no es una textura 2D simple (un mip, una
 capa, una muestra, texel plano de `bytes_per_element` igual al del plano, ancho×bpe ≤ bytes por fila).
 
@@ -132,7 +132,7 @@ capa, una muestra, texel plano de `bytes_per_element` igual al del plano, ancho�
   de las filas no se toca) y toma el seed que dejó el unlock como el de la imagen. Un lock que falla se cuenta
   (`cpu_out_failed`) y se registra una vez; la imagen queda fuera de sincronía y se vuelve a copiar la próxima vez.
 - **Compartida** (también la imagen de P2, con el mismo caché y los mismos topes: un solo import del plano por clave): una imagen por (superficie, plano, descriptor), que comparten todas las texturas de ellas y que se
-  conserva `NVG_PRESENT_P3_KEEP_NS` (2 s, como el caché de importación del fork) tras la última, hasta `NVG_PRESENT_P3_KEEP_MAX` (128) imágenes y 64 MiB (una imagen mayor no se conserva):
+  conserva `NVG_PRESENT_P3_KEEP_NS` (2 s, como el caché de importación de la referencia) tras la última, hasta `NVG_PRESENT_P3_KEEP_MAX` (128) imágenes y 64 MiB (una imagen mayor no se conserva):
   CoreAnimation envuelve las mismas superficies en cada frame. La imagen retiene la IOSurface mientras vive.
 - **presentDrawable**: el drawable de una textura P3 se presenta cuando sus píxeles ya están en el plano
   (`nvg_present_after_out`, que corre tras las copias de salida); el resto, en el manejador de programado.

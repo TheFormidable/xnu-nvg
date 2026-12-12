@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Why: the driver refuses a device-local allocation only when the card is really full, and by then WindowServer's
- * next frame has already failed. The fork asks first (VK_EXT_memory_budget: heapBudget - heapUsage) and puts a
+ * next frame has already failed. The reference driver asks first (VK_EXT_memory_budget: heapBudget - heapUsage) and puts a
  * resource that would not leave headroom in system memory, keeping the window compositing. Same idea here, own
  * numbers: allocations below kMinGated are never gated (cursors, tiny textures), the headroom is 1/16 of the budget
  * clamped to [64, 512] MiB, off unless NVG_VRAM_GATE=1 (no K1 has run it), and a budget the driver did not report (0) never gates (the RM decides, as before).

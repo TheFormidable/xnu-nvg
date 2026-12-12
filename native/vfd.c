@@ -184,7 +184,7 @@ static struct discovery_subres *mapping_at(struct discovery_root *,unsigned);
 static int release_subres_mapping(struct object *,struct discovery_root *,struct discovery_subres *,int,uint32_t *);
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
-/* Once a GPU backend was initialized, refuse fork for this lifetime.
+/* Once a GPU backend was initialized, refuse reference for this lifetime.
  * A stopped backend is not proof that host framework state is fork-safe. */
 int nvg_vfd_fork_allowed(void){
     pthread_mutex_lock(&lock);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
@@ -4134,7 +4134,7 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
 /* NVIDIA 620.70.06 os.c cliresCtrlCmdOsUnixExportObjectToFd_IMPL
  * retains the resource using RmExportObject, initializes a separate
  * control nvfp and releases that reference in native file cleanup.
- * Fable's nv_get_file_private resolves unbound IOKit client indices
+ * The reference driver's nv_get_file_private resolves unbound IOKit client indices
  * belonging to this process. Never send the Linux guest fd itself.
  * Only the observed owned heap object and single-object export are enabled.
  * The export's lifetime is the destination open-file description, not
@@ -5851,7 +5851,7 @@ int nvg_vfd_shutdown(void){
 /* Linux OS events. ALLOC/FREE_OS_EVENT arrive on the event file itself
  * (a /dev/nvidia0 description, unregistered or registered to the control
  * that owns the client) and name an owned RM client
- * and its device. The escape is sent on that file's own Fable connection,
+ * and its device. The escape is sent on that file's own reference-driver connection,
  * so RM records that connection as the event's file and nv_post_event bumps
  * its count; the fd field becomes the connection identity RM looks up. */
 int nvg_vfd_enable_os_events(nvg_os_event_fn fn,nvg_event_wait_fn wait){
@@ -5933,7 +5933,7 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
 /* Linux dataless OS-event readiness: a device file is readable once its
  * connection's RM event count moved past what this file last reported;
  * reporting consumes it (nvfp->dataless_event_pending). Every polled file
- * must be a registered event file. Sleeps happen in Fable's selector 6
+ * must be a registered event file. Sleeps happen in the reference driver's selector 6
  * without the registry lock, with the object pinned. Nothing is synthesized:
  * readiness comes only from the kernel count. */
 #define NVG_EVENT_BACKOFF_US 2000u
@@ -5950,7 +5950,9 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     for(;;){
         pthread_mutex_lock(&lock);
         int rc=0,ready_count=0;unsigned pin=OBJECT_MAX;uintptr_t cookie=0;uint32_t seen=0;
-        uint32_t snapshot[OBJECT_MAX]={0};unsigned char sampled[OBJECT_MAX]={0},consume[OBJECT_MAX]={0};
+        /* the objects this call sampled, at most n (<= MAX): per-call scratch, not per-object arrays (32 KiB + 16 KiB
+         * zeroed under the lock on every pass of every poll: the bzero K1 12-dic's sample of the completion path showed) */
+        unsigned obj[MAX],nobj=0;uint32_t snapshot[MAX];unsigned char consume[MAX];
         for(unsigned k=0;k<n;k++){revents[k]=0;}
         for(unsigned k=0;k<n&&!rc;k++){
             revents[k]=0;
@@ -5959,19 +5961,20 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
             unsigned j=handles[i].object;
             struct object *d=&objects[j];
             if(!d->device||!d->event_registered||!event_wait){rc=95;break;}
-            if(!sampled[j]){
+            unsigned m=0;while(m<nobj&&obj[m]!=j)m++;
+            if(m==nobj){
                 uint64_t now=0;rc=event_wait(context,d->cookie,d->event_seen,0,&now);
                 if(rc)break;
-                snapshot[j]=(uint32_t)now;sampled[j]=1;
+                obj[m]=j;snapshot[m]=(uint32_t)now;consume[m]=0;nobj++;
             }
-            if(snapshot[j]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
-                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[j]=1;ready_count++;
+            if(snapshot[m]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
+                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[m]=1;ready_count++;
             }
             if(pin==OBJECT_MAX&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){pin=j;cookie=d->cookie;seen=d->event_seen;}
         }
         /* Commit observations only after the entire set has been validated.
          * Duplicate descriptors and aliases see the same count transition. */
-        if(!rc)for(unsigned j=0;j<OBJECT_MAX;j++)if(consume[j])objects[j].event_seen=snapshot[j];
+        if(!rc)for(unsigned m=0;m<nobj;m++)if(consume[m])objects[obj[m]].event_seen=snapshot[m];
         if(rc||ready_count||!timeout_ms){pthread_mutex_unlock(&lock);if(!rc)*count=ready_count;return rc;}
         int64_t now_us=event_now_us();
         if(now_us<0){pthread_mutex_unlock(&lock);return 5;}
@@ -5990,7 +5993,7 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
         rc=event_wait(context,cookie,seen,(uint32_t)slice,&out);
         pthread_mutex_lock(&lock);release_object(pin);pthread_mutex_unlock(&lock);
         if(rc)return rc;
-        /* Fable selector 6: CAPPED (5) cannot sleep; ABORTED (6) is
+        /* reference-driver selector 6: CAPPED (5) cannot sleep; ABORTED (6) is
          * interruption; SPURIOUS (7) is not readiness. Back off on the
          * former/latter instead of looping at full CPU speed: a real pause of
          * NVG_EVENT_BACKOFF_US (milliseconds scale), never longer than the
@@ -6016,7 +6019,7 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
  * client's subdevice, an owned channel or an owned 0x9072 display SW object;
  * hSrcResource is zero or the parent. data
  * names a guest event file that holds an OS event for the same client and is
- * replaced by that file's Fable identity. The file is pinned until the RM
+ * replaced by that file's reference-driver identity. The file is pinned until the RM
  * object is freed. RM status is preserved. */
 int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64_t data){
     if(!arg)return 14;

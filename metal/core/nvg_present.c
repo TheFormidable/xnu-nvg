@@ -537,7 +537,7 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     char prior[512];
     snprintf(prior, sizeof prior, "%s", why && why[0] ? why : "refused");
     /* P2 when the exact import was refused for this plane after the route was possible at all */
-    /* NVG_PRESENT_NO_COPY_ROUTE=1 skips P2 (exact, then P3 straight, as the fork does: it never copies by the GPU) */
+    /* NVG_PRESENT_NO_COPY_ROUTE=1 skips P2 (exact, then P3 straight, as the reference driver does: it never copies by the GPU) */
     const char *no_p2 = getenv("NVG_PRESENT_NO_COPY_ROUTE");
     if (full && tried && !(no_p2 && no_p2[0] && no_p2[0] != '0')) {
         char why2[256] = "";
@@ -1046,7 +1046,7 @@ static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why,
  * plane is not ready while a write hold of someone else is out or a CPU lock writes it. The commit waits for it, on
  * this thread, with a pause that grows from 20 us to 1 ms, up to reader_timeout_ns; then it reads the plane as it is and
  * does not wait for that plane again until NVGA says it is ready (K1 24H241 18:46: a hold of ControlCenter, whose channel
- * had faulted, made WindowServer's command buffer fail, and SkyLight then composes by CPU). NullMoth's fork also lets a
+ * had faulted, made WindowServer's command buffer fail, and SkyLight then composes by CPU). The reference driver also lets a
  * reader go on after its bound.
  * Planes with a hold of this device are skipped: its own queue orders its own writes. Returns the planes waited for. */
 struct wait_plane { uint32_t surface, plane; };
@@ -1196,7 +1196,7 @@ static int p2_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
 
 /* ---- route P3: a private image the CPU keeps in step with the plane ------------------------------------------------ */
 /* Nothing here asks NVGA for anything: the image is the device's own memory (nvg_texture_create), the plane is reached
- * through the IOSurface's own lock (struct nvg_present_kernel.cpu_begin/cpu_end), like the fork's private surfaces.
+ * through the IOSurface's own lock (struct nvg_present_kernel.cpu_begin/cpu_end), like the reference driver's private surfaces.
  *   in : before a command buffer that uses the image, when the plane's seed is not the one the image was last in step
  *        with (or never was): the plane's rows are copied to a staging buffer under a read lock, and from it into the
  *        image by a command buffer of presentation's own, submitted before the user's (like route P2).
@@ -1324,7 +1324,7 @@ static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct 
     struct nvg_texture *t = NULL;
     int r = nvg_texture_create(d, desc, &t, why, why_len);
     if (r || !t) {
-        /* no memory for the image (the fork's texrc_give_back_all): the cache's idle images go back first, then once more */
+        /* no memory for the image (the reference driver's texrc_give_back_all): the cache's idle images go back first, then once more */
         p3_evict(d, pd, 1);
         nvg_device_collect(d);
         t = NULL;
@@ -1473,7 +1473,7 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         pthread_mutex_lock(&pd->mu);
         /* The seed moves only with a CPU write. A plane an app's GPU wrote (a hold retired, SURF_DIRTY) is new content with
          * the seed where it was: NVGA says so as "only the video memory is valid"; the CPU lock below pages it off, which
-         * makes the system copy valid again, so the next use is skipped until the next GPU write. The fork does the same with
+         * makes the system copy valid again, so the next use is skipped until the next GPU write. The reference driver does the same with
          * a generation it bumps at each publication (plugin NVMTLObjects.m nvmtlSurfaceIn: seed AND vram gen). A page-off
          * by a third party between two uses hides one write: NVGA has no generation to tell it by. */
         struct nvga_surf_state ss = { .surface = st->surface, .plane = st->plane, .status = UINT32_MAX };

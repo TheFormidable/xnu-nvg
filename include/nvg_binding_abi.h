@@ -38,7 +38,7 @@
 #define NVG_HEAP_STORAGE_IMAGES      131072u
 #define NVG_HEAP_UNIFORM_TEXELS      131072u
 #define NVG_HEAP_STORAGE_TEXELS      131072u
-/* v2: no slot of the heap is reserved for typed dummies (the fork reserves 1-5); index 0 is "no resource". */
+/* v2: no slot of the heap is reserved for typed dummies (the reference driver reserves 1-5); index 0 is "no resource". */
 #define NVG_HEAP_NULL_INDEX          0u
 
 static inline int nvg_binding_band_ok(uint32_t first, uint32_t count, uint32_t next_first)
