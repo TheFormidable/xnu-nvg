@@ -2,7 +2,7 @@
  * recording transport that stands in for NVGUVM.kext ABI 2. It checks the
  * plumbing only: which connection each ioctl reaches, with which address, the
  * kext numbers the connections are bound to, the uvmFd rewrite, and what the
- * guest sees. The kext's own answers are nvidia-uvm's (nvidia-macos-driver). */
+ * guest sees. The kext's own answers are nvidia-uvm's (the reference driver). */
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #else

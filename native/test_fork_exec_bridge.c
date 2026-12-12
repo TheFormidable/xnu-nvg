@@ -1,5 +1,5 @@
 /* Host test of fork_exec_bridge.c with a simulated NGX core: the parent half of libnvidia-ngx.so.620.70.06
- * LaunchNGXUpdater (core+0xaa516..0xaa5bd) over the guest descriptor bridges, and its fork call made from a frame
+ * LaunchNGXUpdater (core+0xaa516..0xaa5bd) over the guest descriptor bridges, and its reference call made from a frame
  * with the same layout (int pipefd[2] at the caller's [rsp+8]). The site is armed at a base chosen so that the
  * simulated return address is the reviewed module offset 0xaa562.
  * Checks: a real child, the errno it writes, its exit status, no descriptor growth over N inits, glibc's atfork
@@ -60,7 +60,7 @@ __asm__(".text\n"
         "  pop %rbx\n"
         "  ret\n");
 
-/* The parent of LaunchNGXUpdater. Returns the 4-byte value read (0: EOF, the updater was launched), or -1 when fork
+/* The parent of LaunchNGXUpdater. Returns the 4-byte value read (0: EOF, the updater was launched), or -1 when reference
  * failed: then, like NGX, the pipe is left open. */
 static int sim_launch(int *child, int cloexec_write_end) {
     int p[2];

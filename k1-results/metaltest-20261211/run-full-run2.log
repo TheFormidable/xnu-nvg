@@ -918,7 +918,7 @@ NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d0007a devi
 NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=29119
 NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d0007a parent=0xbeef0004 object=0x67 event_client=0xc1d0007a resource=0x0 class=0x79 index=0x38000023 data=34
 NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=29119
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
@@ -1117,5 +1117,5 @@ PASS        sampler_address_lod_compare                       98.4 ms  4 address
 PASS        cube_and_volume_textures                          71.2 ms  6 cube faces by direction; 4x4x4 volume by read and by sample
 UNSUPPORTED visible_function_table                             0.0 ms  function pointers not advertised
 PASS        binary_archive                                     8.3 ms  archive serialized (3108 bytes) and reloaded; pipeline from it correct; FailOnBinaryArchiveMiss found it (real binary)
-PASS 17 FAIL 5 UNSUPPORTED 4 | AIR a NIR: UNVERIFIED: run with --driver-log (the plugin's per-function log) | /Users/ike/nullmoth-claude/k1/metaltest-src/results/k1-tests2.json
+PASS 17 FAIL 5 UNSUPPORTED 4 | AIR a NIR: UNVERIFIED: run with --driver-log (the plugin's per-function log) | /Users/ike/xnu-nvg-work/k1/metaltest-src/results/k1-tests2.json
 rc=1

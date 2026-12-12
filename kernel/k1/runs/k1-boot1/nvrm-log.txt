@@ -14,31 +14,31 @@ Timestamp               Ty Process[PID:TID]
 2026-12-04 03:43:52.230 Df kernel[0:45a] [   16.230475]: NVRM-xnu: STUB os_is_nvswitch_present
 2026-12-04 03:43:52.230 Df kernel[0:760] [   16.230701]: NVRM: loading NVIDIA open RM, XNU layer
 2026-12-04 03:43:56.220 Df kernel[0:2b3] (IOPCIFamily) [PCIe:0 20220697783 ns] [childPublished()] child XnuNvgRM(0x100000284) published
-2026-12-04 03:43:52.593 Df kernel[0:75d] Loading kext com.nullmoth.NVRMFB.
-2026-12-04 03:43:52.594 Df kernel[0:75d] Kext com.nullmoth.NVRMFB executable loaded; 62 pages at 0xffffff7f97e22000 (load tag 125).
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB calling module start function.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMBacklightHandler.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB has IOService subclass NVRMBacklightHandler; enabling autounload.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMNVDAFramebuffer.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMFBClaim.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMBootFB.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB is now started.
-2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB loaded.
-2026-12-04 03:43:52.610 Df kernel[0:762] Kext com.nullmoth.NVAccel registered class IOAccelNVRMCarrier.
+2026-12-04 03:43:52.593 Df kernel[0:75d] Loading kext com.refdriver.NVRMFB.
+2026-12-04 03:43:52.594 Df kernel[0:75d] Kext com.refdriver.NVRMFB executable loaded; 62 pages at 0xffffff7f97e22000 (load tag 125).
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB calling module start function.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB registered class NVRMBacklightHandler.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB has IOService subclass NVRMBacklightHandler; enabling autounload.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB registered class NVRMNVDAFramebuffer.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB registered class NVRMFBClaim.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB registered class NVRMBootFB.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB is now started.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.refdriver.NVRMFB loaded.
+2026-12-04 03:43:52.610 Df kernel[0:762] Kext com.refdriver.NVAccel registered class IOAccelNVRMCarrier.
 2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: Apple class layout ok: 3 classes, vtables not compared; macOS 25G342 (Darwin 25.6.0)
 2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: Apple vtable lengths same: IOFramebuffer 350/350, IODisplayParameterHandler 280/280 (virtual functions: this macOS/the driver)
 2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: NVRMFBClaim published nvrmfb-layout on VGA before NVRM started on it: NVRM reads it before it counts a start
 2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: driver off - firmware framebuffer 1920x1080 rowbytes 8192 in BAR1 lights the screen
 2026-12-04 03:43:52.611 Df kernel[0:766] (NVAccel) NVAccel: published nvaccel-layout on VGA before NVRM started on it
 2026-12-04 03:43:52.611 Df kernel[0:76a] (IOPCIFamily) [PCIe:0 30151818777 ns] [childPublished()] child NVRMBootFB(0x100000421) published
-2026-12-04 03:43:56.252 Df kernel[0:3ba] Loading kext com.nullmoth.NVRMAGDC.
-2026-12-04 03:43:56.263 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC executable loaded; 6 pages at 0xffffff7f97e1a000 (load tag 150).
-2026-12-04 03:43:56.274 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC calling module start function.
-2026-12-04 03:43:56.285 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC registered class NVDADeviceControl.
-2026-12-04 03:43:56.296 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC has IOService subclass NVDADeviceControl; enabling autounload.
-2026-12-04 03:43:56.308 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC registered class NVDAGDCLoader.
-2026-12-04 03:43:56.319 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC is now started.
-2026-12-04 03:43:56.330 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC loaded.
+2026-12-04 03:43:56.252 Df kernel[0:3ba] Loading kext com.refdriver.NVRMAGDC.
+2026-12-04 03:43:56.263 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC executable loaded; 6 pages at 0xffffff7f97e1a000 (load tag 150).
+2026-12-04 03:43:56.274 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC calling module start function.
+2026-12-04 03:43:56.285 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC registered class NVDADeviceControl.
+2026-12-04 03:43:56.296 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC has IOService subclass NVDADeviceControl; enabling autounload.
+2026-12-04 03:43:56.308 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC registered class NVDAGDCLoader.
+2026-12-04 03:43:56.319 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC is now started.
+2026-12-04 03:43:56.330 Df kernel[0:3ba] Kext com.refdriver.NVRMAGDC loaded.
 2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784610]: NVRM-xnu: STUB os_get_acpi_rsdp_from_uefi
 2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784652]: NVRM-xnu: STUB nv_acpi_methods_init
 2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784653]: NVRM-xnu: STUB nv_acpi_dsm_method

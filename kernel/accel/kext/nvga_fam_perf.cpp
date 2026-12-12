@@ -220,7 +220,7 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
         vf = nvga_perf_take_fb(&p->st, &p->rm.fb, &lf);
     }
     IOLockUnlock(p->lock);
-    // As NullMoth's NVRM: the card's memory on its PCI device, which is where System Information reads it (without it,
+    // As the reference driver's NVRM: the card's memory on its PCI device, which is where System Information reads it (without it,
     // it shows the framebuffer's aperture: "7 MB").
     if (full && vf == NVGA_PERF_OK) {
         IOService *pci = p->a->getProvider();

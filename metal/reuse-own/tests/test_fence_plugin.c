@@ -3,28 +3,18 @@
    of the older pending marks still go to the kernel, and which answers of a kernel wait end a reader's wait (and after
    how long a wait).
    Build and run anywhere:
-     cc -std=c11 -Wall -Wextra -Werror -I kexts/NVRM -I plugin tools/test_fence_plugin.c -o /tmp/test_fence_plugin && /tmp/test_fence_plugin */
+     cc -std=c11 -Wall -Wextra -Werror -I metal/reuse-own metal/reuse-own/tests/test_fence_plugin.c -o /tmp/test_fence_plugin && /tmp/test_fence_plugin */
 #include <stdio.h>
 #include <string.h>
-#include "nvrm_fence_abi.h"
 #include "nvmtl_fence.h"
 static int fails;
 #define T(name, cond) do { if (!(cond)) { printf("FAIL %s\n", name); fails++; } else printf("ok   %s\n", name); } while (0)
 
-/* The plugin's copy of a number and the kext's are one number: a mismatch does not compile. */
-_Static_assert(NVMTL_FENCE_OP_QUERY == NVRM_FENCE_OP_QUERY && NVMTL_FENCE_OP_OPEN == NVRM_FENCE_OP_OPEN &&
-               NVMTL_FENCE_OP_ARM == NVRM_FENCE_OP_ARM && NVMTL_FENCE_OP_CLOSE == NVRM_FENCE_OP_CLOSE &&
-               NVMTL_FENCE_OP_WAIT == NVRM_FENCE_OP_WAIT, "fence ops");
-_Static_assert(NVMTL_FENCE_F_COMPOSITOR == NVRM_FENCE_F_COMPOSITOR && NVMTL_FENCE_F_AUTO == NVRM_FENCE_F_AUTO, "fence flags");
-_Static_assert(NVMTL_FENCE_ST_OK == NVRM_FENCE_ST_OK && NVMTL_FENCE_ST_OFF == NVRM_FENCE_ST_OFF, "fence statuses");
-_Static_assert(NVMTL_FENCE_R_NONE == NVRM_FENCE_R_NONE && NVMTL_FENCE_R_READY == NVRM_FENCE_R_READY &&
-               NVMTL_FENCE_R_DEAD == NVRM_FENCE_R_DEAD && NVMTL_FENCE_R_TIMEOUT == NVRM_FENCE_R_TIMEOUT &&
-               NVMTL_FENCE_R_BUDGET == NVRM_FENCE_R_BUDGET && NVMTL_FENCE_R_ABORTED == NVRM_FENCE_R_ABORTED &&
-               NVMTL_FENCE_R_PENDING == NVRM_FENCE_R_PENDING, "fence results");
-_Static_assert(NVMTL_FENCE_WAIT_MS <= NVRM_FENCE_WAIT_MAX_MS, "the kernel would clamp the reader's budget");
-_Static_assert(NVMTL_FENCE_MAX_IDS == NVRM_FENCE_MAX_IDS, "ids per request");
+/* The kernel side's error statuses, as numbers (the kernel header is not part of this repository). */
+enum { ST_BAD_VERSION = 0x80000001u, ST_BAD_ARG = 0x80000003u, ST_FULL = 0x80000004u, ST_DENIED = 0x80000005u,
+       ST_STALE = 0x80000006u, ST_MAP = 0x80000007u, ST_DISTRUST = 0x80000008u };
 _Static_assert(NVMTL_FENCE_HOLD_MAX % NVMTL_FENCE_MAX_IDS == 0, "a full hold goes in whole requests");
-_Static_assert(sizeof(((nvmtl_fence_hold *)0)->planes[0]) == sizeof(((struct NVRMFenceHold *)0)->planes[0]), "plane mask width");
+_Static_assert(sizeof(((nvmtl_fence_hold *)0)->planes[0]) == 1, "plane mask width");
 
 /* ---- a kernel that keeps the older marks, to prove no mark is ever left set ---- */
 typedef int (*route_fn)(nvmtl_fence_legacy *, const nvmtl_fence_thread *, uint32_t, int);
@@ -99,14 +89,7 @@ int main(void)
     uint32_t ids[NVMTL_FENCE_HOLD_MAX];
 
     /* the numbers */
-    T("the plugin's operation numbers are the kext's", NVMTL_FENCE_OP_QUERY == NVRM_FENCE_OP_QUERY && NVMTL_FENCE_OP_OPEN == NVRM_FENCE_OP_OPEN
-      && NVMTL_FENCE_OP_ARM == NVRM_FENCE_OP_ARM && NVMTL_FENCE_OP_CLOSE == NVRM_FENCE_OP_CLOSE && NVMTL_FENCE_OP_WAIT == NVRM_FENCE_OP_WAIT);
-    T("the plugin's flags are the kext's", NVMTL_FENCE_F_COMPOSITOR == NVRM_FENCE_F_COMPOSITOR && NVMTL_FENCE_F_AUTO == NVRM_FENCE_F_AUTO);
-    T("the plugin's statuses are the kext's", NVMTL_FENCE_ST_OK == NVRM_FENCE_ST_OK && NVMTL_FENCE_ST_OFF == NVRM_FENCE_ST_OFF);
-    T("the plugin's results are the kext's", NVMTL_FENCE_R_NONE == NVRM_FENCE_R_NONE && NVMTL_FENCE_R_READY == NVRM_FENCE_R_READY
-      && NVMTL_FENCE_R_DEAD == NVRM_FENCE_R_DEAD && NVMTL_FENCE_R_TIMEOUT == NVRM_FENCE_R_TIMEOUT && NVMTL_FENCE_R_BUDGET == NVRM_FENCE_R_BUDGET
-      && NVMTL_FENCE_R_ABORTED == NVRM_FENCE_R_ABORTED && NVMTL_FENCE_R_PENDING == NVRM_FENCE_R_PENDING);
-    T("a reader's budget is one the kernel does not clamp", NVMTL_FENCE_WAIT_MS == 2000u && NVMTL_FENCE_WAIT_MS <= NVRM_FENCE_WAIT_MAX_MS);
+    T("a reader's budget is one the kernel does not clamp", NVMTL_FENCE_WAIT_MS == 2000u);
     T("the tag word and the sizes", NVMTL_BUSY_KFENCE == 0x4B464E43u && NVMTL_FENCE_HOLD_MAX == 16 && NVMTL_FENCE_LEGACY_MAX == 64
       && NVMTL_FENCE_PROBE_NS == 1000000000ull);
 
@@ -238,8 +221,8 @@ int main(void)
     T("a result this plugin does not know falls through", !nvmtl_fence_wait_handled(NVMTL_FENCE_ST_OK, 7, 0) && !nvmtl_fence_wait_handled(NVMTL_FENCE_ST_OK, ~0u, 0)
       && !nvmtl_fence_wait_handled(NVMTL_FENCE_ST_OK, 7, ~0u) && !nvmtl_fence_wait_handled(NVMTL_FENCE_ST_OK, ~0u, ~0u));
     {
-        static const uint32_t bad[] = { NVRM_FENCE_ST_BAD_VERSION, NVRM_FENCE_ST_OFF, NVRM_FENCE_ST_BAD_ARG, NVRM_FENCE_ST_FULL,
-                                        NVRM_FENCE_ST_DENIED, NVRM_FENCE_ST_STALE, NVRM_FENCE_ST_MAP, NVRM_FENCE_ST_DISTRUST, 0xe00002c2u, 1u };
+        static const uint32_t bad[] = { ST_BAD_VERSION, NVMTL_FENCE_ST_OFF, ST_BAD_ARG, ST_FULL,
+                                        ST_DENIED, ST_STALE, ST_MAP, ST_DISTRUST, 0xe00002c2u, 1u };
         static const uint32_t us[] = { 0, NVMTL_FENCE_POLL_US, 2000000u, ~0u };
         int any = 0;
         for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)

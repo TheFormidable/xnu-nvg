@@ -87,7 +87,7 @@ without size queries, with and without a buffer), 1D/2D/array/3D reads, linear t
     nvgmetal_textures OUT/NVGMetal.bundle OUT/nvgmetal_textures.metallib [service] [--only SECTION,...]
 
 **RTX 5050, 14th K1 (2026-12-05 03:34Z): NVGMETAL_TEXTURES PASS 82/82**, 0 Xid, no refused unmap (out30 = m3 f2d9e12
-with #104 #106 #111 #112, runtime rt-109; `~/nullmoth-claude/k1/runs/nvgm14-33`). On the way there the probe's
+with #104 #106 #111 #112, runtime rt-109; `~/xnu-nvg-work/k1/runs/nvgm14-33`). On the way there the probe's
 sections isolated three faults outside this package: storage texture size queries (AIR→NVVM), the S3 state of kernels
 with no buffer (AIR→NVVM: `rw`, `sample`, `fstore-ng` failed and their `-buf` twins passed) and Private depth images
 whose sparse reservation vfd refused to unmap (runtime).
@@ -109,5 +109,5 @@ read-write tier 1, not all of it.
 
 ## Later
 
-- Reuse the fork's own `nvmtl_texrc.h` (texture recycling) once allocation shows up in profiles.
+- Reuse the reference driver's own `nvmtl_texrc.h` (texture recycling) once allocation shows up in profiles.
 - Texture atomics, texture buffers on a GPU (host test only), sparse textures (nvg_sparse.c has the binds).
