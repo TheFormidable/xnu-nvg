@@ -1,0 +1,55 @@
+# K1 boot 1 (build5, 2026-12-04): OpenCore data for this boot, from the NVUVMEXP stick (read only).
+# Log file: opencore-2026-12-04-084302.txt (OC log init 08:43:05Z), 101 lines.
+#
+# IMPORTANT: the log holds only boot.efi's own lines (AAPL: #[EB|...]): Misc/Debug is Target 67, DisplayLevel
+# 0x80000002 (errors and warnings only), so OpenCore's DEBUG_INFO lines - among them the OCAK kext-injection lines -
+# are not written. To get them next time: DisplayLevel 0x80000042 (adds DEBUG_INFO). Below: the boot-args lines and
+# the kernel-collection lines of the log, the stick's Kernel/Add list (what was injected), and the kernel's proof
+# that the injected kext loaded. Removed: board-id lines, disk/partition signatures and volume UUIDs.
+
+## Misc/Debug (config.plist)
+{"ApplePanic":true,"DisableWatchDog":true,"Target":67,"DisplayLevel":2147483650,"AppleDebug":true,"LogModules":"*","DisplayDelay":0,"SysReport":false}
+
+## boot.efi lines: boot-args, CSR, kernel collection
+08:500 00:162 AAPL: #[EB|KF] <"">
+08:662 00:161 AAPL: #[EB|MBA:CL] <"">
+08:822 00:160 AAPL: #[EB|MBA:NV] <"-nvkmsnosmooth -amfipassbeta ipc_control_port_options=0 revpatch=sbvmm,cpuname nvguvm.uvm_debug_prints=1 -v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1 amfi_get_out_of_my_way=1 amfi=0x80 kextlog=0x7E slide=186">
+08:987 00:165 AAPL: #[EB|MBA:KF] <"">
+09:148 00:160 AAPL: #[EB|MBA:OUT] <"-nvkmsnosmooth -amfipassbeta ipc_control_port_options=0 revpatch=sbvmm,cpuname nvguvm.uvm_debug_prints=1 -v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1 amfi_get_out_of_my_way=1 amfi=0x80 kextlog=0x7E slide=186">
+09:483 00:172 AAPL: #[EB.CSR.S|VAR] 0x00000A43
+10:780 00:160 AAPL: #[EB|KMR] 376172544
+13:397 00:162 AAPL: #[EB.LD.LKC|D] <"boot\System\Library\KernelCollections\BootKernelExtensions.kc.development">
+13:722 00:161 AAPL: #[EB.LD.LKC|R.2] <"boot\System\Library\KernelCollections\BootKernelExtensions.kc">
+15:431 01:708 AAPL: #[EB.LD.LKFS|-?] Ok(0)
+15:589 00:158 AAPL: #[EB.LD.LKC|-?] Ok(0)
+15:925 00:172 AAPL: #[EB|CSR:OUT] 0x00000A43
+
+## Kernel/Add on the stick (Enabled, BundlePath, ExecutablePath, MinKernel, Comment), injected into BootKernelExtensions.kc
+  True  Lilu.kext                    Contents/MacOS/Lilu            -       V1.7.3
+  True  AMFIAnchor.kext              Contents/MacOS/AMFIAnchor      20.0.0  V0.1.2 - enabled with NVAnchorInjector (NullMoth signing anchor)
+  True  NVAnchorInjector.kext        -                              20.0.0  NullMoth signing anchor - codeless, root sha256 a0a9fd77, leaf sha1 42d3da3a
+  True  AMFIPass.kext                Contents/MacOS/AMFIPass        20.0.0  V1.4.1
+  True  AppleALC.kext                Contents/MacOS/AppleALC        -       V1.9.9
+  True  AppleMCEReporterDisabler.kext -                              -       V1.2
+  True  CtlnaAHCIPort.kext           Contents/MacOS/CtlnaAHCIPort   20.0.0  V341.0.2
+  True  NVMeFix.kext                 Contents/MacOS/NVMeFix         18.0.0  V1.1.4
+  True  RealtekRTL8111.kext          Contents/MacOS/RealtekRTL8111  -       V2.4.2
+  True  RestrictEvents.kext          Contents/MacOS/RestrictEvents  -       V1.1.7
+  True  USBToolBox.kext              Contents/MacOS/USBToolBox      -       V1.2.0
+  True  UTBMap.kext                  -                              -       V1.1
+  True  VirtualSMC.kext              Contents/MacOS/VirtualSMC      -       V1.3.9
+  False NVRMUVMExp.kext              Contents/MacOS/NVRM            -       UVM test: NVRM with the nvUvmOps table and patch 621
+  False NVGUVM.kext                  Contents/MacOS/NVGUVM          -       UVM test: /dev/nvidia-uvm (U1)
+  False NVGFramebufferBridge.kext    Contents/MacOS/NVGFramebuffer  -       F1: NVGFramebuffer bridge (xnu-nvg)
+  True  XnuNvgRM.kext                Contents/MacOS/XnuNvgRM        -       K1: NVGRM (xnu-nvg)
+
+## Kernel log: the injected XnuNvgRM loading (times local, UTC-05:00)
+2026-12-04 03:43:52.225 Df kernel[0:499] Loading kext com.theformidable.xnu-nvg.NVGRM.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM executable loaded; 4031 pages at 0xffffff8004549000 (load tag 87).
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM calling module start function.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM registered class XnuNvgRM.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM has IOService subclass XnuNvgRM; enabling autounload.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM registered class XnuNvgRMT.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM has IOService subclass XnuNvgRMT; enabling autounload.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM is now started.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM loaded.
