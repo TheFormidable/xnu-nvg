@@ -143,6 +143,8 @@ int main(void) { @autoreleasepool {
         layer.contents = (__bridge id)surf[i];
         [CATransaction commit]; [CATransaction flush];
         NSEvent *ev; while ((ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])) [NSApp sendEvent:ev];
+        const double left = t0 + (f + 1) / 60.0 - now();   /* paced: the window stays up ~5 s, long enough to be seen */
+        if (left > 0) [NSThread sleepForTimeInterval:left];
     }
     const double secs = now() - t0;
     snprintf(why, sizeof why, "frames=%d seconds=%.2f fps=%.1f gl_ms_per_frame=%.2f", FRAMES, secs, FRAMES / secs, gpu * 1000 / FRAMES);
