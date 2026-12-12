@@ -1,0 +1,41 @@
+   1 IOSurface texture usage 0x7 (as asked), pixel format 80, 416x320, storage 1
+   1 binary archive /System/Library/PrivateFrameworks/RenderBox.framework/Resources/archive.metallib: not an NVGMetal archive (another maker's): taken as empty, its pipelines are compiled
+   1 device NVIDIA GeForce RTX 5050 on accelerator port 24579 (registry id 0x100000401) for rbrepro: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+  21 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes
+   1 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 12, baseVertex 0, baseInstance 0, core yes
+   3 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 16, baseVertex 0, baseInstance 0, core yes
+   1 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 18, baseVertex 0, baseInstance 0, core yes
+   1 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 19, baseVertex 0, baseInstance 0, core yes
+   2 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 20, baseVertex 0, baseInstance 0, core yes
+   1 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 30, baseVertex 0, baseInstance 0, core yes
+   1 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 35, baseVertex 0, baseInstance 0, core yes
+   1 drawIndexed: prim 4, 4 indices of type 0 at offset 0 (%4 = 0), buffer NVGMTLBuffer length 520 storage 1, instances 80, baseVertex 0, baseInstance 0, core yes
+   1 pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/rbrepro/22b5bd0d642960aac29191fca8b69fad82c2bf3d319c939aa891996ecdf07640: 86 KiB
+   1 pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/rbrepro/recipes.nvgrc: 25
+   1 pipeline recipes: 25 of 25 ready in 104 ms (0 refused, 0 of another build)
+   2 presentation: IOSurface 32 plane 0 imported: alloc 532480 vs granted 532480 (NVGA says 532480), 1664 bytes a row
+   1 presentation: IOSurface 54 plane 0 imported: alloc 532480 vs granted 532480 (NVGA says 532480), 1664 bytes a row
+   1 presentation: IOSurface 80 plane 0 imported: alloc 532480 vs granted 532480 (NVGA says 532480), 1664 bytes a row
+   1 presentation: IOSurface 82 plane 0 imported: alloc 532480 vs granted 532480 (NVGA says 532480), 1664 bytes a row
+   6 render pipeline accumulator_color: plane__vertex + accumulator_color_fragment: nvg_shader: fragment function accumulator_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   4 render pipeline filter_blur: plane__vertex + filter_blur_fragment: nvg_shader: fragment function filter_blur_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   2 render pipeline filter_color: plane__vertex + filter_color_fragment: nvg_shader: fragment function filter_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+3636 render pipeline path_edges: a render pipeline without a fragment function (depth-only or rasterization disabled) is not supported yet
+   2 render pipeline path_exterior: path_exterior_vertex + path_exterior_fragment: nvg_shader: fragment function path_exterior_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   1 render pipeline path_exterior_vertex + path_exterior_fragment: nvg_shader: fragment function path_exterior_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   3 render pipeline plane__vertex + accumulator_color_fragment: nvg_shader: fragment function accumulator_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   2 render pipeline plane__vertex + filter_blur_fragment: nvg_shader: fragment function filter_blur_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   1 render pipeline plane__vertex + filter_color_fragment: nvg_shader: fragment function filter_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   1 render pipeline plane__vertex + plane_color_fragment: nvg_shader: fragment function plane_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   2 render pipeline plane_color: plane__vertex + plane_color_fragment: nvg_shader: fragment function plane_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   1 render pipeline primitive__vertex + primitive_color_fragment: nvg_shader: fragment function primitive_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   2 render pipeline primitive_color: primitive__vertex + primitive_color_fragment: nvg_shader: fragment function primitive_color_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   8 render pipeline primitive_gradient: primitive_gradient_vertex + primitive_gradient_fragment: nvg_shader: fragment function primitive_gradient_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   4 render pipeline primitive_gradient_vertex + primitive_gradient_fragment: nvg_shader: fragment function primitive_gradient_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   6 render pipeline primitive_image: primitive_image_vertex + primitive_image_fragment: nvg_shader: fragment function primitive_image_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   3 render pipeline primitive_image_vertex + primitive_image_fragment: nvg_shader: fragment function primitive_image_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   4 render pipeline stroke_joins: stroke_joins_vertex + stroke_joins_fragment: nvg_shader: fragment function stroke_joins_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   2 render pipeline stroke_joins_vertex + stroke_joins_fragment: nvg_shader: fragment function stroke_joins_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   4 render pipeline stroke_lines: stroke_lines_vertex + stroke_lines_fragment: nvg_shader: fragment function stroke_lines_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss) (-3)
+   2 render pipeline stroke_lines_vertex + stroke_lines_fragment: nvg_shader: fragment function stroke_lines_fragment is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)
+   3 sampler lodAverage is iOS-only in Metal: ignored as on a Mac GPU

@@ -1,0 +1,8 @@
+nuevo 1 vacio 104.2 1disp 91.0 cb/s 35975
+instalado 1 vacio 102.1 1disp 87.7 cb/s 32792
+nuevo 2 vacio 109.9 1disp 104.6 cb/s 38600
+instalado 2 vacio 96.6 1disp 80.8 cb/s 39183
+nuevo 3 vacio 106.4 1disp 96.5 cb/s 33968
+instalado 3 vacio 100.1 1disp 134.4 cb/s 33963
+nuevo 4 vacio 92.7 1disp 96.8 cb/s 33569
+instalado 4 vacio 100.0 1disp 97.8 cb/s 31543
