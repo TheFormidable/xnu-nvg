@@ -1,0 +1,94 @@
+0	K	QuartzCore	dynamic_system_ootf_decimate	none	PIPE OK	RUN OK	
+1	K	QuartzCore	compute_apl	none	PIPE OK	RUN OK	
+2	K	QuartzCore	compute_apl_fast	none	PIPE OK	RUN OK	
+3	K	QuartzCore	sum_apl_and_compute_dimming_factor	none	PIPE OK	RUN OK	
+4	K	QuartzCore	rgb_to_420f	none	PIPE OK	RUN OK	
+5	K	QuartzCore	tile_downsample_1	none	PIPE FAIL	RUN -	tile_downsample_1: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+6	K	QuartzCore	tile_downsample_2	none	PIPE FAIL	RUN -	tile_downsample_2: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+7	K	QuartzCore	tile_downsample_4	none	PIPE FAIL	RUN -	tile_downsample_4: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+8	K	QuartzCore	tile_downsample_8	none	PIPE FAIL	RUN -	tile_downsample_8: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+9	K	QuartzCore	tile_simd_blur_27	none	PIPE FAIL	RUN -	tile_simd_blur_27: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+10	K	QuartzCore	tile_simd_blur_23	none	PIPE FAIL	RUN -	tile_simd_blur_23: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+11	K	QuartzCore	tile_simd_blur_19	none	PIPE FAIL	RUN -	tile_simd_blur_19: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+12	K	QuartzCore	tile_simd_blur_15	none	PIPE FAIL	RUN -	tile_simd_blur_15: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+13	K	QuartzCore	tile_simd_blur_11	none	PIPE FAIL	RUN -	tile_simd_blur_11: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+14	K	QuartzCore	tile_simd_blur_7	none	PIPE FAIL	RUN -	tile_simd_blur_7: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+15	K	QuartzCore	tile_simd_blur_5	none	PIPE FAIL	RUN -	tile_simd_blur_5: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+16	K	QuartzCore	tile_average_luma	none	PIPE FAIL	RUN -	tile_average_luma: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+17	K	QuartzCore	tile_average_luma_quad	none	PIPE FAIL	RUN -	tile_average_luma_quad: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+18	K	SkyLight	mipGenPolyphaseFast_Wodd_Hodd	none	PIPE OK	RUN OK	
+19	K	SkyLight	mipGenPolyphaseFast_Weven_Hodd	none	PIPE OK	RUN OK	
+20	K	SkyLight	mipGenPolyphaseFast_Wodd_Heven	none	PIPE OK	RUN OK	
+21	K	SkyLight	mipGenPolyphaseFast_Weven_Heven	none	PIPE OK	RUN OK	
+22	K	SkyLight	mipGenPolyphaseRef	none	PIPE OK	RUN OK	
+23	K	CoreImage	convert_rgb8_to_rgba8_texture	none	PIPE OK	RUN FAIL	HANG: command buffer status 3 after 20 s
+24	K	CoreImage	convert_rgb8_to_rgba8_buffer	none	PIPE OK	RUN OK	
+25	K	CoreImage	computeXFocalPlaneWeights	none	PIPE OK	RUN OK	
+26	K	CoreImage	applyXFocalPlaneRestriction	none	PIPE OK	RUN OK	
+27	K	CoreImage	disparityRefinementPreprocessing	none	PIPE OK	RUN OK	
+28	K	CoreImage	fpr_slm_shiftmap_calcminmax0	none	PIPE OK	RUN OK	
+29	K	CoreImage	fpr_slm_shiftmap_calcminmax1	none	PIPE OK	RUN OK	
+30	K	CoreImage	fpr_slm_shiftmap_calcminmax2	none	PIPE OK	RUN OK	
+31	K	CoreImage	fpr_slm_calc	none	PIPE OK	RUN OK	
+32	K	CoreImage	nearestNeighborDownsampling	none	PIPE OK	RUN OK	
+33	K	CoreImage	halfToAlphaBL	none	PIPE OK	RUN OK	
+34	K	CoreImage	halfToAlphaBL_RWS	none	PIPE OK	RUN OK	
+35	K	CoreImage	computeInverted3DGuideCovarianceMatrix	none	PIPE OK	RUN OK	
+36	K	CoreImage	compute3DCoefficients	none	PIPE OK	RUN OK	
+37	K	CoreImage	applyCoefficients	none	PIPE OK	RUN OK	
+38	K	CoreImage	applyCoefficientsSampling	none	PIPE OK	RUN OK	
+39	K	CoreImage	computeInverted4DGuideCovarianceMatrix	none	PIPE OK	RUN OK	
+40	K	CoreImage	compute4DCoefficients	none	PIPE OK	RUN OK	
+41	K	CoreImage	applyDepthAwareCoefficientsNoConstraints	none	PIPE OK	RUN OK	
+42	K	CoreImage	applyDepthAwareCoefficients	none	PIPE OK	RUN OK	
+43	K	CoreImage	applyDepthAwareCoefficientsSampling	none	PIPE OK	RUN OK	
+44	K	CoreImage	applyDepthAwareCoefficientsSamplingNoConstraints	none	PIPE OK	RUN OK	
+45	K	CoreImage	kernel_InitialConversion	none	PIPE OK	RUN OK	
+46	K	CoreImage	kernel_PyramidGenerateLevel	none	PIPE OK	RUN OK	
+47	K	CoreImage	kernel_PropagateDisparity	none	PIPE OK	RUN OK	
+48	K	CoreImage	kernel_UpscaleShiftmap	none	PIPE OK	RUN OK	
+49	K	CoreImage	kernel_SmoothDisparity	none	PIPE OK	RUN OK	
+50	K	CoreImage	CIPortraitBlur_preproc	none	PIPE OK	RUN OK	
+51	K	CoreImage	CIPortraitBlur_blur	none	PIPE OK	RUN OK	
+52	K	CoreImage	CIPortraitBlur_blurX	none	PIPE OK	RUN OK	
+53	K	CoreImage	CIPortraitBlur_blurY	none	PIPE OK	RUN OK	
+54	K	CoreImage	CIPortraitBlur_upsample	none	PIPE OK	RUN OK	
+55	K	CoreImage	depthFilterSeparableSlidingStacks_array	none	PIPE OK	RUN OK	
+56	K	CoreImage	renormalizeFromMPSImageEdgeModeZero	none	PIPE OK	RUN OK	
+57	K	CoreImage	renormalizeFromMPSImageEdgeModeZero_RWS	none	PIPE OK	RUN OK	
+58	K	CoreImage	CIDisparitySmoothing	none	PIPE OK	RUN OK	
+59	K	CoreImage	sparserendering_xhlrb_scan	zero	PIPE OK	RUN OK	
+60	K	CoreImage	sparserendering_xhlrb_scan	ones	PIPE OK	RUN OK	
+61	K	CoreImage	sparserendering_xhlrb_scan	two	PIPE OK	RUN OK	
+62	K	CoreImage	sparserendering_xhlrb_diffuse	zero	PIPE OK	RUN OK	
+63	K	CoreImage	sparserendering_xhlrb_diffuse	ones	PIPE OK	RUN OK	
+64	K	CoreImage	sparserendering_xhlrb_diffuse	two	PIPE OK	RUN OK	
+65	K	CoreImage	sparserendering_xhlrb_copy_back	zero	PIPE OK	RUN OK	
+66	K	CoreImage	sparserendering_xhlrb_copy_back	ones	PIPE OK	RUN OK	
+67	K	CoreImage	sparserendering_xhlrb_copy_back	two	PIPE OK	RUN OK	
+68	K	CoreImage	fbs_bistochastize_init	none	PIPE OK	RUN OK	
+69	K	CoreImage	fbs_bistochastize_iter	none	PIPE OK	RUN OK	
+70	K	CoreImage	fbs_bistochastize_final	none	PIPE OK	RUN OK	
+71	K	CoreImage	fbs_pcg_init	none	PIPE OK	RUN OK	
+72	K	CoreImage	fbs_pcg_iter1	none	PIPE OK	RUN OK	
+73	K	CoreImage	fbs_pcg_iter2	none	PIPE OK	RUN OK	
+74	K	CoreImage	fbs_pcg_iter3	none	PIPE OK	RUN OK	
+75	K	CoreImage	fbs_slice	none	PIPE OK	RUN OK	
+76	K	CoreImage	fbs_slice_trilinear	none	PIPE OK	RUN FAIL	HANG: command buffer status 3 after 20 s
+77	K	CoreImage	convertMPSHistogram	none	PIPE OK	RUN OK	
+78	K	CoreImage	computeHoughHistogram	none	PIPE OK	RUN OK	
+79	K	CoreImage	convertHoughHistogram	none	PIPE OK	RUN OK	
+80	K	CoreImage	slm_shiftmap_calcminmax0	none	PIPE OK	RUN OK	
+81	K	CoreImage	slm_shiftmap_calcminmax1	none	PIPE OK	RUN OK	
+82	K	CoreImage	slm_shiftmap_calcminmax2	none	PIPE OK	RUN OK	
+83	K	CoreImage	slm_calc	none	PIPE OK	RUN OK	
+84	K	CoreImage	slm_apply	none	PIPE OK	RUN OK	
+85	K	CoreImage	solverConstraints	none	PIPE OK	RUN OK	
+86	K	CoreImage	applySolverConstraints	none	PIPE OK	RUN OK	
+87	K	CoreImage	CIFaceMask_calc	none	PIPE OK	RUN OK	
+88	K	CoreImage	CIFaceMask_apply	none	PIPE OK	RUN OK	
+89	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc zero 80:1	PIPE OK	RUN OK	
+90	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc zero 115:1	PIPE OK	RUN OK	
+91	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc zero 80:0	PIPE OK	RUN OK	
+92	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc ones 80:1	PIPE OK	RUN FAIL	HANG: command buffer status 3 after 20 s
+93	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc ones 115:1	PIPE OK	RUN FAIL	HANG: command buffer status 3 after 20 s

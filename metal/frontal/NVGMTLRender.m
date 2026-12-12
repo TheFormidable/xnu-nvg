@@ -9,6 +9,7 @@
 #include "nvg_render.h"
 #include "nvg_s3_pipeline.h"
 #include "nvg_shader.h"
+#include "builtin/nvg_no_fragment_air.h"
 #import "NVGMTLArguments.h"
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLTextures.h"
@@ -187,8 +188,9 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     }
     if (vf.functionType != MTLFunctionTypeVertex) { if (error) *error = pipe_error(label, @"%@ is not a vertex function", vf.name); return nil; }
     if (ff && ff.functionType != MTLFunctionTypeFragment) { if (error) *error = pipe_error(label, @"%@ is not a fragment function", ff.name); return nil; }
-    /* nvg_shader builds vertex + fragment: the fragment's interface gives the vertex stage's outputs and the twin */
-    if (!ff) { if (error) *error = pipe_error(label, @"a render pipeline without a fragment function (depth-only or rasterization disabled) is not supported yet"); return nil; }
+    /* nvg_shader builds vertex + fragment: the fragment's interface gives the vertex stage's outputs and the twin. A pipeline
+     * without a fragment function (a depth/stencil-only pass: RenderBox's path_edges, thousands of refusals in K1 12-dic) gets
+     * the built-in empty one (builtin/nvg_no_fragment.ll) and writes no colour, as Metal leaves the colour attachments then */
     /* without the measured words of the graphics layout a vertex stage would compile without reaching its table */
     if (!device.graphicsLayoutMeasured) {
         if (error) *error = pipe_error(label, @"the bundle has no measured graphics layout (Resources/graphics-layout/rules.txt, vertex.txt, fragment.txt)");
@@ -199,6 +201,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     struct nvg_render_pipeline_desc pd;
     NSString *bad = pipeline_desc(d, &pd);
     if (bad) { if (error) *error = pipe_error(label, @"%@", bad); return nil; }
+    if (!ff) for (unsigned i = 0; i < 8; i++) pd.color[i].write_mask = 0;
 
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = device; p->_label = label; p->_vertex = vf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
@@ -211,9 +214,10 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     struct render_src *k = &p->_src;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->vair = vf.air.bytes; k->vair_len = vf.air.length;
-    k->fair = ff.air.bytes; k->fair_len = ff.air.length;
+    if (ff) { k->fair = ff.air.bytes; k->fair_len = ff.air.length; }
+    else { k->fair = nvg_no_fragment_air; k->fair_len = sizeof nvg_no_fragment_air; }
     snprintf(k->ventry, sizeof k->ventry, "%s", vf.name.UTF8String);
-    snprintf(k->fentry, sizeof k->fentry, "%s", ff.name.UTF8String);
+    snprintf(k->fentry, sizeof k->fentry, "%s", ff ? ff.name.UTF8String : NVG_NO_FRAGMENT_ENTRY);
     if ((vf.fcArgument && !(k->vfc = strdup(vf.fcArgument.UTF8String))) || (ff.fcArgument && !(k->ffc = strdup(ff.fcArgument.UTF8String)))) {
         if (error) *error = pipe_error(label, @"no memory"); return nil;
     }
@@ -312,9 +316,10 @@ static NVGMTLRenderReflection *render_reflection(MTLRenderPipelineDescriptor *d,
     NVGMTLFunction *vf = (NVGMTLFunction *)d.vertexFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
     NSError *e = nil;
     NSArray<MTLArgument *> *va = NVGMTLArgsArguments(vf, &e);
-    NSArray<MTLArgument *> *fa = va ? NVGMTLArgsArguments(ff, &e) : nil;
+    /* no fragment function: no fragment arguments */
+    NSArray<MTLArgument *> *fa = va ? (ff ? NVGMTLArgsArguments(ff, &e) : @[]) : nil;
     NSArray<id<MTLBinding>> *vb = fa ? NVGMTLArgsBindings(vf, &e) : nil;
-    NSArray<id<MTLBinding>> *fb = vb ? NVGMTLArgsBindings(ff, &e) : nil;
+    NSArray<id<MTLBinding>> *fb = vb ? (ff ? NVGMTLArgsBindings(ff, &e) : @[]) : nil;
     if (!fb) {
         if (error) *error = pipe_error(d.label, @"reflection was asked for and cannot be made: %@", e.localizedDescription ?: @"no reason");
         return nil;
@@ -656,13 +661,15 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
     /* 29th K1: a Xid 69 on the 3D class's indexed draw (DRAW_INDEX_BUFFER_BEGIN_END_B, count 4) in SecurityAgent.
      * The first indexed draws of each process are logged with everything that reaches the class, to find which one. */
     static int logged;
-    if (__atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 32) {
+    if (__atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 64) {
         struct nvg_buffer *core = ib && [(id)ib respondsToSelector:@selector(core)] ? [(NVGMTLBuffer *)ib core] : NULL;
         NVGMTLLog("drawIndexed: prim %lu, %lu indices of type %lu at offset %lu (%%4 = %lu), buffer %s length %lu storage %lu, "
-                  "instances %lu, baseVertex %ld, baseInstance %lu, core %s",
+                  "instances %lu, baseVertex %ld, baseInstance %lu, core %s; pipeline %s (%p%s), depth-stencil %p",
                   (unsigned long)t, (unsigned long)n, (unsigned long)it, (unsigned long)io, (unsigned long)(io % 4),
                   ib ? object_getClassName(ib) : "nil", (unsigned long)ib.length, (unsigned long)ib.storageMode,
-                  (unsigned long)ic, (long)bv, (unsigned long)bi, core ? "yes" : "NO");
+                  (unsigned long)ic, (long)bv, (unsigned long)bi, core ? "yes" : "NO",
+                  _pipeline ? (((NVGMTLRenderPipelineState *)_pipeline).label ?: @"").UTF8String : "NONE", (__bridge void *)_pipeline,
+                  _skip ? ", placeholder" : "", (__bridge void *)_dss);
     }
     if (_skip) return;
     nvg_render_draw_indexed(_c, (uint32_t)t, (uint32_t)n, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io, (uint32_t)ic,
