@@ -85,6 +85,11 @@ void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t
  * textures, samplers, storage textures or the heap do not: pb41's otex, oimg and oheap show words that follow what the
  * kernel uses, which pb42 swept: nvg_s3_state_compute_used (below), which nvg_shader uses for both layouts. */
 #define NVG_S3_ARGS_LAYOUT_FP 0x0d2611a5200dfc98ull
+/* The same compute layout with the tessellation stages (NVG_TESSELLATION=1: the heap set and the push range also carry
+ * TESS_CONTROL|TESS_EVAL, which changes the fingerprint). pb50 (K1 11-dic 23:15, k1-results/oracles-20261211-231551)
+ * exported pb41's compute pipelines under it: donor, nvgl, nvgls, otex, oimg, oheap carry exactly the words they carry
+ * under NVG_S3_ARGS_LAYOUT_FP (tools/s3_states.py; the rows of test_s3_state.c), so the same rules apply. */
+#define NVG_S3_ARGS_TESS_LAYOUT_FP 0xf3a76a5eb989f60cull
 void nvg_s3_state_compute_table(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t threadgroup_bytes,
                                 int reads_table);
 
