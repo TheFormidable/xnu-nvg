@@ -24,7 +24,7 @@ static VkPhysicalDeviceMemoryProperties g_memprops;
 static int in_coding, begun, decodes, copies, barriers, sessions_created, params_created, bad_calls;
 static uint32_t g_nslots, g_img_w, g_img_h;
 static VkFormat g_format;
-static int g_refuse_444 = 1, g_cur_chroma, g_distinct, g_codec;   /* g_codec: 1 H.264, 2 HEVC, 4 AV1, 8 VP9 */
+static int g_refuse_444 = 1, g_cur_chroma, g_distinct, g_sep, g_codec;   /* g_codec: 1 H.264, 2 HEVC, 4 AV1, 8 VP9 */
 #define BAD(msg) do { printf("double: %s\n", msg); bad_calls++; } while (0)
 
 static VkResult VKAPI_CALL f_CreateInstance(const VkInstanceCreateInfo *i, const VkAllocationCallbacks *a, VkInstance *o) { (void)i; (void)a; *o = (VkInstance)(uintptr_t)8; return VK_SUCCESS; }
@@ -193,7 +193,7 @@ static VkResult VKAPI_CALL f_BeginCmd(VkCommandBuffer c, const VkCommandBufferBe
 static VkResult VKAPI_CALL f_EndCmd(VkCommandBuffer c) { (void)c; if (!g_cmd_open || in_coding) BAD("EndCommandBuffer inside video coding scope"); g_cmd_open = 0; return VK_SUCCESS; }
 static VkResult VKAPI_CALL f_ResetCmd(VkCommandBuffer c, VkCommandBufferResetFlags f) { (void)c; (void)f; g_cmd_open = 0; return VK_SUCCESS; }
 
-static int g_av1_pics, g_vp9_pics, g_grain_pics;
+static int g_hint_bits, g_av1_pics, g_vp9_pics, g_grain_pics;
 static void VKAPI_CALL f_CmdBegin(VkCommandBuffer c, const VkVideoBeginCodingInfoKHR *b)
 {
     (void)c; if (in_coding) BAD("nested begin"); in_coding = 1; begun++;
@@ -247,7 +247,9 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
     CHECK(d->dstPictureResource.codedExtent.width > 0 && d->dstPictureResource.codedExtent.width <= g_img_w && d->dstPictureResource.codedExtent.height <= g_img_h);
     struct dimg *setup_img = (struct dimg *)((uintptr_t)d->pSetupReferenceSlot->pPictureResource->imageViewBinding - 1);
     struct dimg *dst_img = (struct dimg *)((uintptr_t)d->dstPictureResource.imageViewBinding - 1);
-    CHECK((setup_img == dst_img) == !g_distinct);
+    /* a hardware whose output and DPB picture coincide still writes pictures with film grain to a separate one, and only those */
+    g_sep = g_distinct || (g_codec == 4 && ((const VkVideoDecodeAV1PictureInfoKHR *)d->pNext)->pStdPictureInfo->flags.apply_grain);
+    CHECK((setup_img == dst_img) == !g_sep);
     CHECK(setup_img->usage & VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR);
     CHECK(dst_img->usage & VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR);
     for (uint32_t i = 0; i < d->referenceSlotCount; i++) {
@@ -265,6 +267,8 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
         CHECK(((bs[a->frameHeaderOffset] >> 3) & 15) == 3 || ((bs[a->frameHeaderOffset] >> 3) & 15) == 6);   /* the frame header OBU (or OBU_FRAME) */
         CHECK(a->frameHeaderOffset < d->srcBufferRange);
         CHECK(a->tileCount == (uint32_t)pi->pTileInfo->TileCols * pi->pTileInfo->TileRows && a->tileCount >= 1);
+        for (int i = 0; i < 3; i++) CHECK(pi->pLoopRestoration->LoopRestorationSize[i] >= (i == 0) && pi->pLoopRestoration->LoopRestorationSize[i] <= 3);   /* log2 - 5: chroma units may be 32 */
+        for (int i = 0; i < 8; i++) CHECK(pi->pCDEF->cdef_y_sec_strength[i] <= 3 && pi->pCDEF->cdef_uv_sec_strength[i] <= 3);                          /* as coded */
         uint32_t last_end = 0;
         for (uint32_t i = 0; i < a->tileCount; i++) {
             CHECK(a->pTileSizes[i] > 0 && a->pTileOffsets[i] >= last_end && a->pTileOffsets[i] + a->pTileSizes[i] <= d->srcBufferRange);
@@ -284,6 +288,12 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
         if (pi->primary_ref_frame != STD_VIDEO_AV1_PRIMARY_REF_NONE) CHECK(a->referenceNameSlotIndices[pi->primary_ref_frame] >= 0);
         for (uint32_t i = 0; i < d->referenceSlotCount; i++) { const VkVideoDecodeAV1DpbSlotInfoKHR *s = d->pReferenceSlots[i].pNext; CHECK(s && s->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_DPB_SLOT_INFO_KHR && s->pStdReferenceInfo); }
         CHECK(d->pSetupReferenceSlot->pNext && ((const VkVideoDecodeAV1DpbSlotInfoKHR *)d->pSetupReferenceSlot->pNext)->pStdReferenceInfo->OrderHint == pi->OrderHint);
+        uint8_t bias = 0;                      /* a picture's sign bias names its own references that come later in output order */
+        for (int i = 0; i < 7; i++) for (uint32_t k = 0; k < d->referenceSlotCount; k++) if (d->pReferenceSlots[k].slotIndex == a->referenceNameSlotIndices[i]) {
+            int h = ((const VkVideoDecodeAV1DpbSlotInfoKHR *)d->pReferenceSlots[k].pNext)->pStdReferenceInfo->OrderHint, w = 1 << (g_hint_bits - 1), df = h - pi->OrderHint;
+            if (((df & (w - 1)) - (df & w)) > 0) bias |= (uint8_t)(1u << (i + 1));
+        }
+        if (g_hint_bits) CHECK(((const VkVideoDecodeAV1DpbSlotInfoKHR *)d->pSetupReferenceSlot->pNext)->pStdReferenceInfo->RefFrameSignBias == bias);
         g_av1_pics++; if (pi->flags.apply_grain) g_grain_pics++;
         goto done;
     }
@@ -337,7 +347,7 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
 done:
     setup_img->valid[d->pSetupReferenceSlot->slotIndex] = 1; dst_img->valid[d->dstPictureResource.baseArrayLayer] = 1;
     setup_img->layout[d->pSetupReferenceSlot->slotIndex] = VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
-    dst_img->layout[d->dstPictureResource.baseArrayLayer] = g_distinct ? VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR : VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
+    dst_img->layout[d->dstPictureResource.baseArrayLayer] = g_sep ? VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR : VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
 }
 static void VKAPI_CALL f_CmdCopy(VkCommandBuffer c, VkImage i, VkImageLayout l, VkBuffer b, uint32_t n, const VkBufferImageCopy *r)
 {
@@ -385,10 +395,10 @@ static PFN_vkVoidFunction VKAPI_CALL f_gipa(VkInstance i, const char *name)
 
 
 /* ---------------------------------------------------------------- AV1 and VP9 clips (IVF) */
-static int run_ivf(const char *codec, const char *path, int want_frames, uint32_t want_w, uint32_t want_h, int grain, int refused)
+static int run_ivf(const char *codec, const char *path, int want_frames, uint32_t want_w, uint32_t want_h, int grain, int refused)   /* grain: 1 distinct hardware, 2 coincide */
 {
     int is_av1 = !strcmp(codec, "av1");
-    g_codec = is_av1 ? 4 : 8; g_distinct = grain;
+    g_codec = is_av1 ? 4 : 8; g_distinct = grain == 1;
     nvg_ivf iv; if (nvg_ivf_load(&iv, path)) { printf("cannot read %s\n", path); return 2; }
     nvg_video *v; char why[256];
     int rc = nvg_video_open(f_gipa, "test", &v, why, sizeof why);
@@ -408,6 +418,7 @@ static int run_ivf(const char *codec, const char *path, int want_frames, uint32_
             o += h + l + sz;
         }
         CHECK(av1c_n > 4);
+        nvg_av1_dec *sd = malloc(sizeof *sd); nvg_av1_init(sd); CHECK(nvg_av1_parse_seq_obus(sd, av1c + 4, av1c_n - 4, NULL, NULL) == 0); g_hint_bits = sd->seq.order_hint_bits; free(sd);
     }
     rc = nvg_vdec_probe(v, is_av1 ? NVG_VCODEC_AV1 : NVG_VCODEC_VP9, is_av1 ? av1c : NULL, av1c_n, 0, why, sizeof why);
     if (refused) {            /* a format the build cannot read back (4:4:4, monochrome): refused with a reason, never decoded wrongly */
@@ -517,10 +528,10 @@ static size_t to_lenpfx(int hevc, const uint8_t *buf, const nvg_nal *nals, size_
 int main(int argc, char **argv)
 {
     if (argc < 3) return 2;
-    if (!strcmp(argv[1], "av1") || !strcmp(argv[1], "vp9")) {          /* test_video av1|vp9 FILE.ivf [WxH] [FRAMES] [grain] */
+    if (!strcmp(argv[1], "av1") || !strcmp(argv[1], "vp9")) {          /* test_video av1|vp9 FILE.ivf [WxH] [FRAMES] [grain|grain-coincide|refused] */
         uint32_t w = 0, h = 0; int frames = argc > 4 ? atoi(argv[4]) : 0;
         if (argc > 3 && strcmp(argv[3], "-")) sscanf(argv[3], "%ux%u", &w, &h);
-        return run_ivf(argv[1], argv[2], frames, w, h, argc > 5 && !strcmp(argv[5], "grain"), argc > 5 && !strcmp(argv[5], "refused"));
+        return run_ivf(argv[1], argv[2], frames, w, h, argc > 5 ? (!strcmp(argv[5], "grain") ? 1 : !strcmp(argv[5], "grain-coincide") ? 2 : 0) : 0, argc > 5 && !strcmp(argv[5], "refused"));
     }
     int vt = !strncmp(argv[1], "vt-", 3); const char *cn = argv[1] + (vt ? 3 : 0);
     int hevc = !strcmp(cn, "hevc"); g_is_h264 = !hevc;

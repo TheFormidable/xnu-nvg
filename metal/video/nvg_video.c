@@ -365,7 +365,9 @@ struct nvg_vdec {
     VkVideoSessionKHR session; VkDeviceMemory *sess_mem; uint32_t nsess_mem;
     VkVideoSessionParametersKHR params;
     VkImage dpb_img, out_img; VkDeviceMemory dpb_mem, out_mem; VkImageView dpb_view, out_view;
-    VkFormat format; int distinct; uint32_t nslots, img_w, img_h;
+    VkFormat format; int distinct, coincide;   /* coincide: the DPB picture can be the output; both set: only pictures with film grain use out_img */
+    uint8_t slot_out[NVG_FDPB_SLOTS];       /* the slot's output picture is in out_img */
+    uint32_t nslots, img_w, img_h;
     VkCommandPool pool; VkCommandBuffer cmd; VkFence fence; VkQueryPool qp;
     buf bs, stage;
     uint32_t bs_off_align, bs_size_align;
@@ -552,8 +554,7 @@ static int build_session(nvg_vdec *d, char *why, size_t wl)
     }
     (void)ci;
     int coincide = (c.dc.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_COINCIDE_BIT_KHR) != 0;
-    if (d->film_grain) coincide = 0;                /* the grain is applied on the way to a separate output picture */
-    d->distinct = !coincide;
+    d->coincide = coincide; d->distinct = !coincide || d->film_grain;     /* grain is applied on the way to a separate output picture, also where the two coincide */
     d->bs_off_align = (uint32_t)c.c.minBitstreamBufferOffsetAlignment ? (uint32_t)c.c.minBitstreamBufferOffsetAlignment : 1;
     d->bs_size_align = (uint32_t)c.c.minBitstreamBufferSizeAlignment ? (uint32_t)c.c.minBitstreamBufferSizeAlignment : 1;
     uint32_t gw = c.c.pictureAccessGranularity.width ? c.c.pictureAccessGranularity.width : 1, gh = c.c.pictureAccessGranularity.height ? c.c.pictureAccessGranularity.height : 1;
@@ -562,10 +563,6 @@ static int build_session(nvg_vdec *d, char *why, size_t wl)
     uint32_t maxdpb = c.c.maxDpbSlots;
     if (d->frame_codec) {
         if (maxdpb < 9) { say(why, wl, "the hardware offers %u DPB slots, %s needs 9 (eight reference names and the current picture)", maxdpb, codec_name(d->codec)); return NVG_VIDEO_E_UNSUPPORTED; }
-        if (d->film_grain && !(c.dc.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_DISTINCT_BIT_KHR)) {
-            say(why, wl, "the stream uses film grain and the hardware cannot write a separate output picture: grain would not be applied"); return NVG_VIDEO_E_UNSUPPORTED;
-        }
-        if (d->film_grain) d->distinct = 1;
         d->nslots = maxdpb < NVG_FDPB_SLOTS ? maxdpb : NVG_FDPB_SLOTS;
         nvg_fdpb_init(&d->fdpb, (int)d->nslots);
     } else {
@@ -1064,9 +1061,10 @@ static int fc_decode_av1(nvg_vdec *d, const uint8_t *sample, nvg_av1_pic *pic, u
         nref++;
     }
     for (int k = 0; k < nref; k++) ref_res[k].baseArrayLayer = (uint32_t)ref_slot[k].slotIndex;
+    int sep = d->distinct && (!d->coincide || pic->apply_grain);          /* without grain the output must be the DPB picture where they coincide */
     VkExtent2D ext = { pic->up_w, pic->h };
     setup_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, d->dpb_view };
-    dst_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, d->distinct ? d->out_view : d->dpb_view };
+    dst_res = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, ext, (uint32_t)cur, sep ? d->out_view : d->dpb_view };
     setup_dpb = (VkVideoDecodeAV1DpbSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_DPB_SLOT_INFO_KHR, NULL, &pic->setup_info };
     setup_slot = (VkVideoReferenceSlotInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_REFERENCE_SLOT_INFO_KHR, &setup_dpb, cur, &setup_res };
     begin_slot[nref] = setup_slot; begin_slot[nref].slotIndex = -1;
@@ -1076,7 +1074,7 @@ static int fc_decode_av1(nvg_vdec *d, const uint8_t *sample, nvg_av1_pic *pic, u
     rc = submit_decode(d, &di, begin_slot, (uint32_t)nref + 1, why, wl);
     nvg_fdpb_done(&d->fdpb, cur);
     if (rc) return rc;
-    d->slot_w[cur] = pic->up_w; d->slot_h[cur] = pic->h;
+    d->slot_w[cur] = pic->up_w; d->slot_h[cur] = pic->h; d->slot_out[cur] = (uint8_t)sep;
     nvg_fdpb_refresh(&d->fdpb, (unsigned)pic->refresh_flags, cur);
     if (pic->show_frame) return fc_emit(d, cur, pic->up_w, pic->h, user, out, nout, why, wl);
     return 0;
@@ -1155,7 +1153,7 @@ static int fc_decode_vp9(nvg_vdec *d, const uint8_t *fr, size_t n, nvg_vp9_hdr *
     rc = submit_decode(d, &di, begin_slot, (uint32_t)nref + 1, why, wl);
     nvg_fdpb_done(&d->fdpb, cur);
     if (rc) return rc;
-    d->slot_w[cur] = h->width; d->slot_h[cur] = h->height;
+    d->slot_w[cur] = h->width; d->slot_h[cur] = h->height; d->slot_out[cur] = (uint8_t)d->distinct;
     nvg_fdpb_refresh(&d->fdpb, (unsigned)h->refresh_flags, cur);
     if (h->show_frame) return fc_emit(d, cur, h->width, h->height, user, out, nout, why, wl);
     return 0;
@@ -1275,8 +1273,9 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
         int rc = buf_create(d, &d->stage, need, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 1, why, wl);
         if (rc) return rc;
     }
-    VkImage img = d->distinct ? d->out_img : d->dpb_img;
-    VkImageLayout rest = d->distinct ? VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR : VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
+    int sep = d->distinct && (!d->frame_codec || d->slot_out[f->slot]);
+    VkImage img = sep ? d->out_img : d->dpb_img;
+    VkImageLayout rest = sep ? VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR : VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
     VkCommandBuffer cb = d->cmd;
     v->vk.ResetCommandBuffer(cb, 0);
     VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
@@ -1335,7 +1334,6 @@ static int probe_frame_codec(nvg_video *v, int codec, const uint8_t *x, size_t n
     if (r) { say(why, wl, "the hardware does not decode this profile (%s, %d-bit): %d", codec_name(codec), depth, r); return NVG_VIDEO_E_UNSUPPORTED; }
     if (w > c.c.maxCodedExtent.width || h > c.c.maxCodedExtent.height) { say(why, wl, "%ux%u is larger than the hardware's %ux%u", w, h, c.c.maxCodedExtent.width, c.c.maxCodedExtent.height); return NVG_VIDEO_E_UNSUPPORTED; }
     if (c.c.maxDpbSlots < 9) { say(why, wl, "the hardware offers %u DPB slots, %s needs 9", c.c.maxDpbSlots, codec_name(codec)); return NVG_VIDEO_E_UNSUPPORTED; }
-    if (fg && !(c.dc.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_DISTINCT_BIT_KHR)) { say(why, wl, "film grain needs a separate output picture the hardware does not offer"); return NVG_VIDEO_E_UNSUPPORTED; }
     return NVG_VIDEO_OK;
 }
 
