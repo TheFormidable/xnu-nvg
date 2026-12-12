@@ -237,3 +237,30 @@ OSStatus NVGVideoDecoder_CreateInstance(FourCharCode codec, CFAllocatorRef alloc
     *out = o;
     return NVG_VT_OK;
 }
+
+/* In-process registration. VideoToolbox lists a bundle of /Library/Video/Plug-Ins only when Apple signed it (CoreMedia checks each
+ * one against Apple's code requirement: K1 12-dic, -12906 and not in VTCopyVideoDecoderList), so whoever loads this library registers it. */
+extern OSStatus VTRegisterVideoDecoderWithInfo(FourCharCode, CFDictionaryRef, void *factory);
+
+__attribute__((visibility("default")))
+OSStatus NVGVideoDecoder_Register(void)
+{
+    static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+    static const struct { FourCharCode codec; CFStringRef id; } c[] = {
+        { 'avc1', CFSTR("org.xnu-nvg.nvgvideo.decoder.avc1") }, { 'hvc1', CFSTR("org.xnu-nvg.nvgvideo.decoder.hvc1") }, { 'hev1', CFSTR("org.xnu-nvg.nvgvideo.decoder.hev1") } };
+    static unsigned done;                                   /* codecs registered; a second call adds nothing */
+    OSStatus e = NVG_VT_OK;
+    pthread_mutex_lock(&m);
+    CFNumberRef rating = num(100);
+    for (; !e && done < sizeof c / sizeof *c; done += !e) {
+        const void *k[] = { CFSTR("CMClassImplementationID"), CFSTR("CMClassImplementationName"), CFSTR("VTIsHardwareAccelerated"), CFSTR("VTRating") };
+        const void *v[] = { c[done].id, CFSTR("NVGVideo H.264/HEVC (Vulkan Video)"), kCFBooleanTrue, rating };
+        CFDictionaryRef info = CFDictionaryCreate(NULL, k, v, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        e = VTRegisterVideoDecoderWithInfo(c[done].codec, info, (void *)NVGVideoDecoder_CreateInstance);
+        CFRelease(info);
+    }
+    CFRelease(rating);
+    pthread_mutex_unlock(&m);
+    if (e) os_log_error(lg(), "VTRegisterVideoDecoderWithInfo: %d", (int)e);
+    return e;
+}
