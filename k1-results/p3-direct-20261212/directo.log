@@ -1,0 +1,722 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-12 16:08:57.559 A  nvgmetal_present[5476:a142] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-12 16:08:57.560 A  nvgmetal_present[5476:a142] (libsystem_info.dylib) Retrieve User by ID
+2026-12-12 16:08:57.560 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b5708120] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-12 16:08:57.560 A  nvgmetal_present[5476:a142] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-12 16:08:57.561 A  nvgmetal_present[5476:a142] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-12 16:08:57.561 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b570bc50] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d000b6 class=0x0 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x204 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d000b7 class=0x0 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b7 cmd=0x288 size=3076 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x201 size=128 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x202 size=40 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x205 size=32 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000b6 native_object=0xcaf00000
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d000b6 native_object=0xcaf00000 va_size=0x10000000000
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xc1d000b6 object=0xbeef0003 class=0x80 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x202 size=40 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x201 size=128 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x202 size=40 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x205 size=32 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x102 size=108 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #1: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade: the 1 calls before (a refusal):
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:08:58.098 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade: the 8 calls before (a refusal):
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc01c4634 ok
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0202 class=0x70 status=0x0
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x80110 attr=0x16000000 size=0x10000 free=0x0
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x275 size=268 status=0x0
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef0032 class=0x2081 status=0x0
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000b6 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000b6 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-12 16:08:58.101 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #5: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade: the 5 calls before (a refusal):
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc020462a rc=-1 errno=95
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20803d07 size=1 status=0x0
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x201 size=128 status=0x0
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x205 size=32 status=0x0
+2026-12-12 16:08:58.103 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.171 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x410c0000
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:08:58.172 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/nvgmetal_present/8d765d04344ef41b34f0dbb11751290dbc04cbe8fd1301619618cfe642b0b823: 0 KiB
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/nvgmetal_present/recipes.nvgrc: 0
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ICB               YES
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+2026-12-12 16:08:58.343 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 7427 (registry id 0x10000041b) for nvgmetal_present: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-12 16:08:58.344 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: IOSurface texture usage 0x5 (as asked), pixel format 80, 256x128, storage 1
+2026-12-12 16:08:58.346 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 83 plane 0 imported: alloc 131072 vs granted 131072 (NVGA says 131072), 1024 bytes a row
+2026-12-12 16:08:58.383 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: IOSurface texture usage 0x3 (as asked), pixel format 10, 128x64, storage 1
+2026-12-12 16:08:58.384 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 85 plane 0 imported: alloc 8192 vs granted 8192 (NVGA says 8192), 128 bytes a row
+2026-12-12 16:08:58.385 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 85 plane 1 imported: alloc 4096 vs granted 4096 (NVGA says 4096), 128 bytes a row
+2026-12-12 16:08:58.390 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 86 plane 0 BGRA8Unorm 200x96: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 200x96 out with rows of 896 bytes at offset 0, not the 832 bytes a row the memory has (alloc 86016)
+2026-12-12 16:08:58.390 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 86 plane 0: the CPU route without CPU copies (the GPU copies from and to the plane's own pages)
+2026-12-12 16:08:58.399 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 92 plane 0 BGRA8Unorm_sRGB 200x96: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm_sRGB 200x96 out with rows of 896 bytes at offset 0, not the 832 bytes a row the memory has (alloc 86016)
+2026-12-12 16:08:58.409 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 115 plane 0 RGBA16Float 200x96: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear RGBA16Float 200x96 out with rows of 1664 bytes at offset 0, not the 1600 bytes a row the memory has (alloc 159744)
+2026-12-12 16:08:58.418 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 116 plane 0 BGR10A2Unorm 200x96: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGR10A2Unorm 200x96 out with rows of 896 bytes at offset 0, not the 832 bytes a row the memory has (alloc 86016)
+2026-12-12 16:08:58.426 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 272 plane 0 imported: alloc 24576 vs granted 24576 (NVGA says 24576), 256 bytes a row
+2026-12-12 16:08:58.430 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 273 plane 0 RG8Unorm 200x96: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear RG8Unorm 200x96 out with rows of 512 bytes at offset 0, not the 448 bytes a row the memory has (alloc 49152)
+2026-12-12 16:08:58.435 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: IOSurface texture usage 0x15 (as asked), pixel format 80, 200x96, storage 0
+2026-12-12 16:08:58.435 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 353 plane 0 BGRA8Unorm 200x96: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 200x96 out with rows of 896 bytes at offset 0, not the 832 bytes a row the memory has (alloc 86016)
+2026-12-12 16:08:58.438 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 354 plane 0 imported: alloc 8192 vs granted 8192 (NVGA says 8192), 128 bytes a row
+2026-12-12 16:08:58.441 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 354 plane 1 imported: alloc 4096 vs granted 4096 (NVGA says 4096), 128 bytes a row
+2026-12-12 16:08:58.478 A  nvgmetal_present[5479:a154] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-12 16:08:58.479 A  nvgmetal_present[5479:a154] (libsystem_info.dylib) Retrieve User by ID
+2026-12-12 16:08:58.479 Df nvgmetal_present[5479:a154] [com.apple.xpc:connection] [0x7f83f5904ec0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-12 16:08:58.479 A  nvgmetal_present[5479:a154] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-12 16:08:58.480 A  nvgmetal_present[5479:a154] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-12 16:08:58.480 Df nvgmetal_present[5479:a154] [com.apple.xpc:connection] [0x7f83f5808be0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d000bb class=0x0 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x204 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d000bc class=0x0 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bc cmd=0x288 size=3076 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x201 size=128 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x202 size=40 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x205 size=32 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000bb native_object=0xcaf00000
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d000bb native_object=0xcaf00000 va_size=0x10000000000
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xc1d000bb object=0xbeef0003 class=0x80 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x202 size=40 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x201 size=128 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x202 size=40 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x205 size=32 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x102 size=108 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #1: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade: the 1 calls before (a refusal):
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:08:58.983 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade: the 8 calls before (a refusal):
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc01c4634 ok
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0202 class=0x70 status=0x0
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x80110 attr=0x16000000 size=0x10000 free=0x0
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x275 size=268 status=0x0
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef0032 class=0x2081 status=0x0
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000bb object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000bb object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-12 16:08:58.984 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #5: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade: the 5 calls before (a refusal):
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc020462a rc=-1 errno=95
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20803d07 size=1 status=0x0
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x201 size=128 status=0x0
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0x205 size=32 status=0x0
+2026-12-12 16:08:58.985 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x449d0000
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:08:59.043 Df nvgmetal_present[5479:a154] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/nvgmetal_present/8d765d04344ef41b34f0dbb11751290dbc04cbe8fd1301619618cfe642b0b823: 0 KiB
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/nvgmetal_present/recipes.nvgrc: 0
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: ICB               YES
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 7171 (registry id 0x10000041b) for nvgmetal_present: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-12 16:08:59.217 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: IOSurface texture usage 0x5 (as asked), pixel format 80, 256x128, storage 0
+2026-12-12 16:08:59.220 Df nvgmetal_present[5479:a154] (NVGMetal) NVGMetal: presentation: IOSurface 369 plane 0 imported: alloc 131072 vs granted 131072 (NVGA says 131072), 1024 bytes a row
+2026-12-12 16:08:59.224 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: IOSurface texture usage 0x1 (as asked), pixel format 80, 256x128, storage 0
+2026-12-12 16:08:59.227 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 369 plane 0 imported: alloc 131072 vs granted 131072 (NVGA says 131072), 1024 bytes a row
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/nvgmetal_present/8d765d04344ef41b34f0dbb11751290dbc04cbe8fd1301619618cfe642b0b823: 0 KiB
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ICB               YES
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+2026-12-12 16:08:59.853 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 7427 (registry id 0x10000041b) for nvgmetal_present: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-12 16:08:59.854 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: IOSurface texture usage 0x0 (Unknown: any use), pixel format 80, 64x64, storage 1
+2026-12-12 16:08:59.855 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 66 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-12 16:08:59.857 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 380 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 420 plane 0 imported: alloc 32768 vs granted 32768 (NVGA says 32768), 512 bytes a row
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=48 client=0xc1d000b6 device=0xbeef0003 event_fd=48 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=32198
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=48 0xc01046ce ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000b6 parent=0xbeef0004 object=0xbb event_client=0xc1d000b6 resource=0x0 class=0x79 index=0x38000023 data=48
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=32198
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbb class=0x5 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=49 0xc00446c9 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=49 client=0xc1d000b6 device=0xbeef0003 event_fd=49 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=32199
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=49 0xc01046ce ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000b6 parent=0xbeef0004 object=0xbc event_client=0xc1d000b6 resource=0x0 class=0x79 index=0x38000023 data=49
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=32199
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbc class=0x5 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x400000 offset=0x57000000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x11800000 size=0x400000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4194304 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4194304 address_present=1
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4194304 bar1=0 guest_flags=0x8000 hdevice=subdevice
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x400000 offset=0xea00000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17800000 size=0x400000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x400000 flags=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x55810000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc10d attr=0x11001000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe880000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0100 attr=0x17000000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x208
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x10000 offset=0xdef9410000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=2 flags=0x40ac10d attr=0x17022004 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0304658 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x40000208
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x55820000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc10d attr=0x11001000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe890000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0100 attr=0x17000000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x208
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x10000 offset=0xdef9400000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=2 flags=0x40ac10d attr=0x17022004 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=50 0xc00446c9 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=50 client=0xc1d000b6 device=0xbeef0003 event_fd=50 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=32202
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=50 0xc01046ce ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000b6 parent=0xbeef0004 object=0xc2 event_client=0xc1d000b6 resource=0x0 class=0x79 index=0x38000023 data=50
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=32202
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xc2 class=0x5 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=50 client=0xc1d000b6 device=0xbeef0003 event_fd=50 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=32202
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=50 0xc01046cf ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_SURFACE_GRANT rc=0 status=0x0 surface=66 plane=0x0 size=0x4000 granted=0x10000 block=0x265
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_SURFACE_DUP rc=0 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x3d06 size=20 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe8a0000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0100 attr=0x17002000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x40000200
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x10000 offset=0xdef93f0000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x40ac10d attr=0x17000000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0xdef93f0000 size=0x10000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0304658 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0xdef93f0000 phys_offset=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_SURFACE_GRANT rc=0 status=0x0 surface=380 plane=0x0 size=0x4000 granted=0x10000 block=0x266
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_SURFACE_DUP rc=0 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x3d06 size=20 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe8b0000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0100 attr=0x17002000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x40000200
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x10000 offset=0xdef93e0000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x40ac10d attr=0x17000000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0xdef93e0000 size=0x10000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0304658 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0xdef93e0000 phys_offset=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_SURFACE_GRANT rc=0 status=0x0 surface=420 plane=0x0 size=0x8000 granted=0x10000 block=0x267
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_SURFACE_DUP rc=0 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d000b6 cmd=0x3d06 size=20 status=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe8c0000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0100 attr=0x17002000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x40000200
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x10000 offset=0xdef93d0000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x40ac10d attr=0x17000000 size=0x10000 free=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0xdef93d0000 size=0x10000
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0304658 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0xdef93d0000 phys_offset=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #9: NVG_SURFACE_GRANT rc=0 status=0x80000007 surface=421 plane=0x0 size=0x4000 granted=0x4000 block=0x0
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #10: NVG_CONTROL_REFUSED client=0xc1d000b6 object=0xc1d000b6 cmd=0x3d06 size=20 errno=22
+2026-12-12 16:08:59.859 Df nvgmetal_present[5476:a142] (libnvg_abi.dylib) NVGMetal facade #11: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=22
+2026-12-12 16:08:59.860 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 421 plane 0 RGB10A2Unorm 64x64: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 421 plane 0: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 16384 vs granted 0, asked 16384)
+2026-12-12 16:08:59.861 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 422 plane 0 BGR10A2Unorm 64x64: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 422 plane 0: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 16384 vs granted 0, asked 16384)
+2026-12-12 16:08:59.861 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b62423e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-12 16:08:59.862 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b5759140] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-12 16:08:59.862 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b6037880] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-12 16:08:59.863 Df nvgmetal_present[5476:a142] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-12 16:08:59.864 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b624be40] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-12 16:08:59.864 A  nvgmetal_present[5476:a142] (TCC) TCCAccessRequest() IPC
+2026-12-12 16:08:59.864 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750180] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-12 16:08:59.864 Df nvgmetal_present[5476:a146] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-12 16:08:59.867 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750180] invalidated after the last release of the connection object
+2026-12-12 16:08:59.867 Df nvgmetal_present[5476:a142] [com.apple.SkyLight:default] server port 0x0000d407, session port 0x0000d407
+2026-12-12 16:08:59.872 Df nvgmetal_present[5476:a142] [com.apple.SkyLight:default] New connection 0x5fdaf main
+2026-12-12 16:08:59.874 Df nvgmetal_present[5476:a142] [com.apple.processmanager:front-35286506] CHECKIN: pid=5476
+2026-12-12 16:08:59.875 Df nvgmetal_present[5476:a142] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=5476 asn=0x0-0x5f05f foreground=0
+2026-12-12 16:08:59.875 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b624e0a0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.modifydb
+2026-12-12 16:08:59.876 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750680] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-12 16:08:59.876 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750680] Channel could not return listener port.
+2026-12-12 16:08:59.876 Df nvgmetal_present[5476:a144] [com.apple.xpc:connection] [0x7fd2670041b0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7fd2a5750680.peer[132].0x7fd2670041b0
+2026-12-12 16:08:59.888 Df nvgmetal_present[5476:a142] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-12 16:08:59.888 Df nvgmetal_present[5476:a142] [com.apple.processmanager:front-35286506] Registered, pid=5476 ASN=0x0,0x5f05f
+2026-12-12 16:08:59.889 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750680] Channel could not return listener port.
+2026-12-12 16:08:59.890 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-12 16:08:59.891 Df nvgmetal_present[5476:a142] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-12 16:08:59.892 Df nvgmetal_present[5476:a142] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-12 16:08:59.893 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-12 16:08:59.894 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-12 16:08:59.895 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750680] Channel could not return listener port.
+2026-12-12 16:08:59.897 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750680] Channel could not return listener port.
+2026-12-12 16:08:59.904 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b576fda0] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-12-12 16:08:59.906 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0x7fd2a5727360
+ (
+    "<NSAquaAppearance: 0x7fd2a57389f0>",
+    "<NSSystemAppearance: 0x7fd2a57508b0>"
+)>
+2026-12-12 16:08:59.927 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b62b5ee0] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-12 16:08:59.932 Df nvgmetal_present[5476:a144] [com.apple.xpc:connection] [0x7fd2b6073320] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-12-12 16:08:59.933 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Window] Window <NSWindow: 0x7fd2b625e740> windowNumber=8a ordered front from a non-active application and may order beneath the active application's windows.
+2026-12-12 16:08:59.933 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Window] order window front conditionally: 8a related: 0
+2026-12-12 16:08:59.933 Df nvgmetal_present[5476:a142] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-12 16:08:59.934 Df nvgmetal_present[5476:a144] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-12 16:08:59.934 Df nvgmetal_present[5476:a144] [com.apple.xpc:session] [0x7fd2a5756280] Session created.
+2026-12-12 16:08:59.934 Df nvgmetal_present[5476:a144] [com.apple.xpc:session] [0x7fd2a5756280] Session created from connection [0x7fd2a5759220]
+2026-12-12 16:08:59.934 Df nvgmetal_present[5476:a144] [com.apple.xpc:connection] [0x7fd2a5759220] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-12 16:08:59.934 Df nvgmetal_present[5476:a144] [com.apple.xpc:session] [0x7fd2a5756280] Session activated
+2026-12-12 16:08:59.936 Df nvgmetal_present[5476:a142] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-12 16:08:59.936 Df nvgmetal_present[5476:a142] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-12 16:08:59.936 Df nvgmetal_present[5476:a142] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-12 16:08:59.937 Df nvgmetal_present[5476:a142] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-12 16:08:59.958 A  nvgmetal_present[5476:a142] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-12 16:08:59.959 Df nvgmetal_present[5476:a142] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-12 16:08:59.959 Df nvgmetal_present[5476:a142] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-12 16:08:59.959 Df nvgmetal_present[5476:a142] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-12 16:08:59.959 Df nvgmetal_present[5476:a142] [com.apple.WritingTools:Default] isAvailable value changed: featureEnabled = true, isMDMAllowed = true, gmAvailable (current) = false
+2026-12-12 16:08:59.994 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a575dfe0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-12 16:08:59.994 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2a5750680] Channel could not return listener port.
+2026-12-12 16:08:59.994 Df nvgmetal_present[5476:a142] [com.apple.processmanager:front-35286506] SignalReady: pid=5476 asn=0x0-0x5f05f
+2026-12-12 16:08:59.995 Df nvgmetal_present[5476:a142] [com.apple.processmanager:front-35286506] SIGNAL: pid=5476 asn=0x0x-0x5f05f
+2026-12-12 16:08:59.996 A  nvgmetal_present[5476:a142] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-12 16:08:59.996 A  nvgmetal_present[5476:a142] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-12 16:08:59.998 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b57bf860] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-12 16:09:00.021 Df nvgmetal_present[5476:a142] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-12 16:09:00.021 Df nvgmetal_present[5476:a142] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-12 16:09:00.021 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b57e0ff0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-12 16:09:00.022 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b57e0ff0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-12 16:09:00.024 Df nvgmetal_present[5476:a142] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-12 16:09:00.027 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 423 plane 0 BGRA8Unorm 512x512: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 423 plane 0: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 1048576 vs granted 0, asked 1048576)
+2026-12-12 16:09:00.028 Df nvgmetal_present[5476:a142] [com.apple.runningboard:connection] Initializing connection
+2026-12-12 16:09:00.028 Df nvgmetal_present[5476:a142] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-12 16:09:00.028 Df nvgmetal_present[5476:a146] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-12 16:09:00.028 Df nvgmetal_present[5476:a146] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-12 16:09:00.028 Df nvgmetal_present[5476:a146] [com.apple.xpc:connection] [0x7fd2b6504700] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-12 16:09:00.029 A  nvgmetal_present[5476:a144] (RunningBoardServices) didChangeInheritances
+2026-12-12 16:09:00.029 Df nvgmetal_present[5476:a146] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-12 16:09:00.029 Df nvgmetal_present[5476:a146] [com.apple.runningboard:connection] Identity resolved as anon<nvgmetal_present>(501)
+2026-12-12 16:09:00.031 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b6075a90] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-12 16:09:00.037 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b6406a40] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-12 16:09:00.038 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b640be90] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-12 16:09:00.038 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b640be90] Channel could not return listener port.
+2026-12-12 16:09:00.038 Df nvgmetal_present[5476:a142] [com.apple.xpc:connection] [0x7fd2b6075a90] invalidated after the last release of the connection object
+2026-12-12 16:09:00.063 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 425 plane 0 BGRA8Unorm 512x512: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 425 plane 0: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 1048576 vs granted 0, asked 1048576)
+2026-12-12 16:09:00.086 Df nvgmetal_present[5476:a142] (NVGMetal) NVGMetal: presentation: IOSurface 426 plane 0 BGRA8Unorm 512x512: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 426 plane 0: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 1048576 vs granted 0, asked 1048576)
+2026-12-12 16:09:02.336 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Window] window <NSWindow: 0x7fd2b625e740> windowNumber=8a finishing close
+2026-12-12 16:09:02.345 Df nvgmetal_present[5476:a142] [com.apple.AppKit:Window] order window: 8a op: 0 relative: 0 related: 0
+2026-12-12 16:09:02.345 Df nvgmetal_present[5476:a146] [com.apple.xpc:connection] [0x7fd2a5759220] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-12 16:09:02.345 Df nvgmetal_present[5476:a146] [com.apple.xpc:session] [0x7fd2a5756280] Session canceled.
+2026-12-12 16:09:02.345 Df nvgmetal_present[5476:a197] [com.apple.UIIntelligenceSupport:xpc] agent connection cancelled (details: Session manually canceled)
+2026-12-12 16:09:02.345 Df nvgmetal_present[5476:a197] [com.apple.xpc:session] [0x7fd2a5756280] Disposing of session
