@@ -9,7 +9,7 @@
  *   parent: close(p[1]); read(p[0], &e, 4) retried on EINTR/EAGAIN; close(p[0]);
  *           e != 0: "child failed to exec nvidia-ngx-updater, errno=%d", 0xBAD00002; e == 0 (EOF): launched, 1.
  *           No waitpid: the child is left for the process to reap, as on Linux.
- *   reference < 0: "failed to reference process", 0xBAD00002 WITHOUT closing p: two descriptors lost per Init.
+ *   fork < 0: "failed to fork process", 0xBAD00002 WITHOUT closing p: two descriptors lost per Init.
  *
  * The guest's child runs only guest bookkeeping (argv strings) before execvp, and libcuda's two atfork child
  * handlers (libcuda+0x2c5b30, +0x3532b0), which reset libcuda's private state; all of it dies with the exec or _exit.
@@ -214,7 +214,7 @@ static int site_fork(uintptr_t ret, const unsigned char *caller_sp) {
     return pid;
 }
 
-/* libc.so.6 reference (optional modules). The guest reaches it through its PLT, so the return address is the guest's
+/* libc.so.6 fork (optional modules). The guest reaches it through its PLT, so the return address is the guest's
  * and the caller's stack pointer at the call is just above it. The frame address is only trusted when the saved
  * return address in it is the one the compiler reports. */
 __attribute__((noinline)) int nvg_optional_fork(void) {
