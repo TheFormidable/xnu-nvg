@@ -1,7 +1,7 @@
 /* NVGVideo on the GPU: decodes Annex B clips with the real driver (through NVGMetal's runtime) and compares every frame
  * with FFmpeg's framemd5 (gen_corpus.sh writes <clip>.md5): bit-exact decode or FAIL. Also --raw MODE W H FILE for the
  * host: hashes raw NV12/P010 frames the same way, to check this tool's oracle path against FFmpeg without a GPU.
- * usage: nvgvideo_gpu [--runtime PATH] [--ref YUV FIRST] CLIP.264|CLIP.265 ...   (each clip needs CLIP.md5 next to it)  Apache-2.0. */
+ * usage: nvgvideo_gpu [--runtime PATH] [--ref YUV FIRST] CLIP.264|CLIP.265|CLIP.ivf (AV1, VP9) ...   (each clip needs CLIP.md5 next to it)  Apache-2.0. */
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +12,7 @@
 #include "../../../include/nvg_api.h"
 #include "../../../include/nvg_binding_abi.h"
 #include "nvg_md5.h"
+#include "../nvg_ivf.h"
 
 #define RUNTIME_DEFAULT "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal"
 
@@ -109,16 +110,35 @@ static void compare_ref(const char *path, int idx, const uint8_t *y, const uint8
     printf("%s: frame %d: %d of %u macroblocks differ, largest difference %u\n", path, idx, nbad, mw * mh, worst);
 }
 
+/* av1C as a container gives it: 4 bytes, then the sequence header OBU of the first temporal unit */
+static size_t av1c_of(const nvg_ivf *iv, uint8_t *c, size_t cap)
+{
+    const uint8_t *d = iv->fr[0].d; size_t o = 0, n = iv->fr[0].n;
+    while (o < n) {
+        int type = (d[o] >> 3) & 15, ext = (d[o] >> 2) & 1; size_t h = 1 + (size_t)ext, l = 0; uint64_t sz = 0;
+        for (size_t k = 0; k < 8 && o + h + k < n; k++) { sz |= (uint64_t)(d[o + h + k] & 0x7f) << (7 * k); l++; if (!(d[o + h + k] & 0x80)) break; }
+        if (type == 1) { if (4 + h + l + sz > cap) return 0; c[0] = 0x81; c[1] = c[2] = c[3] = 0; memcpy(c + 4, d + o, h + l + sz); return 4 + h + l + sz; }
+        o += h + l + sz;
+    }
+    return 0;
+}
+
 static int run_clip(nvg_video *v, const char *path)
 {
-    int hevc = strstr(path, ".265") != NULL;
-    size_t n; uint8_t *buf = slurp(path, &n);
+    int hevc = strstr(path, ".265") != NULL, ivf = strstr(path, ".ivf") != NULL;
+    size_t n = 0; uint8_t *buf = NULL; nvg_ivf iv; memset(&iv, 0, sizeof iv);
+    if (ivf) { if (!nvg_ivf_load(&iv, path)) { buf = iv.buf; n = iv.n; } } else buf = slurp(path, &n);
     char (*want)[33]; int nwant = load_md5(path, &want);
     if (!buf || nwant <= 0) { printf("%s: cannot read the clip or its .md5\n", path); return 1; }
+    int codec = !ivf ? (hevc ? NVG_VCODEC_H265 : NVG_VCODEC_H264) : !memcmp(iv.fourcc, "AV01", 4) ? NVG_VCODEC_AV1 : NVG_VCODEC_VP9;
     size_t max = 1 << 16; nvg_nal *nals = malloc(max * sizeof *nals);
-    size_t cnt = nvg_annexb_split(buf, n, nals, max);
+    size_t cnt = ivf ? 0 : nvg_annexb_split(buf, n, nals, max);
     nvg_vdec *d; char why[512] = "";
-    if (nvg_vdec_create(v, hevc ? NVG_VCODEC_H265 : NVG_VCODEC_H264, &d, why, sizeof why)) { printf("%s: create: %s\n", path, why); return 1; }
+    if (nvg_vdec_create(v, codec, &d, why, sizeof why)) { printf("%s: create: %s\n", path, why); return 1; }
+    if (codec == NVG_VCODEC_AV1) {
+        uint8_t c[512]; size_t cn = av1c_of(&iv, c, sizeof c);
+        if (!cn || nvg_vdec_set_extradata(d, c, cn, why, sizeof why)) { printf("%s: av1C: %s\n", path, cn ? why : "no sequence header"); return 1; }
+    }
     size_t stride = 4096; uint8_t *planes[2] = { malloc(stride * 2160), malloc(stride * 1080) };
     int got = 0, bad = 0, pics = 0, err = 0;
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf;
@@ -128,9 +148,15 @@ static int run_clip(nvg_video *v, const char *path)
             compare_ref(path, got, planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth); } \
         if (got >= nwant || strcmp(m, want[got])) { if (bad < 3) printf("%s: frame %d md5 %s, FFmpeg %s\n", path, got, m, got < nwant ? want[got] : "(none)"); bad++; } \
         got++; nvg_vdec_release(d, &fr[k]); } } while (0)
+    /* IVF: one temporal unit (AV1) or superframe (VP9) per sample */
+    for (size_t i = 0; ivf && i < iv.nfr && !err; i++) {
+        int rc = nvg_vdec_decode(d, iv.fr[i].d, iv.fr[i].n, 0, (uint64_t)i, fr, &nf, why, sizeof why);
+        if (rc) { printf("%s: sample %zu: rc %d %s\n", path, i, rc, why); err = 1; break; }
+        TAKE(); pics++;
+    }
     /* access units: a unit ends where a slice starts a new picture; what follows the last slice belongs to the next unit */
     size_t ub = 0, after_vcl = 0; int has_vcl = 0;
-    for (size_t i = 0; i <= cnt && !err; i++) {
+    for (size_t i = 0; !ivf && i <= cnt && !err; i++) {
         int vcl = 0, first = 0;
         if (i < cnt) {
             const uint8_t *nd = nals[i].data;
@@ -149,7 +175,7 @@ static int run_clip(nvg_video *v, const char *path)
     if (!err) { nvg_vdec_flush(d, fr, &nf, why, sizeof why); TAKE(); }
     int ok = !err && !bad && got == nwant;
     printf("%s: %d pictures, %d frames, %d expected, %d md5 mismatches: %s\n", path, pics, got, nwant, bad, ok ? "PASS" : "FAIL");
-    nvg_vdec_destroy(d); free(planes[0]); free(planes[1]); free(nals); free(buf); free(want);
+    nvg_vdec_destroy(d); free(planes[0]); free(planes[1]); free(nals); if (ivf) nvg_ivf_free(&iv); else free(buf); free(want);
     return ok ? 0 : 1;
 }
 
