@@ -4,7 +4,7 @@
 # (NVGRM, NVGA, NVGFB, NVGDisplay), log del sistema filtrado, informes de caídas y pánicos, CPU de WindowServer y un
 # resumen con los contadores que importan. No instala, no carga nada, no toca el kernel.
 #
-#   tools/k1_collect.sh [MINUTOS] [DIR_SALIDA]        (por defecto 60 min, ~/nullmoth-claude/k1/collect-<fecha>)
+#   tools/k1_collect.sh [MINUTOS] [DIR_SALIDA]        (por defecto 60 min, ~/xnu-nvg-work/k1/collect-<fecha>)
 #   sudo tools/k1_collect.sh --spin [MINUTOS] [DIR]   además: spindump -notarget 10 (para el cuelgue del detach de XnuNvgRM)
 #
 # Escribe DIR/summary.txt (léelo primero), DIR/*.txt|plist y DIR.tgz (lo que hay que pegar o subir).
@@ -13,7 +13,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 SPIN=0
 [ "${1:-}" = --spin ] && { SPIN=1; shift; }
 MIN=${1:-60}
-O=${2:-$HOME/nullmoth-claude/k1/collect-$(date +%Y%m%d-%H%M%S)}
+O=${2:-$HOME/xnu-nvg-work/k1/collect-$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$O" || { echo "no puedo crear $O"; exit 1; }
 S=$O/summary.txt
 say() { echo "$*" | tee -a "$S"; }

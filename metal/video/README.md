@@ -1,6 +1,6 @@
 # NVGVideo (metal/video)
 
-Hardware video decode (H.264, HEVC, AV1, VP9) and encode (H.264, HEVC, AV1) for macOS over **Vulkan Video of the proprietary driver 620.70.06** (design: `../docs/06-video-audio.md`, option V1, no CUDA). Apache-2.0, written from the H.264/H.265 specifications and the Vulkan Video specification; nothing is copied from the fork.
+Hardware video decode (H.264, HEVC, AV1, VP9) and encode (H.264, HEVC, AV1) for macOS over **Vulkan Video of the proprietary driver 620.70.06** (design: `../docs/06-video-audio.md`, option V1, no CUDA). Apache-2.0, written from the H.264/H.265 specifications and the Vulkan Video specification; nothing is copied from the reference driver.
 
 | file | what |
 |---|---|

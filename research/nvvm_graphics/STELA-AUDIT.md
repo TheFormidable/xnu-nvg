@@ -1,4 +1,4 @@
-# Auditoría: qué reutilizar de Stela (AIR→NIR) y del fork nvidia-macos-driver para AIR→NVVM
+# Auditoría: qué reutilizar de Stela (AIR→NIR) y de la referencia driver de referencia para AIR→NVVM
 
 Copias de solo lectura en `~/theformidable/` (repos originales sin tocar). Stela en `0f40d46`,
 compilador en `crates/stela-driver-gpu/src/compiler/`. Licencia de Stela: GPL-2.0-or-later.
@@ -6,7 +6,7 @@ xnu-nvg no tiene fichero LICENSE: **antes de copiar código de Stela hay que dec
 de xnu-nvg** (copiar GPL obliga a que el resultado sea GPL). Mientras tanto, air2nvvm se escribe
 desde cero y Stela solo se usa como referencia del contrato AIR observado.
 
-`nvidia-macos-driver` no tiene AIR→NIR: su traductor es `metal2vulkan` (Rust, LGPL, AIR→SPIR-V,
+`driver de referencia` no tiene AIR→NIR: su traductor es `metal2vulkan` (Rust, LGPL, AIR→SPIR-V,
 ~323k líneas). Es AIR→SPIR-V, así que no entra en producción; sirve como **oráculo** (comparar
 semántica de shaders Metal compilados por dos caminos) y como fuente de casos de prueba.
 

@@ -1,7 +1,7 @@
 #ifndef NVG_UVM_FD_H
 #define NVG_UVM_FD_H
 /* /dev/nvidia-uvm for the Linux CUDA driver. Each open is one connection to
- * NVGUVM.kext, ABI 2 (nvidia-macos-driver: kexts/NVGUVM/nvguvm_abi.h), which
+ * NVGUVM.kext, ABI 2 (the reference driver: kexts/NVGUVM/nvguvm_abi.h), which
  * runs NVIDIA's own nvidia-uvm: an ioctl is passed through with its command
  * and the address of its parameters in this process (nvidia-uvm copies them in
  * and out itself), and its answer is nvidia-uvm's Linux return value. Without

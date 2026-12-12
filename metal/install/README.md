@@ -62,7 +62,7 @@ se rechaza al empaquetar. La instalación normal nunca lleva ese fichero. `check
 3. las carpetas del camino son accesibles para `_windowserver`;
 4. lo que publica `NVGAccelerator` en ioreg (`MetalPluginName`, `MetalPluginClassName`): nada da `NVGMETAL_WS READY`
    (falta `sudo nvga_ctl metal on`), lo esperado da `NVGMETAL_WS PASS` (lo carga en el próximo relogin), otro valor
-   (p. ej. el plugin del fork) da `FAIL`.
+   (p. ej. el plugin de la referencia) da `FAIL`.
 
 Vuelta atrás si WindowServer sale en negro: `sudo nvga_ctl metal off` (quita las tres propiedades), luego
 `sudo metal/install/nvgmetal_install.sh restore` (o el `restore.sh` de la copia que imprimió `install`) y relogin.
@@ -86,7 +86,7 @@ Vuelta atrás si WindowServer sale en negro: `sudo nvga_ctl metal off` (quita la
 - **`restore`** primero guarda lo que haya, así que también se puede deshacer, y deja la copia restaurada intacta.
 - **No toca:**
   - WindowServer, ni `MetalPluginName` (eso es `nvga_ctl metal on`, de NVGAccelerator);
-  - kexts, NVRAM, ni otros bundles (`NVMTLDriver.bundle` del fork sigue igual).
+  - kexts, NVRAM, ni otros bundles (`NVMTLDriver.bundle` de la referencia sigue igual).
 
   Un proceso que ya cargó NVGMetal sigue con la copia que tiene mapeada; los procesos nuevos cargan la nueva.
 
@@ -104,9 +104,9 @@ Cubre:
 - `uninstall`;
 - el `restore.sh` de una copia;
 - un bundle roto rechazado sin cambios;
-- que el bundle del fork queda intacto y que no se borra ninguna copia;
+- que el bundle de la referencia queda intacto y que no se borra ninguna copia;
 - D7: layouts en Resources y su rechazo, variante de validación (ids, claim desconocido u OFF rechazado), `ws` sin
-  publicar (READY), publicado (PASS), plugin del fork publicado, clase y arquitectura equivocadas (FAIL), y restore de la
+  publicar (READY), publicado (PASS), plugin de la referencia publicado, clase y arquitectura equivocadas (FAIL), y restore de la
   variante.
 
 En el Mac, la prueba real sin root es `make_bundle.sh` más `check` sobre una compilación. Primera vez (05-dic, 779247b

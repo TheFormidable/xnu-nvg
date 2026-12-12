@@ -143,7 +143,7 @@ int main(void)
             const NvLayoutRow row = { rows[i].name, rows[i].super, rows[i].size };
             nvLayoutRow(&row, &seen[i], &t);
         }
-        T("control: the fork's own verdict lets a missing class through; NVGA's does not",
+        T("control: the reference driver's own verdict lets a missing class through; NVGA's does not",
           nvLayoutVerdict(&t, false) == kNvLayoutOk &&
           nvga_layout_decide(&r, rows, seen, N, &ioService, vts, nv, "", "") == kNvLayoutRefused);
     }

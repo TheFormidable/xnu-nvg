@@ -3,7 +3,7 @@
 
    When a command buffer writes IOSurfaces, another process (or the display pipe) must not read them before the GPU
    finished. Release 2.9 does that with a tag in the surface's own bytes and, in WindowServer, a mark in NVAccel. With
-   the fence of NVRM.kext (nvrm_fence_abi.h) the kernel holds the surface instead: the plugin opens one hold per written
+   the fence of NVRM.kext the kernel holds the surface instead: the plugin opens one hold per written
    surface when the command buffer commits, arms each with the fence of the last part that writes it, and closes it when
    the work is done; a reader asks the kernel to wait. One decision per command buffer says which mechanism covers it,
    and exactly one always does.
@@ -31,8 +31,7 @@
 #define NVMTL_FENCE_PROBE_NS    1000000000ull /* how often an unusable fence is asked again */
 #define NVMTL_FENCE_LEGACY_MAX  64
 
-/* The kext's numbers the plugin uses. The plugin does not see nvrm_fence_abi.h (NVK builds the request), so they are
-   repeated here; tools/test_fence_plugin.c asserts each equals its NVRM_FENCE_*. */
+/* The kext's numbers the plugin uses (NVK builds the request), repeated here. */
 #define NVMTL_FENCE_MAX_IDS      8u            /* surfaces in one OPEN or ARM: a hold of 16 goes in two */
 #define NVMTL_FENCE_OP_QUERY     0u
 #define NVMTL_FENCE_OP_OPEN      4u

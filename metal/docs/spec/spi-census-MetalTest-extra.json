@@ -107,7 +107,7 @@
    "count": 2,
    "implemented_by": "NVMTL4CommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTL4ComputeEncoder",
@@ -161,7 +161,7 @@
    "count": 1,
    "implemented_by": "NVMTL4ComputeEncoder",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTL4ComputeEncoder",
@@ -170,7 +170,7 @@
    "count": 2,
    "implemented_by": "NVMTL4ComputeEncoder",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTL4ComputeEncoder",
@@ -449,7 +449,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -458,7 +458,7 @@
    "count": 4,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -467,7 +467,7 @@
    "count": 10,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -476,7 +476,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -485,7 +485,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -494,7 +494,7 @@
    "count": 9,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -503,7 +503,7 @@
    "count": 1,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -512,7 +512,7 @@
    "count": 10,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -521,7 +521,7 @@
    "count": 10,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -530,7 +530,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -539,7 +539,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -548,7 +548,7 @@
    "count": 4,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -557,7 +557,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -566,7 +566,7 @@
    "count": 9,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -575,7 +575,7 @@
    "count": 5,
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -692,7 +692,7 @@
    "count": 5,
    "implemented_by": "NVMTLComputeCommandEncoder",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLComputeCommandEncoder",
@@ -701,7 +701,7 @@
    "count": 5,
    "implemented_by": "NVMTLComputeCommandEncoder",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLComputeCommandEncoder",
@@ -1268,7 +1268,7 @@
    "count": 1,
    "implemented_by": "NVMTLDevice",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLDevice",
@@ -1277,7 +1277,7 @@
    "count": 1,
    "implemented_by": "NVMTLDevice",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLDevice",
@@ -3590,7 +3590,7 @@
    "count": 1,
    "implemented_by": "NVMTLLibrary",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLLibrary",
@@ -3662,7 +3662,7 @@
    "count": 1,
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -3671,7 +3671,7 @@
    "count": 1,
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLResSet",
@@ -3752,7 +3752,7 @@
    "count": 5,
    "implemented_by": "NVMTLResSet",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLResSet",
@@ -3860,7 +3860,7 @@
    "count": 2,
    "implemented_by": "NVMTLSharedEvent",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLSharedEvent",
@@ -3986,7 +3986,7 @@
    "count": 138,
    "implemented_by": "NVMTLTexture",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -3995,7 +3995,7 @@
    "count": 21,
    "implemented_by": "NVMTLTexture",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -4004,7 +4004,7 @@
    "count": 39,
    "implemented_by": "NVMTLTexture",
    "api": "spi",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",

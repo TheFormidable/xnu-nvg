@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 /* Linux x86-64 layout derived from NVIDIA nv-ioctl.h 620.70.06.
- * Fable exposes a single adapter per matching service. */
+ * reference-driver exposes a single adapter per matching service. */
 #define NVG_ESC_CARD_INFO 200u
 #define NVG_CARD_MAX 128u
 #define NVG_CARD_REQUEST(n) (UINT64_C(0xc00046c8)|((uint64_t)(n)*72u<<16))

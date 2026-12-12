@@ -5,19 +5,19 @@
 // probe() asks before it attaches (nvga_gate.cpp), right after the boot-arg gates and before the build gate, so that a
 // K1 boot always says what it found ("nvga-layout" on the PCI device) even on a macOS that is not the table's.
 //
-// The comparisons are the fork's (fork/nvrm_layout_pure.h and fork/nvaccel_vt_report.h, written in this project). The
-// rules are NVGA's, and stricter than the fork's, because NVGA's layer was generated for exactly one build (D-A2: never
+// The comparisons are the reference driver's (reuse/nvrm_layout_pure.h and reuse/nvaccel_vt_report.h, written in this project). The
+// rules are NVGA's, and stricter than the reference driver's, because NVGA's layer was generated for exactly one build (D-A2: never
 // load an assumed layout) and there is no opt-out:
 //   a class size that differs        REFUSES   (NVGA's fields would land on Apple's, and its raw offsets too)
-//   a class of the table not found   REFUSES   (the fork only counted it; for NVGA it is a class it cannot check)
-//   no class could be compared       REFUSES   (the fork said "unknown" and carried on)
-//   a base whose name differs        reported  (as in the fork: the sizes already decide)
-//   a vtable that reads shorter      reported  (as in the fork: the reading cannot be told from a false alarm; see the
-//   or longer                                   fork's comment in nvaccel_vt_report.h; check_vtable_obj.py proves the
+//   a class of the table not found   REFUSES   (the reference driver only counted it; for NVGA it is a class it cannot check)
+//   no class could be compared       REFUSES   (the reference driver said "unknown" and carried on)
+//   a base whose name differs        reported  (as in the reference driver: the sizes already decide)
+//   a vtable that reads shorter      reported  (as in the reference driver: the reading cannot be told from a false alarm; see the
+//   or longer                                   reference driver's comment in nvaccel_vt_report.h; check_vtable_obj.py proves the
 //                                               slot order offline, and the build gate pins the build)
 // This header is pure (no kernel include, no kernel call): host/test_nvga_layout.cpp runs it with sizes that differ.
 #pragma once
-#include "../fork/nvaccel_vt_report.h"   // the fork's comparisons, written in this project
+#include "../reuse/nvaccel_vt_report.h"   // the reference driver's comparisons, written in this project
 
 // What this build was compiled for: X(class, base, size, slots) of NVGA_IOFAM_LAYOUT_ROWS (kext/gen).
 struct nvga_layout_row {
@@ -28,7 +28,7 @@ struct nvga_layout_row {
 
 struct nvga_layout_result {
     NvLayoutState state;      // kNvLayoutOk or kNvLayoutRefused, nothing else
-    NvLayoutTally tally;      // the fork's counts (absent, sizeBad, superDiff; vtables = tables that read the same length)
+    NvLayoutTally tally;      // the reference driver's counts (absent, sizeBad, superDiff; vtables = tables that read the same length)
     NvaccelVtReport vt;       // the vtable lengths, reported only
     const char *first_absent; // the first class of the table the kernel did not register
     char text[240];           // "nvga-layout": starts with "ok:" or "refused:" (nvLayoutTextState reads it back)
@@ -57,7 +57,7 @@ static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, con
     t->vtBad = 0;
 
     r->state = (t->sizeBad || t->absent || !t->classes) ? kNvLayoutRefused : kNvLayoutOk;
-    if (r->state == kNvLayoutOk || t->sizeBad) {   // the fork's text: "ok: ..." or "refused: <class> is ... bytes ..."
+    if (r->state == kNvLayoutOk || t->sizeBad) {   // the reference driver's text: "ok: ..." or "refused: <class> is ... bytes ..."
         nvLayoutText(r->text, sizeof r->text, r->state, t, osBuild, osRelease);
         if (r->state == kNvLayoutRefused && t->absent) {
             NvLayoutOut o = { r->text, (unsigned) sizeof r->text, 0 };
