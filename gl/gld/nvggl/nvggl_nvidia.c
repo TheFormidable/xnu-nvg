@@ -253,20 +253,25 @@ static void drawable_size(struct nv_ctx *c, int *w, int *h, char *from, size_t n
 
 /* NVIDIA context + a small pbuffer only to make it current (depth and stencil live in our FBO): GL 4.1 core, else 3.3
  * core (E1's). Config 1 is E1's RGBA8; a depth/stencil config with 4.1 was refused at make current (EGL_BAD_ALLOC). */
-static int make_context(struct nv_ctx *c)
+/* The profile follows the app's: a core 3.2+ pixel format gets NVIDIA's 4.1 core (else 3.3 core); a legacy one
+ * (NSOpenGLView's default, Apple's "2.1 ..." context: Chess) gets NVIDIA's compatibility profile, where its fixed
+ * function calls are valid (in core they raised 0x500/0x502 and Chess drew nothing). */
+static int make_context(struct nv_ctx *c, int legacy)
 {
     static const EGLint v41[] = { 0x3098, 4, 0x30FB, 1, 0x30FD, 1, 0x3038 }, v33[] = { 0x3098, 3, 0x30FB, 3, 0x30FD, 1, 0x3038 };
+    static const EGLint vcompat[] = { 0x30FD, 2, 0x3038 };   /* PROFILE_MASK = COMPATIBILITY, highest version */
     static const EGLint sa[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
-    for (int k = 0; k < 2; k++) {
+    const EGLint *const tries[2] = { legacy ? vcompat : v41, legacy ? NULL : v33 };
+    for (int k = 0; k < 2 && tries[k]; k++) {
         EGLSurface pb = p_create_pb(g_dpy, g_cfg[1], sa);
-        EGLContext x = pb ? p_create_ctx(g_dpy, g_cfg[1], NULL, k ? v33 : v41) : NULL;
+        EGLContext x = pb ? p_create_ctx(g_dpy, g_cfg[1], NULL, tries[k]) : NULL;
         if (x && nvg_egl_make_current(g_e, g_dpy, pb, pb, x)) {
             c->ctx = x, c->pb = pb, c->cfg = k;
             t_cgl = c->cgl, t_cur = c;
             return 1;
         }
-        LOG("NVGGL NVIDIA GL %s refused at %s: egl 0x%x", k ? "3.3" : "4.1", !pb ? "pbuffer" : !x ? "context" : "make current",
-            (unsigned) p_get_error());
+        LOG("NVGGL NVIDIA GL %s refused at %s: egl 0x%x", legacy ? "compatibility" : k ? "3.3" : "4.1",
+            !pb ? "pbuffer" : !x ? "context" : "make current", (unsigned) p_get_error());
         if (x)
             p_destroy_ctx(g_dpy, x);
         if (pb)
@@ -436,7 +441,12 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         drawable_size(c, &w, &h, from, sizeof from);
         if (w <= 0 || h <= 0)
             w = h = 64, snprintf(from, sizeof from, "no drawable yet");
-        if (!make_context(c) || !size_fbo(c, w, h, from)) {
+        /* Apple's context is current here: its version says which profile the app's pixel format asked for */
+        const char *av = (const char *) c->apple.get_string(cgl->rend, GL_VERSION);
+        const int legacy = av && av[0] && av[0] < '3';
+        LOG("NVGGL NVIDIA %p: Apple's context is \"%s\", NVIDIA's %s profile", (void *) cgl, av ? av : "",
+            legacy ? "compatibility" : "core");
+        if (!make_context(c, legacy) || !size_fbo(c, w, h, from)) {
             LOG("NVGGL NVIDIA FAIL %p %dx%d: stays Apple's", (void *) cgl, w, h);
             c->failed = 1;
             goto out;
