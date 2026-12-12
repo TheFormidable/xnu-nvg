@@ -218,7 +218,16 @@ static void finalize(NVGObjectRef o)
 }
 
 static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoDecoder>", kCFStringEncodingUTF8); }
-static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, void *out) { (void)o; (void)k; (void)a; (void)out; return NVG_ERR_VALUE_NOT_AVAILABLE; }
+/* The session asks its decoder whether it runs on hardware (vthw printed "hardware no" for frames the GPU decoded, K1 12-dic). */
+static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, void *out)
+{
+    (void)o; (void)a;
+    if (out && k && CFEqual(k, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder)) {
+        *(CFTypeRef *)out = CFRetain(kCFBooleanTrue);
+        return NVG_VT_OK;
+    }
+    return NVG_ERR_VALUE_NOT_AVAILABLE;
+}
 static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v) { (void)o; (void)k; (void)v; return NVG_ERR_VALUE_NOT_AVAILABLE; }
 
 static const NVGBaseClass g_base = { 1, sizeof(NVGDecoder), NULL, NULL, finalize, copy_debug_description, copy_property, set_property, NULL, NULL };
