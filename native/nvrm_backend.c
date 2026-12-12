@@ -16,6 +16,7 @@
 #include <unistd.h>
 #include <stdatomic.h>
 #include <time.h>
+#include <stdlib.h>
 static pthread_mutex_t lifecycle=PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t diagnostic=PTHREAD_MUTEX_INITIALIZER;
 static struct nvg_nvrm_stats stats;
@@ -196,18 +197,38 @@ static int token_unmap(uintptr_t conn,uint32_t token,uint64_t address,uint64_t b
     if(rmt->unmap(&f,conn,token,address,bytes)){map_error(f.status);return 5;}
     return 0;
 }
+/* NVG_SLOW_US=N (diagnostics, off by default; see guest_entry.c): a persistent map or unmap taking N us or more prints
+ * its steps, NVG_SLOW kind=map_steps|unmap_steps bytes=<n> rm_us=<RM escape> iokit_us=<task mapping>. K1 boot 12:
+ * NVOS33 of host-visible system memory cost ~0.9 ms per MiB; this says which step. */
+static long map_slow_us(void){
+    static long v=-1;
+    if(v<0){const char *e=getenv("NVG_SLOW_US");long n=e?strtol(e,NULL,10):0;v=n>0&&n<=10000000?n:0;}
+    return v;
+}
+static uint64_t map_now_us(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (uint64_t)t.tv_sec*1000000u+(uint64_t)t.tv_nsec/1000u;}
+static void map_steps_note(const char *kind,uint64_t bytes,uint64_t rm_us,uint64_t io_us){
+    long limit=map_slow_us();
+    if(!limit||rm_us+io_us<(uint64_t)limit)return;
+    fprintf(stderr,"NVG_SLOW kind=%s bytes=%llu rm_us=%llu iokit_us=%llu\n",kind,(unsigned long long)bytes,
+            (unsigned long long)rm_us,(unsigned long long)io_us);
+    fflush(stderr);
+}
 /* The same Fable token mapping protocol used by the verified map-only
  * probe, retained across Linux ioctl/mmap/update/unmap. One token per
  * independently opened destination device. No direct MMIO access here. */
 static int persistent_end(void *ctx,uintptr_t control,uintptr_t target,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *p,int cpu_only,uint32_t *status){
     (void)ctx;const uint32_t token=0x80000001u;*status=0;
+    uint64_t t0=map_now_us(),io_us=0;
     if(p->io_live){
         if(token_unmap(target,token,p->address,p->bytes))return 5;
         p->io_live=0;
     }
+    io_us=map_now_us()-t0;
     if(!cpu_only&&p->rm_live){
         struct nvg_unmap_request q={.root=root,.device=sub,.memory=memory,.linear=p->linear,.status=UINT32_MAX},reply={.status=UINT32_MAX};
+        uint64_t t1=map_now_us();
         int rc=map_escape((io_connect_t)control,NVG_ESC_UNMAP,&q,&reply,sizeof(reply));
+        map_steps_note("unmap_steps",p->bytes,map_now_us()-t1,io_us);
         if(rc)return rc;
         if(reply.root!=root||reply.device!=sub||reply.memory!=memory||reply.linear!=q.linear||reply.status==UINT32_MAX)return 5;
         *status=reply.status;if(!reply.status)p->rm_live=0;
@@ -222,7 +243,9 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
     if(index>INT32_MAX||!(caps&1)){p->safe_failure=1;return 95;}
     if(!nvg_worker_map_profile(p->bytes,p->request_flags)){p->safe_failure=1;return 95;}
     struct nvg_map_request q={.root=root,.device=sub,.memory=memory,.length=p->bytes,.flags=p->request_flags,.status=UINT32_MAX,.fd=(int32_t)index},reply={.status=UINT32_MAX};
+    uint64_t t_rm=map_now_us();
     rc=map_escape((io_connect_t)control,NVG_ESC_MAP,&q,&reply,sizeof(reply));
+    t_rm=map_now_us()-t_rm;
     if(rc)return rc;
     *status=reply.status;
     unsigned mismatch=(reply.root!=root?1u:0u)|(reply.device!=sub?2u:0u)|
@@ -242,8 +265,9 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
         fprintf(stderr,"NVG_MAP_REPLY_ROLLBACK rc=%d status=0x%x\n",cr,cleanup_status);
         return 5;
     }
-    uint64_t addr=0;uint32_t kr=0;
+    uint64_t addr=0,t_io=map_now_us();uint32_t kr=0;
     rc=token_map(target,0x80000001u,p->bytes,RMT_MAP_PAGE_ROUNDED|(p->request_flags==1?RMT_MAP_READ_ONLY:0),&addr,&kr);
+    map_steps_note("map_steps",p->bytes,t_rm,map_now_us()-t_io);
     /* bytes = the size the adapter accepted (the request, or it rounded to 4 KiB); 0 when it refused the mapping. */
     fprintf(stderr,"NVG_MAP_IOKIT_REPLY kr=0x%x bytes=%llu address_present=%u\n",(unsigned)kr,
         rc?0ull:(unsigned long long)p->bytes,!!addr);

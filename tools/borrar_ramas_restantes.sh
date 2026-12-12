@@ -4,7 +4,7 @@
 # Uso: sh tools/borrar_ramas_restantes.sh        (lista y pregunta)   |   sh tools/borrar_ramas_restantes.sh -y
 # Nota: borrar la cabeza o la base de un PR abierto lo cierra (#20 #30 #100 #113 #158 #163: ya integrados).
 [ -f "$0" ] && { cd "$(dirname "$0")/.." || exit 1; }   # también vale: git show FETCH_HEAD:tools/borrar_ramas_restantes.sh | sh -s -- -y
-[ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 45; read -r r; [ "$r" = s ] || exit 0; }
+[ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 47; read -r r; [ "$r" = s ] || exit 0; }
 ok=0; skip=0; gone=0
 del() {
     cur=$(git ls-remote origin "refs/heads/$1" 2>/dev/null | cut -f1)
@@ -57,4 +57,6 @@ del gfx-event-latency 40dc20ca6597a559918ad5832423cc7c0624fea0
 del research/nvvm-graphics 8c5bfdd4fc65de50a4085aa998a219dc9dd9dbd7
 del stage145-metal-proprietary 0586c3d9b9f4dacbc4184373cc5e1da39ce40a37
 del stage149-nvgrm 188bda0ec30fffa253577e869483123aa588e277
+del claude/k1-cuda-ctx e942d6e7b05019c905f02540a3588a315dc035ae
+del claude/k1-ngx-reuse 6eb7600eab0a15663a7b906e8a4df8dcbd6ba41c
 echo "hecho: $ok borradas, $skip saltadas, $gone ya inexistentes"
