@@ -299,7 +299,7 @@ static void test_pool(void)
 {
     struct fake_mem fm = { 0 };
     struct nvg_allocator *a = nvg_allocator_create(fm_alloc, fm_free, &fm);
-    struct nvg_allocation x, y, z, w;
+    struct nvg_allocation x, y, z, w, big_keep[12];
     nvg_alloc_set_pool(a, 1);
     CHECK(nvg_alloc(a, 1, 100, 16, &x) == 0 && nvg_alloc(a, 2, 100, 16, &y) == 0 && fm.blocks == 2, "pool: two blocks");
     nvg_free(a, &x);
@@ -324,7 +324,33 @@ static void test_pool(void)
     nvg_free(a, &x);
     CHECK(nvg_alloc(a, 3, 6 << 20, 4096, &z) == 0 && fm.frees == 4, "pool: a refused dedicated request trims and retries");
     nvg_free(a, &y); nvg_free(a, &z);
-    CHECK(nvg_alloc_trim(a) == 0 && nvg_allocator_destroy(a) == 0, "pool: nothing left to trim, no leaks");
+    CHECK(fm.frees == 4 && nvg_alloc_stats(a).kept_dedicated == 2 && nvg_alloc_stats(a).kept_dedicated_bytes == (11u << 20),
+          "pool: freed dedicated memory is kept");
+    /* a request it fits with at most a quarter to spare takes it; the rounded size (whole MiB) is what is matched */
+    const int b0 = fm.blocks;
+    CHECK(nvg_alloc(a, 1, (5u << 20) - 100, 4096, &x) == 0 && x.dedicated && x.memory == y.memory && fm.blocks == b0,
+          "pool: same type and size: the kept memory, nothing from the driver");
+    CHECK(nvg_alloc(a, 1, 6u << 20, 4096, &w) == 0 && w.memory != z.memory && fm.blocks == b0 + 1,
+          "pool: the 6 MiB one is of another type: a new one");
+    nvg_free(a, &w);
+    CHECK(nvg_alloc(a, 3, 5u << 20, 4096, &w) == 0 && w.memory == z.memory && w.dsize == (6u << 20) && fm.blocks == b0 + 1,
+          "pool: 6 MiB serves 5 MiB (a fifth to spare)");
+    nvg_free(a, &w);
+    CHECK(nvg_alloc(a, 3, 4200u << 10, 4096, &w) == 0 && w.memory == z.memory && fm.blocks == b0 + 1,
+          "pool: 4.1 MiB rounds to 5 MiB, which the kept 6 MiB serves");
+    nvg_free(a, &w); nvg_free(a, &x);
+    CHECK(nvg_alloc_stats(a).kept_dedicated == 3, "pool: three kept");
+    nvg_alloc_set_pool(a, 0);
+    CHECK(nvg_alloc_stats(a).kept_dedicated == 0 && fm.frees == 7, "pool: no pool, nothing kept");
+    CHECK(nvg_alloc(a, 1, 5u << 20, 4096, &x) == 0 && fm.blocks == b0 + 2, "pool: from the driver again");
+    nvg_free(a, &x);
+    CHECK(fm.frees == 8 && nvg_alloc_stats(a).kept_dedicated == 0, "pool: given back at once without a pool");
+    nvg_alloc_set_pool(a, 1);
+    for (int i = 0; i < 12; i++) { struct nvg_allocation t; CHECK(nvg_alloc(a, 5, 9u << 20, 4096, &t) == 0, "t%d", i); big_keep[i] = t; }
+    for (int i = 0; i < 12; i++) nvg_free(a, &big_keep[i]);
+    CHECK(nvg_alloc_stats(a).kept_dedicated == 7 && nvg_alloc_stats(a).kept_dedicated_bytes == 63u << 20,
+          "pool: no more bytes than one 64 MiB block");
+    CHECK(nvg_alloc_trim(a) == 7 && nvg_allocator_destroy(a) == 0, "pool: trim gives the kept memory back, no leaks");
 }
 
 int main(void)

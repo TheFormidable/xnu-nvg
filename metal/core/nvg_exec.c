@@ -571,6 +571,9 @@ struct nvg_allocator {
     struct alloc_block *blocks;
     uint32_t nblocks, cap;
     uint32_t pool_max, pooled;                    /* empty blocks kept for reuse: the most, and how many now */
+    struct { uint64_t handle, size; uint32_t type; } kept[NVG_ALLOC_KEEP_DEDICATED];   /* oldest first */
+    uint32_t nkept;
+    uint64_t kept_bytes;
     struct nvg_alloc_stats st;
 };
 
@@ -589,6 +592,7 @@ uint64_t nvg_allocator_destroy(struct nvg_allocator *a)
 {
     if (!a) return 0;
     uint64_t leaks = a->st.allocations;
+    for (uint32_t i = 0; i < a->nkept; i++) a->release(a->ctx, a->kept[i].type, a->kept[i].handle);
     for (uint32_t i = 0; i < a->nblocks; i++)
         if (a->blocks[i].tree) { a->release(a->ctx, a->blocks[i].type, a->blocks[i].handle); free(a->blocks[i].tree); }
     free(a->blocks);
@@ -649,9 +653,23 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
     out->memory_type = memory_type;
     out->size = size;
     if (size > NVG_ALLOC_DEDICATED_MAX || align > NVG_ALLOC_DEDICATED_MAX) {
-        int rc = a->alloc(a->ctx, memory_type, size, &out->memory);
-        if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, size, &out->memory);   /* the pool never makes it fail */
-        if (rc) return rc;
+        const uint64_t mib = 1ull << 20;
+        const uint64_t want = size > UINT64_MAX - mib ? size : (size + mib - 1) & ~(mib - 1);
+        int best = -1;
+        for (uint32_t i = 0; i < a->nkept; i++)   /* the smallest kept one that fits with at most a quarter to spare */
+            if (a->kept[i].type == memory_type && a->kept[i].size >= want && a->kept[i].size - want <= want / 4 &&
+                (best < 0 || a->kept[i].size < a->kept[best].size)) best = (int)i;
+        if (best >= 0) {
+            out->memory = a->kept[best].handle; out->dsize = a->kept[best].size;
+            a->kept_bytes -= out->dsize;
+            memmove(&a->kept[best], &a->kept[best + 1], (a->nkept - (uint32_t)best - 1) * sizeof a->kept[0]);
+            a->nkept--;
+        } else {
+            int rc = a->alloc(a->ctx, memory_type, want, &out->memory);
+            if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, want, &out->memory);   /* the pool never makes it fail */
+            if (rc) return rc;
+            out->dsize = want;
+        }
         out->dedicated = 1;
         out->block = NO_BLOCK;
         a->st.dedicated++; a->st.dedicated_bytes += size; a->st.allocations++; a->st.used_bytes += size;
@@ -696,10 +714,19 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
     return 0;
 }
 
+static void kept_drop(struct nvg_allocator *a, uint32_t i);
+
 void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
 {
     if (al->dedicated) {
-        a->release(a->ctx, al->memory_type, al->memory);
+        const uint64_t cap = (uint64_t)a->pool_max * NVG_ALLOC_BLOCK, sz = al->dsize ? al->dsize : al->size;
+        if (sz <= cap) {
+            while (a->nkept && (a->nkept == NVG_ALLOC_KEEP_DEDICATED || a->kept_bytes + sz > cap)) kept_drop(a, 0);   /* oldest out */
+            a->kept[a->nkept].handle = al->memory; a->kept[a->nkept].size = sz; a->kept[a->nkept].type = al->memory_type;
+            a->nkept++; a->kept_bytes += sz;
+        } else {
+            a->release(a->ctx, al->memory_type, al->memory);
+        }
         a->st.dedicated--; a->st.dedicated_bytes -= al->size; a->st.allocations--; a->st.used_bytes -= al->size;
         return;
     }
@@ -717,6 +744,15 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
     }
 }
 
+/* gives back kept dedicated memory i */
+static void kept_drop(struct nvg_allocator *a, uint32_t i)
+{
+    a->release(a->ctx, a->kept[i].type, a->kept[i].handle);
+    a->kept_bytes -= a->kept[i].size;
+    memmove(&a->kept[i], &a->kept[i + 1], (a->nkept - i - 1) * sizeof a->kept[0]);
+    a->nkept--;
+}
+
 /* gives back empty kept blocks until at most `keep` remain; returns how many were released */
 static uint32_t pool_shrink(struct nvg_allocator *a, uint32_t keep)
 {
@@ -732,10 +768,17 @@ static uint32_t pool_shrink(struct nvg_allocator *a, uint32_t keep)
     }
     return n;
 }
-uint32_t nvg_alloc_trim(struct nvg_allocator *a) { return pool_shrink(a, 0); }
+uint32_t nvg_alloc_trim(struct nvg_allocator *a)
+{
+    const uint32_t n = a->nkept;
+    while (a->nkept) kept_drop(a, 0);
+    return n + pool_shrink(a, 0);
+}
 void nvg_alloc_set_pool(struct nvg_allocator *a, uint32_t max_blocks)
 {
     a->pool_max = max_blocks;
+    const uint64_t cap = (uint64_t)max_blocks * NVG_ALLOC_BLOCK;
+    while (a->nkept && a->kept_bytes > cap) kept_drop(a, 0);
     pool_shrink(a, max_blocks);
 }
 
@@ -743,5 +786,6 @@ struct nvg_alloc_stats nvg_alloc_stats(const struct nvg_allocator *a)
 {
     struct nvg_alloc_stats s = a->st;
     s.pooled = a->pooled; s.pooled_bytes = (uint64_t)a->pooled * NVG_ALLOC_BLOCK;
+    s.kept_dedicated = a->nkept; s.kept_dedicated_bytes = a->kept_bytes;
     return s;
 }
