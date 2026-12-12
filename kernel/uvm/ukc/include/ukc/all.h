@@ -2,7 +2,7 @@
 /*
  * ukc (K-UVM tramo U1): our own Linux compatibility layer for NVIDIA's nvidia-uvm (MIT, unmodified) inside NVGRM.
  *
- * Written from scratch from the documented behaviour of the Linux kernel API (no GPL code, nothing from NullMoth's
+ * Written from scratch from the documented behaviour of the Linux kernel API (no GPL code, nothing from the reference driver's
  * lkc). Every <linux/...> and <asm/...> header nvidia-uvm and NVIDIA's common/inc include is a one-line wrapper of
  * this umbrella: Linux headers include each other freely and NVIDIA's code relies on that, so ukc offers all of them
  * at once and keeps the families in separate files.

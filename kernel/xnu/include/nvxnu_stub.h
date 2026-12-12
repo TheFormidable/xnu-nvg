@@ -2,7 +2,7 @@
 #ifndef NVXNU_STUB_H
 #define NVXNU_STUB_H
 
-/* Logs "NVRM-xnu: STUB <fn>" the first time each stub runs, the same marker the fork kext uses (K0d). */
+/* Logs "NVRM-xnu: STUB <fn>" the first time each stub runs, the same marker the reference driver kext uses (K0d). */
 void nvxnu_stub_hit(const char *fn);
 
 #define NVXNU_STUB_HIT(fn)                                                  \

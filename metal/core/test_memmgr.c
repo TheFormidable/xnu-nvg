@@ -18,7 +18,7 @@ int main(void)
     CHECK(nvg_mm_margin(8 * GB, 1, 300) == 300 * MB);
     CHECK(nvg_mm_margin(8 * GB, 1, 100000) == 8 * GB / 3);
     CHECK(nvg_mm_margin(90 * MB, 0, 0) == 30 * MB);
-    /* working set: the card of this machine (RTX 5050, 8 GiB) against the fork's fixed 29 % */
+    /* working set: the card of this machine (RTX 5050, 8 GiB) against the reference driver's fixed 29 % */
     const uint64_t card = 8151ull * MB;
     CHECK(nvg_mm_working_set(card, 0, 0, 0) == card - card / 10);        /* no budget from the driver: the heap */
     CHECK(nvg_mm_working_set(card, card, 0, 0) == card - card / 10);

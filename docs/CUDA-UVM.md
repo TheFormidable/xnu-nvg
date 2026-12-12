@@ -18,7 +18,7 @@ libcuda.so (guest)  ── ioctl(/dev/nvidia-uvm) ──▶ guest_entry.c ─▶
                                                      rm_gpu_ops_* (NVIDIA RM), sleep gate, client-owner check
 ```
 
-- **NVRM (nvidia-macos-driver, `kexts/NVRM/nvrm_uvm*.{h,cpp}`)** returns a versioned table of 39 NVIDIA
+- **NVRM (the reference driver, `kexts/NVRM/nvrm_uvm*.{h,cpp}`)** returns a versioned table of 39 NVIDIA
   `rm_gpu_ops_*` operations.
   - Each operation runs inside NVRM's sleep gate.
   - The four that take a user's RM client handle check first that the client belongs to the calling process. They are
@@ -77,9 +77,9 @@ managed memory (`cudaMallocManaged`) and the tools' event queues are expected to
 
 ## Physical test boot (2026-12-03)
 
-The test kexts are never installed. A separate OpenCore on a USB stick (nvidia-macos-driver `tools/uvm_exp_usb.sh`,
+The test kexts are never installed. A separate OpenCore on a USB stick (the reference driver `tools/uvm_exp_usb.sh`,
 branch `claude/nvrm-uvm-exp`) injects `NVRMUVMExp.kext` (the installed 3.0.53 NVRM source plus the table and patch 621,
-bundle `com.nullmoth.NVRM.uvmexp`, probe score 2000) and `NVGUVM.kext`. Starting without the stick is the normal boot,
+bundle `*.NVRM.uvmexp`, probe score 2000) and `NVGUVM.kext`. Starting without the stick is the normal boot,
 unchanged. `s148/uvm-exp-check.sh` records the boot and runs the Stage 146 guarded cuInit probe.
 
 - The test NVRM owned the card; the installed NVRMFB, NVAccel, NVRMAGDC and NMXAudio attached to it; WindowServer and
@@ -128,7 +128,7 @@ unchanged. `s148/uvm-exp-check.sh` records the boot and runs the Stage 146 guard
   - the `uvmFd` rewrite in a copy, on the caller's connection, with -1 for a non-UVM descriptor
   - dup, dup2 and close sharing and releasing one connection
   - fork refused while a descriptor is open
-- nvidia-macos-driver `tools/test_nvrm_uvm_ops.py` checks:
+- the reference driver `tools/test_nvrm_uvm_ops.py` checks:
   - the generated list against `rm-gpu-ops.h`
   - that the client check runs before the RM call
   - the sleep gate on every operation

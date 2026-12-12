@@ -950,7 +950,7 @@ NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
 NVG_INPROC optional libnvidia-rtcore.so.620.70.06 requested by the vendor closure: mapping
 NVG_INPROC libnvidia-rtcore.so.620.70.06 eh_frame registered with the host unwinder
 NVG_INPROC mapped libnvidia-rtcore.so.620.70.06 base=0x128458000 span=0x23b6000 sha256=10ab9aed1b856ebf relocations=12689 (optional)

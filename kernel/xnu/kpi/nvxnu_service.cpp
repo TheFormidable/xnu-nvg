@@ -189,7 +189,7 @@ fail:
     return false;
 }
 
-/* D-K43, as NullMoth's NVRM boot hold: the service stays busy from start until the worker ends, so WindowServer's
+/* D-K43, as the reference driver's NVRM boot hold: the service stays busy from start until the worker ends, so WindowServer's
  * IOKitWaitQuiet returns only once the RM has the GPU (BAR1 moved and settled, RM initialised) and never builds its
  * GPU while the card is being moved underneath it. A cap (xnvgholdcap=<s>, 20..600, default 60) lets go of a stuck
  * worker; xnvghold=0 turns the hold off. Released once, whichever comes first. */
@@ -319,7 +319,7 @@ void XnuNvgRM::stop(IOService *provider)
     IOService::stop(provider);
 }
 
-/* D-K42: power-off or restart. As NullMoth's NVRM and NVIDIA's nv_pci_shutdown: the card stops mastering the bus and
+/* D-K42: power-off or restart. As the reference driver's NVRM and NVIDIA's nv_pci_shutdown: the card stops mastering the bus and
  * the firmware finds BAR1, BAR3 and the bridge window where it put them (the warm restarts after a K1 session of
  * 2026-12-10 stalled at shutdown, and the next boots hung or reset). The worker is waited for, as stop() does. */
 void XnuNvgRM::systemWillShutdown(IOOptionBits specifier)
@@ -328,7 +328,7 @@ void XnuNvgRM::systemWillShutdown(IOOptionBits specifier)
         shutdownDone = true;
         stopping = true;
         bool idle = true;
-        if (workerDone != nullptr) {  /* at most 8 s, as NullMoth's quiesce: a stuck worker must not stall the shutdown */
+        if (workerDone != nullptr) {  /* at most 8 s, as the reference driver's quiesce: a stuck worker must not stall the shutdown */
             uint64_t deadline;
             clock_interval_to_deadline(8, kSecondScale, &deadline);
             IOLockLock(workerDone);

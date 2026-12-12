@@ -5,8 +5,8 @@ macOS 26.7.3 25G342. OpenCore stick NVUVMEXP injects XnuNvgRM.kext into BootKern
 Kext: build5 (commit d7b953d), executable sha256 63b45152398027ea808e1d9f4fc7aa2a8e0162a9a4826804ec3c9876c5e7bd67,
 UUID C05284C0-4DA5-3F41-9D9D-D13D145C6B9B (loaded UUID matched).
 Boot-args (stick profile k1-amfioff-withkextlog): `... -v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1
-amfi_get_out_of_my_way=1 amfi=0x80 kextlog=0x7E` (full line in opencore.txt). -nvoff keeps the fork's NVRM off; the
-fork's NVRMFB still publishes the firmware framebuffer (NVRMBootFB).
+amfi_get_out_of_my_way=1 amfi=0x80 kextlog=0x7E` (full line in opencore.txt). -nvoff keeps the reference driver's NVRM off; the
+reference driver's NVRMFB still publishes the firmware framebuffer (NVRMBootFB).
 
 All times UTC (the Mac's log is UTC-05:00: 03:45 local = 08:45Z).
 
@@ -18,7 +18,7 @@ All times UTC (the Mac's log is UTC-05:00: 03:45 local = 08:45Z).
 | 08:43:37 | kernel boot time |
 | 08:43:49 | IOPCIFamily: console relocated to 0x840000000 (BAR1 + 0 of the 5050) |
 | 08:43:52 | XnuNvgRM loaded, module start returns ("is now started"); `NVRM: loading NVIDIA open RM, XNU layer`; crumb "4 probe-ok" (t=16235 ms). Stubs hit at load: os_is_vgx_hyper, os_is_nvswitch_present (Linux: same answers) |
-| 08:43:52 | fork NVRMFB: "driver off - firmware framebuffer 1920x1080 rowbytes 8192 in BAR1 lights the screen"; NVRMBootFB published |
+| 08:43:52 | reference NVRMFB: "driver off - firmware framebuffer 1920x1080 rowbytes 8192 in BAR1 lights the screen"; NVRMBootFB published |
 | 08:43:56 | XnuNvgRM published on the GPU's IOPCIDevice (xnvg-state "ready", level 1). Desktop reached normally |
 | 08:45:32-33 | Ladder L1 (no GPU open): PASS. RM 620.70.06, card-info 10de:2d83 at 0:01:00.0 gpu_id 0x100, BAR0 0xf8000000/64 MiB, BAR1 0x840000000/64 MiB, root client 0xc1d00001, probed 0x100 |
 | 08:45:56-57 | Ladder L2 (first GPU open, rm_init_adapter, 1.1 s): FAIL kIOReturnUnsupported. GSP-RM booted, then RmInitX86Emu failed (address 0). Screen froze, no pointer |
@@ -48,7 +48,7 @@ All times UTC (the Mac's log is UTC-05:00: 03:45 local = 08:45Z).
   real FLR and the K1 option `xnvgflr=1` resets the function after a failed rm_init_adapter. The GPU advertises FLR
   (DevCap bit 28 = 1, pci.txt); whether an FLR brings WPR2 down on GB207 is not yet validated.
 - **Screen freeze at GSP boot (08:45:57).** The firmware framebuffer (BAR1 + 0) stops showing when GSP-RM takes the card,
-  the same black flash the fork shows on the Apple logo before its own display driver relights the screen. On K1 nothing
+  the same black flash the reference driver shows on the Apple logo before its own display driver relights the screen. On K1 nothing
   relights it until NVGDisplay/NVKMS takes over the display; the system stays usable remotely.
 
 ## Findings from the exploration (A-H, G2)

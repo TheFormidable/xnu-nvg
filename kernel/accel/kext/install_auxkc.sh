@@ -8,7 +8,7 @@
 #
 # OUT_DIR is the output of kext/build_kext.sh (NVGA A3m BUILD PASS, SHA256SUMS). The kext loads only with boot-args
 # nvga=1 and nvgaccel=1 and only under XnuNvgRM (K1): on the normal boot it is in the collection but never probes.
-# Like the fork's installer (package/install.sh), which built this Mac's collection: kmutil first builds a test
+# Like the reference driver's installer (package/install.sh), which built this Mac's collection: kmutil first builds a test
 # collection from /Library/Extensions plus the new kext in a private folder; the install goes ahead only if that
 # collection holds NVGAccelerator and every bundle the current collection holds. Then the current collection is backed
 # up (with a restore.sh beside it), the kext copied, the live collection built beside the old one, checked the same way,
@@ -85,7 +85,7 @@ ids_of "$KC" | grep -vFx "$ID" > "$T/want.txt"
 echo "   the current collection holds $(wc -l < "$T/want.txt" | tr -d ' ') bundles"
 for x in "$EXT"/*.kext; do [ -d "$x" ] || continue; [ "$(basename "$x")" = NVGAccelerator.kext ] && continue; cp -R "$x" "$T/repo/" || die "stage $x"; done
 cp -R "$NEW" "$T/repo/" || die "stage NVGAccelerator"
-# macOS 26 kmutil silently skips kexts not owned by root (the fork's installer found it)
+# macOS 26 kmutil silently skips kexts not owned by root (the reference driver's installer found it)
 chown -R root:wheel "$T/repo" && chmod -R go-w "$T/repo" || die "permissions of the test repository"
 build_collection "$T/repo" "$T/aux.kc" || die "kmutil could not build the test collection (log above); nothing changed"
 holds_all "$T/aux.kc" "$T/want.txt" || die "the test collection lost a bundle the current one has; nothing changed"

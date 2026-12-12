@@ -8,7 +8,7 @@
  *    NVGAccelerator (NGI nvg_runtime_surface), imported as OPAQUE_FD. A plane that cannot be placed exactly goes by the
  *    copy route (P2: an image of the device's own memory and the plane imported as a buffer) and, when NVGA cannot hold
  *    it at all, by P3: a private image the CPU keeps in step with the plane under IOSurfaceLock (nvg_present.h); the
- *    texture is nil only for no memory or a format that has no 2D plane texture, as the fork's (SkyLight aborts on nil).
+ *    texture is nil only for no memory or a format that has no 2D plane texture, as the reference driver's (SkyLight aborts on nil).
  *    Each such surface logs its reason, with what the exact import and the copy route said.
  *  - The kernel side of the holds (NVGA_SEL_HOLD, NVGA_SEL_SURF_DIRTY, NVGA_SEL_SURF_STATE) goes through one
  *    NVGA_UC_CONTROL connection of the process on the NVGAccelerator service, opened on first use and never closed:

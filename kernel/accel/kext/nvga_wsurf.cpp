@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // NVGAccelerator, A6: the slots of the legacy surface (NVGASurface, IOAccelLegacySurface) and of the 2D context
 // (NVGA2DContext, IOAccel2DContext2) that WindowServer opens (NVGA-0 §2.6: 7 surfaces and one 2D context under the
-// fork's NVAccel). Their metaclasses and counted externalMethod stay in NVGAccelerator.cpp. What this file does and does
+// reference driver's NVAccel). Their metaclasses and counted externalMethod stay in NVGAccelerator.cpp. What this file does and does
 // not do, and why: nvga_wsurf.h. Compiles on the cloud's host stubs as well as with the Mac SDK.
 //
 // Nothing here pretends to have done work: a slot that refuses returns what it returned in A3m (0: false, no bits, no

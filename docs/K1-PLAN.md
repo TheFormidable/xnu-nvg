@@ -83,7 +83,7 @@ Nada más iniciar sesión tras las pruebas (o justo tras un fallo, antes de rein
 /Users/ike/xnu-nvg/tools/k1_collect.sh 45
 ```
 
-Escribe `~/nullmoth-claude/k1/collect-<fecha>/summary.txt` y un `.tgz`: kexts cargados, propiedades de ioreg, contadores del log (Xid, SPILLED, VRAM -2, rechazos de import, selectores que faltan, `stalling for detach`), informes de caída y CPU de WindowServer. Pegar `summary.txt` en el hilo; subir datos a `k1-results/`.
+Escribe `~/xnu-nvg-work/k1/collect-<fecha>/summary.txt` y un `.tgz`: kexts cargados, propiedades de ioreg, contadores del log (Xid, SPILLED, VRAM -2, rechazos de import, selectores que faltan, `stalling for detach`), informes de caída y CPU de WindowServer. Pegar `summary.txt` en el hilo; subir datos a `k1-results/`.
 
 ## Fase D · Volver atrás
 
@@ -99,7 +99,7 @@ sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xn
 
 | pieza | versión | cambio que importa |
 |---|---|---|
-| NVG-ACC (NVGA) | **0.6.29** | `displayModeWillChange` completa las transacciones pendientes y en cola sin esperar su scan-out; abre una ventana de 5 s en la que `performTransaction` completa dentro de la llamada (el fork lo hace igual). Arregla el cuelgue de WindowServer al cambiar Hz (`finishTransactionQueue` esperando a `ps_run`). 0.6.28: señal `signalTransactionInterrupt` desde `displayModeWillChange`. 0.6.26/0.6.24: el page-on solo mira la semilla del IOSurface (`+0xc`) y absorbe su propio incremento (de ~30 page-on/s a casi 0 con el escritorio quieto). 0.6.23: `performTransaction` no toma ningún lock de la familia (interbloqueo NVGADisplayPipe↔NVGAccelerator). 0.6.21: `nvga-copy-stats` en ioreg |
+| NVG-ACC (NVGA) | **0.6.29** | `displayModeWillChange` completa las transacciones pendientes y en cola sin esperar su scan-out; abre una ventana de 5 s en la que `performTransaction` completa dentro de la llamada (la referencia lo hace igual). Arregla el cuelgue de WindowServer al cambiar Hz (`finishTransactionQueue` esperando a `ps_run`). 0.6.28: señal `signalTransactionInterrupt` desde `displayModeWillChange`. 0.6.26/0.6.24: el page-on solo mira la semilla del IOSurface (`+0xc`) y absorbe su propio incremento (de ~30 page-on/s a casi 0 con el escritorio quieto). 0.6.23: `performTransaction` no toma ningún lock de la familia (interbloqueo NVGADisplayPipe↔NVGAccelerator). 0.6.21: `nvga-copy-stats` en ioreg |
 | NVG-FBR (NVGFB) | **0.1.11** | una sola entrega de vblank/sondeo a la vez (`vbl-dropped`, `poll-dropped`): un bloqueo ya no agota los thread calls (pánico a los 65 s con 0.1.10 + 0.6.27). 0.1.10: vblank siempre que haya manejador (arregla apps que no refrescaban) |
 | NVG-MTL | build `k1plan2` (+#189–#197) | gestor de memoria unificado (#186), ruta CPU por defecto para pitch no alineado (`NVG_PRESENT_NO_COPY_ROUTE=0` la revierte), `minimumLinearTextureAlignment` ≥256, hazard tracker local (0c3e1a4), opcodes SASS (F2F, DADD, DSETP…), troceo de dispatch >65535 grupos, texel buffers, atómicos de threadgroup |
 | NVG-RMP | `k1plan3` (UUID 39A95089) | lectura de PAT (`xnvg-pat`, `xnvg-pat-wc`) y PCIe (`xnvg-pcie`, `xnvg-pcie-narrow`) |
