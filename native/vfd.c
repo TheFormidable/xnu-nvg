@@ -46,7 +46,7 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc;uint64_t size,offset,bound_offset,bound_size,osdesc_va;struct discovery_subres mapping;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
@@ -1968,6 +1968,37 @@ static int worker_channel_list(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 /* NV0080_CTRL_FIFO_GET_ENGINE_CONTEXT_PROPERTIES: typed read-only
  * request on this client's device. The selector is not an NV2080 engine ID. */
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+/* NV0041_CTRL_CMD_GET_MEM_PAGE_SIZE (ctrl0041.h 620.70.06): {NvU64 pageSize} out. NVIDIA's GL asks it of the memory it
+ * imported (GL-E2, glImportMemoryFdEXT of an IOSurface plane) before it reserves the VA. Read-only, and only on a
+ * physical memory object this client owns. */
+#define NVG_MEM_PAGE_SIZE 0x410118u
+static int worker_mem_page_size(nvg_vfd fd,struct nvg_rm_control *arg){
+    uint64_t page=0;
+    if(arg->flags||arg->size!=sizeof(page)||!arg->params)return 95;
+    pthread_mutex_lock(&lock);int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r))rc=22;
+        else{
+            struct discovery_heap_extra *m=find_extra_heap(r,arg->object);
+            if(!m||m->virt)rc=22;
+            else{
+                struct nvg_rm_control q={.client=r->handle,.object=m->handle,.cmd=NVG_MEM_PAGE_SIZE,.params=(uintptr_t)&page,.size=sizeof(page),.status=UINT32_MAX};
+                rc=root_discovery(context,o->cookie,&q);
+                if(!rc&&(q.client!=r->handle||q.object!=m->handle||q.cmd!=NVG_MEM_PAGE_SIZE||q.flags||q.params!=(uintptr_t)&page||q.size!=sizeof(page)||q.status==UINT32_MAX))rc=5;
+                if(!rc&&!q.status)rc=caps_copyout(arg->params,&page,sizeof(page));
+                if(!rc)arg->status=q.status;
+                fprintf(stderr,"NVG_MEM_PAGE_SIZE_NATIVE rc=%d status=0x%x page=0x%llx\n",rc,q.status,(unsigned long long)page);
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
     struct {uint32_t engine,alignment,size;} p={0};
     if(arg->flags||arg->size!=sizeof(p))return 95;
@@ -2047,6 +2078,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==0x801b01u||arg->cmd==0x801b02u||arg->cmd==0x801c02u)return worker_video_caps(fd,arg);
     if(arg->cmd==0x801707u)return worker_context_properties(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_MEM_PAGE_SIZE)return worker_mem_page_size(fd,arg);
     if(root_discovery&&arg->cmd==0x80170du)return worker_channel_list(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
@@ -2636,10 +2668,25 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
     if(!q.status){p.vaspace=in.vaspace;p.pad=0;memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));}
     arg->status=q.status;return 0;
 }
+/* Undo a GL image mapping in the legacy virtual object (gl_legacy_map_locked) with the NVOS47 RM expects. */
+static int gl_legacy_unmap(struct object *o,struct discovery_root *r,struct discovery_heap_extra *m,uint32_t *status){
+    struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=r->legacy_native,.memory=m->handle,
+        .dma_offset=m->gl_map_offset,.status=UINT32_MAX};
+    int rc=dma_unmap(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=m->handle||
+        q.dma_offset!=m->gl_map_offset||q.size||q.flags||q.status==UINT32_MAX))rc=5;
+    if(rc){NVG_UNCERTAIN(o);return rc;}
+    *status=q.status;
+    if(!q.status){m->gl_mapped=0;m->gl_map_offset=0;}
+    fprintf(stderr,"NVG_GL_LEGACY_UNMAP_NATIVE rc=0 status=0x%x\n",q.status);
+    return 0;
+}
 static int free_discovery_legacy(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->legacy_native||arg->object!=r->legacy_guest||arg->parent!=r->device_guest)return 22;
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)
         if(r->channels[i].native&&r->channels[i].engines[k].mapped)return 16;
+    for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle&&r->heaps[k].gl_mapped){
+        uint32_t status=0;int rc=gl_legacy_unmap(o,r,&r->heaps[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->legacy_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->legacy_native||q.status==UINT32_MAX))rc=5;
@@ -4247,7 +4294,7 @@ static int import_surface(struct object *s,struct object *e,struct nvg_rm_contro
     fprintf(stderr,"NVG_SURFACE_DUP rc=%d status=0x%x\n",rc,q.status);
     if(rc){NVG_UNCERTAIN(s);return rc;}
     if(!q.status){
-        r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=g.size};
+        r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.imported=need,.size=g.size};
         if(k>=r->heaps_hw)r->heaps_hw=k+1;
     }
     arg->status=q.status;return 0;
@@ -4438,11 +4485,20 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     }
     if(extra){
         if(extra->virt&&extra->bound_memory){uint32_t status=0;int rc=unbind_extra_heap(o,r,extra,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+        if(extra->imported)for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle){
+            struct discovery_heap_extra *sp=find_extra_heap(r,r->sparse_binds[k].sparse);
+            if(!sp||!sp->gl_sparse)continue;
+            uint32_t status=0;int rc=sparse_unbind(o,r,sp,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
+        }
         if(!extra->virt)for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=sparse dependency=0x%x\n",arg->object,r->sparse_binds[k].sparse);return 16;
         }
         if(extra->sparse)for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse==extra->handle){
             uint32_t status=0;int rc=sparse_unbind(o,r,extra,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
+        }
+        /* GL's import mapping goes with its memory, as in RM: unmapped here if GL frees the memory first */
+        if(extra->imported)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].gl_va&&r->heaps[k].bound_memory==extra->handle){
+            uint32_t status=0;int rc=unbind_extra_heap(o,r,&r->heaps[k],0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}
         }
         if(!extra->virt)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].bound_memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
@@ -4467,6 +4523,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(x<DISCOVERY_NOTIFIER_MAX)r->released_notifiers[x]=guest;
         fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x notifier=0x%x\n",arg->object,guest);
     }
+    if(extra&&extra->gl_mapped){uint32_t status=0;int rc=gl_legacy_unmap(o,r,extra,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     if(extra&&extra->mapping.map_target){
         if(getenv("NVG_VM_TRACE"))fprintf(stderr,"NVG_VM_TRACE heap free 0x%x with mapping address=0x%llx claimed=%u\n",arg->object,(unsigned long long)extra->mapping.map.address,extra->mapping.claimed);
         uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
@@ -4489,7 +4546,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
      * ICD passes it for every sparse color image; refusing it failed every
      * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
      * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
-    int dims=kind==4&&(in->type==1||in->type==2)&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    /* and NVIDIA's GL names the surface's extent with its image allocations and its texture's sparse VA (64x64) */
+    int dims=((kind==4&&(in->type==1||in->type==2))||(kind==1&&gl_image_profile(in))||(kind==3&&gl_sparse_va_profile(in)))&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
     /* Every refusal names its check (NVG_HEAP_EXTRA_REFUSED): sparse2-extra (2026-12-04) had a 512x512 RGBA8 sparse
      * image refused with 95 here while the sparse probe's passed, and the line did not say which check it was. */
 #define NVG_EXTRA_REFUSE(rc_,why_) do{fprintf(stderr,"NVG_HEAP_EXTRA_REFUSED rc=%d kind=%d reason=%s vaspace=0x%x va_guest=0x%x va_native=%s legacy_native=%s va_base=0x%llx va_limit=0x%llx\n",\
@@ -4498,7 +4556,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier)NVG_EXTRA_REFUSE(95,"type_attr");
     if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||in->offset||in->limit)NVG_EXTRA_REFUSE(95,"field");
     if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
-    if(sparse&&!in->range_end)NVG_EXTRA_REFUSE(22,"no_range_end");
+    if(sparse&&!in->range_end&&!gl_sparse_va_profile(in))NVG_EXTRA_REFUSE(22,"no_range_end");   /* GL asks for no range */
     if(sparse&&(root_guest_used(r,in->memory)||root_native_used(r,in->memory)))NVG_EXTRA_REFUSE(22,"name_in_use");
     if(virt){
         if(!sparse&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"owner");
@@ -4526,7 +4584,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         uint32_t obj=q.data.alloc.memory;
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
-            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
+            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&gl_image_profile(in),.gl_va=kind==2&&gl_import_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
             if(k>=r->heaps_hw)r->heaps_hw=k+1;
             /* Linux reference event 179 maps the third (0x1400d) arena
              * and updates the address at event 180. Native RM/IOKit decide
@@ -5433,7 +5491,10 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
 static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
     int fixed=(arg->flags&0x8000u)!=0;
     unsigned page=(arg->flags>>8)&15u;
-    if((arg->offset&65535u)||arg->offset>=phys->size||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||
+    /* GL-E2, glBufferStorageMemEXT / glTexStorageMem2DEXT: GL binds the imported surface at the start of the object's own sparse VA
+     * (gl_sparse_va_profile) with exactly the surface's bytes (0x4000, not whole 64 KiB) and PAGE_KIND_VIRTUAL. */
+    const int gl=sp->gl_sparse&&phys->imported&&arg->length==phys->imported&&arg->flags==8u&&!arg->offset&&!arg->dma_offset;
+    if((arg->offset&65535u)||arg->offset>=phys->size||arg->flags2||arg->kind||!arg->length||(!gl&&(arg->length&65535u))||
        arg->length>phys->size-arg->offset||
        (arg->flags&~0x40008f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6||
        /* nvos.h: ENABLE_FORCE_COMPRESSED_MAP (bit 30) only affects
@@ -5531,6 +5592,26 @@ static int engine_unmap(struct object *o,struct discovery_root *r,struct discove
     fprintf(stderr,"NVG_ENGINE_UNMAP_NATIVE class=0x%x rc=%d status=0x%x\n",e->cls,rc,q.status);
     return rc;
 }
+/* NVIDIA's GL (probe GL-E1, make_current) maps the image it just allocated (gl_image_profile) with NVOS46 into the
+ * legacy virtual object that spans the whole VA space, not into a virtual heap allocation of its own. Admitted only as
+ * observed: that exact heap profile, the whole allocation (0x10000 bytes), no offset, flags, flags2, page kind or
+ * fixed address. RM chooses the GPU VA. */
+static int gl_legacy_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *m,struct nvg_dma_map *arg){
+    if(arg->offset||!arg->length||arg->length!=m->size||arg->flags||arg->flags2||arg->kind||arg->dma_offset)return 95;
+    if(m->gl_mapped)return 16;
+    struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=r->legacy_native,.memory=m->handle,
+        .length=arg->length,.status=UINT32_MAX};
+    int rc=dma_map(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=m->handle||
+        q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
+    if(rc)NVG_UNCERTAIN(o);
+    else{
+        if(!q.status){m->gl_mapped=1;m->gl_map_offset=q.dma_offset;}
+        arg->status=q.status;arg->dma_offset=q.dma_offset;
+    }
+    fprintf(stderr,"NVG_GL_LEGACY_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx\n",rc,q.status,(unsigned long long)arg->length);
+    return rc;
+}
 /* Diagnostic: what an owned guest handle names. */
 static const char *handle_kind(struct discovery_root *r,uint32_t h){
     if(!h)return "none";
@@ -5564,7 +5645,10 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
-    if(r->legacy_native&&arg->dma==r->legacy_guest)return engine_map_locked(o,r,arg);
+    if(r->legacy_native&&arg->dma==r->legacy_guest){
+        struct discovery_heap_extra *image=find_extra_heap(r,arg->memory);
+        return image&&image->gl_image?gl_legacy_map_locked(o,r,image,arg):engine_map_locked(o,r,arg);
+    }
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
     if(!virt||!phys||!virt->virt||phys->virt){
         fprintf(stderr,"NVG_DMA_MAP_HANDLES dma=%s memory=%s\n",handle_kind(r,arg->dma),handle_kind(r,arg->memory));
@@ -5576,8 +5660,12 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * shader access. Kernel CPU mapping is delegated to native RM only
      * for already mapped, owned memory with default or explicit 4 KiB page policy.
      * No P2P, fixed address or encryption overrides. */
+    /* GL-E2: NVIDIA's GL maps the surface it imported (SURF_VRAM + dup) into the VA it reserved for it
+     * (gl_import_va_profile) with the length it asked for (0x4000, the surface's bytes), which RM had rounded up to
+     * the 64 KiB page. Only that: imported memory, that reservation, exactly its length, no flags. */
+    const int gl_import=virt->gl_va&&phys->imported&&arg->length==virt->gl_va&&!arg->flags&&!arg->flags2;
     if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
-       arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
+       (arg->length!=virt->size&&!gl_import)||arg->length>virt->size||arg->length>phys->size||(arg->length&4095u)||
        (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
         /* ENABLE_FORCE_COMPRESSED_MAP (bit 30) is accepted with either PAGE_KIND. RM 620.70.06 virtual_mem.c
          * (dmaAllocMapping) only marks the source memdesc when its kind is already compressible, and the mark only
@@ -5610,6 +5698,12 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||arg->device!=r->device_guest)return 22;
     if(r->legacy_native&&arg->dma==r->legacy_guest){
+        for(unsigned k=0;k<r->heaps_hw;k++){
+            struct discovery_heap_extra *m=&r->heaps[k];
+            if(!m->handle||!m->gl_mapped||m->gl_map_offset!=arg->dma_offset||(arg->memory&&arg->memory!=m->handle))continue;
+            if(arg->flags||(arg->size&&arg->size!=m->size))return 95;
+            return gl_legacy_unmap(o,r,m,&arg->status);
+        }
         struct discovery_engine *e=NULL;
         for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX&&!e;i++)for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++){
             struct discovery_engine *x=&r->channels[i].engines[k];
