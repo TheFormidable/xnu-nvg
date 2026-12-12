@@ -126,6 +126,9 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 /* the video decoder engine object the ICD's decode queue allocates on its NVDEC channel (RTX 5050, 620.70.06), with
  * NV_BSP_ALLOCATION_PARAMETERS {size, prohibitMultipleInstances, engineInstance} */
 #define NVG_RM_NVDEC 0xcfb0u
+/* the video encoder engine object of the ICD's encode queue (NVENC channel), NV_MSENC_ALLOCATION_PARAMETERS: same 12-byte form */
+#define NVG_RM_NVENC 0xcfb7u
+#define NVG_RM_VIDEO_CLASS(c) ((c)==NVG_RM_NVDEC||(c)==NVG_RM_NVENC)
 #define NVG_BSP_PARAMS_BYTES 12u
 #define NVG_RM_USERMODE 0xc461u /* TURING_USERMODE_A; the reference driver's proven fallback */
 #define NVG_USERMODE_BYTES UINT64_C(4096)
