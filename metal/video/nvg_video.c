@@ -1337,7 +1337,9 @@ static int probe_frame_codec(nvg_video *v, int codec, const uint8_t *x, size_t n
     return NVG_VIDEO_OK;
 }
 
-int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int annexb, char *why, size_t wl)
+static pthread_mutex_t g_probe = PTHREAD_MUTEX_INITIALIZER;     /* the parameter-set structs below are too big for a stack: static, one probe at a time */
+
+static int probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int annexb, nvg_vdec_traits *t, char *why, size_t wl)
 {
     say(why, wl, "ok");
     if (codec == NVG_VCODEC_AV1 || codec == NVG_VCODEC_VP9) return probe_frame_codec(v, codec, x, n, why, wl);
@@ -1359,6 +1361,7 @@ int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int anne
         if (s.unsupported) { say(why, wl, "lossless or separate-plane H.264 is not a hardware profile"); return NVG_VIDEO_E_UNSUPPORTED; }
         depth = vk_depth_of(s.std.bit_depth_luma_minus8); chroma = s.chroma_array_type == 0 ? 1 : s.chroma_array_type; std = h264_std_profile((int)s.std.profile_idc);
         w = s.width; h = s.height; dpb = (uint32_t)s.max_dpb_frames + 2; interlaced = !s.std.flags.frame_mbs_only_flag;
+        t->monochrome = s.chroma_array_type == 0;
     } else {
         static nvg_hevc_ps ps; int ok = 0;
         memset(&ps, 0, sizeof ps);
@@ -1369,7 +1372,9 @@ int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int anne
         if (s->unsupported) { say(why, wl, "HEVC multilayer, 3D or screen-content extensions are not decoded"); return NVG_VIDEO_E_UNSUPPORTED; }
         depth = vk_depth_of(s->std.bit_depth_luma_minus8); chroma = s->chroma_array_type == 0 ? 1 : s->chroma_array_type; std = h265_std_profile((int)s->ptl.general_profile_idc);
         w = s->width; h = s->height; dpb = (uint32_t)s->dpb.max_dec_pic_buffering_minus1[s->std.sps_max_sub_layers_minus1] + 3;
+        t->monochrome = s->chroma_array_type == 0;
     }
+    t->bit_depth = depth; t->chroma = chroma; t->interlaced = interlaced;
     if (depth > 10) { say(why, wl, "%d-bit video is not decoded", depth); return NVG_VIDEO_E_UNSUPPORTED; }
     vprofile vp; vcaps c;
     fill_profile(&vp, codec, std, depth, chroma, interlaced);
@@ -1378,4 +1383,20 @@ int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int anne
     if (w > c.c.maxCodedExtent.width || h > c.c.maxCodedExtent.height) { say(why, wl, "%ux%u is larger than the hardware's %ux%u", w, h, c.c.maxCodedExtent.width, c.c.maxCodedExtent.height); return NVG_VIDEO_E_UNSUPPORTED; }
     if (dpb > c.c.maxDpbSlots) { say(why, wl, "needs %u DPB slots, the hardware offers %u", dpb, c.c.maxDpbSlots); return NVG_VIDEO_E_UNSUPPORTED; }
     return NVG_VIDEO_OK;
+}
+
+int nvg_vdec_probe_traits(nvg_video *v, int codec, const uint8_t *x, size_t n, int annexb, nvg_vdec_traits *t, char *why, size_t wl)
+{
+    nvg_vdec_traits none;
+    if (!t) t = &none;
+    memset(t, 0, sizeof *t);
+    pthread_mutex_lock(&g_probe);
+    int rc = probe(v, codec, x, n, annexb, t, why, wl);
+    pthread_mutex_unlock(&g_probe);
+    return rc;
+}
+
+int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int annexb, char *why, size_t wl)
+{
+    return nvg_vdec_probe_traits(v, codec, x, n, annexb, NULL, why, wl);
 }

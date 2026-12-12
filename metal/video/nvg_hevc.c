@@ -345,7 +345,7 @@ static void vui(nvg_br *b, nvg_hevc_sps *s)
 
 static int parse_sps(nvg_hevc_ps *ps, nvg_br *b, int is_prefix_tmp)
 {
-    static nvg_hevc_sps tmp;   /* large: not on the stack (the parser is not reentrant across threads sharing it: callers serialise per decoder) */
+    static _Thread_local nvg_hevc_sps tmp;   /* large: not on the stack; one per thread, decoders run in parallel */
     (void)is_prefix_tmp;
     memset(&tmp, 0, sizeof tmp);
     StdVideoH265SequenceParameterSet *s = &tmp.std;
@@ -561,7 +561,7 @@ static int parse_pps(nvg_hevc_ps *ps, nvg_br *b)
 
 int nvg_hevc_parse_param_nal(nvg_hevc_ps *ps, const uint8_t *nal, size_t n, nvg_trace_fn tr, void *tctx)
 {
-    static uint8_t sc[8192];
+    static _Thread_local uint8_t sc[8192];
     nvg_br b; int type, layer, tid;
     if (n < 3) return -1;
     if (n > sizeof sc) n = sizeof sc;
