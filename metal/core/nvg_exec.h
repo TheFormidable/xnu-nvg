@@ -157,8 +157,11 @@ struct nvg_allocation {
     uint32_t memory_type;
     uint32_t dedicated;     /* 1: memory is this allocation's own */
     uint32_t block, node;   /* internal */
+    uint64_t dsize;         /* dedicated: the size of the memory itself (requests are rounded up to whole MiB) */
 };
-struct nvg_alloc_stats { uint64_t blocks, block_bytes, dedicated, dedicated_bytes, used_bytes, allocations, pooled, pooled_bytes; };
+struct nvg_alloc_stats { uint64_t blocks, block_bytes, dedicated, dedicated_bytes, used_bytes, allocations, pooled, pooled_bytes,
+                         kept_dedicated, kept_dedicated_bytes; };
+#define NVG_ALLOC_KEEP_DEDICATED 8u   /* freed dedicated allocations kept for reuse, within the pool's bytes */
 struct nvg_allocator;
 struct nvg_allocator *nvg_allocator_create(nvg_block_alloc_fn alloc, nvg_block_free_fn release, void *ctx);
 /* Frees every block; the caller has freed its allocations first (they are counted as leaks in the return value). */
@@ -167,7 +170,10 @@ uint64_t nvg_allocator_destroy(struct nvg_allocator *a);
  * bad argument. */
 int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint64_t align, struct nvg_allocation *out);
 /* Releases the range. A block that becomes empty is kept for reuse while fewer than the pool's maximum are kept
- * (nvg_alloc_set_pool; 0 at creation: given back at once) and given back to the driver otherwise. */
+ * (nvg_alloc_set_pool; 0 at creation: given back at once) and given back to the driver otherwise. A dedicated
+ * allocation is kept too (up to NVG_ALLOC_KEEP_DEDICATED, and no more bytes than the pool's blocks would be): a request
+ * of the same type it fits with at most a quarter to spare takes it instead of a new one from the driver. Allocating and
+ * freeing the memory of a frame's large staging copy each frame cost WindowServer a third of its CPU in the RM. */
 void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al);
 /* The most empty blocks kept for reuse (the unified memory manager sets it from the driver's budget, nvg_memmgr.h);
  * lowering it gives the surplus back now. */

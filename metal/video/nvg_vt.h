@@ -11,6 +11,8 @@
 #define NVG_VT_CODEC_AVC1 NVG_FOURCC('a', 'v', 'c', '1')
 #define NVG_VT_CODEC_HVC1 NVG_FOURCC('h', 'v', 'c', '1')
 #define NVG_VT_CODEC_HEV1 NVG_FOURCC('h', 'e', 'v', '1')
+#define NVG_VT_CODEC_AV01 NVG_FOURCC('a', 'v', '0', '1')   /* extradata: av1C (4 bytes, then the sequence header OBU) */
+#define NVG_VT_CODEC_VP09 NVG_FOURCC('v', 'p', '0', '9')   /* no extradata: each sample is a frame or superframe */
 /* CVPixelFormatType of the frames handed out: 8-bit and 10-bit 4:2:0 bi-planar, video range */
 #define NVG_VT_PIX_420V NVG_FOURCC('4', '2', '0', 'v')
 #define NVG_VT_PIX_X420 NVG_FOURCC('x', '4', '2', '0')

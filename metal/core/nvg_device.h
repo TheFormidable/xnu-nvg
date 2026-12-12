@@ -120,6 +120,7 @@ struct nvg_buffer {
  * are undefined, as in Metal, never another process's. 0, or a VkResult (< 0) from the driver, or -1 for a bad
  * argument. Managed is placed as Shared (coherent): didModifyRange and synchronizeResource have nothing to copy. */
 int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, struct nvg_buffer **out);
+int nvg_buffer_create_staging(struct nvg_device *d, uint64_t length, struct nvg_buffer **out);   /* shared, not zeroed */
 /* A buffer on memory the caller owns (a heap's, an imported IOSurface's or host pointer's): bound at offset, contents
  * = map (NULL when the caller has no CPU mapping). Not zeroed. Its release never frees the memory: the caller keeps
  * the memory alive until the buffer is destroyed and the GPU is done with it (nvg_dev_defer_fn). Same returns. */
