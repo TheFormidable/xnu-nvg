@@ -123,6 +123,12 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 #define NVG_RM_2D 0x902du
 #define NVG_RM_3D 0xce97u
 #define NVG_RM_COMPUTE 0xcec0u
+/* NVCFB0_VIDEO_DECODER (clcfb0.h), GB20x; Vulkan Video's decode queue. NV_NVDEC_ALLOCATION_PARAMETERS (nvos.h). */
+#define NVG_RM_NVDEC 0xcfb0u
+#define NVG_ENGINE_NVDEC0 0x13u   /* NV2080_ENGINE_TYPE_NVDEC0 .. NVDEC7 = 0x1a */
+#define NVG_ENGINE_NVDEC_COUNT 8u
+struct nvg_nvdec_params {uint32_t size,prohibit_multiple,instance;};
+_Static_assert(sizeof(struct nvg_nvdec_params)==12,"NVDEC allocation ABI");
 #define NVG_RM_USERMODE 0xc461u /* TURING_USERMODE_A; the reference driver's proven fallback */
 #define NVG_USERMODE_BYTES UINT64_C(4096)
 /* NV_CONTEXT_DMA_ALLOCATION_PARAMS, NVOS03 MAPPING_KERNEL | HASH_TABLE_DISABLE. */
