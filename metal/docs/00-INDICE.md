@@ -52,7 +52,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | 11 | [ASTC, sparse y memoria tile](11-astc-sparse-tile.md) | ASTC y memoria tile no soportados (sin hardware); sparse tier 1 viable tras ampliar vfd; sonda `test_sparse_probe` |
 | 12 | [F4: WindowServer sobre NVGMetal](12-windowserver-f4.md) | cadena CAMetalLayer → IOSurface → flip con NVGA, shaders de QuartzCore (los 16 de imageblock tienen gemelo), censo de WindowServer desde NVGMetal, secuencia K1 de F4 |
 | 13 | [Puente MetalFX → NGX](13-puente-metalfx-ngx.md) | TemporalScaler→SR/DLAA, DenoisedScaler→RR, FrameInterpolator→FG: traducción en CPU (`metal/core/nvg_mfx.c`), hipótesis H1–H6 y ronda en tarjeta pendiente |
-| K0 | [Estudio del port del controlador XNU](K0/K0-estudio-port.md) | frontera RM↔SO de open-gpu-kernel-modules 620.70.06, decisiones D-K1..D-K11, fases K0a-K0d |
+| K0 | [Estudio del port del controlador XNU](../../kernel/docs/K0-estudio-port.md) | frontera RM↔SO de open-gpu-kernel-modules 620.70.06, decisiones D-K1..D-K11, fases K0a-K0d |
 
 ## Decisiones de Isaac (2026-12-03, 20:55 UTC)
 
@@ -75,4 +75,4 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 
 ## Leyenda
 
-Como en el [informe consolidado](../informe-consolidado/INFORME-CONSOLIDADO.md): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[ISV]** implementado sin validar, **[IP]** investigación parcial, **[H]** hipótesis, **[P]** pendiente, **[B]** bloqueado. Fuentes revisadas: informe consolidado (§1, 2, 7, 8, 11-16, 19-29), xnu-nvg `stage145-metal-proprietary` b055341 (`native/`, `docs/PRODUCTION-ROADMAP.md`, `research/nvvm_graphics/interpose/`), fork `claude/nvmtl-proprietary-backend` e48d686 (`plugin/`, `kexts/NVRM/*_abi.h`, `docs/HOW-IT-WORKS.md`, `NVMTL-BACKEND-CONTRACT.md`, `SURFACE-FENCE.md`, `CHANNEL-RECOVERY.md`, `PROVENANCE.md`) y MetalTest `nvidia-proprietary-strict` f5b9ab7.
+Como en el informe consolidado (en la carpeta de proyecto, no en el repo): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[ISV]** implementado sin validar, **[IP]** investigación parcial, **[H]** hipótesis, **[P]** pendiente, **[B]** bloqueado. Fuentes revisadas: informe consolidado (§1, 2, 7, 8, 11-16, 19-29), xnu-nvg `stage145-metal-proprietary` b055341 (`native/`, `docs/PRODUCTION-ROADMAP.md`, `research/nvvm_graphics/interpose/`), fork `claude/nvmtl-proprietary-backend` e48d686 (`plugin/`, `kexts/NVRM/*_abi.h`, `docs/HOW-IT-WORKS.md`, `NVMTL-BACKEND-CONTRACT.md`, `SURFACE-FENCE.md`, `CHANNEL-RECOVERY.md`, `PROVENANCE.md`) y MetalTest `nvidia-proprietary-strict` f5b9ab7.

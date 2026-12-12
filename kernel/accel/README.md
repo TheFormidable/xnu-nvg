@@ -6,7 +6,7 @@ user-client ABI, the core state machines and their host test. Phase A2: the C++ 
 generated from the table, checked slot for slot on the compiled object, and the kext skeleton (it refuses to start;
 nothing is loaded yet). Phase A3: the RM backend on NVGRM and NVGAControl (A3a), **validated on the RTX 5050 in
 the 11th and 12th K1 boots** (`nvga_ctl selftest` of 40 and 200 MiB, 0 failures, no leaks, 0 Xid; BAR1 reads by CPU at
-9 MiB/s, hence page-off by copy engine, D-A12). A3m, the minimal IOAccelerator for Metal, is not in `main` yet.
+9 MiB/s, hence page-off by copy engine, D-A12). A3m and later (flip queue to NVGFramebuffer, WindowServer publication) run on K1: NVGA 0.6.29 drives the accelerated desktop; current status in `../../docs/K1-PLAN.md`.
 
 | path | what |
 |---|---|
