@@ -1,0 +1,27 @@
+In file included from /private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/test_render.c:12:
+/private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_render.h:39:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   39 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_render.c:3:
+/private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_render.h:39:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   39 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_device.c:3:
+In file included from /private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_device_internal.h:13:
+/private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_device.h:33:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   33 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_queue.c:18:
+/private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_queue.h:42:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   42 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_sync.c:3:
+/private/tmp/claude-501/s/479479470580/scratchpad/wt/metal/core/nvg_sync.h:30:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   30 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+exit 1
