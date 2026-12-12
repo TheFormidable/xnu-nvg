@@ -332,7 +332,8 @@ int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, s
 
 int nvg_s3_blob_build_graphics_state(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint8_t *out, size_t *out_size) {
     int stage = nvg_s3_nvuc_stage(uc, uc_len);
-    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT && stage != NVG_S3_STAGE_MESH && stage != NVG_S3_STAGE_TASK) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
+    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT && stage != NVG_S3_STAGE_MESH && stage != NVG_S3_STAGE_TASK &&
+        stage != NVG_S3_STAGE_TESS_CONTROL && stage != NVG_S3_STAGE_TESS_EVAL) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
     uint8_t st[NVG_S3_STATE_SIZE];
     if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_graphics(st);
     return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);

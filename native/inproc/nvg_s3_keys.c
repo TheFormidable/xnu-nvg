@@ -284,3 +284,95 @@ int nvg_s3_keys_parse(const uint8_t *p, size_t n, const struct nvg_s3_keys *want
     *k = t;
     return NVG_S3_KEYS_OK;
 }
+
+/* ---- tessellation donation ------------------------------------------------------------------------------------------- */
+static const int tess_slot[4] = { 0, 3, 4, 1 };   /* vertex, control, evaluation, fragment (nvg_s3_key_slot) */
+
+void nvg_s3_tess_donation_free(struct nvg_s3_tess_donation *d) {
+    for (int i = 0; i < 4; i++) { free(d->data[i]); d->data[i] = NULL; d->size[i] = 0; }
+}
+
+/* every binary of pipe: key and data of each, filed by slot */
+static int file_tess(VkDevice dev, const struct fns *f, VkPipeline pipe, struct nvg_s3_tess_donation *d, unsigned *have, VkResult *vr) {
+    VkPipelineBinaryKHR bins[8];
+    VkPipelineBinaryHandlesInfoKHR hi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR };
+    VkPipelineBinaryCreateInfoKHR bci = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, NULL, pipe, NULL };
+    VkResult r = f->CreatePipelineBinariesKHR(dev, &bci, NULL, &hi);
+    if (!r && (!hi.pipelineBinaryCount || hi.pipelineBinaryCount > 8)) { *vr = VK_SUCCESS; return NVG_S3_KEYS_SHAPE; }
+    uint32_t nb = hi.pipelineBinaryCount;
+    if (!r) { hi.pPipelineBinaries = bins; r = f->CreatePipelineBinariesKHR(dev, &bci, NULL, &hi); }
+    int st = NVG_S3_KEYS_OK;
+    if (r) { *vr = r; st = NVG_S3_KEYS_DRIVER; nb = 0; }
+    for (uint32_t i = 0; i < nb; i++) {
+        VkPipelineBinaryDataInfoKHR di = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_DATA_INFO_KHR, NULL, bins[i] };
+        VkPipelineBinaryKeyKHR key = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+        size_t sz = 0; uint8_t *data = NULL;
+        if (st == NVG_S3_KEYS_OK && (r = f->GetPipelineBinaryDataKHR(dev, &di, &key, &sz, NULL))) { *vr = r; st = NVG_S3_KEYS_DRIVER; }
+        if (st == NVG_S3_KEYS_OK && (!sz || !(data = malloc(sz)))) st = NVG_S3_KEYS_SHAPE;
+        if (st == NVG_S3_KEYS_OK) {
+            size_t got = sz;
+            if ((r = f->GetPipelineBinaryDataKHR(dev, &di, &key, &got, data))) { *vr = r; st = NVG_S3_KEYS_DRIVER; }
+            else if (got != sz) st = NVG_S3_KEYS_SHAPE;
+        }
+        if (st == NVG_S3_KEYS_OK) {
+            int idx = -1;
+            if (key.keySize == NVG_S3_KEY_SIZE)
+                for (int j = 0; j < 4; j++)
+                    if (rd32(key.key + 16) == (uint32_t)tess_slot[j]) idx = j;
+            if (idx < 0 || (*have >> idx & 1)) st = NVG_S3_KEYS_SHAPE;
+            else { memcpy(d->key[idx], key.key, NVG_S3_KEY_SIZE); d->data[idx] = data; d->size[idx] = sz; data = NULL; *have |= 1u << idx; }
+        }
+        free(data);
+        f->DestroyPipelineBinaryKHR(dev, bins[i], NULL);
+    }
+    VkReleaseCapturedPipelineDataInfoKHR rel = { VK_STRUCTURE_TYPE_RELEASE_CAPTURED_PIPELINE_DATA_INFO_KHR, NULL, pipe };
+    f->ReleaseCapturedPipelineDataKHR(dev, &rel, NULL);
+    return st;
+}
+
+int nvg_s3_keys_donate_tess(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkGraphicsPipelineCreateInfo *gtmpl,
+                            const uint32_t *const spv[4], const size_t words[4], uint64_t salt, struct nvg_s3_tess_donation *out,
+                            VkResult *vk_result) {
+    static const VkShaderStageFlagBits stages[4] = { VK_SHADER_STAGE_VERTEX_BIT, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
+        VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, VK_SHADER_STAGE_FRAGMENT_BIT };
+    VkResult dummy; if (!vk_result) vk_result = &dummy;
+    *vk_result = VK_SUCCESS;
+    memset(out, 0, sizeof *out);
+    if (!gtmpl || gtmpl->stageCount != 4 || !gtmpl->pTessellationState) return NVG_S3_KEYS_SHAPE;
+    for (int i = 0; i < 4; i++) if (gtmpl->pStages[i].stage != stages[i] || !spv[i] || !words[i]) return NVG_S3_KEYS_SHAPE;
+    struct fns f;
+#define G(n) f.n = (PFN_vk##n)gdpa(dev, "vk" #n);
+    G(CreateShaderModule) G(DestroyShaderModule) G(CreateGraphicsPipelines) G(DestroyPipeline) G(CreatePipelineBinariesKHR)
+    G(GetPipelineBinaryDataKHR) G(ReleaseCapturedPipelineDataKHR) G(DestroyPipelineBinaryKHR)
+#undef G
+    if (!f.CreatePipelineBinariesKHR || !f.GetPipelineBinaryDataKHR || !f.ReleaseCapturedPipelineDataKHR ||
+        !f.DestroyPipelineBinaryKHR || !f.CreateShaderModule || !f.DestroyShaderModule || !f.CreateGraphicsPipelines || !f.DestroyPipeline)
+        return NVG_S3_KEYS_NO_EXTENSION;
+    uint32_t *salted[4] = { NULL, NULL, NULL, NULL }; size_t sw[4] = { 0, 0, 0, 0 };
+    VkShaderModule mod[4] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
+    VkPipeline gp = VK_NULL_HANDLE;
+    int st = NVG_S3_KEYS_OK; unsigned have = 0; VkResult r;
+    for (int i = 0; i < 4 && !st; i++) {
+        size_t need = nvg_s3_spv_salt(spv[i], words[i], salt, NULL, 0);
+        if (!need || !(salted[i] = malloc(need * 4)) || nvg_s3_spv_salt(spv[i], words[i], salt, salted[i], need) != need) st = NVG_S3_KEYS_SHAPE;
+        sw[i] = need;
+    }
+    VkPipelineShaderStageCreateInfo stg[4];
+    for (int i = 0; i < 4 && !st; i++) {
+        VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sw[i] * 4, salted[i] };
+        if ((r = f.CreateShaderModule(dev, &mi, NULL, &mod[i]))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; break; }
+        stg[i] = (VkPipelineShaderStageCreateInfo){ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, stages[i], mod[i], "main", NULL };
+    }
+    if (!st) {
+        VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, gtmpl->pNext, VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
+        VkGraphicsPipelineCreateInfo g = *gtmpl;
+        g.pNext = &fl; g.flags = 0; g.pStages = stg; g.basePipelineHandle = VK_NULL_HANDLE; g.basePipelineIndex = -1;
+        if ((r = f.CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &g, NULL, &gp))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; }
+        else st = file_tess(dev, &f, gp, out, &have, vk_result);
+    }
+    if (!st && have != 15u) st = NVG_S3_KEYS_SHAPE;
+    if (gp) f.DestroyPipeline(dev, gp, NULL);
+    for (int i = 0; i < 4; i++) { if (mod[i]) f.DestroyShaderModule(dev, mod[i], NULL); free(salted[i]); }
+    if (st) nvg_s3_tess_donation_free(out);
+    return st;
+}

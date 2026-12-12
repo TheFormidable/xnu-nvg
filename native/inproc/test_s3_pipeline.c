@@ -10,6 +10,7 @@
 #include "nvg_s3_pipeline.h"
 #include "nvg_s3_blob.h"
 #include "nvg_s3_twin.h"
+#include "nvg_s3_tess.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,7 @@ struct seen { int calls, flags2, binary_info, rendering, ncolor, other; VkFormat
 static struct seen donation, creation;
 static uint64_t next_handle = 0x100;
 static uint32_t key_serial;
+static uint32_t fake_bins = 2;   /* binaries a pipeline exports: 2 (vertex, fragment), or 4 (tessellation: slots 0, 3, 4, 1) */
 
 static VKAPI_ATTR VkResult VKAPI_CALL f_key(VkDevice d, const VkPipelineCreateInfoKHR *ci, VkPipelineBinaryKeyKHR *k)
 {
@@ -69,7 +71,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL f_bins(VkDevice d, const VkPipelineBinaryC
                                              VkPipelineBinaryHandlesInfoKHR *h)
 {
     (void)d; (void)a;
-    uint32_t n = ci->pKeysAndDataInfo ? ci->pKeysAndDataInfo->binaryCount : 2;
+    uint32_t n = ci->pKeysAndDataInfo ? ci->pKeysAndDataInfo->binaryCount : fake_bins;
     if (!h->pPipelineBinaries) { h->pipelineBinaryCount = n; return VK_SUCCESS; }
     for (uint32_t i = 0; i < n && i < h->pipelineBinaryCount; i++) h->pPipelineBinaries[i] = (VkPipelineBinaryKHR)(uintptr_t)(0x1000 + i);
     return VK_SUCCESS;
@@ -79,7 +81,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL f_bin_data(VkDevice d, const VkPipelineBin
     (void)d; (void)data;
     uint32_t i = (uint32_t)((uintptr_t)di->pipelineBinary - 0x1000);
     k->keySize = NVG_S3_KEY_SIZE; memset(k->key, 0, sizeof k->key);
-    uint32_t serial = ++key_serial, slot = nvg_s3_key_slot(i ? NVG_S3_STAGE_FRAGMENT : NVG_S3_STAGE_VERTEX);
+    static const uint32_t tess_slot[4] = { 0, 3, 4, 1 };
+    uint32_t serial = ++key_serial, slot = fake_bins == 4 ? tess_slot[i & 3] : nvg_s3_key_slot(i ? NVG_S3_STAGE_FRAGMENT : NVG_S3_STAGE_VERTEX);
     memcpy(k->key, &serial, 4); memcpy(k->key + 16, &slot, 4);
     *sz = 64;
     return VK_SUCCESS;
@@ -214,6 +217,45 @@ int main(int argc, char **argv)
         r = make_in(c, NULL, VK_SAMPLE_COUNT_1_BIT, &why);   /* no rendering info: the plain entry */
         CHECK(r == VK_SUCCESS && donations(c) == 3, "no pNext donated again: %u donations", donations(c));
         nvg_s3_ctx_destroy(c);
+    }
+
+    /* tessellation: four stages, the vertex and control binaries as exported, ours under the evaluation's and fragment's keys */
+    {
+        uint8_t *te = malloc(uc_len); memcpy(te, b, uc_len); te[0x10] = NVG_S3_STAGE_TESS_EVAL; te[0x11] = 0;
+        struct nvg_s3_tess_spec sp; memset(&sp, 0, sizeof sp); sp.n_attrs = 1;
+        sp.attr[0] = (struct nvg_s3_tess_attr){ 0, 4, NVG_S3_TWIN_F32, 15 }; sp.domain = 2; sp.control_points = 4; sp.per_patch = 1;
+        struct nvg_s3_twin_spec tw; memset(&tw, 0, sizeof tw); tw.out_type = NVG_S3_TWIN_F32; tw.out_size = 4;
+        VkPipelineShaderStageCreateInfo st[4] = {
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, VK_NULL_HANDLE, "v", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT, VK_NULL_HANDLE, "c", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, VK_NULL_HANDLE, "e", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, VK_NULL_HANDLE, "f", NULL } };
+        VkPipelineTessellationStateCreateInfo ts = { VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO, NULL, 0, 4 };
+        VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 4, st, NULL, NULL, &ts, NULL, NULL, NULL,
+                                            NULL, NULL, NULL, (VkPipelineLayout)(uintptr_t)0x20, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
+        struct nvg_s3_id layout; memset(&layout, 0x11, sizeof layout);
+        struct nvg_s3_ctx *tc = new_ctx();
+        if (tc) {
+            VkPipeline p = VK_NULL_HANDLE;
+            fake_bins = 4; memset(&donation, 0, sizeof donation); memset(&creation, 0, sizeof creation);
+            r = nvg_s3_tess_pipeline(tc, &ci, &layout, &sp, te, uc_len, fs, uc_len, &tw, NULL, NULL, &p);
+            struct nvg_s3_stats ss; nvg_s3_ctx_stats(tc, &ss);
+            CHECK(r == VK_SUCCESS && p, "tessellation: %d %s", (int)r, ss.why ? ss.why : "");
+            CHECK(donation.calls == 1 && donation.flags2 == 1 && donation.rendering == 1 && creation.calls == 1 && creation.binary_info == 1 &&
+                  creation.rendering == 1, "tessellation: donation %d creation %d", donation.calls, creation.calls);
+            /* refusals: a stage out of order, an NVuc of another stage, no tessellation state */
+            VkPipelineShaderStageCreateInfo sw[4] = { st[1], st[0], st[2], st[3] };
+            VkGraphicsPipelineCreateInfo bad = ci; bad.pStages = sw;
+            CHECK(nvg_s3_tess_pipeline(tc, &bad, &layout, &sp, te, uc_len, fs, uc_len, &tw, NULL, NULL, &p) == VK_ERROR_INITIALIZATION_FAILED, "stage order");
+            CHECK(nvg_s3_tess_pipeline(tc, &ci, &layout, &sp, vs, uc_len, fs, uc_len, &tw, NULL, NULL, &p) == VK_ERROR_INITIALIZATION_FAILED, "vertex NVuc as evaluation");
+            bad = ci; bad.pTessellationState = NULL;
+            CHECK(nvg_s3_tess_pipeline(tc, &bad, &layout, &sp, te, uc_len, fs, uc_len, &tw, NULL, NULL, &p) == VK_ERROR_INITIALIZATION_FAILED, "no tessellation state");
+            struct nvg_s3_tess_spec bs = sp; bs.domain = 0;
+            CHECK(nvg_s3_tess_pipeline(tc, &ci, &layout, &bs, te, uc_len, fs, uc_len, &tw, NULL, NULL, &p) == VK_ERROR_INITIALIZATION_FAILED, "bad spec");
+            fake_bins = 2;
+            nvg_s3_ctx_destroy(tc);
+        }
+        free(te);
     }
 
     free(vs); free(fs);

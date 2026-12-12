@@ -17,6 +17,7 @@
 #include <string.h>
 #include <vulkan/vulkan.h>
 #include "testdata/test_tess_spv.h"
+#include "../../native/inproc/nvg_s3_tess.h"
 
 static struct nvg_device *D;
 static PFN_vkGetDeviceProcAddr gdpa;
@@ -239,6 +240,36 @@ int main(void)
     struct job ci = { &s, 1, 0, 1 };
     run_once(s.q, rec_pass, &ci);
     CHECK(grid(&s, 0) == g0 && grid(&s, 1) == g1);
+
+    /* the same draws with the vertex and control stages generated as SPIR-V (nvg_s3_tess.c, what a donation compiles) */
+    {
+        struct nvg_s3_tess_spec ts = { 0 };
+        ts.n_attrs = 1; ts.attr[0] = (struct nvg_s3_tess_attr){ 0, 4, NVG_S3_TWIN_F32, 15 };
+        ts.domain = 2; ts.control_points = 4; ts.per_patch = 1;
+        static uint32_t gen[2][4096];
+        size_t gn[2] = { nvg_s3_tess_vs_spirv(&ts, gen[0], 4096), nvg_s3_tess_tcs_spirv(&ts, gen[1], 4096) };
+        CHECK(gn[0] && gn[0] <= 4096 && gn[1] && gn[1] <= 4096);
+        nvg_render_pipeline_destroy(D, s.pipe); nvg_render_pipeline_destroy(D, s.pipe_idx);
+        DF(DeviceWaitIdle)(nvg_device_vk(D));
+        nvg_device_collect(D);
+        for (int i = 0; i < 2; i++) {
+            DF(DestroyShaderModule)(nvg_device_vk(D), mod[i], NULL);
+            VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, gn[i] * 4, gen[i] };
+            if (DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &mod[i])) DIE("generated stage %d", i);
+        }
+        p = base_desc();
+        if (nvg_render_pipeline_create(D, &p, build, NULL, &s.pipe, why, sizeof why)) DIE("pipeline (generated): %s", why);
+        p.tess.cp_index_type = NVG_TESS_CP_INDEX_UINT16;
+        if (nvg_render_pipeline_create(D, &p, build, NULL, &s.pipe_idx, why, sizeof why)) DIE("pipeline (generated, indexed): %s", why);
+        run_once(s.q, rec_pass, &a);
+        int h0 = grid(&s, 0), h1 = grid(&s, 1);
+        printf("test_tess: generated stages: factor 1 -> %d, factor 4 -> %d\n", h0, h1);
+        CHECK(h0 == g0 && h1 == g1 && drawn(&s) > W * H * 3 / 4);
+        run_once(s.q, rec_pass, &b);
+        CHECK(grid(&s, 0) >= 4 && grid(&s, 1) >= 16);
+        run_once(s.q, rec_pass, &ci);
+        CHECK(grid(&s, 0) == g0 && grid(&s, 1) == g1);
+    }
 
     /* encoder refusals: each leaves its reason in the command buffer */
     refuse_draw(&s, 0, "no tessellation factor buffer");
