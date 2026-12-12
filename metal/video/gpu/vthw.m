@@ -1,9 +1,12 @@
 /* Decodes Annex B clips (.264/.265) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
  * vthw [--sw] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
  *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first (K1 12-dic: our bundle stays at -12906 with it).
+ *   --any: no requirement, VideoToolbox chooses (a stream our decoder leaves must still decode, on the CPU);
+ *   --auto: make the Metal device and wait until NVGMetal has registered its decoder in this process (NVGMTLVideo.m).
  * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
 #import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
 #import <VideoToolbox/VideoToolbox.h>
 #include <dlfcn.h>
 #include "nvg_md5.h"
@@ -39,7 +42,7 @@ static int clip(const char *path, int sw)
     OSStatus s = hevc ? CMVideoFormatDescriptionCreateFromHEVCParameterSets(0, 3, ps, pn, 4, 0, &fd) : CMVideoFormatDescriptionCreateFromH264ParameterSets(0, 2, ps, pn, 4, &fd);
     if (s) { printf("%s: format description %d: FAIL\n", path, (int)s); return 1; }
     VTDecompressionSessionRef v = NULL; VTDecompressionOutputCallbackRecord r = { cb, 0 };
-    NSDictionary *spec = sw ? @{ (id)kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: @NO } : @{ (id)kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: @YES };
+    NSDictionary *spec = sw == 2 ? @{} : sw ? @{ (id)kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: @NO } : @{ (id)kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: @YES };
     s = VTDecompressionSessionCreate(0, fd, (__bridge CFDictionaryRef)spec, (__bridge CFDictionaryRef)@{ (id)kCVPixelBufferPixelFormatTypeKey: @(ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) }, &r, &v);
     if (s) { printf("%s: session %d%s: FAIL\n", path, (int)s, s == -12906 ? " (no hardware decoder offered)" : ""); return 1; }
     CFTypeRef hw = NULL; VTSessionCopyProperty(v, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder, 0, &hw);
@@ -69,6 +72,12 @@ int main(int c, char **a)
              printf("plugin: register %d%s%s, hardware H.264 %d HEVC %d\n", e, r ? "" : " ", r ? "" : dlerror(), VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1')); }
     for (; i < c && a[i][0] == '-'; i++) {
         if (!strcmp(a[i], "--sw")) sw = 1;
+        else if (!strcmp(a[i], "--any")) sw = 2;
+        else if (!strcmp(a[i], "--auto")) {
+            id<MTLDevice> d = MTLCreateSystemDefaultDevice(); int ms = 0;
+            while (!VTIsHardwareDecodeSupported('avc1') && ms < 5000) { usleep(50000); ms += 50; }
+            printf("auto: %s, hardware H.264 %d HEVC %d after %d ms\n", d.name.UTF8String, VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1'), ms);
+        }
         else if (!strcmp(a[i], "--pro")) { VTRegisterProfessionalVideoWorkflowVideoDecoders(); printf("pro video workflow decoders registered\n"); }
         else { printf("unknown option %s\n", a[i]); return 2; }
     }
