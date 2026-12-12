@@ -3,4 +3,4 @@
 - Después: las 10 combinaciones correctas y sin Xid (matrix-after.txt); load=LOAD conserva el contenido fuera de lo dibujado.
 - MetalTest sin metalfx 41/0 (7 UNSUPPORTED); escena 154 FPS (1% low 83); ventana RenderBox sin errores.
 - No ejecutada: prueba de host con lavapipe (no hay cargador Vulkan en el Mac).
-- io4.swift se compila con swiftc -O; m4.sh usa el binario como io3.
+- m4.sh usa io3 (swiftc -O io3.swift -o io3); io4 añade el modo load: ./io4 surf d32s8 state load.
