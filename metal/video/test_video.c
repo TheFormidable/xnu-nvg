@@ -474,7 +474,7 @@ static int run_ivf(const char *codec, const char *path, int want_frames, uint32_
 /* ---------------------------------------------------------------- the stream, access unit by access unit */
 
 /* ---- the VideoToolbox-shaped layer: length-prefixed samples + avcC/hvcC, frames delivered into caller buffers ---- */
-static uint8_t g_vtplanes[2][1 << 20]; static int vt_delivered, vt_bad; static uint64_t vt_last_user; static int vt_order_ok = 1;
+static uint8_t g_vtplanes[2][1 << 22]; static int vt_delivered, vt_bad; static uint64_t vt_last_user; static int vt_order_ok = 1;
 static uint32_t vt_pf_seen, vt_w, vt_h;
 static int vt_acquire(void *c, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b)
 {
@@ -489,6 +489,49 @@ static void vt_deliver(void *c, nvg_vt_buf *b, uint64_t user, int status)
     for (uint32_t y = 0; y < vt_h && ok; y++) for (size_t x = 0; x < vt_w * (size_t)bps; x++) if (b->plane[0][y * b->stride[0] + x] != (uint8_t)(x + 3 * y)) { ok = 0; break; }
     vt_delivered++;
     if (!ok) vt_bad++;
+}
+/* AV1 and VP9 through the VideoToolbox-shaped layer: av01 with av1C (as a container gives it), vp09 with no extradata */
+static int run_ivf_vt(const char *codec, const char *path, int want_frames)
+{
+    int is_av1 = !strcmp(codec, "av1");
+    g_codec = is_av1 ? 4 : 8; g_distinct = 0;
+    nvg_ivf iv; if (nvg_ivf_load(&iv, path)) { printf("cannot read %s\n", path); return 2; }
+    nvg_video *v; char why[256];
+    int rc = nvg_video_open(f_gipa, "test", &v, why, sizeof why);
+    CHECK(rc == 0); if (rc) { printf("open: %s\n", why); return 1; }
+    uint8_t av1c[300]; size_t av1c_n = 0;
+    if (is_av1) {
+        const uint8_t *d = iv.fr[0].d; size_t o = 0;
+        while (o < iv.fr[0].n) {
+            int type = (d[o] >> 3) & 15, ext = (d[o] >> 2) & 1; size_t h = 1 + (size_t)ext, l = 0; uint64_t sz = 0;
+            for (size_t k = 0; k < 8; k++) { sz |= (uint64_t)(d[o + h + k] & 0x7f) << (7 * k); l++; if (!(d[o + h + k] & 0x80)) break; }
+            if (type == 1) { av1c[0] = 0x81; av1c[1] = av1c[2] = av1c[3] = 0; memcpy(av1c + 4, d + o, h + l + sz); av1c_n = 4 + h + l + sz; break; }
+            o += h + l + sz;
+        }
+        CHECK(av1c_n > 4);
+        nvg_av1_dec *sd = malloc(sizeof *sd); nvg_av1_init(sd); CHECK(nvg_av1_parse_seq_obus(sd, av1c + 4, av1c_n - 4, NULL, NULL) == 0); g_hint_bits = sd->seq.order_hint_bits; free(sd);
+        nvg_vt *none = NULL; nvg_vt_ops o0 = { NULL, vt_acquire, vt_deliver };
+        CHECK(nvg_vt_create(v, NVG_VT_CODEC_AV01, NULL, 0, &o0, &none, why, sizeof why) == NVG_VT_ERR_BAD_DATA && !none);   /* av01 needs av1C */
+    }
+    const uint32_t fourcc = is_av1 ? NVG_VT_CODEC_AV01 : NVG_VT_CODEC_VP09;
+    uint32_t pfs[4]; size_t np = nvg_vt_pixel_formats(v, fourcc, pfs, 4);
+    CHECK(np == 2 && pfs[0] == NVG_VT_PIX_420V && pfs[1] == NVG_VT_PIX_X420);
+    nvg_vt *vs = NULL; nvg_vt_ops ops = { NULL, vt_acquire, vt_deliver };
+    vt_delivered = vt_bad = 0; vt_pf_seen = 0;
+    int st = nvg_vt_create(v, fourcc, is_av1 ? av1c : NULL, av1c_n, &ops, &vs, why, sizeof why);
+    if (st) printf("vt create: %d %s\n", st, why);
+    CHECK(st == 0); if (st) return 1;
+    for (size_t i = 0; i < iv.nfr; i++) {
+        st = nvg_vt_decode(vs, iv.fr[i].d, iv.fr[i].n, (uint64_t)i, why, sizeof why);
+        if (st) { printf("vt decode %zu: %d %s\n", i, st, why); fails++; break; }
+    }
+    CHECK(nvg_vt_finish(vs, why, sizeof why) == 0);
+    nvg_vt_destroy(vs);
+    if (vt_bad || vt_delivered != want_frames) printf("vt: %d bad, %d delivered, %d wanted, %ux%u pf 0x%x\n", vt_bad, vt_delivered, want_frames, vt_w, vt_h, vt_pf_seen);
+    CHECK(vt_bad == 0 && vt_delivered >= 1 && (want_frames <= 0 || vt_delivered == want_frames));
+    printf("test_video vt-%s %s: %zu samples, %d frames delivered\n", codec, path, iv.nfr, vt_delivered);
+    nvg_video_close(v); nvg_ivf_free(&iv);
+    return fails || bad_calls ? 1 : 0;
 }
 static size_t put_be(uint8_t *o, uint32_t v, int bytes) { for (int i = 0; i < bytes; i++) o[i] = (uint8_t)(v >> (8 * (bytes - 1 - i))); return (size_t)bytes; }
 /* avcC / hvcC from the first unit's parameter sets */
@@ -533,6 +576,8 @@ int main(int argc, char **argv)
         if (argc > 3 && strcmp(argv[3], "-")) sscanf(argv[3], "%ux%u", &w, &h);
         return run_ivf(argv[1], argv[2], frames, w, h, argc > 5 ? (!strcmp(argv[5], "grain") ? 1 : !strcmp(argv[5], "grain-coincide") ? 2 : 0) : 0, argc > 5 && !strcmp(argv[5], "refused"));
     }
+    if (!strcmp(argv[1], "vt-av1") || !strcmp(argv[1], "vt-vp9"))      /* test_video vt-av1|vt-vp9 FILE.ivf [FRAMES] */
+        return run_ivf_vt(argv[1] + 3, argv[2], argc > 3 ? atoi(argv[3]) : 0);
     int vt = !strncmp(argv[1], "vt-", 3); const char *cn = argv[1] + (vt ? 3 : 0);
     int hevc = !strcmp(cn, "hevc"); g_is_h264 = !hevc;
     FILE *f = fopen(argv[2], "rb"); if (!f) return 2;

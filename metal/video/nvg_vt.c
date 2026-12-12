@@ -26,8 +26,13 @@ static int codec_of(uint32_t fourcc)
 {
     if (fourcc == NVG_VT_CODEC_AVC1) return NVG_VCODEC_H264;
     if (fourcc == NVG_VT_CODEC_HVC1 || fourcc == NVG_VT_CODEC_HEV1) return NVG_VCODEC_H265;
+    if (fourcc == NVG_VT_CODEC_AV01) return NVG_VCODEC_AV1;
+    if (fourcc == NVG_VT_CODEC_VP09) return NVG_VCODEC_VP9;
     return 0;
 }
+
+/* nvg_video_info.dec: H.264, HEVC, AV1, VP9 */
+static int dec_index(int c) { return c == NVG_VCODEC_H264 ? 0 : c == NVG_VCODEC_H265 ? 1 : c == NVG_VCODEC_AV1 ? 2 : 3; }
 
 int nvg_vt_create(nvg_video *v, uint32_t codec, const uint8_t *extradata, size_t n, const nvg_vt_ops *ops, nvg_vt **out, char *why, size_t why_len)
 {
@@ -35,11 +40,14 @@ int nvg_vt_create(nvg_video *v, uint32_t codec, const uint8_t *extradata, size_t
     int c = codec_of(codec);
     if (!c) { if (why && why_len) strncpy(why, "codec not handled by NVGVideo", why_len - 1), why[why_len - 1] = 0; return NVG_VT_ERR_UNSUPPORTED; }
     if (!ops || !ops->acquire || !ops->deliver) return NVG_VT_ERR_MALFUNCTION;
-    int rc = nvg_vdec_probe(v, c, extradata, n, extradata == NULL, why, why_len);
+    /* Annex B only for H.264/HEVC without extradata; AV1 samples are low-overhead OBUs, VP9 samples frames */
+    const int annexb = extradata == NULL && (c == NVG_VCODEC_H264 || c == NVG_VCODEC_H265);
+    if (c == NVG_VCODEC_AV1 && !extradata) { if (why && why_len) strncpy(why, "AV1 needs its av1C", why_len - 1), why[why_len - 1] = 0; return NVG_VT_ERR_BAD_DATA; }
+    int rc = nvg_vdec_probe(v, c, extradata, n, annexb, why, why_len);
     if (rc) return status_of(rc);
     nvg_vt *s = calloc(1, sizeof *s);
     if (!s) return NVG_VT_ERR_ALLOCATION;
-    s->v = v; s->ops = *ops; s->annexb = extradata == NULL;
+    s->v = v; s->ops = *ops; s->annexb = annexb;
     rc = nvg_vdec_create(v, c, &s->d, why, why_len);
     if (!rc && extradata) rc = nvg_vdec_set_extradata(s->d, extradata, n, why, why_len);
     if (rc) { nvg_vdec_destroy(s->d); free(s); return status_of(rc); }
@@ -101,7 +109,7 @@ size_t nvg_vt_pixel_formats(const nvg_video *v, uint32_t codec, uint32_t *out, s
 {
     int c = codec_of(codec); size_t n = 0;
     if (!c) return 0;
-    const nvg_video_codec_info *ci = &nvg_video_get_info(v)->dec[c == NVG_VCODEC_H264 ? 0 : 1];
+    const nvg_video_codec_info *ci = &nvg_video_get_info(v)->dec[dec_index(c)];
     if (!ci->probed || !ci->implemented) return 0;
     if ((ci->formats & 1) && n < cap) out[n++] = NVG_VT_PIX_420V;
     if ((ci->formats & 2) && n < cap) out[n++] = NVG_VT_PIX_X420;
