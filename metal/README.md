@@ -3,7 +3,7 @@
 NVGMetal is the independent Metal implementation in xnu-nvg for NVIDIA's proprietary driver. Its production sources
 must build from this repository's contracts and the official NVIDIA/Khronos interfaces; they must not include or link
 the NullMoth/Fable fork, Mesa NVK/NAK, or code staged under `fork-own/`. Host tests and source comparisons are not
-runtime dependencies. The current work is still under development and hardware behavior remains unverified on K1.
+runtime dependencies. On K1 (24H241) WindowServer already composes the desktop through NVGMetal; what is validated on the GPU and what is not is tracked in `../docs/PENDIENTES.md` (section 3) and `docs/09-capacidades-medidas.md`.
 
 Decision: NVGMetal and its kernel interfaces are reconstructed here. The historical migration plan below is not
 current policy where it proposes installing or retaining the fork as a fallback. Production selection is exclusively

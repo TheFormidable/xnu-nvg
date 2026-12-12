@@ -26,7 +26,7 @@ La suma es 20 comprobaciones para cinco kexts. Las búsquedas de nombres excluye
 | `NVGAControl.kext` | **100% (4/4)** | XnuNvgRM, IOPCIFamily y KPI de Apple |
 | **Total** | **100% (20/20)** | Sin dependencia de ejecución o build de NullMoth detectada |
 
-NVGAccelerator incluye dos helpers bajo `kernel/accel/fork/`. La procedencia documentada en [NVGA-A4-reuso-fork](../kernel/accel/docs/NVGA-A4-reuso-fork.md) los atribuye a código escrito por TheFormidable/Claude, no a NullMoth; están versionados dentro de este repositorio, así que no son una dependencia externa. El resto de la búsqueda de `NullMoth` en producción encuentra comentarios de contexto, no imports ni referencias de enlace.
+NVGAccelerator incluye dos helpers bajo `kernel/accel/fork/`. La procedencia documentada en [NVGA-A4-reuso-fork](../../kernel/accel/docs/NVGA-A4-reuso-fork.md) los atribuye a código escrito por TheFormidable/Claude, no a NullMoth; están versionados dentro de este repositorio, así que no son una dependencia externa. El resto de la búsqueda de `NullMoth` en producción encuentra comentarios de contexto, no imports ni referencias de enlace.
 
 ## Evidencia y límites
 

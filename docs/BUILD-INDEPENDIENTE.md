@@ -34,10 +34,10 @@ El único paso manual previo es instalar/aceptar las Apple Command Line Tools, p
 xcode-select --install
 ```
 
-Cuando termine la instalación, clona la rama de trabajo y ejecuta el bootstrap completo:
+Cuando termine la instalación, clona la rama de trabajo (`claude/nvga-24H241`) y ejecuta el bootstrap completo:
 
 ```sh
-git clone --branch chatgpt/independence-stage1 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
+git clone --branch claude/nvga-24H241 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
 cd xnu-nvg
 bash tools/build-independent.sh all --install-tools
 ```
@@ -140,3 +140,11 @@ El orquestador exporta `NVG_BUILD_ONLY=1`. Los constructores compilan los binari
 del ABI, la ejecución de pruebas NVML/NGI y las traducciones AIR de fixtures. No invoca runners de host ni runners GPU.
 Los módulos CUDA/NGX/DLSS opcionales se incorporan solo si están presentes en el paquete local; su ausencia no bloquea la closure Vulkan base.
 La fase de pruebas se hará aparte, después de revisar los resultados de compilación.
+
+## Compilar solo un componente (flujo diario en el Mac)
+
+Tras el primer `all`, cada kext se recompila por separado (comandos y rutas de instalación: [K1-PLAN.md](K1-PLAN.md), fase A):
+`kernel/k1/build_kext.sh OGKM OUT --uvm` (NVGRM), `kernel/display/build_kext.sh OGKM NVGRM_OUT OUT` (NVGDisplay, necesita la salida de NVGRM),
+`kernel/nvgfb/build_kext.sh target OGKM OUT`, `kernel/accel/kext/build_kext.sh OGKM OUT` (NVGA), `kernel/accel/control/build_kext.sh OGKM OUT` (NVGAControl),
+`metal/frontal/build_macos.sh OUT` y `metal/install/make_bundle.sh OUT build` (NVGMetal; necesita `build/libair2nvvm.a` y `build/libnvg_vulkan.dylib` del `all`).
+Los kexts y el Objective-C no se compilan en la nube; las pruebas de host sí corren en Linux (CI).
