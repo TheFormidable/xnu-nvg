@@ -1,5 +1,6 @@
 /* Decodes Annex B clips (.264/.265) and IVF clips (AV1/VP9: av1C / vpcC built here, as an MP4 gives them) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
- * vthw [--sw] [--metal] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
+ * vthw [--sw|--any] [--metal] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
+ *   --any: no decoder specification, as most apps (VideoToolbox picks by VTRating);
  *   --metal: MTLCopyAllDevices() first, as an app does (NVGMetal registers the decoder: frontal/NVGMTLVideo.m);
  *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first (K1 12-dic: our bundle stays at -12906 with it).
  * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
@@ -77,7 +78,8 @@ static int clip(const char *path, int sw)
     OSStatus s = ivf ? ((fd = ivf_format(D.bytes, D.length, &nfr)) ? 0 : -1) : hevc ? CMVideoFormatDescriptionCreateFromHEVCParameterSets(0, 3, ps, pn, 4, 0, &fd) : CMVideoFormatDescriptionCreateFromH264ParameterSets(0, 2, ps, pn, 4, &fd);
     if (s) { printf("%s: format description %d: FAIL\n", path, (int)s); return 1; }
     VTDecompressionSessionRef v = NULL; VTDecompressionOutputCallbackRecord r = { cb, 0 };
-    NSDictionary *spec = sw ? @{ (id)kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: @NO } : @{ (id)kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: @YES };
+    NSDictionary *spec = sw == 1 ? @{ (id)kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: @NO }
+                       : sw == 2 ? @{} : @{ (id)kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: @YES };
     s = VTDecompressionSessionCreate(0, fd, (__bridge CFDictionaryRef)spec, (__bridge CFDictionaryRef)@{ (id)kCVPixelBufferPixelFormatTypeKey: @(ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) }, &r, &v);
     if (s) { printf("%s: session %d%s: FAIL\n", path, (int)s, s == -12906 ? " (no hardware decoder offered)" : ""); return 1; }
     CFTypeRef hw = NULL; VTSessionCopyProperty(v, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder, 0, &hw);
@@ -117,6 +119,7 @@ int main(int c, char **a)
              printf("plugin: register %d%s%s, hardware H.264 %d HEVC %d AV1 %d VP9 %d\n", e, r ? "" : " ", r ? "" : dlerror(), VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1'), VTIsHardwareDecodeSupported('av01'), VTIsHardwareDecodeSupported('vp09')); }
     for (; i < c && a[i][0] == '-'; i++) {
         if (!strcmp(a[i], "--sw")) sw = 1;
+        else if (!strcmp(a[i], "--any")) sw = 2;     /* as most apps: no decoder specification, VideoToolbox picks by VTRating */
         else if (!strcmp(a[i], "--metal")) {   /* as an app: the Metal devices first; NVGMetal registers the decoder on a queue */
             NSArray *d = MTLCopyAllDevices(); int k = 0;
             while (k++ < 200 && !VTIsHardwareDecodeSupported('avc1')) usleep(10000);
