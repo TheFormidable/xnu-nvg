@@ -3069,8 +3069,12 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_ICD_ENGINE_INPUT class=0x%x parent=0x%x size=%u p=0x%x,0x%x,0x%x,0x%x\n",arg->cls,arg->parent,size,p[0],p[1],p[2],p[3]);
         /* the ICD's {version 1, engineType}; or libcuda's {0, 0} on a TSG channel (k1cuctx19): RM ignores the parameters
          * there and takes the GR channel's partner CE (channel_descendant.c, per-runlist CHRAM), so they go as they are */
+        /* and libcuda's {0, n} in its copy TSG's channel (cuc7): version 0 names the copy instance (clb0b5sw.h), here the
+         * TSG's own copy engine (COPY4 = 0x9+4); the class sits on that channel's engine, so they go as they are */
         if(arg->cls==NVG_RM_COPY){
-            if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])){
+            const uint32_t inst=p[1]<10?0x09u+p[1]:p[1]<20?0x34u+(p[1]-10):0;
+            const int own_copy=tsg_channel&&!p[0]&&p[1]&&inst&&NVG_ENGINE_IS_COPY(c->engine)&&inst==c->engine;
+            if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])&&!own_copy){
                 fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=copy_params tsg=%u\n",arg->cls,arg->parent,tsg_channel);return 95;
             }
         }
