@@ -3,7 +3,7 @@
 > Archivo histórico. Su misión original de integrar en el fork NullMoth/Fable y reemplazar NVK/NAK quedó supersedida por la decisión del propietario del 2026-12-08: reconstrucción independiente dentro de `xnu-nvg`, sin NullMoth y sin NVK/NAK en producción. Las descripciones siguientes registran el contexto de stages anteriores y no definen el alcance vigente.
 
 Este es el README de `main` hasta el PR #4 (Stage 144), conservado tal cual como registro de las stages 0.1–144.
-El estado actual está en el [README](../README.md) y en [ESTADO-MAIN.md](ESTADO-MAIN.md).
+El estado actual está en el [README](../../README.md) y en [ESTADO-MAIN.md](ESTADO-MAIN.md).
 
 ---
 
@@ -218,4 +218,4 @@ Stage 120 (batch memory + ICD initialization): stage119 hardware pending. Linux 
 
 Stage 121 (same batch): enable proven native bind_dma/unbind_dma callbacks for root-discovery workers through a separate registration gate. Exact whole extra-heap physical/virtual pairs, 4KiB alignment, flags only page-kind/cache-snoop (0/8/16/24), zero offset/flags2/kind, no kernel mapping. Track actual native DMA offset, prevent physical free while bound, unbind on virtual and terminal free, preserve native status. Add safe guest copy and full scalar NVOS46/47 diagnostics. Linux reference lacks exact DMA flags and offsets: more profiles must be verified, not assumed. Synthetic fixture checks native callback and dependency lifetime; build and hardware pending, no Fable edits.
 
-Stage 144: offscreen rendering on the RTX 5050 through the proprietary ICD, every scene pixel-verified against a CPU oracle: triangles, depth-tested cube, textured quad, lit instanced scene with indirect draws, PBR materials (Cook-Torrance GGX), compute with specialization and pipeline cache, Vulkan 1.3 timeline semaphores and dynamic rendering, plus 100/100 VkDevice create/transfer/destroy cycles with a stable RM object census. See [Stage 144](STAGE-144.md).
+Stage 144: offscreen rendering on the RTX 5050 through the proprietary ICD, every scene pixel-verified against a CPU oracle: triangles, depth-tested cube, textured quad, lit instanced scene with indirect draws, PBR materials (Cook-Torrance GGX), compute with specialization and pipeline cache, Vulkan 1.3 timeline semaphores and dynamic rendering, plus 100/100 VkDevice create/transfer/destroy cycles with a stable RM object census. See [Stage 144](../STAGE-144.md).

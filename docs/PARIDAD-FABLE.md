@@ -1,6 +1,6 @@
 # Cobertura funcional frente a Fable
 
-Medición de cobertura por familias funcionales, con estado sustentado en el árbol de trabajo de `xnu-nvg` (`chatgpt/independence-stage1`) y comparación de solo lectura contra `TheFormidable/nvidia-macos-driver` rama `fable`, commit `7ae653dbff8efc919f5f09c115683eba42e2ce5b` (README release 2 / 3.0.20). La referencia declara una sola máquina de prueba: Ryzen 5 5500 + RTX 5050, macOS 26.7.3. Sus afirmaciones no son evidencia de xnu-nvg.
+Medición de cobertura por familias funcionales, con estado sustentado en el árbol de trabajo de `xnu-nvg` (`claude/nvga-24H241`; la rama `chatgpt/independence-stage1` ya está integrada y borrada) y comparación de solo lectura contra `TheFormidable/nvidia-macos-driver` rama `fable`, commit `7ae653dbff8efc919f5f09c115683eba42e2ce5b` (README release 2 / 3.0.20). La referencia declara una sola máquina de prueba: Ryzen 5 5500 + RTX 5050, macOS 26.7.3. Sus afirmaciones no son evidencia de xnu-nvg.
 
 ## Cómo leer la matriz
 
