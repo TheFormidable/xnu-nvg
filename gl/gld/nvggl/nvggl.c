@@ -51,6 +51,8 @@ static void *g_target[NVGGL_COUNT];
 static unsigned g_i_attach = NVGGL_COUNT, g_i_update = NVGGL_COUNT, g_i_flush = NVGGL_COUNT;
 static unsigned long g_calls[NVGGL_COUNT];
 static unsigned g_resolved;
+static void (*g_nv_after)(const char *);   /* libnvggl_nv.dylib, only in processes NVGGL.apps names */
+static void (*g_nv_flush)(void);
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 
 void nvggl_log(const char *fmt, ...)
@@ -108,6 +110,44 @@ static const char *nvggl_where(uint64_t v, char *b, size_t n)
     return b;
 }
 
+#ifdef __APPLE__
+#define NVGGL_DIR "/Library/GPUBundles/Library/GPUBundles/"
+/* E4b-1: NVGGL.apps (root-owned) names the processes whose GL NVIDIA takes, one "<process> [present] [dylib]" per line;
+ * the dylib defaults to the installed libnvggl_nv.dylib. Every other process only gets the forwarders. */
+static void nvggl_takeover_load(void)
+{
+    FILE *f = fopen(NVGGL_DIR "NVGGL.apps", "r");
+    if (!f)
+        return;
+    const char *me = getprogname();
+    char line[1200], dylib[1024] = "";
+    int in = 0, present = 0;
+    while (!in && fgets(line, sizeof line, f)) {
+        char name[200] = "", a[1024] = "", b[1024] = "";
+        int n = sscanf(line, "%199s %1023s %1023s", name, a, b);
+        if (n < 1 || name[0] == '#' || strcmp(name, me))
+            continue;
+        in = 1;
+        present = n >= 2 && !strcmp(a, "present");
+        snprintf(dylib, sizeof dylib, "%s", n >= 2 && !present ? a : n >= 3 ? b : NVGGL_DIR "libnvggl_nv.dylib");
+    }
+    fclose(f);
+    if (!in)
+        return;
+    void *h = dlopen(dylib, RTLD_NOW | RTLD_LOCAL);
+    void (*init)(void (*)(const char *, ...), int) = h ? (void (*)(void (*)(const char *, ...), int)) dlsym(h, "nvggl_nv_init") : NULL;
+    void (*after)(const char *) = h ? (void (*)(const char *)) dlsym(h, "nvggl_nv_after_update") : NULL;
+    void (*flush)(void) = h ? (void (*)(void)) dlsym(h, "nvggl_nv_flush") : NULL;
+    if (!init || !after || !flush) {
+        nvggl_log("NVGGL FAIL takeover %s for %s: %s", dylib, me, h ? "missing entry points" : dlerror());
+        return;
+    }
+    init(nvggl_log, present);
+    g_nv_after = after, g_nv_flush = flush;
+    nvggl_log("NVGGL takeover %s for %s%s", dylib, me, present ? ", present" : "");
+}
+#endif
+
 static void nvggl_load(void)
 {
 #ifdef __APPLE__
@@ -150,6 +190,9 @@ static void nvggl_load(void)
             g_target[i] = (void *) nvggl_missing;
     }
     char me[256];
+#ifdef __APPLE__
+    nvggl_takeover_load();
+#endif
     nvggl_log("NVGGL E4b-0 forwarder: %u/%u entry points resolved in Apple's renderer%s (pid %d, %s)", g_resolved,
               NVGGL_COUNT, g_resolved == NVGGL_COUNT ? "" : ", the rest fail", (int) getpid(),
               nvggl_where((uint64_t)(uintptr_t) nvggl_load, me, sizeof me));
@@ -208,10 +251,8 @@ __attribute__((visibility("hidden"))) void *nvggl_spy(unsigned i, const struct n
     int logged = n <= NVGGL_LOG_FIRST;
     if (logged)
         nvggl_log_args(i, n, r, stack);
-#ifdef NVGGL_NVIDIA
-    if (i == g_i_flush)
-        nvggl_nv_flush();
-#endif
+    if (g_nv_flush && i == g_i_flush)
+        g_nv_flush();
     if (nvggl_call_through[i]) {
         int d = t_depth++;
         if (d < NVGGL_DEPTH) {
@@ -238,10 +279,8 @@ __attribute__((visibility("hidden"))) void *nvggl_spy(unsigned i, const struct n
 __attribute__((visibility("hidden"))) void nvggl_spy_post(unsigned i, const struct nvggl_regs *r, uint64_t ret)
 {
     int d = --t_depth;
-#ifdef NVGGL_NVIDIA
-    if (i == g_i_attach || i == g_i_update)
-        nvggl_nv_after_update(nvggl_names[i]);
-#endif
+    if (g_nv_after && (i == g_i_attach || i == g_i_update))
+        g_nv_after(nvggl_names[i]);
     if (d < 0 || d >= NVGGL_DEPTH)
         return;
     struct nvggl_frame *f = &t_stack[d];
