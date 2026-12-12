@@ -936,7 +936,7 @@ NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186

@@ -6,4 +6,4 @@ Adds 25 interfaces for C-locale classification, case conversion/comparison, coll
 
 Sleep translates Linux LP64 timespec, validates input, writes remainder only on EINTR, and preserves host errno. CPU clock reports microseconds, independent of the native CLOCKS_PER_SEC. Tests cover all 256 byte values, GNU error string semantics, bounds, cancellation-independent signal interruption and exact provider/version binding.
 
-No changes to Fable, no new NVRM selectors or GPU commands. No proprietary constructors or functions executed. Run bash run_abi_gate.sh and bash native/run_nvrm_vfd_probe.sh.
+No changes to reference-driver, no new NVRM selectors or GPU commands. No proprietary constructors or functions executed. Run bash run_abi_gate.sh and bash native/run_nvrm_vfd_probe.sh.

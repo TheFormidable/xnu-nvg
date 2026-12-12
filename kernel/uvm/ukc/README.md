@@ -3,7 +3,7 @@
 ukc deja compilar y ejecutar el `nvidia-uvm` 620.70.06 de NVIDIA (MIT, `kernel-open/nvidia-uvm`, **sin modificar**) y su
 `kernel-open/nvidia/nv_uvm_interface.c` (MIT, sin modificar) dentro del kext NVGRM, sobre la misma KPI que usa la capa
 XNU del RM (`kernel/xnu/include/nvxnu_kpi.h`). Está escrita desde cero a partir del comportamiento documentado de la
-API del núcleo Linux. No lleva código GPL ni nada del `lkc` de NullMoth. Licencia Apache-2.0.
+API del núcleo Linux. No lleva código GPL ni nada del `lkc` de la referencia. Licencia Apache-2.0.
 
 Plan y decisiones: `kernel/docs/K-UVM-nvgrm.md` (opción A, §4 y §8).
 

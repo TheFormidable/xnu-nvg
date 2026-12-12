@@ -2,13 +2,13 @@
 
 **Parte de:** [00-INDICE.md](00-INDICE.md) · **Estado:** diseño · **Fecha:** 2026-12-03
 
-No se reescribe el kext ahora (decisión de Isaac). Este documento define la **costura** para que, el día que exista un controlador XNU propio, xnu-nvg no cambie: el contrato **RMT (RM Transport)** que xnu-nvg necesita de cualquier controlador de kernel, cómo lo cumple hoy el NVRM.kext del fork y qué tendría que ofrecer un controlador propio.
+No se reescribe el kext ahora (decisión de Isaac). Este documento define la **costura** para que, el día que exista un controlador XNU propio, xnu-nvg no cambie: el contrato **RMT (RM Transport)** que xnu-nvg necesita de cualquier controlador de kernel, cómo lo cumple hoy el NVRM.kext de la referencia y qué tendría que ofrecer un controlador propio.
 
 ## 1. Qué usa hoy xnu-nvg del kernel [DF, native/nvrm_backend.c, vfd.c, rm_*.h]
 
 Servicio IOKit `NVRM` (uno; si hay dos, falla), cliente tipo 0 (control) y tipo 1 (dispositivo), proceso no root.
 
-| selector del fork | uso en xnu-nvg |
+| selector de la referencia | uso en xnu-nvg |
 |---|---|
 | 1 (`sEsc`, estructura variable) | escapes RM de Linux: `RM_ALLOC` 0x2b, `RM_FREE` 0x29, `RM_CONTROL` 0x2a, `ALLOC_MEMORY` 0x27, `VID_HEAP_CONTROL` 0x4a (incluye `ALLOC_OS_DESCRIPTOR`, función 27), `MAP_MEMORY` 0x4e / `UNMAP` 0x4f, `DMA_MAP` 0x57 / `UNMAP` 0x58, `ALLOC_OS_EVENT` 0xce / `FREE` 0xcf, `CARD_INFO` 200, `REGISTER_FD` 201, `CHECK_VERSION` 210 |
 | 2 (`sGetFd`) | índice del cliente (lo que en Linux es el fd) |
@@ -17,21 +17,21 @@ Servicio IOKit `NVRM` (uno; si hay dos, falla), cliente tipo 0 (control) y tipo 
 | 8 (`sForgetToken`) | olvidar un token de mapeo |
 | `clientMemoryForType` | mapear memoria RM en el proceso (tokens) |
 
-Nunca se usa el selector 3 (`sBindFd`). El resto de selectores del fork (fence 12, boost 13, GPU caps 14, escapes privadas 0xE2/0xE3/0xE8) los usan NVK, el plugin o NVAccel, no xnu-nvg.
+Nunca se usa el selector 3 (`sBindFd`). El resto de selectores de la referencia (fence 12, boost 13, GPU caps 14, escapes privadas 0xE2/0xE3/0xE8) los usan NVK, el plugin o NVAccel, no xnu-nvg.
 
 **Conclusión:** xnu-nvg ya depende de un subconjunto pequeño y tipado. Ese subconjunto es la base de RMT.
 
 ## 2. Principios de RMT
 
 1. **El kernel es un transporte de RM, no un driver de usuario.** Lleva escapes RM, mapeos, memoria del proceso y eventos. No conoce Vulkan, Metal, ni pipelines.
-2. **Lista blanca de escapes.** El kernel acepta solo las escapes RM que el contrato enumera, con tamaño fijo por escape. Hoy el fork pasa la escape al RM tal cual; un controlador propio debe validar número y tamaño antes de entrar en RM.
+2. **Lista blanca de escapes.** El kernel acepta solo las escapes RM que el contrato enumera, con tamaño fijo por escape. Hoy la referencia pasa la escape al RM tal cual; un controlador propio debe validar número y tamaño antes de entrar en RM.
 3. **Propiedad por conexión.** Todo objeto RM, mapeo, memoria bloqueada y evento pertenece a la conexión que lo creó y se libera cuando el proceso muere, aunque no llame a `free`. xnu-nvg ya demuestra 4676/4676 descriptores liberados en 100 ciclos **[DF]**; el contrato lo convierte en obligación del kernel.
 4. **Versionado por capacidades.** Una consulta de capacidades devuelve versión mayor/menor y bits; xnu-nvg se adapta por bits, nunca por número de versión del kext.
 5. **Sin privilegios especiales para el usuario normal.** Root y WindowServer no son necesarios para el plano gráfico de una app; xnu-nvg sigue negándose a correr como root **[DF]**.
 
 ## 3. Operaciones de RMT v1
 
-| # | operación | semántica | hoy (fork) |
+| # | operación | semántica | hoy (reference) |
 |---|---|---|---|
 | R1 | `open(kind)` | conexión de control o de dispositivo | `IOServiceOpen` tipo 0/1 |
 | R2 | `caps()` | versión de RMT, bits, versión de RM/GSP, PCI id, nº de GPUs | selector 7 + `CHECK_VERSION` + `CARD_INFO` |
@@ -45,7 +45,7 @@ Nunca se usa el selector 3 (`sBindFd`). El resto de selectores del fork (fence 1
 | R10 | `surface_fence(op, …)` | holds de escritura sobre IOSurfaces (quién dibuja en qué superficie y hasta qué valor) | selector 12 (`NVRMFenceReq`), hoy solo NVK |
 | R11 | `telemetry()` | relojes, potencia, temperatura, utilización y VRAM usada (lecturas de RM) | selector 14 (GPU caps) + `NVMETRICS`, sin consumidor en xnu-nvg |
 
-R1-R7 están en uso y demostradas **[DF]**. R8-R11 existen en el fork para NVK/NVAccel y xnu-nvg no las usa todavía **[P]**. Son las que desbloquean presentación ([05](05-iosurface-presentacion.md)) y recuperación/telemetría ([07](07-inicializacion-recuperacion-telemetria.md)).
+R1-R7 están en uso y demostradas **[DF]**. R8-R11 existen en la referencia para NVK/NVAccel y xnu-nvg no las usa todavía **[P]**. Son las que desbloquean presentación ([05](05-iosurface-presentacion.md)) y recuperación/telemetría ([07](07-inicializacion-recuperacion-telemetria.md)).
 
 ### 3.1 Lista blanca de escapes RM (R3)
 
@@ -56,12 +56,12 @@ Para `RM_CONTROL` (0x2a) la lista blanca es de **comandos de control** (`cmd`), 
 ## 4. Cuestiones que el contrato debe cerrar
 
 ### 4.1 Memoria del proceso (R6)
-`ALLOC_OS_DESCRIPTOR` bloquea páginas de usuario para la GPU **[DF]**. El contrato exige: bloqueo con IOMemoryDescriptor de la tarea dueña, desbloqueo al morir el proceso, límite por proceso configurable, y comportamiento con IOMMU/VT-d (el fork ya distingue `NVRM_SS_NO_DMA`). En el equipo de Isaac (AMD Ryzen) **[P]** no consta si hay IOMMU activa.
+`ALLOC_OS_DESCRIPTOR` bloquea páginas de usuario para la GPU **[DF]**. El contrato exige: bloqueo con IOMemoryDescriptor de la tarea dueña, desbloqueo al morir el proceso, límite por proceso configurable, y comportamiento con IOMMU/VT-d (la referencia ya distingue `NVRM_SS_NO_DMA`). En el equipo de Isaac (AMD Ryzen) **[P]** no consta si hay IOMMU activa.
 
 ### 4.2 Mapeos (R5)
-Tipo de caché por objeto (WC para VRAM por BAR1, cacheada para sysmem coherente). El fork corrige la PAT para WC en máquinas AMD con el parche "Fix PAT" de AMD_Vanilla **[DF, HOW-IT-WORKS]**: un controlador propio debe cumplir el mismo requisito o el rendimiento de escritura en BAR1 cae.
+Tipo de caché por objeto (WC para VRAM por BAR1, cacheada para sysmem coherente). La referencia corrige la PAT para WC en máquinas AMD con el parche "Fix PAT" de AMD_Vanilla **[DF, HOW-IT-WORKS]**: un controlador propio debe cumplir el mismo requisito o el rendimiento de escritura en BAR1 cae.
 
-Desde RMT 1.1, `map()` recibe flags: `RMT_MAP_READ_ONLY` (mapeo de solo lectura) y `RMT_MAP_PAGE_ROUNDED` (acepta también el tamaño redondeado a 4 KiB). Sin ese flag, el tamaño del mapeo tiene que ser exactamente el pedido. Un mapeo de cualquier otro tamaño se deshace (unmap y olvido del token) antes de volver, y la llamada falla. Un flag desconocido o un tamaño 0 se rechazan sin llegar al kernel. vfd usa `fable-v0` para todos los mapeos por token y para el selector 7 (`rmt_fable_caps_word`, la palabra cruda que vfd expone a sus clientes).
+Desde RMT 1.1, `map()` recibe flags: `RMT_MAP_READ_ONLY` (mapeo de solo lectura) y `RMT_MAP_PAGE_ROUNDED` (acepta también el tamaño redondeado a 4 KiB). Sin ese flag, el tamaño del mapeo tiene que ser exactamente el pedido. Un mapeo de cualquier otro tamaño se deshace (unmap y olvido del token) antes de volver, y la llamada falla. Un flag desconocido o un tamaño 0 se rechazan sin llegar al kernel. vfd usa `legacy-v0` para todos los mapeos por token y para el selector 7 (`rmt_legacy_caps_word`, la palabra cruda que vfd expone a sus clientes).
 
 ### 4.3 Eventos (R7)
 Hoy es una cuenta por conexión que xnu-nvg convierte en `poll` para el ICD **[DF, Stage 142]**. Requisito para colas múltiples y async compute: eventos por objeto (al menos por canal o por timeline), para no despertar todos los hilos con cada evento. Es un cambio de contrato (v2) que hay que diseñar con medición; no bloquea v1.
@@ -76,13 +76,13 @@ Requisito nuevo: cada Xid registrado con código, canal/cliente afectado y marca
 
 ```
 xnu-nvg (vfd)  ──RMT v1──►  adaptador
-                              ├─ fable-v0: NVRM.kext del fork (selectores de la tabla de §1)
+                              ├─ legacy-v0: NVRM.kext de la referencia (selectores de la tabla de §1)
                               └─ nvg-kernel: controlador propio futuro (misma tabla, nativa)
 ```
 
-- `native/rmt_fable.c` reúne lo que hoy está repartido en `nvrm_backend.c` (cada función IOKit). `native/rmt.h` es la interfaz.
+- `native/rmt_legacy.c` reúne lo que hoy está repartido en `nvrm_backend.c` (cada función IOKit). `native/rmt.h` es la interfaz.
 - vfd solo llama a `rmt_*`. Cambiar de kernel es cambiar de adaptador, elegido por `caps()`.
-- El adaptador `fable-v0` es el mecanismo de recuperación: aunque exista el controlador propio, xnu-nvg sigue funcionando sobre el kext del fork.
+- El adaptador `legacy-v0` es el mecanismo de recuperación: aunque exista el controlador propio, xnu-nvg sigue funcionando sobre el kext de la referencia.
 
 ## 6. El controlador XNU propio (solo diseño de alto nivel)
 
@@ -90,12 +90,12 @@ Cuando se decida empezarlo, el contrato fija su alcance mínimo:
 
 | capa | origen | nota |
 |---|---|---|
-| RM + GSP | NVIDIA open-gpu-kernel-modules 620.70.06 (MIT) | el código de NVIDIA no es de NullMoth; lo que es del fork es el port (`os-xnu*.cpp`, glue) |
-| capa OS de XNU | nueva, escrita contra la interfaz `os_*` de open-gpu y la documentación de IOKit | se puede usar el comportamiento observado del port del fork como especificación, no su código |
+| RM + GSP | NVIDIA open-gpu-kernel-modules 620.70.06 (MIT) | el código de NVIDIA no es de la referencia; lo que es de la referencia es el port (`os-xnu*.cpp`, glue) |
+| capa OS de XNU | nueva, escrita contra la interfaz `os_*` de open-gpu y la documentación de IOKit | se puede usar el comportamiento observado del port de la referencia como especificación, no su código |
 | RMT | nueva | implementa §3 de forma nativa |
-| framebuffer, accel, audio | fuera del primer alcance | se quedan en los kexts del fork hasta su fase ([08](08-migracion.md)) |
+| framebuffer, accel, audio | fuera del primer alcance | se quedan en los kexts de la referencia hasta su fase ([08](08-migracion.md)) |
 
-Requisitos que no se negocian: coexistir con el kext del fork mediante un selector de arranque (boot-arg) para poder volver atrás, no tocar WindowServer hasta su fase, y pasar la suite de conformidad RMT (§7) antes de servir a ninguna app.
+Requisitos que no se negocian: coexistir con el kext de la referencia mediante un selector de arranque (boot-arg) para poder volver atrás, no tocar WindowServer hasta su fase, y pasar la suite de conformidad RMT (§7) antes de servir a ninguna app.
 
 ## 7. Suite de conformidad RMT
 
@@ -103,4 +103,4 @@ Una batería que corre contra cualquier adaptador:
 
 1. **Host (sin GPU):** estructuras, tamaños, lista blanca, rechazo de escapes fuera de lista, versionado de `caps()`. Ya existen pruebas de este tipo en `native/test_rm_*.c` **[DC]**.
 2. **Hardware (sondas aisladas, en serie, con WindowServer y contadores NVRM comprobados antes y después):** apertura, alloc/free jerárquico, mapeos, `lock_user_pages`, eventos, primera transferencia (Stage 142), limpieza al matar el proceso, 100 ciclos sin fugas.
-3. **Criterio:** el adaptador `fable-v0` debe pasar la suite entera antes de que exista otro, para que la suite sea la especificación y no al revés.
+3. **Criterio:** el adaptador `legacy-v0` debe pasar la suite entera antes de que exista otro, para que la suite sea la especificación y no al revés.

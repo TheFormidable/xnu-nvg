@@ -251,7 +251,7 @@ static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
             (void)nvxnu_kpi_console_quiet(pi->bar[1].phys, pi->bar[1].size, 0);
         return;
     }
-    /* D-K41, as NullMoth's NVRM (nvrmAutoGoSettleMs: 500 ms with BAR1 placed, 10 s on Turing): the card settles after
+    /* D-K41, as the reference driver's NVRM (nvrmAutoGoSettleMs: 500 ms with BAR1 placed, 10 s on Turing): the card settles after
      * the move before anything touches it; xnvgsettle=<ms> overrides (0: none) */
     {
         int ms = nvxnu_kpi_boot_int("xnvgsettle", 500);

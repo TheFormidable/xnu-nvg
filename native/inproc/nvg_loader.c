@@ -448,7 +448,7 @@ static int optional_load(unsigned id) {
          * regression in kernel/docs/K-UVM-nvgrm.md §13: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
          * There nvidia-uvm has no mmu_notifier, answers UVM_MM_INITIALIZE with NV_WARN_NOTHING_TO_DO ("the MM FD is not
          * required"), and libcuda mounts no cuda-uvmfd server either way, so SANDBOX_RUNTIME changes nothing. Over the
-         * fork's NVRM and NVGUVM (the stick) it stays =1: no run without it there. NVG_SANDBOX_RUNTIME_DEFAULT=1 or =0
+         * reference driver's NVRM and NVGUVM (the stick) it stays =1: no run without it there. NVG_SANDBOX_RUNTIME_DEFAULT=1 or =0
          * overrides the choice; a host value always wins. */
         const char *dflt = getenv("NVG_SANDBOX_RUNTIME_DEFAULT"), *host = getenv("SANDBOX_RUNTIME");
         int (*xnvg)(void) = dlsym(M.abi, "rmt_xnvg_present");

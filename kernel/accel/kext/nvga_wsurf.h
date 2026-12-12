@@ -8,8 +8,8 @@
 // itself (IOAccelSurface::surface_read and IOAccelGLContext2::read_buffer call copyFromBufferWithCPU), and copyToBuffer
 // has no caller on 25G342.
 //
-// What WindowServer does with them on 25G342 has never been seen (NVGA-0 §2.6, pending): under the fork's NVAccel it
-// opened 7 surfaces and one 2D context, and on Tahoe the fork's 2D context implemented neither blit (they only logged)
+// What WindowServer does with them on 25G342 has never been seen (NVGA-0 §2.6, pending): under the reference driver's NVAccel it
+// opened 7 surfaces and one 2D context, and on Tahoe the reference driver's 2D context implemented neither blit (they only logged)
 // while the desktop worked. So A6 implements no guess. Every slot is counted (nvga-slots) and refuses as before, and the
 // arguments that tell what is asked are recorded here, published every 2 s as the ioreg property "nvga-wsurf"
 // (nvga_gate.cpp): the first K1 boot with WindowServer on NVGA says which slots it calls, on which resources, and with

@@ -18,7 +18,7 @@
 
 ### 1.2 En el arranque del sistema
 
-Hasta la fase K de [08](08-migracion.md), el arranque del kernel es el del fork (NVRM carga el GSP, NVKMS, NVRMFB, NVAccel) y no cambia. NVGMetal no participa en el arranque del sistema.
+Hasta la fase K de [08](08-migracion.md), el arranque del kernel es el de la referencia (NVRM carga el GSP, NVKMS, NVRMFB, NVAccel) y no cambia. NVGMetal no participa en el arranque del sistema.
 
 ### 1.3 Selección del plugin
 
@@ -26,9 +26,9 @@ Metal carga **un** plugin por IOAccelerator (`MetalPluginName`). Fases de selecc
 
 | fase | mecanismo | alcance |
 |---|---|---|
-| desarrollo | MetalTest `--nvmtl-plugin RUTA` carga NVGMetal en ese proceso **[DF: el mecanismo ya existe para el plugin del fork]** | un proceso |
-| opt-in por app | el plugin del fork actúa como **selector**: si el proceso está en la lista de NVGMetal (`/Library/Application Support/NVG/apps.plist`), carga NVGMetal y le cede la creación del dispositivo antes de tocar Vulkan | apps elegidas |
-| por defecto | el IOAccelerator nombra NVGMetal; el selector se invierte (lista de apps que vuelven al fork) | sistema, salvo WindowServer |
+| desarrollo | MetalTest `--nvmtl-plugin RUTA` carga NVGMetal en ese proceso **[DF: el mecanismo ya existe para el plugin de la referencia]** | un proceso |
+| opt-in por app | el plugin de la referencia actúa como **selector**: si el proceso está en la lista de NVGMetal (`/Library/Application Support/NVG/apps.plist`), carga NVGMetal y le cede la creación del dispositivo antes de tocar Vulkan | apps elegidas |
+| por defecto | el IOAccelerator nombra NVGMetal; el selector se invierte (lista de apps que vuelven a la referencia) | sistema, salvo WindowServer |
 | WindowServer | última fase, con sus propios requisitos (informe §11) | — |
 
 En todas las fases la elección se hace **antes** de crear el dispositivo. No hay cambio de backend con un dispositivo vivo.
@@ -41,8 +41,8 @@ En todas las fases la elección se hace **antes** de crear el dispositivo. No ha
 |---|---|---|---|
 | L0 | fallo de compilación o de creación de pipeline | nvg-core | error Metal a la app (`NSError`), contador; sin reintento con otra ruta |
 | L1 | fallo de GPU en un canal del proceso (Xid 13, 31, 43…) que el driver NVIDIA reporta como `VK_ERROR_DEVICE_LOST` (lo observado en n4 tras un Xid 13 **[DF]**) | nvg-core | ver §2.2 |
-| L1t | trabajo que no progresa (sin Xid) | nvg-core | tiempo límite por command buffer (60 s en apps, como el fork; configurable) → mismo tratamiento que L1 |
-| L2 | fallo de GPU completo (Xid 79, 119/120, GSP, errores de memoria) | kernel | el proceso ve `health = LOST` por R8; L1 para el dispositivo; la recuperación de la GPU y de WindowServer es del kernel (hoy del fork) |
+| L1t | trabajo que no progresa (sin Xid) | nvg-core | tiempo límite por command buffer (60 s en apps, como la referencia; configurable) → mismo tratamiento que L1 |
+| L2 | fallo de GPU completo (Xid 79, 119/120, GSP, errores de memoria) | kernel | el proceso ve `health = LOST` por R8; L1 para el dispositivo; la recuperación de la GPU y de WindowServer es del kernel (hoy de la referencia) |
 | L3 | el proceso muere | kernel | RMT libera todo lo de la conexión ([04](04-contrato-xnu-nvg-kernel.md) §2.3) |
 
 ### 2.2 Dispositivo perdido (L1) por etapas
@@ -60,7 +60,7 @@ No reconstruye canales por dentro del driver NVIDIA (eso era `channel-recover` d
 |---|---|
 | una app falla con NVGMetal | quitarla de la lista (fase opt-in) o añadirla a la lista de exclusión (fase por defecto) |
 | NVGMetal falla en general | variable de sistema / plist que hace que el selector no cargue NVGMetal en ningún proceso |
-| el sistema no arranca bien | boot-arg del fork (`-nvoff`) y el plugin del fork instalado, que no se retira en ninguna fase hasta que Isaac lo decida |
+| el sistema no arranca bien | boot-arg de la referencia (`-nvoff`) y el plugin de la referencia instalado, que no se retira en ninguna fase hasta que Isaac lo decida |
 
 ## 3. Telemetría
 

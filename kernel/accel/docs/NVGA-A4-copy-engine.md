@@ -58,7 +58,7 @@ token al doorbell. Si el anillo o el GPFIFO darían la vuelta, primero se espera
 ## 4. Page-off y page-on
 
 El copy engine no ve las páginas de la IOSurface: copia entre la VRAM del plano y los dos buffers de staging, y el kext
-copia staging ↔ IOSurface con el `sys.copy` de siempre (como el staging del fork). Los dos buffers van en tubería: el
+copia staging ↔ IOSurface con el `sys.copy` de siempre (como el staging de la referencia). Los dos buffers van en tubería: el
 copy engine llena uno mientras la CPU vacía el otro. La VA de la VRAM se mapea en la primera copia y se guarda en la
 tabla de memorias hasta `vram_free`. El canal sube en la primera copia (o con `nvga_ce_start`), no al abrir el RM.
 

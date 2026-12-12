@@ -1,23 +1,23 @@
-# metal/fork-own: our own code from the fork's Metal plugin, reused as is
+# metal/reuse-own: our own code from the reference driver's Metal plugin, reused as is
 
-Isaac (2026-12-05 00:06Z): NullMoth's code is a reference only, but the code that Isaac or Claude added to the fork
-(TheFormidable/nvidia-macos-driver) is reused directly. This directory holds the parts of the fork's `plugin/` that are
-entirely ours, copied unchanged from the fork at 7ae653db, with the host tests that prove them.
+Isaac (2026-12-05 00:06Z): the reference driver's code is a reference only, but the code that Isaac or Claude added to it is
+reused directly. This directory holds the parts of the reference driver's `plugin/` that are
+entirely ours, copied unchanged from the reference driver at 7ae653db, with the host tests that prove them.
 
 "Ours" is measured, not assumed: `git blame` on the full clone, author `Claude` or `TheFormidable`, every line. A file
-with any line from NullMoth Systems or another contributor is not here (it stays a reference): `nvmtl_loss.h`,
+with any line from the reference driver's authors or another contributor is not here (it stays a reference): `nvmtl_loss.h`,
 `nvmtl_tex_upload.h`, `nvmtl_log_failure.h`, `nvmtl_plane_seed.h`, `nvmtl_schedule_policy.h`,
 `nvmtl_spvcache_name.h`, and the large files (`nvmtl_vk.c`, `NVMTLObjects.m`, `NVMTLDevice.m`, ...) whose own lines
-are patches inside NullMoth's code. For the same reason three of the headers here have no test here:
+are patches inside the reference driver's code. For the same reason three of the headers here have no test here:
 `test_plane_alias.c` needs the mixed `nvrm_surfshare_abi.h`, `test_surf_private.c` needs `nvmtl_log_failure.h`, and
 `test_up_reap.c` needs `nvmtl_tex_upload.h`.
 
 The kernel side of the same work (`kexts/NVRM/accel/`: page-off without the accelerator lock, the surface fence wait,
 two-plane surfaces, the OpenGL bundle choice, `nvaccel_*.h`) goes to NVGAccelerator, not here.
 
-| header | fork commit | what it decides | NVGMetal phase | how it fits |
+| header | reference commit | what it decides | NVGMetal phase | how it fits |
 |---|---|---|---|---|
-| `nvmtl_fence.h` (+ `nvrm_fence_abi.h`) | 480dcf91 | which surfaces a command buffer holds and when the kernel's surface fence is used | F3 | the bookkeeping is reused; the kernel calls become NVGA's `NVGA_SEL_HOLD` (OPEN/ARM/ARM_FD/CANCEL), not the fork's fence ABI (`nvrm_fence_abi.h` is here only for the test) |
+| `nvmtl_fence.h` | 480dcf91 | which surfaces a command buffer holds and when the kernel's surface fence is used | F3 | the bookkeeping is reused; the kernel calls become NVGA's `NVGA_SEL_HOLD` (OPEN/ARM/ARM_FD/CANCEL), not the reference driver's fence ABI  |
 | `nvmtl_plane_alias.h` | 09f6297d | two-plane IOSurfaces (NV12, ...) with each plane in the accelerator's VRAM | F3/F4 | NVGA reads each plane's geometry from the IOSurface itself: SURF_GRANT/EXPORT name the plane, no byte-range export |
 | `nvmtl_plane_group.h` | 09f6297d | the planes of one surface published together (one lock, one submission) | F3/F4 | as is |
 | `nvmtl_surf_private.h` | 7006cfd9 | a single-plane surface drawn through a private image, and binds that need not wait for its copy-out | F3 | as is |
