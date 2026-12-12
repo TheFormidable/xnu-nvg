@@ -124,6 +124,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_TSG){
         const struct nvg_tsg_params *t=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==sizeof(*t));
+        if(t->engine==0xd){   /* libcuda's copy-engine TSG (cuc5) */
+            assert(t->vaspace==0x89ab&&!t->error&&!t->ecc&&!t->vgpu&&!t->reserved&&!t->reserved2&&!t->internal_flags);
+            tsg_allocs++;a->object=0xbee03010;a->status=0;return 0;
+        }
         assert(t->vaspace==0x89ab&&t->engine==1&&!t->error&&!t->ecc&&!t->vgpu&&!t->reserved&&!t->reserved2&&!t->internal_flags);
         tsg_allocs++;a->object=0xbee03000;a->status=0;return 0;
     }
@@ -217,7 +221,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u||a->object==0xbee03002u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
-    if(a->object==0xbee03000u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
+    if(a->object==0xbee03000u||a->object==0xbee03010u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
     if(a->object>=0xbee01000u&&a->object<0xbee01004u){assert(a->parent==0x789a);subres_frees++;a->status=0;return 0;}
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
@@ -886,7 +890,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_ENGINE_LIST){
         assert(q->object==0x789a&&q->size==sizeof(struct nvg_engine_list));
         struct nvg_engine_list *x=(void*)(uintptr_t)q->params;
-        x->count=1;x->ids[0]=NVG_ENGINE_GRAPHICS;queries++;q->status=0;return 0;
+        x->count=2;x->ids[0]=NVG_ENGINE_GRAPHICS;x->ids[1]=0xd;queries++;   /* COPY4, as the 5050 lists */q->status=0;return 0;
     }
     if(q->cmd==NVG_CLASS_LIST){
         assert(q->object==0x6789&&q->size==sizeof(struct nvg_class_list));
@@ -1073,7 +1077,7 @@ int main(void){
             queries=3;
             struct nvg_engine_list el={0};
             cq.cmd=NVG_ENGINE_LIST;cq.params=(uintptr_t)&el;cq.size=sizeof(el);
-            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&el.count==1);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&el.count==2);
             struct nvg_class_list classes={0};
             cq.cmd=NVG_CLASS_LIST;cq.params=(uintptr_t)&classes;cq.size=sizeof(classes);
             assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==4);
@@ -1918,6 +1922,13 @@ int main(void){
             struct nvg_rm_free cf={.root=a.object,.parent=ta.object,.object=ca.object};
             assert(!nvg_guest_root_free(c,&cf)&&!cf.status);
             assert(!nvg_guest_root_free(c,&tf)&&!tf.status&&tsg_frees==1);
+            {   /* a copy-engine TSG (cuc5): only a copy engine the GPU listed, sent to RM as asked */
+                tp.engine=0xe;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==95&&tsg_allocs==1);   /* not listed */
+                tp.engine=0x5;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==95&&tsg_allocs==1);   /* not a copy engine */
+                tp.engine=0xd;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)&&!ta.status&&tsg_allocs==2);
+                assert(!nvg_guest_root_free(c,&tf)&&!tf.status&&tsg_frees==2);
+                tp.engine=1;
+            }
             puts("RM_WORKER_ICD_CTXSHARE_FIXTURE PASS: TSG and VA ownership, native context creation, child-first free");
             puts("RM_WORKER_ICD_TSG_FIXTURE PASS: owned class and VA translation, duplicate refusal and free");
             puts("RM_WORKER_MULTI_HEAP_FIXTURE PASS: two physical and two virtual allocations coexist, collision refused and owned free");
@@ -2008,10 +2019,10 @@ int main(void){
             assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&persist==1);
             struct nvg_count_pointer el_old={0};
             struct nvg_rm_control el_query={.client=b.object,.object=b_sub.object,.cmd=NVG_ENGINE_LIST_LEGACY,.params=(uintptr_t)&el_old,.size=sizeof(el_old)};
-            assert(!nvg_guest_gpu_info(c,&el_query)&&!el_query.status&&el_old.count==1);
-            uint32_t el_guard[3]={0xdead,0,0xbeef};
+            assert(!nvg_guest_gpu_info(c,&el_query)&&!el_query.status&&el_old.count==2);
+            uint32_t el_guard[4]={0xdead,0,0,0xbeef};
             el_old.pointer=(uintptr_t)&el_guard[1];
-            assert(!nvg_guest_gpu_info(c,&el_query)&&!el_query.status&&el_guard[1]==NVG_ENGINE_GRAPHICS&&el_guard[0]==0xdead&&el_guard[2]==0xbeef);
+            assert(!nvg_guest_gpu_info(c,&el_query)&&!el_query.status&&el_guard[1]==NVG_ENGINE_GRAPHICS&&el_guard[2]==0xd&&el_guard[0]==0xdead&&el_guard[3]==0xbeef);
             el_old.count=0;assert(nvg_guest_gpu_info(c,&el_query)==-1&&*e==95);
             puts("RM_WORKER_LEGACY_ENGINE_FIXTURE PASS: V2 native query, bounded nested output and count");
             puts("RM_WORKER_INIT_ENGINE_FIXTURE PASS: BINAPI allocation/free, engine partners, CE caps and mask, VRAM persistence");
