@@ -181,7 +181,8 @@ static int size_pbuffer(struct nv_ctx *c, int w, int h)
             nvggl_log("NVGGL NVIDIA pbuffer %dx%d config %d refused: egl 0x%x", w, h, k, (unsigned) p_get_error());
             continue;
         }
-        if (!c->ctx) {
+        int fresh = !c->ctx;
+        if (fresh) {
             c->ctx = p_create_ctx(g_dpy, g_cfg[k], NULL, k ? v33 : v41);
             if (!c->ctx) {
                 nvggl_log("NVGGL NVIDIA context %s config %d refused: egl 0x%x", k ? "3.3" : "4.1", k, (unsigned) p_get_error());
@@ -191,10 +192,19 @@ static int size_pbuffer(struct nv_ctx *c, int w, int h)
             c->cfg = k;
         }
         if (!nvg_egl_make_current(g_e, g_dpy, pb, pb, c->ctx)) {
-            nvggl_log("NVGGL NVIDIA make current %dx%d config %d refused: egl 0x%x", w, h, k, (unsigned) p_get_error());
+            nvggl_log("NVGGL NVIDIA make current %dx%d config %d (%s) refused: egl 0x%x", w, h, k, k ? "3.3" : "4.1",
+                      (unsigned) p_get_error());
             p_destroy_surface(g_dpy, pb);
+            if (fresh) {   /* the next config gets a context of its own */
+                EGLBoolean (*dc)(EGLDisplay, EGLContext) = nvg_egl_proc(g_e, "eglDestroyContext");
+                if (dc)
+                    dc(g_dpy, c->ctx);
+                c->ctx = NULL;
+                continue;
+            }
             return 0;
         }
+        nvggl_log("NVGGL NVIDIA current %dx%d config %d (%s)", w, h, k, k ? "3.3 core, no depth" : "4.1 core, depth 24 stencil 8");
         if (c->pb)
             p_destroy_surface(g_dpy, c->pb);
         c->pb = pb, c->w = w, c->h = h;
