@@ -795,6 +795,13 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         if(gsp_unterminated==2){w[3]=0x26;}else{w[2]=7;w[4]=1;w[60]=0x99;}
         memcpy(p,w,sizeof(w));queries++;q->status=gsp_unterminated==1?0x1f:0;return 0;
     }
+    if(q->cmd==0x20808165u||q->cmd==0x20808163u||q->cmd==0x20808164u||q->cmd==0x2080016cu||q->cmd==0x2080a006u){
+        unsigned char *p=(void*)(uintptr_t)q->params;uint32_t w[2]={0};
+        assert(q->object==0x789a&&!q->flags&&q->size==(q->cmd==0x20808165u?1u:q->cmd==0x20808163u||q->cmd==0x20808164u?4u:8u));
+        if(q->cmd==0x20808165u)p[0]=gsp_unterminated==2?2:1;
+        else if(q->cmd==0x2080016cu){memcpy(w,p,8);assert(w[0]<=2&&!w[1]);w[1]=gsp_unterminated==2?101:100;memcpy(p,w,8);}
+        queries++;q->status=gsp_unterminated==1?0x1f:0;return 0;
+    }
     if(q->cmd==0x20800131u){
         assert(q->object==0x789a&&q->size==4&&!*(uint32_t*)(uintptr_t)q->params);
         *(uint32_t*)(uintptr_t)q->params=gsp_unterminated?4:0;queries++;q->status=0;return 0;
@@ -1119,6 +1126,26 @@ int main(void){
                     so[2]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[2]=0;
                     cq.size=331;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
                     cq.size=332;cq.object=0xbeef0004;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22);cq.object=sc.object;
+                }
+                {   /* the NVENC session object's controls: RM's status and answer as they are, other forms never reach RM */
+                    unsigned char free_enc=0;uint32_t lic=0,cap[2]={1,0},perf[2]={0,1};
+                    cq.cmd=0x20808165u;cq.size=1;cq.params=(uintptr_t)&free_enc;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&free_enc==1);
+                    free_enc=0;gsp_unterminated=1;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f&&!free_enc);
+                    gsp_unterminated=2;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&!free_enc);gsp_unterminated=0;
+                    for(uint32_t k=0x20808163u;k<=0x20808164u;k++){
+                        cq.cmd=k;cq.size=4;cq.params=(uintptr_t)&lic;
+                        assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status);
+                        gsp_unterminated=1;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);gsp_unterminated=0;   /* RM refuses the license: the ICD sees it */
+                        unsigned before=queries;lic=1;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==before);lic=0;
+                    }
+                    cq.cmd=0x2080016cu;cq.size=8;cq.params=(uintptr_t)cap;
+                    assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status&&cap[0]==1&&cap[1]==100);cap[1]=0;
+                    gsp_unterminated=2;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&!cap[1]);gsp_unterminated=0;
+                    cap[0]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
+                    cq.cmd=0x2080a006u;cq.params=(uintptr_t)perf;assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status);
+                    perf[1]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);perf[1]=2;
+                    cq.object=0xbeef0004;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22);cq.object=sc.object;
                 }
                 queries=12;
             }

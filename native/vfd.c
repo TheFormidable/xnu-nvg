@@ -579,6 +579,56 @@ static int worker_reservation(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* The ICD's NVENC session object (libnvidia-eglcore 620.70.06 at 0xd83aa0..0xd83c8f, RTX 5050, 2026-12-12: without these
+ * vkCreateVideoSessionKHR returns -10, "AuthorizeEncoderSession: Failed to authorize this encoder instance"). On Linux they
+ * go to RM like any control; here only the forms the ICD builds do, on the guest's own Subdevice, from a local copy. RM
+ * grants or refuses the session: its status and its answer go back unchanged, none is made up.
+ *   0x20808165  out u8     the GPU encodes without a license
+ *   0x20808163  in u32 0   take an encoder license (types 1 and 2 belong to other callers and stay refused)
+ *   0x20808164  in u32 0   give it back
+ *   0x2080016c  in u32 codec 0..2, out u32 capacity   GPU_GET_ENCODER_CAPACITY (ctrl2080gpu.h)
+ *   0x2080a006  in {0, 1} or {0, 2}   NV2080 perf, legacy non-privileged message 6; the ICD reads only the status
+ * The 0x81 and 0xa0 categories are not in the open headers. */
+static int worker_encoder_size(uint32_t cmd){
+    return cmd==0x20808165u?1:cmd==0x20808163u||cmd==0x20808164u?4:cmd==0x2080016cu||cmd==0x2080a006u?8:0;
+}
+static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
+    const uint32_t size=(uint32_t)worker_encoder_size(arg->cmd);
+    if(arg->flags||!size||arg->size!=size)return 95;
+    if(!arg->params)return 14;
+    union {uint64_t align;uint32_t w[2];unsigned char b[8];} in={0},local;
+    memcpy(&in,(const void*)(uintptr_t)arg->params,size);
+    const int ok=arg->cmd==0x20808165u?!in.b[0]:arg->cmd==0x2080016cu?in.w[0]<=2&&!in.w[1]:
+        arg->cmd==0x2080a006u?!in.w[0]&&(in.w[1]==1||in.w[1]==2):!in.w[0];
+    if(!ok){fprintf(stderr,"NVG_ENCODER_CONTROL_REFUSED cmd=0x%x in=0x%x,0x%x\n",arg->cmd,in.w[0],in.w[1]);return 95;}
+    local=in;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||!r->subdevice_native||
+                arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,
+                .params=(uintptr_t)&local,.size=size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||
+                      q.params!=(uintptr_t)&local||q.size!=size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(arg->cmd==0x20808165u){if(local.b[0]>1)rc=5;else memcpy((void*)(uintptr_t)arg->params,local.b,1);}
+                else if(arg->cmd==0x2080016cu){if(local.w[0]!=in.w[0]||local.w[1]>100)rc=5;else memcpy((void*)(uintptr_t)(arg->params+4),&local.w[1],4);}
+            }
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_ENCODER_CONTROL cmd=0x%x rc=%d status=0x%x in=0x%x,0x%x out=0x%x,0x%x\n",arg->cmd,rc,q.status,
+                    in.w[0],in.w[1],local.w[0],local.w[1]);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
     if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
     if(!arg->params)return 14;
@@ -1110,6 +1160,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     int extra=worker_readonly_slot(arg->cmd);
     if(extra>=0)return worker_readonly_query(fd,arg,extra);
     if(arg->cmd==0x20808159u)return worker_status_only(fd,arg);
+    if(worker_encoder_size(arg->cmd))return worker_encoder(fd,arg);
     if(arg->cmd==0x20800145u||arg->cmd==0x20800146u)return worker_reservation(fd,arg);
     union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
     memset(&local,0,sizeof(local));

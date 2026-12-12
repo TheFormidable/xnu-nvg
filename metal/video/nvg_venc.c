@@ -313,7 +313,9 @@ static int make_params(nvg_venc *e, char *why, size_t wl)
         sps.log2_max_pic_order_cnt_lsb_minus4 = 12;
         sps.log2_min_luma_coding_block_size_minus3 = 0; sps.log2_diff_max_min_luma_coding_block_size = (uint8_t)(ctb_log2 - 3);
         sps.log2_min_luma_transform_block_size_minus2 = 0; sps.log2_diff_max_min_luma_transform_block_size = (uint8_t)((ctb_log2 > 5 ? 5 : ctb_log2) - 2);
-        sps.max_transform_hierarchy_depth_inter = sps.max_transform_hierarchy_depth_intra = (uint8_t)(ctb_log2 - 3 < 2 ? ctb_log2 - 3 : 2);
+        /* the whole range, log2(CTB) - log2(smallest transform): NVENC codes the transform tree as if it were that, whatever the SPS says, so with
+         * 2 every P picture of a 32x32 CTB stream decoded wrong (RTX 5050, 620.70.06) */
+        sps.max_transform_hierarchy_depth_inter = sps.max_transform_hierarchy_depth_intra = (uint8_t)(ctb_log2 - 2);
         sps.conf_win_right_offset = cropr; sps.conf_win_bottom_offset = cropb;
         sps.pProfileTierLevel = &ptl; sps.pDecPicBufMgr = &dpbm; sps.pSequenceParameterSetVui = &vui;
         StdVideoH265PictureParameterSet pps; memset(&pps, 0, sizeof pps);

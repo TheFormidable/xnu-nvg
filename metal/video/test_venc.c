@@ -156,6 +156,10 @@ static VkResult VKAPI_CALL f_CreateParams(VkDevice d, const VkVideoSessionParame
         CHECK(h->pParametersAddInfo && h->pParametersAddInfo->stdVPSCount == 1 && h->pParametersAddInfo->stdSPSCount == 1 && h->pParametersAddInfo->stdPPSCount == 1);
         const StdVideoH265SequenceParameterSet *s = h->pParametersAddInfo->pStdSPSs;
         CHECK(s->pic_width_in_luma_samples == g_cw && s->pic_height_in_luma_samples == g_ch && s->pProfileTierLevel && s->pDecPicBufMgr && s->pDecPicBufMgr->max_dec_pic_buffering_minus1[0] == g_active);
+        {   /* NVENC codes the transform tree over its whole range: a smaller depth makes every P picture undecodable */
+            int depth = (s->log2_min_luma_coding_block_size_minus3 + 3 + s->log2_diff_max_min_luma_coding_block_size) - (s->log2_min_luma_transform_block_size_minus2 + 2);
+            CHECK(s->max_transform_hierarchy_depth_inter == depth && s->max_transform_hierarchy_depth_intra == depth);
+        }
         CHECK(s->log2_min_luma_coding_block_size_minus3 + 3 + s->log2_diff_max_min_luma_coding_block_size >= 4 && s->log2_diff_max_min_luma_coding_block_size <= 3);
         CHECK(g_cw % (1u << (s->log2_min_luma_coding_block_size_minus3 + 3)) == 0);
     } else if (p->sType == VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_SESSION_PARAMETERS_CREATE_INFO_KHR) {
