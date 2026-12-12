@@ -148,6 +148,13 @@ static void nvggl_load(void)
               nvggl_where((uint64_t)(uintptr_t) nvggl_load, me, sizeof me));
 }
 
+/* mapped at all (a renderer bundle GLEngine opens but never calls still says so) */
+__attribute__((constructor)) static void nvggl_mapped(void)
+{
+    char me[256];
+    nvggl_log("NVGGL mapped in pid %d (%s)", (int) getpid(), nvggl_where((uint64_t)(uintptr_t) nvggl_mapped, me, sizeof me));
+}
+
 /* ---- one call ---- */
 
 struct nvggl_frame {

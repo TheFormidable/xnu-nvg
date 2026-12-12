@@ -5,6 +5,7 @@
 // With NVGGL published (sudo nvga_ctl publish nvgl), the GLD calls it causes are in the unified log (nvggl.c).
 //   gl/gld/nvggl/build/gld_spy_probe
 #import <Cocoa/Cocoa.h>
+#include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
 #include <mach-o/dyld.h>
 #include <string.h>
@@ -37,9 +38,37 @@ static int nvggl_mapped(void)
     return 0;
 }
 
+/* every renderer CGL knows for all displays, and the GL renderer images mapped so far */
+static void list_renderers(void)
+{
+    CGLRendererInfoObj ri;
+    GLint n = 0;
+    CGLError e = CGLQueryRendererInfo(0xffffffff, &ri, &n);
+    printf("GLD_SPY_PROBE renderers=%d err=%d\n", (int) n, (int) e);
+    for (GLint i = 0; !e && i < n; i++) {
+        GLint id = 0, acc = 0, online = 0, mask = 0, ver = 0, vram = 0;
+        CGLDescribeRenderer(ri, i, kCGLRPRendererID, &id);
+        CGLDescribeRenderer(ri, i, kCGLRPAccelerated, &acc);
+        CGLDescribeRenderer(ri, i, kCGLRPOnline, &online);
+        CGLDescribeRenderer(ri, i, kCGLRPDisplayMask, &mask);
+        CGLDescribeRenderer(ri, i, kCGLRPMajorGLVersion, &ver);
+        CGLDescribeRenderer(ri, i, kCGLRPVideoMemoryMegabytes, &vram);
+        printf("GLD_SPY_PROBE renderer[%d] id=0x%08x accelerated=%d online=%d displays=0x%x gl_major=%d vram_mb=%d\n",
+               (int) i, (unsigned) id, (int) acc, (int) online, (unsigned) mask, (int) ver, (int) vram);
+    }
+    if (!e)
+        CGLDestroyRendererInfo(ri);
+    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+        const char *m = _dyld_get_image_name(i);
+        if (m && (strstr(m, "Renderer") || strstr(m, "NVGGL") || strstr(m, "GLEngine") || strstr(m, "GLDriver")))
+            printf("GLD_SPY_PROBE image %s\n", m);
+    }
+}
+
 int main(void)
 {
     @autoreleasepool {
+        list_renderers();
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         NSOpenGLPixelFormatAttribute at[] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
