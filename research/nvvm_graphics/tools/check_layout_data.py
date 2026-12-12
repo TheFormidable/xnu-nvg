@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The bundle's measured layouts are self-consistent: for every metal/frontal/{compute,graphics}-layout[-tess] directory, the
-FNV fingerprint of each layout dump (layout.txt, vertex.txt, fragment.txt) is the one rules.txt's "#layout <model> <fp>" line names for
+FNV fingerprint of each layout dump (layout.txt, vertex.txt, fragment.txt, tese.txt) is the one rules.txt's "#layout <model> <fp>" line names for
 the dump's models (compute: 5; vertex/fragment: 0, 4, and 1, 2 where the rules have them), because layout_resolve.h refuses
 a layout whose fingerprint is not listed. usage: check_layout_data.py <metal/frontal>"""
 import os
@@ -27,7 +27,7 @@ def main(root):
         fps = {}
         for m, fp in re.findall(r'^#layout (\d+) ([0-9a-f]+)', rules, re.M):
             fps.setdefault(int(m), set()).add(int(fp, 16))
-        for name, models in (('layout.txt', (5,)), ('vertex.txt', (0, 1, 2)), ('fragment.txt', (4,))):
+        for name, models in (('layout.txt', (5,)), ('vertex.txt', (0, 1, 2)), ('fragment.txt', (4,)), ('tese.txt', (2,))):
             p = os.path.join(root, d, name)
             if not os.path.exists(p):
                 continue

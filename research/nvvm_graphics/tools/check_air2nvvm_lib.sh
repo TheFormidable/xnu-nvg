@@ -22,6 +22,8 @@ for r in json.load(open(sys.argv[1])):
     i = a.index('--reflect'); del a[i:i + 2]
     print(r['glvc'][:-5], ' '.join(['metaltest/' + a[0]] + a[1:]))
 PY
+echo "tv metaltest/tess.ll --entry tessVert --link generated(5colorDv4_f)=0" >> "$t/cases"
+echo "tvxy metaltest/tess_xy.ll --entry tessVert --link generated(5colorDv4_f)=0" >> "$t/cases"
 echo "mt metaltest/mesh.ll --entry meshTriangle --local-size 4,1,1 --link generated(5colorDv4_f)=0" >> "$t/cases"
 echo "obj metal-src/meshobj.air --entry objectMain --local-size 2,1,1" >> "$t/cases"
 echo "mpl metal-src/meshobj.air --entry meshPayload --local-size 4,1,1" >> "$t/cases"
@@ -47,5 +49,7 @@ done < "$t/cases"
 "$A" "$R/air2nvvm/fixtures/metal-src/meshobj.air" --entry objectMain -o "$t/x.bc" 2> "$t/c.err" && { echo "FAIL: the command did not refuse"; bad=$((bad+1)); }
 "$t/test_lib" "$R/air2nvvm/fixtures/metal-src/meshobj.air" "$t/x" --entry objectMain 2> "$t/l.err" && { echo "FAIL: the library did not refuse"; bad=$((bad+1)); }
 [ "$(sed 's/^air2nvvm: //' "$t/c.err")" = "$(sed 's/^air2nvvm: //' "$t/l.err")" ] || { echo "FAIL: refusals differ: $(cat "$t/c.err") / $(cat "$t/l.err")"; bad=$((bad+1)); }
+# the evaluation stage's live control point reads: all four components of the corner interpolation, two when only x and y are kept
+grep -q ' patch 2 4 0:4:15$' "$t/tv.l.info" && grep -q ' patch 2 4 0:4:3$' "$t/tvxy.l.info" || { echo "FAIL: patch reads: $(cat "$t/tv.l.info") / $(cat "$t/tvxy.l.info")"; bad=$((bad+1)); }
 echo "check_air2nvvm_lib: $n translations (x2 in one process each, $tw with a fragment twin), $bad differ"
 [ "$bad" = 0 ]

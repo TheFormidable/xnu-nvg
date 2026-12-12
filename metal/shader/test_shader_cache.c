@@ -104,6 +104,10 @@ int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind) { (v
 VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *l,
                                         const uint8_t *v, size_t vl, const uint8_t *f, size_t fl, const struct nvg_s3_twin_spec *t,
                                         const uint8_t *vs, const uint8_t *fs, VkPipeline *o) NEVER()
+int nvg_s3_state_tess_eval(uint8_t st[NVG_S3_STATE_SIZE], const struct nvg_s3_tess *t, int g) NEVER()
+VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *l,
+                              const struct nvg_s3_tess_spec *sp, const uint8_t *e, size_t el, const uint8_t *f, size_t fl,
+                              const struct nvg_s3_twin_spec *t, const uint8_t *es, const uint8_t *fs, VkPipeline *o) NEVER()
 #pragma GCC diagnostic pop
 
 /* ==== helpers ======================================================================================================= */

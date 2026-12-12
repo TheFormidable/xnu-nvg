@@ -54,6 +54,12 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
                 snprintf(why, why_len, "graphics layout: %s/{rules,vertex,fragment}.txt does not parse", graphics_layout); goto fail;
             }
             f->graphics_layout = 1;
+            /* the widened layout (-tess) also carries the tessellation evaluation stage's entries (model 2) */
+            char tese[1024];
+            snprintf(tese, sizeof tese, "%s/tese.txt", graphics_layout);
+            if (access(tese, R_OK) == 0 && nvg_shader_set_tess_layout(f->shader, tese)) {
+                snprintf(why, why_len, "graphics layout: %s does not parse", tese); goto fail;
+            }
         }
     }
     if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props, key_cache))) {
