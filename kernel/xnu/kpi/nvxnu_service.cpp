@@ -149,7 +149,7 @@ bool XnuNvgRM::start(IOService *provider)
         setProperty("xnvg-pat-wc", (unsigned long long)(v.wc < 0 ? 0xffffffffu : (unsigned)v.wc), 32);
     }
     {   /* what link did the card train to (nvxnu_pcie.h)? read only: config space is never written here */
-        IOByteCount cap = 0;
+        UInt8 cap = 0;   /* findPCICapability takes a UInt8 offset: the build of #183 never compiled on the 26.2 SDK */
 
         if (d->findPCICapability(0x10, &cap) != 0 && cap != 0) {
             struct nvxnu_pcie_link l;
