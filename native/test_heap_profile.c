@@ -28,6 +28,24 @@ int main(void)
     CHECK(icd_heap_profile(&a) == 1 && heap_extra_profile(&a) == 1);
     a.attr = 0xab000000u;
     CHECK(icd_heap_profile(&a) == 1);                      /* noncontiguous twin */
+    /* NVIDIA's GL image allocation (GL-E1, 64x64): the two observed owner tags, exact fields only */
+    a = mk(0xc000u, 0x22004u, 4, 0x4000, 0); a.owner = 0x474c0463u; a.range_end = 0; a.width = a.height = 64;
+    CHECK(gl_image_profile(&a) == 1 && heap_extra_profile(&a) == 1 && icd_heap_profile(&a) == 0);
+    a.owner = 0x474c0000u;                                 /* the FBO renderbuffer's tag, same fields */
+    CHECK(gl_image_profile(&a) == 1 && heap_extra_profile(&a) == 1 && icd_heap_profile(&a) == 0);
+    a.owner = 0x474c0001u;                                 /* no other tag */
+    CHECK(gl_image_profile(&a) == 0 && heap_extra_profile(&a) == 0);
+    a.owner = 0x474c0463u; a.flags = 0x4000u;              /* mappable form: not observed */
+    CHECK(heap_extra_profile(&a) == 0);
+    a.flags = 0xc000u; a.attr = 0x22005u;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.attr = 0x22004u; a.type = 1;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.type = 0; a.alignment = 4096;
+    CHECK(heap_extra_profile(&a) == 0);
+    /* and the GL tag opens none of the ICD's families */
+    a = mk(0xc10du, 0xa3000000u, 4, 0x870000, 65536); a.owner = 0x474c0463u;
+    CHECK(heap_extra_profile(&a) == 0);
     /* what it must still refuse */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870001, 65536);      /* not whole 64 KiB pages */
     CHECK(icd_heap_profile(&a) == 0);
