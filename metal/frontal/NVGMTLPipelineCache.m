@@ -15,6 +15,7 @@
 #include <unistd.h>
 #include "nvg_shader.h"
 #include "nvg_shader_recipes.h"
+#include <string.h>
 #include <time.h>
 
 static void log_once(NSString *what)
@@ -171,6 +172,14 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
     if (!data) {
         if (error) *error = archive_error(MTLBinaryArchiveErrorInvalidFile, @"%@: %@", d.url.path, e.localizedDescription);
         return nil;
+    }
+    /* an archive of another maker (RenderBox's /System/Library/PrivateFrameworks/RenderBox.framework/Resources/archive.metallib
+     * is Apple's GPU format): a real driver of another GPU takes it as sound with nothing usable, every lookup misses and
+     * the pipelines are compiled; an error here made RenderBox hit a precondition failure, and ControlCenter's Xid 69
+     * followed (K1 12-dic 12:06). Only an archive that says it is ours and is damaged is an error. */
+    if (data.length < 8 || memcmp(data.bytes, "NVGMBA01", 8)) {
+        NVGMTLLog("binary archive %s: not an NVGMetal archive (another maker's): taken as empty, its pipelines are compiled", d.url.path.UTF8String);
+        return self;
     }
     switch (nvg_shader_cache_load(_c, data.bytes, data.length)) {
     case NVG_SC_OK: break;
