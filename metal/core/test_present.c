@@ -1011,6 +1011,12 @@ static void cpu_route_tests(void)
         CHECK(pxok && pad);
         const uint64_t up = nvg_present_stats(d).cpu_uploads;
         CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && px[2] == 0xff && nvg_present_stats(d).cpu_uploads == up);
+        /* the copies went straight between the image and the plane's pages (the driver imports them), unless
+         * NVG_P3_DIRECT=0 (the script's second run): then all of them through the CPU */
+        const struct nvg_present_stats sd = nvg_present_stats(d);
+        const char *de = getenv("NVG_P3_DIRECT");
+        if (de && de[0] == '0') CHECK(sd.cpu_direct_in == 0 && sd.cpu_direct_out == 0 && sd.cpu_direct_refused == 0);
+        else CHECK(sd.cpu_direct_in == sd.cpu_uploads && sd.cpu_direct_out == sd.cpu_outs && sd.cpu_direct_refused == 0);
     }
     /* the copy out cannot lock: counted and logged, the image is marked out of step (copied in again next) */
     {

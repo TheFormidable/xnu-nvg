@@ -24,8 +24,15 @@ if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; th
         "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_present FAIL"; exit 1; }
     if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -qv "04611"; then cat "$out.log"; echo "test_present FAIL: validation errors"; exit 1; fi
     grep "^test_present" "$out.log"; echo "test_present: validation and synchronization validation clean"
+    # P3 with the CPU copies (NVG_P3_DIRECT=0): the route the driver falls back to when it cannot import the pages
+    NVG_P3_DIRECT=0 LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
+    VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
+        "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_present (NVG_P3_DIRECT=0) FAIL"; exit 1; }
+    if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -qv "04611"; then cat "$out.log"; echo "test_present (NVG_P3_DIRECT=0) FAIL: validation errors"; exit 1; fi
+    grep "^test_present.*checks" "$out.log" | sed 's/^/NVG_P3_DIRECT=0 /'
 else
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out"
+    NVG_P3_DIRECT=0 LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out"
 fi
 
 # two processes on one plane: an app's GPU write and WindowServer's read (D1)
