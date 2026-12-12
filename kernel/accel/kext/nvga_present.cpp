@@ -1440,8 +1440,15 @@ nvga_ret_t NVGADisplayPipe::displayModeWillChange()   // slot 269
         IOLockUnlock(g_ps.lock);
         for (unsigned i = 0; i < n; i++)
             drop[i]->release();
-        if (n || queued)
+        if (n || queued) {
+            // ps_run sends this signal after it completes a record; nothing else wakes the family's queue, which sleeps
+            // in finishTransactionQueue until it hears one (the base call below), so it is sent here
+            nvga_pipe_signal(this, nullptr);
+            IOLockLock(g_ps.lock);
+            s->signal = false;
+            IOLockUnlock(g_ps.lock);
             IOLog("NVGA: pipe: mode change, %u pending and %u queued transactions completed without waiting\n", n, queued);
+        }
     }
     return IOAccelLegacyDisplayPipe::displayModeWillChange();
 }

@@ -92,6 +92,12 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile SInt32 fFlipEvents = 0;                /* FLIP_OCCURRED on our head's primary layer, not yet consumed */
     volatile SInt32 fHead = -1;                     /* head being driven, read by the callbacks */
     volatile SInt64 fVblCount = 0;
+    /* K1 24H241 21:51 (0.6.27 + fb 0.1.10): 'thread_call group high reached max thread cap (500): blocked: 499' 65 s into the boot. A
+     * thread call that is already running is queued again by thread_call_enter and runs on another thread, so with vblFire or pollFire
+     * blocked behind a gate someone else holds, every vblank (60 a second) parked one more thread until the kernel panicked. One of each
+     * at a time: a vblank that finds the last one still running is dropped (the next one is 16 ms away). */
+    volatile UInt32 fVblBusy = 0, fPollBusy = 0;
+    volatile SInt64 fVblDropped = 0, fPollDropped = 0;
     volatile bool fVblReg = false;   /* a handler is registered (fVblProc set); read without the lock by the vblank callback */
     volatile SInt64 fVblDelivered = 0, fVblRegs = 0, fVblStates = 0;   /* ioreg: did the vblank reach IOFramebuffer's client (K1 24H241 14:59: apps stopped refreshing) */
     volatile UInt64 fVblStampNs = 0;
@@ -541,14 +547,21 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
      * (NVRMNVDAFramebuffer::setInterruptState returns success and the vblank always fires). Gating on it left the apps
      * without a display-link tick once IOGraphics had switched it off (K1 24H241 14:59: apps stopped refreshing, WindowServer
      * idle, until another event woke them). */
-    if (__atomic_load_n(&fb->fVblReg, __ATOMIC_ACQUIRE)) fb->kick(fb->fVblCall);
-    if (fb->fD && fb->fD->flip.queued != NVGFB_NO_INDEX) fb->kick(fb->fPollCall);   /* a hint; gPoll decides */
+    if (__atomic_load_n(&fb->fVblReg, __ATOMIC_ACQUIRE)) {
+        if (__atomic_exchange_n(&fb->fVblBusy, 1u, __ATOMIC_ACQUIRE)) OSIncrementAtomic64(&fb->fVblDropped);
+        else fb->kick(fb->fVblCall);
+    }
+    if (fb->fD && fb->fD->flip.queued != NVGFB_NO_INDEX) {   /* a hint; gPoll decides */
+        if (__atomic_exchange_n(&fb->fPollBusy, 1u, __ATOMIC_ACQUIRE)) OSIncrementAtomic64(&fb->fPollDropped);
+        else fb->kick(fb->fPollCall);
+    }
 }
 
 void NVGFramebuffer::pollFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
     if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gPoll);
+    __atomic_store_n(&fb->fPollBusy, 0u, __ATOMIC_RELEASE);
     fb->release();
 }
 
@@ -588,7 +601,7 @@ void NVGFramebuffer::publishFlipStats()
         { "sem-stale", f->sem_stale }, { "cancels", f->cancels }, { "hard-abandons", f->hard_abandons },
         { "pending", f->queued != NVGFB_NO_INDEX }, { "nocommits", f->nocommits }, { "waited-vblanks", f->waited_vblanks },
         { "notifier", fNotif != nullptr }, { "vblanks", (unsigned long long)fVblCount },
-        { "vbl-delivered", (unsigned long long)fVblDelivered }, { "vbl-registers", (unsigned long long)fVblRegs },
+        { "vbl-delivered", (unsigned long long)fVblDelivered }, { "vbl-registers", (unsigned long long)fVblRegs }, { "vbl-dropped", (unsigned long long)fVblDropped }, { "poll-dropped", (unsigned long long)fPollDropped },
         { "vbl-state-changes", (unsigned long long)fVblStates }, { "vbl-on", __atomic_load_n(&fVblOn, __ATOMIC_ACQUIRE) ? 1ull : 0ull },
         /* gamma, hardware cursor and VRR (nvgfb_gc): what a K1 needs to see that they ran */
         { "gamma-commits", fGc ? fGc->gamma_commits : 0 }, { "gamma-fails", fGc ? fGc->gamma_fails : 0 },
@@ -617,6 +630,7 @@ void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
     }
     if (proc && !fb->fStopping) { OSIncrementAtomic64(&fb->fVblDelivered); proc(target, ref); }
     if (target) target->release();
+    __atomic_store_n(&fb->fVblBusy, 0u, __ATOMIC_RELEASE);
     fb->release();   /* the retain kick() took */
 }
 
