@@ -51,6 +51,8 @@
 #define NVG_S3_STAGE_COMPUTE 5
 #define NVG_S3_STAGE_MESH 9        /* pb31: air2nvvm's mt/mt2 through the driver (EXT mesh shader) */
 #define NVG_S3_STAGE_TASK 10       /* pb35: the task (Metal object) stage of a task+mesh+fragment pipeline, key slot 6 */
+#define NVG_S3_STAGE_TESS_CONTROL 6 /* pb48 (K1 2026-12-11 22:45): the tessellation control stage, key slot 3 */
+#define NVG_S3_STAGE_TESS_EVAL 7    /* pb48: the tessellation evaluation stage, key slot 4 */
 
 enum nvg_s3_status {
     NVG_S3_OK = 0,
@@ -117,6 +119,20 @@ void nvg_s3_state_graphics(uint8_t state[NVG_S3_STATE_SIZE]);
  * read alone and push constants change no word of a graphics stage (ftex, fubo). What a stage storing to global
  * memory, or a vertex stage storing anything, carries is not measured: nvg_shader refuses those. */
 void nvg_s3_state_graphics_used(uint8_t state[NVG_S3_STATE_SIZE], int global, int fragment_surface_store);
+
+/* Tessellation (pb48: 20 pipelines of VS + TCS + TES + FS, quad, triangle and isoline, three spacings, both windings, point
+ * mode, a per-patch output, a second varying, 3 control points out; every state word the export differs from
+ * nvg_s3_state_graphics in). The control stage's words do not depend on the pipeline: +0x004 = 4, +0x008 = 0x202,
+ * +0x00c = 0x901 (and 0x2dc = 5 when it loads from global memory, the same rule as any graphics stage). The evaluation
+ * stage's: +0x004 by domain (triangles 4, quads 7, isolines 0x8e7a), +0x008 by spacing (equal 0x202, fractional odd 0x8e7b,
+ * fractional even 0x8e7c), +0x00c by the winding of the generated triangles (clockwise 0x900, counter-clockwise 0x901),
+ * +0x010 = 1 in point mode. Nothing else changed with the number of varyings or control points. */
+enum { NVG_S3_TESS_TRIANGLES = 0, NVG_S3_TESS_QUADS = 1, NVG_S3_TESS_ISOLINES = 2 };
+enum { NVG_S3_TESS_EQUAL = 0, NVG_S3_TESS_ODD = 1, NVG_S3_TESS_EVEN = 2 };
+struct nvg_s3_tess { int domain, spacing, ccw, point_mode; };
+void nvg_s3_state_tess_control(uint8_t state[NVG_S3_STATE_SIZE], int global);
+/* returns 0, or -1 when a field is out of range (the state is then left as nvg_s3_state_graphics) */
+int nvg_s3_state_tess_eval(uint8_t state[NVG_S3_STATE_SIZE], const struct nvg_s3_tess *t, int global);
 
 /* The memory instructions of an NVuc's code, from the opcode classes nvdisasm named (nvg_s3_opclass.h). Returns
  * NVG_S3_OK, NVG_S3_BAD_NVUC, or NVG_S3_UNSUPPORTED with the first opcode the table has never seen in *unknown_op
