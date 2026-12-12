@@ -15,7 +15,11 @@
  * K1 2026-12-11 (math_precision) stopped at 0x229 DADD (nvdisasm 13.5.37 on the refused word). Every double-precision ALU
  * form nvrtc 13.5.79 emits for sm_120 over a corpus of double operations (add, mul, fma, compare, min/max, rounding,
  * conversions) was named by nvdisasm 13.5.37 and added: DMUL 0x228/0x828, DADD 0x229/0x429/0xe29, DSETP 0x22a/0x42a, DFMA 0x22b/0x42b/0x82b/0xc2b/
- * 0xe2b, FRND.F64 0x313, I2F.F64 0xd12, MOV.64 0x402 (none touches memory). */
+ * 0xe2b, FRND.F64 0x313, I2F.F64 0xd12, MOV.64 0x402 (none touches memory).
+ * K1 2026-12-11 22:45 (math_precision) stopped at 0xe2a, which nvdisasm 13.5.37 names DSETP (uniform-register operand: 0x14007e2a
+ * 0x6 0x09741000 0x001e2400 = DSETP.LT.AND P2, PT, R20, UR6, P2). A second corpus (nvrtc 13.5.79: double and float math, integer, bit,
+ * shuffle, vote, shared and global atomics) named the only others still missing: F2F.F64.F32 0xd10, UPOPC 0x2bf, and ATOMG.E.CAS 0x3a9
+ * (global atomic: class 2, like 0x9a8). */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -75,6 +79,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x2ba, 0 },   /* UF2FP */
     { 0x2bd, 0 },   /* UFLO */
     { 0x2be, 0 },   /* UBREV */
+    { 0x2bf, 0 },   /* UPOPC */
     { 0x2ca, 0 },   /* R2UR */
     { 0x300, 0 },   /* FLO */
     { 0x301, 0 },   /* BREV */
@@ -101,6 +106,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x388, 0 },   /* STS */
     { 0x38d, 0 },   /* ATOMS */
     { 0x3a1, 0 },   /* MATCH */
+    { 0x3a9, 2 },   /* ATOMG.CAS */
     { 0x3c4, 0 },   /* REDUX */
     { 0x402, 0 },   /* MOV.64 */
     { 0x407, 0 },   /* SEL */
@@ -247,6 +253,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xd07, 0 },   /* FRND */
     { 0xd08, 0 },   /* MUFU */
     { 0xd09, 0 },   /* POPC */
+    { 0xd10, 0 },   /* F2F.F64.F32 */
     { 0xd12, 0 },   /* I2F.F64 */
     { 0xd61, 0 },   /* TEX */
     { 0xd64, 0 },   /* TLD4 */
@@ -255,6 +262,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xe23, 0 },   /* FFMA */
     { 0xe24, 0 },   /* IMAD */
     { 0xe29, 0 },   /* DADD */
+    { 0xe2a, 0 },   /* DSETP (uniform-register operand) */
     { 0xe2b, 0 },   /* DFMA */
     { 0xe30, 0 },   /* HADD2 */
     { 0xf60, 0 },   /* TEX */

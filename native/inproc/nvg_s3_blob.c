@@ -42,6 +42,8 @@ static int kind_known(uint32_t stage, uint32_t k) {
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
      * the instance index alone (nvg_s3_state_graphics_mem) */
     case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    /* pb48: the kinds of the vertex stage's export (45 53 54 55 58 83) in both tessellation stages */
+    case NVG_S3_STAGE_TESS_CONTROL: case NVG_S3_STAGE_TESS_EVAL: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     /* 16 and 0x1210 in a fragment stage: a BRX jump table in c[0x1] and its relocations (a switch NVIDIA's compiler
      * lowered to an indirect branch). pb46 (K1 24H241, layout_oracle switch): the driver's own export of such a
      * fragment carries both sections and the state nvg_s3_state_graphics builds, no word changed (s3_states.py: none) */
@@ -169,6 +171,20 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
     return NVG_S3_OK;
 }
 
+void nvg_s3_state_tess_control(uint8_t st[NVG_S3_STATE_SIZE], int global) {
+    nvg_s3_state_graphics_used(st, global, 0);
+    wr32(st + 0x004, 4); wr32(st + 0x008, 0x202); wr32(st + 0x00c, 0x901);
+}
+
+int nvg_s3_state_tess_eval(uint8_t st[NVG_S3_STATE_SIZE], const struct nvg_s3_tess *t, int global) {
+    static const uint32_t domain[3] = { 4, 7, 0x8e7a }, spacing[3] = { 0x202, 0x8e7b, 0x8e7c };
+    nvg_s3_state_graphics_used(st, global, 0);
+    if (t->domain < 0 || t->domain > 2 || t->spacing < 0 || t->spacing > 2) return -1;
+    wr32(st + 0x004, domain[t->domain]); wr32(st + 0x008, spacing[t->spacing]); wr32(st + 0x00c, t->ccw ? 0x901 : 0x900);
+    if (t->point_mode) wr32(st + 0x010, 1);
+    return 0;
+}
+
 void nvg_s3_state_graphics(uint8_t st[NVG_S3_STATE_SIZE]) {
     /* pb12's vertex and fragment exports: the compute state with 0x34 and the launch words (0x38-0x44) zero */
     nvg_s3_state_compute(st, 0, 0, 0);
@@ -213,7 +229,7 @@ int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {
     if (uc_check(uc, len, &n, &total, &base) || rd16(uc + UC_FORMAT) != 4) return -1;
     uint32_t s = rd16(uc + UC_STAGE);
     return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE || s == NVG_S3_STAGE_MESH ||
-           s == NVG_S3_STAGE_TASK ? (int)s : -1;
+           s == NVG_S3_STAGE_TASK || s == NVG_S3_STAGE_TESS_CONTROL || s == NVG_S3_STAGE_TESS_EVAL ? (int)s : -1;
 }
 
 /* zstd frame (RFC 8878) with a 4-byte content size, single segment, no checksum, raw blocks of at most 128 KiB */
@@ -323,13 +339,15 @@ int nvg_s3_blob_build_graphics_state(const uint8_t *uc, size_t uc_len, const uin
 }
 
 uint32_t nvg_s3_key_slot(int stage) {
-    /* pb12: vertex 0, fragment 1; compute 5; pb31: mesh 7 (and its pipeline's fragment 1); pb35 ctask: task 6 */
+    /* pb12: vertex 0, fragment 1; compute 5; pb31: mesh 7 (and its pipeline's fragment 1); pb35 ctask: task 6; pb48: tessellation control 3, evaluation 4 */
     switch (stage) {
     case NVG_S3_STAGE_VERTEX: return 0;
     case NVG_S3_STAGE_FRAGMENT: return 1;
     case NVG_S3_STAGE_COMPUTE: return 5;
     case NVG_S3_STAGE_MESH: return 7;
     case NVG_S3_STAGE_TASK: return 6;
+    case NVG_S3_STAGE_TESS_CONTROL: return 3;   /* pb48 */
+    case NVG_S3_STAGE_TESS_EVAL: return 4;
     default: return 0xffffffffu;
     }
 }
