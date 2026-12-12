@@ -122,7 +122,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 
 | Pendiente | Detalle | Prio | K1 |
 |---|---|---|---|
-| **Cuelgue en detach de XnuNvgRM** ("stalling for detach"), también al apagar | Sin spindump nunca: hay que correr `sudo spindump -notarget 10` en el próximo cuelgue. Informe: `/mnt/project-files/shutdown-stall-1528-disco-referencia.txt` (IOServiceTerminateThread, sin frames xnu-nvg). Causa probable en el close de XnuNvgRMT (#100 `nvgRmNewClient`) | P0 | sí |
+| **Cuelgue en detach de XnuNvgRM** ("stalling for detach"), también al apagar | Sin spindump nunca: hay que correr `sudo spindump -notarget 10` en el próximo cuelgue. Informe: `/mnt/project-files/shutdown-stall-1528-disco-fork.txt` (IOServiceTerminateThread, sin frames xnu-nvg). Causa probable en el close de XnuNvgRMT (#100 `nvgRmNewClient`) | P0 | sí |
 | Pánico `IODeviceMemory::metaClass` (arreglado 73f264f); auditado, ningún otro `metaClass` por cast | Confirmar tras arranques largos | P2 | sí |
 | 18 desmontajes sucios APFS en 13 h | Isaac pidió dejarlo; el riesgo son los apagados forzados con pantalla negra y pánicos (los dos de 01:19/01:21 corregidos en 0.6.14). **Mínimos reinicios**. Sin IOMMU en AMD: un fallo de driver podría escribir fuera | P2 | — |
 | ASPM L1 (plan hecho, sin enganchar), RTD3 (exige `_PR3`, portátil), PAT write-combining (por defecto desde el 12-dic; `nvgpatwc=0` apaga) | Leer `xnvg-pat` / `xnvg-pcie` primero | P2 | sí |

@@ -184,7 +184,7 @@ static struct discovery_subres *mapping_at(struct discovery_root *,unsigned);
 static int release_subres_mapping(struct object *,struct discovery_root *,struct discovery_subres *,int,uint32_t *);
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
-/* Once a GPU backend was initialized, refuse reference for this lifetime.
+/* Once a GPU backend was initialized, refuse fork for this lifetime.
  * A stopped backend is not proof that host framework state is fork-safe. */
 int nvg_vfd_fork_allowed(void){
     pthread_mutex_lock(&lock);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
