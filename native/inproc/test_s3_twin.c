@@ -28,7 +28,11 @@ int main(int argc, char **argv) {
     all.in[2] = (struct nvg_s3_twin_input){ 5, 4, 10, NVG_S3_TWIN_I32, NVG_S3_TWIN_FLAT, 0 };
     all.frag_coord = 15; all.point_coord = 3; all.builtins = 31; all.out_type = NVG_S3_TWIN_F32; all.out_size = 4;
     bad |= check("twall", &all, 1, dir);
-    struct nvg_s3_twin_spec b = g3; b.in[1].interp = NVG_S3_TWIN_SMOOTH; bad |= check("int-not-flat", &b, 0, dir);
+    struct nvg_s3_twin_spec mrt = g3; mrt.n_extra = 3;   /* attachments 1 (float4), 2 (none), 3 (uint2) */
+    mrt.extra_type[0] = NVG_S3_TWIN_F32; mrt.extra_size[0] = 4; mrt.extra_type[2] = NVG_S3_TWIN_U32; mrt.extra_size[2] = 2;
+    bad |= check("twmrt", &mrt, 1, dir);
+    struct nvg_s3_twin_spec b = g3; b = mrt; b.n_extra = 8; bad |= check("extra-8", &b, 0, dir);
+    b = g3; b.in[1].interp = NVG_S3_TWIN_SMOOTH; bad |= check("int-not-flat", &b, 0, dir);
     b = g3; b.in[1].location = 0; bad |= check("same-location", &b, 0, dir);
     b = g3; b.in[0].read = 4; bad |= check("read-past-size", &b, 0, dir);
     b = g3; b.in[0].read = 0; bad |= check("read-nothing", &b, 0, dir);
