@@ -22,16 +22,19 @@ say "1 $(grep -E '^NVGGL_BUILD' "$O/1-build.txt" || echo 'NVGGL_BUILD FAIL (1-bu
 sudo "$H/nvggl_install.sh" install "$B/NVGGL.bundle" > "$O/2-install.txt" 2>&1
 say "2 $(tail -n 1 "$O/2-install.txt")"
 grep -q '^NVGGL_INSTALL PASS' "$O/2-install.txt" || { say "NVGGL_K1 FAIL install"; exit 1; }
+sudo "$B/nvggl_publish" apple > "$O/3a-apple.txt" 2>&1
+perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/3b-probe-apple.txt" 2>&1
+say "3b baseline Apple rc=$? $(grep -E '^GLD_SPY_PROBE' "$O/3b-probe-apple.txt" | grep -v ' image ' | head -8 | tr '\n' ' ')"
 trap back EXIT
 sudo "$B/nvggl_publish" nvgl > "$O/3-publish.txt" 2>&1
 say "3 $(cat "$O/3-publish.txt")"
 grep -q '^NVGGL_PUBLISH PASS' "$O/3-publish.txt" || { say "NVGGL_K1 FAIL publish"; exit 1; }
 perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
-say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | head -5 | tr '\n' ' ')"
+say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | head -10 | tr '\n' ' ')"
 sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
 log show --start "$start" --style compact --predicate 'process == "gld_spy_probe"' > "$O/5-probe-process.log" 2>&1
-say "5 $(grep -c '#1 gld' "$O/5-nvggl.log") gld entry points logged; $(grep -oE 'forwarder: [0-9]+/[0-9]+' "$O/5-nvggl.log" | sort | uniq -c | tr '\n' ' ')"
+say "5 $(grep -c 'NVGGL mapped' "$O/5-nvggl.log") processes mapped NVGGL ($(grep -oE 'mapped in pid [0-9]+' "$O/5-nvggl.log" | head -5 | tr '\n' ' ')); $(grep -c '#1 gld' "$O/5-nvggl.log") gld entry points logged; $(grep -oE 'forwarder: [0-9]+/[0-9]+' "$O/5-nvggl.log" | sort | uniq -c | tr '\n' ' ')"
 loaded=$(grep -c 'nvggl=1' "$O/4-probe.txt")
 if [ "$loaded" -gt 0 ] && grep -q 'forwarder: 134/134' "$O/5-nvggl.log" && grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt"; then
   say "NVGGL_K1 PASS (GLEngine loaded NVGGL; Apple's GL drew through it) $O"
