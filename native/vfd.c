@@ -92,7 +92,7 @@ struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};
 struct discovery_channel {uint32_t guest,native,cls,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 /* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
 #define DISCOVERY_CTX_MAX 4
-struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt;unsigned zcull_set;};
+struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt;unsigned zcull_set,scheduled;};
 static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
     if(guest)for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c]&&t->ctx_guest[c]==guest)return (int)c;
     return -1;
@@ -1300,6 +1300,7 @@ static const char *handle_kind(struct discovery_root *r,uint32_t h);
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
 static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -2159,6 +2160,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&(arg->cmd==NVG_SEM_BIND||arg->cmd==NVG_SEM_UNBIND))return worker_sem_control(fd,arg);
     if(root_discovery&&arg->cmd==NVG_MAPPER_SUBMIT)return worker_mapper_submit(fd,arg);
     if(root_discovery&&arg->cmd==NVG_CHANNEL_CLASS_ENGINE)return worker_channel_command(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_TSG_SCHEDULE)return worker_tsg_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_SCHEDULE)return channel_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
     if(arg->cmd!=NVG_GPU_ID_INFO)return subdevice_query(fd,arg);
@@ -3181,6 +3183,38 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 fprintf(stderr,"NVG_ICD_CHANNEL_CONTROL cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,q.status);
             }
         }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NVA06C_CTRL_CMD_GPFIFO_SCHEDULE on an owned channel group (cuc4): enable 0 or 1, no SKIP_SUBMIT/SKIP_ENABLE, and only
+ * for a TSG with at least one owned channel in it. RM decides whether the group is schedulable (kchannelIsSchedulable:
+ * every channel on a UVM-owned VA space must have been registered with nvidia-uvm first); its status goes back as is. */
+static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_channel_schedule p={0};
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.enable>1||p.skip_submit||p.skip_enable)return 95;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_tsg *t=NULL;unsigned members=0;
+        if(r&&arg->object)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->object)t=&r->tsg[k];
+        if(t)for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++)if(r->channels[k].native&&r->channels[k].parent_guest==t->guest)members++;
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!t)rc=22;
+        else if(!members)rc=95;
+        else{
+            const uint8_t want=p.enable;
+            struct nvg_rm_control q={.client=r->handle,.object=t->native,.cmd=NVG_TSG_SCHEDULE,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=t->native||q.cmd!=NVG_TSG_SCHEDULE||q.flags||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
+                     q.status==UINT32_MAX||(!q.status&&(p.enable!=want||p.skip_submit||p.skip_enable))))rc=5;
+            if(rc)NVG_UNCERTAIN(o);
+            else{if(!q.status)t->scheduled=want;arg->status=q.status;}
+            fprintf(stderr,"NVG_TSG_SCHEDULE_NATIVE enable=%u channels=%u rc=%d status=0x%x\n",want,members,rc,q.status);
+        }
+        if(rc&&rc!=5)fprintf(stderr,"NVG_TSG_SCHEDULE_REFUSED object=0x%x enable=%u channels=%u errno=%d\n",arg->object,p.enable,members,rc);
     }
     pthread_mutex_unlock(&lock);return rc;
 }
