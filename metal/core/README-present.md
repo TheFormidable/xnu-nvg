@@ -131,6 +131,14 @@ capa, una muestra, texel plano de `bytes_per_element` igual al del plano, ancho�
   command buffer completó, el manejador de completado los copia a las páginas del plano bajo lock de escritura (el padding
   de las filas no se toca) y toma el seed que dejó el unlock como el de la imagen. Un lock que falla se cuenta
   (`cpu_out_failed`) y se registra una vez; la imagen queda fuera de sincronía y se vuelve a copiar la próxima vez.
+- **Sin copias de CPU** (12-dic, por defecto; `NVG_P3_DIRECT=0` vuelve a las de arriba): si el driver importa las páginas
+  del plano (`VK_EXT_external_memory_host`, `nvg_args_buffer_nocopy`, una vez por imagen, desde la página donde empieza el
+  plano), la GPU copia directamente entre ellas y la imagen (`bufferOffset` = desplazamiento en la página, `bufferRowLength`
+  = bytes por fila / bpe): sin staging ni `memcpy`. La entrada sigue tomando y soltando el lock de lectura (su page-off deja
+  el plano al día) antes de grabar la copia. La salida toma el lock de escritura en el commit, para que su page-off caiga
+  antes de la escritura de la GPU y no después, y lo suelta en el completado, lo que mueve el seed. Si la importación se
+  rechaza, se registra una vez y esa imagen sigue con copias de CPU. La IOSurface se suelta cuando la GPU termina con las
+  páginas. Contadores: `cpu_direct_in`, `cpu_direct_out` y `cpu_direct_refused`. Sin validar aún en la GPU.
 - **Compartida** (también la imagen de P2, con el mismo caché y los mismos topes: un solo import del plano por clave): una imagen por (superficie, plano, descriptor), que comparten todas las texturas de ellas y que se
   conserva `NVG_PRESENT_P3_KEEP_NS` (2 s, como el caché de importación de la referencia) tras la última, hasta `NVG_PRESENT_P3_KEEP_MAX` (128) imágenes y 64 MiB (una imagen mayor no se conserva):
   CoreAnimation envuelve las mismas superficies en cada frame. La imagen retiene la IOSurface mientras vive.
