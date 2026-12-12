@@ -51,7 +51,7 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)size { return (NSUInteger)nvg_as_size(_as); }
 /* the handle an argument buffer would hold: the structure's GPU address, what a shader finds at its buffer index */
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = nvg_as_address(_as); return r; }
+- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = nvg_as_query_address(_as); return r; }
 - (MTLResourceOptions)resourceOptions { return MTLResourceStorageModePrivate; }
 - (MTLStorageMode)storageMode { return MTLStorageModePrivate; }
 - (MTLCPUCacheMode)cpuCacheMode { return MTLCPUCacheModeDefaultCache; }
@@ -351,7 +351,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
         return;
     }
     [self.nvgCommandBuffer keep:as];
-    nvg_compute_set_buffer(self.core, (uint32_t)index, nvg_as_storage(a), 0);
+    nvg_compute_set_buffer(self.core, (uint32_t)index, nvg_as_query_storage(a), 0);
 }
 @end
 @implementation NVGMTLRenderCommandEncoder (RayTracing)
@@ -360,7 +360,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
     struct nvg_as *a = NVGMTLAccelerationStructureCore(as);
     if (as && !a) { [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"setAccelerationStructure: not an NVGMetal acceleration structure")]; return; }
     if (as) [self.nvgCommandBuffer keep:as];
-    nvg_render_set_buffer(self.core, stage, (uint32_t)index, a ? nvg_as_storage(a) : NULL, 0);
+    nvg_render_set_buffer(self.core, stage, (uint32_t)index, a ? nvg_as_query_storage(a) : NULL, 0);
 }
 - (void)setVertexAccelerationStructure:(id<MTLAccelerationStructure>)as atBufferIndex:(NSUInteger)index
 {
