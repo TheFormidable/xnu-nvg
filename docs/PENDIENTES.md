@@ -62,7 +62,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | **VRAM -2 en WS** | Arreglos subidos (a6618bb recoger+reintentar; d5985e6 SPILLED + reserva 29 %; #178 P3 devuelve inactivas). Falta confirmar que ya no sale -2; si sale con la caché vacía, falta desalojo por residencia | P0 | sí |
 | IOSurface imports rechazados | pitch 64 B vs 128 B del driver (77 rechazos, SecurityAgent BGR10A2); 0x80000002 si la reserva supera 2×. Cubierto por copia P2/P3, pero pierde rendimiento (ver 0.1/0.2). Solución real: modificador DRM con pitch explícito (#139 mide) | P1 | sí |
 | `presentedTime` = 0 en los handlers | CA no marca el frame como mostrado; cruzar con flips/vsync de NVGFB | P1 | sí |
-| P2 crea una imagen por envoltorio (agota VRAM) | Compartir o saltar | P2 | nube |
+| ~~P2 crea una imagen por envoltorio (agota VRAM)~~ **Hecho** (`p2_find` en `nvg_present.c`: la imagen de la ruta de copia se comparte por superficie/plano/pitch y la caché libera las inactivas; `test_present`) | Hecho | nube |
 | Compilar ObjC (NVGMTLPresent.m, frontal) en el Mac | La nube no compila ObjC; todo cambio de frontal "sin compilar" hasta pasar por el Mac | P1 | Mac |
 | Sonda `nvgmetal_present` (formats, xproc) en GPU | xproc 5/5 en GPU hecho (15.º); formatos/ventana en el estado actual sin repetir | P2 | sí |
 
@@ -74,13 +74,13 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | DockHelper `realloc` abort | `NVG_GUEST_HEAP_FATAL` (#158 sigue abierto contra m3; el símbolo ya está en el árbol). Sin confirmar en K1 | P1 | sí |
 | Bits de `MTLFPConfig` (hoy 0) | Sin medir; SPI x10 responden pero no validados en GPU | P2 | sí |
 | Capacidades honestas | Common1/Common2/BC/Tier2/MSAA/ARGBUF_TIER2/ICB_GPU esperan su primera ventana GPU para pasar a ON. Mac2 necesita Common3→ICB. Metal3 NO (falta `VK_EXT_mesh_shader`). ASTC nunca. Un juego puede descartar un device sin familia Mac | P2 | sí |
-| Metal 4 | Solo `MTL4CommandAllocator`/`ArgumentTable`; faltan cola, command buffer, encoders, compiler; no anunciada | P3 | nube+sí |
+| Metal 4 | **No aplica a este objetivo**: `MTL4*` existe solo en macOS 26 y el Mac está en Sequoia 15.8.3 (24H241); queda lo hecho (`MTL4CommandAllocator`/`ArgumentTable`), sin anunciar. Se retoma si el objetivo pasa a Tahoe | P3 | — |
 
 ### 3.3 Registro de uso y paginador de VRAM (en curso hoy)
 | Pendiente | Detalle | Prio | K1 |
 |---|---|---|---|
-| Registro de uso por textura (grabado/en vuelo) | Hilo "Completar NVG-RMP…" lo diseña ahora (pedido de Isaac 18:32Z) | P1 | nube |
-| Migración VRAM↔sistema con reescritura de descriptores | Política hecha (`nvg_pager.h`, 17 checks), sin enganchar | P1 | nube+sí |
+| ~~Registro de uso por textura (grabado/en vuelo)~~ **Hecho** (#185: pins por command buffer `nvg_cb_pin`, migración asíncrona en `nvg_texture.c`; opt-in `NVG_PAGER=1`, `test_pkg_pager.sh`) | Hecho | nube |
+| Migración VRAM↔sistema con reescritura de descriptores | Enganchada en #185 (opt-in `NVG_PAGER=1`; con `pageable_device_local_memory` del driver, #187, es solo respaldo); falta medirla en GPU | P1 | sí |
 | Puerta suave de VRAM (`NVG_VRAM_GATE=1`) | Hecha, apagada; no activar en WS en el primer K1 | P2 | sí |
 
 ### 3.4 Sincronización (D6) y render
@@ -92,7 +92,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | Pitch/ICB, mesh nativo, argument buffers Tier2, sparse/tile/ASTC | Diseñado; parte sin validar en GPU (`xnu-nvg-astc-sparse-tile`, malla nativa) | P2 | sí |
 | Paquetes del juego: Asphalt 8+ y Angry Birds | Inventario API (P9) hecho; huecos de NVGMetal listados; juego **no ejecutado** | P2 | sí |
 | Caché de pipelines por app / MTLBinaryArchive | Hecho en host; sin medir en GPU | P3 | sí |
-| `test_render.c:1006` (UChar3, visibility_buffer UBSan) | CI roja de base heredada (arreglada parcialmente) | P2 | nube |
+| ~~`test_render.c:1006` (UChar3, visibility_buffer UBSan)~~ **Hecho**: `test_render` 8743 checks, 0 fallos, sin errores de UBSan/ASan (12-dic, `test_core.sh` rc=0) | Hecho | nube |
 - **MetalTest en K1 (11-dic, k1-results/metaltest-20261211)**: 17 PASS, 5 FAIL, 4 no soportadas, y metalfx_spatial aborta el proceso.
   - math_precision: opcode 0x310 = F2F (f32↔f64), nombrado por nvdisasm 13.5.37 sobre palabras de ptxas; se añaden además PRMT, IMNMX, FCHK, ATOMS, UMOV, MUFU (inmediato), SHFL, REDG (clase 2), FLO, POPC y DMUL (reducción de sinf/cosf/tanf) a `nvg_s3_opclass.h`. Falta K1 para confirmar que no aparece otro opcode (el error ahora imprime la palabra de 128 bits).
   - int64_math (K1 11-dic 17:37): el NVuc volcado (3 1 69 23 55 83 58 57 33, stage 5) llama con CALL.REL a tres subrutinas (división/resto de 64 bits de libdevice); las secciones 23/55/58/83 ya se admiten en compute (nvg_s3_blob.c). Sin validar en GPU: el estado de un compute con CALL.REL se compara con el export del driver en el próximo oráculo.
@@ -107,7 +107,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 |---|---|---|---|
 | Las 258 funciones de WS compilan en CPU: **ninguna probada en GPU en 24H241** | Medir con `ws_pipelines` en K1 + sondas de pipeline | P1 | sí |
 | Tablas de saltos (secciones 0x10/4624) en compute y vertex | Solo fragment; compute cambia palabras sin atribuir | P2 | sí (nvdisasm nube) |
-| Constantes de función de estructura/array | Escalares/vectores hechos; resto rechazado | P2 | nube |
+| Constantes de función de estructura/array | Metal solo admite constantes escalares y vectoriales (`[[function_constant(n)]]` sobre struct/array no compila en Apple), así que el rechazo es correcto; sin trabajo pendiente | — | — |
 | Atómicos de threadgroup: solo add/sub/load/store | Faltan min/max/cas/etc. (op words sin decodificar: 655361, 589825, 196609, 917505). Oráculo pb49 listo (52 variantes, `k1_oracles.sh`); tras el K1: `research/nvvm_graphics/tools/atomic_ops.py <pb49>` da las palabras y solo entonces se amplía air2nvvm | P2 | K1 + nube |
 | Fetch `[[color(n)]]` por copias (#180) | Sin MSAA; sobrescribe el binding de la app en ese slot; sin GPU | P2 | sí |
 | 13 `tile_*` (imageblock) pasan por gemelos no-tile | Wrapper compute del fork solo haría falta para juegos; sin decidir | P3 | — |
