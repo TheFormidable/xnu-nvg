@@ -166,6 +166,7 @@ public:
     nvga_ret_t init(IOGraphicsAccelerator2 *, IOAccelDisplayMachine *, IOFramebuffer *, unsigned int) override;
     nvga_ret_t performTransaction(IOAccelDisplayPipeTransaction2 *) override;
     nvga_ret_t isTransactionComplete(IOAccelDisplayPipeTransaction2 *) override;
+    nvga_ret_t displayModeWillChange() override;   // slot 269: complete the pipe's transactions before the family waits for them
     nvga_ret_t framebuffer_terminated() override;
     nvga_ret_t initFramebufferResource(unsigned int, IOAccelResource2 *) override;   // slot 267
     NVGA_IOFAM_PURE_IOAccelLegacyDisplayPipe
