@@ -56,7 +56,7 @@ int nvg_worker_fork(void){
 #ifdef __APPLE__
     /* Sticky pthread history, deliberately stricter than current thread
      * count. Only an independently launched, never-threaded worker before
-     * GPU backend initialization may enter native reference. Not signal-safe;
+     * GPU backend initialization may enter native fork. Not signal-safe;
      * caller must serialize host activity and must not invoke in callbacks
      * or signal handlers. Do not attempt to repair arbitrary held locks. */
     if(!pthread_main_np()||pthread_is_threaded_np())return fail(11);
