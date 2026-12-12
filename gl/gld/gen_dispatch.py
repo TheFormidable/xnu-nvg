@@ -155,6 +155,20 @@ def build(headers):
         if not names and declared:
             m["gl_names"] = derive(m["member"], declared)
             m["how"] = "prototype" if m["gl_names"] else "none"
+    # a member that carries the vendor suffix itself (bind_vertex_array_ARB) and still has no name: try it without the
+    # suffix, and take the exact name only if no other member already has it (inferred, so it is marked as such)
+    taken = {g for m in members for g in m["gl_names"]}
+    for m in members:
+        if m["gl_names"] or not declared:
+            continue
+        mem = m["member"]
+        for v in VENDOR:
+            if mem.endswith("_" + v) and len(mem) > len(v) + 2:
+                cand = derive(mem[:-len(v) - 1], declared)
+                if len(cand) == 1 and cand[0] not in taken and not cand[0].endswith(VENDOR):
+                    m["gl_names"], m["how"] = cand, "prototype-suffix-dropped-from-member"
+                    taken.add(cand[0])
+                break
     unserved = [m["member"] for m in members if not m["gl_names"]]
     return members, unserved
 
@@ -200,7 +214,7 @@ def main(argv):
     out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
     (out / "dispatch-map.json").write_text(json.dumps({"members": len(members), "unserved": unserved, "map": members}, indent=1) + "\n")
     (out / "nvggl_dispatch.inc").write_text(c_text(members, a.include or ["<OpenGL/gliDispatch.h>"]))
-    print("members %d, reached by a GL name %d (%d of them only by a header prototype), no name reaches %d" % (len(members), len(members) - len(unserved), sum(m["how"] == "prototype" for m in members), len(unserved)))
+    print("members %d, reached by a GL name %d (%d of them only by a header prototype or a suffix-less twin), no name reaches %d" % (len(members), len(members) - len(unserved), sum(m["how"].startswith("prototype") for m in members), len(unserved)))
     return 0
 
 

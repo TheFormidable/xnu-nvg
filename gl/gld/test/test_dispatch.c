@@ -36,7 +36,7 @@ int main(void) {
     unsigned char served[NVGGL_MEMBERS];
     GLIContext ctx = (GLIContext)0x1;
     int n = nvggl_fill_dispatch(&d, resolve, served);
-    CHECK(n == 8 && NVGGL_MEMBERS == 13);
+    CHECK(n == 8 && NVGGL_MEMBERS == 16);
     d.accum(ctx, 5, 2.5f); CHECK(seen_op == 5 && seen_val == 2.5f);
     d.clear_color(ctx, .1f, .2f, .3f, .4f); CHECK(rgba[0] == .1f && rgba[3] == .4f);
     CHECK(d.get_error(ctx) == 0x502);
@@ -45,7 +45,7 @@ int main(void) {
     CHECK(!strcmp((const char *)d.get_string(ctx, 1), "NVGGL test"));
     d.tex_a(ctx, 3, 4); CHECK(texaext == 1 && seen_t == 3 && seen_a == 4);
     d.bind_vertex_array(ctx, 9); CHECK(seen_vao == 9);   /* a member named only by a gl3.h prototype */
-    CHECK(d.twin == NULL && !served[12]);               /* ambiguous: not guessed */
+    CHECK(d.twin == NULL && !served[15]);               /* ambiguous: not guessed */
     CHECK(d.multi_a == NULL && !served[4]);        /* nothing resolved: not ours, not invented */
     CHECK(d.apple_only == NULL && !served[7]);     /* no GL name reaches it */
     CHECK(served[0] && served[8]);
