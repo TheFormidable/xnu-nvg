@@ -173,22 +173,24 @@ int main(int argc, char **argv) {
     FILE *f = fopen(p, "w"); fputs("one\n", f); fclose(f);
     uint8_t uuid[16] = { 1, 2, 3 };
     struct nvg_sc_id id, id2, id3;
-    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0x10de, 0x2d05, 1, uuid, &id));
-    CHECK(!nvg_shader_cache_identity("build-2", 7, tdir, NULL, NULL, 0x10de, 0x2d05, 1, uuid, &id2));
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0, 0x10de, 0x2d05, 1, uuid, &id));
+    CHECK(!nvg_shader_cache_identity("build-2", 7, tdir, NULL, NULL, 0, 0x10de, 0x2d05, 1, uuid, &id2));
     CHECK(memcmp(id.b, id2.b, 32));   /* another build */
     f = fopen(p, "w"); fputs("two\n", f); fclose(f);
-    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0x10de, 0x2d05, 1, uuid, &id3));
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0, 0x10de, 0x2d05, 1, uuid, &id3));
     CHECK(memcmp(id.b, id3.b, 32));   /* other template contents */
     f = fopen(p, "w"); fputs("one\n", f); fclose(f);
-    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0x10de, 0x2d05, 1, uuid, &id3));
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0, 0x10de, 0x2d05, 1, uuid, &id3));
     CHECK(!memcmp(id.b, id3.b, 32));  /* same again: same identity */
-    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0x10de, 0x2d05, 2, uuid, &id3));
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 0, 0x10de, 0x2d05, 2, uuid, &id3));
     CHECK(memcmp(id.b, id3.b, 32));   /* another driver */
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, NULL, 1, 0x10de, 0x2d05, 1, uuid, &id3));
+    CHECK(memcmp(id.b, id3.b, 32));   /* the tessellation layout: other rules, other words */
     snprintf(tdir2, sizeof tdir2, "%s/layout", base);
-    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, tdir2, 0x10de, 0x2d05, 1, uuid, &id3));
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, tdir2, 0, 0x10de, 0x2d05, 1, uuid, &id3));
     CHECK(!memcmp(id.b, id3.b, 32));  /* an absent compute layout hashes as absent */
     mkdir(tdir2, 0700);
-    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, tdir2, 0x10de, 0x2d05, 1, uuid, &id3));
+    CHECK(!nvg_shader_cache_identity("build-1", 7, tdir, NULL, tdir2, 0, 0x10de, 0x2d05, 1, uuid, &id3));
     CHECK(memcmp(id.b, id3.b, 32));   /* ...and appears when measured */
 
     /* the app cache directory; a stale identity's directory next to it is cleared */
