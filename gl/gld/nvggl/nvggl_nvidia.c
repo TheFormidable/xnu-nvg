@@ -31,6 +31,10 @@
 #include "nvg_egl.h"
 #include "nvg_api.h"
 #include "nvg_binding_abi.h"
+/* every thunk first checks that NVIDIA's current context on this thread is the calling CGL context's */
+static __thread GLIContext t_rend;
+static void nv_switch(GLIContext r);
+#define NVGGL_THUNK_ENTER(ctx) do { if (__builtin_expect((ctx) != t_rend, 0)) nv_switch(ctx); } while (0)
 #include "nvggl_dispatch.inc"
 #include "nvggl_int.h"
 
@@ -40,6 +44,7 @@
 
 struct nv_ctx {
     CGLContextObj cgl;
+    GLIContext rend;
     EGLContext ctx;
     EGLSurface pb;
     int w, h, presents, cfg, failed;
@@ -249,6 +254,8 @@ void nvggl_nv_after_update(const char *why_called)
             goto out;
         }
         c->cgl = cgl;
+        c->rend = cgl->rend;
+        t_rend = cgl->rend;
         c->apple = cgl->disp;
         unsigned char served[NVGGL_MEMBERS];
         int n = nvggl_fill_dispatch(&cgl->disp, nvg_egl_resolve, served);
@@ -286,6 +293,7 @@ void nvggl_nv_after_update(const char *why_called)
             nvggl_log("NVGGL NVIDIA FAIL resize %p to %dx%d", (void *) cgl, vp[2], vp[3]);
     } else if (!nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx))
         nvggl_log("NVGGL NVIDIA FAIL make current %p (egl 0x%x)", (void *) cgl, (unsigned) p_get_error());
+    t_rend = cgl->rend;
     if (redone)
         nvggl_log("NVGGL NVIDIA %s: %u slots rewritten by GLEngine, ours again", why_called, redone);
 out:
@@ -308,6 +316,7 @@ void nvggl_nv_flush(void)
     GLIFunctionDispatch *a = &c->apple;
     if (!nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx))   /* this CGL context's NVIDIA context, this thread */
         goto out;
+    t_rend = r;
     GLint fb = 0;
     nv_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
     nv_bind_fb(GL_READ_FRAMEBUFFER, 0);
@@ -344,4 +353,21 @@ void nvggl_nv_flush(void)
 out:
     pthread_mutex_unlock(&g_lock);
     t_busy = 0;
+}
+
+/* a thunk called with another CGL context than the one whose NVIDIA context is current on this thread */
+static void nv_switch(GLIContext r)
+{
+    static int logged;
+    t_rend = r;
+    pthread_mutex_lock(&g_lock);
+    struct nv_ctx *c = NULL;
+    for (int i = 0; i < NVGGL_MAX_CTX && !c; i++)
+        if (g_ctx[i].cgl && g_ctx[i].rend == r && !g_ctx[i].failed)
+            c = &g_ctx[i];
+    int ok = c && nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx);
+    if (logged++ < 8)
+        nvggl_log("NVGGL NVIDIA switch to %p (CGL %p) on thread %u: %s", (void *) r, c ? (void *) c->cgl : NULL,
+                  (unsigned) pthread_mach_thread_np(pthread_self()), ok ? "current" : c ? "make current failed" : "not ours");
+    pthread_mutex_unlock(&g_lock);
 }

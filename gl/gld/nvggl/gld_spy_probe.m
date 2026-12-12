@@ -99,6 +99,7 @@ int main(void)
             [ctx update];
             usleep(16000);
         }
+        printf("GLD_SPY_PROBE cgl %p (NSOpenGLContext CGL %p)\n", (void *) CGLGetCurrentContext(), (void *) ctx.CGLContextObj);
         printf("GLD_SPY_PROBE renderer=\"%s\" version=\"%s\" nvggl=%d\n", (const char *) glGetString(GL_RENDERER),
                (const char *) glGetString(GL_VERSION), nvggl_mapped());
         GLuint p = glCreateProgram();
@@ -136,6 +137,9 @@ int main(void)
             unsigned char c[4] = { 0 }, k[4] = { 0 };
             glReadPixels(vp[2] / 2, vp[3] / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, c);
             glReadPixels(1, vp[3] - 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, k);
+            if (f == 0)
+                printf("GLD_SPY_PROBE frame 0 cgl %p glerror 0x%x viewport %d,%d,%d,%d\n", (void *) CGLGetCurrentContext(),
+                       glGetError(), vp[0], vp[1], vp[2], vp[3]);
             if (f == 0 || f == frames - 1)
                 printf("GLD_SPY_PROBE frame %d centre %u,%u,%u,%u corner %u,%u,%u,%u\n", f, c[0], c[1], c[2], c[3], k[0], k[1],
                        k[2], k[3]);
