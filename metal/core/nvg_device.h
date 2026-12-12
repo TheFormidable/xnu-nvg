@@ -74,6 +74,7 @@ struct nvg_device_caps {
     uint32_t multi_viewport, draw_indirect_first_instance;
     uint32_t occlusion_query_precise;
     uint32_t tessellation, mutable_descriptors;   /* NVG_DEV_PROBE (or NVG_TEXEL_BUFFER=1 for the second): enabled features (tessellationShader, VK_EXT_mutable_descriptor_type) */
+    uint32_t tess_layout;              /* NVG_TESSELLATION=1 and the device has tessellationShader: the graphics layout carries the control and evaluation stages (rules for its fingerprint come from pb50) */
     uint32_t texel_buffers;            /* NVG_TEXEL_BUFFER=1 and the device took VK_EXT_mutable_descriptor_type: MTLTextureTypeTextureBuffer works (set 0's texture and storage bands take texel buffer views too) */
     uint32_t fragment_stores, vertex_stores;      /* fragment/vertexPipelineStoresAndAtomics (write textures, buffers) */
     uint32_t queue_family;                        /* the family of the one queue (graphics and compute) */
