@@ -358,7 +358,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     else if (has_ext(ext, ne, "VK_EXT_calibrated_timestamps")) { d->caps.calibrated_timestamps = 2; want[nw++] = "VK_EXT_calibrated_timestamps"; }
     int want_rt = (info->flags & NVG_DEV_RAY_TRACING) && has_ext(ext, ne, "VK_KHR_acceleration_structure") &&
                   has_ext(ext, ne, "VK_KHR_ray_query") && has_ext(ext, ne, "VK_KHR_deferred_host_operations");
-    const int probe_mut = (info->flags & NVG_DEV_PROBE) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
+    /* texture buffers (MTLTextureTypeTextureBuffer): a [[texture(n)]] reads its descriptor from set 0 (32+n, 480+n), which holds images, so the
+     * bands become VK_EXT_mutable_descriptor_type bindings of {image, texel buffer}. pb47 (K1 24H241) measured the layout's resolved words
+     * equal to the fixed layout's with this change (same fingerprints), but no kernel has run on a mutable layout: opt-in, NVG_TEXEL_BUFFER=1 */
+    const char *tb_env = getenv("NVG_TEXEL_BUFFER");
+    const int texel_env = tb_env && tb_env[0] == '1';
+    const int probe_mut = ((info->flags & NVG_DEV_PROBE) || texel_env) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -452,7 +457,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (want_rt && fas.accelerationStructure && frq.rayQuery && f12.bufferDeviceAddress) {
         d->caps.accel_struct = d->caps.ray_query = 1;
         want[nw++] = "VK_KHR_acceleration_structure"; want[nw++] = "VK_KHR_ray_query"; want[nw++] = "VK_KHR_deferred_host_operations";
-        d->extra_usage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
+        d->extra_usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
                          VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
     }
     if (pageable_ext && fpg.pageableDeviceLocalMemory && fmp.memoryPriority) {
@@ -499,6 +504,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         d->caps.mutable_descriptors = 1;
         emut.pNext = e13.pNext; e13.pNext = &emut;
         want[nw++] = "VK_EXT_mutable_descriptor_type";
+        if (texel_env) {
+            d->caps.texel_buffers = 1;
+            d->extra_usage |= VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;
+        }
     }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
@@ -617,7 +626,22 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         for (uint32_t i = 0; i < NVG_BIND_STORAGE_COUNT; i++)
             b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, stage_bit[s], NULL };
         b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, stage_bit[s], NULL };
-        d->set_info[s] = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, n, b };
+        const void *pn = NULL;
+        if (d->caps.texel_buffers) {
+            static const VkDescriptorType mut_tex[2] = { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER };
+            static const VkDescriptorType mut_sto[2] = { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER };
+            for (uint32_t i = 0; i < n; i++) {
+                d->mut_list[s][i] = (VkMutableDescriptorTypeListEXT){ 0, NULL };
+                if (b[i].descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) {
+                    b[i].descriptorType = VK_DESCRIPTOR_TYPE_MUTABLE_EXT; d->mut_list[s][i] = (VkMutableDescriptorTypeListEXT){ 2, mut_tex };
+                } else if (b[i].descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
+                    b[i].descriptorType = VK_DESCRIPTOR_TYPE_MUTABLE_EXT; d->mut_list[s][i] = (VkMutableDescriptorTypeListEXT){ 2, mut_sto };
+                }
+            }
+            d->mut_ci[s] = (VkMutableDescriptorTypeCreateInfoEXT){ VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, NULL, n, d->mut_list[s] };
+            pn = &d->mut_ci[s];
+        }
+        d->set_info[s] = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, pn, 0, n, b };
         if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->set_info[s], NULL, &d->set_layout[s]))) {
             nvg_say(why, why_len, "set layout %d: %d", s, r); goto fail;
         }
@@ -658,6 +682,27 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
 fail:
     nvg_device_destroy(d);
     return NULL;
+}
+
+/* the pool sizes of the chunks' and the command buffers' argument sets: with texel buffers the texture and storage bands are mutable, so their
+ * sizes are of type MUTABLE with the list of what they may hold (VkMutableDescriptorTypeCreateInfoEXT in pNext) */
+static void pool_sizes(const struct nvg_device *d, VkDescriptorPoolSize ps[4], VkMutableDescriptorTypeListEXT ml[4],
+                       VkMutableDescriptorTypeCreateInfoEXT *mci, const void **pnext)
+{
+    static const VkDescriptorType mut_tex[2] = { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER };
+    static const VkDescriptorType mut_sto[2] = { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER };
+    ps[0] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, SETS_PER_POOL };
+    ps[1] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS_PER_POOL * NVG_BIND_TEXTURE_COUNT };
+    ps[2] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_SAMPLER, SETS_PER_POOL * NVG_BIND_SAMPLER_COUNT };
+    ps[3] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, SETS_PER_POOL * NVG_BIND_STORAGE_COUNT };
+    *pnext = NULL;
+    if (!d->caps.texel_buffers) return;
+    ps[1].type = ps[3].type = VK_DESCRIPTOR_TYPE_MUTABLE_EXT;
+    for (int i = 0; i < 4; i++) ml[i] = (VkMutableDescriptorTypeListEXT){ 0, NULL };
+    ml[1] = (VkMutableDescriptorTypeListEXT){ 2, mut_tex };
+    ml[3] = (VkMutableDescriptorTypeListEXT){ 2, mut_sto };
+    *mci = (VkMutableDescriptorTypeCreateInfoEXT){ VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, NULL, 4, ml };
+    *pnext = mci;
 }
 
 static void chunk_destroy(struct nvg_device *d, struct chunk *k)
@@ -1205,11 +1250,9 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
             pthread_mutex_lock(&d->mu);
             if (!d->pool_left) {
                 /* room for whole argument sets: the chunk writes only its table, a package may write the rest */
-                VkDescriptorPoolSize ps[4] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, SETS_PER_POOL },
-                                               { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS_PER_POOL * NVG_BIND_TEXTURE_COUNT },
-                                               { VK_DESCRIPTOR_TYPE_SAMPLER, SETS_PER_POOL * NVG_BIND_SAMPLER_COUNT },
-                                               { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, SETS_PER_POOL * NVG_BIND_STORAGE_COUNT } };
-                VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, SETS_PER_POOL, 4, ps };
+                VkDescriptorPoolSize ps[4]; VkMutableDescriptorTypeListEXT ml[4]; VkMutableDescriptorTypeCreateInfoEXT mci; const void *pn;
+                pool_sizes(d, ps, ml, &mci, &pn);
+                VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, pn, 0, SETS_PER_POOL, 4, ps };
                 VkDescriptorPool p;
                 if ((r = d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) == VK_SUCCESS) {
                     if (!nvg_grow((void **)&d->pools, &d->cappools, d->npools + 1, sizeof *d->pools)) {
@@ -1342,11 +1385,9 @@ int nvg_cmd_commit_hooks(struct nvg_cmd *c)
 }
 static VkDescriptorPool make_pool(struct nvg_device *d)
 {
-    VkDescriptorPoolSize ps[4] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, SETS_PER_POOL },
-                                   { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS_PER_POOL * NVG_BIND_TEXTURE_COUNT },
-                                   { VK_DESCRIPTOR_TYPE_SAMPLER, SETS_PER_POOL * NVG_BIND_SAMPLER_COUNT },
-                                   { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, SETS_PER_POOL * NVG_BIND_STORAGE_COUNT } };
-    VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, SETS_PER_POOL, 4, ps };
+    VkDescriptorPoolSize ps[4]; VkMutableDescriptorTypeListEXT ml[4]; VkMutableDescriptorTypeCreateInfoEXT mci; const void *pn;
+    pool_sizes(d, ps, ml, &mci, &pn);
+    VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, pn, 0, SETS_PER_POOL, 4, ps };
     VkDescriptorPool p = VK_NULL_HANDLE;
     if (d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) return VK_NULL_HANDLE;
     return p;

@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+// pb48 variants: the evaluation stage. D_QUAD/D_TRI/D_ISO; SPACING (equal_spacing | fractional_even_spacing |
+// fractional_odd_spacing); WINDING (cw | ccw); POINTM (empty | , point_mode); NCP: control points it reads; PATCHVAR; EXTRA.
+#if defined(D_QUAD)
+#  define DOM quads
+#elif defined(D_TRI)
+#  define DOM triangles
+#else
+#  define DOM isolines
+#endif
+#ifndef NCP
+#  define NCP 4
+#endif
+layout(DOM, SPACING, WINDING POINTM) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(location = 0) in vec4 cp[];
+layout(location = 0) out vec4 col;
+#ifdef EXTRA
+layout(location = 1) in vec4 cp2[];
+layout(location = 1) out vec4 col2;
+#endif
+#ifdef PATCHVAR
+layout(location = 4) patch in vec4 pv;
+#endif
+void main() {
+    vec4 p, c;
+#if defined(D_QUAD)
+    vec2 uv = gl_TessCoord.xy;
+    vec4 a = mix(cp[0], cp[1], uv.x), b = mix(cp[NCP > 3 ? 3 : 2], cp[2], uv.x);
+    p = mix(a, b, uv.y);
+    c = vec4(uv, float(gl_PrimitiveID), float(r0));
+#elif defined(D_TRI)
+    vec3 w = gl_TessCoord;
+    p = cp[0] * w.x + cp[1] * w.y + cp[2] * w.z;
+    c = vec4(w, float(gl_PrimitiveID));
+#else
+    vec2 uv = gl_TessCoord.xy;
+    p = mix(cp[0], cp[1], uv.x) + vec4(0.0, uv.y * 0.01, 0.0, 0.0);
+    c = vec4(uv, float(gl_PrimitiveID), float(r0));
+#endif
+#ifdef PATCHVAR
+    c += pv;
+#endif
+#ifdef EXTRA
+    col2 = cp2[0] + cp2[1];
+#endif
+    col = c;
+    gl_Position = vec4(p.xy, 0.0, 1.0);
+#ifdef POINT_SIZE
+    gl_PointSize = 1.0;
+#endif
+}

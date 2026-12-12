@@ -34,6 +34,8 @@ struct tvk {
     PFN_vkCmdCopyBufferToImage CmdCopyBufferToImage;
     PFN_vkCmdCopyImageToBuffer CmdCopyImageToBuffer;
     PFN_vkCmdBlitImage CmdBlitImage;
+    PFN_vkCreateBufferView CreateBufferView;
+    PFN_vkDestroyBufferView DestroyBufferView;
 };
 
 /* optional device features the package depends on, as nvg_device_caps reports them enabled: without one, every
@@ -84,6 +86,7 @@ struct tpkg {
     uint64_t row_pitch, array_pitch, depth_pitch;   /* linear: the driver's layout */
     void *cpu;                        /* linear: CPU address of texel (0, 0) or NULL */
     uint32_t heap_index;              /* set 2 heap index (gpuResourceID), 0 = none */
+    VkBufferView bview;               /* MTLTextureTypeTextureBuffer: the texel buffer view (no image, no memory of its own) */
     uint64_t bytes;                   /* memory the image takes */
     struct att *att; size_t natt, capatt;
     void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */

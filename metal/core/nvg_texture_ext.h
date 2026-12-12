@@ -35,6 +35,8 @@ struct nvg_hz_use nvg_texture_use(const struct nvg_texture *t, uint32_t base_mip
  * swizzle; VK_NULL_HANDLE without MTLTextureUsageShaderWrite). */
 VkImageView nvg_texture_sampled_view(const struct nvg_texture *t);
 VkImageView nvg_texture_storage_view(const struct nvg_texture *t);
+/* a texture buffer's VkBufferView (MTLTextureTypeTextureBuffer), else VK_NULL_HANDLE */
+VkBufferView nvg_texture_texel_view(const struct nvg_texture *t);
 /* the index of the texture (or sampler) in the set 2 heap: its gpuResourceID; 0 = none */
 uint32_t nvg_texture_heap_index(const struct nvg_texture *t);
 /* the parent's mip and layer where this texture's mip 0, slice 0 is (0, 0 for a texture that is not a view) */
