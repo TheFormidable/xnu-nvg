@@ -21,6 +21,9 @@
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/CGLContext.h>
 #include <OpenGL/gl3.h>
+#include <OpenGL/CGLIOSurface.h>
+#include <IOSurface/IOSurface.h>
+#include <mach/mach_time.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -56,6 +59,14 @@ struct nv_ctx {
     unsigned char mine[SLOTS];          /* slots that are NVIDIA's */
     GLuint tex, afbo;                   /* Apple side: copy target */
     unsigned char *px;
+    /* zero-copy present (E4c): an IOSurface whose video memory NVIDIA writes through a pack buffer (GPU copy, as in
+     * E2/E4a), that Apple's GL reads as a rectangle texture; zc 1 on, -1 off (CPU copy), 0 not tried for this size */
+    IOSurfaceRef surf;
+    uint32_t block;
+    GLuint pbo, mem, rtex, rfbo;
+    int zc, zw, zh;
+    size_t zrow;
+    uint64_t t_sum, t_n;
 };
 
 static void (*g_log)(const char *fmt, ...);
@@ -66,6 +77,17 @@ static __thread struct nv_ctx *t_cur;
 static int g_state;                     /* 0 untried, 1 on, -1 off for this process */
 static int g_present, g_hooks;
 static nvg_egl *g_e;
+static nvg_surface_entry g_se = { { NVG_STRUCT_SURFACE_ENTRY, sizeof g_se }, 0, 0, 0, 0, 0 };
+static int g_have_se;
+static void (*gl_create_mem)(GLsizei, GLuint *);
+static void (*gl_delete_mem)(GLsizei, const GLuint *);
+static void (*gl_import_fd)(GLuint, uint64_t, GLenum, GLint);
+static void (*gl_gen_buffers)(GLsizei, GLuint *);
+static void (*gl_delete_buffers)(GLsizei, const GLuint *);
+static void (*gl_bind_buffer)(GLenum, GLuint);
+static void (*gl_buffer_storage_mem)(GLenum, ptrdiff_t, GLuint, uint64_t);
+static void (*gl_pixel_storei)(GLenum, GLint);
+static void (*gl_finish)(void);
 static EGLDisplay g_dpy;
 static EGLConfig g_cfg[2];              /* [0] RGBA8 + depth 24 + stencil 8, [1] RGBA8 only (E1's validated config) */
 static struct nv_ctx g_ctx[NVGGL_MAX_CTX], *g_last;   /* g_last: the context a drawable was last attached to */
@@ -127,6 +149,18 @@ static int nv_open(void)
     NVP(gl_rb_storage, "glRenderbufferStorage") NVP(gl_fb_rb, "glFramebufferRenderbuffer")
     NVP(gl_check_fb, "glCheckFramebufferStatus") NVP(gl_get_error, "glGetError") NVP(gl_viewport, "glViewport")
     NVP(gl_scissor, "glScissor")
+    *(void **) &gl_create_mem = (void *) nvg_egl_resolve("glCreateMemoryObjectsEXT");
+    *(void **) &gl_delete_mem = (void *) nvg_egl_resolve("glDeleteMemoryObjectsEXT");
+    *(void **) &gl_import_fd = (void *) nvg_egl_resolve("glImportMemoryFdEXT");
+    *(void **) &gl_gen_buffers = (void *) nvg_egl_resolve("glGenBuffers");
+    *(void **) &gl_delete_buffers = (void *) nvg_egl_resolve("glDeleteBuffers");
+    *(void **) &gl_bind_buffer = (void *) nvg_egl_resolve("glBindBuffer");
+    *(void **) &gl_buffer_storage_mem = (void *) nvg_egl_resolve("glBufferStorageMemEXT");
+    *(void **) &gl_pixel_storei = (void *) nvg_egl_resolve("glPixelStorei");
+    *(void **) &gl_finish = (void *) nvg_egl_resolve("glFinish");
+    g_have_se = nvg_runtime_surface(rt, &g_se) == NVG_OK && g_se.vram_fd && g_se.refresh && g_se.dirty && gl_create_mem &&
+                gl_delete_mem && gl_import_fd && gl_gen_buffers && gl_delete_buffers && gl_bind_buffer &&
+                gl_buffer_storage_mem && gl_pixel_storei && gl_finish;
     *(void **) &p_cgl_get_surface = dlsym(RTLD_DEFAULT, "CGLGetSurface");
     *(void **) &p_cgs_surface_bounds = dlsym(RTLD_DEFAULT, "CGSGetSurfaceBounds");
     EGLDeviceEXT dev;
@@ -145,8 +179,9 @@ static int nv_open(void)
         g_cfg[0] = g_cfg[1];
     if (!nc2)
         g_cfg[1] = g_cfg[0];
-    LOG("NVGGL NVIDIA on for %s (EGL %d.%d; drawable size from %s)%s", getprogname(), (int) ma, (int) mi,
-        p_cgl_get_surface && p_cgs_surface_bounds ? "the CGS surface" : "GLEngine's viewport", g_present ? ", present" : "");
+    LOG("NVGGL NVIDIA on for %s (EGL %d.%d; drawable size from %s)%s%s", getprogname(), (int) ma, (int) mi,
+        p_cgl_get_surface && p_cgs_surface_bounds ? "the CGS surface" : "GLEngine's viewport", g_present ? ", present" : "",
+        g_present ? (g_have_se ? " through an IOSurface" : " by CPU copy (no surface entry)") : "");
     return 1;
 }
 
@@ -450,6 +485,124 @@ out:
     t_busy = 0;
 }
 
+static IOSurfaceRef make_surface(int w, int h, size_t row)
+{
+    int v[5] = { w, h, 4, (int) row, 'BGRA' };
+    const CFStringRef k[5] = { kIOSurfaceWidth, kIOSurfaceHeight, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow,
+                               kIOSurfacePixelFormat };
+    CFNumberRef n[5];
+    for (int i = 0; i < 5; i++)
+        n[i] = CFNumberCreate(NULL, kCFNumberIntType, &v[i]);
+    CFDictionaryRef d = CFDictionaryCreate(NULL, (const void **) k, (const void **) n, 5, &kCFTypeDictionaryKeyCallBacks,
+                                           &kCFTypeDictionaryValueCallBacks);
+    IOSurfaceRef sf = IOSurfaceCreate(d);
+    CFRelease(d);
+    for (int i = 0; i < 5; i++)
+        CFRelease(n[i]);
+    return sf;
+}
+
+/* the IOSurface of this size, NVIDIA's pack buffer over its video memory and Apple's rectangle texture over the
+ * surface; 0 (and zc -1: the CPU copy from then on) when any step is refused. NVIDIA's context is current. */
+static int zc_setup(struct nv_ctx *c, GLIContext r)
+{
+    if (!g_have_se || c->zc < 0)
+        return 0;
+    if (c->zc > 0 && c->zw == c->w && c->zh == c->h)
+        return 1;
+    if (c->pbo) {
+        gl_delete_buffers(1, &c->pbo);
+        gl_delete_mem(1, &c->mem);
+        c->pbo = c->mem = 0;
+    }
+    if (c->surf)
+        CFRelease(c->surf);
+    GLIFunctionDispatch *a = &c->apple;
+    const size_t row = ((size_t) c->w * 4 + 255) & ~(size_t) 255;
+    const uint64_t bytes = ((uint64_t) row * c->h + 4095) & ~(uint64_t) 4095;
+    const char *step = "surface";
+    uint32_t st = UINT32_MAX, id = 0;
+    int fd = -1, err = 0;
+    GLint prev = 0;
+    c->surf = make_surface(c->w, c->h, row);
+    if (!c->surf)
+        goto fail;
+    id = IOSurfaceGetID(c->surf);
+    step = "vram_fd";
+    if ((fd = g_se.vram_fd(id, 0, bytes)) < 0) {
+        err = g_se.error();
+        goto fail;
+    }
+    step = "import";
+    while (gl_get_error())
+        ;
+    gl_create_mem(1, &c->mem);
+    gl_import_fd(c->mem, bytes, 0x9586 /* HANDLE_TYPE_OPAQUE_FD */, fd);   /* GL owns fd from here */
+    if ((err = (int) gl_get_error()))
+        goto fail;
+    step = "refresh";
+    if (g_se.refresh(id, 0, bytes, &st, &c->block) || st || !c->block) {
+        err = (int) st;
+        goto fail;
+    }
+    step = "pack_buffer";
+    gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &prev);
+    gl_gen_buffers(1, &c->pbo);
+    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, c->pbo);
+    gl_buffer_storage_mem(GL_PIXEL_PACK_BUFFER, (ptrdiff_t) bytes, c->mem, 0);
+    err = (int) gl_get_error();
+    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint) prev);
+    if (err)
+        goto fail;
+    step = "apple_texture";
+    if (!c->rtex) {
+        a->gen_textures(r, 1, &c->rtex);
+        a->gen_framebuffers_EXT(r, 1, &c->rfbo);
+    }
+    a->bind_texture(r, GL_TEXTURE_RECTANGLE, c->rtex);
+    CGLError ce = CGLTexImageIOSurface2D(c->cgl, GL_TEXTURE_RECTANGLE, GL_RGBA8, c->w, c->h, GL_BGRA,
+                                         GL_UNSIGNED_INT_8_8_8_8_REV, c->surf, 0);
+    a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, c->rfbo);
+    a->framebuffer_texture2D_EXT(r, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_RECTANGLE, c->rtex, 0);
+    GLenum fs = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
+    a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, 0);
+    if (ce || fs != GL_FRAMEBUFFER_COMPLETE) {
+        err = ce ? (int) ce : (int) fs;
+        goto fail;
+    }
+    c->zc = 1, c->zw = c->w, c->zh = c->h, c->zrow = row;
+    LOG("NVGGL NVIDIA present surface %u for %p: %dx%d, row %zu, %llu bytes, block 0x%x, Apple texture complete", id,
+        (void *) c->cgl, c->w, c->h, row, (unsigned long long) bytes, c->block);
+    return 1;
+fail:
+    LOG("NVGGL NVIDIA present surface for %p %dx%d refused at %s (0x%x, surface %u): CPU copy from now on", (void *) c->cgl,
+        c->w, c->h, step, (unsigned) err, id);
+    c->zc = -1;
+    return 0;
+}
+
+/* NVIDIA's frame into the surface: the GPU copies framebuffer 0 into the pack buffer over its video memory */
+static GLenum zc_write(struct nv_ctx *c)
+{
+    GLint fb = 0, pb = 0, rl = 0;
+    gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
+    gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pb);
+    gl_get_integerv(GL_PACK_ROW_LENGTH, &rl);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
+    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, c->pbo);
+    gl_pixel_storei(GL_PACK_ROW_LENGTH, (GLint) (c->zrow / 4));
+    gl_read_pixels(0, 0, c->w, c->h, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
+    gl_pixel_storei(GL_PACK_ROW_LENGTH, rl);
+    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint) pb);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
+    gl_finish();
+    GLenum e = gl_get_error();
+    uint32_t st = UINT32_MAX;
+    if (!e && (g_se.dirty(IOSurfaceGetID(c->surf), 0, c->block, &st) || st))
+        e = 0x10000 | (st & 0xffff);   /* the kernel did not take the GPU's copy */
+    return e;
+}
+
 /* before Apple's gldFlushContext: NVIDIA's frame into Apple's drawable (CPU copy, then Apple's blit) */
 EXPORT void nvggl_nv_flush(void)
 {
@@ -473,42 +626,61 @@ EXPORT void nvggl_nv_flush(void)
         size_fbo(c, dw, dh, from);
     GLIContext r = cgl->rend;
     GLIFunctionDispatch *a = &c->apple;
-    GLint fb = 0;
-    gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
-    gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
-    gl_read_buffer(GL_COLOR_ATTACHMENT0);
-    gl_read_pixels(0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
-    gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
-    GLenum ne = gl_get_error();
-    if (!c->tex) {
-        a->gen_textures(r, 1, &c->tex);
+    const uint64_t t0 = mach_absolute_time();
+    GLenum ne = 0;
+    int zc = zc_setup(c, r);
+    if (zc) {
+        ne = zc_write(c);
+        a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->rfbo);
+    } else {
+        GLint fb = 0;
+        gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
+        gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
+        gl_read_pixels(0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
+        gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
+        ne = gl_get_error();
+        if (!c->tex) {
+            a->gen_textures(r, 1, &c->tex);
+            a->bind_texture(r, GL_TEXTURE_2D, c->tex);
+            a->tex_parameteri(r, GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            a->tex_parameteri(r, GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            a->gen_framebuffers_EXT(r, 1, &c->afbo);
+        }
+        if (c->aw != c->w || c->ah != c->h) {
+            a->bind_texture(r, GL_TEXTURE_2D, c->tex);
+            a->tex_image2D(r, GL_TEXTURE_2D, 0, GL_RGBA8, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, c->afbo);
+            a->framebuffer_texture2D_EXT(r, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->tex, 0);
+            GLenum st = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
+            a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, 0);
+            GLenum s0 = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
+            LOG("NVGGL NVIDIA present target %p %dx%d: copy fbo 0x%x, Apple's default framebuffer 0x%x, apple error 0x%x",
+                (void *) cgl, c->w, c->h, st, s0, a->get_error(r));
+            c->aw = c->w, c->ah = c->h;
+        }
         a->bind_texture(r, GL_TEXTURE_2D, c->tex);
-        a->tex_parameteri(r, GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        a->tex_parameteri(r, GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        a->gen_framebuffers_EXT(r, 1, &c->afbo);
+        a->tex_sub_image2D(r, GL_TEXTURE_2D, 0, 0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
+        a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->afbo);
     }
-    if (c->aw != c->w || c->ah != c->h) {
-        a->bind_texture(r, GL_TEXTURE_2D, c->tex);
-        a->tex_image2D(r, GL_TEXTURE_2D, 0, GL_RGBA8, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-        a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, c->afbo);
-        a->framebuffer_texture2D_EXT(r, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->tex, 0);
-        GLenum st = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
-        a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, 0);
-        GLenum s0 = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
-        LOG("NVGGL NVIDIA present target %p %dx%d: copy fbo 0x%x, Apple's default framebuffer 0x%x, apple error 0x%x",
-            (void *) cgl, c->w, c->h, st, s0, a->get_error(r));
-        c->aw = c->w, c->ah = c->h;
-    }
-    a->bind_texture(r, GL_TEXTURE_2D, c->tex);
-    a->tex_sub_image2D(r, GL_TEXTURE_2D, 0, 0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
-    a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->afbo);
     a->bind_framebuffer_EXT(r, GL_DRAW_FRAMEBUFFER, 0);
     a->blit_framebuffer_EXT(r, 0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     GLenum ae = a->get_error(r);
+    c->t_sum += mach_absolute_time() - t0, c->t_n++;
     if (c->presents++ < 3 || ae || ne) {
-        const unsigned char *m = c->px + 4 * ((size_t) (c->h / 2) * c->w + c->w / 2);
-        LOG("NVGGL NVIDIA present #%d %p %dx%d centre %u,%u,%u,%u nvidia error 0x%x apple error 0x%x", c->presents,
-            (void *) cgl, c->w, c->h, m[0], m[1], m[2], m[3], ne, ae);
+        /* what Apple's drawable holds now, at its centre (RGBA) */
+        unsigned char m[4] = { 0, 0, 0, 0 };
+        a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, 0);
+        a->read_pixels(r, c->w / 2, c->h / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, m);
+        LOG("NVGGL NVIDIA present #%d %p %dx%d %s: drawable centre %u,%u,%u,%u nvidia error 0x%x apple error 0x%x/0x%x",
+            c->presents, (void *) cgl, c->w, c->h, zc ? "IOSurface" : "CPU copy", m[0], m[1], m[2], m[3], ne, ae,
+            a->get_error(r));
+    }
+    if (c->t_n == 120) {
+        mach_timebase_info_data_t tb;
+        mach_timebase_info(&tb);
+        LOG("NVGGL NVIDIA present %p: %.3f ms per frame over 120 (%s)", (void *) cgl,
+            (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0, zc ? "IOSurface" : "CPU copy");
+        c->t_sum = c->t_n = 0;
     }
 out:
     pthread_mutex_unlock(&g_lock);
