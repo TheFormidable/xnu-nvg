@@ -41,6 +41,7 @@ void nvg_gl_loader_reset_for_test(void);
 /* Exported Vulkan entry points (the ones Zink resolves from libvulkan; everything else goes through the first). */
 #define NVG_GL_EXPORT __attribute__((visibility("default")))
 NVG_GL_EXPORT void *vkGetInstanceProcAddr(void *instance, const char *name);
+NVG_GL_EXPORT void *vkGetDeviceProcAddr(void *device, const char *name);
 NVG_GL_EXPORT int32_t vkEnumerateInstanceVersion(uint32_t *version);
 NVG_GL_EXPORT int32_t vkEnumerateInstanceExtensionProperties(const char *layer, uint32_t *count, void *props);
 NVG_GL_EXPORT int32_t vkEnumerateInstanceLayerProperties(uint32_t *count, void *props);

@@ -120,6 +120,7 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
  * libcuda asks for it (k1cuctx13), the ICD for _B */
 #define NVG_RM_GPFIFO_A 0xc96fu
 #define NVG_RM_COPY 0xcab5u
+#define NVG_RM_OFA 0xcffau   /* NVCFFA_VIDEO_OFA (clcffa.h): the optical flow engine object */
 #define NVG_RM_2D 0x902du
 #define NVG_RM_3D 0xce97u
 #define NVG_RM_COMPUTE 0xcec0u
