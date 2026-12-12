@@ -30,7 +30,7 @@ typedef struct nvg_out {
 typedef struct nvg_pic {
     int in_use, slot;
     int32_t poc[2];
-    uint32_t frame_num, frame_num_wrap;
+    uint32_t frame_num; int32_t frame_num_wrap;   /* FrameNumWrap is negative once frame_num wrapped (8.2.4.1) */
     int is_ref, long_term, lt_idx, non_existing, needs_output, held, idr;
     uint64_t user;
 } nvg_pic;
@@ -68,6 +68,12 @@ int nvg_dpb_hold(nvg_dpb *d, int slot, int delta);   /* +1 / -1 */
 /* H.264: begin_picture fills cur (slot, POC, references) and returns pictures that must be output now (IDR flush);
  * end_picture applies the marking and returns pictures that became outputable. Both return NVG_DPB_* or the number of outputs >= 0 via *nout. */
 int nvg_h264_dpb_begin(nvg_dpb *d, const nvg_h264_sps *sps, const nvg_h264_pps *pps, const nvg_h264_slice *sl, uint64_t user, nvg_cur *cur, nvg_out *out, int *nout);
+/* The decoder orders the initial P list by FrameNum, not by PicNum (8.2.4.2.1): when the references straddle a frame_num wrap it
+ * takes the old pictures first (K1, 10de:2d83, 620.70.06: the frame's MD5 is the one of that order). Explicit commands are
+ * followed across a wrap, so such a slice is rewritten with its whole list 0 spelled out. nal: the slice NAL sl was parsed from.
+ * Returns 0 when the slice can be sent as it is, 1 with *out (malloc'ed) and *outn, -1 on error. */
+int nvg_h264_fix_list0(const nvg_h264_sps *sps, int cabac, const nvg_h264_slice *sl, const nvg_cur *cur, const uint8_t *nal, size_t n,
+                       uint8_t **out, size_t *outn);
 int nvg_h264_dpb_end(nvg_dpb *d, const nvg_h264_sps *sps, const nvg_h264_slice *sl, const nvg_cur *cur, nvg_out *out, int *nout);
 
 /* HEVC: begin derives POC and the RPS (marking pictures not in it as unused), allocates the slot, bumps outputs; end stores the output state. */
