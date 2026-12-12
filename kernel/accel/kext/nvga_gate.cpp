@@ -111,15 +111,19 @@ static const struct nvga_metal_plugin nvga_metal_plugins[] = {
     { "nvgmetal", "../../../Library/GPUBundles/NVGMetal", "NVGMTLDevice" },
 };
 static const struct nvga_metal_plugin *volatile g_metal_plugin = &nvga_metal_plugins[0];
-// Apple OpenGL over our Metal device is the only currently implemented independent GL path.
+// OpenGL renderer bundles GLEngine loads (a name under /System/Library/Extensions, without ".bundle"). apple: Apple's
+// OpenGL over our Metal device, the default. nvgl: NVGGL (gl/gld/nvggl), installed in /Library/GPUBundles like NVGMetal;
+// first a pure forwarder to Apple's renderer that records the GLD calls, then NVIDIA's own GL. Root chooses it at run time
+// (nvga_ctl publish nvgl), never by default; nvga_ctl publish applegl goes back.
 struct nvga_gl_bundle {
     const char *key, *name;
 };
 static const struct nvga_gl_bundle nvga_gl_bundles[] = {
     { "apple", "AppleMetalOpenGLRenderer" },
+    { "nvgl", "../../../Library/GPUBundles/NVGGL" },
 };
 static const struct nvga_gl_bundle *volatile g_gl_bundle = &nvga_gl_bundles[0];
-static bool g_gl_family;   // the family's start set IOGLBundleName itself: NVGA then leaves it alone
+static bool g_gl_family;   // the family's start set IOGLBundleName to Apple's itself: NVGA leaves that one alone
 #define NVGA_STAMP_BYTES 16384u
 
 static NVGAccelerator *volatile g_accel;   // one GPU on this machine
@@ -461,22 +465,25 @@ static void nvga_publish_video(NVGAccelerator *a, bool on, const struct nvga_met
 static void nvga_publish_metal(NVGAccelerator *a, bool on)
 {
     const struct nvga_metal_plugin *p = __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE);
+    const struct nvga_gl_bundle *g = __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE);
     if (on) {
         a->setProperty("MetalPluginName", p->name);
         a->setProperty("MetalPluginClassName", p->cls);
-        if (!g_gl_family)
-            a->setProperty("IOGLBundleName", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->name);
+        if (!g_gl_family || g != &nvga_gl_bundles[0])
+            a->setProperty("IOGLBundleName", g->name);
     } else {
         a->removeProperty("MetalPluginName");
         a->removeProperty("MetalPluginClassName");
         if (!g_gl_family)
             a->removeProperty("IOGLBundleName");
+        else
+            a->setProperty("IOGLBundleName", nvga_gl_bundles[0].name);   // the family's own, as start found it
     }
     nvga_publish_video(a, on, p);
 }
 
 // Root only: {"nvga-metal": true} publishes MetalPluginName, MetalPluginClassName and IOGLBundleName (processes started
-// afterwards get the Metal device); false withdraws them. Only nvgmetal and apple are accepted.
+// afterwards get the Metal device); false withdraws them. Only nvgmetal, and apple or nvgl, are accepted.
 // Everything else goes to the family.
 IOReturn NVGAccelerator::setProperties(OSObject *properties)
 {
@@ -497,7 +504,7 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
     if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
         return kIOReturnNotPrivileged;
     // Validate all choices before mutating any property.
-    if ((gl && !gl->isEqualTo(nvga_gl_bundles[0].key)) ||
+    if ((gl && !gl->isEqualTo(nvga_gl_bundles[0].key) && !gl->isEqualTo(nvga_gl_bundles[1].key)) ||
         (which && !which->isEqualTo(nvga_metal_plugins[0].key)))
         return kIOReturnBadArgument;
     if (gl) {
