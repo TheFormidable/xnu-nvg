@@ -26,6 +26,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 | 0.4 | Launchpad tumba WindowServer | Arreglo subido (0c3e1a4: la tabla del *hazard tracker* local crecía y dejaba punteros colgados; ASan lo reproducía). **Sin confirmar en GPU** (pendiente `nvgmetal_install.sh install` y probar) | P0 | sí |
 | 0.5 | Xid 69 aislado del Centro de Control (a los 28 s del arranque) | Visto 1 vez. Antes: SecurityAgent daba 8 Xid 69 (clase ce97, método 0x26c, dato 4). Sin causa; posible efecto visual que falta | P1 | sí |
 | 0.6 | "A WindowServer le falla un shader" (efecto visual) | Sin identificar cuál; en el último arranque no falló. 258/258 funciones compilan en CPU, pero eso no prueba GPU | P1 | sí |
+| 0.7 | WindowServer: la tesela inferior derecha de una capa 1920x1080 no se crea (`newTiledTexture` 896x56, offset 7868416) | La imagen lineal pide `bytesPerRow*alto` = 430080 B y el buffer deja 425984 B (la última fila solo necesita su ancho). Era 1 de 8 antes del arreglo del modo de almacenamiento (K1 12-dic). En el mismo arranque: 2 `RM_MAP_MEMORY_DMA` 0x1f (`gpu_vaspace.c:1801`) al importar IOSurfaces de 2,6 MB; el import salió bien después | P2 | sí |
 
 ## 1. NVG-FBR (NVGFramebuffer)
 
