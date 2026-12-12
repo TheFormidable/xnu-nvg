@@ -30,9 +30,11 @@ static void op5(struct w *w, unsigned c, uint32_t a, uint32_t b, uint32_t d, uin
 enum { S_CAP, S_ENTRY, S_DEC, S_TYPES, S_BODY, S_COUNT };
 
 size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t cap) {
-    if (s->n_inputs > NVG_S3_TWIN_MAX_INPUTS || s->out_type > NVG_S3_TWIN_U32 || s->out_size < 1 || s->out_size > 4 ||
+    if (s->n_inputs > NVG_S3_TWIN_MAX_INPUTS || s->out_type > NVG_S3_TWIN_U32 || s->out_size < 1 || s->out_size > 4 || s->n_extra > 7 ||
         (s->frag_coord & ~15u) || (s->point_coord & ~3u))
         return 0;
+    for (unsigned e = 0; e < s->n_extra; e++)
+        if (s->extra_type[e] > NVG_S3_TWIN_U32 || s->extra_size[e] > 4) return 0;
     uint32_t locs = 0;
     for (unsigned i = 0; i < s->n_inputs; i++) {
         const struct nvg_s3_twin_input *in = &s->in[i];
@@ -61,7 +63,7 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
     op4(T, OpConstant, t_u32, c0, 0); op4(T, OpConstant, t_u32, c1, 1);
     op4(T, OpTypePointer, p_out, SCOutput, VEC(s->out_type, s->out_size));
     /* variables, their decorations, and the body's reads */
-    uint32_t iface[NVG_S3_TWIN_MAX_INPUTS + 8]; unsigned ni = 0;
+    uint32_t iface[NVG_S3_TWIN_MAX_INPUTS + 16]; unsigned ni = 0;
     uint32_t main_id = NEW(), label = NEW();
     struct w *D = &sec[S_DEC], *B = &sec[S_BODY];
     uint32_t acc = c0;
@@ -113,20 +115,25 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
         op(B, OpSelect, 6); put(B, t_u32); put(B, x); put(B, v); put(B, c1); put(B, c0);
         op5(B, OpBitwiseXor, t_u32, a, acc, x); acc = a;
     }
-    /* the output: acc as the output type, replicated */
-    uint32_t ovar = NEW();
-    op4(T, OpVariable, p_out, ovar, SCOutput);
-    iface[ni++] = ovar;
-    op4(D, OpDecorate, ovar, DecLocation, 0);
-    uint32_t o = acc;
-    if (s->out_type != NVG_S3_TWIN_U32) { uint32_t b = NEW(); op4(B, OpBitcast, scalar[s->out_type], b, acc); o = b; }
-    if (s->out_size > 1) {
-        uint32_t cc = NEW();
-        op(B, OpCompositeConstruct, 3 + s->out_size); put(B, VEC(s->out_type, s->out_size)); put(B, cc);
-        for (unsigned c = 0; c < s->out_size; c++) put(B, o);
-        o = cc;
+    /* the outputs: acc as each output's type, replicated; location 0 and then the extra colour attachments' */
+    for (unsigned k = 0; k <= s->n_extra; k++) {
+        unsigned ot = k ? s->extra_type[k - 1] : s->out_type, os = k ? s->extra_size[k - 1] : s->out_size;
+        if (!os) continue;
+        uint32_t pout = k ? NEW() : p_out, ovar = NEW();
+        if (k) op4(T, OpTypePointer, pout, SCOutput, VEC(ot, os));
+        op4(T, OpVariable, pout, ovar, SCOutput);
+        iface[ni++] = ovar;
+        op4(D, OpDecorate, ovar, DecLocation, k);
+        uint32_t o = acc;
+        if (ot != NVG_S3_TWIN_U32) { uint32_t b = NEW(); op4(B, OpBitcast, scalar[ot], b, acc); o = b; }
+        if (os > 1) {
+            uint32_t cc = NEW();
+            op(B, OpCompositeConstruct, 3 + os); put(B, VEC(ot, os)); put(B, cc);
+            for (unsigned c = 0; c < os; c++) put(B, o);
+            o = cc;
+        }
+        op3(B, OpStore, ovar, o);
     }
-    op3(B, OpStore, ovar, o);
     op(B, OpReturn, 1);
     op(B, OpFunctionEnd, 1);
     /* capabilities, memory model, entry point, execution mode */
