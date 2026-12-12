@@ -1,0 +1,40 @@
+ORACLE ti_cw created
+ORACLE ti_cw-0 exported 6998 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE ti_cw-1 exported 9724 bytes key 8e030f6c34d8114aa031de610ad966ce03000000
+ORACLE ti_cw-2 exported 8942 bytes key fa39a4c1573bdb75935e90ad8c651c0c04000000
+ORACLE ti_cw-3 exported 8419 bytes key 34b3840b780e058a64a95428c87c865600000000
+ORACLE tess ti_x vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_x created
+ORACLE ti_x-0 exported 7133 bytes key 3c06892f44f8b403a5fc954767d5837801000000
+ORACLE ti_x-1 exported 9941 bytes key 2d6dffd765e16f0aa4640e0b4fe3edb403000000
+ORACLE ti_x-2 exported 9222 bytes key 2c54cc053e0b272f26da74d84da175a104000000
+ORACLE ti_x-3 exported 8684 bytes key 25ca6bc7d0757732e2f4bdf6bbf1b6c300000000
+ORACLE tess tq_r vertex+control+evaluation+fragment, 4 control points
+ORACLE tq_r created
+ORACLE tq_r-0 exported 6999 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE tq_r-1 exported 10115 bytes key 3ceb7329a6cd844b1b0b9fb83680e59703000000
+ORACLE tq_r-2 exported 8449 bytes key 34b3840b780e058a0a48125c907eb1a800000000
+ORACLE tq_r-3 exported 10765 bytes key f2e1d08d91fd8695dd4158561430eca404000000
+ORACLE tess tt_r vertex+control+evaluation+fragment, 3 control points
+ORACLE tt_r created
+ORACLE tt_r-0 exported 9980 bytes key 6ca5ec7b9829d105907026d6f53c9eb703000000
+ORACLE tt_r-1 exported 6998 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE tt_r-2 exported 10610 bytes key eae61e909a2c957b2c9ad24562b6336304000000
+ORACLE tt_r-3 exported 8449 bytes key 34b3840b780e058a0a48125c907eb1a800000000
+ORACLE tess ti_r vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_r created
+ORACLE ti_r-0 exported 6998 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE ti_r-1 exported 9735 bytes key c6bafdf0ba9fea5155b1ffa27e03095b03000000
+ORACLE ti_r-2 exported 8452 bytes key 34b3840b780e058a0a48125c907eb1a800000000
+ORACLE ti_r-3 exported 10474 bytes key 14fc33687a376ec48e4c83614764c4cb04000000
+ORACLE tess tq_rx vertex+control+evaluation+fragment, 4 control points
+ORACLE tq_rx created
+ORACLE tq_rx-0 exported 7134 bytes key 3c06892f44f8b403a5fc954767d5837801000000
+ORACLE tq_rx-1 exported 10658 bytes key 3fb6f315509a902a25edadb73778cee503000000
+ORACLE tq_rx-2 exported 8677 bytes key 25ca6bc7d0757732ae138cdf4563c1d600000000
+ORACLE tq_rx-3 exported 11258 bytes key 2cba4d7f69a0e84c96574d1db7a8753304000000
+ORACLE PASS
+o1: 96 layout dumps, 96 exports
+WindowServer before: 159 Fri Dec 11 23:08:29 2026    
+WindowServer after:  159 Fri Dec 11 23:08:29 2026    
+guard clean

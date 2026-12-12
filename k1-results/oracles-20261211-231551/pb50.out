@@ -1,0 +1,40 @@
+ORACLE layout compute id 26d146b6eb02efbb98f88373e11670fc
+ORACLE layout graphics id ba066f4f9cb44c62fe45f86ad2a6a166
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE compute nvgl compute
+ORACLE nvgl created
+ORACLE nvgl-0 exported 8209 bytes key af95c16bc5c5a46f3784dd4ef853d12905000000
+ORACLE compute nvgls compute
+ORACLE nvgls created
+ORACLE nvgls-0 exported 8844 bytes key 0becf2bed2c7b2ec0dfd76d45a70399d05000000
+ORACLE compute otex compute
+ORACLE otex created
+ORACLE otex-0 exported 8523 bytes key dc6e048299c2a2775afeede7a40a832205000000
+ORACLE compute oimg compute
+ORACLE oimg created
+ORACLE oimg-0 exported 8334 bytes key f8c939eef926f013bbfd03694afc149105000000
+ORACLE compute oheap compute
+ORACLE oheap created
+ORACLE oheap-0 exported 9546 bytes key 0399ad4ece32bb93013a70a2c2d2e26905000000
+ORACLE compute donor compute
+ORACLE donor created
+ORACLE donor-0 exported 5915 bytes key 1679960d9f35de384f31e1e23dd46faf05000000
+ORACLE graphics otab vertex+fragment
+ORACLE otab created
+ORACLE otab-0 exported 9222 bytes key bfe0df518f3b7d8ef9bf75f4ddfd470701000000
+ORACLE otab-1 exported 9559 bytes key b4ee31d4cca72da7af121f7820176eb800000000
+ORACLE graphics ostor vertex+fragment
+ORACLE ostor created
+ORACLE ostor-0 exported 7965 bytes key bcd032fa2b5f87645ee4f77c11251dfc01000000
+ORACLE ostor-1 exported 9559 bytes key b4ee31d4cca72da7af121f7820176eb800000000
+ORACLE graphics gdonor vertex+fragment
+ORACLE gdonor created
+ORACLE gdonor-0 exported 6269 bytes key fa2519abf8c3ac97fb4331104982314301000000
+ORACLE gdonor-1 exported 7300 bytes key 47d1e14aa2d9b8b01c277819fc63faa100000000
+ORACLE PASS
+o1: 12 layout dumps, 12 exports
+WindowServer before: 159 Fri Dec 11 23:08:29 2026    
+WindowServer after:  159 Fri Dec 11 23:08:29 2026    
+guard clean

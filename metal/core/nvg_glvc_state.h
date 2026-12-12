@@ -56,6 +56,13 @@ struct nvg_render_state {
     int per_sample;          /* the fragment runs per sample (reads sample_id or a sample-interpolated input) */
     int rasterization;       /* rasterizationEnabled */
     int object_stage;        /* a mesh pipeline with an object function (Metal's objectFunction) */
+    /* tessellation (all zero when the pipeline is not): the stages are vertex (pass through), control, evaluation (Metal's vertex function) */
+    uint32_t tess_control_points;
+    uint32_t tess_domain;    /* 1 triangles, 2 quads (NVG_TESS_DOMAIN_*) */
+    uint32_t tess_spacing;   /* 0 equal (integer partitioning), 1 fractional odd, 2 fractional even */
+    uint32_t tess_ccw;       /* the tessellator's output winding is counter-clockwise */
+    uint32_t tess_factor_step;   /* 0 constant, 1 per patch: how the control stage indexes the factor buffer */
+    uint32_t tess_max_factor;
 };
 
 /* what the fragment reads live (air2nvvm's fragment_twin reflection, made with --output-mask = fragment_output_mask) */

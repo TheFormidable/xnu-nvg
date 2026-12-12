@@ -44,10 +44,18 @@
 struct nvg_texture;
 
 /* ---- Metal enumerations (Apple metal-cpp) ------------------------------------------------------------------------- */
-enum { NVG_PRIM_POINT = 0, NVG_PRIM_LINE = 1, NVG_PRIM_LINE_STRIP = 2, NVG_PRIM_TRIANGLE = 3, NVG_PRIM_TRIANGLE_STRIP = 4 };
+enum { NVG_PRIM_POINT = 0, NVG_PRIM_LINE = 1, NVG_PRIM_LINE_STRIP = 2, NVG_PRIM_TRIANGLE = 3, NVG_PRIM_TRIANGLE_STRIP = 4,
+       NVG_PRIM_PATCH = 5 /* drawPatches: only a tessellated pipeline (desc.tess.control_points != 0) draws it, and it draws nothing else */ };
 enum { NVG_TOPO_UNSPECIFIED = 0, NVG_TOPO_POINT = 1, NVG_TOPO_LINE = 2, NVG_TOPO_TRIANGLE = 3 };   /* MTLPrimitiveTopologyClass */
 enum { NVG_STEP_CONSTANT = 0, NVG_STEP_PER_VERTEX = 1, NVG_STEP_PER_INSTANCE = 2, NVG_STEP_PER_PATCH = 3,
        NVG_STEP_PER_PATCH_CONTROL_POINT = 4 };                                                       /* MTLVertexStepFunction */
+enum { NVG_TESS_PARTITION_POW2 = 0, NVG_TESS_PARTITION_INTEGER = 1, NVG_TESS_PARTITION_FRACTIONAL_ODD = 2,
+       NVG_TESS_PARTITION_FRACTIONAL_EVEN = 3 };                                                     /* MTLTessellationPartitionMode */
+enum { NVG_TESS_FACTOR_CONSTANT = 0, NVG_TESS_FACTOR_PER_PATCH = 1, NVG_TESS_FACTOR_PER_INSTANCE = 2,
+       NVG_TESS_FACTOR_PER_PATCH_AND_INSTANCE = 3 };                                                 /* MTLTessellationFactorStepFunction */
+enum { NVG_TESS_FACTOR_HALF = 0 };                                                                   /* MTLTessellationFactorFormat */
+enum { NVG_TESS_CP_INDEX_NONE = 0, NVG_TESS_CP_INDEX_UINT16 = 1, NVG_TESS_CP_INDEX_UINT32 = 2 };      /* MTLTessellationControlPointIndexType */
+enum { NVG_TESS_DOMAIN_TRIANGLE = 1, NVG_TESS_DOMAIN_QUAD = 2 };   /* the patch kind of the post-tessellation vertex function ([[patch(triangle|quad, n)]]) */
 enum { NVG_INDEX_UINT16 = 0, NVG_INDEX_UINT32 = 1 };                                                 /* MTLIndexType */
 enum { NVG_CULL_NONE = 0, NVG_CULL_FRONT = 1, NVG_CULL_BACK = 2 };                                   /* MTLCullMode */
 enum { NVG_WINDING_CLOCKWISE = 0, NVG_WINDING_COUNTER_CLOCKWISE = 1 };                               /* MTLWinding */
@@ -84,7 +92,27 @@ struct nvg_render_color_desc {
 };
 struct nvg_vertex_attribute_desc { uint32_t format, offset, buffer_index; };   /* format 0: unused attribute */
 struct nvg_vertex_layout_desc { uint32_t stride, step_function, step_rate; };
+/* The tessellation state of a render pipeline (MTLRenderPipelineDescriptor's tessellation properties and the post-tessellation
+ * vertex function's patch kind). control_points 0: not tessellated. A tessellated pipeline is a vertex stage that passes the control
+ * points through, a control stage that reads Metal's factor buffer (half) and writes the Vulkan levels, and the evaluation stage
+ * (Metal's vertex function); NVGMetal needs the device layout with the tessellation stages (NVG_TESSELLATION=1, nvg_device_caps.tess_layout).
+ * Refused: pow2 partitioning (no Vulkan equivalent), a per-instance factor step, a factor format other than half, isolines (Metal has
+ * none), per-patch vertex step functions. */
+struct nvg_tess_desc {
+    uint32_t control_points;      /* maxPatchControlPoints of the pipeline (the patch's control points), 1-32 */
+    uint32_t domain;              /* NVG_TESS_DOMAIN_* */
+    uint32_t partition;           /* NVG_TESS_PARTITION_* */
+    uint32_t factor_step;         /* NVG_TESS_FACTOR_*: constant (every patch reads the first entry) or per patch */
+    uint32_t factor_format;       /* NVG_TESS_FACTOR_HALF */
+    uint32_t winding;             /* tessellationOutputWindingOrder: NVG_WINDING_* */
+    uint32_t cp_index_type;       /* NVG_TESS_CP_INDEX_*: tessellationControlPointIndexType (the draw's index buffer) */
+    uint32_t max_factor;          /* maxTessellationFactor (0 = Metal's default 16, at most 64) */
+};
+/* Where the control stage finds what the encoder set: push words (the address table has no free entry) */
+#define NVG_TESS_PUSH_SCALE   8u    /* the factor scale, float bits */
+#define NVG_TESS_PUSH_FACTORS 10u   /* the factor buffer's device address, low and high words (for a constant step, already the first entry) */
 struct nvg_render_pipeline_desc {
+    struct nvg_tess_desc tess;
     struct nvg_render_color_desc color[8];
     uint32_t depth_format, stencil_format;   /* MTLPixelFormat, 0 = none */
     uint32_t samples;                        /* rasterSampleCount (0 = 1) */
@@ -206,6 +234,15 @@ int nvg_render_draw(struct nvg_cmd *c, uint32_t primitive, uint32_t vertex_start
 int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t primitive, uint32_t index_count, uint32_t index_type,
                             const struct nvg_buffer *index_buffer, uint64_t index_offset, uint32_t instance_count,
                             int32_t base_vertex, uint32_t base_instance);
+/* setTessellationFactorBuffer:offset:instanceStride: and setTessellationFactorScale:. The factors are half: 6 per patch of a quad domain
+ * (4 edges, 2 inside), 4 of a triangle one. A non-zero instance stride and a scale other than 1 are held for the control stage. */
+int nvg_render_set_tess_factors(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t offset, uint64_t instance_stride);
+void nvg_render_set_tess_factor_scale(struct nvg_cmd *c, float scale);
+/* drawPatches:patchIndexBuffer:...: needs a tessellated pipeline. patch_start must be 0 (what Metal numbers patches from with a start
+ * is not measured) and no patch index buffer (patchIndexBuffer nil); cp_index is the control point index buffer or NULL. -1 when refused. */
+int nvg_render_draw_patches(struct nvg_cmd *c, uint32_t patch_start, uint32_t patch_count, const struct nvg_buffer *patch_index,
+                            const struct nvg_buffer *cp_index, uint64_t cp_index_offset, uint32_t instance_count, uint32_t base_instance);
+
 /* For the indirect draws of the arguments package: everything a draw binds (pipeline, state, tables, vertex and index
  * buffers, their uses), then the secondary command buffer to record the draw into; VK_NULL_HANDLE after nvg_cmd_fail.
  * index_buffer NULL for a non-indexed draw. */
