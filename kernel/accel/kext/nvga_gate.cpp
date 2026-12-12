@@ -14,7 +14,7 @@
 //   4. XnuNvgRM (NVGRM, K1) is attached to the same PCI function.
 // A3m's start() then checks NVGRM's table (nvgRmPointers) and starts the family headless; it opens no RM client (a GPU
 // open at boot would come before the K1 ladder): A4 opens NVGA's own on the first use of its user client. MetalPluginName is NOT published at start: with no NVIDIA display head and no
-// other GPU (K1 on this machine), the fork found that WindowServer, asking the plugin for its device at its own start,
+// other GPU (K1 on this machine), the reference driver found that WindowServer, asking the plugin for its device at its own start,
 // aborted ("Failed to create MetalDevice") and kept restarting. Root arms it after login (`nvga_ctl metal on`), and
 // only processes started after that see the Metal device.
 #include "NVGAccelerator.h"
@@ -145,10 +145,10 @@ uint64_t nvgak::stamp_memory(NVGAccelerator *a, unsigned int *count)
     return (uint64_t) (uintptr_t) a->stamps;
 }
 
-// As the fork's NVAccel::newGPUTask: one set of 32 GPU address ranges, shared by every task, from which the family
+// As the reference driver's NVAccel::newGPUTask: one set of 32 GPU address ranges, shared by every task, from which the family
 // hands out the addresses of its memory maps (IOAccelTask::allocate 0x14b9e2a2: range map +0x78). P5: range i is
 // [NVGA_VA_BASE + i 2^40, +2^40) (rm/nvga_rm.h), one window each of NVGA's RM VA space where commitIntoGPUPageTable
-// maps the memory for real (rm/nvga_vamap.c), so the ranges never overlap one another (the fork's all started at 0)
+// maps the memory for real (rm/nvga_vamap.c), so the ranges never overlap one another (the reference driver's all started at 0)
 // and never reach the RM's own low addresses. withRange(0) is empty; deallocate() gives it the free range.
 static_assert(NVGA_VA_WINDOWS == 32, "one window per family range");
 static_assert(NVGA_VA_BASE % NVGA_VA_WINDOW == 0 && NVGA_VA_BASE >= NVGA_VA_WINDOWS * NVGA_VA_WINDOW,
@@ -332,7 +332,7 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         timer->setTimeoutMS(2000);
 }
 
-// A6, as the fork's NVAccel since b03ad413 (written in this project): once the family has started, the kext holds one
+// A6, as the reference driver's NVAccel since b03ad413 (written in this project): once the family has started, the kext holds one
 // reference on itself and never gives it back, so neither the kernel (which unloads a kext about a minute after its last
 // instance is gone) nor `kmutil unload` can take its code away while something registered elsewhere still points into
 // it: the static records of nvga-slots and nvga-selectors that user clients still closing after stop() write, the
@@ -342,7 +342,7 @@ static volatile SInt32 g_stay_loaded;   // 0 nothing yet; 1 the reference is hel
 static void nvga_stay_loaded(NVGAccelerator *a)
 {
     if (OSCompareAndSwap(0, 2, &g_stay_loaded)) {
-        // kmod_info.id is this kext's load tag (what libkmod's OSKextGetCurrentLoadTag() returns), as the fork does
+        // kmod_info.id is this kext's load tag (what libkmod's OSKextGetCurrentLoadTag() returns), as the reference driver does
         OSReturn r = OSKextRetainKextWithLoadTag((OSKextLoadTag) kmod_info.id);
         if (r == kOSReturnSuccess)
             OSCompareAndSwap(2, 1, &g_stay_loaded);
@@ -403,7 +403,7 @@ bool NVGAccelerator::start(IOService *provider)
         nvgak::a4_stop(this);
         return false;
     }
-    // what programs that walk IOAccelerator services read (as the fork publishes them); no MetalPluginName yet (above)
+    // what programs that walk IOAccelerator services read (as the reference driver publishes them); no MetalPluginName yet (above)
     if (!getProperty("IOAccelRevision"))
         setProperty("IOAccelRevision", 2ULL, 32);
     if (!getProperty("IOVARendererID"))

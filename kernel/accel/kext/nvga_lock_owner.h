@@ -16,7 +16,7 @@
  * without the lock (the device cache's op 4, which the family calls unlocked) asks nvga_owner_held first and takes the
  * lock itself, never twice.
  *
- * Written for NVGA with the rules of the lock owner the fork's NVAccel used (its base is NullMoth's, used only as a
+ * Written for NVGA with the rules of the lock owner the reference driver's NVAccel used (its base is the reference driver's, used only as a
  * reference; the pin is this project's own). Pure C, valid C++, no kernel header: the thread is a pointer the caller
  * supplies (current_thread() in the kext), so host/test_lock_owner.c runs every rule and order of events.
  */

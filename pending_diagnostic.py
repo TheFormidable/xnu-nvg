@@ -10,7 +10,7 @@ EXPECTED={
     CORE:{('backtrace','libc.so.6',BASE),('gnu_get_libc_version','libc.so.6',BASE),
           ('lockf','libc.so.6',BASE),('sched_getaffinity','libc.so.6','GLIBC_2.3.4')},
     COMP:{('execv','libc.so.6',BASE),('execve','libc.so.6',BASE),
-          ('fork','libpthread.so.0',BASE),('mallinfo','libc.so.6',BASE),
+          ('reference','libpthread.so.0',BASE),('mallinfo','libc.so.6',BASE),
           ('sched_getaffinity','libc.so.6','GLIBC_2.3.4')},
 }
 def classify(module,p,addend):

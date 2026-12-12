@@ -2,7 +2,7 @@
 
 **Estado:** código y pruebas de host. **Nada de esto está validado en el Mac ni en K1** (sin monitor con altavoces probado, sin
 leer pines HDA). Fecha: 2026-12-10. Base: `claude/nvga-24H241`. Licencia: Apache-2.0, escrito desde las especificaciones
-públicas (VESA E-EDID, CTA-861, ELD de Intel HDA); no se copió código del fork NullMoth (PolyForm NC) ni GPL.
+públicas (VESA E-EDID, CTA-861, ELD de Intel HDA); no se copió código de la referencia la referencia (PolyForm NC) ni GPL.
 
 ## 1. Cómo llega el audio a un monitor en una GPU NVIDIA
 

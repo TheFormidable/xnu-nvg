@@ -1115,9 +1115,9 @@ static int ioctl_abi_inner(int fd,unsigned long request,...){
         va_end(ap);return ioctl_result(fd,request,free_result(fd,arg));
     }
     /* Linux OS event registration: typed nv_ioctl_alloc/free_os_event_t on
-     * the event file itself. The registry sends it on that file's own Fable
+     * the event file itself. The registry sends it on that file's own reference-driver
      * connection with the connection identity as fd; readiness later comes
-     * from Fable's selector 6 event count (poll), never synthesized. */
+     * from the reference driver's selector 6 event count (poll), never synthesized. */
     if(request==NVG_IOCTL_ALLOC_OS_EVENT||request==NVG_IOCTL_FREE_OS_EVENT){
         va_list ap;va_start(ap,request);void *arg=va_arg(ap,void*);va_end(ap);
         if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}

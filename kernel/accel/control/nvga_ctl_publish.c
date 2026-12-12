@@ -2,8 +2,8 @@
  *
  * nvga_ctl publish [nvgmetal|applegl]
  *     A6 (docs/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without
- *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal, fork) or the OpenGL
- *     bundle (applegl: Apple's over Metal, the default; zink: the fork's NVKZinkGLDriver) that `metal on` publishes.
+ *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal, reference) or the OpenGL
+ *     bundle (applegl: Apple's over Metal, the default; zink: the reference driver's NVKZinkGLDriver) that `metal on` publishes.
  *
  * Read and checked, each line PASS / FAIL / INFO:
  *   1. The PCI device of the RTX 5050 (the provider): "nvga-layout" must start with "ok:" (the guard ran and let NVGA

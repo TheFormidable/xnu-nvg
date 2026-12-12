@@ -46,9 +46,9 @@ nvga_ret_t NVGAccelerator::createUserGPUTask()   // slot 307
 }
 
 // The family's IOAccelConfig (0x70 bytes; the family pre-fills it and reads it back for the device's limits and caps).
-// The values are those the fork's NVAccel measured and ships for NVIDIA GPUs on this family (nvrm-accel.cpp,
+// The values are those the reference driver's NVAccel measured and ships for NVIDIA GPUs on this family (nvrm-accel.cpp,
 // populateAccelConfig): name, flags 0x30844300, caps 15, 16384x16384 textures. Field meanings beyond that are the
-// fork's findings; NVGA writes the same bytes and nothing else, and refuses a buffer that would cross its page.
+// reference driver's findings; NVGA writes the same bytes and nothing else, and refuses a buffer that would cross its page.
 nvga_ret_t NVGAccelerator::populateAccelConfig(IOAccelConfig *c)   // slot 310
 {
     NVGA_SLOT("NVGAccelerator::populateAccelConfig");
@@ -63,7 +63,7 @@ nvga_ret_t NVGAccelerator::populateAccelConfig(IOAccelConfig *c)   // slot 310
     // The family's video memory capacity (accel +0xca8, copied to its video memory list at start): left 0, every wire of
     // its video memory failed ("size 0 bytes") and IOSurface and surface buffers could not be prepared (K1 12-11).
     *(uint64_t *) (p + 0x20) = NVGA_A4_BUDGET;
-    *(uint32_t *) (p + 0x28) = 1u;            // display heads: none driven in A3m; the fork writes its head count
+    *(uint32_t *) (p + 0x28) = 1u;            // display heads: none driven in A3m; the reference driver writes its head count
     *(uint32_t *) (p + 0x30) = 0x40004000u;   // 16384 x 16384
     *(uint32_t *) (p + 0x34) = 0x00008000u;
     *(uint32_t *) (p + 0x38) = 0x00008000u;

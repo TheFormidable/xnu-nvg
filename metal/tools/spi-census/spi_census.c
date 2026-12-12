@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * SPI census (NVGMetal design 01 §2.2): records which Objective-C messages Apple's frameworks send to the Metal plugin
- * in a real process, so NVGMetal's frontal can be written from observed behaviour instead of from the fork's code.
+ * in a real process, so NVGMetal's frontal can be written from observed behaviour instead of from the reference driver's code.
  *
  * Injected with DYLD_INSERT_LIBRARIES into one ordinary user process (MetalTest, a SwiftUI app, Safari's GPU process
  * when allowed). With NVG_SPI_CENSUS=1 it turns on libobjc's own message log (instrumentObjcMessageSends), which

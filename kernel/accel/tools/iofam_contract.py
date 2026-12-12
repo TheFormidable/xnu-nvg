@@ -14,7 +14,7 @@ subclasses it records:
   - for a pure slot, the method it stands for: the name the same slot has in a subclass that implements it, in the
     family itself or in an Apple GPU driver of the same collection (AMDRadeonX*, AppleIntel*Graphics,
     AppleParavirtGPU), with the class stripped.
-With --compare, the sizes are checked against the fork's reconstructed headers (an oracle, not a source).
+With --compare, the sizes are checked against the reference driver's reconstructed headers (an oracle, not a source).
 """
 import hashlib, importlib.util, json, os, re, struct, sys
 
@@ -232,7 +232,7 @@ def main():
            'sizes_unclear': unclear, 'supers': dict(sorted(supers.items())), 'roots': roots}
     if '--compare' in sys.argv:
         fk = fork_sizes(sys.argv[sys.argv.index('--compare') + 1])
-        doc['compare_fork_sizes'] = {k: {'fork': sorted(hex(x) for x in v), 'kc': hex(sizes[k]) if k in sizes else None,
+        doc['compare_ref_sizes'] = {k: {'ref': sorted(hex(x) for x in v), 'kc': hex(sizes[k]) if k in sizes else None,
                                          'match': k in sizes and sizes[k] in v} for k, v in sorted(fk.items())}
     json.dump(doc, open(out, 'w'), indent=None, separators=(',', ':'))
     print('%s: %d classes, %d private slot methods, %d sizes (%d unclear)' %
@@ -248,9 +248,9 @@ def main():
     print('root slots without a name: %s' % ({r: u for r, u in unnamed.items() if u} or 'none'))
     bad = ['%s %s' % (n, st) for c in classes.values() for n, st in c['link_symbols'].items() if st != 'exported']
     print('link symbols not exported: %s' % (bad or 'none'))
-    if 'compare_fork_sizes' in doc:
-        bad = [k for k, v in doc['compare_fork_sizes'].items() if not v['match']]
-        print('fork oracle: %d sizes compared, %d differ %s' % (len(doc['compare_fork_sizes']), len(bad), bad))
+    if 'compare_ref_sizes' in doc:
+        bad = [k for k, v in doc['compare_ref_sizes'].items() if not v['match']]
+        print('reference oracle: %d sizes compared, %d differ %s' % (len(doc['compare_ref_sizes']), len(bad), bad))
 
 
 if __name__ == '__main__':
