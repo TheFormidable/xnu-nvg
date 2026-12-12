@@ -58,9 +58,15 @@ static CMVideoFormatDescriptionRef ivf_format(const uint8_t *d, size_t n, int *n
 static int clip(const char *path, int sw)
 {
     NSString *P = @(path); int hevc = [P hasSuffix:@".265"], ivf = [P hasSuffix:@".ivf"]; got = [NSMutableArray array]; errs = 0;
-    ten = strstr(path, "main10") || strstr(path, "10bit") || strstr(path, "vp9_p2");
     NSData *D = [NSData dataWithContentsOfFile:P]; NSString *M = [NSString stringWithContentsOfFile:[[P stringByDeletingPathExtension] stringByAppendingString:@".md5"] encoding:4 error:0];
     if (!D || !M) { printf("%s: cannot read\n", path); return 1; }
+    /* 10 bits from the .md5 itself: FFmpeg's frame size is w*h*3 for 4:2:0 at 10 bits (av1_globalmotion has no "10" in its name) */
+    unsigned mw = 0, mh = 0; long fsz = 0;
+    for (NSString *l in [M componentsSeparatedByString:@"\n"]) {
+        if ([l hasPrefix:@"#dimensions"]) sscanf(l.UTF8String, "#dimensions %*d: %ux%u", &mw, &mh);
+        else if (l.length && ![l hasPrefix:@"#"]) { NSArray *f = [l componentsSeparatedByString:@","]; if (f.count > 4) fsz = [f[4] longLongValue]; break; }
+    }
+    ten = mw && mh ? fsz >= (long)mw * mh * 3 : strstr(path, "main10") != NULL;
     NSMutableArray *want = [NSMutableArray array];
     for (NSString *l in [M componentsSeparatedByString:@"\n"]) if (l.length && ![l hasPrefix:@"#"]) [want addObject:[[l componentsSeparatedByString:@","].lastObject stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]];
     static nvg_nal nl[65536]; size_t cnt = ivf ? 0 : nvg_annexb_split(D.bytes, D.length, nl, 65536);
@@ -105,6 +111,7 @@ static int clip(const char *path, int sw)
 int main(int c, char **a)
 {
     setvbuf(stdout, 0, _IOLBF, 0); int sw = 0, f = 0, i = 1;
+    VTRegisterSupplementalVideoDecoderIfAvailable('vp09');   /* VideoToolbox offers no VP9 decoder until a process asks, as browsers do */
     const char *p = getenv("NVGVIDEO_PLUGIN");          /* register our decoder in this process */
     if (p) { void *h = dlopen(p, RTLD_NOW); OSStatus (*r)(void) = h ? dlsym(h, "NVGVideoDecoder_Register") : NULL; int e = r ? r() : -1;
              printf("plugin: register %d%s%s, hardware H.264 %d HEVC %d AV1 %d VP9 %d\n", e, r ? "" : " ", r ? "" : dlerror(), VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1'), VTIsHardwareDecodeSupported('av01'), VTIsHardwareDecodeSupported('vp09')); }
