@@ -622,6 +622,15 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     GLIFunctionDispatch *a = &c->apple;
     const uint64_t t0 = mach_absolute_time();
     GLenum ne = 0;
+    /* Apple's state of this context as we found it: right after the swap starts, AppKit draws the back buffer to the
+     * front with it (-[NSIOAccelSurface frontBuffer] -> glDrawArrays); a texture of ours left bound there crashed it
+     * (setTexturesAndSamplersInternal, call through NULL). Put back on every return. */
+    GLint s_unit = 0, s_t2d = 0, s_rect = 0, s_rfb = 0, s_dfb = 0;
+    a->get_integerv(r, GL_ACTIVE_TEXTURE, &s_unit);
+    a->get_integerv(r, GL_TEXTURE_BINDING_2D, &s_t2d);
+    a->get_integerv(r, GL_TEXTURE_BINDING_RECTANGLE, &s_rect);
+    a->get_integerv(r, GL_READ_FRAMEBUFFER_BINDING, &s_rfb);
+    a->get_integerv(r, GL_DRAW_FRAMEBUFFER_BINDING, &s_dfb);
     int zc = zc_setup(c, r);
     if (zc) {
         ne = zc_write(c);
@@ -662,7 +671,7 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
         static int skipped;
         if (skipped++ < 4)
             LOG("NVGGL NVIDIA present %p skipped: Apple's framebuffer 0 is 0x%x", (void *) cgl, ds);
-        return;
+        goto restore;
     }
     a->blit_framebuffer_EXT(r, 0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     GLenum ae = a->get_error(r);
@@ -683,6 +692,12 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
             (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0, zc ? "IOSurface" : "CPU copy");
         c->t_sum = c->t_n = 0;
     }
+restore:
+    a->bind_texture(r, GL_TEXTURE_2D, (GLuint) s_t2d);
+    a->bind_texture(r, GL_TEXTURE_RECTANGLE, (GLuint) s_rect);
+    a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, (GLuint) s_rfb);
+    a->bind_framebuffer_EXT(r, GL_DRAW_FRAMEBUFFER, (GLuint) s_dfb);
+    (void) s_unit;   /* nothing here changes the active unit */
 }
 
 /* the app's CGLFlushDrawable / -[NSOpenGLContext flushBuffer] reach GLEngine's swap through the table's swap_APPLE
