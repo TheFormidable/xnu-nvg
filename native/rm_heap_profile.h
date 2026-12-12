@@ -19,6 +19,16 @@ static inline int gl_image_profile(const struct nvg_heap_alloc *a){
        (a->range_end&&a->range_end!=UINT64_MAX)||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     return a->type==0&&a->flags==0xc000u&&a->attr==0x22004u&&a->attr2==4&&!a->alignment;
 }
+/* NVIDIA's GL depth/stencil renderbuffer (E4b-1, gld_spy_probe on K1, 12-dic, 256x256 GL_DEPTH24_STENCIL8): type 1 =
+ * DEPTH with the surface extent, the Vulkan ICD's tag 0x474c0000, flags 0xc000 as above, attr2 4, no alignment, and
+ * exactly the two attr words eglcore asked for: 0x222004 (the image attrs with ZCULL) and 0x2222004 (the same with
+ * the compression bit). RM places, sizes and compresses it; nothing else of type 1 is opened by this. */
+static inline int gl_depth_profile(const struct nvg_heap_alloc *a){
+    if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
+       a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
+    return a->type==1&&a->flags==0xc000u&&(a->attr==0x222004u||a->attr==0x2222004u)&&a->attr2==4&&!a->alignment&&
+           a->width&&a->height;
+}
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
  * Range flags apply only to virtual allocations in an explicitly owned VA. */
@@ -167,7 +177,7 @@ static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX;
 }
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
-    if(icd_heap_profile(a)||gl_image_profile(a))return 1;
+    if(icd_heap_profile(a)||gl_image_profile(a)||gl_depth_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     if(gl_sparse_va_profile(a))return 3;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
