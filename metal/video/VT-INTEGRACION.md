@@ -30,6 +30,9 @@ Recomendación: medir A y B con la misma sonda (un BNDL mínimo que registre la 
 - Sonda 2: `nvgmetal_devices --runtime-only` con el runtime de `/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal` (que ahora exporta `nvg_runtime_*`) da PASS idéntico con y sin sandbox, sin ninguna denegación: carga la clausura 620.70.06 y da vkGetInstanceProcAddr. El modo Metal del sistema también pasa. **La ruta A (en proceso) es viable.** Límite: era un binario propio bajo sandbox-exec; el servicio real de Apple puede añadir AMFI o hardened runtime (tiene `disable-library-validation`), y eso se comprueba al cargar el bundle de verdad.
 - El plugin (`vtplugin/NVGVideoDecoder.c`) abre ese runtime por defecto (`NVGVIDEO_RUNTIME` lo cambia).
 
+- Censo 3: VideoToolbox llama a +34 (finishDelayedFrames) desde FinishDelayedFrames y WaitForAsynchronousFrames; +3C/+44/+4C son la API de tiles (NULL en el plugin). Una clave desconocida en copyProperty/setProperty se responde con -12900 (kVTPropertyNotSupportedErr), como AppleH264SW.
+- `build_vtplugin.sh` compila en el Mac (ca30a6b) y los desplazamientos de vtable, CMBaseClass y clase coinciden con AppleH264SW. Sin instalar: el paso siguiente es copiarlo a /Library/Video/Plug-Ins (Isaac) con NVGA publicando `NVGVideoDecode`, y decodificar los clips de `gen_corpus.sh` con VTDecompressionSession.
+
 ## Pedidos a otros hilos (no hechos aquí)
 
 - NVG-ACC: publicar `NVGVideoDecode` en el IORegistry cuando la cola de vídeo funcione, y la clase de user client admisible desde el sandbox si hace falta.

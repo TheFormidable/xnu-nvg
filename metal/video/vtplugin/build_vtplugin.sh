@@ -15,6 +15,6 @@ v=$here/..
 clang -arch x86_64 -bundle -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden \
     -I"$v" -I"$vk" -o "$b/Contents/MacOS/NVGVideoDecoder" \
     "$here/NVGVideoDecoder.c" "$v/nvg_vt.c" "$v/nvg_video.c" "$v/nvg_nal.c" "$v/nvg_h264.c" "$v/nvg_hevc.c" "$v/nvg_dpb.c" "$v/nvg_venc.c" "$v/nvg_av1.c" "$v/nvg_vp9.c" "$v/nvg_fdpb.c" \
-    -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework VideoToolbox
+    -Wl,-no_fixup_chains -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework VideoToolbox
 codesign -f -s - "$b"
 nm -gU "$b/Contents/MacOS/NVGVideoDecoder" | grep -q _NVGVideoDecoder_CreateInstance && echo "BUILD PASS $b"
