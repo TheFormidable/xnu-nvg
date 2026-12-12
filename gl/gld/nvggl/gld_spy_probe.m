@@ -90,6 +90,15 @@ int main(void)
         [NSApp activateIgnoringOtherApps:YES];
         NSOpenGLContext *ctx = v.openGLContext;
         [ctx makeCurrentContext];
+        /* as an NSOpenGLView subclass would in prepareOpenGL: the drawable is attached before the app's GL objects */
+        for (int i = 0; i < 3; i++) {
+            NSEvent *ev;
+            while ((ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES]))
+                [NSApp sendEvent:ev];
+            [ctx setView:v];
+            [ctx update];
+            usleep(16000);
+        }
         printf("GLD_SPY_PROBE renderer=\"%s\" version=\"%s\" nvggl=%d\n", (const char *) glGetString(GL_RENDERER),
                (const char *) glGetString(GL_VERSION), nvggl_mapped());
         GLuint p = glCreateProgram();
