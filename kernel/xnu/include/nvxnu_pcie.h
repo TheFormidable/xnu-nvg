@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Written from the PCI Express Base Specification (Link Capabilities / Control / Status, Device Capabilities, ASPM
- * L1 exit latency, 7.5.3) and PCI 6.2.5.1 (BAR sizing). Reference for the behaviour: the fork's NVRM (nvrm_aspm.h,
+ * L1 exit latency, 7.5.3) and PCI 6.2.5.1 (BAR sizing). Reference for the behaviour: the reference driver's NVRM (nvrm_aspm.h,
  * nvrm_bar_recover.h); no code taken from it.
  *
  *  - link: what speed and width the card negotiated against what it supports (a x16 card in a x4 or Gen1 slot

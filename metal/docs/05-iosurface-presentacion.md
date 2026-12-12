@@ -8,7 +8,7 @@ El grupo C investiga y mide (100 Hz, zero-copy, frames en vuelo). Este documento
 
 | ruta | cómo llega el frame a la IOSurface | coste |
 |---|---|---|
-| B (fork, NVK) | NVK importa la VRAM de la IOSurface (escape 0xE2) y dibuja en ella; la sincronización va por el surface fence (selector 12) **[DF]** | +0,25 ms de GPU en ventana |
+| B (referencia, NVK) | NVK importa la VRAM de la IOSurface (escape 0xE2) y dibuja en ella; la sincronización va por el surface fence (selector 12) **[DF]** | +0,25 ms de GPU en ventana |
 | C (propietario actual) | dibuja en una `VkImage` privada y copia cada frame a las páginas de la IOSurface importadas como memoria del host (`VK_EXT_external_memory_host` → `ALLOC_OS_DESCRIPTOR`) **[DF]** | +1,6 ms de GPU; frames clavados a 10,05 ms (100 Hz) sin vsync **[DF]**, causa no aislada **[H]** |
 
 Lo que hace posible B no es NVK, es el kernel: NVAccel guarda las IOSurfaces en VRAM y NVRM sabe darlas a otro cliente RM y seguir quién escribe en ellas. NVGMetal usa esas dos piezas por su contrato (RMT R9 y R10, [04](04-contrato-xnu-nvg-kernel.md)), no por NVK.
@@ -42,18 +42,18 @@ CAMetalLayer ─ nextDrawable ─► IOSurface (VRAM, asignada por el IOAccelera
 | lectura | WindowServer, capturas, otro proceso | esperan en el kernel a que el hold quede "ready" (contrato del surface fence actual, que ya entienden NVAccel y la ruta NVK de WindowServer) |
 | liberación | nvg-core | al destruir la textura o cuando el proceso muere (el kernel cierra holds y objetos de la conexión) |
 
-**Compatibilidad obligatoria:** como WindowServer sigue en la ruta NVK del fork, el lector es código del fork. El productor NVGMetal debe hablar el mismo protocolo de holds (R10) para que WindowServer no lea un frame a medias. Esto no copia código: cumple un ABI de kernel.
+**Compatibilidad obligatoria:** como WindowServer sigue en la ruta NVK de la referencia, el lector es código de la referencia. El productor NVGMetal debe hablar el mismo protocolo de holds (R10) para que WindowServer no lea un frame a medias. Esto no copia código: cumple un ABI de kernel.
 
 ## 4. Formatos y tiling
 
-- **Formatos mínimos:** `BGRA8Unorm(_sRGB)`, `RGBA16Float` (EDR), `BGR10A2Unorm`/`RGB10A2Unorm`, y para vídeo NV12/P010 de dos planos (un plano por import, como hace el fork con `NVRM_SS_PLANE_RANGED` **[DF, código]**).
+- **Formatos mínimos:** `BGRA8Unorm(_sRGB)`, `RGBA16Float` (EDR), `BGR10A2Unorm`/`RGB10A2Unorm`, y para vídeo NV12/P010 de dos planos (un plano por import, como hace la referencia con `NVRM_SS_PLANE_RANGED` **[DF, código]**).
 - **Tiling:** **[P]** no consta qué layout da NVAccel a una IOSurface en VRAM (pitch-linear o block-linear y con qué `kind` de página). La regla del contrato: el import declara el layout exacto con `VK_EXT_image_drm_format_modifier` (presente **[DF]**): `LINEAR` con el `bytesPerRow` real de la IOSurface, o el modificador block-linear de NVIDIA que corresponda a los parámetros del bloque. Si el layout no se puede expresar, el import falla y esa superficie usa la copia (§6), con motivo en la telemetría. Nunca se adivina un layout.
 - **Compresión:** sin compresión de color en superficies compartidas hasta demostrar que el lector la entiende.
 
 ## 5. Sincronización
 
 - **Productor:** el valor de compleción es el del timeline del command buffer que escribe la superficie.
-- **Cómo lo ve el kernel:** el surface fence actual lee el valor en la página de semáforo del canal del productor **[DF, `nvrm_fence_abi.h`]**. Con el driver NVIDIA, nvg-core no controla el canal. Dos opciones a decidir en CPU antes de la GPU:
+- **Cómo lo ve el kernel:** el surface fence actual lee el valor en la página de semáforo del canal del productor **[DF]**. Con el driver NVIDIA, nvg-core no controla el canal. Dos opciones a decidir en CPU antes de la GPU:
   - **(a) página de compleción propia:** nvg-core registra una página de 4 KiB (memoria propia, R6) y al final del último command buffer que escribe la superficie graba la escritura del valor de 64 bits en ella. El kernel la lee como hoy lee la de NVK. Simple; requiere que el kernel reciba una interrupción para despertar al lector (semáforo con *release* que genera evento, o espera acotada) **[H]**.
   - **(b) timeline exportado:** exportar el `VkSemaphore` timeline (`VK_KHR_external_semaphore_fd` **[P]**) y que el kernel lea su objeto RM. Más limpio, pero depende de un formato interno del driver.
   - Recomendación: (a) primero, porque no depende de internos de NVIDIA.

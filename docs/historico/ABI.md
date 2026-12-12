@@ -1,9 +1,9 @@
 # ABI audit
 
-Driver baseline: [fable 7ae653db](https://github.com/TheFormidable/nvidia-macos-driver/tree/7ae653dbff8efc919f5f09c115683eba42e2ce5b).
+Driver baseline: reference driver at 7ae653db.
 The existing ELFHost handles six relocation types and dynamic TLS, but does not preflight all imports before constructors, resolve the initial DT_NEEDED closure, or implement full symbol-version lookup. The Linux libc shim currently rejects ioctl. Do not execute the ICD with that loader yet.
 
-[NVRM selector table](https://github.com/TheFormidable/nvidia-macos-driver/blob/7ae653dbff8efc919f5f09c115683eba42e2ce5b/kexts/NVRM/NVRM.cpp#L3928-L3948) has type 0 control and type 1 device clients. Selectors: 1 RM escape; 2/3 fd identity and binding; 6/9 event wait/note; 7 capabilities; 8 map token release; 12 fences; 14 cached GPU capabilities. Only 7 is used in the optional probe; nothing forwards ioctls yet.
+[NVRM selector table](https://github.com/the reference driver/blob/7ae653dbff8efc919f5f09c115683eba42e2ce5b/kexts/NVRM/NVRM.cpp#L3928-L3948) has type 0 control and type 1 device clients. Selectors: 1 RM escape; 2/3 fd identity and binding; 6/9 event wait/note; 7 capabilities; 8 map token release; 12 fences; 14 cached GPU capabilities. Only 7 is used in the optional probe; nothing forwards ioctls yet.
 
 ## Independent references
 

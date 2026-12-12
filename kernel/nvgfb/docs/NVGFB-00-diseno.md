@@ -1,6 +1,6 @@
 # NVGFramebuffer: diseño y fases (reemplazo de NVRMFB y NVRMAGDC)
 
-**Configuración vigente:** solo el target independiente sobre NVGDisplay. El puente F1 y las referencias al fork que
+**Configuración vigente:** solo el target independiente sobre NVGDisplay. El puente F1 y las referencias a la referencia que
 aparecen más abajo son parte del registro histórico; no se compilan, prueban ni se usan como dependencias de producción.
 
 **Estado:** F0 (código y pruebas de host). **Nada de este documento está validado físicamente.**
@@ -18,9 +18,9 @@ NVGFramebuffer es para macOS lo que `nvidia-drm` es para Linux: un **cliente de 
 | **NVGFramebuffer** | este hilo | `IOFramebuffer`: elige pantalla, cabezal y modo, reserva el scanout en VRAM, se lo da a WindowServer, entrega vblank, hotplug, EDID y DPMS a IOGraphics |
 | NVGAccelerator | hilo "Reemplazar NVAccel" | IOAccelerator + IOSurface; hará *flip* de superficies al scanout (F3) |
 
-Así lo hace también el fork: `NVRMFB` es un `IOFramebuffer` sobre la tabla KAPI de su NVKMS (`kapiInit`,
+Así lo hace también la referencia: `NVRMFB` es un `IOFramebuffer` sobre la tabla KAPI de su NVKMS (`kapiInit`,
 `submitConfig`, `flipToMemory` en `kexts/NVRMFB/fb/nvrm-fb.cpp`). NVGFramebuffer se escribe desde cero, sin copiar
-código del fork (PolyForm NC), y sin sus parches a NVKMS.
+código de la referencia (PolyForm NC), y sin sus parches a NVKMS.
 
 Los objetivos de Isaac y dónde se cumplen:
 
@@ -60,9 +60,9 @@ Los objetivos de Isaac y dónde se cumplen:
 5. **Consola:** NVGRM rellena `vtFbBaseAddress/vtFbSize` con el GOP (PE_Video); NVGFramebuffer llama a
    `framebufferConsoleDisabled` cuando su scanout ya está en pantalla.
 
-Lo que **no** usamos del fork y por qué no hace falta:
+Lo que **no** usamos de la referencia y por qué no hace falta:
 
-| parche del fork | sustituto sin tocar NVKMS |
+| parche de la referencia | sustituto sin tocar NVKMS |
 |---|---|
 | `610-display-completion` (`getFlipPendingStatus`, que 620 declara pero no pone en la tabla) | evento `NVKMS_EVENT_TYPE_FLIP_OCCURRED`, como `nvidia-drm` |
 | `620-color-range` | `colorFormat`/`colorBpc` oficiales; rango de color: pendiente (F4), sin parche |
@@ -75,9 +75,9 @@ Lo que **no** usamos del fork y por qué no hace falta:
 |---|---|
 | `include/nvgfb_core.h`, `src/nvgfb_core.c` | núcleo portable en C, sin IOKit: tabla KAPI, apertura del dispositivo, enumeración y diff de hotplug, lista de modos (orden, nativo, deduplicado, sin entrelazados), búferes de scanout, peticiones de mode set / flip / DPMS al estilo de `nvidia-drm` (CSC identidad, plano primario opaco 1:1, capas extra apagadas explícitamente), contabilidad de *flips*, bloques de EDID, conversión a `IODetailedTimingInformationV2` |
 | `src/NVGFramebuffer.cpp` | subclase de `IOFramebuffer`: work loop + command gate, callbacks KAPI, apertura BAR1, modos, DPMS, EDID/DDC, interrupciones VBL y de conexión |
-| `include/nvgfb_provider.h` | de dónde sale la tabla KAPI: NVGDisplay (objetivo) o el puente del fork (validación) |
+| `include/nvgfb_provider.h` | de dónde sale la tabla KAPI: NVGDisplay (objetivo) o el puente de la referencia (validación) |
 | `kext/Info.plist.in`, `src/nvgfb_kmod.c`, `build_kext.sh` | bundle del kext (solo en el Mac; compila y enlaza, no instala ni carga) |
-| `host/run_host_tests.sh`, `host/test_core.c` | pruebas de host con ASan/UBSan contra las cabeceras oficiales (y contra la del fork) |
+| `host/run_host_tests.sh`, `host/test_core.c` | pruebas de host con ASan/UBSan contra las cabeceras oficiales (y contra la de la referencia) |
 
 Las peticiones KAPI (~17 KB por `RequestedModeSetConfig`) viven en `struct nvgfb_dev` (IOMallocZero), nunca en la
 pila del kernel.
@@ -87,12 +87,12 @@ pila del kernel.
 | compilación | proveedor | cabecera KAPI | para qué |
 |---|---|---|---|
 | **target** | `NVGDisplayDevice` | oficial 620.70.06 | el producto, sobre NVGRM + NVGDisplay |
-| **bridge** | `NVRMDisplay` (NVRM del fork) | copia de la oficial + solo el trozo de cabecera de `620-color-range.patch` | validar NVGFramebuffer en hardware **antes** de que NVGRM y NVGDisplay arranquen |
+| **bridge** | `NVRMDisplay` (NVRM de la referencia) | copia de la oficial + solo el trozo de cabecera de `620-color-range.patch` | validar NVGFramebuffer en hardware **antes** de que NVGRM y NVGDisplay arranquen |
 
-Medido en la nube (`host/run_host_tests.sh` con el árbol del fork): el NVKMS del fork usa
+Medido en la nube (`host/run_host_tests.sh` con el árbol de la referencia): el NVKMS de la referencia usa
 `NvKmsKapiHeadModeSetConfig` de 296 bytes frente a 288 en la oficial (`RequestedModeSetConfig` 16936 frente a
-16904). Un kext compilado con la cabecera oficial y cargado sobre el NVKMS del fork le pasaría peticiones
-desalineadas. Por eso el puente se compila con la cabecera del fork y el objetivo con la oficial.
+16904). Un kext compilado con la cabecera oficial y cargado sobre el NVKMS de la referencia le pasaría peticiones
+desalineadas. Por eso el puente se compila con la cabecera de la referencia y el objetivo con la oficial.
 
 ## 5. Fases
 
@@ -106,9 +106,9 @@ desalineadas. Por eso el puente se compila con la cabecera del fork y el objetiv
 | F3 | *flip* de IOSurfaces de NVGAccelerator al plano primario (API de kernel entre los dos kexts) | física, con NVGAccelerator |
 | F4 | NVGAGDC (sustituto de NVRMAGDC, solo cuando haya acelerador), VRR, HDR, rango de color, multimonitor | física |
 
-NVRMAGDC: el fork lo crea solo cuando su acelerador arrancó; WindowServer lee el comando 0x980 para saber cuántas
+NVRMAGDC: la referencia lo crea solo cuando su acelerador arrancó; WindowServer lee el comando 0x980 para saber cuántas
 tuberías de pantalla montar, y su propia guía dice que el escritorio funciona sin él. Por eso va en F4, detrás de
-NVGAccelerator, y se escribirá a partir del comportamiento observado (censo), no del encabezado reconstruido del fork.
+NVGAccelerator, y se escribirá a partir del comportamiento observado (censo), no del encabezado reconstruido de la referencia.
 
 ## 6. Prueba física agrupada F1 (puente), para el coordinador
 
@@ -118,7 +118,7 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   `kernel/k1/k1_usb.sh` del hilo K1; el perfil solo cambia boot-args. **El kext no puede ir por `Kernel → Add`**:
   OpenCore inyecta en el BootKC y IOGraphicsFamily solo está en el SystemKC (los dos primeros intentos, 07:08Z–07:20Z
   del 2026-12-04, dieron `Prelinked injection NVGFramebufferBridge.kext - Invalid Parameter`, y sin pantalla
-  NVRM subió `nullmoth-nv-starts`). Va al auxKC desde `/Library/Extensions` con `mac/aux_nvgfb.sh check|install <kext>` / `remove bridge|target`
+  NVRM subió su contador de arranques en NVRAM). Va al auxKC desde `/Library/Extensions` con `mac/aux_nvgfb.sh check|install <kext>` / `remove bridge|target`
   (aprobado por Isaac 07:28Z): construye primero una colección de prueba y comprueba que conserva todos los kexts
   actuales, guarda copia en `/Library/Application Support/xnu-nvg/`. En el arranque normal es inerte: sin `nvgfb=1` no
   arranca y NVRMFB (probe 1000) se queda el nub antes de que se pruebe el puente (900). El target tampoco enlaza
@@ -128,10 +128,10 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   ipc_control_port_options=0 revpatch=sbvmm,cpuname nvfbhidpi=1 -v nvguvm.uvm_debug_prints=1`): quitar `nvfb=1`,
   `nvaccel=1`, `nvfbheads=4` y `nvfbhidpi=1`; añadir `nvgfb=1`. NVRMFB y NVAccel siguen cargando desde /L/E pero no
   arrancan sin su boot-arg (`start` lo comprueba); el puente solo usa el nub 0 de NVRMDisplay. Resumen: los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
-  `nvaccel=1` (sin acelerador del fork que dependa de NVRMFB), **más** `nvgfb=1`. NVRMBootFB no interviene
+  `nvaccel=1` (sin acelerador de la referencia que dependa de NVRMFB), **más** `nvgfb=1`. NVRMBootFB no interviene
   (solo actúa con NVRM apagado). Prioridad de *match* 900 < 1000 de NVRMFB.
 - **Sin SSH (intentos del 2026-12-04, 07:08Z–07:20Z):** la consola `-v` se queda en `bar1: placing BAR1 …`
-  o a mitad de `boot screen`. Es lo esperado: NVRM del fork mueve la BAR1 y la consola del GOP deja de
+  o a mitad de `boot screen`. Es lo esperado: NVRM de la referencia mueve la BAR1 y la consola del GOP deja de
   decodificarse (`nvrmConsoleLostByMove`), y nada se redibuja hasta que un framebuffer toma el control. Sin
   NVAccel, el *auto-go* de NVRM retiene el arranque (unos 20 s esperando heads y luego hasta settle + 120 s), así que
   hay que esperar al menos 3 minutos antes de dar el intento por colgado. Añadir **`nvgfbpattern=1`**: al encender,
@@ -150,8 +150,8 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
 ### 6b. Arranque K1 con el target (escalera c)
 
 Datos de solo lectura del primer arranque K1 (2026-12-04): BAR1 de 64 MiB en 0x840000000 sin redimensionar, y el
-framebuffer del firmware en BAR1 + 0 (1920x1080, rowbytes 8192). Ahora la imagen la publica NVRMBootFB, del fork,
-porque con `-nvoff` el fork entiende que su driver está apagado. Esa imagen se congela en cuanto el RM inicializa la
+framebuffer del firmware en BAR1 + 0 (1920x1080, rowbytes 8192). Ahora la imagen la publica NVRMBootFB, de la referencia,
+porque con `-nvoff` la referencia entiende que su driver está apagado. Esa imagen se congela en cuanto el RM inicializa la
 GPU. Si NVRMBootFB siguiera vivo, WindowServer escribiría por BAR1 + 0 en lo que el RM haya mapeado allí.
 
 - **`NVGFramebufferClaim`** (solo en el target): personalidad sobre el IOPCIDevice NVIDIA, categoría `IOFramebuffer`,

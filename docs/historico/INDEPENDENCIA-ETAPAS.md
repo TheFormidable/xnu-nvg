@@ -8,26 +8,26 @@ Decisión del propietario, 2026-12-08: cerrar las dependencias y funciones de pr
 - Build independiente de todos los componentes: PASS. K1 `prepare`: PASS (herramientas de usuario, sin tocar EFI/USB); el firmware aún no está instalado en la ruta K1.
 - Host Darwin: NVGFramebuffer 452/452; NVGA RM 128/128, CE 3405/3405, VA 34/34 y perf 114/114; núcleo NVGAccelerator 247/247 y suite completa de acelerador PASS; NVGMetal core 3195 checks PASS. `kernel/accel/host/run_host.sh` también pasó los bloques de eventos, presentación, planificador de blits, locks, caché, pixel conversion, geometría, RMC, perf y framebuffer registration, con sanitizadores donde los configura el runner.
 - Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`); NVGDisplay host harness encuentra ensamblador GNU no aceptado por Apple clang. Las pruebas Vulkan runtime se omiten por falta de loader/headers. Ninguno es resultado de GPU física.
-- La ruta de producción de NVGMetal retiró sus includes de `metal/fork-own` para presentación, geometría de IOSurface y caché de bindings; ahora usa helpers propios `nvg_*`. El inventario sigue abierto: archivos de comparación y referencias documentales antiguas permanecen y no se consideran dependencias productivas sin una auditoría transitiva.
+- La ruta de producción de NVGMetal retiró sus includes de `metal/reuse-own` para presentación, geometría de IOSurface y caché de bindings; ahora usa helpers propios `nvg_*`. El inventario sigue abierto: archivos de comparación y referencias documentales antiguas permanecen y no se consideran dependencias productivas sin una auditoría transitiva.
 - En esta máquina no existe `/Users/ike/xnu-nvg-lab` ni `~/xnu-nvg-lab`; no se usaron rutas previas como si existieran. `main` sigue intacta.
 - No hay validación física independiente: el arranque actual sigue usando argumentos heredados y el firmware K1 no está preparado en la ruta validada. No se cargaron/instalaron kexts, ni se tocó EFI/USB, ni se reinició.
 
 Estos resultados miden pruebas concretas, no cobertura porcentual ni cumplimiento total de la etapa 1.
 
-La puntuación acotada de independencia respecto de NullMoth por bundle de kext se midió como 20/20 comprobaciones estáticas/build. El alcance y la matriz están en [INDEPENDENCIA-KEXT.md](INDEPENDENCIA-KEXT.md); no equivalen a validación física ni a porcentaje de funciones implementadas.
+La puntuación acotada de independencia respecto de la referencia por bundle de kext se midió como 20/20 comprobaciones estáticas/build. El alcance y la matriz están en [INDEPENDENCIA-KEXT.md](INDEPENDENCIA-KEXT.md); no equivalen a validación física ni a porcentaje de funciones implementadas.
 
 ## K1-38: cierre de dependencias directas
 
-- El runtime de producción elige exclusivamente NVGRM (`xnvg-v1`). Sin servicio propio devuelve ENODEV; no abre NVRM del fork. NVGAccelerator es el único transporte de superficies.
+- El runtime de producción elige exclusivamente NVGRM (`xnvg-v1`). Sin servicio propio devuelve ENODEV; no abre NVRM de la referencia. NVGAccelerator es el único transporte de superficies.
 - Se mueve la comprobación compartida de escapes a rmt_table.c, no se debilita la lista permitida. El adaptador histórico permanece para comparación, pero no se enlaza con libnvg_abi. La sonda UVM tampoco lo enlaza.
-- Las cabeceras Vulkan se buscan en vendor-local/Vulkan-Headers/include (o NVG_VULKAN_INCLUDE explícito). En la etapa de compilación deberán obtenerse del proyecto oficial Khronos Vulkan-Headers; este cambio no descarga ni fija todavía una versión. No se necesita el árbol Mesa de Fable para estas rutas.
-- La sonda UVM usa vendor-local/ogkm620 salvo argumento explícito. NVIDIA RM/NVKMS/OGKM, herramientas Apple y Vulkan-Headers son dependencias externas legítimas, no NullMoth.
+- Las cabeceras Vulkan se buscan en vendor-local/Vulkan-Headers/include (o NVG_VULKAN_INCLUDE explícito). En la etapa de compilación deberán obtenerse del proyecto oficial Khronos Vulkan-Headers; este cambio no descarga ni fija todavía una versión. No se necesita el árbol Mesa de la referencia para estas rutas.
+- La sonda UVM usa vendor-local/ogkm620 salvo argumento explícito. NVIDIA RM/NVKMS/OGKM, herramientas Apple y Vulkan-Headers son dependencias externas legítimas, no reference driver.
 
 ## Puerta de salida de etapa 1 (auditoría estática, sin afirmar que funciona)
 
 | Área | Pendiente |
 |---|---|
-| Producción y distribución | Inventario transitivo completo de fuentes, bibliotecas, recursos, scripts de instalación, firmware y NGX/DLSS; excluir referencias de comparación del paquete; resolver todas las rutas que aún apunten a Fable/NullMoth. |
+| Producción y distribución | Inventario transitivo completo de fuentes, bibliotecas, recursos, scripts de instalación, firmware y NGX/DLSS; excluir referencias de comparación del paquete; resolver todas las rutas que aún apunten a la referencia/la referencia. |
 | NVGFramebuffer | Revisar publicación temprana, modos y EDID estables, hotplug y terminación, múltiples heads, cursor, DPMS, vida de memoria/aperture, vblank y flip. |
 | NVGAccelerator | Cerrar slots necesarios de la familia, registro/terminación de pipes y propiedad DMA, coherencia IOSurface, semáforos, revocación y page-off; reutilizar código propio cuando sea compatible. |
 | NVGMetal | Completar contratos de composición y SPI, texturas/argumentos/pipelines, sincronización, presentación y recuperación; integrar el módulo MIT de presentación donde aporte y no duplique colas. |
@@ -41,14 +41,14 @@ K1-38 tuvo compilación y pruebas host en la sesión del 2026-12-10; consultar l
 
 ## K1-39: no mixed graphics publication or old runtime
 
-- NVGAccelerator no longer accepts the fork Metal plugin or NVKZinkGLDriver in its publication selectors. Apple OpenGL over NVGMetal is the sole existing independent GL path; accelerated GL over the proprietary ICD remains a separate implementation gap. The nvzink switch is no longer consulted by NVGA.
-- The control tool accepts and checks only these independent selections. Old comparison tests that expect the fork selection will need revision in the later test stage.
-- The facade and ABI carry versioned independent-transport markers; NGI rejects an old facade before requesting its identity, and the facade rejects an old ABI before starting RM. NGI now reports xnvg-v1 rather than fable-v0. This is a compatibility guard, not cryptographic attestation.
+- NVGAccelerator no longer accepts the reference driver Metal plugin or NVKZinkGLDriver in its publication selectors. Apple OpenGL over NVGMetal is the sole existing independent GL path; accelerated GL over the proprietary ICD remains a separate implementation gap. The nvzink switch is no longer consulted by NVGA.
+- The control tool accepts and checks only these independent selections. Old comparison tests that expect the reference driver selection will need revision in the later test stage.
+- The facade and ABI carry versioned independent-transport markers; NGI rejects an old facade before requesting its identity, and the facade rejects an old ABI before starting RM. NGI now reports xnvg-v1 rather than legacy-v0. This is a compatibility guard, not cryptographic attestation.
 - No compilation or tests executed; other comparison tools and nonproduction reference source are not removed yet.
 
 ## K1-40: framebuffer target only and transactional allocation
 
-- The production framebuffer no longer contains the NullMoth provider ABI, nvDisplayPointers path, or bridge build target. NVGDisplayDevice and official KAPI are the sole provider. Historical comparison utilities are not part of production.
+- The production framebuffer no longer contains the reference driver provider ABI, nvDisplayPointers path, or bridge build target. NVGDisplayDevice and official KAPI are the sole provider. Historical comparison utilities are not part of production.
 - Allocate a candidate scanout, commit its modeset, then release the previous allocation. On rejected commit, release only the candidate and keep the previous core state. The IOKit path attempts to republish a former home aperture after failure. Refuse switching a still-active head in the single-head core; genuine multi-head support remains outstanding. Mapping lifetime across WindowServer clients, hardware commit semantics and error recovery are not established by source review.
 - No build or test run. Old bridge-specific instructions and test fixtures still require an inventory and later revision.
 

@@ -140,7 +140,7 @@ NVGRM: `vkCmdCopyBuffer` entre un buffer DEVICE_LOCAL y uno HOST_VISIBLE (HOST_C
 comprobó palabra por palabra y no hubo ningún Xid.
 
 Una copia suelta daba unos 790 MiB/s. Esa cifra es 8 MiB / ~10 ms, es decir, la latencia fija de cada submit con
-fence sobre NVGRM (con NullMoth era de 0,1–0,5 ms; el hilo K1 la investiga). Por eso cada tamaño se mide también con 16
+fence sobre NVGRM (con la referencia era de 0,1–0,5 ms; el hilo K1 la investiga). Por eso cada tamaño se mide también con 16
 copias por submit. La pendiente entre 1 y 16 copias da el ritmo del motor y la intercepción da la latencia:
 
 | cola | page-on (pendiente) | page-off (pendiente) | latencia por submit |

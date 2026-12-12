@@ -108,4 +108,4 @@ se sintetiza: el contador solo avanza cuando el kernel devuelve 0. Prueba de hos
   0,08 / 0,10 / 0,40 / 2,62 ms; 100/100 ciclos con el inventario de objetos RM estable; 4999/4999 descriptores
   cerrados; 0 Xid.
 - CUDA: el kernel PTX de prueba pasa de 10,2 a 0,06 ms. Con la GPU saturada, DLSS en NVGRM va a la par que con el RM
-  de NullMoth.
+  de reference driver.

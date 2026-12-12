@@ -47,7 +47,7 @@ static int iokit_error(kern_return_t kr){
     }
 }
 /* Which kernel serves /dev/nvidia-uvm. NVGRM's own XnuNvgUVM (kernel/docs/K-UVM-nvgrm.md) when our kernel owns the GPU
- * (an XnuNvgRM service is registered, the K1 boot), NVGUVM.kext (the stick's test kext over the fork's NVRM) otherwise.
+ * (an XnuNvgRM service is registered, the K1 boot), NVGUVM.kext (the stick's test kext over the reference driver's NVRM) otherwise.
  * Both offer the same user-client contract: open per process, selector SET_FD, one selector per ioctl with the address
  * of its parameters in the task. Never both: the UVM kernel must be the one that owns the RM clients the ioctls name. */
 struct uvm_service {const char *service,*abi_key;long long abi;};

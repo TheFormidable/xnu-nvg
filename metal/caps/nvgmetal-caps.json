@@ -4,7 +4,7 @@
   "A claim is 'on' only when its test passes with NVGMetal on the RTX 5050 and 'evidence' names that run.",
   "'requires' lists driver capabilities as nvg_caps_dump reports them (extension or core feature) and optional modules (module:cuda, module:video).",
   "No MTLGPUFamilyApple* family is ever claimed; functions Apple ties to those families are claimed only through a capability query.",
-  "'reference' is what the fork's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal.",
+  "'reference' is what the reference driver's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal.",
   "A function the RTX 5050 lacks is 'off' and marked 'absent': true; check_caps.py fails any absent claim in another state. An optional emulation, if Isaac ever enables one, is a separate claim in state 'emulated' with 'default': 'off' and 'opt_in': 'per-app', never folded into the hardware claim and never silent.",
   "A claim with a 'frontal' id is what NVGMetal's MTLDevice answers (metal/core/nvg_caps.c, through nvg_caps_claims.h, which gen_claims.py writes from this file): the answer is YES only when the state is 'on' AND the driver gate of nvg_caps.c passes on nvg_device_caps. 'pending' and 'off' answer NO; a validation run may name pending claims in NVGMETAL_PROBE_CLAIMS to answer them for its own process only, logged, never 'off' ones."
  ],
@@ -79,7 +79,7 @@
    ],
    "test": "metaltest:tests",
    "state": "pending",
-   "reference": "fork proprietary: claimed, 45 PASS",
+   "reference": "reference (proprietary route): claimed, 45 PASS",
    "frontal": "FAMILY_MAC2",
    "needs": [
     "FAMILY_COMMON3",
@@ -94,7 +94,7 @@
    ],
    "test": "metaltest:mesh",
    "state": "pending",
-   "reference": "fork lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)",
+   "reference": "the reference driver lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)",
    "frontal": "FAMILY_METAL3",
    "needs": [
     "FAMILY_MAC2"
@@ -109,7 +109,7 @@
    ],
    "test": "metaltest:argument_buffer_texture_sampler",
    "state": "pending",
-   "reference": "fork proprietary: PASS",
+   "reference": "reference (proprietary route): PASS",
    "frontal": "ARGBUF_TIER2"
   },
   {
@@ -148,7 +148,7 @@
    ],
    "test": "metaltest:barycentrics",
    "state": "pending",
-   "reference": "fork proprietary: present"
+   "reference": "reference (proprietary route): present"
   },
   {
    "metal": "areRasterOrderGroupsSupported",
@@ -168,7 +168,7 @@
    ],
    "test": "metaltest:hardware_ray_intersection",
    "state": "off",
-   "reference": "fork proprietary: UNSUPPORTED (libcuda.so.1 outside the closure)"
+   "reference": "reference (proprietary route): UNSUPPORTED (libcuda.so.1 outside the closure)"
   },
   {
    "metal": "supportsFunctionPointers",
@@ -286,7 +286,7 @@
    ],
    "test": "metaltest:formats",
    "state": "pending",
-   "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1); NVGMetal: tools/nvgmetal_textures section bc PASS on the RTX (BC1, BC7 blocks; 14th K1 out30, nvgm14-33, NVGMETAL_TEXTURES PASS 82/82); still needs MetalTest formats (15 BC formats sampled and filtered)",
+   "reference": "reference (proprietary route): 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1); NVGMetal: tools/nvgmetal_textures section bc PASS on the RTX (BC1, BC7 blocks; 14th K1 out30, nvgm14-33, NVGMETAL_TEXTURES PASS 82/82); still needs MetalTest formats (15 BC formats sampled and filtered)",
    "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise",
    "frontal": "BC"
   },
@@ -297,7 +297,7 @@
    ],
    "test": "metaltest:shared_event, nvgmetal_sync",
    "state": "pending",
-   "reference": "fork proprietary: PASS. NVGMetal (D6): the event is Apple's (_MTLSharedEvent = IOSurfaceSharedEvent, a kernel object of IOSurfaceRoot, made by Metal.framework); GPU signal/wait bridged through the host with NVGMetal's own timelines. NVGMetal's earlier Vulkan-only shared event passed 37/37 on the RTX 5050 (13th K1); the bridge awaits its GPU run"
+   "reference": "reference (proprietary route): PASS. NVGMetal (D6): the event is Apple's (_MTLSharedEvent = IOSurfaceSharedEvent, a kernel object of IOSurfaceRoot, made by Metal.framework); GPU signal/wait bridged through the host with NVGMetal's own timelines. NVGMetal's earlier Vulkan-only shared event passed 37/37 on the RTX 5050 (13th K1); the bridge awaits its GPU run"
   },
   {
    "metal": "newSharedEventHandle (cross process)",
@@ -313,14 +313,14 @@
    "requires": [],
    "test": "metaltest:metalfx_spatial + image reference",
    "state": "pending",
-   "reference": "fork proprietary: PASS on a constant colour only"
+   "reference": "reference (proprietary route): PASS on a constant colour only"
   },
   {
    "metal": "MTLFXTemporalScaler",
    "requires": [],
    "test": "metaltest:extra:metalfx_temporal + image reference",
    "state": "pending",
-   "reference": "fork proprietary: PASS"
+   "reference": "reference (proprietary route): PASS"
   },
   {
    "metal": "MTLFXTemporalScaler via DLSS",
@@ -349,7 +349,7 @@
    ],
    "test": "metaltest:report",
    "state": "pending",
-   "reference": "fork proprietary: 5416 MB measured"
+   "reference": "reference (proprietary route): 5416 MB measured"
   }
  ],
  "driver_capabilities": "features-620.70.06.txt (293 device extensions, enumerated through the facade, group F window P1)"

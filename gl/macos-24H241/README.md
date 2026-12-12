@@ -20,7 +20,7 @@ at the Vulkan library on macOS (docs.mesa3d.org/drivers/zink.html); which direct
 `libvulkan.1.dylib` is to be read from Mesa's meson.build once the tree is fetched.
 
 GL3a (`dispatch-map.json`, from `python3 -I gl/gld/gen_dispatch.py --headers <SDK>/OpenGL.framework/Headers`): the
-SDK's GLIFunctionDispatch has 975 members (the fork's count); 770 are reached by a CGLMacro.h name (macros and their
+SDK's GLIFunctionDispatch has 975 members (the reference driver's count); 770 are reached by a CGLMacro.h name (macros and their
 aliases), 205 by none: mostly GL 3.1-4.1 core entries CGLMacro.h never spells (samplers, program pipelines,
 ProgramUniform*, the double-precision uniforms, tessellation, transform feedback 2/3, viewport arrays, TexStorage*,
 subroutines, program binaries) plus a few vendor ones (NV combiners, ATI PN triangles, APPLE responsible process).

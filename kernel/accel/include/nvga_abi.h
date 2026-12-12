@@ -4,7 +4,7 @@
  * Design: kernel/accel/docs/NVGA-0-contrato-y-diseno.md.
  *
  * NVGAccelerator is the IOAccelerator of xnu-nvg: the class WindowServer, IOSurface and Metal.framework open for the
- * card. It replaces the fork's NVAccel.kext. Apple's own user clients (IOAccelSharedUserClient2, IOAccelDevice2, the
+ * card. It replaces the reference driver's NVAccel.kext. Apple's own user clients (IOAccelSharedUserClient2, IOAccelDevice2, the
  * command queue and display pipe clients) come from IOAcceleratorFamily2 unchanged; this header holds only the
  * vendor user-client types NVGA adds in its own range, which every process that may open an IOAccelerator can open,
  * the app sandbox included:
@@ -14,11 +14,11 @@
  *   NVGA_UC_RMT_GPU   an RMT connection to the GPU (Linux /dev/nvidiaN), carried by the accelerator
  *
  * The RMT types exist because a sandboxed process may open user clients of IOAccelerator services but not of an
- * arbitrary IOService (the fork learned the same and routes "NV" types through its accelerator). They carry the very
+ * arbitrary IOService (the reference driver learned the same and routes "NV" types through its accelerator). They carry the very
  * selectors of NVGRM's XnuNvgRMT client (kernel/xnu/kpi/nvxnu_userclient.cpp): 0 caps, 1 escape, 2 index, 3 event
  * wait, 4 map, 5 unmap. Nothing is translated on the way.
  *
- * Compatibility: NVGA_SEL_SURF_GRANT and NVGA_SEL_SURF_DIRTY take the same 40-byte record as the fork's NVRM escapes
+ * Compatibility: NVGA_SEL_SURF_GRANT and NVGA_SEL_SURF_DIRTY take the same 40-byte record as the reference driver's NVRM escapes
  * 0xE2/0xE3 (NVRMSurfShareEsc v2, native/rm_root.h struct nvg_surf_share), the record Stage 145's zero-copy path
  * already validated on the RTX 5050. vfd changes its transport, not its logic.
  */
@@ -31,7 +31,7 @@
 #define NVGA_ABI_MINOR 4u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR;
                                4: NVGA_UC_RMT_KIND block */
 
-/* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the fork's 'N' 'V'. */
+/* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the reference driver's 'N' 'V'. */
 #define NVGA_UC_TYPE_MASK 0xffff0000u
 #define NVGA_UC_TYPE_BASE 0x4e470000u
 #define NVGA_UC_CONTROL   0x4e470001u
@@ -45,8 +45,8 @@
 /* NVGA_UC_CONTROL selectors (IOConnectCallMethod). */
 enum nvga_selector {
     NVGA_SEL_CAPS = 0,        /* out: struct nvga_caps                                                       */
-    NVGA_SEL_SURF_GRANT = 1,  /* in/out: struct nvga_surf_share (fork 0xE2 SURF_VRAM)                        */
-    NVGA_SEL_SURF_DIRTY = 2,  /* in/out: struct nvga_surf_share (fork 0xE3 SURF_DIRTY)                       */
+    NVGA_SEL_SURF_GRANT = 1,  /* in/out: struct nvga_surf_share (ref 0xE2 SURF_VRAM)                        */
+    NVGA_SEL_SURF_DIRTY = 2,  /* in/out: struct nvga_surf_share (ref 0xE3 SURF_DIRTY)                       */
     NVGA_SEL_HOLD = 3,        /* in/out: struct nvga_hold_req (R10: open, arm, cancel a write hold)          */
     NVGA_SEL_SURF_STATE = 4,  /* in/out: struct nvga_surf_state (readiness, residency, block; for tests too) */
     NVGA_SEL_PRESENT_STATS = 5, /* in: head; out: struct nvga_present_stats                                  */
@@ -87,7 +87,7 @@ struct nvga_caps {
 };
 _Static_assert(sizeof(struct nvga_caps) == 56, "nvga_caps");
 
-/* The record of the fork's NVRMSurfShareEsc v2 (native/rm_root.h), field for field:
+/* The record of the reference driver's NVRMSurfShareEsc v2 (native/rm_root.h), field for field:
  *   GRANT  in: surface, plane, client (the caller's RM client that will DUP the memory), size (bytes it needs)
  *          out: source_client, source_memory (the accelerator's RM client and memory handle), size (granted,
  *          64 KiB multiple), block (the name of this video memory; changes when the plane moves), status

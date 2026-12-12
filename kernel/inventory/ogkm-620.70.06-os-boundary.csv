@@ -1,4 +1,4 @@
-function,side,category,relevant_desktop_dgpu,named_in_fork_port
+function,side,category,relevant_desktop_dgpu,named_in_ref_port
 os_acquire_mutex,os,sync,yes,yes
 os_acquire_rwlock_read,os,sync,yes,yes
 os_acquire_rwlock_write,os,sync,yes,yes

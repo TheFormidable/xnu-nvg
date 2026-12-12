@@ -3,7 +3,7 @@
 """gen_family_headers.py TABLE.json OUT.h
 
 NVGA-D2 / fase A2: the C++ declarations NVGAccelerator compiles against, generated from the interoperability table that
-iofam_contract.py read out of one macOS build's kernel collections. Nothing here is copied from Apple or from the fork:
+iofam_contract.py read out of one macOS build's kernel collections. Nothing here is copied from Apple or from the reference driver:
 every class, slot and size comes from the table.
 
 For each IOAcceleratorFamily2 class NVGA subclasses (and every family class between it and the kernel root) the header

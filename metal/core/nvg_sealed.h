@@ -1,7 +1,7 @@
 /* nvg_sealed.h - whether a newBufferWithBytesNoCopy range can be copied once instead of imported.
 
    K1 24H241 (2026-12-10, 13:58 and 14:59 boots): WindowServer hands 4K no-copy buffers (66 MB) whose pages the
-   proprietary ICD will not import (-2), and NVGMetal answered nil. NullMoth's fork met the same ranges ("fix 4K 240 Hz
+   proprietary ICD will not import (-2), and NVGMetal answered nil. The reference driver met the same ranges ("fix 4K 240 Hz
    WindowServer crash", its plugin's copy-once rule): they are mapped read only and privately, so nothing but a
    protection change can alter their bytes, and one copy made when the buffer is made stays exact.
 

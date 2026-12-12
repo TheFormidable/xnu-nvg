@@ -5,19 +5,19 @@ el auxKC cuando compile (2026-12-04 20:48Z). Nada de esto se da por funcionando 
 
 ## 1. Por qué ahora
 
-MetalTest y el plugin Metal del fork crean su `MTLDevice` desde un servicio IOAccelerator:
+MetalTest y el plugin Metal de la referencia crean su `MTLDevice` desde un servicio IOAccelerator:
 
 - MetalTest (`provenance.mm`, `loadPluginDevice`) busca `IOServiceMatching("NVAccel")`.
 - El plugin (`plugin/NVMTLDevice.m`) es subclase de `MTLIOAccelDevice`. Su único init es `initWithAcceleratorPort:`.
   Comprueba que el puerto sea conforme a `NVAccel` o `NMXAccel` (`nvmtl_card_wanted`, `nvmtl_vk_set_accelerator`), hace
   `[super initWithAcceleratorPort:]`, que abre los user clients de IOAcceleratorFamily2, y luego `nvmtl_vk_init`.
 
-En K1 no hay ningún IOAccelerator (NVGA-0 §2.7). El NVAccel del fork no puede ser el puente:
+En K1 no hay ningún IOAccelerator (NVGA-0 §2.7). El NVAccel de la referencia no puede ser el puente:
 
 - `NVAccel::start()` sale con `-nvoff` (`nvrm_driver_off`) y pide `nvaccel=1`;
 - espera `nvrm-claimed` de la clase NVRM, busca `NVRM` y `NVRMNVDAFramebuffer` por clase, y hace 34 llamadas
   `callPlatformFunction` a la ABI privada de NVRM. Hacerlo funcionar sobre NVGRM sería reimplementar esa ABI;
-- un shim llamado `NVAccel` chocaría con la clase del kext del fork, que está en el mismo auxKC.
+- un shim llamado `NVAccel` chocaría con la clase del kext de la referencia, que está en el mismo auxKC.
 
 ## 2. Qué es A3m
 
@@ -28,7 +28,7 @@ en K1 sin pantalla, y la familia sirve sus user clients: dispositivo, compartido
   PCI los lee el plugin del IOPCIDevice padre. **No** se publica `NVAccelAirNir`: era el arranque seguro de AIR→NIR
   (false lo desactivaba) y la ruta es AIR→NVVM. `NVAccelSurfaceWait` y `NVAccelSurfPlanes` son opcionales para el
   plugin (0 / vía normal si faltan) y no se publican hasta que NVGA haga esas esperas y planos (A4).
-- **`MetalPluginName` no se publica al arrancar.** El fork lo retiene cuando la GPU no tiene pantalla NVIDIA y no hay
+- **`MetalPluginName` no se publica al arrancar.** La referencia lo retiene cuando la GPU no tiene pantalla NVIDIA y no hay
   otra GPU (es el caso de K1 en esta máquina), porque WindowServer pedía su dispositivo al plugin al arrancar, el plugin
   lo rechazaba y WindowServer abortaba en bucle ("Failed to create MetalDevice"). Root lo arma después del login:
   `sudo nvga_ctl metal on` publica `MetalPluginName` (`../../../Library/GPUBundles/NVMTLDriver`) y
@@ -69,7 +69,7 @@ los kernel collections de 25G342 como las demás (las clases que ya estaban no c
 vtable slot a slot. La tabla (`kext/nvga_selstat.h`) no usa locks ni memoria dinámica en el camino del que llama, y
 tiene prueba de host con hilos (`host/run_host.sh`, ASan, UBSan y TSan).
 
-Para el arranque normal, donde los user clients los sirve el NVAccel del fork y NVGA no está, el mismo censo se puede
+Para el arranque normal, donde los user clients los sirve el NVAccel de la referencia y NVGA no está, el mismo censo se puede
 tomar solo observando con `tools/nvga_selectors.d` (DTrace, sondas fbt de entrada y retorno de los `externalMethod` y
 de `newUserClient` de la familia; no cambia nada): `sudo dtrace -qs kernel/accel/tools/nvga_selectors.d 60`. Necesita
 sudo de Isaac y que SIP permita DTrace (`csrutil status`: "DTrace Restrictions: disabled"); si no lo permite, dtrace
@@ -86,21 +86,21 @@ cada ranura puede hacer sin simular nada:
 | `getStampMemory` | 16 KiB contiguos en memoria del sistema (4096 stamps), como la familia espera |
 | `newEventMachine`, `NVGAEventMachine::writeStamp` | el stamp se escribe con la CPU. Es correcto solo porque ningún canal de la familia lleva trabajo de GPU: no hay nada que esperar. Cuando NVGA envíe trabajo (copy engine, D-A12), el stamp lo escribirá el semáforo de ese canal |
 | barreras de la event machine | nada que hacer sin trabajo de GPU; se cuentan en `nvga-slots` |
-| `populateAccelConfig` | la configuración que el fork midió para la familia (límites de textura 16384, capacidades) |
+| `populateAccelConfig` | la configuración que la referencia midió para la familia (límites de textura 16384, capacidades) |
 | `configureDevice` / `teardownDevice` | el RM ya tiene la tarjeta (NVGRM): verdadero / nada |
 | `createUserGPUTask` / `createKernelGPUTask` | `NVGATask` con su rango de direcciones de GPU |
 | `newGLContext`, `newCLContext`, `newVideoContext` | rechazados (D-A10) |
 | `NVGA2DContext::blitCopy/blitFill`, `NVGASurface::*` | rechazados y contados: son de WindowServer (A5/A6), no de Metal |
 | `NVGAVidMemory::allocPhysical` | **falso en A3m**: la familia no recibe VRAM. Ver §4 |
 | `NVGASysMemory` | lo de la familia (memoria del sistema) |
-| `NVGAMemoryMap::commitIntoGPUPageTable` | falso para todo lo que no sea VRAM de NVGA, como el fork; con VRAM, mapeo real en el espacio de direcciones del cliente RM de NVGA (A3m-2) |
+| `NVGAMemoryMap::commitIntoGPUPageTable` | falso para todo lo que no sea VRAM de NVGA, como la referencia; con VRAM, mapeo real en el espacio de direcciones del cliente RM de NVGA (A3m-2) |
 | `NVGAResource::addToAperture`, `getApertureMemoryDescriptor` | falso / NULL: nada de VRAM en BAR1 de forma permanente (D-A4) |
 
 Ninguna ranura devuelve éxito sin haber hecho lo que promete. Toda ranura rechazada lo cuenta en `nvga-slots`.
 
 ## 4. VRAM por la familia: después, no en A3m
 
-El fork respalda cada recurso de VRAM de la familia con una ventana BAR1 permanente. Aquí BAR1 mide 64 MiB, y la consola
+La referencia respalda cada recurso de VRAM de la familia con una ventana BAR1 permanente. Aquí BAR1 mide 64 MiB, y la consola
 ya usa 8,4 MiB. Con D-A4, la VRAM de la familia debe vivir sin BAR1 y moverse por el copy engine (D-A12, 11,8 GB/s
 medidos). Mientras ese canal no exista, A3m no da VRAM por la familia: los recursos de la familia van a memoria del
 sistema, y la VRAM la usa el plugin por Vulkan, que es donde está su trabajo de GPU. Si la prueba física muestra que
@@ -108,7 +108,7 @@ sistema, y la VRAM la usa el plugin por Vulkan, que es donde está su trabajo de
 
 ## 5. Espacio de usuario (hecho por el hilo MetalTest)
 
-- Plugin: TheFormidable/nvidia-macos-driver, rama `claude/nvgaccelerator-port` (500df34e, sobre el PR #40).
+- Plugin: the reference driver, rama `claude/nvgaccelerator-port` (500df34e, sobre el PR #40).
   `nvmtl_is_nvidia_accel` acepta `NVAccel` o `NVGAccelerator`, y lo usan `nvmtl_card_wanted`, `nvmtl_vk_set_accelerator`
   y `nvmtl_vk_vendor`.
 - MetalTest: TheFormidable/metaltest, rama `claude/nvgaccelerator-port` (c3daab4). `loadPluginDevice` busca `NVAccel` y
@@ -130,7 +130,7 @@ Preparación en el arranque normal, con sudo de Isaac, usando `kext/install_auxk
 
 1. `sudo kernel/accel/kext/install_auxkc.sh check OUT_DIR`. No cambia nada: kmutil construye una colección de prueba en
    una carpeta privada con `/Library/Extensions` más NVGAccelerator. Pasa solo si esa colección contiene NVGAccelerator
-   y todos los bundles que tiene la colección actual (NullMoth incluido).
+   y todos los bundles que tiene la colección actual (la referencia incluido).
 2. `sudo kernel/accel/kext/install_auxkc.sh install OUT_DIR`. Repite la prueba y copia la colección actual a
    `/Library/Application Support/xnu-nvg-backup-…/` con un `restore.sh`. Después instala el kext y construye la
    colección nueva al lado de la actual. Solo la mueve a su sitio si contiene lo mismo más NVGAccelerator.

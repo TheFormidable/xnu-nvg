@@ -1,10 +1,10 @@
 # NVGGL: diseño de OpenGL sobre el Vulkan propietario
 
-Decisión de partida (Isaac, 10-dic): reescribir hasta la paridad funcional con el fork (`docs/PARIDAD-FABLE.md`, fila
+Decisión de partida (Isaac, 10-dic): reescribir hasta la paridad funcional con la referencia (`docs/PARIDAD-REFERENCIA.md`, fila
 «OpenGL/Zink»), con la pila propia. Reglas: no simular GPU, RM ni fences; no parchear librerías NVIDIA; no anunciar lo
-que no existe; NVK/NAK fuera; el código del fork (PolyForm Noncommercial) solo como guía.
+que no existe; NVK/NAK fuera; el código de la referencia (PolyForm Noncommercial) solo como guía.
 
-## 1. Qué hace el fork (guía, `docs/ZINK-OPENGL.md` y `zink/` de la rama fable)
+## 1. Qué hace la referencia (guía, `docs/ZINK-OPENGL.md` y `zink/` de la rama de referencia)
 
 1. El acelerador nombra `NVKZinkGLDriver.bundle` en `IOGLBundleName`; GLEngine lo carga como renderer GLD.
 2. Cada entrada GLD salta al renderer de Apple salvo crear/destruir contexto; tras crear, un adaptador CGL sustituye la
@@ -14,7 +14,7 @@ que no existe; NVK/NAK fuera; el código del fork (PolyForm Noncommercial) solo 
    se queda con Apple.
 
 Lo que aquí cambia: el Vulkan de debajo es el ICD propietario (por NGI), no NVK; los offsets privados de GLEngine no se
-heredan (son observaciones del fork en otras compilaciones): se miden de nuevo en 24H241.
+heredan (son observaciones de la referencia en otras compilaciones): se miden de nuevo en 24H241.
 
 ## 2. Arquitectura propia
 
@@ -53,7 +53,7 @@ app GL -> OpenGL.framework -> GLEngine -> [GL3] bundle NVGGL (renderer GLD) -> a
 ### Política de miembros sin servir (GL3b, decisión propuesta)
 
 La tabla de un contexto nunca es mixta: o NVGGL sirve **todos** los miembros que el perfil del contexto puede alcanzar, o el
-contexto se queda con el renderer de Apple **antes de tocar nada** (como la guarda del fork, pero la decisión es nuestra). El
+contexto se queda con el renderer de Apple **antes de tocar nada** (como la guarda de la referencia, pero la decisión es nuestra). El
 generador da `served[]` y los nombres de los miembros; el adaptador compara contra la lista de miembros del perfil (legacy 2.1 o
 core 3.2/4.1) y registra por qué rechazó. Los miembros que ningún nombre alcanza (`dispatch-map.json`) se resuelven con una
 segunda fuente de nombres (prototipos de `gl3.h`/`gl.h`/`glext.h`, nombre sin guiones bajos ni mayúsculas, sufijo de proveedor
@@ -77,6 +77,6 @@ queda en `pending` y ningún `GL_VERSION` se anuncia hasta que una prueba en GPU
 
 ## 6. Lo que no se hace
 
-- No se porta NVK ni NAK; no se enlaza MoltenVK ni el Vulkan del fork.
+- No se porta NVK ni NAK; no se enlaza MoltenVK ni el Vulkan de la referencia.
 - No se vendorizan Mesa ni sus cabeceras: tag fijado y descarga en el script de compilación de GL1.
 - No se declara OpenGL acelerado ni versión alguna mientras `gl-claims-620.70.06.json` tenga `claims_on: []`.

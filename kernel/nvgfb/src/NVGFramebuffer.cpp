@@ -256,7 +256,7 @@ OSDefineMetaClassAndStructors(NVGFramebuffer, IOFramebuffer)
 
 // The class IOKit creates (Info.plist IOClass). CoreDisplay (24H241, GetGPUVendorForFramebufferService) reads the GPU
 // vendor from the framebuffer's class name: without "Intel", "AMD", "AppleParavirt" or "NVDA" in it, it never uses
-// IOPresentment and the frames stay on the legacy surface path (black screen). NullMoth's is NVRMNVDAFramebuffer.
+// IOPresentment and the frames stay on the legacy surface path (black screen). The reference driver's is NVRMNVDAFramebuffer.
 // Matching by "NVGFramebuffer" still finds it, as its superclass.
 class NVGNVDAFramebuffer : public NVGFramebuffer {
     OSDeclareDefaultStructors(NVGNVDAFramebuffer)
@@ -543,7 +543,7 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
     NVGFramebuffer *fb = (NVGFramebuffer *)(uintptr_t)data;   /* NVKMS lock held: no KAPI calls here */
     OSIncrementAtomic64(&fb->fVblCount);
     fb->fVblStampNs = timestamp;
-    /* Delivered whenever a handler is registered, whatever setInterruptState said: NullMoth's fork ignores that state too
+    /* Delivered whenever a handler is registered, whatever setInterruptState said: the reference driver ignores that state too
      * (NVRMNVDAFramebuffer::setInterruptState returns success and the vblank always fires). Gating on it left the apps
      * without a display-link tick once IOGraphics had switched it off (K1 24H241 14:59: apps stopped refreshing, WindowServer
      * idle, until another event woke them). */
@@ -1083,7 +1083,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     return fb->lightMode(di, fb->fD->disp[di].native);
 }
 
-/* As NullMoth's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
+/* As the reference driver's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
  * the screen (framebufferConsoleDisabled hands the firmware console's VRAM back to the RM, and a verbose boot would
  * keep writing into it). Once per boot, on the first light of any head. Given back when that light fails, unless the
  * RM had already silenced the console for its BAR1 move (xnvgbar1: D-K41). */

@@ -476,7 +476,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 /* ==== SPI that MPS and the system read (K1 24H241, 16:25) ============================================================
  * WindowServer's window-effects blur (MPSImage, desktop_window_effects_update) asked a command buffer for -userDictionary
  * and an encoder for -globalTraceObjectID; the forwarding net answered zero and MPS then threw on a block it took for its
- * array (NSInvalidArgumentException, SIGABRT). As NullMoth's fork does: a command buffer has a dictionary of its own, made
+ * array (NSInvalidArgumentException, SIGABRT). As the reference driver does: a command buffer has a dictionary of its own, made
  * on first use, and every NVGMetal object a trace id of its own, stable for its life. */
 #import <objc/runtime.h>
 #include <os/lock.h>

@@ -11,7 +11,7 @@ A stub never pretends the feature exists. Its value is, in this order:
      desktop dGPU without the feature, or NVIDIA's own non-Linux fallback in os-interface.h), or
   2. the "not supported" value of its return type (NV_ERR_NOT_SUPPORTED, NVL_ERR_NOT_SUPPORTED, false, NULL).
 A stub returning a plain integer with no POLICY entry is an error: there is no honest default for an integer.
-Every stub reports its first call through nvxnu_stub_hit(), as the fork kext does with "NVRM-xnu: STUB".
+Every stub reports its first call through nvxnu_stub_hit(), as the reference driver kext does with "NVRM-xnu: STUB".
 
 usage: gen_stubs.py <prototypes.csv> <plan.csv> <out-dir>
 """

@@ -531,7 +531,7 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
     if (!package_ready(self)) return 0;
     /* CoreAnimation sizes the rows of the IOSurfaces it makes by this answer. The proprietary driver lays a linear
      * image's rows out at multiples of 128 bytes (and refuses another pitch, native/inproc/test_linear_pitch.c, K1
-     * 24H241), so a surface at the default 64-byte rows takes the copy route, two copies a frame. NullMoth's fork answers
+     * 24H241), so a surface at the default 64-byte rows takes the copy route, two copies a frame. The reference driver answers
      * no less than 256, Apple's own ruler on the dGPUs, for the same reason. */
     const NSUInteger a = (NSUInteger)nvg_texture_linear_alignment(self.core, (uint32_t)pf);
     return a && a < 256 ? 256 : a;
@@ -589,7 +589,7 @@ id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *co
 }
 
 /* TiledBacking requests may describe linear client pixels from which the
- * driver must make a texture. Fable's behavior is a reference for this API,
+ * driver must make a texture. The reference driver's behavior is a reference for this API,
  * not a claim that Apple or NVIDIA tiled byte layouts are interchangeable.
  * Restrict the non-aliasing fallback to explicitly sampled, single-level
  * color data. The core upload reports failure instead of returning blank data. */

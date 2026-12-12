@@ -1,23 +1,23 @@
-# Independencia de NullMoth: diseño técnico (grupo E)
+# Independencia de reference driver: diseño técnico (grupo E)
 
 **Documento histórico, actualizado para la decisión vigente.** El plan de 2026-12-03 está supersedido: el objetivo actual
 es reconstruir independientemente la pila dentro de `xnu-nvg`, incluido el kernel. No se permite dependencia de
-producción en NullMoth/Fable ni en Mesa NVK/NAK. Las secciones que describen esas piezas como ruta actual son archivo
+producción en la referencia/ref ni en Mesa NVK/NAK. Las secciones que describen esas piezas como ruta actual son archivo
 histórico, no instrucciones operativas. El build host del 2026-12-10 compiló NVGMetal y sus kexts; la suite host tuvo
 pruebas aprobadas y omitidas por dependencias ausentes, y el acelerador mantiene fallos reproducibles. No hay
 validación física de esta reconstrucción.
 
 ## Resumen
 
-El objetivo actual es que Metal, presentación, cómputo, NVKMS/RM y empaquetado pertenezcan a `xnu-nvg`, sobre las interfaces oficiales de NVIDIA y Apple. El diagrama que sigue describe la arquitectura objetivo; las filas `fable-v0` y las fases de migración del fork se conservan solo para entender el historial y no son una ruta de producción.
+El objetivo actual es que Metal, presentación, cómputo, NVKMS/RM y empaquetado pertenezcan a `xnu-nvg`, sobre las interfaces oficiales de NVIDIA y Apple. El diagrama que sigue describe la arquitectura objetivo; las filas `legacy-v0` y las fases de migración de la referencia se conservan solo para entender el historial y no son una ruta de producción.
 
 Las cinco decisiones de fondo:
 
 1. **NVGMetal usa el driver NVIDIA por su interfaz pública (Vulkan) para todo salvo compilar shaders.** No programa la GPU a mano: ese es el modelo de NVK. Lo que Vulkan no cubre pasa por un contrato propio, **NGI** ([03](03-interfaz-plugin-xnu-nvg.md)).
 2. **Un único frontend de shaders, AIR → NVVM gráfico → compilador NVIDIA**, con una interfaz estable (`nvg_shader_blob`) que no cambia mientras el grupo A pasa del interposer (S0) al SPIR-V portador (S1), al GLVC calculado (S2) y, si el driver lo permite, al import público de binarios (S3).
-3. **El kernel es un transporte de RM con un contrato propio, RMT** ([04](04-contrato-xnu-nvg-kernel.md)). La ruta de producción usa el adaptador `xnvg-v1` y el servicio `XnuNvgRM`; `fable-v0` queda únicamente para comparación de ABI y no es dependencia del runtime.
+3. **El kernel es un transporte de RM con un contrato propio, RMT** ([04](04-contrato-xnu-nvg-kernel.md)). La ruta de producción usa el adaptador `xnvg-v1` y el servicio `XnuNvgRM`; `legacy-v0` queda únicamente para comparación de ABI y no es dependencia del runtime.
 4. **Presentación sin copia, cumpliendo el ABI de kernel que ya entiende WindowServer** (import de la IOSurface en VRAM y holds de escritura), sin tocar WindowServer ([05](05-iosurface-presentacion.md)).
-5. **La referencia heredada no es un runtime de recuperación.** Las pruebas comparativas no deben introducir imports, enlaces, selección de servicios ni scripts que requieran el fork; el arranque de prueba usa exclusivamente la pila propia.
+5. **La referencia heredada no es un runtime de recuperación.** Las pruebas comparativas no deben introducir imports, enlaces, selección de servicios ni scripts que requieran la referencia; el arranque de prueba usa exclusivamente la pila propia.
 
 ## Arquitectura objetivo
 
@@ -33,7 +33,7 @@ App ─► Metal.framework [Apple]
                                  └─ GSP 620.70.06 ─► RTX 5050
 ```
 
-Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el traductor AIR→SPIR-V, el loader de Khronos, código del plugin del fork.
+Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el traductor AIR→SPIR-V, el loader de Khronos, código del plugin de la referencia.
 
 ## Documentos
 
@@ -42,7 +42,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | 01 | [Contrato de la implementación Metal](01-contrato-metal.md) | qué promete NVGMetal a apps y frameworks, SPI de Apple, tabla de capacidades, herencias de NVK que no se repiten, método de implementación independiente |
 | 02 | [Modelo de recursos, pipelines, colas, memoria y sincronización](02-modelo-ejecucion.md) | cómo se realiza la semántica Metal sobre el driver NVIDIA |
 | 03 | [Interfaz plugin Metal ↔ xnu-nvg (NGI)](03-interfaz-plugin-xnu-nvg.md) | el contrato C entre NVGMetal y xnu-nvg, entrada de shaders, módulos opcionales, dónde vive el código |
-| 04 | [Contrato xnu-nvg ↔ controlador XNU (RMT)](04-contrato-xnu-nvg-kernel.md) | qué necesita xnu-nvg de cualquier kernel, cómo lo da hoy el fork, alcance del controlador propio |
+| 04 | [Contrato xnu-nvg ↔ controlador XNU (RMT)](04-contrato-xnu-nvg-kernel.md) | qué necesita xnu-nvg de cualquier kernel, cómo lo da hoy la referencia, alcance del controlador propio |
 | 05 | [IOSurface y presentación](05-iosurface-presentacion.md) | import en VRAM, propiedad, formatos, tiling, sincronización, frames en vuelo |
 | 06 | [Vídeo y audio](06-video-audio.md) | VideoToolbox sobre Vulkan Video; audio HDMI/DP |
 | 07 | [Inicialización, recuperación y telemetría](07-inicializacion-recuperacion-telemetria.md) | arranque por proceso, selección del plugin, niveles de recuperación, esquema de telemetría v2 |
@@ -59,7 +59,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | decisión | resultado |
 |---|---|
 | dónde vive NVGMetal | **aprobado:** dentro de xnu-nvg, en `metal/`. Un repositorio canónico para toda la infraestructura del controlador; MetalTest sigue siendo independiente |
-| plugin del fork como selector por app en M6 | **aprobado como temporal:** no puede convertirse en dependencia permanente de NVGMetal (ver [08](08-migracion.md) M6, criterio de retirada) |
+| plugin de la referencia como selector por app en M6 | **aprobado como temporal:** no puede convertirse en dependencia permanente de NVGMetal (ver [08](08-migracion.md) M6, criterio de retirada) |
 | reconstrucción transparente del dispositivo (L1 etapa 2) | **pospuesta** hasta demostrar que preserva los recursos sin corrupción ni contenido incorrecto |
 | controlador XNU propio (pista K) | **diseño e investigación autorizados desde ya**: RMT, especificaciones de comportamiento, interfaces RM/GSP y estudio del port desde los componentes oficiales de NVIDIA. **No** se sustituye físicamente el kext operativo hasta cumplir las condiciones de estabilidad |
 | M1 | **autorizada**, junto con todo el trabajo independiente posible |
@@ -75,4 +75,4 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 
 ## Leyenda
 
-Como en el informe consolidado (en la carpeta de proyecto, no en el repo): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[ISV]** implementado sin validar, **[IP]** investigación parcial, **[H]** hipótesis, **[P]** pendiente, **[B]** bloqueado. Fuentes revisadas: informe consolidado (§1, 2, 7, 8, 11-16, 19-29), xnu-nvg `stage145-metal-proprietary` b055341 (`native/`, `docs/PRODUCTION-ROADMAP.md`, `research/nvvm_graphics/interpose/`), fork `claude/nvmtl-proprietary-backend` e48d686 (`plugin/`, `kexts/NVRM/*_abi.h`, `docs/HOW-IT-WORKS.md`, `NVMTL-BACKEND-CONTRACT.md`, `SURFACE-FENCE.md`, `CHANNEL-RECOVERY.md`, `PROVENANCE.md`) y MetalTest `nvidia-proprietary-strict` f5b9ab7.
+Como en el informe consolidado (en la carpeta de proyecto, no en el repo): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[ISV]** implementado sin validar, **[IP]** investigación parcial, **[H]** hipótesis, **[P]** pendiente, **[B]** bloqueado. Fuentes revisadas: informe consolidado (§1, 2, 7, 8, 11-16, 19-29), xnu-nvg `stage145-metal-proprietary` b055341 (`native/`, `docs/PRODUCTION-ROADMAP.md`, `research/nvvm_graphics/interpose/`), referencia `claude/nvmtl-proprietary-backend` e48d686 (`plugin/`, `kexts/NVRM/*_abi.h`, `docs/HOW-IT-WORKS.md`, `NVMTL-BACKEND-CONTRACT.md`, `SURFACE-FENCE.md`, `CHANNEL-RECOVERY.md`, `PROVENANCE.md`) y MetalTest `nvidia-proprietary-strict` f5b9ab7.

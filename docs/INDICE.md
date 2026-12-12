@@ -9,7 +9,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 | [K1-PLAN.md](K1-PLAN.md) | compilar, instalar, arrancar K1 desde el USB, pruebas B1–B11, recogida de datos y vuelta atrás; versiones instaladas hoy |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
 | [PENDIENTES.md](PENDIENTES.md) | inventario único de lo que falta, por componente y prioridad |
-| [PARIDAD-FABLE.md](PARIDAD-FABLE.md) | comparación funcional con el fork de referencia (rama `fable`), por familias |
+| [PARIDAD-REFERENCIA.md](PARIDAD-REFERENCIA.md) | comparación funcional con el driver de referencia, por familias |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) | qué se integró de cada rama y qué se descartó |
 | [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas el 11-dic con su SHA (lo lee `tools/borrar_ramas.sh`) |

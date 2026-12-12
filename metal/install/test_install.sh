@@ -148,7 +148,7 @@ export NVGMETAL_INSTALL_TEST_ROOT=$T/root
 I=$here/nvgmetal_install.sh
 TG=$T/root/Library/GPUBundles/NVGMetal.bundle
 BKD="$T/root/Library/Application Support/xnu-nvg/nvgmetal-backups"
-mkdir -p "$T/root/Library/GPUBundles/NVMTLDriver.bundle"; echo fork > "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x"
+mkdir -p "$T/root/Library/GPUBundles/NVMTLDriver.bundle"; echo reference > "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x"
 v() { grep -ao 'MACHO NVGMetal v[0-9]' "$TG/Contents/MacOS/NVGMetal" 2>/dev/null | awk '{print $3}'; }
 out=$("$I" check "$B1"); ok "check" '[[ $out == *"NVGMETAL_CHECK PASS"* && $out == *"would create"* ]]'
 out=$("$I" install "$B1"); ok "install over nothing" '[[ $out == *"NVGMETAL_INSTALL PASS"*"before: absent"* ]] && [ "$(v)" = v1 ]'
@@ -171,7 +171,7 @@ out=$("$I" restore "$third"); ok "restore v2" '[ "$(v)" = v2 ] && nvgb_verify "$
 rm -rf "$T/broken"; cp -R "$B1" "$T/broken"; printf x >> "$T/broken/Contents/vendor-local/$D/libnvidia-vulkan.so.$D"
 out=$("$I" install "$T/broken" 2>&1) && rc=0 || rc=$?
 ok "a broken bundle is refused, nothing changes" '[ $rc -ne 0 ] && [[ $out == *"nothing changed"* ]] && [ "$(v)" = v2 ]'
-ok "the fork bundle untouched" '[ "$(cat "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x")" = fork ]'
+ok "the reference driver bundle untouched" '[ "$(cat "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x")" = reference ]'
 out=$("$I" status); ok "status" '[[ $out == *"installed"*"normal"*"check: PASS"*"backups"* ]]'
 
 # ---- ws: will WindowServer load it (D7) -----------------------------------------------------------------------------
@@ -181,7 +181,7 @@ out=$("$I" install "$BV"); ok "install the validation variant" '[[ $out == *"NVG
 printf '+-o NVGAccelerator  <class NVGAccelerator>\n    {\n      "MetalPluginName" = "../../../Library/GPUBundles/NVGMetal"\n      "MetalPluginClassName" = "NVGMTLDevice"\n      "IOGLBundleName" = "AppleMetalOpenGLRenderer"\n    }\n' > "$T/ioreg.out"
 out=$("$I" ws); ok "ws on the installed one, published: PASS" '[[ $out == *"PASS  NVGAccelerator publishes MetalPluginName"* && $out == *"NVGMETAL_WS PASS"* ]]'
 sed -i 's/NVGMetal"$/NVMTLDriver"/; s/"NVGMTLDevice"/"NVMTLDevice"/' "$T/ioreg.out"
-out=$("$I" ws) && rc=0 || rc=$?; ok "ws: the fork's plugin published is a FAIL" '[ $rc -ne 0 ] && [[ $out == *"nvga_ctl publish nvgmetal"* && $out == *"NVGMETAL_WS FAIL"* ]]'
+out=$("$I" ws) && rc=0 || rc=$?; ok "ws: the reference driver's plugin published is a FAIL" '[ $rc -ne 0 ] && [[ $out == *"nvga_ctl publish nvgmetal"* && $out == *"NVGMETAL_WS FAIL"* ]]'
 rm "$T/ioreg.out"
 rm -rf "$T/arm"; cp -R "$BV" "$T/arm"; sed -i 's/^ARCH x86_64/ARCH arm64/; s/^SYM .*/SYM _OBJC_CLASS_$_Other/' "$T/arm/Contents/MacOS/NVGMetal"
 out=$("$I" ws "$T/arm") && rc=0 || rc=$?; ok "ws: wrong class and arch" '[ $rc -ne 0 ] && [[ $out == *"does not define _OBJC_CLASS_\$_NVGMTLDevice"* && $out == *"arch '"'"'arm64'"'"'"* ]]'

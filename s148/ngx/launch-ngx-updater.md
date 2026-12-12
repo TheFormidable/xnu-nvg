@@ -17,7 +17,7 @@ y 0xcc6a1 (snippets genéricos).
 | 0xaa51b | `pipe(p)` con `int p[2]` en `[rsp+0x8]`, `[rsp+0xc]` (el `NVG_FD op=pipe2 caller=…aa520` de los logs) |
 | 0xaa533 / 0xaa550 | `fcntl(p[1], F_GETFD)` y `fcntl(p[1], F_SETFD, fl \| FD_CLOEXEC)` (solo el extremo de escritura) |
 | 0xaa55d | `fork()`; vuelve a **0xaa562** |
-| 0xaa6f6 | `fork < 0`: log «failed to fork process…», devuelve 0xBAD00002 **sin cerrar p[0] ni p[1]** (la fuga) |
+| 0xaa6f6 | `referencia < 0`: log «failed to referencia process…», devuelve 0xBAD00002 **sin cerrar p[0] ni p[1]** (la fuga) |
 
 **Hijo** (0xaa72d): `close(p[0])`; convierte `cmdline` a `std::string`, le antepone `"nvidia-ngx-updater"`, cuenta
 espacios, `calloc` del vector argv y lo llena con `strdup` de cada palabra (`istringstream >> string`);
@@ -57,7 +57,7 @@ El padre invitado recibe el PID real, cierra `p[1]`, lee 4 bytes (`errno=2`, ENO
 fuga. El hijo queda zombi como en Linux.
 
 Fuera de ese subconjunto (otro llamador, otra SHA, descriptores que no encajan, un candidato existente en PATH, falta
-el ayudante) el `fork` se rechaza exactamente como antes: `NVG_OPTIONAL_REFUSED fork`, ENOSYS (38). Con un candidato
+el ayudante) el `referencia` se rechaza exactamente como antes: `NVG_OPTIONAL_REFUSED referencia`, ENOSYS (38). Con un candidato
 existente se rechaza a propósito: un `nvidia-ngx-updater` ELF no puede ejecutarse en macOS y el argv real sería otro.
 
 Diferencias conocidas con el hijo de Linux, ninguna visible para NGX en el subconjunto:
@@ -69,7 +69,7 @@ Diferencias conocidas con el hijo de Linux, ninguna visible para NGX en el subco
 ## Pruebas
 
 `native/test_fork_exec_bridge.c` (en `native/test_abi_runtime.sh`) simula el padre de `LaunchNGXUpdater` sobre los
-puentes de descriptores del invitado y hace el `fork` desde un marco con la misma forma. Sin armar: ENOSYS y la fuga
+puentes de descriptores del invitado y hace el `referencia` desde un marco con la misma forma. Sin armar: ENOSYS y la fuga
 de 2 fds (el problema conocido). Armado: 16 Init con 16 hijos reales (estado 1), `errno=2` leído y los fds del
 invitado y del host sin cambios; atfork `prepare`/`parent` 16 veces y `child` 0. Rechazos sin hijo: candidato
 existente, extremo sin CLOEXEC, cualquier otro llamador de `fork` y un sitio no armado.

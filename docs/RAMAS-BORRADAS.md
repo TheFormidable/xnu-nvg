@@ -118,7 +118,7 @@ Todas estaban contenidas en claude/nvga-24H241 (o solo eran merges de PR / conte
 | claude/nvgmetal-render-icb | 62a92bd2065a292057a41b6e9fd7617b68df4c3a |
 | claude/nvgmetal-render-reflection | bf06f04eb336a6ada4a17aaa81fbeea7192416ab |
 | claude/nvgmetal-render-unorm-tie | c860e9b45733aeec13bd24ebae17f51283590972 |
-| claude/nvgmetal-rmt-fable | 5f85b52e05c7c0facd01f88d09705ed20155627b |
+| claude/nvgmetal-rmt-ref | 5f85b52e05c7c0facd01f88d09705ed20155627b |
 | claude/nvgmetal-rt-abi | cd4398a3edd07b143cf01463a16332938eba5bca |
 | claude/nvgmetal-rt-copy-stage | 0c091a4675e4c70585716d38bf482e1465ee984d |
 | claude/nvgmetal-s3-key-depth | 119b7bbf284a043b520d1d426969118c2249e230 |
@@ -137,8 +137,8 @@ Todas estaban contenidas en claude/nvga-24H241 (o solo eran merges de PR / conte
 | claude/nvgmetal-textures-probe | f3d74d9168227732da61f08a1023e0bcbff2c6bf |
 | claude/nvgmetal-textures-ws | 5d98181a19d160f52e9630d17b5acc998f285990 |
 | claude/nvgmetal-usage-unknown | 607154754e4a1f822570ce57effbc073c1630357 |
-| claude/nvgmetal-vfd-fable | f6d5b796571fdd2b763d9d5ef927795d74df29de |
-| claude/nvgmetal-vfd-fable-map | 0e5be4643e178d474add1c5def9a1ad8104efa8b |
+| claude/nvgmetal-vfd-ref | f6d5b796571fdd2b763d9d5ef927795d74df29de |
+| claude/nvgmetal-vfd-ref-map | 0e5be4643e178d474add1c5def9a1ad8104efa8b |
 | claude/nvgmetal-ws-present | 99a7a693dbb8c71f90a2919b51ad3e6cc3be8773 |
 | claude/nvgmetal-ws-present-2 | 693e47821e951a36a83f8d7bac377185f6dd766f |
 | claude/nvgmetal-ws-shaders | 6ca7e8a472cb8bcf0e14e18749ecc0e5024cbc26 |

@@ -51,7 +51,7 @@
 #ifdef __APPLE__
 static int journal = -1;
 static const struct rmt_adapter *A;
-static struct rmt_fable_ctx F;
+static struct rmt_legacy_ctx F;
 
 static uint64_t now_us(void) {
     struct timespec ts;

@@ -86,7 +86,7 @@ static int native_va_dup(void *ctx,uintptr_t cookie,struct nvg_dup55 *arg){
     *arg=response;return 0;
 }
 /* Under NVGRM (xnvg-v1) the surface share is NVGAccelerator's (kernel/accel/include/nvga_abi.h): NVGA_SEL_SURF_GRANT
- * and NVGA_SEL_SURF_DIRTY take NVRMSurfShareEsc v2's 40-byte record unchanged (GRANT = the fork's SURF_VRAM). One
+ * and NVGA_SEL_SURF_DIRTY take NVRMSurfShareEsc v2's 40-byte record unchanged (GRANT = the reference driver's SURF_VRAM). One
  * NVGA_UC_CONTROL per process, opened on first use on the NVGAccelerator service and kept: closing it revokes the
  * task's grants. Refused (95) when there is no NVGAccelerator; nothing falls back to another path. */
 _Static_assert(sizeof(struct nvga_surf_share)==sizeof(struct nvg_surf_share)&&
@@ -184,7 +184,7 @@ static int map_escape(io_connect_t conn,uint64_t command,const void *in,void *ou
 static void map_error(kern_return_t kr){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;pthread_mutex_unlock(&diagnostic);
 }
-/* Token mappings go through fable-v0 (RMT R5): the adapter checks the size and undoes a mapping of any other size. */
+/* Token mappings go through legacy-v0 (RMT R5): the adapter checks the size and undoes a mapping of any other size. */
 static int token_map(uintptr_t conn,uint32_t token,uint64_t bytes,uint32_t flags,uint64_t *address,uint32_t *status){
     struct rmt_io_ctx f={0};
     int rc=rmt->map(&f,conn,token,bytes,flags,address);
@@ -213,7 +213,7 @@ static void map_steps_note(const char *kind,uint64_t bytes,uint64_t rm_us,uint64
             (unsigned long long)rm_us,(unsigned long long)io_us);
     fflush(stderr);
 }
-/* The same Fable token mapping protocol used by the verified map-only
+/* The same reference-driver token mapping protocol used by the verified map-only
  * probe, retained across Linux ioctl/mmap/update/unmap. One token per
  * independently opened destination device. No direct MMIO access here. */
 static int persistent_end(void *ctx,uintptr_t control,uintptr_t target,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *p,int cpu_only,uint32_t *status){
@@ -723,7 +723,7 @@ static int native_os_event(void *ctx,uintptr_t cookie,uint32_t cmd,struct nvg_os
     if(!rc)*arg=out;
     return rc;
 }
-/* Fable selector 6 (nvrm_evwait.h): two scalars in (seen count, sleep us),
+/* reference-driver selector 6 (nvrm_evwait.h): two scalars in (seen count, sleep us),
  * one out (count, reason). The kernel bounds the sleep at 100 ms. */
 static int native_event_wait(void *ctx,uintptr_t cookie,uint32_t seen,uint32_t us,uint64_t *out){
     (void)ctx;

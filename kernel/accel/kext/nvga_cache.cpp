@@ -184,7 +184,7 @@ uint32_t nvgak::cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *su
     // memory is newer), so system memory is current; the video memory is brought up to it.
     const uint64_t now = ios_counters(surf);
     bool written = nvga_po_cpu_may_have_written(res->nv.seen, (int) res->nv.seen_valid, now);
-    // The seed (+0xc) is what the fork compares (nvga_cache_model.h); +0x10 is any unlock, a read-only lock's too, and is not looked
+    // The seed (+0xc) is what the reference driver compares (nvga_cache_model.h); +0x10 is any unlock, a read-only lock's too, and is not looked
     // at. The slot counts the grants that the old rule (either counter) would have paged on for nothing.
     if (!written && res->nv.seen_valid && (res->nv.seen >> 32) != (now >> 32))
         NVGA_SLOT("cache: only +0x10 moved (an unlock), no page-on");

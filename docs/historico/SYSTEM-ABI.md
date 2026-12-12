@@ -6,4 +6,4 @@ Eleven exact libc interfaces: sysconf, get_nprocs, getenv, uname, gethostname, g
 
 Linux x86-64 structures: utsname 390, rlimit 16, rusage 144, passwd 48 bytes. Translate selected Linux sysconf and resource identifiers. Darwin physical memory uses hw.memsize divided by native page size; available pages and thread rusage are refused on Darwin. uname reflects actual host identity, not an invented Linux version; Darwin domainname empty. Darwin ru_maxrss converted from bytes to KiB. Account queries use caller storage and native reentrant APIs. getenv reflects host environment; caller must serialize environment mutation. No process-wide mutations or CPU affinity fabrication. __sched_cpucount counts complete native-sized words of guest CPU bitmap, not actual affinity.
 
-No glibc version fabrication, no setrlimit, no NVRM escapes or vendor execution. Fable untouched. Run bash run_abi_gate.sh and bash native/run_nvrm_vfd_probe.sh.
+No glibc version fabrication, no setrlimit, no NVRM escapes or vendor execution. la referencia untouched. Run bash run_abi_gate.sh and bash native/run_nvrm_vfd_probe.sh.

@@ -186,7 +186,7 @@ extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *wi
 }
 
 /* D-K34/D-K36: the kernel console after a BAR1 move, chosen by xnvgcons:
- *   1 (default) silence it, as NullMoth's NVRM does after placing BAR1 (setConsoleInfo(NULL, kPEDisableScreen),
+ *   1 (default) silence it, as the reference driver's NVRM does after placing BAR1 (setConsoleInfo(NULL, kPEDisableScreen),
  *     "silenced until the framebuffer takes over"): nothing draws through BAR1 while the RM and the GSP bring the
  *     card up. The seventh K1 boot, which moved the console into the new BAR1 instead (mode 2), reset the machine
  *     with no panic right after the move (D-K36).

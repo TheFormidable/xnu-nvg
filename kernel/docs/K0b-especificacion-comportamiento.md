@@ -49,7 +49,7 @@ Pasar a `IOFilterInterruptEventSource` solo se justifica si esa latencia es un p
 | categoría | funciones | hechos de Linux que la capa XNU tiene que respetar | realización XNU |
 |---|---|---|---|
 | sincronización | 44 | 8 duermen y 8 comprueban el contexto. `os_acquire_spinlock` devuelve `NvU64`: el estado de interrupciones anterior (irqsave), que `os_release_spinlock` restaura. Los semáforos son contadores, no mutex | `lck_spin` + `ml_set_interrupts_enabled(FALSE)`, con el estado previo como valor de retorno. `lck_mtx`, `lck_rw` y semáforos de Mach (`semaphore_create`). `os_wait_*`/`os_wake_up` (que es `complete_all`) con `IOLockSleep`/`IOLockWakeup` y una bandera persistente, porque un `wake_up` antes del `wait` no se puede perder |
-| memoria DMA y páginas | 38 | Ninguna duerme. `nv_alloc_pages` devuelve `NV_ERR_NO_MEMORY` o `NV_ERR_INVALID_ARGUMENT`. Las páginas contiguas y las de 32/40 bits respetan la máscara DMA del adaptador | `IOBufferMemoryDescriptor::inTaskWithPhysicalMask`, `IODMACommand` (respeta `IOMapper`). Toda asignación pasa por contadores (ya existen en el fork: `nvrm_dma_live_bytes`) |
+| memoria DMA y páginas | 38 | Ninguna duerme. `nv_alloc_pages` devuelve `NV_ERR_NO_MEMORY` o `NV_ERR_INVALID_ARGUMENT`. Las páginas contiguas y las de 32/40 bits respetan la máscara DMA del adaptador | `IOBufferMemoryDescriptor::inTaskWithPhysicalMask`, `IODMACommand` (respeta `IOMapper`). Toda asignación pasa por contadores (ya existen en la referencia: `nvrm_dma_live_bytes`) |
 | memoria del kernel | 12 | `os_alloc_mem` es la de la tabla del §1; `os_free_mem` tiene que saber de qué asignador vino el bloque (Linux lo marca en el tamaño escondido) | `kalloc_data`/`IOMallocData` en hilo; en atómico, un pool por adaptador reservado de antemano, del que se devuelve `NV_ERR_NO_MEMORY` al agotarse, nunca bloqueo |
 | entradas al RM (`rm_*`) | 84 | Las implementa el propio RM (`arch/nvalloc/unix`); la capa SO solo las llama en el contexto correcto. Solo 3 asignan memoria | arranque (`rm_init_rm`, `rm_init_adapter`), `rm_isr`/`rm_isr_bh` (§2), `rm_ioctl` desde el user client RMT (hilo), energía |
 | tiempo | 17 | Ninguna duerme. `os_delay_us` es una espera activa válida en atómico. `os_get_monotonic_time_ns` es monótono | `mach_absolute_time` + `absolutetime_to_nanoseconds`; `IODelay` (activa); `IOSleep` solo desde hilo |
@@ -70,9 +70,9 @@ Pasar a `IOFilterInterruptEventSource` solo se justifica si esa latencia es un p
 - **D-K13** (refina D-K6): en la primera fase, `rm_isr` va en el workloop y no en el filtro, porque el RM puede asignar memoria en la ISR.
 - **D-K14** (nuevo): la capa devuelve los mismos `NV_STATUS` que Linux para cada función y contexto. La conformidad se prueba en el host (Linux, en CI) con un arnés que llama a cada función de la capa XNU en hilo y en contexto atómico simulado, y compara los códigos con la columna `nv_status` del CSV. El arnés solo comprueba códigos de retorno: no simula ni la GPU ni el RM.
 
-## 5. K0d: lo que el kext del fork deja sin implementar en uso real (Mac, 2026-12-04, solo lectura de logs)
+## 5. K0d: lo que el kext de la referencia deja sin implementar en uso real (Mac, 2026-12-04, solo lectura de logs)
 
-El kext instalado (`com.nullmoth.NVRM` 0.1, `/Library/Extensions/NVRM.kext`) registra cada llamada a una función no implementada como `NVRM-xnu: STUB <función>`, no como `NV_XNU_STUB_HIT`. En 3 días de logs solo aparecen **6 funciones**, una vez por arranque, y siempre en los primeros 5 s tras el probe de 10de:2d83:
+El kext instalado (`NVRM` 0.1 de la referencia, `/Library/Extensions/NVRM.kext`) registra cada llamada a una función no implementada como `NVRM-xnu: STUB <función>`, no como `NV_XNU_STUB_HIT`. En 3 días de logs solo aparecen **6 funciones**, una vez por arranque, y siempre en los primeros 5 s tras el probe de 10de:2d83:
 
 | stub | categoría | consecuencia para el controlador propio |
 |---|---|---|

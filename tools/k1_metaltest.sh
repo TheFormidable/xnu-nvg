@@ -6,7 +6,7 @@
 # After it, tools/k1_oracles.sh (pb47 texel-buffer layouts, pb48 tessellation NVuc; see docs/K1-PLAN.md).
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
-M=${1:-$HOME/nullmoth-claude/k1/metaltest-src}
+M=${1:-$HOME/xnu-nvg-work/k1/metaltest-src}
 [ -x "$M/build/MetalTest" ] || { echo "k1_metaltest.sh: no MetalTest in $M/build"; exit 2; }
 sysctl -n kern.bootargs | grep -q 'xnvg=1' || { echo "k1_metaltest.sh: this is not a K1 boot"; exit 2; }
 D=$X/k1-results/metaltest-$(date +%Y%m%d-%H%M%S); mkdir -p "$D/nuvc" || exit 2

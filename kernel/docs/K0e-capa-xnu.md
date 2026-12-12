@@ -38,7 +38,7 @@ El valor de cada stub sale, por este orden, de:
 
 Un stub que devuelve un entero sin entrada en `POLICY` es un error del generador, porque no hay un valor honesto por defecto. Las variables que indican si existe una función (`os_cc_*`, `os_tdisp_enabled`, `os_dma_buf_enabled`, `os_imex_channel_is_supported`) valen `NV_FALSE`.
 
-Cada stub registra su primera llamada con `nvxnu_stub_hit()` y la marca `NVRM-xnu: STUB <función>`, la misma del kext del fork. Así las medidas de K0d se pueden repetir con nuestro controlador. La tabla completa, con el valor y el origen de cada uno, está en `kernel/xnu/gen/stubs.csv`.
+Cada stub registra su primera llamada con `nvxnu_stub_hit()` y la marca `NVRM-xnu: STUB <función>`, la misma del kext de la referencia. Así las medidas de K0d se pueden repetir con nuestro controlador. La tabla completa, con el valor y el origen de cada uno, está en `kernel/xnu/gen/stubs.csv`.
 
 **Precisión sobre D-K16.** De los 19 símbolos que solo existen con `NV_LINUX`, los de cgroups siguen el fallback de NVIDIA para los otros unix. En uno de ellos eso es un éxito auténtico, no fingido:
 - `os_dmem_cgroup_try_charge` devuelve `NV_OK` con el pool a `NULL`. Sin controlador de cgroups no hay límite que superar.

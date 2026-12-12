@@ -5,7 +5,7 @@
 # Output: k1-results/todo-<date>/ plus the collect directory that k1_collect.sh prints.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
-M=${1:-$HOME/nullmoth-claude/k1/metaltest-src}
+M=${1:-$HOME/xnu-nvg-work/k1/metaltest-src}
 [ -x "$M/build/MetalTest" ] || { echo "k1_todo.sh: no MetalTest in $M/build"; exit 2; }
 sysctl -n kern.bootargs | grep -q 'xnvg=1' || { echo "k1_todo.sh: this is not a K1 boot"; exit 2; }
 D=$X/k1-results/todo-$(date +%Y%m%d-%H%M%S); mkdir -p "$D/nuvc" || exit 2

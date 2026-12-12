@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Written from CTA-861-G (the HDR Static Metadata Data Block, extended tag 6; the Colorimetry Data Block, extended
- * tag 5) and VESA E-EDID 1.4 (the CTA-861 extension, tag 0x02). Reference for what to publish: the fork's NVGFramebuffer
+ * tag 5) and VESA E-EDID 1.4 (the CTA-861 extension, tag 0x02). Reference for what to publish: the reference driver's NVGFramebuffer
  * (HDR attributes); no code taken from it.
  *
  * This only reads and decides. Putting an HDR signal on the wire needs the scanout surface in a float or 10-bit

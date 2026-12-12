@@ -12,7 +12,7 @@
 
 ## 1. Censo SPI: lo que los frameworks de Apple piden al plugin
 
-**Hallazgo principal: la superficie privada es mucho menor de lo que suponía el diseño.** En el fork, solo `NVMTLDevice` hereda de una clase privada de Apple (`MTLIOAccelDevice`, y esta de `_MTLDevice`). Buffers, texturas, colas, command buffers, encoders, pipelines, heaps y eventos son subclases de `NSObject` que cumplen los protocolos públicos de Metal. Se ve en el registro, porque todo método heredado de esas clases lo implementa `NSObject`, y se confirma en las declaraciones `@interface` del fork. Con eso, MetalTest pasa 45 de 45.
+**Hallazgo principal: la superficie privada es mucho menor de lo que suponía el diseño.** En la referencia, solo `NVMTLDevice` hereda de una clase privada de Apple (`MTLIOAccelDevice`, y esta de `_MTLDevice`). Buffers, texturas, colas, command buffers, encoders, pipelines, heaps y eventos son subclases de `NSObject` que cumplen los protocolos públicos de Metal. Se ve en el registro, porque todo método heredado de esas clases lo implementa `NSObject`, y se confirma en las declaraciones `@interface` de la referencia. Con eso, MetalTest pasa 45 de 45.
 
 Clasificación de los 526 pares observados:
 
@@ -21,7 +21,7 @@ Clasificación de los 526 pares observados:
 | heredado de una base de Apple | 241 | todos en el dispositivo (225 de `_MTLDevice` y 16 de `MTLIOAccelDevice`). NVGMetal los obtiene gratis al heredar de `MTLIOAccelDevice` |
 | contrato que implementa el plugin | 141 | lo que NVGMetal tiene que implementar: 53 en el dispositivo y 88 en el resto de clases. Casi todo son métodos de los protocolos públicos |
 | heredado de `NSObject` u override de `NSObject` | 85 | sin contenido de Metal |
-| interno del fork (`nvmtl*`, `nv*`) | 45 | mecánica propia del fork: no es contrato y no se reproduce |
+| interno de la referencia (`nvmtl*`, `nv*`) | 45 | mecánica propia de la referencia: no es contrato y no se reproduce |
 | clases de Apple en sí | 14 | `initWithAcceleratorPort:`, el pool de memoria compartida de `MTLIOAccelDevice` y `_MTLDeviceFeatureQueries` |
 
 Selectores privados que el plugin implementa y Apple le pide (no aparecen en las cabeceras públicas del SDK):
@@ -98,18 +98,18 @@ Hay colas de sobra para el reparto de [02](02-modelo-ejecucion.md) §4.1. Las co
 - El origen del heap de host de 1,5 GiB.
 - Escribir `metal/docs/spec/spi-census.md` (selector, semántica observada y prueba), empezando por los 18 selectores privados del dispositivo.
 
-## 4. Segunda ventana (2026-12-03, 22:05 UTC): fable-v0 y censo de `extra` y de la ventana
+## 4. Segunda ventana (2026-12-03, 22:05 UTC): legacy-v0 y censo de `extra` y de la ventana
 
-Datos en la carpeta del proyecto `independencia-nullmoth/mac2/`. Guarda limpia: WindowServer siguió en el PID 204 y `nvrm_xid_count` en 16.
+Datos en la carpeta del proyecto `independencia-ref/mac2/`. Guarda limpia: WindowServer siguió en el PID 204 y `nvrm_xid_count` en 16.
 
-**RMT fable-v0 contra NVRM.kext: PASS 17/17.**
+**RMT legacy-v0 contra NVRM.kext: PASS 17/17.**
 - RM 620.70.06, PCI 10de:2d83.
 - Bits `TOKEN_MAP | EVENT_REASON` (0x3).
 - Índice de cliente 409.
 - Evento con timeout 0: razón 1 ("solo se leyó la cuenta").
 - El adaptador rechazó el escape prohibido y el CHECK_VERSION de tamaño incorrecto sin que llegaran al kernel.
 
-Con esto, `fable-v0` (PR #9, ya integrado) cumple las operaciones de solo lectura del contrato RMT. El siguiente paso es que vfd lo use, con MetalTest completo como prueba de que el comportamiento no cambia.
+Con esto, `legacy-v0` (PR #9, ya integrado) cumple las operaciones de solo lectura del contrato RMT. El siguiente paso es que vfd lo use, con MetalTest completo como prueba de que el comportamiento no cambia.
 
 **Censo SPI:**
 - `extra`: PASS 3 y UNSUPPORTED 3 (ASTC, sparse y tile shaders, por familia Apple). Cubre MetalFX temporal, Metal 4 y librerías dinámicas.

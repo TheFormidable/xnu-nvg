@@ -1,6 +1,6 @@
 # Pendientes de xnu-nvg (inventario único, actualizado 12-dic 2026)
 
-Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-FABLE.md`, `docs/K1-PLAN.md`,
+Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-REFERENCIA.md`, `docs/K1-PLAN.md`,
 `docs/historico/PLAN-ESCRITORIO.md`, `docs/historico/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
 Es un inventario, no un plan: solo lectura del código. Nada de esto está validado en GPU salvo lo marcado "K1 OK".
 
@@ -20,7 +20,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 
 | # | Problema | Estado | Prio | K1 |
 |---|---|---|---|---|
-| 0.1 | Apps no refrescan menús/contenido hasta cerrar y reabrir (chat de Claude no se actualiza al responder o escribir) | **ARREGLADO en el K1 del 11-dic 20:50Z** (NVGFB 0.1.10: vblank siempre que haya manejador, como el fork; NVGMetal `k1plan2`: ruta CPU por defecto para pitch no alineado). Se deja B3 como regresión. Historia del análisis: **arreglo candidato 11-dic (nube):** la ruta P3 (último escalón, copia por CPU) decidía releer solo por la *semilla* de la IOSurface, que solo cambia con escrituras de CPU; una escritura de GPU de la app (hold retirado o `SURF_DIRTY`) deja la semilla igual y NVGA lo marca como "solo VRAM válida". Ahora P3 también relee en ese caso (el bloqueo de CPU hace el page-off y el siguiente uso se salta); el fork hace lo mismo con una generación VRAM además de la semilla. P2 (copia GPU) ya copiaba en cada command buffer, no está afectada. Falta confirmar en K1 que WS usa P3 para esas ventanas (log `by the CPU route`). Limitación: un page-off de un tercero entre dos usos ocultaría una escritura (NVGA no tiene contador de generación). Antes: Sospecha: ruta de copia (P3) de WS para ventanas pequeñas sin import directo; la copia solo se relee si cambia el contador de la superficie. Falta la hora exacta de un caso para cruzar con el log. Quizá lo explique 0.4 (cada caída de WS reinicia con estado a medias) | P0 | sí (log) |
+| 0.1 | Apps no refrescan menús/contenido hasta cerrar y reabrir (chat de Claude no se actualiza al responder o escribir) | **ARREGLADO en el K1 del 11-dic 20:50Z** (NVGFB 0.1.10: vblank siempre que haya manejador, como la referencia; NVGMetal `k1plan2`: ruta CPU por defecto para pitch no alineado). Se deja B3 como regresión. Historia del análisis: **arreglo candidato 11-dic (nube):** la ruta P3 (último escalón, copia por CPU) decidía releer solo por la *semilla* de la IOSurface, que solo cambia con escrituras de CPU; una escritura de GPU de la app (hold retirado o `SURF_DIRTY`) deja la semilla igual y NVGA lo marca como "solo VRAM válida". Ahora P3 también relee en ese caso (el bloqueo de CPU hace el page-off y el siguiente uso se salta); la referencia hace lo mismo con una generación VRAM además de la semilla. P2 (copia GPU) ya copiaba en cada command buffer, no está afectada. Falta confirmar en K1 que WS usa P3 para esas ventanas (log `by the CPU route`). Limitación: un page-off de un tercero entre dos usos ocultaría una escritura (NVGA no tiene contador de generación). Antes: Sospecha: ruta de copia (P3) de WS para ventanas pequeñas sin import directo; la copia solo se relee si cambia el contador de la superficie. Falta la hora exacta de un caso para cruzar con el log. Quizá lo explique 0.4 (cada caída de WS reinicia con estado a medias) | P0 | sí (log) |
 | 0.2 | Escritorio "se siente lento" / sin sensación de aceleración | Sin medir (Isaac: "lo miramos luego"); ~30 page-on/s bajados con NVGA 0.6.24/0.6.26; faltan PAT WC (B10) y medir D5. Candidatos: copia por CPU de P3, WS que cae/reinicia, coste de CPU por command buffer (D5 #133 sin medir en RTX) | P0 | sí |
 | 0.3 | Pantalla negra / cuelgue de WindowServer al cambiar la tasa de refresco | **ARREGLADO**: negro (NVGFB 0.1.8) y cuelgue en `finishTransactionQueue` (NVGA 0.6.27–0.6.29, K1 11-dic 22:45; ver K1-PLAN). Mantener B4 como regresión. Antes: sin causa. Hay que ver el modeset en NVGFB/DSP con el log del momento (nvgfb-flips, display-out). Salida de emergencia conocida: desenchufar HDMI | P0 | sí |
 | 0.4 | Launchpad tumba WindowServer | Arreglo subido (0c3e1a4: la tabla del *hazard tracker* local crecía y dejaba punteros colgados; ASan lo reproducía). **Sin confirmar en GPU** (pendiente `nvgmetal_install.sh install` y probar) | P0 | sí |
@@ -37,7 +37,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 | DPMS-off sin validar en tarjeta | | P2 | sí |
 | Emitir HDR | Solo se lee la capacidad (`nvg-hdr`). Falta superficie FP16/PQ y atributo IOGraphics; monitor SDR → no validable aquí | P3 | sí |
 | Rotación, DSR, surround, multi-head, sueño/despertar | Sin código | P2 | sí |
-| Cola de bloques VRAM por clase y borrado por copy engine | Hueco frente al fork | P3 | sí |
+| Cola de bloques VRAM por clase y borrado por copy engine | Hueco frente a la referencia | P3 | sí |
 | DDC/I2C y retroiluminación | No los expone la KAPI de NVKMS (no aplica a este monitor) | — | — |
 | Hotplug/EDID con otros monitores | Solo validado con el MSI MP242L | P2 | sí |
 
@@ -51,7 +51,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 | Perf bad-ring: valores reales de tracker/count del RM | Pendiente | P2 | sí |
 | TODO(spec 08 §1) fbreg: campos de la display machine | Resuelto en §11.9 para 25G342/24G517; confirmar offsets en 24H241 con el K1 | P2 | sí |
 | TODO T4 (A8 §12.5): comprobar elección de A8 en K1 | Sin hacer | P2 | sí |
-| Desalojo de residencia (res2_evict_hook) | Hueco frente al fork; hace falta el registro de uso de MTL (4.3) | P2 | sí |
+| Desalojo de residencia (res2_evict_hook) | Hueco frente a la referencia; hace falta el registro de uso de MTL (4.3) | P2 | sí |
 | Multi-GPU | Sin probar (solo 1 GPU) | P3 | sí |
 | Pruebas de PerformanceStatistics (spec 08) | Sin hacer | P3 | sí |
 | 2.º bind del mismo plano/proceso lo rechaza NVGA | Limita la ruta P2 (copia GPU) | P2 | nube |
@@ -113,7 +113,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 | Constantes de función de estructura/array | Metal solo admite constantes escalares y vectoriales (`[[function_constant(n)]]` sobre struct/array no compila en Apple), así que el rechazo es correcto; sin trabajo pendiente | — | — |
 | ~~Atómicos de threadgroup: solo add/sub/load/store~~ **Hecho 12-dic** con pb49 (K1 22:45, 52 shaders, memoria compartida y buffer dan las mismas palabras, resultado usado o ignorado da la misma llamada): xchg 0, add 1, and 3, or 5, xor 6, max con signo 7, min con signo 8, max sin signo 9, min sin signo 10, cas 14 (palabra = op<<16\|1; en cas el 2.º argumento es el valor nuevo y el 4.º el de comparación). air2nvvm los emite (`check_tg_atomics.sh`, fixture `tg_atomics_ops.ll`); tabla en `results/620.70.06-sm120/dialect/pb49-atomic-op-words.txt`. Float y 64 bits en compartida siguen rechazados (sin medir); ops 2 y 4 sin ver. Falta validar en GPU | Hecho | K1 |
 | Fetch `[[color(n)]]` por copias (#180) | Sin MSAA; sobrescribe el binding de la app en ese slot; sin GPU | P2 | sí |
-| 13 `tile_*` (imageblock) pasan por gemelos no-tile | Wrapper compute del fork solo haría falta para juegos; sin decidir | P3 | — |
+| 13 `tile_*` (imageblock) pasan por gemelos no-tile | Wrapper compute de la referencia solo haría falta para juegos; sin decidir | P3 | — |
 | Blend premultiplicado desde pb44; spills en fragment grandes | Vigilar | P3 | sí |
 | Precisión ULP (#20/#176): `metal_math` | Fusionado, host OK, sin GPU en 24H241. PR #20 queda abierto como borrador (superado). Decisión de Isaac: Metal estricto por defecto, aproximado experimental por app | P2 | sí |
 | `static_init air.convert.f.f32.u.i1` (VT) y FC sin definir = 0 | Visto en el 29.º; confirmar corregido | P2 | sí |
@@ -122,12 +122,12 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 
 | Pendiente | Detalle | Prio | K1 |
 |---|---|---|---|
-| **Cuelgue en detach de XnuNvgRM** ("stalling for detach"), también al apagar | Sin spindump nunca: hay que correr `sudo spindump -notarget 10` en el próximo cuelgue. Informe: `/mnt/project-files/shutdown-stall-1528-disco-fork.txt` (IOServiceTerminateThread, sin frames xnu-nvg). Causa probable en el close de XnuNvgRMT (#100 `nvgRmNewClient`) | P0 | sí |
+| **Cuelgue en detach de XnuNvgRM** ("stalling for detach"), también al apagar | Sin spindump nunca: hay que correr `sudo spindump -notarget 10` en el próximo cuelgue. Informe: `/mnt/project-files/shutdown-stall-1528-disco-referencia.txt` (IOServiceTerminateThread, sin frames xnu-nvg). Causa probable en el close de XnuNvgRMT (#100 `nvgRmNewClient`) | P0 | sí |
 | Pánico `IODeviceMemory::metaClass` (arreglado 73f264f); auditado, ningún otro `metaClass` por cast | Confirmar tras arranques largos | P2 | sí |
 | 18 desmontajes sucios APFS en 13 h | Isaac pidió dejarlo; el riesgo son los apagados forzados con pantalla negra y pánicos (los dos de 01:19/01:21 corregidos en 0.6.14). **Mínimos reinicios**. Sin IOMMU en AMD: un fallo de driver podría escribir fuera | P2 | — |
 | ASPM L1 (plan hecho, sin enganchar), RTD3 (exige `_PR3`, portátil), PAT write-combining (por defecto desde el 12-dic; `nvgpatwc=0` apaga) | Leer `xnvg-pat` / `xnvg-pcie` primero | P2 | sí |
 | BAR1 de 64 MiB bajo K1 | Rendimiento de subida; PAT/ReBAR | P2 | sí |
-| `fence_table`/`evwait`/`chan_note`/`dma` del fork | No aplican (contrato con NVK); equivalentes propios | — | — |
+| `fence_table`/`evwait`/`chan_note`/`dma` de la referencia | No aplican (contrato con NVK); equivalentes propios | — | — |
 | Suspend/resume, reset, fault recovery físicos | Sin probar | P2 | sí |
 | Política BAR1 grande arranque/apagado, DMA/IOMMU | Hueco | P3 | sí |
 
@@ -174,7 +174,7 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | Salida IOSurface sin copia (hoy parte del vídeo copia por CPU) | Límite NVGA nv12 plano 1 (2) | P2 | sí |
 | Codificación: B-frames, multi-tesela, capas; registro VT del encode | `test_venc` es un doble, no produce flujo real | P2 | sí |
 | 4:2:2/4:4:4, PAFF | Pendiente | P3 | — |
-| VP9/AV1 en RTX 50: limitación indicada por el fork | Verificar | P3 | sí |
+| VP9/AV1 en RTX 50: limitación indicada por la referencia | Verificar | P3 | sí |
 
 ## 11. Audio HDMI/DP y selección de GPU
 
@@ -198,7 +198,7 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 
 | Pendiente | Detalle | Prio | K1 |
 |---|---|---|---|
-| Safari no usa la GPU por su sandbox | Mismo problema que NullMoth; sin ruta | P2 | sí |
+| Safari no usa la GPU por su sandbox | Mismo problema que la referencia; sin ruta | P2 | sí |
 | Firefox/Chromium/WebGL/WebGPU: matriz de apps sin hacer | | P2 | sí |
 | Screen sharing / captura de WS (Firefox/OBS/Zoom): latencia sin medir | | P2 | sí |
 | App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
@@ -214,7 +214,7 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 
 - El Mac: compilar solo con Remote Control; ObjC y kexts **no se compilan en la nube**. Los comandos instalan desde `/Users/ike/xnu-nvg`; `restore` existe para NVGMetal, NVGA y NVGFB (volver a `nvgfb-015` si 017 deja negro).
 - Boot-args K1 mínimos: `-v xnvg=1` (más `xnvgbar1=0x7c00000000`; ver K1-PLAN). Stick con `k1uvm-acc` (RMP #100); con `k1uvm-zero` WS no tiene ICD.
-- Reglas permanentes: nunca simular GPU/RM/fences/extensiones; no quitar validaciones; no parchear libs NVIDIA; no copiar código del fork (PolyForm NC), solo guía de comportamiento.
+- Reglas permanentes: nunca simular GPU/RM/fences/extensiones; no quitar validaciones; no parchear libs NVIDIA; no copiar código de la referencia (PolyForm NC), solo guía de comportamiento.
 - `lldb` en el K1 abre ventana de admin: no usarlo. No relanzar con `relogin` para F4: WS no reinicia.
 - Sin credenciales GitHub en el Mac: push desde la nube o Isaac.
 - Cifras de paridad (RMP ~90, FBR ~85, ACC ~72, MTL ~76) son estimaciones estructurales, no validación.
@@ -238,12 +238,12 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | Diseñar ASTC, sparse y tile | ASTC no soportado; sparse/tile sin GPU |
 | Llevar lo estable a main | main atrasado respecto a 24H241 |
 | Cerrar la fuga del actualizador de NGX | Hecho (#39) |
-| Validar MetalTest en el driver propietario | Solo diagnóstico, sin plugin del fork |
+| Validar MetalTest en el driver propietario | Solo diagnóstico, sin plugin de la referencia |
 | Auditar nvdriver / Redactar informes / Instalar NVGMetal en GPUBundles | Sin pendientes propios |
 
 ## 17. Boot-args y normas vigentes (11–12-dic)
 
 - Norma 11-dic 21:26Z: adaptar, no reimplementar ([ADAPTADORES.md](ADAPTADORES.md)); candidatos a sustituir = fetch por copias → `VK_KHR_dynamic_rendering_local_read` y paginador propio → `pageable_device_local_memory` (el segundo ya cableado y apagado: `NVG_PAGEABLE=1`, falta la reserva de VA que el K1 dirá).
-- Norma 12-dic 03:31Z: lo que escribimos nosotros (Claude) en el fork de NullMoth se puede usar directamente; lo de NullMoth sigue siendo solo guía (PolyForm-NC). Distinguir por autoría antes de traer código.
+- Norma 12-dic 03:31Z: lo que escribimos nosotros (Claude) en el driver de referencia se puede usar directamente; lo de la referencia sigue siendo solo guía (PolyForm-NC). Distinguir por autoría antes de traer código.
 - **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son por defecto (`=0` los apaga). Validado y por defecto desde el K1 del 12-dic: `nvgpatwc` (B10; `=0` apaga; subida 3,5→6,3 GB/s, CB vacío 94→77 µs, escena 156→174 FPS). Opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgace`, `NVG_VRAM_GATE`, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_TEXEL_BUFFER`.
-- **Reserva del 29 %** (copiada del fork): sustituida por el gestor de memoria unificado (#186, bajo demanda, pool de ≤2 bloques); `NVG_WS_RESERVE_MB` sigue como único override.
+- **Reserva del 29 %** (copiada de la referencia): sustituida por el gestor de memoria unificado (#186, bajo demanda, pool de ≤2 bloques); `NVG_WS_RESERVE_MB` sigue como único override.

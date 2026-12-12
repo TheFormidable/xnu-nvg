@@ -3,7 +3,7 @@
 Estado (2026-12-04): incremento 1 escrito, comprobado en la nube (§6) y compilado en el Mac (c469688), sin probar en la
 tarjeta. Incremento 2a (holds, `NVGA_HOLD_ARM_FD`, `nvga_ctl hold`) escrito y comprobado en la nube (§8). `nvga-selectors` está en
 el PR #42 (§2.1 de `NVGA-A3m-metal.md`). Por decisión de Isaac (22:50Z), la prueba física de A4 con Metal se hace con
-NVGMetal desde F2, no con el plugin del fork. Hasta entonces se valida en la nube y con `nvga_ctl surf` sobre la tarjeta,
+NVGMetal desde F2, no con el plugin de la referencia. Hasta entonces se valida en la nube y con `nvga_ctl surf` sobre la tarjeta,
 sin Metal.
 
 ## 1. Qué hay ya y qué falta
@@ -39,7 +39,7 @@ Lo que faltaba es el pegamento de IOKit, que es A4 (los puntos 1 a 3 son el incr
   devuelve `[+0xc8] + off` con `*len = [+0x40]`. `withPhysicalAddress(accel, phys, len)` crea un VidMemory ya respaldado
   (`+0xc8 = phys`, bits `0xa` en `+0xc`). `wire()` llama a `allocPhysical` (ranura 61), pone el bit `0x2` en `+0xc` y
   avisa a `vidmem_wired`.
-- El fork ponía en `+0xc8` la dirección física BAR1 de una ventana permanente. D-A4 lo prohíbe: aquí no hay ventana
+- La referencia ponía en `+0xc8` la dirección física BAR1 de una ventana permanente. D-A4 lo prohíbe: aquí no hay ventana
   permanente.
 - **Quién usa esa dirección** (análisis estático del KC de 25G342, 2026-12-04):
   - **Acceso de CPU a la VRAM:** la familia nunca mapea `+0xc8`. Su page-off por CPU (`IOAccelResource2::pageoffWithCPU`
@@ -73,7 +73,7 @@ Regla: **el plano del núcleo es el único dueño de la VRAM de una IOSurface.**
 toma la VRAM del plano (la reserva si no la hay) y `deallocPhysical` solo la suelta del recurso. La VRAM se libera
 cuando el plano deja de tener concesiones, holds y recursos. `pageoff` es `nvga_cpu_lock` (espera holds, copia si la
 VRAM es más nueva) y `pageon` lo deshace. Así un lock de CPU que llega por la familia ve lo que NVGMetal escribió, y lo
-que escribe la CPU llega a NVGMetal. Es lo que el fork resolvió con sus VRAM "aparcadas": sin eso, el plugin dibujaba
+que escribe la CPU llega a NVGMetal. Es lo que la referencia resolvió con sus VRAM "aparcadas": sin eso, el plugin dibujaba
 en una VRAM que la familia ya había soltado y salían marcos negros.
 
 Sin recurso de la familia, nadie avisaría a NVGA de un lock de CPU de la IOSurface. NVGMetal **no** crea recursos de la
@@ -148,7 +148,7 @@ CPU y desbloquear, un mapeo nuevo de la VRAM ve lo escrito.
 - **Superficie → plano.** `IOSurfaceRoot::lookupSurface(id, tarea)` (la tarea tiene que tener la superficie). El plano se
   describe con los getters de IOSurface (anchos de retorno leídos en el KC) y su lado de sistema es un
   `IOSubMemoryDescriptor` del descriptor de la superficie, preparado solo durante cada copia.
-- **Lock.** Todo el núcleo va bajo el lock de la familia (`+0x88`, como lo toma la propia familia y el fork), que es el que
+- **Lock.** Todo el núcleo va bajo el lock de la familia (`+0x88`, como lo toma la propia familia y la referencia), que es el que
   tendrá la familia al llamar a `NVGAResource` en el incremento 2: un solo lock y un solo orden.
 - **Vida del plano en el incremento 1.** NVGA retiene la IOSurface mientras el plano está registrado. El plano se suelta
   (con page-off antes si la VRAM es la copia nueva; si el page-off falla, se queda) cuando no le quedan concesiones,
@@ -188,7 +188,7 @@ es el recurso (`cache+0x10`, `cache+0x54`).
 
 **`requirePageoff()`** no es virtual. Lee las palabras de validez de la familia: puntero en `+0x30`, cuenta en `+0xac`;
 `w[i]` = la memoria de sistema está al día, `w[i+6]` = la VRAM. Con el bit 14 de `+0xc` basta con que haya algo en VRAM;
-si no, hace falta un bit de VRAM que no esté en sistema. Es el mismo registro que el fork llama "validity words"
+si no, hace falta un bit de VRAM que no esté en sistema. Es el mismo registro que la referencia llama "validity words"
 (`nvAccelSurfDirty`: `w[6] |= bit; w[0] &= ~bit`; tras su page-off, `w[0] |= 1`).
 
 **Plan del incremento 2:**
@@ -243,7 +243,7 @@ la GPU vuelve a usar el recurso), y qué hace la ranura 78. Se puede ver sin Met
 
 ## 9. Incremento 2b: NVGA como caché de dispositivo de la IOSurface (paquete 1)
 
-Rama `claude/nvga-cache` sobre `claude/nvga-a4-fork-reuse`. Código: `kext/nvga_cache.cpp` (ranuras de `NVGAResource` y
+Rama `claude/nvga-cache` sobre `claude/nvga-a4-referencia-reuse`. Código: `kext/nvga_cache.cpp` (ranuras de `NVGAResource` y
 `NVGAVidMemory`, y 266/267 de `NVGAccelerator`), `kext/nvga_cache.h`, `kext/nvga_lock_owner.h`, `kext/nvga_cache_model.h`,
 `kext/nvga_surf.cpp` (grant, export y dirty por la caché), núcleo `nvga_cpu_pageoff`/`nvga_plane_vram`,
 `control/nvga_ctl_cpulock.c`. Nada de esto se declara operativo hasta pasar `nvga_ctl cpulock` en la tarjeta.
@@ -275,7 +275,7 @@ que kmutil enlace `__ZN20IOSurfaceDeviceCache10setCurrentEv` en la auxKC se comp
 
 - **Grant y export** piden primero (sin el lock de la familia) `deviceCacheForIOSurface(superficie, plano)`. La primera vez
   la familia crea `NVGAResource`: la ranura 62 mide el plano (`+0xc8` = bytes redondeados a 64 KiB, `+0xb8` = bytes por
-  fila; el fork escribía 1 en el segundo) y `NVGAVidMemory::allocPhysical` registra el plano en el núcleo **sin retener la
+  fila; la referencia escribía 1 en el segundo) y `NVGAVidMemory::allocPhysical` registra el plano en el núcleo **sin retener la
   IOSurface**, lo ata al recurso y le da VRAM con `nvga_plane_vram` (presupuesto, desalojo y page-on). Desde entonces el
   plano vive con el recurso: `NVGAResource::free` lo quita (con page-off si su VRAM es la copia nueva). Un grant sin caché
   de NVGA se rechaza (si `allocPhysical` la rechazó, con su estado, p. ej. `NVGA_ST_NO_VRAM`; si no, `NVGA_ST_UNSUPPORTED`) y se cuenta.
@@ -284,7 +284,7 @@ que kmutil enlace `__ZN20IOSurfaceDeviceCache10setCurrentEv` en la auxKC se comp
 - **Page-off** (56/57; `nvga_cache_model.h`): si la memoria de sistema está al día, nada. Si hay holds: con el lock de la
   familia soltado hasta 2 s cuando el hilo lo tiene a un nivel y NVGA no lo fijó (op 0 desde `lockSurface`; op 4 sin
   lock, que NVGA toma), o con él tomado hasta 100 ms (caminos de NVGA, que lo fijan). Tras la espera, la numeración de
-  copias del fork decide si otra copia ya hizo la suya. Copia con `nvga_cpu_pageoff` (copy engine); si el plazo se acabó,
+  copias de la referencia decide si otra copia ya hizo la suya. Copia con `nvga_cpu_pageoff` (copy engine); si el plazo se acabó,
   copia forzada (`pageoff_forced`, registrada con el pid del escritor), nunca con el plano en scan-out. `*done` es el
   resultado de la copia, pero la familia marca la memoria de sistema al día de todos modos: un fallo se registra.
 - **Page-on** (54/55): `nvga_plane_vram`.
@@ -423,7 +423,7 @@ Petición de NVGMetal para F4 (presentación, 2026-12-05), con el criterio que f
 plano**, no por si está en la ruta de presentación.
 
 - **Compositor:** la conexión de NVGA que abre `WindowServer` como cuenta de sistema (`proc_selfname` y
-  `kauth_getuid() < 500`: root y `_windowserver`), como las marcas de GPU del fork (`nvSurfGpuEscape`). El nombre solo
+  `kauth_getuid() < 500`: root y `_windowserver`), como las marcas de GPU de la referencia (`nvSurfGpuEscape`). El nombre solo
   no basta: cualquier usuario puede llamar así a un ejecutable. `NVGAUserClient::initWithTask` lo decide en el contexto
   del que abre; la primera llamada con el núcleo abierto lo registra (`nvga_compositor`), y `nvga_task_gone` lo olvida
   al cerrar la conexión (un WindowServer que se reinicia se registra de nuevo).
@@ -443,7 +443,7 @@ plano**, no por si está en la ruta de presentación.
 
 ## 11. P6: las ranuras de `NVGAResource` y `NVGAVidMemory` que quedaban rechazadas
 
-Rama `claude/nvga-p6-slots` sobre `claude/nvga-a4-fork-reuse` 391bd15 (0.5.0). Solo toca `kext/nvga_cache.cpp`,
+Rama `claude/nvga-p6-slots` sobre `NVGA A4` 391bd15 (0.5.0). Solo toca `kext/nvga_cache.cpp`,
 `nvga_cache.h`, `nvga_cache_model.h` (con su prueba) y una función nueva en `nvga_surf.cpp`; ni ABI ni núcleo ni
 backend. Cada ranura queda implementada o rechazada **por diseño**: el rechazo se cuenta en `nvga-slots` con su motivo
 en el nombre (`… refused (…)`) y ya no se anota como "sin implementar". Quién llama a cada una, leído en el SystemKC de
@@ -471,7 +471,7 @@ el K1 los vea.
 
 ## 12. P5: eventos de la familia sobre los semáforos de los escritores, y mapas de GPU reales
 
-Rama `claude/nvga-events` sobre `claude/nvga-a4-fork-reuse` 4b14912. Código: `kext/nvga_event_core.c` (C de kernel puro,
+Rama `claude/nvga-events` sobre `NVGA A4` 4b14912. Código: `kext/nvga_event_core.c` (C de kernel puro,
 probado en host), `kext/nvga_event.cpp` (IOKit, solo SDK del Mac), `rm/nvga_vamap.c` (RM, probado con su doble). Ni ABI
 ni núcleo ni `struct nvga_backend`: el RM gana `nvga_rm_sem_retain`/`nvga_rm_sem_unref` y `nvga_vamap_*`.
 
@@ -517,7 +517,7 @@ ni núcleo ni `struct nvga_backend`: el RM gana `nvga_rm_sem_retain`/`nvga_rm_se
   al escritor por perdido (paso D de `nvga_ctl cpulock`, 1,9–4 s, igual que sin P5), y llega mucho antes de los 5 s en
   que la familia reiniciaría el canal.
 - Un espejo sin nada pendiente ni esperadores durante 1 s se suelta (waiter del RM retirado, referencia devuelta).
-- **Mapas de memoria.** Los 32 rangos de la familia, que antes cubrían todos `[0, 1 TiB)` (como en el fork), son ahora
+- **Mapas de memoria.** Los 32 rangos de la familia, que antes cubrían todos `[0, 1 TiB)` (como en la referencia), son ahora
   `[2^45 + i·2^40, +2^40)`: no se solapan. `commitIntoGPUPageTable` mapea de verdad la VRAM de un plano (la
   `NVGAVidMemory` de su caché) en la dirección del mapa, en el espacio de VA de NVGA en el RM: la ventana `i` se reserva
   (NV50_MEMORY_VIRTUAL en su dirección fija) en el primer mapa, y el mapa es NV04_MAP_MEMORY_DMA con

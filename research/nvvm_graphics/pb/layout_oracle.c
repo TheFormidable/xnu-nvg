@@ -40,7 +40,7 @@
  * (n < 64; layout "band": tb_c compute, tb_g vertex + fragment), or with bindings 32+n and 480+n made
  * VK_EXT_mutable_descriptor_type {SAMPLED_IMAGE, UNIFORM_TEXEL_BUFFER} / {STORAGE_IMAGE, STORAGE_TEXEL_BUFFER} (layout
  * "mutable": tm_c compute with texel buffers, tm_x compute with ordinary textures on the same layout, tm_g graphics; the
- * fork's way). Run with the hook (pb-oracle-run.sh --texel): derive_resolved.py and the layout dumps then give the
+ * reference driver's way). Run with the hook (pb-oracle-run.sh --texel): derive_resolved.py and the layout dumps then give the
  * words of each new layout, and tm_x says whether an ordinary texture's words change with the mutable binding.
  * pb48 (second argument "tess"): tessellated draws, vertex + tessellation control + tessellation evaluation + fragment,
  * on the graphics layout with the tessellation stages added to set 0's and the push range's stage flags: tq_* (a quad
@@ -409,7 +409,7 @@ int main(int argc, char **argv) {
         VkPipelineLayout gb = mk_layout("texel-band-graphics", ci, gp);
         if (gb && caps->fragment_stores) bad |= graphics(gb, "tb_g", tx_tbv_vert, sizeof tx_tbv_vert, tx_tbf_frag, sizeof tx_tbf_frag);
         else printf("ORACLE tb_g skipped: %s\n", gb ? "no fragmentStoresAndAtomics" : "layout refused");
-        /* layout "mutable" (the fork's way) */
+        /* layout "mutable" (the reference driver's way) */
         if (caps->mutable_descriptors) {
             ci[0] = &cm.ci; ci[1] = cs[1]; ci[2] = cs[2];
             VkPipelineLayout lm = mk_layout("texel-mutable-compute", ci, cp);

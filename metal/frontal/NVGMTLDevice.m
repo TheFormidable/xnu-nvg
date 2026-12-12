@@ -185,7 +185,7 @@ static void nvg_dnrs(id self, SEL _cmd, SEL missing)
     NVGMTLLog("-[%s %s]: not implemented by NVGMetal (unrecognized selector)", object_getClassName(self), sel_getName(missing));
     ((void (*)(id, SEL, SEL))nvg_dnrs_super)(self, _cmd, missing);
 }
-/* The fork's forwarding net (plugin/NVMTLForward.m): a selector no NVGMetal class implements is not fatal. Its signature
+/* the reference driver's forwarding net (plugin/NVMTLForward.m): a selector no NVGMetal class implements is not fatal. Its signature
  * comes from Apple's own declaration of the same selector (any MTL* protocol or the system's _MTL/MTLIOAccel classes),
  * else it is synthesised from the colons; the call returns zero and is named in the log as "SPI-STUB ... NOT
  * IMPLEMENTED" (with a warning when the return is a pointer), so the list of missing selectors is closed from the
@@ -292,7 +292,7 @@ static void nvg_name_missing_selectors(void)
 + (void)load
 {
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
-     * 64 against the driver's 128) goes by the CPU route, as in NullMoth's fork (nvmtlSurfaceIn: the seed and the VRAM
+     * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
      * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
      * twice a frame and left an app's window old on K1 24H241. NVG_PRESENT_NO_COPY_ROUTE=0 brings the copy route back. */
     setenv("NVG_PRESENT_NO_COPY_ROUTE", "1", 0);
@@ -396,7 +396,7 @@ static void nvg_name_missing_selectors(void)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-/* Not a fixed share of the card (the fork holds 29% back): the budget the driver gives this process now, less a small
+/* Not a fixed share of the card (the reference driver holds 29% back): the budget the driver gives this process now, less a small
  * margin for what it charges to the same heap itself (nvg_memmgr.h). What a pool sized to it cannot get is collected,
  * moved by the pager or spilled to system memory by nvg-core. NVG_WS_RESERVE_MB (MiB, 0 = none) overrides the margin. */
 - (uint64_t)recommendedMaxWorkingSetSize

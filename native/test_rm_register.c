@@ -855,7 +855,7 @@ static int fake_os_event(void *p,uintptr_t c,uint32_t cmd,struct nvg_os_event *a
 }
 /* Stand-in for selector 6: one RM event arrives during each bounded sleep. */
 /* fake_event_reason 5 (CAPPED) or 7 (SPURIOUS): the bounded wait returns at
- * once with no count change, as Fable does when it cannot sleep. */
+ * once with no count change, as reference-driver does when it cannot sleep. */
 static unsigned fake_event_reason;
 static int fake_event_wait(void *p,uintptr_t c,uint32_t seen,uint32_t us,uint64_t *out){
     (void)p;(void)c;assert(us<=100000);
@@ -2326,7 +2326,7 @@ int main(void){
             struct nvg_rm_free ef2={.root=oroot.object,.parent=osa.object,.object=0xbeef0405};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_FREE,&ef2)&&!ef2.status&&rm_event_frees==2&&closes==closes0+1);
         }
-        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed host/RM poll, aliases and failure atomicity, ms-scale bounded CAPPED/SPURIOUS back-off");
+        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, reference-driver identity, single registration, dataless kernel-count readiness, mixed host/RM poll, aliases and failure atomicity, ms-scale bounded CAPPED/SPURIOUS back-off");
     }
     /* Prepare the real worker hierarchy for a multi-channel fixture. */
     struct nvg_class_list channel_classes={0};
