@@ -530,6 +530,10 @@ static int nvml_check(void) {
     G(f_da, nvmlDeviceGetArchitecture) G(f_et, nvmlInternalGetExportTable) G(f_es, nvmlErrorString)
 #undef G
     int (*uuidf)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))g_dlsym(h, "nvmlDeviceGetUUID");
+    /* read-only P-state and graphics clock (s148/cuda-perf-boost.md): shows whether a CUDA boost outlived its process.
+     * Optional: a refused or missing query is printed with its error and never changes the NVML verdict. */
+    int (*pstatef)(void *, int *) = (int (*)(void *, int *))g_dlsym(h, "nvmlDeviceGetPerformanceState");
+    int (*clockf)(void *, int, unsigned *) = (int (*)(void *, int, unsigned *))g_dlsym(h, "nvmlDeviceGetClockInfo");
     static const unsigned char etbl_id[16] = { 0xc4,0xfe,0x3e,0x6c,0xc9,0x8f,0x6c,0x4e,0xa3,0x27,0xee,0x69,0x6e,0x12,0xf7,0xc4 };
     t0 = now_ms();
     int r = nvmlInitWithFlags(0);
@@ -548,6 +552,11 @@ static int nvml_check(void) {
         if (!q && chiparch) q = chiparch(d, &chip);
         char uuid[96] = ""; int qu = uuidf ? uuidf(d, uuid, sizeof uuid) : -1;   /* the DLSS snippet's own path */
         printf("NVML device %u: rc=%d (%s) arch=%u chip=0x%x ngx_arch=0x%x uuid_rc=%d uuid=%s\n", i, q, nvmlErrorString(q), a, chip, q ? 0 : ngx_arch(a, chip), qu, qu ? "" : uuid);
+        if (!q) {
+            int ps = -1; unsigned gr = 0, mem = 0;
+            int qp = pstatef ? pstatef(d, &ps) : -1, qg = clockf ? clockf(d, 0, &gr) : -1, qm = clockf ? clockf(d, 2, &mem) : -1;   /* NVML_CLOCK_GRAPHICS, NVML_CLOCK_MEM */
+            printf("NVML_PSTATE device %u: pstate_rc=%d pstate=P%d graphics_rc=%d graphics_mhz=%u mem_rc=%d mem_mhz=%u\n", i, qp, ps, qg, gr, qm, mem);
+        }
         if (!q && a >= 6 && ngx_arch(a, chip) > best) best = ngx_arch(a, chip);
     }
     show_optional("nvml_initialised");
@@ -627,6 +636,17 @@ static int ngx_stats_ok(const char *what, const ngx_stats *st, float mae_max) {
     for (int c = 0; c < 3; c++) if (fabsf(st->out_mean[c] - st->ref_mean[c]) > 0.02f) ok = 0;
     return ok;
 }
+/* NVG_NGX_SUSTAIN=N (1..1000): after each feature's checked evaluations, N more back to back with the same inputs and
+ * no CPU comparison between them, then one comparison of the last output. The checked sequence reads back and
+ * compares 2 MPix on the CPU after every evaluation, so the GPU idles most of the time and its DVFS settles at a low
+ * P-state once the ICD's 2 s boost ends (K1 boot 12, k1perf: RR in P5 at ~800 MHz, a sustained load stays in P0).
+ * These evaluations keep the GPU busy, so their submit -> fence times are comparable with a game's. Labels carry
+ * "sustain"; s148/fence_latency.py groups them apart. */
+static int ngx_sustain_count(void) {
+    const char *e = getenv("NVG_NGX_SUSTAIN");
+    int n = e ? atoi(e) : 0;
+    return n >= 1 && n <= 1000 ? n : 0;
+}
 static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
 #define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE NGX_FAIL missing %s\n", #n); return 2; }
     typedef int (*f_v)(void); typedef int (*f_u)(uint32_t);
@@ -651,6 +671,7 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, pool, 0, 1 };
     VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
     VkCommandBuffer cmd; int rc = 0, r; ngx_stats st;
+    const int sustain = ngx_sustain_count();
     /* one recorded call, submitted and waited; r is the call's NVSDK_NGX_Result */
 #define RUN(label, call) do { vkResetCommandPool(dev, pool, 0); vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi); \
         r = (call); vkEndCommandBuffer(cmd); printf("%s -> 0x%x\n", label, r); fflush(stdout); if (r == 1) submit_wait(dev, q, cmd, label); fence_mark(label); } while (0)
@@ -665,6 +686,16 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
         if (!ngx_stats_ok(l, &st, 0.05f) && i == 3) sr_ok = 0;
     }
     printf("RT_PROBE DLSS_SR_PATTERN %s\n", sr_ok ? "PASS" : "MISMATCH");
+    if (sr_ok && sustain) {
+        int ok = 1;
+        for (int i = 0; ok && i < sustain; i++) {
+            char l[64]; snprintf(l, sizeof l, "DLSS SR eval2 sustain #%d", i);
+            RUN(l, nvg_ngx_probe_dlss_eval2(cmd, 1, 0));
+            if (r != 1) ok = 0;
+        }
+        if (ok && (nvg_ngx_probe_dlss_stats(&st) || !ngx_stats_ok("DLSS SR eval2 sustain last", &st, 0.05f))) ok = 0;
+        printf("RT_PROBE DLSS_SR_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+    }
     nvg_ngx_probe_dlss_release();
     /* 2. DLAA 1920x1080 -> 1920x1080 */
     unsigned iw = 0, ih = 0, mnw = 0, mnh = 0, mxw = 0, mxh = 0;
@@ -718,6 +749,16 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
             if (r != 1 || nvg_ngx_probe_rr_stats(&st)) { rr_ok = 0; break; }
             if (!ngx_stats_ok(l, &st, 0.10f) && i == rrn - 1) rr_ok = 0;
         }
+        if (rr_ok && sustain) {
+            int ok = 1;
+            for (int i = 0; ok && i < sustain; i++) {
+                char l[64]; snprintf(l, sizeof l, "DLSS RR eval sustain #%d", i);
+                RUN(l, nvg_ngx_probe_rr_eval(cmd, 1, 0));
+                if (r != 1) ok = 0;
+            }
+            if (ok && (nvg_ngx_probe_rr_stats(&st) || !ngx_stats_ok("DLSS RR eval sustain last", &st, 0.10f))) ok = 0;
+            printf("RT_PROBE DLSS_RR_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+        }
         nvg_ngx_probe_rr_release();
     }
     printf("RT_PROBE DLSS_RR %s\n", rr_ok ? "PASS" : ra == 1 ? "MISMATCH" : "UNAVAILABLE");
@@ -733,6 +774,22 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
         if (fg_ok) {
             RUN("DLSS FG eval 0->16 (2x)", nvg_ngx_probe_fg_eval(cmd, 0, 16, 1, 1, 0));
             if (r != 1 || nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok("DLSS FG generated frame 1/1", &st, 0.05f)) fg_ok = 0;
+        }
+        if (fg_ok && sustain) {
+            /* FG keeps the previous backbuffer itself: repeating 0 -> 16 makes its history 16 -> 16 and the output the current
+             * frame (k1sus1). So the scene moves on 16 px per call, as a game's would: call i is 16(i+1) -> 16(i+2), the same
+             * -16 px motion, and the reference (the 64 px periodic pattern at the midpoint) follows prev/cur. */
+            int ok = 1;
+            for (int i = 0; ok && i < sustain; i++) {
+                char l[64]; snprintf(l, sizeof l, "DLSS FG eval %d->%d (2x) sustain #%d", 16 * (i + 1), 16 * (i + 2), i);
+                RUN(l, nvg_ngx_probe_fg_eval(cmd, 16 * (i + 1), 16 * (i + 2), 1, 1, 0));
+                if (r != 1) ok = 0;
+            }
+            if (ok && (nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok("DLSS FG eval sustain last", &st, 0.05f))) ok = 0;
+            printf("RT_PROBE DLSS_FG_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+            /* MFG below starts from 16 -> 32: put the history back at 16 with a reset, as the checked sequence starts with one */
+            RUN("DLSS FG eval reset (16->16) before MFG", nvg_ngx_probe_fg_eval(cmd, 16, 16, 1, 1, 1));
+            if (r != 1) mfg_ok = 0;
         }
         for (unsigned i = 1; mfg_ok && i <= 3; i++) {
             char l[64]; snprintf(l, sizeof l, "DLSS MFG eval 16->32 (4x) frame %u/3", i);
