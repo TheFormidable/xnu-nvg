@@ -323,18 +323,9 @@ static uint64_t po_now(void *x) { (void) x; return now_ns(); }
 
 static struct nvga_po_stats g_po;   // under the family's lock
 
-static bool pageoff_bound(NVGAResource *r)
+// Under the family's lock (let go and taken again while it waits for the holds): plane r's system memory made current.
+static bool pageoff_plane(NVGAccelerator *a, NVGAResource *r, void *me)
 {
-    NVGAccelerator *a = nvgak::accelerator();
-    void *me = self_thread();
-    bool took = false;
-    if (!nvga_owner_held(&g_owner, me)) {
-        if (!a || !nvgak::fam_lock_unpinned(a)) {
-            NVGA_NOT_YET("NVGAResource::pageoff (no family lock)");
-            return false;
-        }
-        took = true;
-    }
     bool ok = false;  // a vanished plane or exhausted retry budget is not a completed copy
     for (int round = 0; round < 4 && r->nv.id; round++) {
         struct nvga_plane *p = core_plane(nvgak::a4_core(a), r->nv.id, r->nv.plane);
@@ -381,11 +372,49 @@ static bool pageoff_bound(NVGAResource *r)
         }
         break;
     }
+    return ok;
+}
+
+static bool pageoff_bound(NVGAResource *r)
+{
+    NVGAccelerator *a = nvgak::accelerator();
+    void *me = self_thread();
+    bool took = false;
+    if (!nvga_owner_held(&g_owner, me)) {
+        if (!a || !nvgak::fam_lock_unpinned(a)) {
+            NVGA_NOT_YET("NVGAResource::pageoff (no family lock)");
+            return false;
+        }
+        took = true;
+    }
+    bool ok = pageoff_plane(a, r, me);
+    // A4 §9.4: an IOSurface has one current device cache, and a CPU lock pages off only that one. The other planes of a
+    // two-plane surface (nv12, x420) kept what system memory had: frame 0 lost its chroma, the next ones their luma (K1
+    // 12-dic, VTPixelTransfer from 1280x720 up). Their video memory is brought down here too, while its plane is newer.
+    NVGAResource *sib[3] = { nullptr, nullptr, nullptr };
+    const uint32_t id = r->nv.id, own = r->nv.plane;
+    for (uint32_t q = 0, n = 0; id && q < 4 && n < 3; q++) {
+        if (q == own || !(sib[n] = nvgak::a4_res_of(a, id, q)))
+            continue;
+        NVGAResource *o = sib[n++];
+        struct nvga_plane *p = core_plane(nvgak::a4_core(a), id, q);
+        if (!p || (p->valid & NVGA_VALID_SYS))
+            continue;
+        if (pageoff_plane(a, o, me))
+            NVGA_SLOT("NVGAResource::pageoff: another plane of the IOSurface copied too");
+        else
+            NVGA_NOT_YET("NVGAResource::pageoff: another plane of the IOSurface not copied (CPU reads stale pixels)");
+        nvgak::cache_words(a, o);
+    }
     if (!ok)
         NVGA_NOT_YET("NVGAResource::pageoff: no completed copy");
     nvgak::cache_words(a, r);
     if (took)
         nvgak::fam_unlock_unpinned(a);
+    // released without the family's lock: a last release frees the resource, whose free takes it
+    for (NVGAResource *o : sib)
+        if (o)
+            o->release();
     return ok;
 }
 
