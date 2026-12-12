@@ -45,7 +45,7 @@ typedef struct {
     OSStatus (*copy_serializable_properties)(NVGObjectRef, CFAllocatorRef, CFDictionaryRef *);
     Boolean (*can_accept_format_description)(NVGObjectRef, CMFormatDescriptionRef);
     OSStatus (*finish_delayed_frames)(NVGObjectRef);
-    void *start_tile_session, *decode_tile, *reserved[2];
+    void *start_tile_session, *decode_tile, *finish_delayed_tiles, *reserved;   /* tiles: NULL, as H264SW leaves +34 */
 } NVGDecoderClass;
 typedef struct { void *reserved; const NVGBaseClass *base; const NVGDecoderClass *decoder; } NVGVTable;
 #pragma pack(pop)
@@ -222,7 +222,7 @@ static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v) { (void
 
 static const NVGBaseClass g_base = { 1, sizeof(NVGDecoder), NULL, NULL, finalize, copy_debug_description, copy_property, set_property, NULL, NULL };
 static const NVGDecoderClass g_decoder = { 3, start_session, decode_frame, copy_supported_property_dictionary, NULL, NULL,
-                                           can_accept_format_description, finish_delayed_frames, NULL, NULL, { NULL, NULL } };
+                                           can_accept_format_description, finish_delayed_frames, NULL, NULL, NULL, NULL };
 static const NVGVTable g_vtable = { NULL, &g_base, &g_decoder };
 
 __attribute__((visibility("default")))
