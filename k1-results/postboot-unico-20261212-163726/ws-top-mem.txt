@@ -1,0 +1,2 @@
+17:52:37 159  WindowServer 703M 0.0  rss=598560
+17:54:07 159  WindowServer 704M 0.0  rss=598872
