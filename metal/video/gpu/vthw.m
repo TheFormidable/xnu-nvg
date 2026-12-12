@@ -1,8 +1,10 @@
 /* Decodes Annex B clips (.264/.265) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
  * vthw [--sw] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control).
+ * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
 #import <Foundation/Foundation.h>
 #import <VideoToolbox/VideoToolbox.h>
+#include <dlfcn.h>
 #include "nvg_md5.h"
 #include "nvg_nal.h"
 static NSMutableArray *got; static int errs, ten; static OSStatus first;
@@ -58,4 +60,12 @@ static int clip(const char *path, int sw)
     printf("%s: hardware %s, %ld pictures, %lu frames, %lu expected, %d md5 mismatches, %d errors", path, hw == kCFBooleanTrue ? "yes" : "no", pics, (unsigned long)got.count, (unsigned long)want.count, bad, errs);
     if (errs) printf(" (first %d)", (int)first); printf(": %s\n", ok ? "PASS" : "FAIL"); return !ok;
 }
-int main(int c, char **a) { setvbuf(stdout, 0, _IOLBF, 0); int sw = c > 1 && !strcmp(a[1], "--sw"), f = 0; for (int i = 1 + sw; i < c; i++) @autoreleasepool { f += clip(a[i], sw); } return f != 0; }
+int main(int c, char **a)
+{
+    setvbuf(stdout, 0, _IOLBF, 0);
+    const char *p = getenv("NVGVIDEO_PLUGIN");          /* register our decoder in this process */
+    if (p) { void *h = dlopen(p, RTLD_NOW); OSStatus (*r)(void) = h ? dlsym(h, "NVGVideoDecoder_Register") : NULL; int e = r ? r() : -1;
+             printf("plugin: register %d%s%s, hardware H.264 %d HEVC %d\n", e, r ? "" : " ", r ? "" : dlerror(), VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1')); }
+    int sw = c > 1 && !strcmp(a[1], "--sw"), f = 0;
+    for (int i = 1 + sw; i < c; i++) @autoreleasepool { f += clip(a[i], sw); } return f != 0;
+}

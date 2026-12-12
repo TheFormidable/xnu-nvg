@@ -38,3 +38,10 @@ Recomendación: medir A y B con la misma sonda (un BNDL mínimo que registre la 
 - NVG-ACC: publicar `NVGVideoDecode` en el IORegistry cuando la cola de vídeo funcione, y la clase de user client admisible desde el sandbox si hace falta.
 - K1 (con autorización escrita de Isaac): la sonda de sandbox, luego decodificar los clips y comparar con los md5 de `gen_corpus.sh`.
 - Salida IOSurface sin copia: espera el plano 1 de nv12 de NVGA. Mientras, `acquire` entrega los planos bloqueados de la IOSurface y se copia.
+
+## `/Library/Video/Plug-Ins` no sirve; el registro es en proceso (K1, 12-dic)
+
+- Con NVGA 0.6.31 publicando `NVGVideoDecode`, VideoToolbox responde -12906 y `VTCopyVideoDecoderList` no lista el plugin. CoreMedia (`figRegistryAddResultItem`) valida cada bundle con `kFigRegistryAppleCodeSignRequirement`. Control: una copia de AppleH263.bundle refirmada ad-hoc tampoco aparece. No depende de `CMDependencies` ni de `CMClassImplementationVersion`. El ajuste `figregistry_ignore_codesign` solo se lee en sistemas internos de Apple.
+- NullMoth registra sus decodificadores desde el plugin Metal en cada proceso. Aquí: `NVGVideoDecoder_Register()` (`VTRegisterVideoDecoderWithInfo`, SPI) para avc1/hvc1/hev1. Con la GPU denegada por sandbox, `VTIsHardwareDecodeSupported` pasa a 1 y la sesión llega a `start_session`.
+- `gpu/vthw.sh` decodifica los clips así, sin instalar nada. Pendiente: que NVGMetal lo llame en los procesos que cargan VideoToolbox (no en WindowServer).
+- `VTCopyVideoDecoderList` y la conversión de formatos de VideoToolbox abren NVGMetal: una prueba «solo CPU» debe denegar `iokit-open`.
