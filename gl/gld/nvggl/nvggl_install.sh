@@ -10,11 +10,18 @@
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 T=/Library/GPUBundles/NVGGL.bundle
+# The OpenGL loader opens /System/Library/Extensions/<name>.bundle/Contents/MacOS/<name>: with the relative name NVGA
+# publishes (../../../Library/GPUBundles/NVGGL) the second <name> resolves from Contents/MacOS, i.e. to
+# /Library/GPUBundles/Library/GPUBundles/NVGGL. The executable is also put there, signed on its own.
+X=/Library/GPUBundles/Library/GPUBundles/NVGGL
 BK="/Library/Application Support/xnu-nvg/nvggl-backups"
 root() { [ "$(id -u)" = 0 ] || { echo "NVGGL_INSTALL NOT_ROOT: sudo"; exit 1; }; }
-save() {   # move the installed bundle to a new backup folder
-  [ -e "$T" ] || return 0
-  local b; b=$BK/$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$b"; mv "$T" "$b/"; echo "saved in $b"
+save() {   # move the installed bundle (and the loader-path copy) to a new backup folder
+  [ -e "$T" ] || [ -e "$X" ] || return 0
+  local b; b=$BK/$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$b"
+  [ -e "$T" ] && mv "$T" "$b/"
+  [ -e "$X" ] && mv "$X" "$b/NVGGL.loader-path"
+  echo "saved in $b"
 }
 case ${1:-status} in
 install)
@@ -28,11 +35,14 @@ install)
   chown -R root:wheel /Library/GPUBundles/.NVGGL.bundle.new; chmod -R u+rwX,go+rX,go-w /Library/GPUBundles/.NVGGL.bundle.new
   save
   mv /Library/GPUBundles/.NVGGL.bundle.new "$T"
+  mkdir -p "$(dirname "$X")"; chmod 755 /Library/GPUBundles/Library /Library/GPUBundles/Library/GPUBundles
+  cp "$T/Contents/MacOS/NVGGL" "$X"; codesign -s - --force "$X" > /dev/null; chown root:wheel "$X"; chmod 755 "$X"
   echo "NVGGL_INSTALL PASS $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16)); publish: sudo nvga_ctl publish nvgl"
   ;;
 uninstall)
   root; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
 status)
+  [ -e "$X" ] && echo "loader path: $X ($(shasum -a 256 "$X" | cut -c1-16))"
   if [ -e "$T" ]; then echo "installed: $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16))"; else echo "not installed"; fi
   ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | grep -E '"(nvga-gl|IOGLBundleName)"' || echo "NVGAccelerator: absent"
   ls "$BK" 2>/dev/null | tail -3 | sed 's/^/backup: /' || true ;;

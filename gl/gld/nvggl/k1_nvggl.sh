@@ -29,7 +29,12 @@ trap back EXIT
 sudo "$B/nvggl_publish" nvgl > "$O/3-publish.txt" 2>&1
 say "3 $(cat "$O/3-publish.txt")"
 grep -q '^NVGGL_PUBLISH PASS' "$O/3-publish.txt" || { say "NVGGL_K1 FAIL publish"; exit 1; }
+sudo fs_usage -w -f pathname gld_spy_probe > "$O/4-fs_usage.txt" 2>&1 &
+fsu=$!; sleep 2
 perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
+sleep 1; sudo pkill -INT -x fs_usage; wait "$fsu" 2>/dev/null
+grep -E 'NVGGL|GPUBundles|Renderer|/Extensions/' "$O/4-fs_usage.txt" | awk '{for (i = 1; i <= NF; i++) if ($i ~ /\//) {print $2, $i; break}}' | sort | uniq -c | sort -rn | head -15 > "$O/4-paths.txt"
+say "4p paths tried: $(tr -s ' ' < "$O/4-paths.txt" | tr '\n' ';')"
 say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | head -10 | tr '\n' ' ')"
 sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
