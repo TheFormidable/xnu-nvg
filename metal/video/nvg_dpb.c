@@ -1,5 +1,6 @@
 #include "nvg_dpb.h"
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
 void nvg_dpb_init(nvg_dpb *d, int max_frames, int num_reorder, int max_latency_plus1)
@@ -288,6 +289,106 @@ int nvg_h264_dpb_end(nvg_dpb *d, const nvg_h264_sps *sps, const nvg_h264_slice *
     while (count_used(d) > d->max_frames && count_waiting(d) > 0) if (bump(d, out, nout) < 0) break;
     release_if_free(c);
     return 0;
+}
+
+/* ---- the initial P list across a frame_num wrap */
+
+static int fn_wrap(const nvg_ref *r, uint32_t cur, int max) { return (int)r->frame_num - (r->frame_num > cur ? max : 0); }
+
+/* RefPicList0 of a P slice of a frame (8.2.4.2.1, 8.2.4.3) as indexes into cur->refs, -1 = no picture.
+ * raw: with the initial order the decoder uses, by FrameNum */
+static void p_list0(const nvg_h264_slice *sl, const nvg_cur *cur, int max, int raw, int list[33])
+{
+    int na = sl->num_ref_idx_active[0], n = 0, init[NVG_DPB_MAX_REFS];
+    for (int i = 0; i < cur->nrefs; i++) {
+        const nvg_ref *r = &cur->refs[i];
+        int k = n++;
+        for (; k > 0; k--) {                           /* short-term by descending PicNum, then long-term by ascending index */
+            const nvg_ref *q = &cur->refs[init[k - 1]];
+            int before = r->long_term != q->long_term ? !r->long_term : r->long_term ? r->lt_idx < q->lt_idx
+                       : raw ? r->frame_num > q->frame_num : fn_wrap(r, cur->frame_num, max) > fn_wrap(q, cur->frame_num, max);
+            if (!before) break;
+            init[k] = init[k - 1];
+        }
+        init[k] = i;
+    }
+    for (int i = 0; i < 33; i++) list[i] = i < na && i < n ? init[i] : -1;
+    int pred = (int)cur->frame_num, at = 0;
+    for (int c = 0; c < sl->num_l0_mod && at < na; c++) {
+        int idc = sl->l0_mod[c].idc, want = -1;
+        uint32_t v = sl->l0_mod[c].v;
+        if (idc < 2) {
+            int d = (int)((v + 1) % (uint32_t)max);
+            pred = (pred + (idc ? d : max - d)) % max;                  /* picNumLXNoWrap, which is the picture's FrameNum */
+        } else if (idc != 2) continue;
+        for (int i = 0; i < cur->nrefs; i++) {
+            const nvg_ref *r = &cur->refs[i];
+            if (idc == 2 ? r->long_term && (uint32_t)r->lt_idx == v : !r->long_term && r->frame_num == (uint32_t)pred) want = i;
+        }
+        if (want < 0) continue;
+        for (int i = na; i > at; i--) list[i] = list[i - 1];
+        list[at++] = want;
+        int o = at;
+        for (int i = at; i <= na; i++) if (list[i] != want) list[o++] = list[i];
+        for (; o < 33; o++) list[o] = -1;
+        list[na] = -1;
+    }
+}
+
+typedef struct { uint8_t *d; size_t pos; } bitw;
+static void w_bit(bitw *w, int v) { if (!(w->pos & 7)) w->d[w->pos >> 3] = 0; w->d[w->pos >> 3] |= (uint8_t)((v & 1) << (7 - (w->pos & 7))); w->pos++; }
+static void w_ue(bitw *w, uint32_t v) { int len = 0; v++; while (v >> len > 1) len++; for (int i = 0; i < len; i++) w_bit(w, 0); for (int i = len; i >= 0; i--) w_bit(w, (int)(v >> i)); }
+static void w_copy(bitw *w, const uint8_t *s, size_t from, size_t to) { for (; from < to; from++) w_bit(w, s[from >> 3] >> (7 - (from & 7))); }
+
+int nvg_h264_fix_list0(const nvg_h264_sps *sps, int cabac, const nvg_h264_slice *sl, const nvg_cur *cur, const uint8_t *nal, size_t n, uint8_t **out, size_t *outn)
+{
+    if (sl->slice_type != 0 || sl->field_pic) return 0;
+    int max = 1 << (sps->std.log2_max_frame_num_minus4 + 4), straddle = 0, good[33], raw[33];
+    for (int i = 0; i < cur->nrefs; i++) {
+        if (cur->refs[i].non_existing) return 0;       /* a command may not name such a picture */
+        straddle |= !cur->refs[i].long_term && cur->refs[i].frame_num > cur->frame_num;
+    }
+    if (!straddle) return 0;
+    p_list0(sl, cur, max, 0, good); p_list0(sl, cur, max, 1, raw);
+    if (!memcmp(good, raw, sizeof good)) return 0;
+
+    uint8_t *src = malloc(n), *rb = malloc(n + 512), *dst = malloc((n + 512) * 3 / 2 + 2);
+    if (!src || !rb || !dst) { free(src); free(rb); free(dst); return -1; }
+    size_t sn = nvg_unescape(nal, n, src), last = sn * 8;
+    while (last > 0 && !((src[(last - 1) >> 3] >> (7 - ((last - 1) & 7))) & 1)) last--;           /* one past rbsp_stop_one_bit */
+    if (sl->header_end >= last) { free(src); free(rb); free(dst); return -1; }
+    bitw w = { rb, 0 };
+    w_copy(&w, src, 0, sl->l0_mod_pos);
+    w_bit(&w, 1);
+    int pred = (int)cur->frame_num;
+    for (int i = 0; i < sl->num_ref_idx_active[0] && good[i] >= 0; i++) {
+        const nvg_ref *r = &cur->refs[good[i]];
+        if (r->long_term) { w_ue(&w, 2); w_ue(&w, (uint32_t)r->lt_idx); continue; }
+        int num = fn_wrap(r, cur->frame_num, max), d = num - pred;
+        w_ue(&w, d > 0); w_ue(&w, (uint32_t)((d > 0 ? d : d < 0 ? -d : max) - 1));
+        pred = num;
+    }
+    w_ue(&w, 3);
+    w_copy(&w, src, sl->l0_mod_end, sl->header_end);
+    size_t rn;
+    if (cabac) {                                       /* slice data starts at a byte boundary, after cabac_alignment_one_bits */
+        while (w.pos & 7) w_bit(&w, 1);
+        size_t from = (sl->header_end + 7) >> 3;
+        memcpy(rb + (w.pos >> 3), src + from, sn - from); rn = (w.pos >> 3) + sn - from;
+    } else {
+        w_copy(&w, src, sl->header_end, last);
+        while (w.pos & 7) w_bit(&w, 0);
+        rn = w.pos >> 3;
+    }
+    size_t o = 0; int z = 0;
+    for (size_t i = 0; i < rn; i++) {
+        if (z >= 2 && rb[i] <= 3) { dst[o++] = 3; z = 0; }
+        dst[o++] = rb[i]; z = rb[i] ? 0 : z + 1;
+    }
+    if (o && !dst[o - 1]) dst[o++] = 3;
+    free(src); free(rb);
+    *out = dst; *outn = o;
+    return 1;
 }
 
 /* ---------------------------------------------------------------- HEVC */

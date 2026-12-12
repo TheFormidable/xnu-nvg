@@ -938,7 +938,19 @@ static int finish_picture264(nvg_vdec *d, pic_in *pi, const nvg_h264_slice *firs
     hold_out(d, o, no, out, &nf, NVG_DPB_MAX_OUT);
     *nout = nf;
     if (rc) { say(why, wl, "the DPB has no free slot"); return NVG_VIDEO_E_STATE; }
-    rc = decode_picture(d, pi, &cur, first, NULL, why, wl);
+    /* slices whose initial list the decoder would order wrongly are sent rewritten */
+    uint8_t **own = NULL; int nown = 0;
+    for (int i = 0; i < pi->n && !rc; i++) {
+        nvg_h264_slice sl; uint8_t *nn; size_t nl;
+        if (nvg_h264_parse_slice(pi->nal[i], pi->size[i], d->sps264, d->pps264, &sl, NULL, NULL)) continue;
+        int fx = nvg_h264_fix_list0(sp, d->pps264[sl.pps_id].std.flags.entropy_coding_mode_flag, &sl, &cur, pi->nal[i], pi->size[i], &nn, &nl);
+        if (fx == 1 && !own && !(own = malloc((size_t)pi->n * sizeof *own))) { free(nn); fx = -1; }
+        if (fx < 0) { say(why, wl, "cannot rewrite the slice's reference list"); rc = NVG_VIDEO_E_NOMEM; }
+        if (fx == 1) { own[nown++] = nn; pi->nal[i] = nn; pi->size[i] = nl; }
+    }
+    if (!rc) rc = decode_picture(d, pi, &cur, first, NULL, why, wl);
+    while (nown) free(own[--nown]);
+    free(own);
     if (rc) { d->dpb.pic[cur.slot].in_use = 0; return rc; }
     rc = nvg_h264_dpb_end(&d->dpb, sp, first, &cur, o, &no);
     hold_out(d, o, no, out, &nf, NVG_DPB_MAX_OUT);

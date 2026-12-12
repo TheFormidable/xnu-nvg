@@ -1,6 +1,7 @@
 /* Unit tests the real streams cannot reach: HEVC inter-predicted short-term RPS derivation (7.4.8) from a synthetic SPS,
  * H.264 sliding window, MMCO 1-6 and frame_num gaps on hand-built slices. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "nvg_dpb.h"
 
@@ -163,11 +164,42 @@ static void test_output_slot(void)
     CHECK(seen == 11);
 }
 
+/* a P slice whose references straddle a frame_num wrap is rewritten with its list 0 spelled out; the payload bits stay */
+static void test_fix_list0(void)
+{
+    nvg_h264_sps sps[NVG_H264_MAX_SPS]; nvg_h264_pps pps[NVG_H264_MAX_PPS];
+    memset(sps, 0, sizeof sps); memset(pps, 0, sizeof pps);
+    sps[0] = mk_sps(3, 2); sps[0].valid = 1; sps[0].std.flags.frame_mbs_only_flag = 1;
+    pps[0].valid = 1; pps[0].std.num_ref_idx_l0_default_active_minus1 = 2;
+    /* first_mb 0, P, pps 0 | frame_num 1 | override 0, modification 0, adaptive marking 0, qp_delta 0 | payload 0xa5 | stop */
+    static const uint8_t nal[] = { 0x41, 0xe2, 0x34, 0xb0 };
+    nvg_cur cur; memset(&cur, 0, sizeof cur); cur.frame_num = 1; cur.nrefs = 3;
+    cur.refs[0].frame_num = 14; cur.refs[1].frame_num = 0; cur.refs[2].frame_num = 15;
+    nvg_h264_slice sl, sl2; uint8_t *o = NULL; size_t on = 0;
+    CHECK(nvg_h264_parse_slice(nal, sizeof nal, sps, pps, &sl, NULL, NULL) == 0);
+    CHECK(sl.frame_num == 1 && sl.num_l0_mod == 0);
+    CHECK(nvg_h264_fix_list0(&sps[0], 0, &sl, &cur, nal, sizeof nal, &o, &on) == 1);
+    if (o) {
+        CHECK(nvg_h264_parse_slice(o, on, sps, pps, &sl2, NULL, NULL) == 0);
+        CHECK(sl2.num_l0_mod == 3);                    /* PicNum 0, -1, -2 from 1: three steps of -1 */
+        for (int i = 0; i < 3; i++) CHECK(sl2.l0_mod[i].idc == 0 && sl2.l0_mod[i].v == 0);
+        CHECK(sl2.slice_qp_delta == sl.slice_qp_delta);
+        for (size_t i = 0; i < 9; i++) {
+            size_t a = sl.header_end + i, b = sl2.header_end + i;
+            if (a < sizeof nal * 8 && b < on * 8) CHECK(((nal[a >> 3] >> (7 - (a & 7))) & 1) == ((o[b >> 3] >> (7 - (b & 7))) & 1));
+        }
+        free(o); o = NULL;
+    }
+    cur.refs[0].frame_num = 0; cur.nrefs = 1;          /* no wrap between the references: sent as it is */
+    CHECK(nvg_h264_fix_list0(&sps[0], 0, &sl, &cur, nal, sizeof nal, &o, &on) == 0 && !o);
+}
+
 int main(void)
 {
     test_hevc_rps();
     test_h264();
     test_h264_wrap();
+    test_fix_list0();
     test_output_slot();
     printf("test_dpb_unit: %s\n", fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
