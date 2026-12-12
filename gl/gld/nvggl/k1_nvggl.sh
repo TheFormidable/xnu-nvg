@@ -44,6 +44,7 @@ log show --start "$start" --style compact --predicate 'subsystem == "com.theform
 log show --start "$start" --style compact --predicate 'process == "gld_spy_probe"' > "$O/5-probe-process.log" 2>&1
 say "5 $(grep -c 'NVGGL mapped' "$O/5-nvggl.log") processes mapped NVGGL ($(grep -oE 'mapped in pid [0-9]+' "$O/5-nvggl.log" | head -5 | tr '\n' ' ')); $(grep -c '#1 gld' "$O/5-nvggl.log") gld entry points logged; $(grep -oE 'forwarder: [0-9]+/[0-9]+' "$O/5-nvggl.log" | sort | uniq -c | tr '\n' ' ')"
 say "5n $(grep -E 'NVGGL NVIDIA' "$O/5-nvggl.log" | sed 's/^.*nvggl\] //' | head -8 | tr '\n' ';')"
+say "5e probe stderr: $(grep -vE '^GLD_SPY_PROBE' "$O/4-probe.txt" | head -8 | cut -c1-240 | tr '\n' ';')"
 loaded=$(grep -c 'nvggl=1' "$O/4-probe.txt")
 if [ "$loaded" -gt 0 ] && grep -q 'forwarder: 134/134' "$O/5-nvggl.log" && grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt"; then
   say "NVGGL_K1 PASS (GLEngine loaded NVGGL; $(grep -q 'version=\"[^\"]*NVIDIA' "$O/4-probe.txt" && grep -q 'NVIDIA took context' "$O/5-nvggl.log" && echo "NVIDIA's GL drew" || echo "Apple's GL drew") through it) $O"

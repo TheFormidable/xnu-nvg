@@ -42,7 +42,7 @@ struct nv_ctx {
     CGLContextObj cgl;
     EGLContext ctx;
     EGLSurface pb;
-    int w, h, presents;
+    int w, h, presents, cfg, failed;
     GLIFunctionDispatch apple, ours;   /* Apple's table (kept current) and what we put in */
     unsigned char mine[SLOTS];         /* slots that are NVIDIA's */
     GLuint tex, fbo;                   /* Apple-side copy target */
@@ -55,7 +55,9 @@ static int g_state;                    /* 0 untried, 1 on, -1 off for this proce
 static int g_present;
 static nvg_egl *g_e;
 static EGLDisplay g_dpy;
-static EGLConfig g_cfg;
+static EGLConfig g_cfg[2];             /* [0] RGBA8 + depth 24 + stencil 8, [1] RGBA8 only (E1's validated config) */
+static int g_ncfg;
+static EGLint (*p_get_error)(void);
 static struct nv_ctx g_ctx[NVGGL_MAX_CTX];
 static EGLSurface (*p_create_pb)(EGLDisplay, EGLConfig, const EGLint *);
 static EGLContext (*p_create_ctx)(EGLDisplay, EGLConfig, EGLContext, const EGLint *);
@@ -103,22 +105,32 @@ static int nv_open(void)
     p_create_pb = nvg_egl_proc(g_e, "eglCreatePbufferSurface");
     p_create_ctx = nvg_egl_proc(g_e, "eglCreateContext");
     p_destroy_surface = nvg_egl_proc(g_e, "eglDestroySurface");
+    p_get_error = nvg_egl_proc(g_e, "eglGetError");
     nv_read_pixels = (void *) nvg_egl_resolve("glReadPixels");
     nv_bind_fb = (void *) nvg_egl_resolve("glBindFramebuffer");
     nv_get_integerv = (void *) nvg_egl_resolve("glGetIntegerv");
     nv_finish = (void *) nvg_egl_resolve("glFinish");
     EGLDeviceEXT dev;
     EGLint nd = 0, ma, mi, nc = 0;
-    /* RGBA8, depth 24, stencil 8, pbuffer + OpenGL */
+    /* pbuffer + OpenGL, RGBA8 with depth 24 / stencil 8, and without */
     const EGLint ca[] = { 0x3033, 1, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3025, 24, 0x3026, 8, 0x3038 };
-    if (!qdev || !init || !choose || !p_create_pb || !p_create_ctx || !p_destroy_surface || !nv_read_pixels ||
+    const EGLint cb[] = { 0x3033, 1, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3038 };
+    EGLint nc2 = 0;
+    if (!qdev || !init || !choose || !p_create_pb || !p_create_ctx || !p_destroy_surface || !p_get_error || !nv_read_pixels ||
         !nv_bind_fb || !nv_get_integerv || !nv_finish || !qdev(1, &dev, &nd) || !nd ||
         !(g_dpy = nvg_egl_imports(g_e)->getPlatformDisplay(0x313F, dev, NULL)) || !init(g_dpy, &ma, &mi) ||
-        !nvg_egl_bind_api(g_e, 0x30A2) || !choose(g_dpy, ca, &g_cfg, 1, &nc) || nc != 1) {
+        !nvg_egl_bind_api(g_e, 0x30A2) || !choose(g_dpy, ca, &g_cfg[0], 1, &nc) || !choose(g_dpy, cb, &g_cfg[1], 1, &nc2) ||
+        nc + nc2 == 0) {
         nvggl_log("NVGGL NVIDIA FAIL egl setup (error 0x%x)", (unsigned) nvg_egl_host_error());
         return 0;
     }
-    nvggl_log("NVGGL NVIDIA on for %s (EGL %d.%d)%s", getprogname(), (int) ma, (int) mi, g_present ? ", present" : "");
+    if (!nc)
+        g_cfg[0] = g_cfg[1];
+    if (!nc2)
+        g_cfg[1] = g_cfg[0];
+    g_ncfg = 2;
+    nvggl_log("NVGGL NVIDIA on for %s (EGL %d.%d, configs depth %d plain %d)%s", getprogname(), (int) ma, (int) mi, (int) nc,
+              (int) nc2, g_present ? ", present" : "");
     return 1;
 }
 
@@ -155,33 +167,42 @@ static struct nv_ctx *find(CGLContextObj cgl)
     return NULL;
 }
 
-/* (re)size the pbuffer to Apple's current viewport (the drawable's size at attach) */
+/* (re)size the pbuffer to Apple's current viewport (the drawable's size at attach). First try: depth/stencil config,
+ * GL 4.1 core; then E1's validated combination (no depth, 3.3 core). Logs each refusal with the vendor's EGL error. */
 static int size_pbuffer(struct nv_ctx *c, int w, int h)
 {
     if (c->pb && c->w == w && c->h == h)
         return 1;
+    static const EGLint v41[] = { 0x3098, 4, 0x30FB, 1, 0x30FD, 1, 0x3038 }, v33[] = { 0x3098, 3, 0x30FB, 3, 0x30FD, 1, 0x3038 };
     const EGLint sa[] = { 0x3057, w, 0x3056, h, 0x3038 };
-    EGLSurface pb = p_create_pb(g_dpy, g_cfg, sa);
-    if (!pb)
-        return 0;
-    if (!c->ctx) {
-        const EGLint xa[] = { 0x3098, 4, 0x30FB, 1, 0x30FD, 1, 0x3038 };   /* 4.1 core */
-        c->ctx = p_create_ctx(g_dpy, g_cfg, NULL, xa);
+    for (int k = c->ctx ? c->cfg : 0; k < g_ncfg; k++) {
+        EGLSurface pb = p_create_pb(g_dpy, g_cfg[k], sa);
+        if (!pb) {
+            nvggl_log("NVGGL NVIDIA pbuffer %dx%d config %d refused: egl 0x%x", w, h, k, (unsigned) p_get_error());
+            continue;
+        }
         if (!c->ctx) {
+            c->ctx = p_create_ctx(g_dpy, g_cfg[k], NULL, k ? v33 : v41);
+            if (!c->ctx) {
+                nvggl_log("NVGGL NVIDIA context %s config %d refused: egl 0x%x", k ? "3.3" : "4.1", k, (unsigned) p_get_error());
+                p_destroy_surface(g_dpy, pb);
+                continue;
+            }
+            c->cfg = k;
+        }
+        if (!nvg_egl_make_current(g_e, g_dpy, pb, pb, c->ctx)) {
+            nvggl_log("NVGGL NVIDIA make current %dx%d config %d refused: egl 0x%x", w, h, k, (unsigned) p_get_error());
             p_destroy_surface(g_dpy, pb);
             return 0;
         }
+        if (c->pb)
+            p_destroy_surface(g_dpy, c->pb);
+        c->pb = pb, c->w = w, c->h = h;
+        free(c->px);
+        c->px = malloc((size_t) w * h * 4);
+        return c->px != NULL;
     }
-    if (!nvg_egl_make_current(g_e, g_dpy, pb, pb, c->ctx)) {
-        p_destroy_surface(g_dpy, pb);
-        return 0;
-    }
-    if (c->pb)
-        p_destroy_surface(g_dpy, c->pb);
-    c->pb = pb, c->w = w, c->h = h;
-    free(c->px);
-    c->px = malloc((size_t) w * h * 4);
-    return c->px != NULL;
+    return 0;
 }
 
 void nvggl_nv_after_update(const char *why_called)
@@ -213,8 +234,8 @@ void nvggl_nv_after_update(const char *why_called)
         if (vp[2] <= 0 || vp[3] <= 0)
             vp[2] = vp[3] = 64;
         if (!size_pbuffer(c, vp[2], vp[3])) {
-            nvggl_log("NVGGL NVIDIA FAIL context/pbuffer %dx%d (0x%x)", vp[2], vp[3], (unsigned) nvg_egl_host_error());
-            memset(c, 0, sizeof *c);
+            nvggl_log("NVGGL NVIDIA FAIL context/pbuffer %dx%d: context %p stays Apple's", vp[2], vp[3], (void *) cgl);
+            c->cgl = cgl, c->failed = 1;   /* not tried again */
             goto out;
         }
         c->cgl = cgl;
@@ -229,6 +250,8 @@ void nvggl_nv_after_update(const char *why_called)
                   (void *) cgl, why_called, n, NVGGL_MEMBERS, c->w, c->h, ren ? ren : "", ver ? ver : "", why);
         goto out;
     }
+    if (c->failed)
+        goto out;
     /* known context: GLEngine may have rewritten slots; Apple's new values are kept, ours put back */
     void **cur = (void **) &cgl->disp, **ap = (void **) &c->apple, **ou = (void **) &c->ours;
     unsigned redone = 0;
@@ -259,7 +282,7 @@ void nvggl_nv_flush(void)
     pthread_mutex_lock(&g_lock);
     CGLContextObj cgl = CGLGetCurrentContext();
     struct nv_ctx *c = cgl ? find(cgl) : NULL;
-    if (!c)
+    if (!c || c->failed)
         goto out;
     GLIContext r = cgl->rend;
     GLIFunctionDispatch *a = &c->apple;
