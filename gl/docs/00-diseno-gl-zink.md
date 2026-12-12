@@ -91,8 +91,8 @@ libGLdispatch/glvnd, y eglcore se carga con dlopen desde libEGL_nvidia.
 
 | Fase | Qué | Estado |
 |---|---|---|
-| E1 | `gl/egl/egl_probe.c`: plataforma device, pbuffer, contexto GL 3.3 core, triángulo en FBO y lectura por CPU | escrito, prueba de host; falta K1 |
-| E2 | drawable en la memoria de la IOSurface (`GL_EXT_memory_object_fd` con el fd de `nvg_runtime_surface`), swap = present | pendiente |
-| E3 | plugin GLD: `gen_dispatch` resuelve contra `getProcAddress` del vendor en vez de Mesa | pendiente |
+| E1 | `gl/egl/egl_probe.c`: plataforma device, pbuffer, contexto GL 3.3 core, triángulo en FBO y lectura por CPU | **PASS en K1** (RTX 5050, GL 3.3.0 NVIDIA 620.70.06, 0 píxeles erróneos), PR #230 |
+| E2 | drawable en la memoria de la IOSurface (`GL_EXT_memory_object_fd` con el fd de `nvg_runtime_surface`), swap = present | **PASS en K1** (ronda 9): import correcto; el GL no admite tiling lineal, así que dibuja en una textura optimal y la GPU copia a la IOSurface por un buffer (0 píxeles distintos). La imagen sale invertida en Y y se voltea al presentar. Falta el cero copias y el present real |
+| E3 | plugin GLD: `gen_dispatch` resuelve contra `getProcAddress` del vendor en vez de Mesa | resolver `nvg_egl_resolve` hecho (una tabla para todos los contextos: las entradas de NVIDIA buscan su contexto actual). Falta el adaptador CGL (crear/destruir/hacer actual → contexto EGL) y la guarda de layout, en el Mac |
 
 NGI añade `nvg_runtime_egl` (entrada tipada `__egl_Main`, sin búsqueda genérica de símbolos).

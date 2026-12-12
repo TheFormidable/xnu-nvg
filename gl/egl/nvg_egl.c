@@ -93,4 +93,6 @@ EGLBoolean nvg_egl_make_current(nvg_egl *e, EGLDisplay dpy, EGLSurface draw, EGL
     return 1;
 }
 
+void (*nvg_egl_resolve(const char *name))(void) { return (void (*)(void))nvg_egl_proc(g_one, name); }
+
 EGLint nvg_egl_host_error(void) { EGLint r = T.err; T.err = EGL_SUCCESS; return r; }

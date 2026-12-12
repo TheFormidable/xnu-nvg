@@ -13,6 +13,10 @@ void nvg_egl_close(nvg_egl *e);
 const nvg_egl_api_imports *nvg_egl_imports(const nvg_egl *e);
 /* The vendor's own EGL or GL entry point (getProcAddress), or NULL. */
 void *nvg_egl_proc(const nvg_egl *e, const char *name);
+/* The open vendor's entry point by name, or NULL when none is open: the resolver of gl/gld's generated dispatch table
+ * (nvggl_fill_dispatch), so the CGL dispatch slots call NVIDIA's GL directly. NVIDIA's GL entry points find their
+ * context through the vendor's own current state, so one table serves every context of the process. */
+void (*nvg_egl_resolve(const char *name))(void);
 /* eglMakeCurrent through the vendor, then this thread's current state as glvnd's libEGL would keep it. */
 EGLBoolean nvg_egl_make_current(nvg_egl *e, EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean nvg_egl_bind_api(nvg_egl *e, EGLenum api);
