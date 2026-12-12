@@ -62,6 +62,10 @@ else echo "note: no metal/frontal/compute-layout yet: the bundle refuses compute
 # the graphics layout's resolved words (pb41: rules.txt + the vertex and fragment stages' layout entries)
 if [ -f "$here/graphics-layout/rules.txt" ]; then cp -R "$here/graphics-layout" "$B/Contents/Resources/graphics-layout"
 else echo "note: no metal/frontal/graphics-layout yet: the bundle refuses render pipelines"; fi
+# the same for the tessellation layout (NVG_TESSELLATION=1, pb50/pb51): nvg_frontal_open takes "<dir>-tess" when the device was made with it
+for t in compute-layout-tess graphics-layout-tess; do
+  [ -f "$here/$t/rules.txt" ] && cp -R "$here/$t" "$B/Contents/Resources/$t"
+done
 ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
 bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
 [ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }
