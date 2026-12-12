@@ -437,6 +437,7 @@ bool NVGAccelerator::start(IOService *provider)
     // Never publish a plugin inherited from another driver or stale personality.
     removeProperty("MetalPluginName");
     removeProperty("MetalPluginClassName");
+    removeProperty("NVGVideoDecode");
     setProperty("nvga-gl", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->key);
     setProperty("nvga-metal-plugin", __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE)->key);
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
@@ -444,6 +445,17 @@ bool NVGAccelerator::start(IOService *provider)
     registerService();
     nvgak::fbreg_start(this);   // A8 (spec 01 §3 7.10-7.13, 08 §1-§3): enableAccelerator, late framebuffer registration
     return true;
+}
+
+// NVGVideoDecode: the IORegistryRequiredKey of NVGMetal's VideoToolbox decoder (metal/video/vtplugin): VideoToolbox offers it
+// only while this boolean is on the accelerator. Published with the Metal plugin (the decoder runs on NVGMetal's device), and
+// only for the nvgmetal plugin; validated on the GPU 12-dic (24/24 clips exact, PR #231). nvgavideo=0 keeps it off.
+static void nvga_publish_video(NVGAccelerator *a, bool on, const struct nvga_metal_plugin *p)
+{
+    if (on && p == &nvga_metal_plugins[0] && nvga_default_on("nvgavideo"))
+        a->setProperty("NVGVideoDecode", true);
+    else
+        a->removeProperty("NVGVideoDecode");
 }
 
 static void nvga_publish_metal(NVGAccelerator *a, bool on)
@@ -460,6 +472,7 @@ static void nvga_publish_metal(NVGAccelerator *a, bool on)
         if (!g_gl_family)
             a->removeProperty("IOGLBundleName");
     }
+    nvga_publish_video(a, on, p);
 }
 
 // Root only: {"nvga-metal": true} publishes MetalPluginName, MetalPluginClassName and IOGLBundleName (processes started
