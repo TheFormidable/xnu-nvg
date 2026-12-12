@@ -8,6 +8,17 @@
 #include <stddef.h>
 #include "rm_root.h"
 
+/* NVIDIA's own GL (EGL/eglcore, probe GL-E1). Only the exact combination observed on K1 is admitted:
+ *   flags 0xc000 = MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED (never mapped by the CPU);
+ *   attr 0x22004 = DEPTH_32|COMPR_ANY|FORMAT_BLOCK_LINEAR, VIDMEM, default page size; attr2 4 = GPU_CACHEABLE;
+ *   type 0 = IMAGE, no alignment (64x64, 0x4000 bytes asked). RM places and sizes it.
+ * Two owner tags carry it: eglcore's 0x474c0463 (the pbuffer surface) and 0x474c0000, the Vulkan ICD's tag too
+ * (the FBO's renderbuffer). Neither tag opens anything else here. */
+static inline int gl_image_profile(const struct nvg_heap_alloc *a){
+    if((a->owner!=0x474c0463u&&a->owner!=0x474c0000u)||!a->memory||a->range_begin||
+       (a->range_end&&a->range_end!=UINT64_MAX)||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
+    return a->type==0&&a->flags==0xc000u&&a->attr==0x22004u&&a->attr2==4&&!a->alignment;
+}
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
  * Range flags apply only to virtual allocations in an explicitly owned VA. */
@@ -134,7 +145,7 @@ static inline int cuda_notifier_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&4095u)&&a->size<=65536&&!a->range_begin&&!a->range_end;
 }
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
-    if(icd_heap_profile(a))return 1;
+    if(icd_heap_profile(a)||gl_image_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
