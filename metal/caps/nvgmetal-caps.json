@@ -286,7 +286,7 @@
    ],
    "test": "metaltest:formats",
    "state": "pending",
-   "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1)",
+   "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1); NVGMetal: tools/nvgmetal_textures section bc PASS on the RTX (BC1, BC7 blocks; 14th K1 out30, nvgm14-33, NVGMETAL_TEXTURES PASS 82/82); still needs MetalTest formats (15 BC formats sampled and filtered)",
    "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise",
    "frontal": "BC"
   },

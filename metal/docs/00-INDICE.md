@@ -51,7 +51,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | 10 | [Censo SPI y capacidades en el Mac](10-censo-spi-y-capacidades-mac.md) | qué SPI piden de verdad los frameworks (solo el dispositivo hereda de Apple), features decodificadas, colas y memoria |
 | 11 | [ASTC, sparse y memoria tile](11-astc-sparse-tile.md) | ASTC y memoria tile no soportados (sin hardware); sparse tier 1 viable tras ampliar vfd; sonda `test_sparse_probe` |
 | 12 | [F4: WindowServer sobre NVGMetal](12-windowserver-f4.md) | cadena CAMetalLayer → IOSurface → flip con NVGA, shaders de QuartzCore (los 16 de imageblock tienen gemelo), censo de WindowServer desde NVGMetal, secuencia K1 de F4 |
-| 13 | [Puente MetalFX → NGX](13-puente-metalfx-ngx.md) | TemporalScaler→SR/DLAA, DenoisedScaler→RR, FrameInterpolator→FG: traducción en CPU [DC] (`metal/core/nvg_mfx.c`), hipótesis H1–H6 y ronda en tarjeta pendiente |
+| 13 | [Puente MetalFX → NGX](13-puente-metalfx-ngx.md) | TemporalScaler→SR/DLAA, DenoisedScaler→RR, FrameInterpolator→FG: traducción en CPU (`metal/core/nvg_mfx.c`), hipótesis H1–H6 y ronda en tarjeta pendiente |
 | K0 | [Estudio del port del controlador XNU](K0/K0-estudio-port.md) | frontera RM↔SO de open-gpu-kernel-modules 620.70.06, decisiones D-K1..D-K11, fases K0a-K0d |
 
 ## Decisiones de Isaac (2026-12-03, 20:55 UTC)
