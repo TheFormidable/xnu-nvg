@@ -13,5 +13,5 @@ mkdir -p "$out"
 arch=; [ "$(uname)" = Darwin ] && arch="-arch x86_64"
 cc $arch -std=gnu11 -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -I"$v" -I"$vk" -o "$out/nvgvideo_gpu" \
     "$here/nvgvideo_gpu.c" "$v/nvg_video.c" "$v/nvg_venc.c" "$v/nvg_nal.c" "$v/nvg_h264.c" "$v/nvg_hevc.c" "$v/nvg_dpb.c" \
-    "$v/nvg_av1.c" "$v/nvg_vp9.c" "$v/nvg_fdpb.c" -lpthread
+    "$v/nvg_av1.c" "$v/nvg_vp9.c" "$v/nvg_fdpb.c" -lpthread -lm
 echo "BUILD PASS $out/nvgvideo_gpu"

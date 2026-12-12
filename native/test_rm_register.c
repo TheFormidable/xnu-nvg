@@ -222,7 +222,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7||a->object==0x9ac8){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7||a->object==0x9ac8||a->object==0x9aca||a->object==0x9acb||a->object==0x9acc||a->object==0x9acd){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
@@ -293,8 +293,21 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
 static unsigned worker_dma_binds,worker_dma_unbinds;
 static unsigned sparse_binds,sparse_unbinds,sparse_rollbacks,sparse_misalign;
 static unsigned engine_maps,engine_unmaps;
+static unsigned gl_binds,gl_unbinds;
 static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
     (void)p;
+    if(a->dma==0x9acd){
+        assert(c==17&&a->memory==0x7777&&a->length==0x4000&&!a->offset&&a->flags==8&&!a->dma_offset);
+        a->dma_offset=0x17000000;gl_binds++;a->status=0;return 0;
+    }
+    if(a->dma==0x9acc){   /* GL-E2: the surface at the start of the texture's sparse VA */
+        assert(c==17&&a->memory==0x7777&&a->length==0x4000&&!a->offset&&a->flags==8&&!a->flags2&&!a->kind&&!a->dma_offset);
+        a->dma_offset=0x16000000;gl_binds++;a->status=0;return 0;
+    }
+    if(a->dma==0x9aca){   /* GL-E2: the imported surface into GL's own reservation */
+        assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==0x7777&&a->length==0x4000&&!a->offset&&!a->flags&&!a->flags2&&!a->kind&&!a->dma_offset);
+        a->dma_offset=0xc000000;gl_binds++;a->status=0;return 0;
+    }
     if(a->dma==0x9abd){
         assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==0xbee10000u+0xcec0u&&a->length==0x1000&&!a->offset&&!a->flags&&!a->flags2&&!a->kind&&!a->dma_offset);
         a->dma_offset=0x7f000000;engine_maps++;a->status=0;return 0;
@@ -313,6 +326,18 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
 static unsigned sparse_unmaps,sparse_ranges;
 static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     (void)p;
+    if(a->dma==0x9acd){
+        assert(c==17&&a->memory==0x7777&&a->dma_offset==0x17000000&&!a->flags&&a->size==0x4000);
+        gl_unbinds++;a->status=0;return 0;
+    }
+    if(a->dma==0x9acc){
+        assert(c==17&&a->memory==0x7777&&a->dma_offset==0x16000000&&!a->flags&&a->size==0x4000);
+        gl_unbinds++;a->status=0;return 0;
+    }
+    if(a->dma==0x9aca){
+        assert(c==17&&a->root==0x1234&&a->memory==0x7777&&a->dma_offset==0xc000000&&!a->flags);
+        gl_unbinds++;a->status=0;return 0;
+    }
     if(a->dma==0x9abd){
         assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==0xbee10000u+0xcec0u&&a->dma_offset==0x7f000000&&!a->flags&&(!a->size||a->size==0x1000));
         engine_unmaps++;a->status=0;return 0;
@@ -332,6 +357,10 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
 }
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.memory==0x9acd){   /* GL-E2: the sparse VA of a buffer over imported memory */
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x1002000u&&a->data.alloc.size==0x10000&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        a->data.alloc.offset=0x17000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x400d&&a->data.alloc.size==UINT64_C(0x4000000)){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);
         a->status=0;return 0;
@@ -432,6 +461,21 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
         a->data.alloc.memory=0x9ac8;a->data.alloc.offset=0xd000000;a->status=0;return 0;
     }
+    if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0x1022004u){   /* GL-E2: the VA of memory GL imported */
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==4&&a->data.alloc.size==0x4000&&!a->data.alloc.memory&&
+               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        a->data.alloc.size=0x10000;   /* RM rounds the VA to the 64 KiB page, as observed */
+        a->data.alloc.memory=0x9aca;a->data.alloc.offset=0xc000000;a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0x408c100){   /* GL-E2: the sparse VA of a texture over imported memory */
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x1022004u&&a->data.alloc.size==0x10000&&a->data.alloc.memory==0x9acc&&
+               a->data.alloc.width==64&&a->data.alloc.height==64&&!a->data.alloc.range_end);
+        a->data.alloc.offset=0x16000000;a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0xc000){   /* GL-E1: NVIDIA's GL image */
+        assert(a->data.alloc.attr==0x22004u&&a->data.alloc.attr2==4&&a->data.alloc.size==0x4000&&a->data.alloc.memory==0x9acb);
+        a->data.alloc.size=0x10000;a->data.alloc.offset=0x40000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
     assert(a->data.alloc.owner==0x1234&&a->data.alloc.flags==0x8000&&a->data.alloc.attr==0xa000000&&a->data.alloc.size==4096);
@@ -442,10 +486,10 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
 static int surf_share(void *p,uintptr_t c,uint32_t escape,struct nvg_surf_share *q){
     (void)p;assert(c==17&&q->version==NVG_SURF_SHARE_VERSION&&q->client==0x1234);
     if(escape==NVG_ESC_SURF_DIRTY){assert(q->surface==77&&!q->plane&&!q->block);surf_dirties++;q->status=0;return 0;}
-    assert(escape==NVG_ESC_SURF_VRAM&&!q->plane&&q->size==0x7e9000);
+    assert(escape==NVG_ESC_SURF_VRAM&&!q->plane&&(q->size==0x7e9000||q->size==0x4000));
     surf_grants++;
     if(q->surface!=77){q->status=0x80000003u;return 0;}
-    q->source_client=0x5555;q->source_memory=0x6666;q->size=0x7f0000;q->block=9;q->status=0;return 0;
+    q->source_client=0x5555;q->source_memory=0x6666;q->size=q->size==0x4000?0x10000:0x7f0000;q->block=9;q->status=0;return 0;
 }
 static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
     if(q->source_client==0x5555){
@@ -458,6 +502,10 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==0x410118u){   /* GET_MEM_PAGE_SIZE, on the client's own physical memory only */
+        assert(q->client==0x1234&&q->object==0x9acb&&q->size==8);
+        *(uint64_t*)(uintptr_t)q->params=0x10000;q->status=0;return 0;
+    }
     if(q->cmd==0x80170du){   /* FIFO_GET_CHANNELLIST: RM's handles in, ChIDs out, 0 for an unknown handle */
         struct {uint32_t count,pad;uint64_t handles,list;} *l=(void*)(uintptr_t)q->params;
         assert(q->client==0x1234&&q->object==0x6789&&q->size==24&&l->count==2);
@@ -1406,6 +1454,70 @@ int main(void){
                 struct nvg_rm_free hcf={.root=a.object,.parent=dc.object,.object=hc.data.alloc.memory};
                 assert(!nvg_guest_root_free(c,&hcf)&&!hcf.status);
                 puts("RM_WORKER_HOSTPTR_CACHED_VA_FIXTURE PASS: 0xa0000 VA with attr 0x2a800000 attr2 4 (16 KiB), WRITE_COMBINE and partial pages refused");
+            }
+            {   /* NVIDIA's GL: its image, the page size it asks of it, and the VA it reserves for an import */
+                struct nvg_heap32 gi={.root=a.object,.parent=dc.object,.function=2};
+                gi.data.alloc.owner=0x474c0463u;gi.data.alloc.memory=0x9acb;gi.data.alloc.flags=0xc000;gi.data.alloc.attr=0x22004u;
+                gi.data.alloc.attr2=4;gi.data.alloc.size=0x4000;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&gi)&&!gi.status);
+                struct nvg_heap32 gv=ih;gv.data.alloc.memory=0;gv.data.alloc.offset=0;gv.data.alloc.attr=0x1022004u;gv.data.alloc.attr2=4;gv.data.alloc.size=0x4000;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&gv)&&!gv.status&&gv.data.alloc.memory==0x9aca);
+                uint64_t page=0;
+                struct nvg_rm_control pc={.client=a.object,.object=0x9acb,.cmd=0x410118u,.params=(uintptr_t)&page,.size=8};
+                assert(!nvg_guest_gpu_info(c,&pc)&&!pc.status&&page==0x10000);
+                struct nvg_rm_control pb=pc;pb.object=gv.data.alloc.memory;   /* a VA is not memory */
+                assert(nvg_guest_gpu_info(c,&pb)==-1&&*e==22);
+                pb=pc;pb.object=0x7777;assert(nvg_guest_gpu_info(c,&pb)==-1&&*e==22);
+                pb=pc;pb.size=4;assert(nvg_guest_gpu_info(c,&pb)==-1&&*e==95);
+                {   /* the imported surface into that VA: exact length and no flags; unmapped by NVOS47 or with the memory */
+                    const unsigned closes_before=closes;
+                    int gt=nvg_guest_surface_token(77,0,0x4000);assert(gt>=3);
+                    struct nvg_import_fd gm={.fd=gt,.type=1,.device=dc.object,.parent=dc.object,.object=0x7777};
+                    struct nvg_rm_control giq={.client=a.object,.object=a.object,.cmd=NVG_IMPORT_OBJECT_FD,.params=(uintptr_t)&gm,.size=sizeof(gm)};
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&giq)&&!giq.status&&!nvg_guest_close(gt));
+                    struct nvg_dma_map m={.root=a.object,.device=dc.object,.dma=gv.data.alloc.memory,.memory=0x7777,.length=0x4000};
+                    struct nvg_dma_map mb=m;mb.length=0x2000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)==-1&&*e==95);
+                    mb=m;mb.flags=0x10;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)==-1&&*e==95);
+                    mb=m;mb.memory=0x9acb;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)==-1&&*e==95&&!gl_binds);   /* not imported */
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&m)&&!m.status&&m.dma_offset==0xc000000&&gl_binds==1);
+                    struct nvg_dma_unmap u={.root=a.object,.device=dc.object,.dma=m.dma,.memory=0x7777,.dma_offset=0xc000000};
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&u)&&!u.status&&gl_unbinds==1);
+                    struct nvg_dma_map m2=m;m2.dma_offset=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&m2)&&!m2.status&&gl_binds==2);
+                    struct nvg_heap32 ts={.root=a.object,.parent=dc.object,.function=2,.vaspace=vc.object};
+                    ts.data.alloc.owner=0x474c0000u;ts.data.alloc.memory=0x9acc;ts.data.alloc.flags=0x408c100;ts.data.alloc.attr=0x1022004u;
+                    ts.data.alloc.attr2=4;ts.data.alloc.size=0x10000;ts.data.alloc.alignment=65536;ts.data.alloc.width=ts.data.alloc.height=64;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&ts)&&!ts.status);
+                    struct nvg_dma_map t={.root=a.object,.device=dc.object,.dma=0x9acc,.memory=0x7777,.length=0x4000,.flags=8};
+                    struct nvg_dma_map tb=t;tb.flags=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&tb)==-1&&*e==95);
+                    tb=t;tb.length=0x2000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&tb)==-1&&*e==95&&gl_binds==2);
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&t)&&!t.status&&t.dma_offset==0x16000000&&gl_binds==3);
+                    struct nvg_heap32 bs=ts;bs.status=0;bs.data.alloc.memory=0x9acd;bs.data.alloc.flags=0x40ac10d;bs.data.alloc.attr=0x1002000u;
+                    bs.data.alloc.offset=0;bs.data.alloc.width=bs.data.alloc.height=0;
+                    bs.data.alloc.range_begin=0x4000000u;bs.data.alloc.range_end=UINT64_C(0xdfffffffff);
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bs)&&!bs.status&&bs.data.alloc.offset==0x17000000);
+                    struct nvg_dma_map bm={.root=a.object,.device=dc.object,.dma=0x9acd,.memory=0x7777,.length=0x4000,.flags=8};
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&bm)&&!bm.status&&bm.dma_offset==0x17000000&&gl_binds==4);
+                    struct nvg_rm_free mf={.root=a.object,.parent=dc.object,.object=0x7777};
+                    surf_dups=1;
+                    assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&gl_unbinds==4);   /* every mapping goes with the memory */
+                    struct nvg_rm_free bf={.root=a.object,.parent=dc.object,.object=0x9acd};
+                    assert(!nvg_guest_root_free(c,&bf)&&!bf.status&&gl_unbinds==4);
+                    struct nvg_rm_free tf={.root=a.object,.parent=dc.object,.object=0x9acc};
+                    assert(!nvg_guest_root_free(c,&tf)&&!tf.status&&gl_unbinds==4);
+                    surf_grants=surf_dups=0;gl_binds=gl_unbinds=0;closes=closes_before;
+                }
+                {   struct nvg_heap32 gs={.root=a.object,.parent=dc.object,.function=2,.vaspace=vc.object};
+                    gs.data.alloc.owner=0x474c0000u;gs.data.alloc.memory=0x9acc;gs.data.alloc.flags=0x408c100;gs.data.alloc.attr=0x1022004u;
+                    gs.data.alloc.attr2=4;gs.data.alloc.size=0x10000;gs.data.alloc.alignment=65536;gs.data.alloc.width=gs.data.alloc.height=64;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&gs)&&!gs.status&&gs.data.alloc.offset==0x16000000);
+                    struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=0x9acc};
+                    assert(!nvg_guest_root_free(c,&sf)&&!sf.status);
+                }
+                struct nvg_rm_free gvf={.root=a.object,.parent=dc.object,.object=gv.data.alloc.memory};
+                assert(!nvg_guest_root_free(c,&gvf)&&!gvf.status);
+                struct nvg_rm_free gif={.root=a.object,.parent=dc.object,.object=0x9acb};
+                assert(!nvg_guest_root_free(c,&gif)&&!gif.status);
+                puts("RM_WORKER_GL_FIXTURE PASS: GL image, its page size (own memory only), the VA of an import and the surface mapped into it");
             }
             struct nvg_heap32 iph={.root=a.object,.parent=dc.object,.function=2};
             iph.data.alloc.owner=0x474c0000u;iph.data.alloc.memory=1;iph.data.alloc.flags=0x400d;
