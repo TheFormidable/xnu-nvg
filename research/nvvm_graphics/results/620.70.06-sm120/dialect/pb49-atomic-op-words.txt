@@ -1,0 +1,106 @@
+a_sh_add_u     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 65537, i32 undef)
+a_sh_add_n     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 65537, i32 undef)
+a_sh_imin_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 524289, i32 undef)
+a_sh_imin_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 524289, i32 undef)
+a_sh_imax_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 458753, i32 undef)
+a_sh_imax_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 458753, i32 undef)
+a_sh_umin_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 655361, i32 undef)
+a_sh_umin_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 655361, i32 undef)
+a_sh_umax_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 589825, i32 undef)
+a_sh_umax_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 589825, i32 undef)
+a_sh_and_u     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 196609, i32 undef)
+a_sh_and_n     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 196609, i32 undef)
+a_sh_or_u      nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 327681, i32 undef)
+a_sh_or_n      nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 327681, i32 undef)
+a_sh_xor_u     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 393217, i32 undef)
+a_sh_xor_n     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 393217, i32 undef)
+a_sh_xchg_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 1, i32 undef)
+a_sh_xchg_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 1, i32 undef)
+a_sh_cas_u     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %100, i32 917505, i32 %98)
+a_sh_cas_n     nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %100, i32 917505, i32 %98)
+a_sh_iadd_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 65537, i32 undef)
+a_sh_iadd_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 65537, i32 undef)
+a_sh_ixchg_u   nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 1, i32 undef)
+a_sh_ixchg_n   nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %98, i32 1, i32 undef)
+a_sh_icas_u    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %100, i32 917505, i32 %98)
+a_sh_icas_n    nv.glv.atomic_p3_i_i(ptr addrspace(3) %96, i32 %100, i32 917505, i32 %98)
+a_bf_add_u     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 65537, i32 undef)
+a_bf_add_n     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 65537, i32 undef)
+a_bf_imin_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 524289, i32 undef)
+a_bf_imin_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 524289, i32 undef)
+a_bf_imax_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 458753, i32 undef)
+a_bf_imax_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 458753, i32 undef)
+a_bf_umin_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 655361, i32 undef)
+a_bf_umin_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 655361, i32 undef)
+a_bf_umax_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 589825, i32 undef)
+a_bf_umax_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 589825, i32 undef)
+a_bf_and_u     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 196609, i32 undef)
+a_bf_and_n     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 196609, i32 undef)
+a_bf_or_u      nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 327681, i32 undef)
+a_bf_or_n      nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 327681, i32 undef)
+a_bf_xor_u     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 393217, i32 undef)
+a_bf_xor_n     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 393217, i32 undef)
+a_bf_xchg_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 1, i32 undef)
+a_bf_xchg_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 1, i32 undef)
+a_bf_cas_u     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %42, i32 917505, i32 %40)
+a_bf_cas_n     nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %42, i32 917505, i32 %40)
+a_bf_iadd_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 65537, i32 undef)
+a_bf_iadd_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 65537, i32 undef)
+a_bf_ixchg_u   nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 1, i32 undef)
+a_bf_ixchg_n   nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %40, i32 1, i32 undef)
+a_bf_icas_u    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %42, i32 917505, i32 %40)
+a_bf_icas_n    nv.glv.atomic_p1_i_i(ptr addrspace(1) %38, i32 %42, i32 917505, i32 %40)
+
+# name  function  op  flags   (op word = op << 16 | flags)
+a_sh_add_u     nv.glv.atomic_p3_i_i     1 1
+a_sh_add_n     nv.glv.atomic_p3_i_i     1 1
+a_sh_imin_u    nv.glv.atomic_p3_i_i     8 1
+a_sh_imin_n    nv.glv.atomic_p3_i_i     8 1
+a_sh_imax_u    nv.glv.atomic_p3_i_i     7 1
+a_sh_imax_n    nv.glv.atomic_p3_i_i     7 1
+a_sh_umin_u    nv.glv.atomic_p3_i_i    10 1
+a_sh_umin_n    nv.glv.atomic_p3_i_i    10 1
+a_sh_umax_u    nv.glv.atomic_p3_i_i     9 1
+a_sh_umax_n    nv.glv.atomic_p3_i_i     9 1
+a_sh_and_u     nv.glv.atomic_p3_i_i     3 1
+a_sh_and_n     nv.glv.atomic_p3_i_i     3 1
+a_sh_or_u      nv.glv.atomic_p3_i_i     5 1
+a_sh_or_n      nv.glv.atomic_p3_i_i     5 1
+a_sh_xor_u     nv.glv.atomic_p3_i_i     6 1
+a_sh_xor_n     nv.glv.atomic_p3_i_i     6 1
+a_sh_xchg_u    nv.glv.atomic_p3_i_i     0 1
+a_sh_xchg_n    nv.glv.atomic_p3_i_i     0 1
+a_sh_cas_u     nv.glv.atomic_p3_i_i    14 1
+a_sh_cas_n     nv.glv.atomic_p3_i_i    14 1
+a_sh_iadd_u    nv.glv.atomic_p3_i_i     1 1
+a_sh_iadd_n    nv.glv.atomic_p3_i_i     1 1
+a_sh_ixchg_u   nv.glv.atomic_p3_i_i     0 1
+a_sh_ixchg_n   nv.glv.atomic_p3_i_i     0 1
+a_sh_icas_u    nv.glv.atomic_p3_i_i    14 1
+a_sh_icas_n    nv.glv.atomic_p3_i_i    14 1
+a_bf_add_u     nv.glv.atomic_p1_i_i     1 1
+a_bf_add_n     nv.glv.atomic_p1_i_i     1 1
+a_bf_imin_u    nv.glv.atomic_p1_i_i     8 1
+a_bf_imin_n    nv.glv.atomic_p1_i_i     8 1
+a_bf_imax_u    nv.glv.atomic_p1_i_i     7 1
+a_bf_imax_n    nv.glv.atomic_p1_i_i     7 1
+a_bf_umin_u    nv.glv.atomic_p1_i_i    10 1
+a_bf_umin_n    nv.glv.atomic_p1_i_i    10 1
+a_bf_umax_u    nv.glv.atomic_p1_i_i     9 1
+a_bf_umax_n    nv.glv.atomic_p1_i_i     9 1
+a_bf_and_u     nv.glv.atomic_p1_i_i     3 1
+a_bf_and_n     nv.glv.atomic_p1_i_i     3 1
+a_bf_or_u      nv.glv.atomic_p1_i_i     5 1
+a_bf_or_n      nv.glv.atomic_p1_i_i     5 1
+a_bf_xor_u     nv.glv.atomic_p1_i_i     6 1
+a_bf_xor_n     nv.glv.atomic_p1_i_i     6 1
+a_bf_xchg_u    nv.glv.atomic_p1_i_i     0 1
+a_bf_xchg_n    nv.glv.atomic_p1_i_i     0 1
+a_bf_cas_u     nv.glv.atomic_p1_i_i    14 1
+a_bf_cas_n     nv.glv.atomic_p1_i_i    14 1
+a_bf_iadd_u    nv.glv.atomic_p1_i_i     1 1
+a_bf_iadd_n    nv.glv.atomic_p1_i_i     1 1
+a_bf_ixchg_u   nv.glv.atomic_p1_i_i     0 1
+a_bf_ixchg_n   nv.glv.atomic_p1_i_i     0 1
+a_bf_icas_u    nv.glv.atomic_p1_i_i    14 1
+a_bf_icas_n    nv.glv.atomic_p1_i_i    14 1
