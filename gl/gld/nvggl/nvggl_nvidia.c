@@ -667,10 +667,16 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     }
     a->bind_framebuffer_EXT(r, GL_DRAW_FRAMEBUFFER, 0);
     GLenum ds = a->check_framebuffer_status_EXT(r, GL_DRAW_FRAMEBUFFER);
-    if (ds != GL_FRAMEBUFFER_COMPLETE) {   /* no drawable behind Apple's framebuffer 0 now: never blit into it */
+    GLenum rs = a->check_framebuffer_status_EXT(r, GL_READ_FRAMEBUFFER);
+    GLenum pe = a->get_error(r);
+    /* Never blit unless Apple has both ends: no drawable behind its framebuffer 0, a copy source it could not back
+     * (its renderer's memory refused: Chess crashed in gldBlitFramebufferData at 0x28), or any error Apple raised
+     * while we set the source up. The frame is dropped, the app goes on. */
+    if (ds != GL_FRAMEBUFFER_COMPLETE || rs != GL_FRAMEBUFFER_COMPLETE || pe) {
         static int skipped;
         if (skipped++ < 4)
-            LOG("NVGGL NVIDIA present %p skipped: Apple's framebuffer 0 is 0x%x", (void *) cgl, ds);
+            LOG("NVGGL NVIDIA present %p skipped: Apple's framebuffer 0 0x%x, source 0x%x, apple error 0x%x",
+                (void *) cgl, ds, rs, pe);
         goto restore;
     }
     a->blit_framebuffer_EXT(r, 0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
