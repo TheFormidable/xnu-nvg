@@ -11,7 +11,8 @@ Nothing is read from a framework binary and no private offset is used: the table
 
 Writes OUTDIR/dispatch-map.json (member, GL names, return type, parameters, how each name was found, and the members no
 name reaches) and OUTDIR/nvggl_dispatch.inc: one thunk per served member that drops the context argument and calls the
-Mesa/Zink procedure of the same GL name (looked up once with the caller's resolver), plus nvggl_fill_dispatch().
+GL vendor's procedure of the same GL name (looked up once with the caller's resolver: NVIDIA's GL through
+nvg_egl_resolve in gl/egl, Zink only as the fallback route), plus nvggl_fill_dispatch().
 A member no resolved name reaches is NOT filled and is reported: this file never invents an entry, and what the adapter does
 with such a member is its policy (gl/docs, GL3b), not a default here.
 

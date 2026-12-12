@@ -44,5 +44,6 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o);
 
 @interface NVGMTLBinaryArchive : NSObject <MTLBinaryArchive>
 - (struct nvg_shader_cache *)core;
+@property (nonatomic, readonly) BOOL foreign;
 @end
 #endif
