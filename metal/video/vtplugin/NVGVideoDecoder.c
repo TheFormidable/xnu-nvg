@@ -58,7 +58,7 @@ extern OSStatus VTDecoderSessionEmitDecodedFrame(NVGSessionRef, NVGFrameRef, OSS
 extern CVPixelBufferPoolRef VTDecoderSessionGetPixelBufferPool(NVGSessionRef);
 extern OSStatus VTDecoderSessionSetPixelBufferAttributes(NVGSessionRef, CFDictionaryRef);
 
-#define NVG_ERR_VALUE_NOT_AVAILABLE (-12783)            /* kCMBaseObjectError_ValueNotAvailable: to check with the census */
+#define NVG_ERR_VALUE_NOT_AVAILABLE (-12900)            /* kVTPropertyNotSupportedErr: what AppleH264SW answers for an unknown key */
 #define NVG_RUNTIME_DEFAULT "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal"   /* exports nvg_runtime_* (12-dic) */
 
 static os_log_t lg(void) { static os_log_t l; static dispatch_once_t o; dispatch_once(&o, ^{ l = os_log_create("org.xnu-nvg.nvgvideo", "decoder"); }); return l; }
