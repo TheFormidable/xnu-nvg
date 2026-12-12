@@ -652,7 +652,6 @@ NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000d9 devi
 NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=25034
 NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000d9 parent=0xbeef0004 object=0x67 event_client=0xc1d000d9 resource=0x0 class=0x79 index=0x38000023 data=34
 NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=25034
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | log del driver activado
 NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=67108864 identity_mismatch=0x0 linear_present=1
 NVG_MAP_IOKIT_REPLY kr=0x0 bytes=67108864 address_present=1
 NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=67108864 bar1=0 guest_flags=0x8000 hdevice=subdevice
