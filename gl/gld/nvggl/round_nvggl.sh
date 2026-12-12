@@ -3,6 +3,8 @@
 # One NVGGL E4b-1 round without root (after dev_setup.sh this boot): rebuilds libnvggl_nv.dylib and gld_spy_probe,
 # runs the probe (60 s at most) on NVIDIA's GL and condenses the unified log. Results in
 # ~/xnu-nvg-work/nvggl-r-<UTC time>/resumen.txt.
+#   --abi   also builds this checkout's native/ runtime (libnvg_abi.dylib) and loads it in the probe only (dyld library
+#           path), in place of the installed NVGMetal bundle's: native/ changes are tried without installing anything.
 set -uo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 B=$H/build
@@ -14,12 +16,25 @@ grep -q "gld_spy_probe present $B/libnvggl_nv.dylib" /Library/GPUBundles/Library
   || { say "NVGGL_ROUND FAIL NVGGL.apps does not name this checkout's dylib (run dev_setup.sh)"; exit 1; }
 "$H/build_nvggl_macos.sh" > "$O/1-build.txt" 2>&1
 grep -q '^NVGGL_BUILD PASS' "$O/1-build.txt" || { grep -E 'error|FAIL' "$O/1-build.txt" | head -8 | tee -a "$O/resumen.txt"; exit 1; }
+ABI=""
+if [ "${1:-}" = --abi ]; then
+  X=$(cd "$H/../../.." && pwd)
+  bash "$X/native/build_abi_runtime.sh" > "$O/1-abi.txt" 2>&1 && [ -f "$X/build/libnvg_abi.dylib" ] \
+    || { grep -E 'error' "$O/1-abi.txt" | head -8 | tee -a "$O/resumen.txt"; say "NVGGL_ROUND FAIL abi build"; exit 1; }
+  mkdir -p "$B/abi-dev"; cp "$X/build/libnvg_abi.dylib" "$B/abi-dev/"; codesign -s - --force "$B/abi-dev/libnvg_abi.dylib" > /dev/null
+  ABI=$B/abi-dev
+fi
 start=$(date '+%Y-%m-%d %H:%M:%S')
-perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
+if [ -n "$ABI" ]; then
+  DYLD_LIBRARY_PATH=$ABI perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
+else
+  perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
+fi
 sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
 say "probe rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | grep -vE ' (image|renderer\[)' | head -12 | tr '\n' ' ')"
 say "log $(grep -E 'NVGGL (NVIDIA|takeover|FAIL)' "$O/5-nvggl.log" | sed 's/^.*nvggl\] //' | head -40 | cut -c1-400 | tr '\n' ';')"
+say "abi $(grep -oE '[^ ]*libnvg_abi.dylib' "$O/4-probe.txt" | sort -u | tr '\n' ' ') refusals $(grep -cE 'NVG_HEAP(32|_EXTRA)?_REFUSED' "$O/4-probe.txt"): $(grep -E 'NVG_HEAP(32|_EXTRA)?_REFUSED' "$O/4-probe.txt" | head -3 | cut -c1-200 | tr '\n' ';') nvg: $(grep -c '^nvg:' "$O/4-probe.txt")"
 say "stderr $(grep -vE '^GLD_SPY_PROBE|deferred until|NVG_INPROC mapped' "$O/4-probe.txt" | grep -iE 'fail|error|assert|abort|fault|NVG_' | head -8 | cut -c1-300 | tr '\n' ';')"
 if grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt" && grep -q 'version="[^"]*NVIDIA' "$O/4-probe.txt"; then
   say "NVGGL_ROUND PASS: NVIDIA's GL drew in an NSOpenGLView app $O"
