@@ -1087,7 +1087,7 @@ static int upload_pipelined(struct nvg_device *d, struct nvg_texture *t, uint32_
     if (!td->stage || td->stage->length < 2u * UPLOAD_CHUNK) {
         if (td->stage) nvg_buffer_destroy(d, td->stage);
         td->stage = NULL;
-        int r = nvg_buffer_create(d, 2u * UPLOAD_CHUNK, NVG_STORAGE_SHARED, &td->stage);
+        int r = nvg_buffer_create_staging(d, 2u * UPLOAD_CHUNK, &td->stage);
         if (r) { nvg_say(why, n, "staging buffer of %u bytes: %d", 2u * UPLOAD_CHUNK, r); return r; }
     }
     uint8_t *sp = td->stage->contents;
@@ -1167,7 +1167,7 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
         if (want < total) want = total;
         if (td->stage) nvg_buffer_destroy(d, td->stage);
         td->stage = NULL;
-        int r = nvg_buffer_create(d, want, NVG_STORAGE_SHARED, &td->stage);
+        int r = nvg_buffer_create_staging(d, want, &td->stage);
         if (r) {
             pthread_mutex_unlock(&td->xmu);
             nvg_say(why, n, "staging buffer of %llu bytes: %d", (unsigned long long)want, r);

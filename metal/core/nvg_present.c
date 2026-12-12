@@ -1578,7 +1578,7 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
          * copies them to a staging buffer */
         const int direct = p3_direct(d, pd, st, base);
         if (!direct) {
-            int r = nvg_buffer_create(d, bytes, NVG_STORAGE_SHARED, &j[i].b);
+            int r = nvg_buffer_create_staging(d, bytes, &j[i].b);   /* every row is copied in below */
             if (r || !j[i].b) {
                 uint32_t a0 = 0;
                 pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 0, &a0);
@@ -1663,7 +1663,7 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
             pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 1, &a0);   /* the seed moves: the next use copies it in again */
             pthread_mutex_lock(&pd->mu); st->synced = 0; pthread_mutex_unlock(&pd->mu);
         }
-        if (nvg_buffer_create(d, p3_bytes(st), NVG_STORAGE_SHARED, &b) || !b) {
+        if (nvg_buffer_create_staging(d, p3_bytes(st), &b) || !b) {   /* the GPU copy writes all of it */
             nvg_say(why, why_len, "no memory for the copy of IOSurface %u plane %u back to its pages", st->surface, st->plane);
             rc = -1; break;
         }
