@@ -14,12 +14,16 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <time.h>
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_consumer_trace_enable)
 int *nvg_errno_location(void);
 FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
 void *nvg_mmap(void *,size_t,int,int,int,int64_t);
+int nvg_vm_guest_owns(const void *,size_t);
 int nvg_munmap(void *,size_t);
 void *nvg_guest_mmap_impl(void *,size_t,int,int,int,int64_t);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
@@ -53,7 +57,30 @@ static void vm_backtrace(const char *tag){
     fputc('\n',stderr);
 }
 static int vm_trace(void){static int on=-1;if(on<0){const char *e=getenv("NVG_VM_TRACE");on=e&&e[0]=='1';}return on;}
+/* NVG_SLOW_US=N (see guest_entry.c): a device mmap or a GPU-mapping munmap that takes N us or more prints
+ *   NVG_SLOW kind=mmap|munmap fd=<fd> bytes=0x<n> us=<us> */
+static long slow_us(void){
+    static long v=-1;
+    if(v<0){const char *e=getenv("NVG_SLOW_US");long k=e?strtol(e,NULL,10):0;v=k>0&&k<=10000000?k:0;}
+    return v;
+}
+static uint64_t mono_us(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (uint64_t)t.tv_sec*1000000u+(uint64_t)t.tv_nsec/1000u;}
+static void slow_note(const char *kind,int fd,size_t n,uint64_t t0){
+    uint64_t us=mono_us()-t0;
+    if(us<(uint64_t)slow_us())return;
+    int saved=errno,e=*nvg_errno_location();
+    fprintf(stderr,"NVG_SLOW kind=%s fd=%d bytes=0x%zx us=%llu\n",kind,fd,n,(unsigned long long)us);
+    fflush(stderr);errno=saved;*nvg_errno_location()=e;
+}
+static void *guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off);
 void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
+    if(!slow_us()||(flags&0x20))return guest_mmap(p,n,prot,flags,fd,off);
+    uint64_t t0=mono_us();
+    void *v=guest_mmap(p,n,prot,flags,fd,off);
+    slow_note("mmap",fd,n,t0);
+    return v;
+}
+static void *guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(vm_trace()&&!(flags&0x20)&&nvg_guest_device_role(fd)){
         void *v=nvg_guest_mmap_impl(p,n,prot,flags,fd,off);int e=*nvg_errno_location();
         fprintf(stderr,"NVG_VM_TRACE mmap fd=%d bytes=0x%zx -> %p\n",fd,n,v);fflush(stderr);*nvg_errno_location()=e;return v;
@@ -70,7 +97,15 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
         return v;
     }
     if(nvg_guest_device_role(fd)){
-        if(p){fail(95);return MAP_FAILED;}
+        if(p){
+            /* MAP_SHARED|MAP_FIXED inside a range the guest holds: only a CUDA MAP_FIXED mapping takes it (vfd checks) */
+            if(flags!=0x11||!nvg_vm_guest_owns(p,n)){
+                fprintf(stderr,"NVG_GPU_MMAP_FIXED_REFUSED fd=%d address=%p bytes=0x%zx prot=0x%x flags=0x%x held=%d\n",fd,p,n,prot,flags,flags==0x11&&nvg_vm_guest_owns(p,n));
+                fail(95);return MAP_FAILED;
+            }
+            int rc=nvg_guest_map_claim_fixed(fd,n,prot,(uint64_t)(uintptr_t)p,off);
+            return rc?MAP_FAILED:p;
+        }
         uint64_t address=0;int rc=nvg_guest_map_claim(fd,n,prot,flags,off,&address);
         if(nvg_io_take()){
             int saved=errno;
@@ -89,7 +124,9 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
     void *v=nvg_mmap(p,n,prot,flags,pin,off);close_native(pin);return v;
 }
 int nvg_guest_munmap(void *p,size_t n){
+    uint64_t t0=slow_us()?mono_us():0;
     int rc=nvg_guest_map_munmap((uintptr_t)p,n);
+    if(t0&&rc!=2)slow_note("munmap",-1,n,t0);
     if(vm_trace()&&rc!=2){fprintf(stderr,"NVG_VM_TRACE munmap gpu %p bytes=0x%zx rc=%d\n",p,n,rc);fflush(stderr);}
     if(vm_trace()&&rc==2&&n>=0x100000){fprintf(stderr,"NVG_VM_TRACE munmap host %p bytes=0x%zx\n",p,n);vm_backtrace("munmap");fflush(stderr);}
     return rc==2?nvg_munmap(p,n):rc?fail(rc):0;

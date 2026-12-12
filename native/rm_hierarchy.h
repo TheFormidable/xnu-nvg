@@ -116,6 +116,9 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 /* NVIDIA 620.70.06 alloc/alloc_channel.h, NV_MAX_SUBDEVICES=8.
  * Allocation only: a deliberately unscheduled graphics channel. */
 #define NVG_RM_GPFIFO 0xca6fu
+/* BLACKWELL_CHANNEL_GPFIFO_A: GB20x lists it with _B (g_gpu_class_list.c) and takes the same NV_CHANNEL_ALLOC_PARAMS;
+ * libcuda asks for it (k1cuctx13), the ICD for _B */
+#define NVG_RM_GPFIFO_A 0xc96fu
 #define NVG_RM_COPY 0xcab5u
 #define NVG_RM_2D 0x902du
 #define NVG_RM_3D 0xce97u
