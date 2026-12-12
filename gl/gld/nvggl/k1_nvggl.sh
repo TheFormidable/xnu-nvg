@@ -27,7 +27,7 @@ sudo "$B/nvggl_publish" nvgl > "$O/3-publish.txt" 2>&1
 say "3 $(cat "$O/3-publish.txt")"
 grep -q '^NVGGL_PUBLISH PASS' "$O/3-publish.txt" || { say "NVGGL_K1 FAIL publish"; exit 1; }
 perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
-say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE (renderer|frames|PASS|FAIL)' "$O/4-probe.txt" | tr '\n' ' ')"
+say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | head -5 | tr '\n' ' ')"
 sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
 log show --start "$start" --style compact --predicate 'process == "gld_spy_probe"' > "$O/5-probe-process.log" 2>&1
