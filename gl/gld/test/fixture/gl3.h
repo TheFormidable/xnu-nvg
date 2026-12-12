@@ -5,3 +5,5 @@ void glFinishFenceAPPLE(GLuint fence);
 void glTwinARB(GLint x);
 void glTwinEXT(GLint x);
 void glUnrelated(GLint x);
+void glBindBuffer(GLuint b);
+void glIsQuery(GLuint q);

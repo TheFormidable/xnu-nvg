@@ -9,3 +9,4 @@
 #define glGetString(name) (cgl_ctx->disp.get_string)(cgl_ctx->rend, name)
 #define glTexA(t, a) (cgl_ctx->disp.tex_a)(cgl_ctx->rend, t, a)
 #define glTexAEXT(t, a) (cgl_ctx->disp.tex_a)(cgl_ctx->rend, t, a)
+#define glIsQuery(q) (cgl_ctx->disp.is_query)(cgl_ctx->rend, q)
