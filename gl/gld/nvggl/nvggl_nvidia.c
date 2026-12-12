@@ -14,8 +14,8 @@
  * Drawable size: CGLGetSurface + CGSGetSurfaceBounds (looked up, never required) scaled by what GLEngine set as the
  * viewport at attach; else that viewport. Every thunk first makes current the NVIDIA context of the thread's current
  * CGL context (NVGGL_THUNK_ENTER), as libGL itself dispatches through CGLGetCurrentContext.
- * "present": at each gldFlushContext the FBO is read back and blitted into Apple's drawable through the table Apple
- * had (a CPU copy; the IOSurface zero-copy path of E2/E4a comes after).
+ * "present": when the app swaps (the table's swap_APPLE slot, see w_swap) NVIDIA's frame goes into Apple's back
+ * buffer through an IOSurface (E4c; a CPU copy when that is refused) and Apple's blit.
  */
 #define GL_SILENCE_DEPRECATION 1
 #include <OpenGL/OpenGL.h>
@@ -90,7 +90,7 @@ static void (*gl_pixel_storei)(GLenum, GLint);
 static void (*gl_finish)(void);
 static EGLDisplay g_dpy;
 static EGLConfig g_cfg[2];              /* [0] RGBA8 + depth 24 + stencil 8, [1] RGBA8 only (E1's validated config) */
-static struct nv_ctx g_ctx[NVGGL_MAX_CTX], *g_last;   /* g_last: the context a drawable was last attached to */
+static struct nv_ctx g_ctx[NVGGL_MAX_CTX];
 static EGLSurface (*p_create_pb)(EGLDisplay, EGLConfig, const EGLint *);
 static EGLContext (*p_create_ctx)(EGLDisplay, EGLConfig, EGLContext, const EGLint *);
 static EGLBoolean (*p_destroy_surface)(EGLDisplay, EGLSurface);
@@ -440,7 +440,6 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
             c->failed = 1;
             goto out;
         }
-        g_last = c;
         unsigned char served[NVGGL_MEMBERS];
         int n = nvggl_fill_dispatch(&cgl->disp, nvg_egl_resolve, served);
         cgl->disp.bind_framebuffer_EXT = w_bind_framebuffer;
@@ -448,6 +447,8 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         cgl->disp.read_buffer = w_read_buffer;
         cgl->disp.draw_buffers_ARB = w_draw_buffers;
         cgl->disp.get_integerv = w_get_integerv;
+        if (cgl->disp.swap_APPLE)
+            cgl->disp.swap_APPLE = w_swap;
         c->ours = cgl->disp;
         for (size_t i = 0; i < SLOTS; i++)
             c->mine[i] = ((void **) &c->ours)[i] != ((void **) &c->apple)[i];
@@ -475,8 +476,6 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         LOG("NVGGL NVIDIA FAIL make current %p (egl 0x%x)", (void *) cgl, (unsigned) p_get_error());
         goto out;
     }
-    if (!strcmp(why_called, "gldAttachDrawable"))
-        g_last = c;
     drawable_size(c, &w, &h, from, sizeof from);
     if (w > 0 && h > 0)
         size_fbo(c, w, h, from);
@@ -604,22 +603,15 @@ static GLenum zc_write(struct nv_ctx *c)
     return e;
 }
 
-/* before Apple's gldFlushContext: NVIDIA's frame into Apple's drawable (CPU copy, then Apple's blit) */
-EXPORT void nvggl_nv_flush(void)
+/* NVIDIA's frame into Apple's drawable of c (IOSurface or CPU copy, then Apple's blit); g_lock held */
+static void present_locked(struct nv_ctx *c, const char *why_called)
 {
-    if (g_state <= 0 || !g_present || t_busy)
+    CGLContextObj cgl = c->cgl;
+    if (c->failed || !c->fbo || !current(c))
         return;
-    t_busy = 1;
-    pthread_mutex_lock(&g_lock);
-    CGLContextObj now = CGLGetCurrentContext(), cgl = now;
-    struct nv_ctx *c = cgl ? find(cgl) : NULL;
-    if (!c && g_last && !g_last->failed)   /* AppKit's layer context flushing: the app's surface is the last attached */
-        c = g_last, cgl = c->cgl;
-    if (!c || c->failed || !c->fbo || !current(c))
-        goto out;
-    static int flushes;
-    if (flushes++ < 6)
-        LOG("NVGGL NVIDIA flush with current CGL %p: presenting %p", (void *) now, (void *) cgl);
+    static int calls;
+    if (calls++ < 6)
+        LOG("NVGGL NVIDIA present %p at %s (current CGL %p)", (void *) cgl, why_called, (void *) CGLGetCurrentContext());
     char from[64];
     int dw = 0, dh = 0;
     drawable_size(c, &dw, &dh, from, sizeof from);
@@ -664,6 +656,13 @@ EXPORT void nvggl_nv_flush(void)
         a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->afbo);
     }
     a->bind_framebuffer_EXT(r, GL_DRAW_FRAMEBUFFER, 0);
+    GLenum ds = a->check_framebuffer_status_EXT(r, GL_DRAW_FRAMEBUFFER);
+    if (ds != GL_FRAMEBUFFER_COMPLETE) {   /* no drawable behind Apple's framebuffer 0 now: never blit into it */
+        static int skipped;
+        if (skipped++ < 4)
+            LOG("NVGGL NVIDIA present %p skipped: Apple's framebuffer 0 is 0x%x", (void *) cgl, ds);
+        return;
+    }
     a->blit_framebuffer_EXT(r, 0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     GLenum ae = a->get_error(r);
     c->t_sum += mach_absolute_time() - t0, c->t_n++;
@@ -683,7 +682,53 @@ EXPORT void nvggl_nv_flush(void)
             (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0, zc ? "IOSurface" : "CPU copy");
         c->t_sum = c->t_n = 0;
     }
-out:
+}
+
+/* the app's CGLFlushDrawable / -[NSOpenGLContext flushBuffer] reach GLEngine's swap through the table's swap_APPLE
+ * slot (glSwapAPPLE: NVIDIA has none, so it stays Apple's): NVIDIA's frame goes into Apple's back buffer right
+ * before Apple swaps it. Inside the swap (gldFlushContext from -[NSIOAccelSurface frontBuffer]) Apple's drawable
+ * can be gone: a blit there crashed Chess (gldBlitFramebufferData, NULL+0x28). */
+static void w_swap(GLIContext ctx)
+{
+    void (*apple_swap)(GLIContext) = NULL;
+    if (!t_busy) {
+        t_busy = 1;
+        pthread_mutex_lock(&g_lock);
+        struct nv_ctx *c = NULL;
+        for (int i = 0; i < NVGGL_MAX_CTX && !c; i++)
+            if (g_ctx[i].cgl && g_ctx[i].cgl->rend == ctx)
+                c = &g_ctx[i];
+        if (c) {
+            apple_swap = c->apple.swap_APPLE;
+            if (g_present)
+                present_locked(c, "swap");
+        }
+        pthread_mutex_unlock(&g_lock);
+        t_busy = 0;
+    }
+    if (!apple_swap) {   /* not one of ours (or re-entered): whatever Apple's table of the current context has */
+        CGLContextObj cc = CGLGetCurrentContext();
+        struct nv_ctx *k = NULL;
+        for (int i = 0; i < NVGGL_MAX_CTX && !k; i++)
+            if (g_ctx[i].cgl && g_ctx[i].cgl->rend == ctx)
+                k = &g_ctx[i];
+        apple_swap = k ? k->apple.swap_APPLE : cc && cc->rend == ctx && cc->disp.swap_APPLE != w_swap ? cc->disp.swap_APPLE : NULL;
+    }
+    if (apple_swap)
+        apple_swap(ctx);
+}
+
+/* before Apple's gldFlushContext: only for a context whose table has no swap slot to hook (see w_swap) */
+EXPORT void nvggl_nv_flush(void)
+{
+    if (g_state <= 0 || !g_present || t_busy)
+        return;
+    t_busy = 1;
+    pthread_mutex_lock(&g_lock);
+    CGLContextObj cgl = CGLGetCurrentContext();
+    struct nv_ctx *c = cgl ? find(cgl) : NULL;
+    if (c && !c->apple.swap_APPLE)
+        present_locked(c, "gldFlushContext");
     pthread_mutex_unlock(&g_lock);
     t_busy = 0;
 }
