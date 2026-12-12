@@ -133,9 +133,14 @@ struct nvg_pq {
     int wstop, wlost, wstarted, wwaiting;
     pthread_t submit_thr, done_thr, watch_thr;
     uint32_t spin_us;                        /* the completion thread polls the timeline this long before it sleeps (NVG_DONE_SPIN_US) */
+    atomic_uint work_seq;                    /* WORK_WAKE */
+    uint32_t sub_spin_us, sub_spin_skip;     /* the submit thread polls work_seq this long after a batch (NVG_SUBMIT_SPIN_US); the skip is the done one's */
     uint32_t spin_skip;                      /* waits left that do not spin after one that ran out the time (long GPU work) */
 };
 
+/* every wake-up of the submit and completion threads also bumps a counter, which the submit thread polls for a moment
+ * after a batch before it sleeps (NVG_SUBMIT_SPIN_US): the next commit of a burst then reaches it without a futex wake-up */
+#define WORK_WAKE(pq) do { atomic_fetch_add_explicit(&(pq)->work_seq, 1, memory_order_release); pthread_cond_broadcast(&(pq)->work); } while (0)
 #define WAIT_SLICE_NS 100000000ull           /* the completion thread looks at `stop` every 100 ms */
 
 static void push(struct nvg_cb **h, struct nvg_cb **t, struct nvg_cb *cb)
@@ -542,7 +547,7 @@ void nvg_pq_kick(struct nvg_pq *pq)
 {
     pthread_mutex_lock(&pq->mu);
     pq->kicked = 1;
-    pthread_cond_broadcast(&pq->work);
+    WORK_WAKE(pq);
     pthread_mutex_unlock(&pq->mu);
 }
 
@@ -630,8 +635,25 @@ static void *submit_main(void *arg)
     struct nvg_pq *pq = arg;
     struct nvg_cb *held = NULL, *held_tail = NULL;
     struct scratch s = { 0 };
-    int idle_stop = 0;
+    int idle_stop = 0, did = 0;
     for (;;) {
+        if (did && pq->sub_spin_us) {
+            /* after a batch: poll for the next commit before sleeping; a poll that runs out makes the next 16 sleep at once */
+            if (pq->sub_spin_skip) pq->sub_spin_skip--;
+            else {
+                const unsigned seq0 = atomic_load_explicit(&pq->work_seq, memory_order_acquire);
+                struct timespec t0, t1;
+                int seen = 0;
+                clock_gettime(CLOCK_MONOTONIC, &t0);
+                for (;;) {
+                    if (atomic_load_explicit(&pq->work_seq, memory_order_acquire) != seq0) { seen = 1; break; }
+                    clock_gettime(CLOCK_MONOTONIC, &t1);
+                    if ((t1.tv_sec - t0.tv_sec) * 1000000000ll + (t1.tv_nsec - t0.tv_nsec) >= (long long)pq->sub_spin_us * 1000ll) break;
+                }
+                if (!seen) pq->sub_spin_skip = 16;
+            }
+        }
+        did = 1;
         pthread_mutex_lock(&pq->mu);
         while (!pq->sub_head && !pq->kicked && !pq->stop) pthread_cond_wait(&pq->work, &pq->mu);
         struct nvg_cb *nw = pq->sub_head;
@@ -786,7 +808,7 @@ static void *submit_main(void *arg)
         if (sched) {
             pthread_mutex_lock(&pq->mu);
             for (struct nvg_cb *cb = sched, *nx; cb; cb = nx) { nx = cb->next_cb; push(&pq->fly_head, &pq->fly_tail, cb); }
-            pthread_cond_broadcast(&pq->work);
+            WORK_WAKE(pq);
             pthread_mutex_unlock(&pq->mu);
         }
 
@@ -829,10 +851,16 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
          * the kernel and a thread wake-up: ~50 us of the ~94 us round trip of an empty command buffer, K1 12-12). The
          * completion thread first polls the timeline for up to NVG_DONE_SPIN_US, which reads memory, so short work is
          * seen as it ends; work that outlasts it makes the next 16 waits sleep at once (a frame of milliseconds costs
-         * one spin, not one per command buffer). 0 or unset: always sleep. */
+         * one spin, not one per command buffer). K1 12-12, MetalTest on the RTX 5050 (2 rounds): 50 and 100 us take ~20 us
+         * off a command buffer with one dispatch, the empty one and the 3D scene do not change, no more CPU; 100 is the
+         * default. NVG_DONE_SPIN_US=0 always sleeps. */
         const char *e = getenv("NVG_DONE_SPIN_US");
-        long v = e ? strtol(e, NULL, 10) : 0;
+        long v = e ? strtol(e, NULL, 10) : 100;
         pq->spin_us = v > 0 ? (uint32_t)(v > 1000 ? 1000 : v) : 0;
+        /* the same for the submit thread's hand-off (commit -> submit_main), opt-in until measured */
+        e = getenv("NVG_SUBMIT_SPIN_US");
+        v = e ? strtol(e, NULL, 10) : 0;
+        pq->sub_spin_us = v > 0 ? (uint32_t)(v > 1000 ? 1000 : v) : 0;
     }
     pq->timeline = timeline_create(dev, vk, pq->exportable, vr);
     if (!pq->timeline) { free(pq); return NULL; }
@@ -846,7 +874,7 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
     if (!(pq->hz = nvg_hz_create())) goto fail;
     if (pthread_create(&pq->submit_thr, NULL, submit_main, pq)) goto fail;
     if (pthread_create(&pq->done_thr, NULL, done_main, pq)) {
-        pthread_mutex_lock(&pq->mu); pq->stop = 1; pthread_cond_broadcast(&pq->work); pthread_mutex_unlock(&pq->mu);
+        pthread_mutex_lock(&pq->mu); pq->stop = 1; WORK_WAKE(pq); pthread_mutex_unlock(&pq->mu);
         pthread_join(pq->submit_thr, NULL);
         goto fail;
     }
@@ -869,11 +897,11 @@ void nvg_pq_destroy(struct nvg_pq *pq)
     if (!pq) return;
     pthread_mutex_lock(&pq->mu);
     pq->stop = 1;
-    pthread_cond_broadcast(&pq->work);
+    WORK_WAKE(pq);
     pthread_mutex_unlock(&pq->mu);
     pthread_join(pq->submit_thr, NULL);        /* drains what was committed (held work that cannot go ends in error) */
     pthread_mutex_lock(&pq->mu);
-    pthread_cond_broadcast(&pq->work);
+    WORK_WAKE(pq);
     pthread_mutex_unlock(&pq->mu);
     pthread_join(pq->done_thr, NULL);          /* waits for the GPU */
     if (pq->wstarted) {
@@ -1318,7 +1346,7 @@ int nvg_cb_commit(struct nvg_cb *cb)
         if (!cq->enq_head) cq->enq_tail = NULL;
         push(&pq->sub_head, &pq->sub_tail, h);
     }
-    pthread_cond_broadcast(&pq->work);
+    WORK_WAKE(pq);
     pthread_mutex_unlock(&pq->mu);
     pthread_mutex_unlock(&cq->mu);
     return 0;

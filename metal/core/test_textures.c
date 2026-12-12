@@ -133,6 +133,11 @@ static void types_and_cpu(struct nvg_device *d)
     uint32_t s2a[3] = { 16, 16, 1 }; roundtrip(d, t2a, 0, 2, o0, s2a, 5);
     uint32_t sc[3] = { 4, 4, 1 }; roundtrip(d, tc, 1, 3, o0, sc, 6);   /* face 3, level 1 */
     uint32_t o3[3] = { 1, 2, 3 }, s3[3] = { 4, 4, 4 }; roundtrip(d, t3, 0, 0, o3, s3, 7);
+    {   /* a region of 11 MB through the pipelined upload (two 4 MiB staging halves, 3 chunks, the last one short), at an offset */
+        struct nvg_texture *tb = mk(d, desc2(NVG_TEX_2D, RGBA8, 1536, 1926, 1, 2, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+        uint32_t ob[3] = { 3, 5, 0 }, sb[3] = { 1500, 1900, 1 }; roundtrip(d, tb, 0, 0, ob, sb, 9);
+        nvg_texture_destroy(d, tb);
+    }
     uint32_t s3m[3] = { 2, 2, 2 }; roundtrip(d, t3, 2, 0, o0, s3m, 8);   /* level 2 is 2x2x2 */
     {   /* the layout after the read: TRANSFER_SRC, as the copy left it */
         struct nvg_hz *h = nvg_pq_hazards_lock(nvg_device_queue(d));
