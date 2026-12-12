@@ -1022,19 +1022,22 @@ static int region_ok(const struct nvg_texture *t, uint32_t mip, uint32_t slice, 
     return 0;
 }
 
-/* the GPU copy between a tightly packed staging buffer and the texture, on the package's own queue; waits */
-static int via_gpu(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
-                   const uint32_t s[3], int upload, struct nvg_buffer *st, uint64_t bpr, uint64_t bpi, char *why, size_t n)
+/* the GPU copy between a tightly packed staging buffer (from byte st_off) and the texture, on the package's own queue.
+ * copy_submit commits it and hands back the command buffer (retained); copy_finish waits for it. */
+static int copy_submit(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
+                       const uint32_t s[3], int upload, struct nvg_buffer *st, uint64_t st_off, uint64_t bpr, uint64_t bpi,
+                       struct nvg_cb **out, char *why, size_t n)
 {
     struct tdev *td = nvg_tex_dev(d);   /* the caller holds td->xmu */
     VkResult vr = VK_SUCCESS;
+    *out = NULL;
     if (!td->cq) td->cq = nvg_cq_create(d->pq, 4, &vr);
     struct nvg_cq *cq = td->cq;
     if (!cq) { nvg_say(why, n, "queue for the copy: %d", vr); return vr ? vr : -1; }
     struct nvg_cmd *c = nvg_cmd_create(d, cq);
     if (!c) { nvg_say(why, n, "command buffer for the copy"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
-    if (upload) nvg_blit_buffer_to_texture(c, st, 0, bpr, bpi, s, t, slice, mip, o);
-    else nvg_blit_texture_to_buffer(c, t, slice, mip, o, s, st, 0, bpr, bpi);
+    if (upload) nvg_blit_buffer_to_texture(c, st, st_off, bpr, bpi, s, t, slice, mip, o);
+    else nvg_blit_texture_to_buffer(c, t, slice, mip, o, s, st, st_off, bpr, bpi);
     if (nvg_cmd_error(c)) {
         nvg_say(why, n, "%s", nvg_cmd_error_text(c));
         int e = nvg_cmd_error(c);
@@ -1047,12 +1050,64 @@ static int via_gpu(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, ui
     int r = nvg_cmd_commit_hooks(c);
     if (!r) r = nvg_cb_commit(cb);
     nvg_cmd_release(c);
-    if (!r) nvg_cb_wait_completed(cb);
+    if (r) { nvg_cb_release(cb); nvg_say(why, n, "the copy was refused by the queue (%d)", r); return -1; }
+    *out = cb;
+    return 0;
+}
+static int copy_finish(struct nvg_cb *cb, char *why, size_t n)
+{
+    nvg_cb_wait_completed(cb);
     enum nvg_cb_status stt = nvg_cb_status(cb);
     VkResult e = nvg_cb_error(cb);
     nvg_cb_release(cb);
-    if (r || stt != NVG_CB_COMPLETED) { nvg_say(why, n, "the copy did not complete (%d)", e); return e ? e : -1; }
+    if (stt != NVG_CB_COMPLETED) { nvg_say(why, n, "the copy did not complete (%d)", e); return e ? e : -1; }
     return 0;
+}
+static int via_gpu(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
+                   const uint32_t s[3], int upload, struct nvg_buffer *st, uint64_t bpr, uint64_t bpi, char *why, size_t n)
+{
+    struct nvg_cb *cb;
+    int r = copy_submit(d, t, mip, slice, o, s, upload, st, 0, bpr, bpi, &cb, why, n);
+    return r ? r : copy_finish(cb, why, n);
+}
+
+/* A large replaceRegion of one slice, in chunks of whole block rows through the two halves of the staging buffer: the CPU
+ * copies chunk i+1 in while the GPU copies chunk i out (the copy and the DMA are each about the app's memcpy speed, so
+ * one after the other they cost both). K1 12-12: 4096x4096 RGBA8 replaceRegion 3.54 GB/s of CPU time before. Returns 1
+ * when the region is not large enough for it (the caller does it in one piece). The caller holds td->xmu. */
+#define UPLOAD_CHUNK (4u << 20)
+static int upload_pipelined(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
+                            const uint32_t s[3], const uint8_t *app, uint64_t bpr, uint64_t row, uint64_t rows, char *why, size_t n)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    if (s[2] != 1 || row * rows < 2u * UPLOAD_CHUNK || row > UPLOAD_CHUNK) return 1;
+    uint64_t crows = UPLOAD_CHUNK / row;   /* block rows a half holds, >= 1 */
+    if (!td->stage || td->stage->length < 2u * UPLOAD_CHUNK) {
+        if (td->stage) nvg_buffer_destroy(d, td->stage);
+        td->stage = NULL;
+        int r = nvg_buffer_create(d, 2u * UPLOAD_CHUNK, NVG_STORAGE_SHARED, &td->stage);
+        if (r) { nvg_say(why, n, "staging buffer of %u bytes: %d", 2u * UPLOAD_CHUNK, r); return r; }
+    }
+    uint8_t *sp = td->stage->contents;
+    struct nvg_cb *cbs[2] = { NULL, NULL };
+    int err = 0;
+    for (uint64_t y = 0, i = 0; y < rows && !err; y += crows, i++) {
+        uint64_t h = rows - y < crows ? rows - y : crows;
+        unsigned half = (unsigned)(i & 1);
+        if (cbs[half]) { err = copy_finish(cbs[half], why, n); cbs[half] = NULL; if (err) break; }   /* the GPU is done with this half */
+        uint8_t *dst = sp + (uint64_t)half * UPLOAD_CHUNK;
+        if (bpr == row) memcpy(dst, app + y * bpr, h * row);
+        else for (uint64_t k = 0; k < h; k++) memcpy(dst + k * row, app + (y + k) * bpr, row);
+        uint32_t oo[3] = { o[0], o[1] + (uint32_t)(y * f->block_h), o[2] };
+        uint32_t py = (uint32_t)(h * f->block_h);
+        uint32_t left = s[1] - (uint32_t)(y * f->block_h);
+        uint32_t ss[3] = { s[0], py < left ? py : left, 1 };
+        err = copy_submit(d, t, mip, slice, oo, ss, 1, td->stage, (uint64_t)half * UPLOAD_CHUNK, row, row * h, &cbs[half], why, n);
+    }
+    for (unsigned k = 0; k < 2; k++)
+        if (cbs[k]) { int e = copy_finish(cbs[k], why, n); if (!err) err = e; }
+    return err;
 }
 
 static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
@@ -1089,6 +1144,15 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
         return 0;
     }
     /* through the package's staging buffer (one resource id, so the queue's hazards order the copies that reuse it) */
+    if (upload) {
+        struct tdev *tp = nvg_tex_dev(d);
+        if (tp) {
+            pthread_mutex_lock(&tp->xmu);
+            int pr = upload_pipelined(d, t, mip, slice, o, s, app, bpr, row, rows, why, n);
+            pthread_mutex_unlock(&tp->xmu);
+            if (pr != 1) return pr;
+        }
+    }
     if (row * rows > SIZE_MAX / s[2]) {
         nvg_say(why, n, "staging size overflow"); return -1;
     }
