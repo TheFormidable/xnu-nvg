@@ -211,7 +211,12 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
     static const double colors[4][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 1, 1, 1 } };
     const double *c = colors[(i / 60) % 4];
     id<CAMetalDrawable> dr = [self.layer nextDrawable];
-    if (!dr) { @synchronized(self) { self.errors++; } return; }
+    if (!dr) {
+        @synchronized(self) { if (!self.errors) printf("window: frame %lu: nextDrawable gave nil (drawableSize %.0fx%.0f; see the NVGMetal "
+                                                      "lines of the log)\n", (unsigned long)i, self.layer.drawableSize.width, self.layer.drawableSize.height);
+                              self.errors++; }
+        return;
+    }
     if (!dr.texture.iosurface) self.noSurface++;
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = dr.texture;
@@ -240,7 +245,14 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
     [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
         Presenter *p = me;
         if (!p) return;
-        if (done.status != MTLCommandBufferStatusCompleted) { @synchronized(p) { p.errors++; } return; }
+        if (done.status != MTLCommandBufferStatusCompleted) {
+            @synchronized(p) {
+                if (!p.errors) printf("window: first failed command buffer: status %ld, %s\n", (long)done.status,
+                                      done.error.localizedDescription.UTF8String ?: "(no error)");
+                p.errors++;
+            }
+            return;
+        }
         @synchronized(p) { p.completed++; }
         if (!rb) return;
         int ok = 1;

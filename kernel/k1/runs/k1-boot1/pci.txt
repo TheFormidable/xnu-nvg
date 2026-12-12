@@ -1,0 +1,76 @@
+# K1 boot 1 (build5), PCI data for the GPU 01:00.0, its audio 01:00.1 and the parent bridge GPP0 00:01.1.
+# Raw configuration space is NOT included: reading it on macOS needs root (no sudo in this round) and nothing
+# unprivileged dumps it. Everything below is decoded from the registers IOPCIFamily copies into the registry
+# (IOPCIExpress*Capabilities, LinkStatus, MSI MessageControl, PM capabilities, Capability Offsets) and from
+# assigned-addresses / ranges. Captured 2026-12-04 ~09:12Z, after the L2 failure (GPU not attached, WPR2 up).
+
+## GPU 01:00.0 (GB207, RTX 5050)
+vendor:device 10de:2d83  subsystem 1043:8a3f  class 030000  rev a1
+acpi-path IOACPIPlane:/_SB/PCI0@0/GPP0@10001/VGA@0
+capabilities (offset): PowerManagementCapability 0x40, MSICapability 0x48, PCIExpressCapability 0x60, VendorSpecificCapability 0x9c, MSIXCapability 0xb0, SPCIe 0x100, LatencyToleranceReportingCapability 0x12c, ResizableBAR 0x134, VFResizableBAR 0x140, DataLinkFeature 0x14c, PL16GTs 0x158, PL32GTs 0x188, ErrorReportingCapability 0x1b8, LaneMarginingRx 0x200, AlternativeRoutingID 0x248, SRIOV 0x250, VSEC 0x2a4, PowerBudgetCapability 0x2bc, DeviceSerialNumberCapability 0x2f4
+PCIe Capabilities 0x0012: version 2, port type 1 (Legacy endpoint), slot implemented 0, interrupt message 0
+DevCap 0x112c8e21: MaxPayload supported 256 B, phantom 0, ext tag 1, L0s lat 0, L1 lat 7, role-based err 1, slot power limit 75 x10^-0 W, FLR (bit 28) 1
+DevCap2 0x00070993: completion timeout ranges 0x3, CT disable 1, ARI forwarding 0, AtomicOp routing 0, AtomicOp32/64/128 1/1/0, LTR 1, 10-bit tag completer/requester 1/1, OBFF 1, ext fmt 0
+LinkCap 0x0047f905: max speed 32 GT/s, max width x16, ASPM 2 (1=L0s 2=L1 3=both), L0s exit 7, L1 exit 7, clock PM 1, surprise-down 0, DLL active reporting 0, BW notify 0, port 0
+LinkCap2 0x0180003e: supported speeds 2.5, 5, 8, 16, 32 GT/s
+LinkSta 0x1083: current speed 8 GT/s, width x8, training 0, slot clock 1, DLL active 0
+MSI MessageControl 0x0388: enabled 0, vectors capable 16, enabled 1, 64-bit 1, per-vector masking 1
+PM (cap header+PMC) 0x48134801: version 3, D1 0, D2 0, PME from D0/D1/D2/D3hot/D3cold 1/0/0/1/0
+AER capabilities/control 0xa0
+assigned BARs:
+  BAR0 (cfg 0x10) mem32/64 at 0xf8000000, size 0x4000000 (64 MiB)
+  BAR1 (cfg 0x14) mem32/64 prefetchable at 0x840000000, size 0x4000000 (64 MiB)
+  BAR3 (cfg 0x1c) mem32/64 prefetchable at 0x844000000, size 0x2000000 (32 MiB)
+  BAR5 (cfg 0x24) I/O at 0x1000, size 0x80 (128 B)
+  ROM  (cfg 0x30) mem32/64 at 0xfc000000, size 0x80000 (512 KiB)
+
+## HD audio 01:00.1
+vendor:device 10de:22ec  subsystem 10de:0000  class 040300  rev a1
+acpi-path IOACPIPlane:/_SB/PCI0@0/GPP0@10001/HDAU@1
+capabilities (offset): PowerManagementCapability 0x40, MSICapability 0x48, PCIExpressCapability 0x60, VendorSpecificCapability 0x9c, DataLinkFeature 0x100, ErrorReportingCapability 0x10c, AlternativeRoutingID 0x154
+PCIe Capabilities 0x0002: version 2, port type 0 (Endpoint), slot implemented 0, interrupt message 0
+DevCap 0x012c8e21: MaxPayload supported 256 B, phantom 0, ext tag 1, L0s lat 0, L1 lat 7, role-based err 1, slot power limit 75 x10^-0 W, FLR (bit 28) 0
+DevCap2 0x00050813: completion timeout ranges 0x3, CT disable 1, ARI forwarding 0, AtomicOp routing 0, AtomicOp32/64/128 0/0/0, LTR 1, 10-bit tag completer/requester 1/0, OBFF 1, ext fmt 0
+LinkCap 0x0047f905: max speed 32 GT/s, max width x16, ASPM 2 (1=L0s 2=L1 3=both), L0s exit 7, L1 exit 7, clock PM 1, surprise-down 0, DLL active reporting 0, BW notify 0, port 0
+LinkCap2 0x0180003e: supported speeds 2.5, 5, 8, 16, 32 GT/s
+LinkSta 0x1083: current speed 8 GT/s, width x8, training 0, slot clock 1, DLL active 0
+MSI MessageControl 0x0380: enabled 0, vectors capable 1, enabled 1, 64-bit 1, per-vector masking 1
+PM (cap header+PMC) 0x00134801: version 3, D1 0, D2 0, PME from D0/D1/D2/D3hot/D3cold 0/0/0/0/0
+AER capabilities/control 0xa0
+assigned BARs:
+  BAR0 (cfg 0x10) mem32/64 at 0xfc080000, size 0x4000 (16 KiB)
+
+## parent bridge GPP0 00:01.1 (secondary bus 1)
+vendor:device 1022:1633  subsystem 0008:0000  class 060400  rev 00
+acpi-path IOACPIPlane:/_SB/PCI0@0/GPP0@10001
+capabilities (offset): PowerManagementCapability 0x50, PCIExpressCapability 0x58, MSICapability 0xa0, LDTCapability 0xc8, VSEC 0x100, SPCIe 0x270, AccessControlServicesCapability 0x2a0, DVSEC 0x3c4
+PCIe Capabilities 0x0142: version 2, port type 4 (Root Port), slot implemented 1, interrupt message 0
+DevCap 0x00008022: MaxPayload supported 512 B, phantom 0, ext tag 1, L0s lat 0, L1 lat 0, role-based err 1, slot power limit 0 x10^-0 W, FLR (bit 28) 0
+DevCap2 0x007019bf: completion timeout ranges 0xf, CT disable 1, ARI forwarding 1, AtomicOp routing 0, AtomicOp32/64/128 1/1/0, LTR 1, 10-bit tag completer/requester 0/0, OBFF 0, ext fmt 1
+LinkCap 0x00737103: max speed 8 GT/s, max width x16, ASPM 0 (1=L0s 2=L1 3=both), L0s exit 7, L1 exit 6, clock PM 0, surprise-down 0, DLL active reporting 1, BW notify 1, port 0
+LinkCap2 0x0000000e: supported speeds 2.5, 5, 8 GT/s
+LinkSta 0x7083: current speed 8 GT/s, width x8, training 0, slot clock 1, DLL active 1
+SlotCap 0x00042580: attn button 0, power ctl 0, MRL 0, attn ind 0, power ind 0, hot-plug surprise 0, hot-plug capable 0, slot power 75 x10^-0 W, EM interlock 0, no cmd completed 1, physical slot 0
+SlotSta 0x0140: presence detect 1, DLL state changed 1
+RootCap 0x0001: CRS software visibility 1
+MSI MessageControl 0x0080: enabled 0, vectors capable 1, enabled 1, 64-bit 1, per-vector masking 0
+PM (cap header+PMC) 0xc8035801: version 3, D1 0, D2 0, PME from D0/D1/D2/D3hot/D3cold 1/0/0/1/1
+ACS capabilities 0x5f
+bridge windows (ranges):
+  mem 0xf8000000 size 0x4100000 (65 MiB)
+  mem prefetchable 0x840000000 size 0x6000000 (96 MiB)
+  I/O 0x1000 size 0x1000 (4 KiB)
+
+## Notes
+- FLR: the GPU's DevCap bit 28 is 1 (function-level reset supported). The audio function's DevCap is the same
+  value without bit 28 (0x012c8e21): no FLR on 01:00.1. An FLR of 01:00.0 resets only the GPU function.
+- Bridge Control (type-1 header 0x3E, bit 6 Secondary Bus Reset) is not in the registry; it needs a config-space
+  read (root). SBR is a required, writable bit of every PCI-to-PCI bridge header (PCI-to-PCI Bridge spec), so
+  GPP0 (an AMD root port, PCIe type 4) has it; what cannot be confirmed unprivileged is its current value (0
+  expected) and whether the platform hides it.
+- ReBAR capability at 0x134 (and VF ReBAR 0x140): sizes and control need config space (root). BAR1 is the
+  64 MiB default; the bridge's prefetchable window is 96 MiB = BAR1 64 MiB + BAR3 32 MiB exactly, so a larger BAR1
+  needs the firmware (Above 4G + ReBAR) or a reassignment of the window.
+- Link runs 8 GT/s x8 against 32 GT/s x8 caps: the Ryzen 5 5500's root ports are Gen3; LinkCap's width field
+  says x8 for this 5050 (the board's x16 slot is wired x8 to the GPU).
+

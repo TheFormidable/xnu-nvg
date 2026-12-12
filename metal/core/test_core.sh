@@ -92,6 +92,11 @@ if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     echo "nvg_frontal: compiles"
 fi
 
+# MetalFX -> NGX translation (metal/docs/13-puente-metalfx-ngx.md): host only, nothing here is validated on the card.
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out" "$here/test_mfx.c" "$here/nvg_mfx.c" "$here/nvg_rules.c" -lm
+"$out"
+
 # the packages of the parallel build: each adds metal/core/test_pkg_<package>.sh (same rules as test_device: lavapipe,
 # ASan/UBSan, the validation layer with synchronization validation when installed; exit 0 only when every check passed)
 for t in "$here"/test_pkg_*.sh; do
