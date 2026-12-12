@@ -51,7 +51,7 @@
  * pb49 (second argument "atomics"): 52 compute shaders, ONE atomic operation each (add, min/max signed and unsigned, and, or, xor,
  * exchange, compare-swap) on a buffer word or a shared word, result used or ignored (oracle/atomics): the driver's own lowering
  * (the bitcode in each hook dump's icd.glvc) shows the op word that nv.glv.atomic_p3_i needs (tools/atomic_ops.py).
- * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess|atomics]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess|atomics|rq]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -70,6 +70,7 @@
 #include "oracle/texel/texel_spv.h"
 #include "oracle/tess/tess_spv.h"
 #include "oracle/atomics/atomics_spv.h"
+#include "oracle/rq/rq_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -358,7 +359,9 @@ int main(int argc, char **argv) {
     if (neg(&ver)) FAIL("negotiate");
     int any = getenv("LAYOUT_ORACLE_ANY_DEVICE") && atoi(getenv("LAYOUT_ORACLE_ANY_DEVICE"));
     const int probe = argc > 2 && (!strcmp(argv[2], "texel") || !strcmp(argv[2], "tess"));
-    struct nvg_device_info info = { (PFN_vkGetInstanceProcAddr)gipa, any ? 0 : 0x10de, probe ? NVG_DEV_PROBE : 0, "xnu-nvg-layout-oracle" };
+    const int rq = argc > 2 && !strcmp(argv[2], "rq");
+    struct nvg_device_info info = { (PFN_vkGetInstanceProcAddr)gipa, any ? 0 : 0x10de, (probe ? NVG_DEV_PROBE : 0) | (rq ? NVG_DEV_RAY_TRACING : 0),
+                                    "xnu-nvg-layout-oracle" };
     char why[256];
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) FAIL("nvg_device_create: %s", why);
@@ -478,6 +481,16 @@ int main(int argc, char **argv) {
         L("l_vert", lc_lvert_vert, rd_fnone_frag);
 #undef L
         bad |= compute(cl, "l_comp", lc_lcomp_comp, sizeof lc_lcomp_comp);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
+    if (rq) {
+        /* pb51: a ray query (oracle/rq/rq.comp) under the compute layout, on a device with VK_KHR_ray_query: the driver's
+         * own S3 state for a pipeline that traces (air2nvvm's air.intersect -> nv_rq_* gives the same NVuc words) */
+        printf("ORACLE ray query: accel_struct %u ray_query %u\n", caps->accel_struct, caps->ray_query);
+        if (!caps->accel_struct || !caps->ray_query) { nvg_device_destroy(d); printf("ORACLE FAIL no ray query\n"); return 3; }
+        bad |= compute(cl, "rq_comp", rq_comp, sizeof rq_comp);
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;

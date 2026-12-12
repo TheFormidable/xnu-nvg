@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-oracle-run.sh TAG [SECONDS] [--sweep|--render|--ca|--local|--switch|--texel|--tess|--atomics] (pb-gkey-run.sh --oracle | --oracle-sweep): pb41, the oracle of NVGMetal's
+# research/nvvm_graphics/pb/pb-oracle-run.sh TAG [SECONDS] [--sweep|--render|--ca|--local|--switch|--texel|--tess|--atomics|--rq] (pb-gkey-run.sh --oracle | --oracle-sweep): pb41, the oracle of NVGMetal's
 # fixed pipeline layouts (metal/core/nvg_device.h: compute {args, empty, heap}, graphics {vertex args, fragment args,
 # heap}, 48 B of push constants). layout_oracle.c creates the driver's own SPIR-V pipelines against the device's layouts
 # with CAPTURE_DATA and exports every stage's binary; nothing is dispatched or drawn.
@@ -14,6 +14,8 @@
 #   --switch (pb46): the same with layout_oracle's switch variants (BRX jump tables, NVuc sections 0x10 and 4624)
 #   --atomics (pb49): same run with the hook; 52 compute shaders with ONE atomic each (buffer and shared, result used and ignored);
 #   tools/atomic_ops.py reads the op word of each from the dumps' icd.glvc
+#   --rq (pb51): same run with the hook, on a device with VK_KHR_ray_query; one ray query compute shader (oracle/rq): the
+#   driver's own state words for a pipeline that traces, to diff with NVGMetal's (NVG_S3_DUMP_ALL of nvgmetal_rt)
 #   --widened and --widened-tess (pb50): the device's OWN graphics layout with the tessellation stages (NVG_TESSELLATION=1: set 0's bands,
 #   the heap and the push range carry TESS_CONTROL|TESS_EVAL), which has a new fingerprint: --widened runs the plain oracle (pb41's graphics
 #   and compute pipelines: the rules of models 0 and 4 under that layout), --widened-tess the tessellated pipelines of --tess plus the
@@ -27,7 +29,7 @@
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb; RA=$X/research/nvvm_graphics
-T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
+T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-oracle-run.sh: $D exists"; exit 2; }
 bash "$P/build_oracle_macos.sh" || exit 2
