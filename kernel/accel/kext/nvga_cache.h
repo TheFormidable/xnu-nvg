@@ -47,6 +47,9 @@ uint32_t a4_bind(NVGAccelerator *a, OSObject *surf, uint32_t plane, NVGAResource
 // Under the family's lock: the resource goes. Its plane is paged off if its video memory is the newest copy, then
 // dropped from the core.
 void a4_unbind(NVGAccelerator *a, NVGAResource *res);
+// Under the family's lock: the resource bound to plane `plane` of the core surface `id`, retained, or NULL (no plane,
+// no resource, or a resource already let go). For a page-off that also brings the other planes of its IOSurface.
+NVGAResource *a4_res_of(NVGAccelerator *a, uint32_t id, uint32_t plane);
 // The family's lock without NVGA's pin: only for a page-off that lets the lock go while it waits for the holds.
 bool fam_lock_unpinned(NVGAccelerator *a);
 void fam_unlock_unpinned(NVGAccelerator *a);
