@@ -95,11 +95,12 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==(p->context?1u:0xbee07000u));   /* the TSG channel's error is memory, libcuda's form */
         a->object=0xbee04000u+channel_allocs++;p->cid=7;p->subdevice_id=1;a->status=0;return 0;
     }
-    if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE||a->cls==0x9072u||a->cls==0xcd40u){
+    if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE||a->cls==0x9072u||a->cls==0xcd40u||a->cls==NVG_RM_NVDEC){
         assert(a->root==0x1234&&a->parent==0xbee04000u);
         if(a->cls==NVG_RM_3D){uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&p[0]==2&&!p[1]&&p[2]==16&&!p[3]);p[3]=0x12;}
         else if(a->cls==NVG_RM_COMPUTE&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&!p[0]&&!p[1]&&p[2]==0xbd932a20u&&p[3]==0x7ff7);}   /* libcuda's, unchanged */
         else if(a->cls==0x9072u){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==12&&p[0]==1&&!p[1]&&!p[2]);}
+        else if(a->cls==NVG_RM_NVDEC){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==NVG_BSP_PARAMS_BYTES&&p[0]==NVG_BSP_PARAMS_BYTES&&!p[1]&&!p[2]);}
         else if(a->cls==NVG_RM_COPY&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==8&&!p[0]&&!p[1]);}   /* libcuda's, unchanged */
         else assert(!a->params&&!a->size);
         a->object=0xbee10000u+a->cls;engine_allocs++;a->status=0;return 0;
@@ -820,7 +821,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_CLASS_LIST){
         assert(q->object==0x6789&&q->size==sizeof(struct nvg_class_list));
         struct nvg_class_list *x=(void*)(uintptr_t)q->params;
-        x->count=10;x->ids[0]=NVG_RM_SUBDEVICE;x->ids[1]=NVG_RM_TSG;x->ids[2]=NVG_RM_CTXSHARE;x->ids[3]=NVG_RM_GPFIFO;x->ids[4]=NVG_RM_COPY;x->ids[5]=NVG_RM_2D;x->ids[6]=NVG_RM_3D;x->ids[7]=NVG_RM_COMPUTE;x->ids[8]=0x9072u;x->ids[9]=0xcd40u;queries++;q->status=0;return 0;
+        x->count=11;x->ids[0]=NVG_RM_SUBDEVICE;x->ids[1]=NVG_RM_TSG;x->ids[2]=NVG_RM_CTXSHARE;x->ids[3]=NVG_RM_GPFIFO;x->ids[4]=NVG_RM_COPY;x->ids[5]=NVG_RM_2D;x->ids[6]=NVG_RM_3D;x->ids[7]=NVG_RM_COMPUTE;x->ids[8]=0x9072u;x->ids[9]=0xcd40u;x->ids[10]=NVG_RM_NVDEC;queries++;q->status=0;return 0;
     }
     assert(q->object==q->client);
     if(q->cmd==NVG_GPU_PROBED_IDS){
@@ -1007,7 +1008,7 @@ int main(void){
             cq.cmd=NVG_CLASS_LIST;cq.params=(uintptr_t)&classes;cq.size=sizeof(classes);
             assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==4);
             cq.object=dc.object;
-            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&classes.count==10&&queries==5);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&classes.count==11&&queries==5);
             const uint32_t cmds[]={0x00800280u,0x00800289u,0x20800142u,0x20800119u,0x20801801u,0x20801315u,0x20801352u};
             const uint32_t sizes[]={4,8,4,4,16,16,32};
             uint64_t payload[4];
@@ -2590,10 +2591,11 @@ int main(void){
                     puts("RM_WORKER_ICD_ZCULL_BIND_FIXTURE PASS: owned channel/TSG translation, exact native ZCULL size/alignment mapping, mode and client refusal, single bind and pinned buffer");
                     struct nvg_rm_free blocked={.root=oroot.object,.parent=oda.object,.object=1};
                     assert(nvg_guest_root_free(oc,&blocked)==-1&&*e==16);
-                    const uint32_t classes[]={NVG_RM_COPY,NVG_RM_2D,NVG_RM_3D,NVG_RM_COMPUTE,0x9072u,0xcd40u};
+                    const uint32_t classes[]={NVG_RM_COPY,NVG_RM_2D,NVG_RM_3D,NVG_RM_COMPUTE,0x9072u,0xcd40u,NVG_RM_NVDEC};
                     for(unsigned j=0;j<sizeof(classes)/sizeof(classes[0]);j++){
                         struct nvg_rm_alloc64 eng={.root=oroot.object,.parent=channel_a.object,.object=0xfade1300+j,.cls=classes[j]};
                         uint32_t gr_params[4]={2,0,16,0};if(classes[j]==NVG_RM_3D)eng.params=(uintptr_t)gr_params;
+                        uint32_t bsp_params[3]={NVG_BSP_PARAMS_BYTES,0,8};if(classes[j]==NVG_RM_NVDEC){eng.params=(uintptr_t)bsp_params;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)==-1&&*e==95);bsp_params[2]=0;}   /* NVDEC: instance 8 does not exist */
                         uint32_t display_params[3]={32,0,0};if(classes[j]==0x9072u){eng.params=(uintptr_t)display_params;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)==-1&&*e==95);display_params[0]=1;}
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)&&!eng.status);
                         if(classes[j]==NVG_RM_3D)assert(gr_params[3]==0x12);
@@ -2643,7 +2645,7 @@ int main(void){
                     chf.parent=group_a.object;assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);   /* already gone */
                 }
             }
-            assert(channel_allocs==2&&channel_frees==2&&engine_allocs==6&&engine_frees==6&&channel_schedules==4&&sem_unbinds==1);
+            assert(channel_allocs==2&&channel_frees==2&&engine_allocs==7&&engine_frees==7&&channel_schedules==4&&sem_unbinds==1);
             assert(rm_event_frees==vblank_frees_before+1&&closes==vblank_closes_before+1&&engine_unmaps==2);
             assert(!notifier_frees); /* backing heap free retires orphan notifier */
             puts("RM_WORKER_ICD_NOTIFIER_FIXTURE PASS: owned range, native error Context DMA and lifetime, typed GR capability copyback");
