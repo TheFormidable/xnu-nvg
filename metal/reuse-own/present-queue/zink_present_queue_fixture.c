@@ -261,7 +261,7 @@ int main(void)
           pid > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0);
       struct frame fp = { .answer = 5 };
       nvk_pq_claim(&q, 0, &frame, &result); nvk_pq_submit(&q, &fp, work);
-      ARM("the parent's presentation thread is unaffected by the reference driver",
+      ARM("the parent's presentation thread is unaffected by the fork",
           nvk_pq_claim(&q, 0, &frame, &result) == NVK_PQ_TAKEN && frame == &fp && result == 5);
       nvk_pq_release(&q);
    }

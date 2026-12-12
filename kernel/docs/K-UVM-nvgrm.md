@@ -383,7 +383,7 @@ NVAccel y NMXAudio de la referencia, que con `-nvoff` dejan la tarjeta (D-K21).
   cuenta.
 - **Recursos:** k1rt1 RES `rm_live` pasa de 57 a 58 tras el ciclo NGX; rss sube de 415 a 748 MB, que son los modelos
   de NGX. Los fds nuevos son los logs de NGX en su directorio de app. Los rechazos del runtime (shm_open,
-  timerfd_create, referencia del actualizador de NGX) son los ya conocidos del stick.
+  timerfd_create, fork del actualizador de NGX) son los ya conocidos del stick.
 
 Conclusión: **CUDA, ray query, PTX por NVX y NGX/DLSS (SR, DLAA, RR, FG, MFG) funcionan en la RTX 5050 sobre NVGRM,
 con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de la referencia.** Es una validación de la sonda (corrección contra

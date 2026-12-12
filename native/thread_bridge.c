@@ -1,5 +1,5 @@
 /* Restricted Linux x86-64 pthread bridge. Thread IDs are opaque host tokens.
- * No guest TCB access, cancellation, reference recovery, or arbitrary attr layout. */
+ * No guest TCB access, cancellation, fork recovery, or arbitrary attr layout. */
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #else
