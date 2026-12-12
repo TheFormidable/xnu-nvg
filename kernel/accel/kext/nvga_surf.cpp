@@ -1018,6 +1018,20 @@ uint32_t nvgak::a4_bind(NVGAccelerator *a, OSObject *surf, uint32_t plane, NVGAR
     return NVGA_ST_OK;
 }
 
+NVGAResource *nvgak::a4_res_of(NVGAccelerator *a, uint32_t id, uint32_t plane)
+{
+    struct nvga_a4 *s = a ? a->a4 : nullptr;
+    if (!s || !s->rm_open || !id)
+        return nullptr;
+    const int k = plane_slot(s, id, plane);
+    NVGAResource *r = k >= 0 && !s->side[k].detached ? s->side[k].res : nullptr;
+    if (r && r->nv.id == id && r->nv.plane == plane) {
+        r->retain();
+        return r;
+    }
+    return nullptr;
+}
+
 void nvgak::a4_unbind(NVGAccelerator *a, NVGAResource *res)
 {
     struct nvga_a4 *s = a ? a->a4 : nullptr;

@@ -1357,7 +1357,8 @@ CFTypeRef IORegistryEntryCreateCFProperty(io_registry_entry_t e, CFStringRef key
         else if (P.metal && !strcmp(k, "MetalPluginClassName"))
             r = CFStringCreateWithCString(NULL, "NVGMTLDevice", 0);
         else if (P.metal && !strcmp(k, "IOGLBundleName"))
-            r = CFStringCreateWithCString(NULL, "AppleMetalOpenGLRenderer", 0);
+            r = CFStringCreateWithCString(NULL, strcmp(P.gl, "nvgl") ? "AppleMetalOpenGLRenderer"
+                                                                     : "../../../Library/GPUBundles/NVGGL", 0);
         else if (!strcmp(k, "nvga-wsurf"))
             r = CFDictionaryCreateMutable(NULL, 0, NULL, NULL);
         else if (!strcmp(k, "nvga-slots"))
@@ -1400,6 +1401,9 @@ kern_return_t IORegistryEntrySetCFProperty(io_registry_entry_t e, CFStringRef ke
             kr = kIOReturnBadArgument;
     } else if (!strcmp(k, "nvga-metal") && CFGetTypeID(v) == T_BOOL) {
         P.metal = CFBooleanGetValue(v);
+    } else if (!strcmp(k, "nvga-gl") && CFGetTypeID(v) == T_STR && (!strcmp(((const struct nvga_fake_cf *) v)->s, "apple") ||
+                                                                 !strcmp(((const struct nvga_fake_cf *) v)->s, "nvgl"))) {
+        snprintf(P.gl, sizeof P.gl, "%s", ((const struct nvga_fake_cf *) v)->s);   /* NVGA's closed list (nvga_gate.cpp nvga_gl_bundles) */
     } else {
         kr = kIOReturnBadArgument;
     }
