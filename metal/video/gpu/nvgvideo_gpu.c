@@ -1,7 +1,7 @@
 /* NVGVideo on the GPU: decodes Annex B clips with the real driver (through NVGMetal's runtime) and compares every frame
  * with FFmpeg's framemd5 (gen_corpus.sh writes <clip>.md5): bit-exact decode or FAIL. Also --raw MODE W H FILE for the
  * host: hashes raw NV12/P010 frames the same way, to check this tool's oracle path against FFmpeg without a GPU.
- * usage: nvgvideo_gpu [--runtime PATH] CLIP.264|CLIP.265 ...   (each clip needs CLIP.md5 next to it)  Apache-2.0. */
+ * usage: nvgvideo_gpu [--runtime PATH] [--ref YUV FIRST] CLIP.264|CLIP.265 ...   (each clip needs CLIP.md5 next to it)  Apache-2.0. */
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,6 +73,42 @@ static int raw_mode(char **a)
     free(b); return 0;
 }
 
+/* --ref YUV FIRST: FFmpeg's planar frames FIRST.. of the next clip; each such frame is compared pixel by pixel and a map of
+ * its macroblocks is printed: '.' equal, 1-9 the largest difference (1, 2, 3-4, 5-8, ... 129+) in the 16x16 luma + 8x8 chroma. */
+static uint8_t *ref_yuv; static size_t ref_n; static int ref_first = -1;
+
+static unsigned px(const uint8_t *p, size_t i, int bps) { return bps == 1 ? p[i] : (unsigned)(p[2 * i] | p[2 * i + 1] << 8); }
+
+static void compare_ref(const char *path, int idx, const uint8_t *y, const uint8_t *uv, size_t stride, uint32_t w, uint32_t h, int bits)
+{
+    int bps = bits > 8 ? 2 : 1; size_t cw = (w + 1) / 2, ch = (h + 1) / 2, fs = (w * h + 2 * cw * ch) * (size_t)bps;
+    if (ref_first < 0 || idx < ref_first || (size_t)(idx - ref_first + 1) * fs > ref_n) return;
+    const uint8_t *r = ref_yuv + (size_t)(idx - ref_first) * fs, *ru = r + w * h * (size_t)bps, *rv = ru + cw * ch * (size_t)bps;
+    uint32_t mw = (w + 15) / 16, mh = (h + 15) / 16; int nbad = 0; unsigned worst = 0;
+    printf("%s: frame %d against the reference (rows of macroblocks):\n", path, idx);
+    for (uint32_t my = 0; my < mh; my++) {
+        char line[512]; uint32_t k = 0;
+        for (uint32_t mx = 0; mx < mw && k < sizeof line - 1; mx++) {
+            unsigned md = 0;
+            for (uint32_t yy = my * 16; yy < my * 16 + 16 && yy < h; yy++)
+                for (uint32_t xx = mx * 16; xx < mx * 16 + 16 && xx < w; xx++) {
+                    unsigned a = bps == 1 ? y[yy * stride + xx] : (unsigned)(y[yy * stride + 2 * xx] | y[yy * stride + 2 * xx + 1] << 8) >> 6;
+                    unsigned b = px(r, yy * w + xx, bps), dd = a > b ? a - b : b - a; if (dd > md) md = dd;
+                }
+            for (uint32_t yy = my * 8; yy < my * 8 + 8 && yy < ch; yy++)
+                for (uint32_t xx = mx * 8; xx < mx * 8 + 8 && xx < cw; xx++)
+                    for (int c = 0; c < 2; c++) {
+                        unsigned a = bps == 1 ? uv[yy * stride + 2 * xx + (size_t)c] : (unsigned)(uv[yy * stride + 4 * xx + 2 * (size_t)c] | uv[yy * stride + 4 * xx + 2 * (size_t)c + 1] << 8) >> 6;
+                        unsigned b = px(c ? rv : ru, yy * cw + xx, bps), dd = a > b ? a - b : b - a; if (dd > md) md = dd;
+                    }
+            int lv = 0; while (lv < 9 && md > (lv ? 1u << (lv - 1) : 0u)) lv++;
+            line[k++] = md ? (char)('0' + lv) : '.'; nbad += md != 0; if (md > worst) worst = md;
+        }
+        line[k] = 0; printf("  %s\n", line);
+    }
+    printf("%s: frame %d: %d of %u macroblocks differ, largest difference %u\n", path, idx, nbad, mw * mh, worst);
+}
+
 static int run_clip(nvg_video *v, const char *path)
 {
     int hevc = strstr(path, ".265") != NULL;
@@ -88,7 +124,8 @@ static int run_clip(nvg_video *v, const char *path)
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf;
 #define TAKE() do { for (int k = 0; k < nf; k++) { \
         size_t st2[2] = { stride, stride }; char m[33] = "read-failed"; \
-        if (!nvg_vdec_read(d, &fr[k], planes, st2, why, sizeof why)) frame_md5(planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth, m); \
+        if (!nvg_vdec_read(d, &fr[k], planes, st2, why, sizeof why)) { frame_md5(planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth, m); \
+            compare_ref(path, got, planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth); } \
         if (got >= nwant || strcmp(m, want[got])) { if (bad < 3) printf("%s: frame %d md5 %s, FFmpeg %s\n", path, got, m, got < nwant ? want[got] : "(none)"); bad++; } \
         got++; nvg_vdec_release(d, &fr[k]); } } while (0)
     /* access units: a unit ends where a slice starts a new picture; what follows the last slice belongs to the next unit */
@@ -122,6 +159,10 @@ int main(int argc, char **argv)
     if (argc >= 6 && !strcmp(argv[1], "--raw")) return raw_mode(argv + 2);
     const char *rtp = RUNTIME_DEFAULT; int a = 1, a0;
     if (argc > 2 && !strcmp(argv[1], "--runtime")) { rtp = argv[2]; a = 3; }
+    if (a + 2 < argc && !strcmp(argv[a], "--ref")) {
+        ref_yuv = slurp(argv[a + 1], &ref_n); ref_first = atoi(argv[a + 2]); a += 3;
+        if (!ref_yuv) { printf("cannot read %s\n", argv[a - 2]); return 2; }
+    }
     a0 = a;
     if (a >= argc) { fprintf(stderr, "usage: nvgvideo_gpu [--runtime PATH] CLIP...\n"); return 2; }
     void *h = dlopen(rtp, RTLD_NOW | RTLD_LOCAL);
