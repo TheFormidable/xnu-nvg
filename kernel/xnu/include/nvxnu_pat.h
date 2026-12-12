@@ -10,7 +10,7 @@
  * on its own (about 300 MB/s instead of several GB/s, 27 ms for one 4K frame); the other makes every entry
  * write-back, so the firmware's MTRRs decide. Nothing logged which table a machine ran, and a slow BAR1 looks like
  * a slow link from user space. NVGRM reads the table once at start, logs the verdict and publishes it on the
- * XnuNvgRM registry entry; the boot-arg nvgpatwc=1 also puts entry 6 back to WC on every CPU (the one change stock
+ * XnuNvgRM registry entry; it also puts entry 6 back to WC on every CPU (default since the K1 of 12-12; nvgpatwc=0 leaves the table alone) (the one change stock
  * XNU's pat_init makes). Reference for the behaviour: the fork's NVRM (nvrm_pat.h); the table values are the ones
  * the Intel SDM vol. 3 and the patch authors publish.
  */
