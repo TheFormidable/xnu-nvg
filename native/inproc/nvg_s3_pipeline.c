@@ -3,6 +3,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_s3_pipeline.h"
 #include "nvg_s3_blob.h"
+#include "nvg_s3_tess.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,8 +100,8 @@ static const char *sname(const uint8_t *uc, size_t len) {
 static VkResult from_binaries(struct nvg_s3_ctx *c, uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE], uint8_t **blobs,
                               const size_t *sizes, const VkComputePipelineCreateInfo *cci,
                               const VkGraphicsPipelineCreateInfo *gci, VkPipeline *out) {
-    VkPipelineBinaryKeyKHR k[3]; VkPipelineBinaryDataKHR d[3]; VkPipelineBinaryKHR b[3] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
-    if (n > 3) return VK_ERROR_INITIALIZATION_FAILED;
+    VkPipelineBinaryKeyKHR k[4]; VkPipelineBinaryDataKHR d[4]; VkPipelineBinaryKHR b[4] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
+    if (n > 4) return VK_ERROR_INITIALIZATION_FAILED;
     for (uint32_t i = 0; i < n; i++) {
         k[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, NVG_S3_KEY_SIZE, { 0 } };
         memcpy(k[i].key, keys[i], NVG_S3_KEY_SIZE);
@@ -120,8 +121,8 @@ static VkResult from_binaries(struct nvg_s3_ctx *c, uint32_t n, const uint8_t (*
         ci.stage.pName = "main";
         r = c->create_compute(c->dev, VK_NULL_HANDLE, 1, &ci, NULL, out);
     } else {
-        VkPipelineShaderStageCreateInfo st[3];
-        for (uint32_t i = 0; i < gci->stageCount && i < 3; i++) { st[i] = gci->pStages[i]; st[i].module = VK_NULL_HANDLE; st[i].pSpecializationInfo = NULL;
+        VkPipelineShaderStageCreateInfo st[4];
+        for (uint32_t i = 0; i < gci->stageCount && i < 4; i++) { st[i] = gci->pStages[i]; st[i].module = VK_NULL_HANDLE; st[i].pSpecializationInfo = NULL;
                                                               st[i].pName = "main"; }
         pbi.pNext = gci->pNext;   /* VkPipelineRenderingCreateInfo (graphics_next): the attachments the keys were donated with */
         VkGraphicsPipelineCreateInfo ci = *gci; ci.pNext = &pbi; ci.pStages = st;
@@ -349,5 +350,83 @@ VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
         r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
     }
     free(blob[0]); free(blob[1]); free(blob[2]);
+    return r;
+}
+
+/* A tessellated pipeline: vertex, control, evaluation and fragment stages in that order, patch list with its tessellation
+ * state. The evaluation (air2nvvm's post-tessellation vertex function, stage word 7) and fragment NVuc are the shaders; the
+ * vertex and control stages are made by the driver's compiler from nvg_s3_tess's SPIR-V of spec, in a donation that also
+ * gives the keys the NVuc go under (pb52: the keys follow what each stage reads of the one before, so the donation's
+ * evaluation twin reads spec's attributes as spec says the evaluation reads them, and the fragment twin what the real
+ * fragment reads). The donation is made for every pipeline (salted with the binaries' id, so no two pipelines share a key); nothing
+ * of it is cached across processes. tes_state and fs_state: the stages' state blocks (nvg_s3_state_tess_eval, NULL: its
+ * defaults for the spec). */
+VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                              const struct nvg_s3_tess_spec *spec, const uint8_t *tes_nvuc, size_t tes_len, const uint8_t *fs_nvuc,
+                              size_t fs_len, const struct nvg_s3_twin_spec *twin, const uint8_t *tes_state, const uint8_t *fs_state,
+                              VkPipeline *out) {
+    if (!layout || !spec || !twin || ci->stageCount != 4 || !ci->pTessellationState)
+        return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "tessellation: no layout, spec or twin, a stage count other than 4, or no tessellation state");
+    if (graphics_next(c, ci, "tessellation")) return VK_ERROR_INITIALIZATION_FAILED;
+    if (ci->pStages[0].stage != VK_SHADER_STAGE_VERTEX_BIT || ci->pStages[1].stage != VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT ||
+        ci->pStages[2].stage != VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT || ci->pStages[3].stage != VK_SHADER_STAGE_FRAGMENT_BIT ||
+        nvg_s3_nvuc_stage(tes_nvuc, tes_len) != NVG_S3_STAGE_TESS_EVAL || nvg_s3_nvuc_stage(fs_nvuc, fs_len) != NVG_S3_STAGE_FRAGMENT)
+        return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "tessellation: stages %s + %s for a vertex, control, evaluation and fragment create info",
+                      sname(tes_nvuc, tes_len), sname(fs_nvuc, fs_len));
+    uint8_t st[NVG_S3_STATE_SIZE];
+    if (!tes_state) {
+        struct nvg_s3_tess t = { spec->domain == 2 ? NVG_S3_TESS_QUADS : NVG_S3_TESS_TRIANGLES, spec->spacing, spec->ccw, spec->point_mode };
+        if (nvg_s3_state_tess_eval(st, &t, 0)) return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "tessellation: state out of range");
+        tes_state = st;
+    }
+    static const uint32_t none[3] = { 0, 0, 0 };
+    size_t n[4]; uint8_t *blob[4] = { NULL, NULL, NULL, NULL };
+    uint32_t *spv[4] = { NULL, NULL, NULL, NULL }; size_t words[4] = { 0, 0, 0, 0 };
+    struct nvg_s3_tess_donation don; memset(&don, 0, sizeof don);
+    VkResult r = VK_ERROR_INITIALIZATION_FAILED;
+    blob[2] = blob_of(c, tes_nvuc, tes_len, 1, none, 0, tes_state, &n[2]);
+    blob[3] = blob_of(c, fs_nvuc, fs_len, 1, none, 0, fs_state, &n[3]);
+    if (blob[2] && blob[3]) {
+        struct nvg_s3_id id;
+        nvg_s3_twin_id(twin, &id);
+        const uint8_t *bl[2] = { blob[2], blob[3] }; size_t bn[2] = { n[2], n[3] };
+        nvg_s3_binary_id(&id, 2, bl, bn, &id);
+        attachments_id(ci, &id);
+        uint64_t salt = 0;
+        for (int i = 0; i < 8; i++) salt |= (uint64_t)id.b[i] << (8 * i);
+        size_t cap[4] = { 4096, 4096, 16384, 1024 };
+        for (int i = 0; i < 4; i++) if (!(spv[i] = malloc(cap[i] * 4))) { r = VK_ERROR_OUT_OF_HOST_MEMORY; goto done; }
+        words[0] = nvg_s3_tess_vs_spirv(spec, spv[0], cap[0]);
+        words[1] = nvg_s3_tess_tcs_spirv(spec, spv[1], cap[1]);
+        words[2] = nvg_s3_tess_twin_spirv(spec, twin, spv[2], cap[2]);
+        words[3] = nvg_s3_twin_spirv(twin, spv[3], cap[3]);
+        for (int i = 0; i < 4; i++)
+            if (!words[i] || words[i] > cap[i]) {
+                r = refuse(c, VK_ERROR_INITIALIZATION_FAILED, "tessellation: SPIR-V of stage %d: %zu words (0: a spec it cannot express)", i, words[i]);
+                goto done;
+            }
+        const uint32_t *sp[4] = { spv[0], spv[1], spv[2], spv[3] };
+        VkResult vr = VK_SUCCESS;
+        int ks = nvg_s3_keys_donate_tess(c->dev, c->gdpa, ci, sp, words, salt, &don, &vr);
+        c->st.donations++;
+        if (ks) {
+            r = refuse(c, keys_status(ks, vr), "tessellation donation: nvg_s3_keys status %d, vk %d", ks, (int)vr);
+            goto done;
+        }
+        /* the vertex and control binaries as the driver made them, then our evaluation and fragment under their keys */
+        uint8_t keys[4][NVG_S3_KEY_SIZE];
+        for (int i = 0; i < 4; i++) memcpy(keys[i], don.key[i], NVG_S3_KEY_SIZE);
+        uint8_t *bins[4] = { don.data[0], don.data[1], blob[2], blob[3] };
+        size_t sizes[4] = { don.size[0], don.size[1], n[2], n[3] };
+        r = from_binaries(c, 4, (const uint8_t (*)[NVG_S3_KEY_SIZE])keys, bins, sizes, NULL, ci, out);
+        if (r) {
+            char fixed[256];
+            refuse(c, r, "tessellation pipeline from the binaries with keys donated just now: vk %d%s%s", (int)r,
+                   r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", gfx_state(ci, fixed, sizeof fixed));
+        }
+    }
+done:
+    nvg_s3_tess_donation_free(&don);
+    for (int i = 0; i < 4; i++) { free(spv[i]); free(blob[i]); }
     return r;
 }
