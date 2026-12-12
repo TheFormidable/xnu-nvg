@@ -284,6 +284,9 @@ int main(int argc, char **argv)
             NSString *st = [c[0] isEqualToString:@"P"] ? c[8] : @"80:1";
             BOOL exec = execMode && (runAll || (([var isEqualToString:@"zero"] || [var isEqualToString:@"none"]) && ([st isEqualToString:@"80:1"] || [st isEqualToString:@"103:0"])));
             @autoreleasepool {
+                /* every job starts from zeros: the shared buffer is bound read-write, and an earlier kernel's output left in it
+                 * (counts, strides) made later kernels run on garbage (the three "hangs" of 12-dic did not reproduce alone) */
+                memset(zero_buffer().contents, 0, zero_buffer().length);
                 if ([c[0] isEqualToString:@"K"]) {
                     rc = run_kernel(c[1], c[2], c[4], exec, &pipe, &run, &why);
                     emit(n, @[@"K", c[1], c[2]], [NSString stringWithFormat:@"%@", c[3]], pipe, run, why);
