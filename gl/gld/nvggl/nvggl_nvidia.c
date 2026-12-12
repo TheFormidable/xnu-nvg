@@ -36,6 +36,7 @@
 
 static __thread CGLContextObj t_cgl;   /* the CGL context whose NVIDIA context is current on this thread */
 static void nv_switch(CGLContextObj cgl);
+static void w_swap(GLIContext ctx);
 #define NVGGL_THUNK_ENTER(ctx)                                                                                         \
     do {                                                                                                               \
         CGLContextObj cc_ = CGLGetCurrentContext();                                                                    \
