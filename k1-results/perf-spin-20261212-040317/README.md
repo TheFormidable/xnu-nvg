@@ -15,4 +15,4 @@ ronda variante  CB vacio p50 us, 1 dispatch p50 us, cb/s, escena light 20 s FPS,
 Ronda 2 en orden inverso (200,100,50,off).
 Pasada completa (--only sin metalfx_spatial): normal 40 PASS, 1 FAIL, 7 UNSUPPORTED; NVG_TESSELLATION=1 41 PASS, 7 UNSUPPORTED.
 FAIL normal: tessellation_quad: render pipeline tessVert/tessFrag: render pipeline : vertex buffer 0: step function perPatchControlPoint in a pipeline that is not tessellated (-1)
-Con metalfx_spatial el proceso aborta (tests-*.abortado.log): 'computeFunction must not be nil'.
+Con metalfx_spatial el proceso aborta (rc=134): "-[MTLComputePipelineDescriptorInternal setComputeFunction:withType:]:800: failed assertion `computeFunction must not be nil.'", tras "JIT session error: Operation not supported". Esos logs se sobrescribieron al repetir.
