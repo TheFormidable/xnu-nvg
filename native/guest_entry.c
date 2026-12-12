@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include "nvg_note.h"   /* refusals reach the unified log too */
 #include <errno.h>
+#include <time.h>
 #include "io_trace.h"
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -959,6 +960,28 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     if(rc){*nvg_errno_location()=rc;return -1;}
     return 0;
 }
+/* NVG_SLOW_US=N (diagnostics, off by default): every guest ioctl that takes N microseconds or more prints one line,
+ *   NVG_SLOW kind=ioctl fd=<fd> request=0x<req> nr=0x<nr> us=<us> rc=<rc> w=<first four u32 of the argument>
+ * (for an RM escape w is hRoot/hClient, parent/object, then the new handle and class (ALLOC) or cmd (CONTROL); MAP_MEMORY_DMA
+ * hClient, hDevice, hDma, hMemory). K1 boot 12: a vkAllocateMemory took ~3.5 ms through the ICD while the RM's own VRAM
+ * alloc takes ~19 us (k1alloc). Only reads the caller's argument; nothing is changed or refused. */
+static long slow_us(void){
+    static long v=-1;
+    if(v<0){const char *e=getenv("NVG_SLOW_US");long n=e?strtol(e,NULL,10):0;v=n>0&&n<=10000000?n:0;}
+    return v;
+}
+static uint64_t mono_us(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (uint64_t)t.tv_sec*1000000u+(uint64_t)t.tv_nsec/1000u;}
+static void slow_words(const void *arg,uint32_t w[4]){
+    memset(w,0,4*sizeof w[0]);
+    if(!arg)return;
+#ifdef __APPLE__
+    mach_vm_size_t copied=0;
+    if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,4*sizeof w[0],(mach_vm_address_t)(uintptr_t)w,&copied)!=KERN_SUCCESS||
+       copied!=4*sizeof w[0])memset(w,0,4*sizeof w[0]);
+#else
+    memcpy(w,arg,4*sizeof w[0]);
+#endif
+}
 static int ioctl_abi_inner(int fd,unsigned long request,...){
     {
         uint32_t token;
@@ -1168,8 +1191,21 @@ static int ioctl_abi_inner(int fd,unsigned long request,...){
  * driver is preceded by what it asked and got (nvg_note.h). */
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     va_list ap;va_start(ap,request);void *arg=va_arg(ap,void *);va_end(ap);
+    const long limit=slow_us();
+    uint32_t sw[4]={0,0,0,0};
+    uint64_t t0=0;
+    if(limit){slow_words(arg,sw);t0=mono_us();}   /* before the call: an ioctl may rewrite its argument */
     int rc=ioctl_abi_inner(fd,request,arg);
     int saved=errno;
+    if(limit){
+        const uint64_t us=mono_us()-t0;
+        if(us>=(uint64_t)limit){
+            int e=*nvg_errno_location();
+            fprintf(stderr,"NVG_SLOW kind=ioctl fd=%d request=0x%lx nr=0x%lx us=%llu rc=%d w=0x%x,0x%x,0x%x,0x%x\n",fd,request,
+                    request&0xfful,(unsigned long long)us,rc,sw[0],sw[1],sw[2],sw[3]);
+            fflush(stderr);errno=saved;*nvg_errno_location()=e;
+        }
+    }
     if(rc||!arg)nvg_note_trail("ioctl fd=%d 0x%lx rc=%d errno=%d",fd,request,rc,rc<0?*nvg_errno_location():0);
     else if(request==NVG_IOCTL_RM_CONTROL){const struct nvg_rm_control *c=arg;
         nvg_note_trail("control object=0x%x cmd=0x%x size=%u status=0x%x",c->object,c->cmd,c->size,c->status);}
