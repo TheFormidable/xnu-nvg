@@ -52,7 +52,7 @@ cnt() { printf '%6s  %s\n' "$(cat "$O"/log-*.txt 2>/dev/null | grep -c -E "$1")"
 cnt 'Xid' 'Xid (errores de GPU)'
 cnt 'SPILLED' 'imágenes a memoria de sistema (SPILLED)'
 cnt 'rescued after' 'VRAM -2 rescatado (rescued after)'
-cnt 'IOSurface [0-9]+ plane [0-9]+:' 'rechazos de import IOSurface'
+cnt 'IOSurface [0-9]+ plane [0-9]+.*refused' 'rechazos de import IOSurface'
 cnt 'unrecognized selector|not implemented by NVGMetal|SPI-STUB' 'selectores no implementados'
 cnt 'stalling for detach' 'stalling for detach'
 cnt 'Unable to find display pipe' 'pipe de pantalla no encontrado'

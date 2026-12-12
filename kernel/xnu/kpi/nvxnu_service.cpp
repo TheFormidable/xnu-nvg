@@ -144,7 +144,7 @@ bool XnuNvgRM::start(IOService *provider)
 
         nvxnu_pat_decode(now, ok, &v);
         nvxnu_pat_text(text, sizeof text, found, now, ok, &v);
-        IOLog("XnuNvgRM: page attribute table %s%s\n", text, changed ? " (entry 6 put back to WC by nvgpatwc=1)" : "");
+        IOLog("XnuNvgRM: page attribute table %s%s\n", text, changed ? " (entry 6 put back to WC; nvgpatwc=0 leaves it)" : "");
         setProperty("xnvg-pat", text);
         setProperty("xnvg-pat-wc", (unsigned long long)(v.wc < 0 ? 0xffffffffu : (unsigned)v.wc), 32);
     }

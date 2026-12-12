@@ -39,9 +39,9 @@ Boot-args:
 | | boot-args |
 |---|---|
 | mínimos | `-v xnvg=1` (`xnvg>=1` enciende NVGA, NVGAccelerator y NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son ya el comportamiento por defecto) |
-| línea actual del USB (copia anterior: `config.plist.before-minimal`) | `-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1` |
+| línea actual del USB (copia anterior: `config.plist.before-minimal`) | `-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1 nvgpatwc=1` (desde el 12-dic 04:51 lleva `nvgpatwc=1`; copia anterior: `config.plist.before-patwc`) |
 | emergencia (`=0` apaga) | `nvga=0`, `nvgaccel=0`, `nvgfb=0`, `nvgfbearly=0`, `nvgahold=0`, `nvgadesk=0` |
-| opt-in, solo para su prueba | `nvgpatwc=1` (B10), `nvgfbgamma=1` (B5) |
+| opt-in, solo para su prueba | `nvgfbgamma=1` (B5). `nvgpatwc` ya no hace falta: el WC de BAR1 va por defecto (`nvgpatwc=0` lo apaga) |
 
 `nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1` (`NVG_TEXEL_BUFFER` va por defecto desde el K1 del 12-dic; `=0` lo apaga), `NVG_S3_DUMP_REFUSED=<dir>`.
 
@@ -72,6 +72,8 @@ ioreg -rxw0 -c XnuNvgRM | grep -E 'xnvg-pat|xnvg-pcie'; ioreg -rxw0 -c NVGFrameb
 ```
 
 `xnvg-pcie` x8 a 8,0 GT/s es el techo medido de esta plataforma (Ryzen 5 5500 = PCIe 3.0; x8 frente a x16 es de ranura/BIOS). `nvg-hdr` debe ser `none` (monitor SDR).
+
+**Todo lo automático en un comando** (sin sudo, con el NVGMetal instalado: PAT/PCIe, MetalTest completo sin MetalFX, micro, escena y `k1_collect.sh`): `/Users/ike/xnu-nvg/tools/k1_todo.sh`. Deja `k1-results/todo-<fecha>/`.
 
 ## Fase C · Recoger todo (un comando)
 
@@ -104,7 +106,7 @@ sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xn
 
 Teselación (12-dic, #198 y #199; sin validar en GPU, apagada por defecto): `NVG_TESSELLATION=1` activa tessellationShader y ensancha el layout gráfico (banda del set 0 de vértice, heap y push con TESS_CONTROL|TESS_EVAL; huella nueva, sin reglas hasta medirla). **Próximo K1, después de `tools/k1_metaltest.sh`: `tools/k1_oracles.sh`** corre ahora **pb50** (`--widened`: el oráculo gráfico y de cómputo normal sobre ese layout; da las reglas de los modelos 0 y 4) y **pb51** (`--widened-tess`: los 20 pipelines de pb48 más `tq_r`, `tt_r`, `ti_r`, `tq_rx`, con textura, sampler, heap, buffer por tabla en la etapa de evaluación y la dirección de factores por push r10/r11; da las reglas de los modelos 1 y 2). pb48 y pb49 ya están decodificados (`PB48=1`/`PB49=1` los repiten). Deja `pb50.tar.xz` y `pb51.tar.xz` en `k1-results/oracles-<fecha>/`. El núcleo de render ya hace `drawPatches` (PATCH_LIST, factores half y escala por push 8/10/11) y pasa `test_tess` en lavapipe. **Lo que falta y depende de esos datos**: reglas del layout ancho (derive_resolved.py), el TCS y el VS de paso generados por air2nvvm (el TCS lee el factor half de la dirección del push; verificar contra el IR del propio driver, pb48 `002-1`/`003-0`), `nvg_s3_tess_pipeline` (VS+TCS+TES+FS; claves donadas por contenido: la del TES difiere por variante) y el frontal `NVGMTLRender.m` (dominio, partición, paso del factor, `drawPatches`; sin compilar en la nube).
 
-Sigue **apagado por defecto**: puerta de VRAM, paginador propio, paginación del driver (`NVG_PAGEABLE`), ASPM, RTD3, HDR, `nvgpatwc`.
+Sigue **apagado por defecto**: puerta de VRAM, paginador propio, paginación del driver (`NVG_PAGEABLE`), ASPM, RTD3, HDR.
 Abierto: los procesos con GPU despiertan la CPU ~1250 veces/s (`caught waking the CPU`); causa sin confirmar, pedir `sudo sample <proceso> 3`.
 
 ## Lo que este K1 no prueba
@@ -112,3 +114,5 @@ Abierto: los procesos con GPU despiertan la CPU ~1250 veces/s (`caught waking th
 OpenGL/Zink (GL1b/GL2), vídeo/VideoToolbox y NVGVideo en la RTX, audio HDMI real, RT, Metal 4, DLSS/CUDA, multi-GPU, rotación/DSR/surround, emitir HDR. Cada uno necesita su propio paquete de arranque: ver PENDIENTES.md secciones 9–13.
 
 **Teselación, estado 12-dic tarde (#204 y siguiente):** el runtime está completo en el código y apagado por defecto (`NVG_TESSELLATION=1`). Pipeline de 4 etapas: `nvg_s3_tess.c` genera en SPIR-V el vertex de paso, el control (factores half desde push 10/11, escala en 8) y el gemelo de evaluación (lee exactamente los componentes que lee el TES real: `air2nvvm_info.patch`, vivos tras optimizar); `nvg_s3_keys_donate_tess` compila las 4 etapas con sal y exporta claves y binarios (slots 0, 3, 4, 1); `nvg_s3_tess_pipeline` usa los binarios del driver para VS/TCS y nuestros NVuc de TES (etapa 7, modelo 2 con `graphics-layout-tess/tese.txt`, estado `nvg_s3_state_tess_eval`) y FS bajo sus claves; `nvg_shader_tess_pipeline` encadena todo y el frontal (`NVGMTLRender.m`, sin compilar en la nube) crea el pipeline si la función de vértice dice `[[patch]]` y encola `drawPatches`. `tools/k1_metaltest.sh` corre ahora `tessellation_quad` aparte con `NVG_TESSELLATION=1`. Probado en la nube: spirv-val, render en lavapipe con las etapas generadas, fake driver, 126 traducciones de air2nvvm. **Si falla en el K1**, el log de NVGMetal dice qué etapa: `tessellation donation` (el driver rechazó la compilación de las 4 etapas: mirar `nvg_s3_keys status`), `tessellation pipeline from the binaries ... COMPILE_REQUIRED` (claves del TES/FS no aceptadas: comparar con `tess_keys.txt`), o un rechazo de nvg_shader (atributo no declarado, estado S3 sin medir).
+
+**Teselación por defecto (12-dic noche, #214 y siguiente):** pasada completa de MetalTest en la GPU con la caché vacía: 41 PASS y 0 FAIL con `NVG_TESSELLATION=1` (40 PASS y 1 FAIL, el propio `tessellation_quad`, sin ella); la caché de pipelines ya no mezcla los dos modos (su identidad lleva los flags de layout). Ahora va por defecto en las apps de NVGMetal (uid >= 500), pero **no en WindowServer** ni en cuentas de sistema, que no teselan y se quedan con el layout fijo validado; `NVG_TESSELLATION=0`/`=1` fuerza apagado/encendido. Si tras instalar algún proceso del escritorio (Dock, Centro de Control...) falla, esa es la primera sospecha.

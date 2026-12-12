@@ -811,12 +811,13 @@ int nvxnu_kpi_pat(unsigned long long *found, unsigned long long *now, int *chang
 {
     uint32_t lo = 0, hi = 0;
     int ok = rdmsr_carefully(NVXNU_PAT_MSR, &lo, &hi) == 0;
-    int fix = 0;
+    int fix = 1;   /* on unless nvgpatwc=0: validated on the K1 of 12-12 (41/0 tests, micro 12/12, no crashes; upload 3.5 -> 6.3 GB/s) */
 
     *found = ok ? ((uint64_t)hi << 32 | lo) : 0;
     *now = *found;
     *changed = 0;
-    if (ok && nvxnu_pat_fix_wanted(*found, 1) && PE_parse_boot_argn("nvgpatwc", &fix, sizeof(fix)) && fix == 1) {
+    (void)PE_parse_boot_argn("nvgpatwc", &fix, sizeof(fix));   /* absent: fix stays 1 */
+    if (ok && nvxnu_pat_fix_wanted(*found, 1) && fix != 0) {
         nvxnu_pat_changed = 0;
         mp_rendezvous_no_intrs(nvxnu_pat_fix_cpu, NULL);
         *changed = nvxnu_pat_changed;
