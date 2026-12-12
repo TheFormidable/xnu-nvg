@@ -74,7 +74,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | DockHelper `realloc` abort | `NVG_GUEST_HEAP_FATAL` (#158 sigue abierto contra m3; el símbolo ya está en el árbol). Sin confirmar en K1 | P1 | sí |
 | Bits de `MTLFPConfig` (hoy 0) | Sin medir; SPI x10 responden pero no validados en GPU | P2 | sí |
 | Capacidades honestas | Common1/Common2/BC/Tier2/MSAA/ARGBUF_TIER2/ICB_GPU esperan su primera ventana GPU para pasar a ON. Mac2 necesita Common3→ICB. Metal3 NO (falta `VK_EXT_mesh_shader`). ASTC nunca. Un juego puede descartar un device sin familia Mac | P2 | sí |
-| Metal 4 | Solo `MTL4CommandAllocator`/`ArgumentTable`; faltan cola, command buffer, encoders, compiler; no anunciada | P3 | nube+sí |
+| Metal 4 | **No aplica a este objetivo**: `MTL4*` existe solo en macOS 26 y el Mac está en Sequoia 15.8.3 (24H241); queda lo hecho (`MTL4CommandAllocator`/`ArgumentTable`), sin anunciar. Se retoma si el objetivo pasa a Tahoe | P3 | — |
 
 ### 3.3 Registro de uso y paginador de VRAM (en curso hoy)
 | Pendiente | Detalle | Prio | K1 |
@@ -107,7 +107,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 |---|---|---|---|
 | Las 258 funciones de WS compilan en CPU: **ninguna probada en GPU en 24H241** | Medir con `ws_pipelines` en K1 + sondas de pipeline | P1 | sí |
 | Tablas de saltos (secciones 0x10/4624) en compute y vertex | Solo fragment; compute cambia palabras sin atribuir | P2 | sí (nvdisasm nube) |
-| Constantes de función de estructura/array | Escalares/vectores hechos; resto rechazado | P2 | nube |
+| Constantes de función de estructura/array | Metal solo admite constantes escalares y vectoriales (`[[function_constant(n)]]` sobre struct/array no compila en Apple), así que el rechazo es correcto; sin trabajo pendiente | — | — |
 | Atómicos de threadgroup: solo add/sub/load/store | Faltan min/max/cas/etc. (op words sin decodificar: 655361, 589825, 196609, 917505). Oráculo pb49 listo (52 variantes, `k1_oracles.sh`); tras el K1: `research/nvvm_graphics/tools/atomic_ops.py <pb49>` da las palabras y solo entonces se amplía air2nvvm | P2 | K1 + nube |
 | Fetch `[[color(n)]]` por copias (#180) | Sin MSAA; sobrescribe el binding de la app en ese slot; sin GPU | P2 | sí |
 | 13 `tile_*` (imageblock) pasan por gemelos no-tile | Wrapper compute del fork solo haría falta para juegos; sin decidir | P3 | — |
