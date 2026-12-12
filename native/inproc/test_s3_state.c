@@ -155,6 +155,68 @@ int main(void) {
                                        { 0x00047310, 0x00000004, 0x00201800, 0x010f2400 }, { 0x0000794d, 0, 0, 0 } };
     uc_with4(uc, sizeof uc, f2f, 4, NVG_S3_STAGE_COMPUTE);
     CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.global_load && !m.global_store && !m.unknown_op);
+    /* K1 2026-12-11 22:45, pb48 (k1-results/oracles-20261211-224318/pb48.tar.xz, s3_states.py): the 20 tessellation pipelines'
+     * control (6) and evaluation (7) exports, the words each differs from nvg_s3_state_graphics in. name, stage, domain,
+     * spacing, ccw, point mode, global (the control stage loads the table from global memory), words. */
+    struct trow { const char *name; int stage, domain, spacing, ccw, point, global; unsigned n; struct { uint32_t off, v; } w[5]; };
+    static const struct trow tess_rows[] = {
+    { "tq_p-6", 6, 1, 1, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_p-7", 7, 1, 1, 1, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x8e7b }, { 0x00c, 0x901 } } },
+    { "tt_p-6", 6, 0, 0, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_p-7", 7, 0, 0, 0, 0, 0, 3, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x900 } } },
+    { "tq_eq-6", 6, 1, 0, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_eq-7", 7, 1, 0, 1, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x202 }, { 0x00c, 0x901 } } },
+    { "tq_ev-6", 6, 1, 2, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_ev-7", 7, 1, 2, 1, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x8e7c }, { 0x00c, 0x901 } } },
+    { "tq_cw-6", 6, 1, 1, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_cw-7", 7, 1, 1, 0, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x8e7b }, { 0x00c, 0x900 } } },
+    { "tq_pt-6", 6, 1, 1, 1, 1, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_pt-7", 7, 1, 1, 1, 1, 0, 4, { { 0x004, 0x7 }, { 0x008, 0x8e7b }, { 0x00c, 0x901 }, { 0x010, 0x1 } } },
+    { "tq_pv-6", 6, 1, 1, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_pv-7", 7, 1, 1, 1, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x8e7b }, { 0x00c, 0x901 } } },
+    { "tq_x-6", 6, 1, 1, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_x-7", 7, 1, 1, 1, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x8e7b }, { 0x00c, 0x901 } } },
+    { "tq_o3-6", 6, 1, 1, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tq_o3-7", 7, 1, 1, 1, 0, 0, 3, { { 0x004, 0x7 }, { 0x008, 0x8e7b }, { 0x00c, 0x901 } } },
+    { "tt_od-6", 6, 0, 1, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_od-7", 7, 0, 1, 0, 0, 0, 3, { { 0x004, 0x4 }, { 0x008, 0x8e7b }, { 0x00c, 0x900 } } },
+    { "tt_ev-6", 6, 0, 2, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_ev-7", 7, 0, 2, 0, 0, 0, 3, { { 0x004, 0x4 }, { 0x008, 0x8e7c }, { 0x00c, 0x900 } } },
+    { "tt_ccw-6", 6, 0, 0, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_ccw-7", 7, 0, 0, 1, 0, 0, 3, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 } } },
+    { "tt_pt-6", 6, 0, 0, 0, 1, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_pt-7", 7, 0, 0, 0, 1, 0, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x900 }, { 0x010, 0x1 } } },
+    { "tt_pv-6", 6, 0, 0, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_pv-7", 7, 0, 0, 0, 0, 0, 3, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x900 } } },
+    { "tt_x-6", 6, 0, 0, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "tt_x-7", 7, 0, 0, 0, 0, 0, 3, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x900 } } },
+    { "ti_eq-6", 6, 2, 0, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "ti_eq-7", 7, 2, 0, 1, 0, 0, 3, { { 0x004, 0x8e7a }, { 0x008, 0x202 }, { 0x00c, 0x901 } } },
+    { "ti_od-6", 6, 2, 1, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "ti_od-7", 7, 2, 1, 1, 0, 0, 3, { { 0x004, 0x8e7a }, { 0x008, 0x8e7b }, { 0x00c, 0x901 } } },
+    { "ti_ev-6", 6, 2, 2, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "ti_ev-7", 7, 2, 2, 1, 0, 0, 3, { { 0x004, 0x8e7a }, { 0x008, 0x8e7c }, { 0x00c, 0x901 } } },
+    { "ti_cw-6", 6, 2, 0, 0, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "ti_cw-7", 7, 2, 0, 0, 0, 0, 3, { { 0x004, 0x8e7a }, { 0x008, 0x202 }, { 0x00c, 0x900 } } },
+    { "ti_x-6", 6, 2, 0, 1, 0, 1, 4, { { 0x004, 0x4 }, { 0x008, 0x202 }, { 0x00c, 0x901 }, { 0x2dc, 0x5 } } },
+    { "ti_x-7", 7, 2, 0, 1, 0, 0, 3, { { 0x004, 0x8e7a }, { 0x008, 0x202 }, { 0x00c, 0x901 } } },
+    };
+    for (size_t i = 0; i < sizeof tess_rows / sizeof tess_rows[0]; i++) {
+        const struct trow *r = &tess_rows[i];
+        uint8_t want[NVG_S3_STATE_SIZE], got[NVG_S3_STATE_SIZE];
+        struct nvg_s3_tess t = { r->domain, r->spacing, r->ccw, r->point };
+        nvg_s3_state_graphics(want);
+        for (unsigned j = 0; j < r->n; j++) wr(want + r->w[j].off, r->w[j].v);
+        if (r->stage == NVG_S3_STAGE_TESS_CONTROL) nvg_s3_state_tess_control(got, r->global);
+        else CHECK(nvg_s3_state_tess_eval(got, &t, r->global) == 0);
+        if (memcmp(want, got, NVG_S3_STATE_SIZE)) { fprintf(stderr, "FAIL tess %s\n", r->name); fails++; }
+    }
+    { uint8_t st[NVG_S3_STATE_SIZE]; struct nvg_s3_tess bad = { 3, 0, 0, 0 }; CHECK(nvg_s3_state_tess_eval(st, &bad, 0) == -1); }
+    CHECK(nvg_s3_key_slot(NVG_S3_STAGE_TESS_CONTROL) == 3 && nvg_s3_key_slot(NVG_S3_STAGE_TESS_EVAL) == 4);
+    /* K1 2026-12-11 22:45 math_precision: 0xe2a is DSETP with a uniform-register operand (nvdisasm 13.5.37: DSETP.LT.AND P2, PT, R20, UR6, P2) */
+    static const uint32_t dsetp[][4] = { { 0x14007e2a, 0x00000006, 0x09741000, 0x001e2400 }, { 0x0000794d, 0, 0, 0 } };
+    uc_with4(uc, sizeof uc, dsetp, 2, NVG_S3_STAGE_COMPUTE);
+    CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.global_load && !m.global_store && !m.unknown_op);
     /* the description of a refused NVuc: its sections and the record of the unknown one */
     uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 99);
     char what[256]; uint32_t kk = 0;
