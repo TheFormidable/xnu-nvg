@@ -47,6 +47,8 @@ expect 0 "" ce ce 40;        has ce '^PASS  esperas sin timeout'
 expect 0 "" flip flip 20;    has flip '^PASS  todos los fotogramas en pantalla'; has flip '^PASS  memoria de pantalla olvidada'
 expect 0 "" flip-rgha flip 20 RGhA; has flip-rgha '^PASS  todos los fotogramas en pantalla'
 expect 0 "" present-on present on;   has present-on '^PASS  pantalla de NVGA armada'
+expect 0 "" publish-nvgl publish nvgl; has publish-nvgl '^PASS  elegir OpenGL: 0x0, nvga-gl = nvgl'; has publish-nvgl '^PASS  nvga-gl: nvgl'
+expect 1 "" publish-zink publish zink; has publish-zink 'usage: nvga_ctl publish'
 # 2
 expect 1 copy-drop surf-copydrop surf;       has surf-copydrop '^FAIL  tras cerrar: la IOSurface tiene el patrón B'
 expect 1 copy-drop cpulock-copydrop cpulock; has cpulock-copydrop '^FAIL  2\. DIRTY e IOSurfaceLock'
