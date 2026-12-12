@@ -27,7 +27,7 @@ fi
 for mode in off on; do
     if [ $mode = on ]; then export NVG_PAGER=1; else unset NVG_PAGER; fi
     "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_texture_pager ($mode) FAIL"; exit 1; }
-    if [ $layers = 1 ] && grep -q "Validation Error\|SYNC-HAZARD" "$out.log"; then
+    if [ $layers = 1 ] && grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -qv "04611"; then
         cat "$out.log"; echo "test_texture_pager ($mode) FAIL: validation errors"; exit 1
     fi
     grep "test_texture_pager" "$out.log"

@@ -55,8 +55,8 @@ int main(void)
     void *lvp = dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
     (void)lvp;
     struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_texel" };
-    /* 1. without NVG_TEXEL_BUFFER: refused, with the reason */
-    unsetenv("NVG_TEXEL_BUFFER");
+    /* 1. with NVG_TEXEL_BUFFER=0 (it is on by default since the K1 of 12-12): refused, with the reason */
+    setenv("NVG_TEXEL_BUFFER", "0", 1);
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) { printf("test_texel: no Vulkan 1.3 device here (%s): skipped\n", why); return 0; }
     CHECK(!nvg_device_caps(d)->texel_buffers);
