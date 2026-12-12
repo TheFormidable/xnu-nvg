@@ -459,9 +459,11 @@ static void lr_params(fh *f)
             if (shift) { shift += (int)nvg_bits_raw(b, 1); nb = 2; }
             if (b->trace && !b->err) b->trace(b->tctx, "lr_unit_shift", shift, nb);        /* FFmpeg traces the two bits as one element */
         }
-        l->LoopRestorationSize[0] = (uint16_t)(256 >> (2 - shift));
+        /* the Std field holds log2(size) - 5 (1 = 64, 2 = 128, 3 = 256), not pixels: with pixels the RTX 5050 decodes
+         * every restored frame wrong (K1, 620.70.06) */
+        l->LoopRestorationSize[0] = (uint16_t)(1 + shift);
         int uv = (s->subx && s->suby && fl->usesChromaLr) ? (int)nvg_u(b, "lr_uv_shift", 1) : 0;
-        l->LoopRestorationSize[1] = l->LoopRestorationSize[2] = (uint16_t)(l->LoopRestorationSize[0] >> uv);
+        l->LoopRestorationSize[1] = l->LoopRestorationSize[2] = (uint16_t)(l->LoopRestorationSize[0] - uv);
     }
 }
 
