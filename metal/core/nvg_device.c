@@ -545,7 +545,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
     e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
     e2.features.vertexPipelineStoresAndAtomics = f2.features.vertexPipelineStoresAndAtomics;
-    if ((info->flags & NVG_DEV_PROBE) && f2.features.tessellationShader) { e2.features.tessellationShader = VK_TRUE; d->caps.tessellation = 1; }
+    /* tessellation (drawPatches, MTLTessellation*): the graphics layout is widened to the control and evaluation stages (set 0's bands, the heap, the
+     * push range), which changes its fingerprint (pb48: aaa9e14284127e48 against 539be6755f7e8500), so the rules of the fixed layout do not apply
+     * until pb50 has measured the widened one: opt-in, NVG_TESSELLATION=1, and a shader whose rules are missing is refused, as with any layout */
+    const char *tess_env = getenv("NVG_TESSELLATION");
+    if (((info->flags & NVG_DEV_PROBE) || (tess_env && tess_env[0] == '1')) && f2.features.tessellationShader) {
+        e2.features.tessellationShader = VK_TRUE; d->caps.tessellation = 1;
+        if (tess_env && tess_env[0] == '1') d->caps.tess_layout = 1;
+    }
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
@@ -616,6 +623,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* the fixed layouts of Binding ABI v2 (nvg_device.h): every band, one binding per index, one set per stage */
     static const VkShaderStageFlags stage_bit[NVG_LAYOUT_STAGES] = { VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_STAGE_VERTEX_BIT,
                                                                      VK_SHADER_STAGE_FRAGMENT_BIT };
+    const VkShaderStageFlags tess_bits = d->caps.tess_layout
+        ? (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0;
     for (int s = 0; s < NVG_LAYOUT_STAGES; s++) {
         VkDescriptorSetLayoutBinding *b = d->args_binding[s];
         uint32_t n = 0;
@@ -626,6 +635,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         for (uint32_t i = 0; i < NVG_BIND_STORAGE_COUNT; i++)
             b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, stage_bit[s], NULL };
         b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, stage_bit[s], NULL };
+        if (s == NVG_LAYOUT_VERTEX) for (uint32_t i = 0; i < n; i++) b[i].stageFlags |= tess_bits;   /* the evaluation stage is Metal's post-tessellation vertex function */
         const void *pn = NULL;
         if (d->caps.texel_buffers) {
             static const VkDescriptorType mut_tex[2] = { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER };
@@ -655,7 +665,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                                         NVG_HEAP_UNIFORM_TEXELS, NVG_HEAP_STORAGE_TEXELS };
         for (uint32_t i = 0; i < NVG_HEAP_BINDINGS; i++) {
             d->heap_binding[i] = (VkDescriptorSetLayoutBinding){ i, ht[i], hc[i],
-                VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, NULL };
+                VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | tess_bits, NULL };
             d->heap_flags[i] = VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT | VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
         }
         d->heap_flags_info = (VkDescriptorSetLayoutBindingFlagsCreateInfo){
@@ -671,7 +681,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         }
     }
     d->push = (VkPushConstantRange){ VK_SHADER_STAGE_COMPUTE_BIT, 0, NVG_PUSH_CONSTANT_BYTES };
-    d->gpush = (VkPushConstantRange){ VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, NVG_PUSH_CONSTANT_BYTES };
+    d->gpush = (VkPushConstantRange){ VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | tess_bits, 0, NVG_PUSH_CONSTANT_BYTES };
     VkDescriptorSetLayout csets[NVG_PIPELINE_SETS] = { d->set0, d->empty_layout, d->heap_layout };
     VkDescriptorSetLayout gsets[NVG_PIPELINE_SETS] = { d->set_layout[NVG_LAYOUT_VERTEX], d->set_layout[NVG_LAYOUT_FRAGMENT], d->heap_layout };
     VkPipelineLayoutCreateInfo pli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, NVG_PIPELINE_SETS, csets, 1, &d->push };

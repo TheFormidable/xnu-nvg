@@ -500,6 +500,34 @@ int main(void)
     }
     nvg_device_destroy(d);
     CHECK(ext_destroyed == 1 && cmd_ext_made == 1 && cmd_ext_freed == 1);
+    /* NVG_TESSELLATION=1: the graphics layout takes the control and evaluation stages (set 0's bands, the heap, the push range) where
+     * the device has tessellationShader; the fixed layout stays as it was without it */
+    {
+        const VkShaderStageFlags tb = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
+        const VkDescriptorSetLayoutCreateInfo *gs[NVG_PIPELINE_SETS];
+        const VkPushConstantRange *gp;
+        struct nvg_device *p0 = nvg_device_create(&info, why, sizeof why);
+        if (p0) {
+            CHECK(!nvg_device_caps(p0)->tess_layout);
+            nvg_device_graphics_layout(p0, gs, &gp);
+            CHECK(!(gp->stageFlags & tb) && !(gs[0]->pBindings[0].stageFlags & tb) && !(gs[2]->pBindings[0].stageFlags & tb));
+            nvg_device_destroy(p0);
+            setenv("NVG_TESSELLATION", "1", 1);
+            struct nvg_device *p1 = nvg_device_create(&info, why, sizeof why);
+            unsetenv("NVG_TESSELLATION");
+            if (p1 && nvg_device_caps(p1)->tess_layout) {
+                CHECK(nvg_device_caps(p1)->tessellation);
+                nvg_device_graphics_layout(p1, gs, &gp);
+                CHECK((gp->stageFlags & tb) == tb && (gp->stageFlags & VK_SHADER_STAGE_VERTEX_BIT));
+                int all = 1;
+                for (uint32_t i = 0; i < gs[0]->bindingCount; i++) all &= (gs[0]->pBindings[i].stageFlags & tb) == tb;
+                for (uint32_t i = 0; i < gs[2]->bindingCount; i++) all &= (gs[2]->pBindings[i].stageFlags & tb) == tb;
+                for (uint32_t i = 0; i < gs[1]->bindingCount; i++) all &= !(gs[1]->pBindings[i].stageFlags & tb);   /* the fragment set stays */
+                CHECK(all && gs[0]->bindingCount);
+            } else printf("test_device: no tessellationShader here: the widened layout is not tested\n");
+            if (p1) nvg_device_destroy(p1);
+        }
+    }
     /* refusals are reasons, never a fallback */
     struct nvg_device_info none = { vkGetInstanceProcAddr, 0x1234, 0, "test_device" };
     CHECK(nvg_device_create(&none, why, sizeof why) == NULL && strstr(why, "0x1234"));
