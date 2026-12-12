@@ -114,6 +114,7 @@ static void test_rules(void)
     /* The driver's feature bits decide usage: sRGB colour is not a storage image on this driver (0x1dd81). */
     expect(chk("RGBA8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 64, 64, R | W), NVG_UNSUPPORTED, "sRGB write");
     expect(chk("RGBA8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 64, 64, R | RT), NVG_OK, "sRGB RT");
+    expect(chk("BGRA8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 64, 64, R | W | RT), NVG_OK, "sRGB RT with write (Apple's GL drawable)");
 
     /* Sparse. */
     d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 16384, 16384, R); d.sparse = 1; d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64; d.mipmaps = 15;
