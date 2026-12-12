@@ -92,12 +92,11 @@ integrador:
   | `apple` (por defecto) | `AppleMetalOpenGLRenderer` | el OpenGL de Apple sobre Metal, es decir, sobre NVGMetal |
   | `zink` | `NVKZinkGLDriver` | Zink como OpenGL, como en la referencia (commits 84ac9b66 y acfd65c6, nuestros) |
 
-  Isaac (00:06Z) pidió reutilizar Zink como OpenGL; el coordinador (00:34Z): incluirlo sin sustituir de entrada el
-  OpenGL de Apple, seleccionable como en la referencia. Se elige igual que allí, con la diferencia de que el valor por
-  defecto es Apple: boot-arg `nvzink=1` (leído una vez en `start`; la referencia lo exige con macOS 15.5 o posterior, y aquí
-  también), o `{"nvga-gl": "apple" | "zink"}` por root en caliente (`nvga_ctl publish zink` / `applegl`), que vuelve a
-  publicar si Metal está armado. El acelerador publica la elección en `nvga-gl`. Si la familia pusiera su propio
-  `IOGLBundleName` en `start`, NVGA no lo toca.
+  Lista cerrada: `apple` (AppleMetalOpenGLRenderer, por defecto) y `nvgl` (`../../../Library/GPUBundles/NVGGL`,
+  gl/gld/nvggl: el GL propietario de NVIDIA, primero como reenvío espía al de Apple). Se elige por root en caliente con
+  `{"nvga-gl": "apple" | "nvgl"}` (`nvga_ctl publish nvgl` / `applegl`), que vuelve a publicar si Metal está armado; nunca
+  por defecto. El acelerador publica la elección en `nvga-gl`. Si la familia pusiera el `IOGLBundleName` de Apple en
+  `start`, NVGA solo lo cambia mientras se elige `nvgl` y lo repone al volver a `apple` o al desarmar Metal.
 
   Ojo con `zink`: el `NVKZinkGLDriver.bundle` de la referencia ejecuta Zink sobre su Vulkan NVK privado, no sobre el ICD
   propietario ni sobre NVGMetal, así que hoy es una opción de diagnóstico. Zink sobre el ICD propietario necesita un
@@ -151,8 +150,8 @@ Isaac; sudo solo lo ejecuta Isaac; todo pasa por el coordinador y el hilo de arr
    publish` y `ioreg -r -c NVGAccelerator -l` para `nvga-wsurf`, `nvga-slots` y `nvga-selectors`; guardar la salida.
 4. `sudo nvga_ctl metal off` → PASS "sin Metal ni OpenGL publicados".
 5. Solo si el hilo de NVGMetal lo pide: `sudo nvga_ctl publish referencia` para diagnóstico, y volver a `nvgmetal` al acabar.
-   Igual con Zink: `sudo nvga_ctl publish zink` (o arrancar con `nvzink=1`) y volver con `sudo nvga_ctl publish
-   applegl`; requiere el `NVKZinkGLDriver.bundle` de la referencia instalado, y corre sobre NVK, no sobre nuestra pila.
+   OpenGL de NVIDIA: `sudo nvga_ctl publish nvgl` (con `NVGGL.bundle` instalado, gl/gld/nvggl/nvggl_install.sh) y volver
+   con `sudo nvga_ctl publish applegl`. Solo afecta a procesos OpenGL lanzados después.
 6. Si `nvga-layout` dice `refused:`, NVGA no está: guardar `ioreg -l -p IOService -r -n` del dispositivo PCI de la GPU y
    `log show --last boot --predicate 'eventMessage CONTAINS "NVGA"'`.
 

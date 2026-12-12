@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl publish [nvgmetal|applegl]
+ * nvga_ctl publish [nvgmetal|applegl|nvgl]
  *     A6 (docs/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without
- *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal, reference) or the OpenGL
- *     bundle (applegl: Apple's over Metal, the default; zink: the reference driver's NVKZinkGLDriver) that `metal on` publishes.
+ *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal) or the OpenGL bundle
+ *     (applegl: Apple's over Metal, the default; nvgl: NVGGL in /Library/GPUBundles, gl/gld/nvggl) that `metal on`
+ *     publishes.
  *
  * Read and checked, each line PASS / FAIL / INFO:
  *   1. The PCI device of the RTX 5050 (the provider): "nvga-layout" must start with "ok:" (the guard ran and let NVGA
@@ -100,9 +101,9 @@ static void show_dict(io_registry_entry_t e, const char *key)
 
 static int choose(io_service_t s, const char *which)
 {
-    const int gl = !strcmp(which, "applegl");
+    const int gl = !strcmp(which, "applegl") || !strcmp(which, "nvgl");
     if (!gl && strcmp(which, "nvgmetal")) {
-        fprintf(stderr, "usage: nvga_ctl publish [nvgmetal|applegl]\n");
+        fprintf(stderr, "usage: nvga_ctl publish [nvgmetal|applegl|nvgl]\n");
         return 0;
     }
     const char *key = gl ? "nvga-gl" : "nvga-metal-plugin";
@@ -166,8 +167,9 @@ int nvga_ctl_publish(int argc, char **argv)
     line(num_prop(s, "IOAccelRevision") == 2, "IOAccelRevision", d);
     str_prop(s, "nvga-metal-plugin", b, sizeof b);
     line(!strcmp(b, "nvgmetal"), "nvga-metal-plugin", b[0] ? b : "ausente");
-    str_prop(s, "nvga-gl", b, sizeof b);
-    line(!strcmp(b, "apple"), "nvga-gl", b[0] ? b : "ausente");
+    char glkey[32];
+    str_prop(s, "nvga-gl", glkey, sizeof glkey);
+    line(!strcmp(glkey, "apple") || !strcmp(glkey, "nvgl"), "nvga-gl", glkey[0] ? glkey : "ausente");
 
     /* 3 */
     long long armed = num_prop(s, "nvga-metal");
@@ -180,7 +182,7 @@ int nvga_ctl_publish(int argc, char **argv)
     if (armed == 1) {
         const char *want_name = "../../../Library/GPUBundles/NVGMetal";
         const char *want_cls = "NVGMTLDevice";
-        const char *want_gl = "AppleMetalOpenGLRenderer";
+        const char *want_gl = !strcmp(glkey, "nvgl") ? "../../../Library/GPUBundles/NVGGL" : "AppleMetalOpenGLRenderer";
         line(!strcmp(name, want_name) && !strcmp(cls, want_cls) && !strcmp(gl, want_gl),
              "Metal + OpenGL publicados juntos", d);
     } else {
