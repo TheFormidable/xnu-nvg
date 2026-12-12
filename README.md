@@ -3,7 +3,7 @@
 Pila de controladores NVIDIA **propios de XNU** para macOS Intel (x86_64, OpenCore) sobre una RTX 5050 (Blackwell, GB207).
 Corre el driver **propietario NVIDIA 620.70.06** sin modificarlo (RM, NVKMS, UVM, ICD Vulkan y compilador) y le pone encima
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
-Sin Mesa NVK/NAK y sin NullMoth en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
+Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
@@ -14,7 +14,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 - Memoria: gestor unificado bajo demanda (#186, sin reserva fija del 29 %); paginación del propio driver (`VK_EXT_pageable_device_local_memory`, #187/#188) **apagada** (`NVG_PAGEABLE=1`).
 - MetalTest en GPU: pasan int64_math, dispatch_nonuniform_shapes y texture_buffer_offsets; **fallan 2**: `math_precision` (opcodes SASS nuevos admitidos, sin repetir en GPU) y `tessellation_quad` (estados medidos, falta el runtime de teselación).
 - Medidos en el K1: PAT con entradas 2 y 6 en UC- (fix-PAT de AMD) y enlace PCIe x8 a 8 GT/s ([k1-results/pat-pcie-20261211](k1-results/pat-pcie-20261211)).
-- **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector y apagado. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-FABLE.md](docs/PARIDAD-FABLE.md).
+- **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector y apagado. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
 
 ## 2. Cómo funciona
 
@@ -119,7 +119,7 @@ Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg
 
 ## 7. Documentación
 
-[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/PENDIENTES.md](docs/PENDIENTES.md) (lo que falta), [docs/PARIDAD-FABLE.md](docs/PARIDAD-FABLE.md) (comparación funcional con el fork de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
+[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/PENDIENTES.md](docs/PENDIENTES.md) (lo que falta), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
 
 ## 8. Reglas del proyecto
 
@@ -127,4 +127,4 @@ Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg
 - No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS y el RM 620.70.06 van sin modificar; nuestra capa es solo XNU.
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
 - No se distribuye ningún binario de NVIDIA. El paquete 620.70.06 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado); el código abierto de NVIDIA (MIT) se clona en la etiqueta 620.70.06.
-- Licencia preferida Apache-2.0; no se copia código GPL. El fork de referencia (`TheFormidable/nvidia-macos-driver`, rama `fable`) es solo guía de comportamiento, salvo lo escrito por nosotros.
+- Licencia preferida Apache-2.0; no se copia código GPL. El driver de referencia es solo guía de comportamiento, salvo lo escrito por nosotros.

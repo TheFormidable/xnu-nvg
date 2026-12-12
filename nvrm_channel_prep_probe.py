@@ -103,7 +103,7 @@ def main():
             require(request.status==0,'control 0x%x RM status=0x%x'%(command,request.status))
         query(0x20801701,arch)
         query(0x20800110,name)
-        # Two known working batches from Fable's NVRM path. Heap free is
+        # Two known working batches from the reference driver's NVRM path. Heap free is
         # a snapshot, not a promise that all bytes can be allocated.
         for indices in ((7,5),(8,0x16)):
             fb=FB(count=len(indices))

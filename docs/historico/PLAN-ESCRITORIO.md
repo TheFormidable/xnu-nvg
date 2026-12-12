@@ -25,7 +25,7 @@ displayID 0x0», «Failed to obtain mode info»). El relogin no reinicia WindowS
 Pasos:
 1. **NVG-FBR:** publicar el modo (y el displayID) en `start()`, antes de que arranque WindowServer. Hipótesis sin
    confirmar del hilo NVGFB: WindowServer arrancó antes de que NVGFB abriera la GPU. Falta el log del 23.º.
-2. **NVG-ACC 0.6.4 (f76aeef, rama `claude/nvga-a4-fork-reuse`) con el boot-arg `nvgadesk=1`:** arma Metal y la
+2. **NVG-ACC 0.6.4 (f76aeef, rama `claude/nvga-a4-referencia-reuse`) con el boot-arg `nvgadesk=1`:** arma Metal y la
    pantalla desde el kernel antes de WindowServer. Alternativa manual: `present on` + `metal on` +
    `sudo killall WindowServer`. Falta compilarlo en el Mac.
 3. CoreDisplay asocia IOFB → pipe por `IOAccelTypes`/`IOAccelIndex`/`IOAccelRevision` en el framebuffer: comprobarlo en
@@ -119,7 +119,7 @@ Ningún hilo dejó trabajo sin subir. Todo lo de NVG-MTL está en `claude/nvgmet
 
 | alias | rama @ commit | qué | falta |
 |---|---|---|---|
-| NVG-ACC | `claude/nvga-a4-fork-reuse` 0.6.1 c23e39d/8921ca6, 0.6.2 8b59844, 0.6.3 026adf0, 0.6.4 f76aeef (PR #50) | shapeSurface, log de perf, diagnóstico de pipes, `nvgadesk=1` | compilar en el Mac y arrancar (24.º) |
+| NVG-ACC | `claude/nvga-a4-referencia-reuse` 0.6.1 c23e39d/8921ca6, 0.6.2 8b59844, 0.6.3 026adf0, 0.6.4 f76aeef (PR #50) | shapeSurface, log de perf, diagnóstico de pipes, `nvgadesk=1` | compilar en el Mac y arrancar (24.º) |
 | NVG-MTL | `claude/nvgmetal-m3` después de 24aae5b (0212321…), PR #156 | imports por páginas, aviso de selectores no implementados | 24.º K1 («f4l») |
 | libnvg_abi | `claude/nvg-abi-realloc` f962f68 (PR #158) | diagnóstico de realloc del driver (DockHelper) | compilar en el Mac y K1 |
 | NVG-AIR | `claude/ulp-precision` (PR #20) | precisión de Metal | u9 |

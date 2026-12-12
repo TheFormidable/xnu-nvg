@@ -101,7 +101,7 @@ int nvg_vfd_enable_submit_probe(nvg_submit_fn);
 int nvg_vfd_submit_probe(nvg_vfd,unsigned,struct nvg_submit_result *);
 #include "rm_dma.h"
 #include "rm_event.h"
-/* Linux OS events on a device file, backed by Fable's per-connection event
+/* Linux OS events on a device file, backed by the reference driver's per-connection event
  * count. Only dataless readiness (POLLIN|POLLPRI) is modelled. */
 int nvg_vfd_enable_os_events(nvg_os_event_fn,nvg_event_wait_fn);
 int nvg_vfd_os_event(nvg_vfd,int,int,struct nvg_os_event *);

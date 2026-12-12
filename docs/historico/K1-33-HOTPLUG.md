@@ -7,7 +7,7 @@ CoreDisplay got bad-argument for modes 1..7, then asserted
 IOFBGetPixelInformation / 0xe00002c2 in MPRebuildDevice.
 The same mode relit at 08:41:00.580 (1.282 s later).
 
-Reference: Fable docs/NVRMFB-HOTPLUG-LIFECYCLE.md (known handle queried
+Reference: reference-driver docs/NVRMFB-HOTPLUG-LIFECYCLE.md (known handle queried
 directly; no offline transition based on a failed query; retains scanout).
 This is an independent adaptation using the xnu-nvg core, not a source
 import. Two-second confirmation is a new policy chosen from the observed

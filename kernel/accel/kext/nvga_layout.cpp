@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // NVGAccelerator, A6: the layout guard's kernel side (rules in nvga_layout.h, docs/NVGA-A6-publicacion.md §2). Mac SDK
-// only, like nvga_gate.cpp. Structure taken from the fork's NVAccel (kexts/NVRM/nvrm_layout.h and accel/nvaccel_layout.h,
+// only, like nvga_gate.cpp. Structure taken from the reference driver's NVAccel (kexts/NVRM/nvrm_layout.h and accel/nvaccel_layout.h,
 // written in this project): the class registry gives each class's size and base, the vtables are read up to their first
 // null word, the first caller evaluates and every later caller reads its result.
 #include "NVGAccelerator.h"

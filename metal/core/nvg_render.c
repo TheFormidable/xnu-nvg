@@ -1384,7 +1384,7 @@ static const VkPrimitiveTopology prim_topo[5] = { VK_PRIMITIVE_TOPOLOGY_POINT_LI
     VK_PRIMITIVE_TOPOLOGY_LINE_STRIP, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP };
 static const uint8_t prim_class[5] = { NVG_TOPO_POINT, NVG_TOPO_LINE, NVG_TOPO_LINE, NVG_TOPO_TRIANGLE, NVG_TOPO_TRIANGLE };
 
-/* Framebuffer fetch ([[color(n)]]) by copies, as the fork does it (written here, not taken from it): a draw whose fragment
+/* Framebuffer fetch ([[color(n)]]) by copies, as the reference driver does it (written here, not taken from it): a draw whose fragment
  * function reads attachments ends the segment, so what was drawn is in them, copies each to a scratch image of its own and
  * binds that at the fragment texture slot the shader reads it at (air2nvvm turns [[color(n)]] into a texel load at the
  * pixel's position, layer = the fragment's layer). The scratch images live as long as the command buffer; the copies

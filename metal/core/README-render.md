@@ -46,7 +46,7 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
   `nvg_args_draw_indexed_indirect`) en el secundario que da `nvg_render_prepare_draw`. Sin `nvg_args.c` enlazado, unas
   definiciones débiles hacen fallar el command buffer con el motivo.
 - `setVertexBytes`/`setFragmentBytes` van a la memoria de subida del command buffer. También sirven de vertex buffer.
-- Los bindings que el secundario ya tiene no se graban otra vez (`fork-own/nvmtl_draw_cache.h`). Con 64 draws del mismo
+- Los bindings que el secundario ya tiene no se graban otra vez (`reuse-own/nvmtl_draw_cache.h`). Con 64 draws del mismo
   estado salen 2 sets de argumentos y unos 190 binds ahorrados (`t_many`).
 - Coste CPU por draw (WindowServer compone con cientos de draws a 60–120 Hz). El estado dinámico va por grupos
   (viewport, scissor, raster, blend color, depth-stencil, referencias de stencil) y solo se graba el grupo que cambió;
