@@ -14,10 +14,11 @@ say() { echo "$*" | tee -a "$O/resumen.txt"; }
 back() { sudo "$B/nvggl_publish" apple > "$O/6-apple.txt" 2>&1; say "6 $(cat "$O/6-apple.txt")"; }
 start=$(date '+%Y-%m-%d %H:%M:%S')
 "$H/build_nvggl_macos.sh" > "$O/1-build.txt" 2>&1 \
-  && clang -arch x86_64 -mmacosx-version-min=11.0 -Wall -Werror -O1 "$H/nvggl_publish.c" -framework IOKit \
+  && clang -arch x86_64 -mmacosx-version-min=13.0 -Wall -Werror -O1 "$H/nvggl_publish.c" -framework IOKit \
        -framework CoreFoundation -o "$B/nvggl_publish" >> "$O/1-build.txt" 2>&1
 say "1 $(grep -E '^NVGGL_BUILD' "$O/1-build.txt" || echo 'NVGGL_BUILD FAIL (1-build.txt)')"
-[ -x "$B/nvggl_publish" ] && grep -q '^NVGGL_BUILD PASS' "$O/1-build.txt" || { say "NVGGL_K1 FAIL build"; exit 1; }
+[ -x "$B/nvggl_publish" ] && grep -q '^NVGGL_BUILD PASS' "$O/1-build.txt" || {
+  grep -E 'error|warning' "$O/1-build.txt" | head -5 | tee -a "$O/resumen.txt"; say "NVGGL_K1 FAIL build ($O/1-build.txt)"; exit 1; }
 sudo "$H/nvggl_install.sh" install "$B/NVGGL.bundle" > "$O/2-install.txt" 2>&1
 say "2 $(tail -n 1 "$O/2-install.txt")"
 grep -q '^NVGGL_INSTALL PASS' "$O/2-install.txt" || { say "NVGGL_K1 FAIL install"; exit 1; }
