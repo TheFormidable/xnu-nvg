@@ -39,7 +39,7 @@ Boot-args:
 | | boot-args |
 |---|---|
 | mínimos | `-v xnvg=1` (`xnvg>=1` enciende NVGA, NVGAccelerator y NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son ya el comportamiento por defecto) |
-| línea actual del USB (copia anterior: `config.plist.before-minimal`) | `-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1` |
+| línea actual del USB (copia anterior: `config.plist.before-minimal`) | `-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1 nvgpatwc=1` (desde el 12-dic 04:51 lleva `nvgpatwc=1`; copia anterior: `config.plist.before-patwc`) |
 | emergencia (`=0` apaga) | `nvga=0`, `nvgaccel=0`, `nvgfb=0`, `nvgfbearly=0`, `nvgahold=0`, `nvgadesk=0` |
 | opt-in, solo para su prueba | `nvgpatwc=1` (B10), `nvgfbgamma=1` (B5) |
 
@@ -72,6 +72,8 @@ ioreg -rxw0 -c XnuNvgRM | grep -E 'xnvg-pat|xnvg-pcie'; ioreg -rxw0 -c NVGFrameb
 ```
 
 `xnvg-pcie` x8 a 8,0 GT/s es el techo medido de esta plataforma (Ryzen 5 5500 = PCIe 3.0; x8 frente a x16 es de ranura/BIOS). `nvg-hdr` debe ser `none` (monitor SDR).
+
+**Todo lo automático en un comando** (sin sudo, con el NVGMetal instalado: PAT/PCIe, MetalTest completo sin MetalFX, micro, escena y `k1_collect.sh`): `/Users/ike/xnu-nvg/tools/k1_todo.sh`. Deja `k1-results/todo-<fecha>/`.
 
 ## Fase C · Recoger todo (un comando)
 
