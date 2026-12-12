@@ -1,0 +1,57 @@
+-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1 nvgpatwc=1 
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+  |   "nvgfb-flips" = {"poll-dropped"=0x0,"gamma-commits"=0x0,"vbl-delivered"=0x6be6,"vbl-state-changes"=0x6be4,"vbl-on"=0x0,"stale-events"=0x43d,"by-notifier"=0x0,"event-only"=0x43d,"submitted"=0x43d,"completed"=0x43d,"events"=0x43e,"cancels"=0x0,"producer-callbacks"=0x0,"notifier"=0x1,"vbl-registers"=0x1,"cursor-fails"=0x0,"vblanks"=0x6c38,"vrr-on"=0x0,"vbl-dropped"=0x0,"gamma-fails"=0x0,"waited-vblanks"=0x0,"sem-signals"=0x0,"sem-stale"=0x0,"nocommits"=0x0,"cursor-commits"=0x2a33,"pending"=0x0,"hard-abandons"=0x0,"by-event"=0x43d}
+  |   "nvga-perf" = {"pace-slow-reads"=0x0,"temperature"="ok","merges-written"=0x61,"utilization-rm-status"=0x0,"vram-rm-status"=0x0,"temperature-reads"=0x4f5,"pace-stopped"=0x0,"rm-open-status"=0x0,"utilization-samples-averaged"=0x5,"vram-reads"=0x13e,"pace-skipped"=0x0,"merges"=0x4fd,"utilization"="bad-ring","utilization-reads"=0x13e,"rm"="open","thermal-discoveries"=0x1,"vram"="ok","thermal-sensor"=0x0,"temperature-rm-status"=0x0}
+  |   "nvga-copy-stats" = {"page-off-max-ms"=0x2,"page-off-calls"=0x10,"page-on-mib"=0x10a,"page-off-mib"=0x57,"page-on-ms"=0x63,"page-on-failed"=0x0,"page-off-failed"=0x0,"page-on-calls"=0x3d,"page-on-max-ms"=0xb,"page-off-ms"=0x18}
+  |   "nvga-present" = {"wl-gen-sleeps"=0x0,"nvgfb-dones"=0x43c,"pipe-full"=0x0,"formats"=0x9ffffefff,"nvgfb-forget-parked"=0x0,"wl-kicks"=0xce8,"flip-not-scanout"=0x0,"kapi-imports"=0x0,"root-submits"=0x0,"wl-passes"=0x1d34,"nvgfb-flip-cancels"=0x0,"nvgfb-homes"=0x0,"pipe-last-refusal"=0x0,"forget-waits"=0xc,"nvgfb-flip-refused"=0x0,"nvgfb-flips"=0x43c,"pipe-base"=0x0,"pipe-active"=0x1,"rgb10a2-fourcc"=0x0,"armed"=0x1,"done-abandoned"=0x0,"disarms"=0x0,"armed-by"="kernel_task (pid 0)","scan-alloc-failed"=0x0,"pipe-txn-mask"=0x0,"pool-made"=0x18,"flip-waits"=0x0,"head-ok"=0x1,"flip-wrong-size"=0x0,"sem-imports"=0x0,"scanout-fourccs"=("BGRA","RGBA","RGhA"),"nvgfb-forgets"=0xc,"scan-allocs"=0x14,"swap-presented"=0x0,"pipe-no-surface"=0x0,"pipe-lock-timeouts"=0x0,"height"=0x438,"wl-timer"=0x104d,"pipe-wsaa-deferred"=0x0,"device"=0x1,"sem-import-failed"=0x0,"flips"=0x43c,"plain-allocs"=0x29,"invalidations"=0x0,"wl-gen-wakes"=0x0,"pool-dropped"=0x0,"pipe-from-resource"=0x0,"pipe-refused"=0x0,"head"=0x0,"nvgfb-flip-cancel-failed"=0x0,"binds"=0x1,"bind-status"=0x0,"nvgfb-forget-busy"=0x0,"pool-failed"=0x0,"pool-misses"=0x0,"swap-refused"=0x0,"pipe-transactions"=0x43d,"pipe-txn-planes"=0x0,"pipes"=({"IOAccelRevision"=0x2,"IOAccelTypes"="IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVGAccelerator","IOAccelIndex"=0x0,"provider"="NVGDisplayDevice","class"="NVGNVDAFramebuffer","regid"=0x1000003fd}),"done-ok"=0x43c,"nvgfb-last-flip-status"=0x0,"arms"=0x1,"kapi-import-failed"=0x0,"forget-retried"=0x18,"width"=0x780,"pitch-align"=0x100,"flip-wait-not-ready"=0x0,"accel-path"="IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVGAccelerator","table"=0x1}
+installed /Library/GPUBundles/NVGMetal.bundle frontal 0878e4d716f33de9, normal
+  NVGMetal.bundle packed 2026-12-12T09:47:58Z
+  frontal /Users/ike/xnu-nvg/build/nvgmetal-k1plan2/NVGMetal.bundle
+  runtime /Users/ike/xnu-nvg/build
+  vendor /Users/ike/xnu-nvg/vendor-local/620.70.06
+  driver 620.70.06
+  variant normal
+  compute_layout_sha256 46659f88f72364bb
+  graphics_layout_sha256 b1a8abbc26b43cfb
+  frontal_sha256 6c1251b0e238ef00cc2631a06978d92ea4d269768a438c362145d9fa455ca69c
+  facade_sha256 7005a1eb21894eb4e199d032f0e74c5a3eda0821edd99716f8fed17092be2513
+  closure_manifest_sha256 1a5796420fb231d5d9eb173c0d2a905e8a949f9e2cc3e6422a3cb7b0cc492206
+  check: PASS
+backups (/Library/Application Support/xnu-nvg/nvgmetal-backups), last: /Library/Application Support/xnu-nvg/nvgmetal-backups/20261212T094931Z
+  20261210T155106Z absent frontal none
+  20261210T170109Z bundle frontal 36de800ee1fa738c
+  20261210T171146Z bundle frontal b85acc6547dca4cc
+  20261210T172822Z bundle frontal b85acc6547dca4cc
+  20261210T183453Z bundle frontal 36de800ee1fa738c
+  20261210T184300Z bundle frontal b85acc6547dca4cc
+  20261210T185600Z bundle frontal 7f74c6a089e1f4a0
+  20261210T195756Z bundle frontal 7985c4e252e9c39e
+  20261210T202741Z bundle frontal 132f06f055f6d1b4
+  20261210T204259Z bundle frontal 8dc84886c99363f6
+  20261210T205706Z bundle frontal 257f11877123574a
+  20261210T205837Z bundle frontal 2a2fc398894aa57c
+  20261210T210131Z bundle frontal 2a2fc398894aa57c
+  20261210T212340Z bundle frontal 839c42e0f575b1a2
+  20261210T214630Z bundle frontal ef1c17395826ad22
+  20261210T223825Z bundle frontal cd24aa43811ae088
+  20261210T230221Z bundle frontal 5cd97c949a718776
+  20261210T232638Z bundle frontal 81e662ce3c3f602b
+  20261210T234505Z bundle frontal 4cca8febae3863d1
+  20261210T235532Z bundle frontal 7f0c5823868d47d1
+  20261211T000958Z bundle frontal 679978606f37da3e
+  20261211T183009Z bundle frontal e933f61fe0407ab1
+  20261211T194450Z bundle frontal 183816496b95e2f6
+  20261211T204542Z bundle frontal 082ba8c9bab9a1ea
+  20261211T213152Z bundle frontal b7b4e3df08627f79
+  20261211T213450Z bundle frontal 7d3ab1b4ba67bf5c
+  20261211T214751Z bundle frontal 011f92de2ccf89a4
+  20261211T223328Z bundle frontal 3bb08c1f1fa781d6
+  20261212T024658Z bundle frontal 85ece66cf5d19578
+  20261212T030026Z bundle frontal 7bfad252c95b8651
+  20261212T083416Z bundle frontal 7bfad252c95b8651
+  20261212T085555Z bundle frontal 2e6a197222fcb01a
+  20261212T094931Z bundle frontal cc1fc052f9654a61
