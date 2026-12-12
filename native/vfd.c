@@ -92,7 +92,7 @@ struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};
 struct discovery_channel {uint32_t guest,native,cls,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 /* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
 #define DISCOVERY_CTX_MAX 4
-struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt;unsigned zcull_set,scheduled;};
+struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt,engine;unsigned zcull_set,scheduled,own_va;};
 static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
     if(guest)for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c]&&t->ctx_guest[c]==guest)return (int)c;
     return -1;
@@ -2792,7 +2792,7 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)NVG_UNCERTAIN(o);
-    else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object};arg->status=q.status;}
+    else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object,.engine=in.engine,.own_va=!no_va};arg->status=q.status;}
     fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s engine=0x%x\n",rc,q.status,no_va?"per-subcontext":"own",in.engine);
     return rc;
 }
@@ -2968,10 +2968,13 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
      * No privileged channels or supplied physical descriptors. */
     const uint32_t allowed=0x794000d0u;
     if(in.flags&~allowed)CHANNEL_REFUSE(95,"flags");
-    /* engine 0 (NULL) inside a TSG: RM gives the channel the TSG's engine (kernel_channel.c, per-runlist CHRAM), and our
-     * TSGs are all GRAPHICS; libcuda's form (k1cuctx14). On the Device it stays refused. */
+    /* engine 0 (NULL) inside a TSG: RM gives the channel the TSG's engine (kernel_channel.c, per-runlist CHRAM): GRAPHICS,
+     * or the copy engine of libcuda's copy TSG (cuc6); libcuda's form (k1cuctx14). On the Device it stays refused. */
+    struct discovery_tsg *t=NULL;
+    if(arg->parent!=r->device_guest)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
     const int inherit=!in.engine&&arg->parent!=r->device_guest;
-    if(!worker_engine_known(r,inherit?NVG_ENGINE_GRAPHICS:in.engine))CHANNEL_REFUSE(95,"engine");
+    const uint32_t engine=inherit?(t?t->engine:NVG_ENGINE_GRAPHICS):in.engine;
+    if(!worker_engine_known(r,engine))CHANNEL_REFUSE(95,"engine");
     /* hObjectBuffer: RM's GPFIFO channel never reads it (kernel_channel.c sends GSP 0 in its place); libcuda names its own
      * physical memory there (k1cuctx15). Only that: physical memory of this root, sent as its RM handle. */
     struct discovery_heap_extra *pushbuf=in.buffer?worker_heap(r,in.buffer):NULL;
@@ -2985,11 +2988,12 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if((in.error&&!error&&!error_mem)||(in.ecc&&!ecc))CHANNEL_REFUSE(22,"error_or_ecc_not_a_context_dma_or_memory");
     uint32_t parent=r->device_native,ctx=0;
     if(arg->parent!=r->device_guest){
-        struct discovery_tsg *t=NULL;
-        for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
-        int ci=t?tsg_ctx(t,in.context):-1;
-        if(ci<0)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
-        parent=t->native;ctx=t->ctx_native[ci];
+        /* no subcontext (hContextShare 0): only in a copy TSG that has its own VA space and no subcontexts (cuc6); RM puts
+         * the channel in the TSG's VA. A GRAPHICS TSG still needs one of its own subcontexts. */
+        const int bare=t&&!in.context&&t->own_va&&NVG_ENGINE_IS_COPY(t->engine)&&!tsg_has_ctx(t);
+        int ci=t&&!bare?tsg_ctx(t,in.context):-1;
+        if(ci<0&&!bare)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
+        parent=t->native;ctx=bare?0:t->ctx_native[ci];
     }else if(in.context)CHANNEL_REFUSE(95,"context_without_tsg");
     if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))CHANNEL_REFUSE(22,"vaspace");
     uint64_t bytes=(uint64_t)in.fifo_entries*8;
@@ -3029,7 +3033,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(rc)NVG_UNCERTAIN(o);
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.cls=arg->cls,.parent_guest=arg->parent,.parent_native=parent,
-            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=inherit?NVG_ENGINE_GRAPHICS:in.engine,.error=in.error,.ecc=in.ecc,
+            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=engine,.error=in.error,.ecc=in.ecc,
             .scheduled=!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)};
         arg->status=q.status;
         /* cid/subdevice_id are public output identifiers, not native handles
