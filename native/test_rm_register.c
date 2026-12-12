@@ -226,7 +226,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
-    if(a->object==0x5c0c||a->object==0x5c0d||a->object==0x5c0e||a->object==0x5c0f){memlocal_frees++;a->status=0;return 0;}
+    if(a->object==0x5c0c||a->object==0x5c0d||a->object==0x5c0e||a->object==0x5c0f||a->object==0x5c10){memlocal_frees++;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -405,6 +405,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert(!a->vaspace&&a->data.alloc.owner==0x6789&&a->data.alloc.type==13&&a->data.alloc.attr==0x3a000000u&&!a->data.alloc.attr2&&
                a->data.alloc.size==0x1000&&!a->data.alloc.alignment&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
         a->data.alloc.attr=0x3a000000u;a->data.alloc.limit=0xfff;memlocal_allocs++;a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0xc001&&a->data.alloc.memory==0x5c10){   /* libcuda's 2 MiB CACHED sysmem, class 0x3e (cuc1) */
+        assert(!a->vaspace&&a->data.alloc.owner==0x1234&&!a->data.alloc.type&&a->data.alloc.attr==0x3a000000u&&a->data.alloc.attr2==4&&
+               a->data.alloc.size==0x200000&&!a->data.alloc.alignment&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
+        a->data.alloc.offset=0;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xc001&&a->data.alloc.memory==0x5c0e){   /* libcuda's 41 MiB WC sysmem, class 0x3e */
         assert(!a->vaspace&&a->data.alloc.owner==0x1234&&a->data.alloc.attr==0x5a000000u&&!a->data.alloc.attr2&&a->data.alloc.size==0x2900000&&
@@ -1868,12 +1873,25 @@ int main(void){
                 MP_NOT();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==ms+2&&mp.limit==0xfff);
                 struct nvg_rm_free nf4={.root=a.object,.parent=dc.object,.object=0x5c0f};
                 assert(!nvg_guest_root_free(c,&nf4)&&!nf4.status&&memlocal_frees==fs+2);
+                /* and its 2 MiB CACHED sysmem (cuc1): client-owned, type 0, attr2 GPU_CACHEABLE_YES */
+                #define MP_CSY() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0xc001,mp.attr=0x3a000000u,mp.attr2=4,mp.size=0x200000)
+                ma.object=0x5c10;
+                MP_CSY();mp.owner=dc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==ms+2);   /* not its own client */
+                MP_CSY();mp.attr2=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();mp.attr2=8;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();mp.type=7;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();mp.size=0x200800;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();mp.alignment=0x200000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==ms+3&&mp.limit==0x1fffff);
+                struct nvg_rm_free cf5={.root=a.object,.parent=dc.object,.object=0x5c10};
+                assert(!nvg_guest_root_free(c,&cf5)&&!cf5.status&&memlocal_frees==fs+3);
+                #undef MP_CSY
                 #undef MP_NOT
                 #undef MP_SYS
                 ma.cls=0x40;
                 #undef MP_CUDA
                 #undef MP_RESET
-                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 and 0x3e (by LOCATION, as RM) as RM's ALLOC_SIZE, libcuda's 2 MiB client-owned VIDMEM, 41 MiB WC sysmem and Device-owned notifier page, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
+                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 and 0x3e (by LOCATION, as RM) as RM's ALLOC_SIZE, libcuda's 2 MiB client-owned VIDMEM, 41 MiB WC sysmem, 2 MiB cached sysmem and Device-owned notifier page, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
             }
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};

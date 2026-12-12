@@ -187,9 +187,19 @@ static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
     return (texture||buffer)&&a->attr2==4&&!a->type&&a->alignment==65536&&a->owner==0x474c0000u&&a->memory&&
            a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX;
 }
+/* libcuda after its channels (cuc1, K1 24H241 2026-12-12, with cudaboost), class 0x3e: 2 MiB of CACHED system memory
+ * owned by its own client, type 0, flags 0xc001 as cuda_sysmem_profile, attr COHERENCY_CACHED|
+ * PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI (0x3a000000, the notifier's attr) with attr2 GPU_CACHEABLE_YES (4), no
+ * alignment. Whole 4 KiB pages; the owner is checked against the root in alloc_extra_heap; RM places it, and it is
+ * mappable only by libcuda's MAP_FIXED request, as the WC sysmem. */
+static inline int cuda_cached_sysmem_profile(const struct nvg_heap_alloc *a){
+    return !a->type&&a->flags==0xc001u&&a->attr==0x3a000000u&&a->attr2==4&&!a->alignment&&a->memory&&
+           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+}
+static inline int cuda_client_sysmem_profile(const struct nvg_heap_alloc *a){return cuda_sysmem_profile(a)||cuda_cached_sysmem_profile(a);}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a)||gl_phys_profile(a))return 1;
-    if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
+    if(cuda_vidmem_profile(a)||cuda_client_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     if(gl_sparse_va_profile(a))return 3;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
