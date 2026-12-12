@@ -20,6 +20,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 struct handler { nvg_cb_handler fn; void *ctx; };
 struct op { struct nvg_timeline *tl; uint64_t value; VkPipelineStageFlags2 stages; int skip; };
@@ -131,6 +132,8 @@ struct nvg_pq {
     VkSemaphore *dead; size_t ndead, capdead;           /* timelines retired while the watcher waits on a copy */
     int wstop, wlost, wstarted, wwaiting;
     pthread_t submit_thr, done_thr, watch_thr;
+    uint32_t spin_us;                        /* the completion thread polls the timeline this long before it sleeps (NVG_DONE_SPIN_US) */
+    uint32_t spin_skip;                      /* waits left that do not spin after one that ran out the time (long GPU work) */
 };
 
 #define WAIT_SLICE_NS 100000000ull           /* the completion thread looks at `stop` every 100 ms */
@@ -298,7 +301,23 @@ static void *done_main(void *arg)
         uint64_t now = 0;
         if (!lost) {
             VkSemaphoreWaitInfo wi = { VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, NULL, 0, 1, &pq->timeline, &want };
-            r = pq->vk.WaitSemaphores(pq->dev, &wi, WAIT_SLICE_NS);
+            if (pq->spin_us) {
+                if (pq->spin_skip) pq->spin_skip--;
+                else {
+                    struct timespec t0, t1;
+                    uint64_t cur = 0;
+                    clock_gettime(CLOCK_MONOTONIC, &t0);
+                    int reached = 0;
+                    for (;;) {
+                        if (pq->vk.GetSemaphoreCounterValue(pq->dev, pq->timeline, &cur) != VK_SUCCESS) break;
+                        if (cur >= want) { reached = 1; break; }
+                        clock_gettime(CLOCK_MONOTONIC, &t1);
+                        if ((t1.tv_sec - t0.tv_sec) * 1000000000ll + (t1.tv_nsec - t0.tv_nsec) >= (long long)pq->spin_us * 1000ll) break;
+                    }
+                    if (!reached) pq->spin_skip = 16;
+                }
+            }
+            r = pq->vk.WaitSemaphores(pq->dev, &wi, WAIT_SLICE_NS);   /* returns at once when the spin saw the value */
             if (r == VK_TIMEOUT) continue;
             if (r == VK_SUCCESS) r = pq->vk.GetSemaphoreCounterValue(pq->dev, pq->timeline, &now);
             if (r == VK_SUCCESS && now > want) {
@@ -806,6 +825,15 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
     if (!pq) return NULL;
     pq->dev = dev; pq->vk = *vk; pq->queue = queue; pq->family = family;
     pq->exportable = (flags & NVG_PQ_EXPORTABLE) != 0;
+    {   /* A command buffer's completion reaches the app through a sleep in the driver's event wait (an IOConnect call in
+         * the kernel and a thread wake-up: ~50 us of the ~94 us round trip of an empty command buffer, K1 12-12). The
+         * completion thread first polls the timeline for up to NVG_DONE_SPIN_US, which reads memory, so short work is
+         * seen as it ends; work that outlasts it makes the next 16 waits sleep at once (a frame of milliseconds costs
+         * one spin, not one per command buffer). 0 or unset: always sleep. */
+        const char *e = getenv("NVG_DONE_SPIN_US");
+        long v = e ? strtol(e, NULL, 10) : 0;
+        pq->spin_us = v > 0 ? (uint32_t)(v > 1000 ? 1000 : v) : 0;
+    }
     pq->timeline = timeline_create(dev, vk, pq->exportable, vr);
     if (!pq->timeline) { free(pq); return NULL; }
     pthread_mutex_init(&pq->mu, NULL);
