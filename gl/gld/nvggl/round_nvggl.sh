@@ -8,7 +8,7 @@ H=$(cd "$(dirname "$0")" && pwd)
 B=$H/build
 O=$HOME/xnu-nvg-work/nvggl-r-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$O"
 say() { echo "$*" | tee -a "$O/resumen.txt"; }
-ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | grep -q '"IOGLBundleName" = ".*NVGGL"' \
+ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | grep IOGLBundleName | grep -q NVGGL \
   || { say "NVGGL_ROUND FAIL nvgl not published (run dev_setup.sh once this boot)"; exit 1; }
 grep -q "gld_spy_probe present $B/libnvggl_nv.dylib" /Library/GPUBundles/Library/GPUBundles/NVGGL.apps 2>/dev/null \
   || { say "NVGGL_ROUND FAIL NVGGL.apps does not name this checkout's dylib (run dev_setup.sh)"; exit 1; }
