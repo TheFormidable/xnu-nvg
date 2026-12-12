@@ -1,0 +1,3 @@
+NVGMETAL_BUILD PASS d7cf7b403c933869 /Users/ike/xnu-nvg/build/nvgmetal-p3d/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+/Users/ike/xnu-nvg/build/nvgmetal-p3d/install/NVGMetal.bundle: replacing existing signature
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg/build/nvgmetal-p3d/install/NVGMetal.bundle normal driver 620.70.06 frontal 581863e1fe3bd42c 1517 MiB

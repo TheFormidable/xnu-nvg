@@ -1,0 +1,16 @@
+family layer: 24H241
+objects: NVGAccelerator.o kmod_info.o nvga_agdc.o nvga_cache.o nvga_ce.o nvga_core.o nvga_event.o nvga_event_core.o nvga_fam_ctx.o nvga_fam_fbreg.o nvga_fam_fbreg_core.o nvga_fam_geom.o nvga_fam_perf.o nvga_fam_perf_core.o nvga_fam_perf_rm.o nvga_fam_pixconv.o nvga_fam_rmc.o nvga_fam_rmc_kext.o nvga_gate.o nvga_gpusel.o nvga_layout.o nvga_present.o nvga_present_core.o nvga_rm.o nvga_surf.o nvga_vamap.o nvga_wsurf.o nvgsel_core.o 
+executable: 510672 bytes
+check kmod_info: present
+check __cxa_atexit: not referenced
+check libraries (kmutil): 1052 undefined, all resolved (libraries.txt)
+check public KPI only: check_kpi: 1052 undefined, 0 not linkable by a third-party kext
+check kmutil print-diagnostics: rc 0 (diagnostics.txt, no staging, no load)
+check globals: 0 outside C++/kmod/nvga_ (other-globals.txt), 0 C runtime collisions
+check FPU/SSE instructions: 0
+largest stack frames (bytes): 696 664 632 528 344 
+check vtables (family probe): PASS: 0 errors
+check vtables (kext classes): PASS: 0 errors
+check vtables (A8 contexts): PASS: 0 errors
+check vtables (RMT front): PASS: 0 errors
+NVGA A3m BUILD PASS
