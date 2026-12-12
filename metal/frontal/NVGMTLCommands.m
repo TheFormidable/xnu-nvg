@@ -283,23 +283,34 @@
     NVGMTLLog("addCompletedHandler after commit is ignored (Metal's rule)");
 }
 
+/* Metal drops a handler once it has run. Here the arrays outlived the command buffer's completion, so a handler that
+ * captures the command buffer (or an array holding it, as MetalTest's scene does with the frame's buffers) was a retain
+ * cycle: the command buffer never deallocated, its queue slot (cq->alive) never came back, and after max_alive (64)
+ * buffers nvg_cb_create waited forever (K1 12-dic, scene hang, no Xid). Handlers run from the array's own copy and the
+ * array is emptied before they do. */
+static NSArray *take_handlers(NVGMTLCommandBuffer *me, NSMutableArray *a)
+{
+    @synchronized(me) { NSArray *h = [a copy]; [a removeAllObjects]; return h; }
+}
 static void on_scheduled(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge NVGMTLCommandBuffer *)ctx;
     dispatch_queue_t q = [me->_queue nvgCompletionQueue];
-    if (!q) { for (MTLCommandBufferHandler h in me->_scheduled) h(me); return; }
+    NSArray *hs = take_handlers(me, me->_scheduled);
+    if (!q) { for (MTLCommandBufferHandler h in hs) h(me); return; }
     /* MTLCommandQueueSPI completionQueue: the handlers run on the caller's queue (SkyLight CompositorMetal sets one) */
     NVGMTLCommandBuffer *keep = me;
-    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in keep->_scheduled) h(keep); });
+    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in hs) h(keep); });
 }
 static void on_completed(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge_transfer NVGMTLCommandBuffer *)ctx;   /* the reference commit took */
     dispatch_queue_t q = [me->_queue nvgCompletionQueue];
-    if (!q) { for (MTLCommandBufferHandler h in me->_completed) h(me); [me->_kept removeAllObjects]; return; }
-    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in me->_completed) h(me); [me->_kept removeAllObjects]; });
+    NSArray *hs = take_handlers(me, me->_completed);
+    if (!q) { for (MTLCommandBufferHandler h in hs) h(me); [me->_kept removeAllObjects]; return; }
+    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in hs) h(me); [me->_kept removeAllObjects]; });
 }
 
 - (void)enqueue { if (!_committed) nvg_cb_enqueue(_cb); }
