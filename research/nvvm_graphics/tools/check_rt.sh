@@ -28,16 +28,30 @@ want inst 'call float @nv_rq_read_committed_triangle_v' "barycentrics"
 want inst 'call i1 @nv_rq_read_committed_triangle_face' "front facing"
 if grep -q '@air\.' "$t/ray.ll" "$t/inst.ll"; then no "an air.* call is left"; else ok "no air.* call left"; fi
 # refusals: a non-default option and an intersection function table
-sed 's/i32 0, i32 0, i32 0, i32 0, i32 0, i32 3/i32 2, i32 0, i32 0, i32 0, i32 0, i32 3/' "$R/air2nvvm/fixtures/metal-src/rt_inst.ll" > "$t/o.ll"
+sed 's/i32 0, i32 0, i32 0, i32 0, i32 0, i32 3/i32 7, i32 0, i32 0, i32 0, i32 0, i32 3/' "$R/air2nvvm/fixtures/metal-src/rt_inst.ll" > "$t/o.ll"
 "$AS" "$t/o.ll" -o "$t/o.air"
 if "$A" "$t/o.air" --entry rtInst --local-size 32,1,1 -o "$t/o.bc" 2> "$t/o.err"; then no "a non-default option was accepted"
-elif grep -q "non-default option" "$t/o.err"; then ok "non-default option refused"; else no "option refused for another reason: $(head -c 200 "$t/o.err")"; fi
+elif grep -q "not measured" "$t/o.err"; then ok "unmeasured option value refused"; else no "option refused for another reason: $(head -c 200 "$t/o.err")"; fi
 sed 's/ptr addrspace(1) %t, ptr null/ptr addrspace(1) %1, ptr null/' "$R/air2nvvm/fixtures/metal-src/rt_inst.ll" > "$t/f.ll"
 "$AS" "$t/f.ll" -o "$t/f.air"
 if "$A" "$t/f.air" --entry rtInst --local-size 32,1,1 -o "$t/f.bc" 2> "$t/f.err"; then no "a function table was accepted"
 elif grep -q "intersection function table" "$t/f.err"; then ok "function table refused"; else no "table refused for another reason: $(head -c 200 "$t/f.err")"; fi
+# the Apple corpus: every kernel translates; flags as Vulkan's RayFlags (constants fold)
+C=$R/air2nvvm/fixtures/rt-src/rt_intersect.air; n=0; k=0
+for e in $(grep -oE '^define void @[a-z_]+' "$R/air2nvvm/fixtures/rt-src/rt_intersect.ll" | sed 's/.*@//'); do
+  n=$((n+1)); if "$A" "$C" --entry "$e" --local-size 32,1,1 -o "$t/c_$e.bc" --reflect "$t/c_$e.json" 2> "$t/c_$e.err"; then k=$((k+1)); "$DIS" "$t/c_$e.bc" -o "$t/c_$e.ll"
+  else echo "  $e: $(head -c 160 "$t/c_$e.err")"; fi
+done
+[ $k = $n ] && ok "rt_intersect corpus $k/$n" || no "rt_intersect corpus $k/$n"
+flag() { if grep -Eq "call void @nv_rq_trace\(ptr %[0-9]+, i16 0, i16 2, i64 %[0-9]+, i16 $2," "$t/c_$1.ll"; then ok "$1: flags $2"; else no "$1: flags $2"; fi; }
+flag isect_default 0; flag isect_any 4; flag isect_cull_back 16; flag isect_cull_front 32; flag isect_opaque 1; flag isect_nonopaque 2
+flag isect_cullgeom_tri 256; flag isect_cullgeom_bbox 512; flag query_flags 20
+if grep -q 'xor i1 %[0-9]*, true' "$t/c_isect_ccw.ll" 2>/dev/null || ! grep -q 'triangle_face' "$t/c_isect_ccw.ll"; then ok "ccw: front_facing inverted or unused"; else no "ccw"; fi
+want c_query_candidate 'call void @nv_rq_commit_procedural_primitive_hit\(ptr %[0-9]+, i16 0, float 5' "query: box commit with its distance"
+want c_query_candidate 'call void @nv_rq_abort' "query: abort"
+want c_isect_instancing_xform 'nv_rq_load_committed_world_to_object_row_2' "world_space_data: matrix rows"
 if [ -n "$P" ]; then
-  for m in ray inst; do
+  for m in ray inst c_query_candidate c_isect_instancing_xform; do
     python3 -I "$R/tools/air2glvc.py" "$t/$m.bc" "$t/$m.json" "$t/$m.glvc" >/dev/null
     NOTRACE=1 STAGES=reload,compile GLVCIN="$t/$m.glvc" UCOUT="$t/$m.nvuc" "$P" "$L" 3 > "$t/$m.log" 2>&1 || true
     if [ -s "$t/$m.nvuc" ]; then ok "$m: NVIDIA compiler -> NVuc ($(python3 -I "$R/tools/nvuc.py" info "$t/$m.nvuc" | grep -o "'instructions': [0-9]*"))"
