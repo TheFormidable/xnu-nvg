@@ -108,7 +108,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | Las 258 funciones de WS compilan en CPU: **ninguna probada en GPU en 24H241** | Medir con `ws_pipelines` en K1 + sondas de pipeline | P1 | sí |
 | Tablas de saltos (secciones 0x10/4624) en compute y vertex | Solo fragment; compute cambia palabras sin atribuir | P2 | sí (nvdisasm nube) |
 | Constantes de función de estructura/array | Escalares/vectores hechos; resto rechazado | P2 | nube |
-| Atómicos de threadgroup: solo add/sub/load/store | Faltan min/max/cas/etc. (op words sin decodificar: 655361, 589825, 196609, 917505) | P2 | nube |
+| Atómicos de threadgroup: solo add/sub/load/store | Faltan min/max/cas/etc. (op words sin decodificar: 655361, 589825, 196609, 917505). Oráculo pb49 listo (52 variantes, `k1_oracles.sh`); tras el K1: `research/nvvm_graphics/tools/atomic_ops.py <pb49>` da las palabras y solo entonces se amplía air2nvvm | P2 | K1 + nube |
 | Fetch `[[color(n)]]` por copias (#180) | Sin MSAA; sobrescribe el binding de la app en ese slot; sin GPU | P2 | sí |
 | 13 `tile_*` (imageblock) pasan por gemelos no-tile | Wrapper compute del fork solo haría falta para juegos; sin decidir | P3 | — |
 | Blend premultiplicado desde pb44; spills en fragment grandes | Vigilar | P3 | sí |

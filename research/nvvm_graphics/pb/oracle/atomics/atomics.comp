@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+// pb49 (layout_oracle atomics): ONE atomic operation per shader, on a buffer word (a buffer_reference like local/lcomp.comp)
+// or a shared word, with its result used or ignored, so that the driver's own lowering shows the op word of each
+// (nv.glv.atomic_p1_i / nv.glv.atomic_p3_i, third argument (op << 16) | 1). gen_atomics_spv.sh sets STMT, USE and SHARED.
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint64_t addr; uint r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(buffer_reference, std430) buffer U { uint u[64]; int s[64]; uint o[64]; };
+#ifdef SHARED
+shared uint su[64];
+shared int ss[64];
+#endif
+void main() {
+    U p = U(addr);
+    uint g = gl_GlobalInvocationID.x;
+    uint i = (g + r2) & 63u;
+#ifdef SHARED
+    su[gl_LocalInvocationIndex] = p.u[g & 63u];
+    ss[gl_LocalInvocationIndex] = p.s[g & 63u];
+    barrier();
+#define TU su[i]
+#define TS ss[i]
+#else
+#define TU p.u[i]
+#define TS p.s[i]
+#endif
+    STMT
+#ifdef USE
+    p.o[g & 63u] = uint(r);
+#endif
+}
