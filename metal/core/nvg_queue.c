@@ -829,9 +829,11 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
          * the kernel and a thread wake-up: ~50 us of the ~94 us round trip of an empty command buffer, K1 12-12). The
          * completion thread first polls the timeline for up to NVG_DONE_SPIN_US, which reads memory, so short work is
          * seen as it ends; work that outlasts it makes the next 16 waits sleep at once (a frame of milliseconds costs
-         * one spin, not one per command buffer). 0 or unset: always sleep. */
+         * one spin, not one per command buffer). K1 12-12, MetalTest on the RTX 5050 (2 rounds): 50 and 100 us take ~20 us
+         * off a command buffer with one dispatch, the empty one and the 3D scene do not change, no more CPU; 100 is the
+         * default. NVG_DONE_SPIN_US=0 always sleeps. */
         const char *e = getenv("NVG_DONE_SPIN_US");
-        long v = e ? strtol(e, NULL, 10) : 0;
+        long v = e ? strtol(e, NULL, 10) : 100;
         pq->spin_us = v > 0 ? (uint32_t)(v > 1000 ? 1000 : v) : 0;
     }
     pq->timeline = timeline_create(dev, vk, pq->exportable, vr);
