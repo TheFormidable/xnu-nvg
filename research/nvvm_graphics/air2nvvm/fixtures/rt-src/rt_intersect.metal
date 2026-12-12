@@ -20,14 +20,12 @@ kernel void isect_geomid(primitive_acceleration_structure as [[buffer(0)]], devi
 { intersector<triangle_data> s; auto r = s.intersect(mk(rays, i), as); out[i] = uint4(r.geometry_id, r.primitive_id, 0, 0); }
 kernel void isect_frontface(primitive_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device uint *out [[buffer(2)]], uint i [[thread_position_in_grid]])
 { intersector<triangle_data> s; auto r = s.intersect(mk(rays, i), as); out[i] = r.triangle_front_facing ? 1u : 0u; }
-kernel void isect_mask(primitive_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device uint *out [[buffer(2)]], uint i [[thread_position_in_grid]])
-{ intersector<triangle_data> s; auto r = s.intersect(mk(rays, i), as, i & 0xffu); out[i] = (uint)r.type; }
 kernel void isect_instancing(instance_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device uint4 *out [[buffer(2)]], uint i [[thread_position_in_grid]])
 { intersector<triangle_data, instancing> s; auto r = s.intersect(mk(rays, i), as); out[i] = uint4(r.instance_id, r.user_instance_id, r.primitive_id, r.geometry_id); }
 kernel void isect_instancing_mask(instance_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device uint *out [[buffer(2)]], uint i [[thread_position_in_grid]])
 { intersector<triangle_data, instancing> s; auto r = s.intersect(mk(rays, i), as, i & 0xffu); out[i] = (uint)r.type; }
 kernel void isect_instancing_xform(instance_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device float4 *out [[buffer(2)]], uint i [[thread_position_in_grid]])
-{ intersector<triangle_data, instancing> s; auto r = s.intersect(mk(rays, i), as); out[i] = float4(r.world_to_object_transform[3], 0); }
+{ intersector<triangle_data, instancing, world_space_data> s; auto r = s.intersect(mk(rays, i), as); out[i] = float4(r.world_to_object_transform[3], 0); }
 // ---- intersector options, each alone
 kernel void isect_any(primitive_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device uint *out [[buffer(2)]], uint i [[thread_position_in_grid]])
 { intersector<triangle_data> s; s.accept_any_intersection(true); out[i] = (uint)s.intersect(mk(rays, i), as).type; }
@@ -67,7 +65,7 @@ kernel void query_candidate(primitive_acceleration_structure as [[buffer(0)]], d
     while (q.next()) {
         n++;
         if (q.get_candidate_intersection_type() == intersection_type::triangle) { tri++; q.commit_triangle_intersection(); }
-        else { box++; q.commit_bounding_box_intersection(q.get_candidate_distance() + 0.5f); }
+        else { box++; q.commit_bounding_box_intersection(0.5f); }
         if (n > 8) q.abort();
     }
     out[i] = uint4(n, tri, box, 0);
@@ -75,7 +73,8 @@ kernel void query_candidate(primitive_acceleration_structure as [[buffer(0)]], d
 kernel void query_flags(primitive_acceleration_structure as [[buffer(0)]], device const R *rays [[buffer(1)]], device uint *out [[buffer(2)]], uint i [[thread_position_in_grid]])
 {
     intersection_query<triangle_data> q;
-    q.reset(mk(rays, i), as, intersection_params().accept_any_intersection(true).set_triangle_cull_mode(triangle_cull_mode::back));
+    intersection_params p; p.accept_any_intersection(true); p.set_triangle_cull_mode(triangle_cull_mode::back);
+    q.reset(mk(rays, i), as, p);
     while (q.next()) {}
     out[i] = (uint)q.get_committed_intersection_type();
 }
