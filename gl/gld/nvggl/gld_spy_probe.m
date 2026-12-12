@@ -8,6 +8,7 @@
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
 #include <mach-o/dyld.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const char *vs = "#version 410 core\nlayout(location=0) in vec2 p;\nvoid main(){gl_Position=vec4(p,0,1);}\n";
@@ -65,7 +66,7 @@ static void list_renderers(void)
     }
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     @autoreleasepool {
         list_renderers();
@@ -122,7 +123,8 @@ int main(void)
         glBufferData(GL_ARRAY_BUFFER, sizeof tri, tri, GL_STATIC_DRAW);
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
         glEnableVertexAttribArray(0);
-        int good = 0, frames = 120;
+        int good = 0, frames = argc > 1 ? atoi(argv[1]) : 120;   /* show.sh: 600 (10 s at 60 Hz) */
+        if (frames < 2) frames = 2;
         GLint vp[4];
         for (int f = 0; f < frames; f++) {
             NSEvent *ev;
