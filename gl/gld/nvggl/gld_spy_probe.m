@@ -32,7 +32,7 @@ static int nvggl_mapped(void)
 {
     for (uint32_t i = 0; i < _dyld_image_count(); i++) {
         const char *n = _dyld_get_image_name(i);
-        if (n && strstr(n, "/NVGGL.bundle/"))
+        if (n && (strstr(n, "/NVGGL.bundle/") || strstr(n, "/GPUBundles/NVGGL")))
             return 1;
     }
     return 0;
@@ -96,6 +96,13 @@ int main(void)
         glAttachShader(p, shader(GL_VERTEX_SHADER, vs));
         glAttachShader(p, shader(GL_FRAGMENT_SHADER, fs));
         glLinkProgram(p);
+        GLint linked = 0;
+        glGetProgramiv(p, GL_LINK_STATUS, &linked);
+        if (!linked) {
+            char log[512];
+            glGetProgramInfoLog(p, sizeof log, NULL, log);
+            printf("GLD_SPY_PROBE step=link FAIL %s\n", log);
+        }
         GLuint vao, vbo;
         const float tri[] = { -0.8f, -0.8f, 0.8f, -0.8f, 0.0f, 0.8f };
         glGenVertexArrays(1, &vao);
