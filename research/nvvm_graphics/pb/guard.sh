@@ -6,7 +6,7 @@ FAULTS="nvrm_xid_count nvrm_chan_recovered nvrm_chan_gave_up nvrm_chan_dropped n
  nvrm_fence_wait_timeout nvrm_fence_wait_aborted nvrm_fence_expired_gpu nvrm_fence_end_chan_err nvrm_fence_map_fail
  nvaccel_surface_fence_dead nvaccel_surface_fence_timeouts nvaccel_surface_fence_errors nvaccel_iop_fail
  nvaccel_vm_refused nvrmfb_flip_latch_timeouts"
-# K1 (our own kernel driver XnuNvgRM owns the GPU, the fork's NVRM is absent): the fork's counters read "absent", so the
+# K1 (our own kernel driver XnuNvgRM owns the GPU, the reference driver's NVRM is absent): the reference driver's counters read "absent", so the
 # guard counts the kernel log's Xid and assert lines of XnuNvgRM instead (kernel/k1/k1-run.sh's predicate)
 K1=0; [ "$(ioreg -r -c XnuNvgRM -d 1 2>/dev/null | grep -c '+-o')" -gt 0 ] && [ "$(ioreg -r -c NVRM -d 1 2>/dev/null | grep -c '+-o')" = 0 ] && K1=1
 k1_faults() {

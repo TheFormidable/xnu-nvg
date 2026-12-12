@@ -126,7 +126,7 @@ public:
     void *stamps;                    // IOBufferMemoryDescriptor *, made on the family's first getStampMemory
     volatile uint32_t *stamp_base;   // its kernel address, stamp_count words
     uint32_t stamp_count;
-    void *ranges[32];                // IORangeAllocator *: GPU address ranges shared by the tasks (as the fork)
+    void *ranges[32];                // IORangeAllocator *: GPU address ranges shared by the tasks (as the reference driver)
     void *publisher;                 // IOTimerEventSource *: publishes nvga-slots
     void *publisher_loop;            // IOWorkLoop *: NVGA's own, for that timer
     uint64_t published_hits;

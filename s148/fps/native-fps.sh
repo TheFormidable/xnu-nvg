@@ -26,7 +26,7 @@ w0=$(ws); x0=$(xids)
 { echo "date $(date)"; echo "bootargs $(sysctl -n kern.bootargs)"; echo "commit $(git -C "$X" rev-parse HEAD)"
   echo "app $APP warmup $W seconds $S"; echo "windowserver before: $w0"; echo "xid/assert lines before: $x0"
   echo "--- metal"; system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Chipset|Metal|Resolution|VRAM' | head -8
-  echo "--- gpu kexts"; kmutil showloaded --list-only 2>/dev/null | grep -E 'nullmoth|xnu-nvg' | awk '{print $6, $7}'
+  echo "--- gpu kexts"; kmutil showloaded --list-only 2>/dev/null | grep -E 'NVRM|NVAccel|NVG|xnu-nvg' | awk '{print $6, $7}'
 } > "$D/env.txt"
 
 log stream --style compact --predicate 'eventMessage CONTAINS "metal-HUD:"' > "$D/hud.log" 2>&1 &

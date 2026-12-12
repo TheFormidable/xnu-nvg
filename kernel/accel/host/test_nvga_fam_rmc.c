@@ -100,7 +100,7 @@ static void test_route(void)
     uint32_t k = 99;
     CHECK(nvga_rmc_route(0, &k) == NVGA_RMC_FAMILY && k == 99);
     CHECK(nvga_rmc_route(4, &k) == NVGA_RMC_FAMILY);                     /* a family type */
-    CHECK(nvga_rmc_route(0x4e560000u, &k) == NVGA_RMC_FAMILY);           /* the fork's prefix is not NVGA's */
+    CHECK(nvga_rmc_route(0x4e560000u, &k) == NVGA_RMC_FAMILY);           /* the reference driver's prefix is not NVGA's */
     CHECK(nvga_rmc_route(0x4e460100u, &k) == NVGA_RMC_FAMILY);
     CHECK(nvga_rmc_route(NVGA_UC_CONTROL, &k) == NVGA_RMC_NVGA && k == 99);
     CHECK(nvga_rmc_route(NVGA_UC_TYPE_BASE, &k) == NVGA_RMC_NVGA);

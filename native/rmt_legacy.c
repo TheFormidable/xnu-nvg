@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * RMT adapter fable-v0 (design 04, migration 08 M1): the RMT operations over the fork's NVRM.kext, as one function
+ * RMT adapter legacy-v0 (design 04, migration 08 M1): the RMT operations over the reference driver's NVRM.kext, as one function
  * table (struct rmt_adapter in include/rmt_abi.h). vfd (native/nvrm_backend.c) reaches the kext only through this
- * file, except for SURF_VRAM/SURF_DIRTY (RMT R9, outside the RM allowlist). test_rmt_fable.c is the conformance run.
+ * file, except for SURF_VRAM/SURF_DIRTY (RMT R9, outside the RM allowlist). test_rmt_legacy.c is the conformance run.
  *
  * NVRM user client (IOService "NVRM"):
  *   open type 0 control, type 1 device       selector 1  RM escape: scalar in = escape number, struct in/out = argument
@@ -17,7 +17,7 @@
 #include <string.h>
 
 /* The escape and size check is pure data and is the same on every host. */
-const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size) {
+const struct rmt_ioctl *rmt_legacy_escape_entry(uint32_t escape, size_t size) {
     return rmt_escape_entry(escape, size);
 }
 
@@ -27,24 +27,24 @@ const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size) {
 #include <stdio.h>
 #include <unistd.h>
 
-#define FABLE_SEL_ESCAPE 1u
-#define FABLE_SEL_INDEX 2u
-#define FABLE_SEL_EVENT_WAIT 6u
-#define FABLE_SEL_CAPS 7u
-#define FABLE_SEL_FORGET 8u
-#define FABLE_CAP_TOKEN_MAP 0x1u
-#define FABLE_CAP_EVENT_REASON 0x2u
-#define FABLE_EVENT_WAIT_MAX_US 100000u
-#define FABLE_ESC_CHECK_VERSION 210u
-#define FABLE_ESC_CARD_INFO 200u
-#define FABLE_VERSION_QUERY 50u
+#define LEGACY_SEL_ESCAPE 1u
+#define LEGACY_SEL_INDEX 2u
+#define LEGACY_SEL_EVENT_WAIT 6u
+#define LEGACY_SEL_CAPS 7u
+#define LEGACY_SEL_FORGET 8u
+#define LEGACY_CAP_TOKEN_MAP 0x1u
+#define LEGACY_CAP_EVENT_REASON 0x2u
+#define LEGACY_EVENT_WAIT_MAX_US 100000u
+#define LEGACY_ESC_CHECK_VERSION 210u
+#define LEGACY_ESC_CARD_INFO 200u
+#define LEGACY_VERSION_QUERY 50u
 
 static int note(void *ctx, kern_return_t kr, int rc) {
-    if (ctx) ((struct rmt_fable_ctx *)ctx)->status = (uint32_t)kr;
+    if (ctx) ((struct rmt_legacy_ctx *)ctx)->status = (uint32_t)kr;
     return rc;
 }
 
-static int fable_open(void *ctx, int device, uintptr_t *conn) {
+static int legacy_open(void *ctx, int device, uintptr_t *conn) {
     if (!conn || (device != 0 && device != 1)) return EINVAL;
     if (geteuid() == 0) return EACCES;
     io_iterator_t it = IO_OBJECT_NULL;
@@ -62,59 +62,59 @@ static int fable_open(void *ctx, int device, uintptr_t *conn) {
     return 0;
 }
 
-static int fable_close(void *ctx, uintptr_t conn) {
+static int legacy_close(void *ctx, uintptr_t conn) {
     if (!conn) return EINVAL;
     kern_return_t kr = IOServiceClose((io_connect_t)conn);
     return kr == KERN_SUCCESS ? 0 : note(ctx, kr, EIO);
 }
 
-static int fable_rm(void *ctx, uintptr_t conn, uint32_t escape, void *arg, size_t size) {
+static int legacy_rm(void *ctx, uintptr_t conn, uint32_t escape, void *arg, size_t size) {
     if (!conn || !arg) return EINVAL;
-    if (!rmt_fable_escape_entry(escape, size)) return EPERM;     /* never reaches the kernel */
+    if (!rmt_legacy_escape_entry(escape, size)) return EPERM;     /* never reaches the kernel */
     const uint64_t command = escape;
     size_t length = size;
-    kern_return_t kr = IOConnectCallMethod((io_connect_t)conn, FABLE_SEL_ESCAPE, &command, 1, arg, size, NULL, NULL,
+    kern_return_t kr = IOConnectCallMethod((io_connect_t)conn, LEGACY_SEL_ESCAPE, &command, 1, arg, size, NULL, NULL,
                                            arg, &length);
     if (kr != KERN_SUCCESS || length != size) return note(ctx, kr, EIO);
     return 0;
 }
 
-static int fable_client_index(void *ctx, uintptr_t conn, uint32_t *out) {
+static int legacy_client_index(void *ctx, uintptr_t conn, uint32_t *out) {
     uint64_t value = 0;
     uint32_t count = 1;
     if (!out) return EINVAL;
-    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_INDEX, NULL, 0, &value, &count);
+    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, LEGACY_SEL_INDEX, NULL, 0, &value, &count);
     if (kr != KERN_SUCCESS || count != 1 || value > INT32_MAX) return note(ctx, kr, EIO);
     *out = (uint32_t)value;
     return 0;
 }
 
-int rmt_fable_caps_word(void *ctx, uintptr_t conn, uint64_t *word) {
+int rmt_legacy_caps_word(void *ctx, uintptr_t conn, uint64_t *word) {
     uint32_t count = 1;
     if (!conn || !word) return EINVAL;
-    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_CAPS, NULL, 0, word, &count);
+    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, LEGACY_SEL_CAPS, NULL, 0, word, &count);
     return kr == KERN_SUCCESS && count == 1 ? 0 : note(ctx, kr, EIO);
 }
 
 /* R2: transport version and bits from selector 7; RM version and the GPU from escapes that are on the allowlist. */
-static int fable_caps(void *ctx, uintptr_t conn, struct rmt_caps *out) {
+static int legacy_caps(void *ctx, uintptr_t conn, struct rmt_caps *out) {
     if (!out) return EINVAL;
     memset(out, 0, sizeof *out);
     uint64_t word = 0;
-    int rc = rmt_fable_caps_word(ctx, conn, &word);
+    int rc = rmt_legacy_caps_word(ctx, conn, &word);
     if (rc) return rc;
     out->version_major = RMT_VERSION_MAJOR;
     out->version_minor = RMT_VERSION_MINOR;
-    if (word & FABLE_CAP_TOKEN_MAP) out->bits |= RMT_CAP_TOKEN_MAP;
-    if (word & FABLE_CAP_EVENT_REASON) out->bits |= RMT_CAP_EVENT_REASON;
-    struct { uint32_t cmd, reply; char version[64]; } v = { FABLE_VERSION_QUERY, 0, { 0 } };
-    if ((rc = fable_rm(ctx, conn, FABLE_ESC_CHECK_VERSION, &v, sizeof v))) return rc;
+    if (word & LEGACY_CAP_TOKEN_MAP) out->bits |= RMT_CAP_TOKEN_MAP;
+    if (word & LEGACY_CAP_EVENT_REASON) out->bits |= RMT_CAP_EVENT_REASON;
+    struct { uint32_t cmd, reply; char version[64]; } v = { LEGACY_VERSION_QUERY, 0, { 0 } };
+    if ((rc = legacy_rm(ctx, conn, LEGACY_ESC_CHECK_VERSION, &v, sizeof v))) return rc;
     memcpy(out->rm_version, v.version, sizeof out->rm_version - 1);
     /* Card info as the Linux ABI lays it out (72 bytes per card; PCI vendor/device at offsets 12/14). One card, the
      * size nvrm_backend.c already uses with this kext; asking for more is a separate check on the Mac. */
     uint8_t card[72];
     memset(card, 0, sizeof card);
-    if ((rc = fable_rm(ctx, conn, FABLE_ESC_CARD_INFO, card, sizeof card))) return rc;
+    if ((rc = legacy_rm(ctx, conn, LEGACY_ESC_CARD_INFO, card, sizeof card))) return rc;
     if (card[0]) {
         out->gpu_count = 1;
         out->pci_vendor = (uint32_t)card[12] | (uint32_t)card[13] << 8;
@@ -124,7 +124,7 @@ static int fable_caps(void *ctx, uintptr_t conn, struct rmt_caps *out) {
 }
 
 /* Undo a mapping: unmap, then tell the kext to forget the token (only once the unmap succeeded). */
-static int fable_unmap_token(void *ctx, uintptr_t conn, uint32_t token, uint64_t address) {
+static int legacy_unmap_token(void *ctx, uintptr_t conn, uint32_t token, uint64_t address) {
     int rc = 0;
     if (address) {
         kern_return_t kr = IOConnectUnmapMemory64((io_connect_t)conn, token, mach_task_self(), address);
@@ -132,16 +132,16 @@ static int fable_unmap_token(void *ctx, uintptr_t conn, uint32_t token, uint64_t
     }
     if (rc) return rc;                    /* the token stays known while its mapping may still be live */
     uint64_t t = token;
-    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_FORGET, &t, 1, NULL, NULL);
+    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, LEGACY_SEL_FORGET, &t, 1, NULL, NULL);
     return kr == KERN_SUCCESS ? 0 : note(ctx, kr, EIO);
 }
 
-static int fable_map(void *ctx, uintptr_t conn, uint32_t token, uint64_t length, uint32_t flags, uint64_t *address) {
+static int legacy_map(void *ctx, uintptr_t conn, uint32_t token, uint64_t length, uint32_t flags, uint64_t *address) {
     uint64_t word = 0;
     if (!conn || !address || !length || (flags & ~RMT_MAP_FLAGS) || length > UINT64_MAX - 4095u) return EINVAL;
-    int rc = rmt_fable_caps_word(ctx, conn, &word);
+    int rc = rmt_legacy_caps_word(ctx, conn, &word);
     if (rc) return rc;
-    if (!(word & FABLE_CAP_TOKEN_MAP)) return EOPNOTSUPP;
+    if (!(word & LEGACY_CAP_TOKEN_MAP)) return EOPNOTSUPP;
     mach_vm_address_t addr = 0;
     mach_vm_size_t len = 0;
     IOOptionBits options = kIOMapAnywhere | ((flags & RMT_MAP_READ_ONLY) ? kIOMapReadOnly : 0);
@@ -151,40 +151,40 @@ static int fable_map(void *ctx, uintptr_t conn, uint32_t token, uint64_t length,
     const int size_ok = len == length || ((flags & RMT_MAP_PAGE_ROUNDED) && len == rounded);
     if (!addr || !size_ok || addr > UINTPTR_MAX - rounded) {   /* never hand out a mapping of another size */
         /* IOKit succeeded and the size was wrong: status stays 0 unless undoing the mapping fails too. */
-        if (!fable_unmap_token(ctx, conn, token, addr) && ctx) ((struct rmt_fable_ctx *)ctx)->status = 0;
+        if (!legacy_unmap_token(ctx, conn, token, addr) && ctx) ((struct rmt_legacy_ctx *)ctx)->status = 0;
         return EIO;
     }
     *address = addr;
     return 0;
 }
 
-static int fable_unmap(void *ctx, uintptr_t conn, uint32_t token, uint64_t address, uint64_t length) {
+static int legacy_unmap(void *ctx, uintptr_t conn, uint32_t token, uint64_t address, uint64_t length) {
     (void)length;
     if (!conn || !address) return EINVAL;
-    return fable_unmap_token(ctx, conn, token, address);
+    return legacy_unmap_token(ctx, conn, token, address);
 }
 
-static int fable_event_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count, uint32_t *reason) {
-    if (!count || timeout_us > FABLE_EVENT_WAIT_MAX_US) return EINVAL;
+static int legacy_event_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count, uint32_t *reason) {
+    if (!count || timeout_us > LEGACY_EVENT_WAIT_MAX_US) return EINVAL;
     uint64_t in[2] = { seen, timeout_us }, value = 0;
     uint32_t n = 1;
-    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_EVENT_WAIT, in, 2, &value, &n);
+    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, LEGACY_SEL_EVENT_WAIT, in, 2, &value, &n);
     if (kr != KERN_SUCCESS || n != 1) return note(ctx, kr, EIO);
     *count = (uint32_t)value;
     if (reason) *reason = (uint32_t)((value >> 32) & 0xffu);   /* 0 on a kext without RMT_CAP_EVENT_REASON */
     return 0;
 }
 
-/* R8-R11 stay NULL: fable-v0 offers them only on the NVK path today (design 04 §3). */
-const struct rmt_adapter rmt_fable_v0 = {
-    .name = "fable-v0",
-    .open = fable_open,
-    .close = fable_close,
-    .caps = fable_caps,
-    .rm = fable_rm,
-    .client_index = fable_client_index,
-    .map = fable_map,
-    .unmap = fable_unmap,
-    .event_wait = fable_event_wait,
+/* R8-R11 stay NULL: legacy-v0 offers them only on the NVK path today (design 04 §3). */
+const struct rmt_adapter rmt_legacy_v0 = {
+    .name = "legacy-v0",
+    .open = legacy_open,
+    .close = legacy_close,
+    .caps = legacy_caps,
+    .rm = legacy_rm,
+    .client_index = legacy_client_index,
+    .map = legacy_map,
+    .unmap = legacy_unmap,
+    .event_wait = legacy_event_wait,
 };
 #endif

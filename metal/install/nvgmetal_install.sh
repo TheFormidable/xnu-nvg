@@ -18,7 +18,7 @@
 # with no checkout needed. LAST names the newest one. A restore first saves what is in place, so it is undoable too.
 #
 # What this does not do: load anything, touch WindowServer, the IOAccelerator's MetalPluginName (NVGAccelerator
-# publishes it: nvga_ctl metal on), kexts, NVRAM, or other bundles in /Library/GPUBundles (the fork's NVMTLDriver.bundle
+# publishes it: nvga_ctl metal on), kexts, NVRAM, or other bundles in /Library/GPUBundles (the reference driver's NVMTLDriver.bundle
 # stays as it is). A process that already loaded NVGMetal keeps the copy it mapped; new processes load the new one.
 # Tests: metal/install/test_install.sh (NVGMETAL_INSTALL_TEST_ROOT puts every path under a folder and skips the root
 # and owner steps; never set on the Mac).

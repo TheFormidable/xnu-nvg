@@ -2,7 +2,7 @@
 
 ## 1. Fuga acotada: 2 descriptores (un pipe) por cada NVSDK_NGX_VULKAN_Init
 
-**Estado:** corregida y validada físicamente (2026-12-04). El `fork` de `LaunchNGXUpdater` (core+0xaa562) recibe un
+**Estado:** corregida y validada físicamente (2026-12-04). El `referencia` de `LaunchNGXUpdater` (core+0xaa562) recibe un
 hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el errno en el pipe como el hijo de Linux;
 NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado: [launch-ngx-updater.md](launch-ngx-updater.md).
 No se parchea la librería de NVIDIA.
@@ -15,7 +15,7 @@ descriptores quedan en 32/32/32 en los tres ciclos (antes 34/36/38) y no queda n
 **Qué pasa.** En `NGXInitContext`, el core `libnvidia-ngx.so.620.70.06` intenta lanzar `nvidia-ngx-updater` para los
 «archivos independientes de la app», aunque `__NGX_DISABLE_UPDATER=1` desactiva la OTA de snippets (el log dice
 «OTA disabled by environment» y aun así llama a `LaunchNGXUpdater`). `LaunchNGXUpdater` hace `pipe2`, `fcntl(FD_CLOEXEC)`
-y `fork`. xnu-nvg rechaza `fork` en el invitado (`NVG_OPTIONAL_REFUSED fork`), NGX registra «failed to fork process in
+y `referencia`. xnu-nvg rechaza `referencia` en el invitado (`NVG_OPTIONAL_REFUSED referencia`), NGX registra «failed to referencia process in
 order to launch nvidia-ngx-updater!» y sigue, pero su camino de error no cierra el pipe.
 
 **Evidencia (res1c, 2026-12-04, RTX 5050, guarda limpia).** `NVG_NGX_CYCLES=5 NVG_FD_TRACE=1 NVG_PROBE_PHASES=79`:
@@ -27,7 +27,7 @@ order to launch nvidia-ngx-updater!» y sigue, pero su camino de error no cierra
 - Las funciones NGX pasan en los 5 ciclos: SR, DLAA, modos, RR, FG y MFG.
 - Logs: `s146/runs/s148-res1c/probe.log` y `s146/runs/s148-res1b/probe.log` (líneas `RES_FD`).
 
-**Lo mismo sobre NVGRM (k1cyc1, 12.º arranque K1, 2026-12-04, sin el RM ni el UVM de NullMoth).**
+**Lo mismo sobre NVGRM (k1cyc1, 12.º arranque K1, 2026-12-04, sin el RM ni el UVM de la referencia).**
 `s148/k1-cuinit.sh k1cyc1 3479 cycles=3,fdtrace` da rc 1 solo por el detector `NGX_CYCLES LEAK`. Hay 0 Xid y los tres
 ciclos pasan enteros. Los fds suben 34, 36 y 38, y cada ciclo deja el par de `pipe2` del mismo llamador del core NGX
 (46/47, 48/49 y 50/54, las líneas `NVG_FD op=pipe2 ... caller=...f520`), mientras el otro par (42/43) se cierra.
@@ -38,7 +38,7 @@ Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga,
 
 **Corrección (antes backlog b).** `native/fork_exec_bridge.c` reconoce solo ese sitio (dirección de retorno dentro
 del módulo con la SHA-256 verificada) y no ejecuta código del invitado en el hijo: ver
-[launch-ngx-updater.md](launch-ngx-updater.md). Cualquier otro `fork` del invitado se sigue rechazando igual.
+[launch-ngx-updater.md](launch-ngx-updater.md). Cualquier otro `referencia` del invitado se sigue rechazando igual.
 
 ## 2. DLSS UltraQuality no disponible
 

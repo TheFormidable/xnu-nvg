@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Reused from TheFormidable/nvidia-macos-driver tools/test_layout_pure.cpp (fable 7ae653db), written in this project
-   (b89174fd, 090d57f4); run by kernel/accel/host/run_host.sh against kernel/accel/fork/nvrm_layout_pure.h. NVGA keeps every
-   arm on the pure part; it drops only the last group (the fork carries three copies of the header, NVGA one). The arms that
-   speak of "nvlayout=0" test the fork's own verdict function, which NVGA does not use: NVGA's rules are
+/* Reused from the reference driver tools/test_layout_pure.cpp (reference-driver 7ae653db), written in this project
+   (b89174fd, 090d57f4); run by kernel/accel/host/run_host.sh against kernel/accel/reuse/nvrm_layout_pure.h. NVGA keeps every
+   arm on the pure part; it drops only the last group (the reference driver carries three copies of the header, NVGA one). The arms that
+   speak of "nvlayout=0" test the reference driver's own verdict function, which NVGA does not use: NVGA's rules are
    kext/nvga_layout.h, tested by host/test_nvga_layout.cpp. */
 /* test_layout_pure.cpp - the decisions of kexts/NVRM/nvrm_layout.h (does the running macOS match the Apple classes a
    kext was compiled for?), on the host: class rows, vtable lengths, the member-pointer decode, the verdict, the text

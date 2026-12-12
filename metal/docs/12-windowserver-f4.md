@@ -60,7 +60,7 @@ capacidades honestas en NVGMetal"), igual que una GPU AMD o Intel de Mac, y Wind
 **[H]**: con familias honestas QuartzCore elige los gemelos y nunca pide los 16. El rechazo se queda como está (es
 correcto: no hay memoria de tile). El censo del §1 lo confirma o lo desmiente en el primer K1 de F4. Si WindowServer
 pidiera alguno, la bajada legítima es la memoria threadgroup (en un kernel, un imageblock es memoria threadgroup con
-forma de bloque de píxeles; el traductor del fork lo hacía así para MPS), y se haría con el hilo AIR→NVVM, sin anunciar
+forma de bloque de píxeles; el traductor de la referencia lo hacía así para MPS), y se haría con el hilo AIR→NVVM, sin anunciar
 familias Apple.
 
 Pendiente de shaders, sin nada que ver con imageblocks:
@@ -109,8 +109,8 @@ Arranque K1 desde el stick con `nvga=1 nvgaccel=1 nvgfb=1` y `-v`. El arranque n
 `swap-presented` creciendo, `flip-not-scanout` = 0 con el búfer del modo, 0 Xid, ningún rechazo de NVGMetal en
 WindowServer (o cada uno explicado y con su gemelo usado), censo guardado en `/mnt/project-files/hito-escritorio/f4/`.
 
-## 5. Lo que el fork hacía en WindowServer y queda para después de medir
+## 5. Lo que la referencia hacía en WindowServer y queda para después de medir
 
-Código propio del fork ya importado en `metal/fork-own/` (sin usar todavía): `nvmtl_ws_capture.h` (trabajo fuera del hilo
+Código propio de la referencia ya importado en `metal/reuse-own/` (sin usar todavía): `nvmtl_ws_capture.h` (trabajo fuera del hilo
 principal de WindowServer mientras se comparte pantalla) y `nvmtl_zero_scan.h` (superficie toda a cero limpiada en GPU
 en vez de subirla). Se activan solo si el K1 de F4 muestra el coste que resolvían; no se meten a ciegas.

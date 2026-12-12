@@ -6,10 +6,10 @@
 
 | área | hoy | origen |
 |---|---|---|
-| decodificación H.264/HEVC | `libnvdec_*.dylib` registrados en VideoToolbox, también en procesos de la ruta propietaria **[DF, log p25]** | `vendor/nvenc` (mickys/nvenc, MIT) dentro del fork |
+| decodificación H.264/HEVC | `libnvdec_*.dylib` registrados en VideoToolbox, también en procesos de la ruta propietaria **[DF, log p25]** | `vendor/nvenc` (mickys/nvenc, MIT) dentro de la referencia |
 | codificación H.264/HEVC | `libnvenc_*.dylib`, NVEncVT | ídem |
-| limitaciones en Blackwell | sin AV1 ni VP9, NVEncVT usa el layout de clases de Turing, sin 4:2:2 **[ISV, WINDOWS-PARITY-MEDIA del fork]** | |
-| audio HDMI/DP | NMHDA.kext (controlador HDA de la función de audio de la GPU) **[ISV para este informe]** | NullMoth |
+| limitaciones en Blackwell | sin AV1 ni VP9, NVEncVT usa el layout de clases de Turing, sin 4:2:2 **[ISV, WINDOWS-PARITY-MEDIA de la referencia]** | |
+| audio HDMI/DP | NMHDA.kext (controlador HDA de la función de audio de la GPU) **[ISV para este informe]** | la referencia |
 
 NVEncVT programa las clases de vídeo de la GPU a mano. Es el mismo modelo que NVK para gráficos: un driver de usuario escrito fuera de NVIDIA, que se queda atrás en cada arquitectura nueva (Blackwell sin AV1).
 
@@ -63,7 +63,7 @@ El audio HDMI/DP sale por la función HDA de la propia GPU (función PCI separad
 
 | pieza | contrato |
 |---|---|
-| controlador de pantalla (kernel) | publica por cabeza activa: conector, ELD, frecuencias y canales soportados, y eventos de conexión. Hoy lo hacen NVRMFB/NMHDA del fork (`DISPLAY-AUDIO-MAPPING.md`) |
+| controlador de pantalla (kernel) | publica por cabeza activa: conector, ELD, frecuencias y canales soportados, y eventos de conexión. Hoy lo hacen NVRMFB/NMHDA de la referencia (`DISPLAY-AUDIO-MAPPING.md`) |
 | controlador de audio | consume ese mapa y expone dispositivos CoreAudio por pantalla |
 
 Decisión: **NMHDA se queda** hasta la fase de kernel propio ([08](08-migracion.md), fase K). Cuando llegue, la opción a estudiar primero es una extensión DriverKit (PCIDriverKit + AudioDriverKit), que corre en espacio de usuario y no puede tumbar el kernel; su viabilidad en este hackintosh (firmas y entitlements de DriverKit con la configuración de SIP/AMFI actual) es **[H]** y se comprueba antes de diseñar más.

@@ -1,4 +1,4 @@
-== k1_collect Fri Dec 11 17:40:45 -05 2026 · últimos 5 min · /Users/ike/nullmoth-claude/k1/collect-20261211-174045
+== k1_collect Fri Dec 11 17:40:45 -05 2026 · últimos 5 min · /Users/ike/xnu-nvg-work/k1/collect-20261211-174045
 boot-args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1
 boot: { sec = 1797028495, usec = 492384 } Fri Dec 11 17:34:55 2026
 kexts xnu-nvg cargados: 5
@@ -52,4 +52,4 @@ PID   COMMAND          %CPU
 292   com.apple.AppleU 2.5 
 WindowServer CPU: 57.3 %
 apfs unclean: 2
-listo: /Users/ike/nullmoth-claude/k1/collect-20261211-174045.tgz  (y /Users/ike/nullmoth-claude/k1/collect-20261211-174045/summary.txt)
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261211-174045.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261211-174045/summary.txt)

@@ -12,7 +12,7 @@
  * heapUsage of the device-local heap) instead of a fixed share of the card:
  *  - how much working set to advertise (recommendedMaxWorkingSetSize): the budget the driver gives this process now,
  *    minus a small margin for what the driver charges to the same heap on its own (BAR1 staging, descriptors,
- *    imports). The fork holds a fixed 29 % back; here the margin is 1/10 of the budget clamped to [128 MiB, 1 GiB]
+ *    imports). The reference driver holds a fixed 29 % back; here the margin is 1/10 of the budget clamped to [128 MiB, 1 GiB]
  *    and the rest of the safety is run time: the allocator collects and retries, the soft gate and the pager
  *    (nvg_vramgate.h, nvg_pager.h) move what is cold to system memory, an allocation the card refuses spills to
  *    system memory;
