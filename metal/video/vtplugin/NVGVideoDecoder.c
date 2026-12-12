@@ -1,0 +1,238 @@
+/* NVGVideo's VideoToolbox decoder (BNDL loaded by VTDecoderXPCService). Apache-2.0.
+ *
+ * The decoder ABI below is declared from the census of 24H241 (../macos-24H241/README.md and the second census in
+ * VT-INTEGRACION.md): factory (codecType, allocator, VTVideoDecoderRef *out) -> VTVideoDecoderGetClassID ->
+ * CMDerivedObjectCreate(allocator, &vtable, classID, &obj); a 24-byte vtable {0, CMBaseClass *, VTVideoDecoderClass *},
+ * both classes packed at 4 bytes; VTVideoDecoderClass version 3 with 11 pointer slots. Nothing here is Apple's code.
+ * The engine is nvg_vt.c (host-tested); this file only adapts CoreMedia/CoreVideo objects to it. */
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreMedia/CoreMedia.h>
+#include <CoreVideo/CoreVideo.h>
+#include <VideoToolbox/VideoToolbox.h>
+#include <dispatch/dispatch.h>
+#include <dlfcn.h>
+#include <os/log.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../nvg_vt.h"
+#include "../../../include/nvg_api.h"
+
+/* ---- the measured ABI ---- */
+typedef struct NVGOpaqueObject *NVGObjectRef;          /* CMBaseObjectRef == VTVideoDecoderRef */
+typedef struct NVGOpaqueSession *NVGSessionRef;        /* VTVideoDecoderSession */
+typedef struct NVGOpaqueFrame *NVGFrameRef;            /* VTVideoDecoderFrame */
+
+#pragma pack(push, 4)
+typedef struct {
+    uint32_t version;                                   /* 1 */
+    size_t derived_storage_size;
+    Boolean (*equal)(NVGObjectRef, NVGObjectRef);
+    OSStatus (*invalidate)(NVGObjectRef);
+    void (*finalize)(NVGObjectRef);
+    CFStringRef (*copy_debug_description)(NVGObjectRef);
+    OSStatus (*copy_property)(NVGObjectRef, CFStringRef, CFAllocatorRef, void *);
+    OSStatus (*set_property)(NVGObjectRef, CFStringRef, CFTypeRef);
+    OSStatus (*notification_barrier)(NVGObjectRef);
+    const void *protocol_table;
+} NVGBaseClass;
+typedef struct {
+    uint32_t version;                                   /* 3 */
+    OSStatus (*start_session)(NVGObjectRef, NVGSessionRef, CMVideoFormatDescriptionRef);
+    OSStatus (*decode_frame)(NVGObjectRef, NVGFrameRef, CMSampleBufferRef, VTDecodeFrameFlags, VTDecodeInfoFlags *);
+    OSStatus (*copy_supported_property_dictionary)(NVGObjectRef, CFDictionaryRef *);
+    OSStatus (*set_properties)(NVGObjectRef, CFDictionaryRef);
+    OSStatus (*copy_serializable_properties)(NVGObjectRef, CFAllocatorRef, CFDictionaryRef *);
+    Boolean (*can_accept_format_description)(NVGObjectRef, CMFormatDescriptionRef);
+    OSStatus (*finish_delayed_frames)(NVGObjectRef);
+    void *start_tile_session, *decode_tile, *reserved[2];
+} NVGDecoderClass;
+typedef struct { void *reserved; const NVGBaseClass *base; const NVGDecoderClass *decoder; } NVGVTable;
+#pragma pack(pop)
+
+extern const void *VTVideoDecoderGetClassID(void);
+extern NVGObjectRef VTVideoDecoderGetCMBaseObject(NVGObjectRef);
+extern OSStatus CMDerivedObjectCreate(CFAllocatorRef, const void *vtable, const void *class_id, NVGObjectRef *out);
+extern void *CMBaseObjectGetDerivedStorage(NVGObjectRef);
+extern OSStatus VTDecoderSessionEmitDecodedFrame(NVGSessionRef, NVGFrameRef, OSStatus, VTDecodeInfoFlags, CVImageBufferRef);
+extern CVPixelBufferPoolRef VTDecoderSessionGetPixelBufferPool(NVGSessionRef);
+extern OSStatus VTDecoderSessionSetPixelBufferAttributes(NVGSessionRef, CFDictionaryRef);
+
+#define NVG_ERR_VALUE_NOT_AVAILABLE (-12783)            /* kCMBaseObjectError_ValueNotAvailable: to check with the census */
+#define NVG_RUNTIME_DEFAULT "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib"
+
+static os_log_t lg(void) { static os_log_t l; static dispatch_once_t o; dispatch_once(&o, ^{ l = os_log_create("org.xnu-nvg.nvgvideo", "decoder"); }); return l; }
+
+/* ---- one runtime and one nvg_video per process ---- */
+static pthread_once_t g_once = PTHREAD_ONCE_INIT;
+static nvg_video *g_video;
+static char g_why[512];
+
+static void open_video(void)
+{
+    const char *path = getenv("NVGVIDEO_RUNTIME"); if (!path) path = NVG_RUNTIME_DEFAULT;
+    void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!h) { snprintf(g_why, sizeof g_why, "dlopen %s: %s", path, dlerror()); return; }
+    nvg_result (*open_fn)(const nvg_runtime_open_info *, nvg_runtime **) = dlsym(h, "nvg_runtime_open");
+    nvg_result (*vk_fn)(nvg_runtime *, nvg_vk_entry *) = dlsym(h, "nvg_runtime_vk");
+    const char *(*err_fn)(const nvg_runtime *) = dlsym(h, "nvg_runtime_error");
+    if (!open_fn || !vk_fn || !err_fn) { snprintf(g_why, sizeof g_why, "%s lacks the NGI entry points", path); return; }
+    nvg_runtime *rt = NULL;
+    nvg_runtime_open_info oi = { { NVG_STRUCT_RUNTIME_OPEN_INFO, sizeof oi }, NVG_API_VERSION, 0, 0, 0, "nvgvideo" };
+    nvg_result r = open_fn(&oi, &rt);
+    if (r != NVG_OK) { const char *e = err_fn(rt); snprintf(g_why, sizeof g_why, "nvg_runtime_open %d: %s", (int)r, e ? e : "?"); return; }
+    nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
+    if ((r = vk_fn(rt, &ve)) != NVG_OK || !ve.get_instance_proc_addr) { snprintf(g_why, sizeof g_why, "nvg_runtime_vk %d: %s", (int)r, err_fn(rt)); return; }
+    if (nvg_video_open((PFN_vkGetInstanceProcAddr)(void *)ve.get_instance_proc_addr, "nvgvideo", &g_video, g_why, sizeof g_why))
+        g_video = NULL;
+}
+
+/* ---- the decoder ---- */
+typedef struct {
+    NVGSessionRef session;
+    nvg_vt *vt;
+    CMVideoCodecType codec;
+    CFDataRef extradata;
+    uint32_t pf, w, h;                                  /* the pool's current attributes */
+} NVGDecoder;
+
+static NVGDecoder *st(NVGObjectRef d) { return CMBaseObjectGetDerivedStorage(VTVideoDecoderGetCMBaseObject(d)); }
+static NVGDecoder *st_base(NVGObjectRef o) { return CMBaseObjectGetDerivedStorage(o); }
+
+static CFNumberRef num(int32_t v) { return CFNumberCreate(NULL, kCFNumberSInt32Type, &v); }
+
+static int set_pool(NVGDecoder *s, uint32_t pf, uint32_t w, uint32_t h)
+{
+    CFDictionaryRef ios = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFNumberRef npf = num((int32_t)pf), nw = num((int32_t)w), nh = num((int32_t)h);
+    const void *k[] = { kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey, kCVPixelBufferHeightKey, kCVPixelBufferIOSurfacePropertiesKey };
+    const void *v[] = { npf, nw, nh, ios };
+    CFDictionaryRef a = CFDictionaryCreate(NULL, k, v, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    OSStatus e = VTDecoderSessionSetPixelBufferAttributes(s->session, a);
+    CFRelease(a); CFRelease(ios); CFRelease(npf); CFRelease(nw); CFRelease(nh);
+    if (e) return -1;
+    s->pf = pf; s->w = w; s->h = h;
+    return 0;
+}
+
+static int acquire(void *ctx, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b)
+{
+    NVGDecoder *s = ctx;
+    if ((pf != s->pf || w != s->w || h != s->h) && set_pool(s, pf, w, h)) return -1;
+    CVPixelBufferPoolRef pool = VTDecoderSessionGetPixelBufferPool(s->session);
+    CVPixelBufferRef pb = NULL;
+    if (!pool || CVPixelBufferPoolCreatePixelBuffer(NULL, pool, &pb) || !pb) return -1;
+    if (CVPixelBufferLockBaseAddress(pb, 0)) { CFRelease(pb); return -1; }
+    for (int p = 0; p < 2; p++) { b->plane[p] = CVPixelBufferGetBaseAddressOfPlane(pb, (size_t)p); b->stride[p] = CVPixelBufferGetBytesPerRowOfPlane(pb, (size_t)p); }
+    b->handle = pb;
+    return 0;
+}
+
+static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
+{
+    NVGDecoder *s = ctx;
+    CVPixelBufferRef pb = b->handle;
+    if (pb) CVPixelBufferUnlockBaseAddress(pb, 0);
+    VTDecoderSessionEmitDecodedFrame(s->session, (NVGFrameRef)(uintptr_t)user, status, 0, status ? NULL : pb);
+    if (pb) CFRelease(pb);
+}
+
+static CFDataRef copy_extradata(CMFormatDescriptionRef fd, CMVideoCodecType c)
+{
+    CFDictionaryRef atoms = CMFormatDescriptionGetExtension(fd, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms);
+    if (!atoms || CFGetTypeID(atoms) != CFDictionaryGetTypeID()) return NULL;
+    CFTypeRef x = CFDictionaryGetValue(atoms, c == kCMVideoCodecType_H264 ? CFSTR("avcC") : CFSTR("hvcC"));
+    if (x && CFGetTypeID(x) == CFArrayGetTypeID() && CFArrayGetCount(x) > 0) x = CFArrayGetValueAtIndex(x, 0);
+    return x && CFGetTypeID(x) == CFDataGetTypeID() ? CFRetain(x) : NULL;
+}
+
+static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoFormatDescriptionRef fd)
+{
+    NVGDecoder *s = st(d);
+    pthread_once(&g_once, open_video);
+    if (!g_video) { os_log_error(lg(), "no GPU: %{public}s", g_why); return NVG_VT_ERR_MALFUNCTION; }
+    s->session = session;
+    s->codec = CMFormatDescriptionGetMediaSubType(fd);
+    s->extradata = copy_extradata(fd, s->codec);
+    if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* VT gives length-prefixed samples with avcC/hvcC */
+    nvg_vt_ops ops = { s, acquire, deliver };
+    char why[256] = "";
+    int e = nvg_vt_create(g_video, (uint32_t)s->codec, CFDataGetBytePtr(s->extradata), (size_t)CFDataGetLength(s->extradata), &ops, &s->vt, why, sizeof why);
+    if (e) os_log_error(lg(), "session refused (%d): %{public}s", e, why);
+    return e;
+}
+
+static OSStatus decode_frame(NVGObjectRef d, NVGFrameRef frame, CMSampleBufferRef sb, VTDecodeFrameFlags flags, VTDecodeInfoFlags *info)
+{
+    (void)flags;
+    NVGDecoder *s = st(d);
+    if (info) *info = 0;
+    CMBlockBufferRef bb = CMSampleBufferGetDataBuffer(sb);
+    size_t n = bb ? CMBlockBufferGetDataLength(bb) : 0;
+    char *p = NULL; uint8_t *copy = NULL;
+    if (!n) return VTDecoderSessionEmitDecodedFrame(s->session, frame, NVG_VT_ERR_BAD_DATA, 0, NULL), NVG_VT_OK;
+    if (!CMBlockBufferIsRangeContiguous(bb, 0, n) || CMBlockBufferGetDataPointer(bb, 0, NULL, NULL, &p)) {
+        copy = malloc(n);
+        if (!copy || CMBlockBufferCopyDataBytes(bb, 0, n, copy)) { free(copy); return NVG_VT_ERR_ALLOCATION; }
+        p = (char *)copy;
+    }
+    char why[256] = "";
+    int e = nvg_vt_decode(s->vt, (const uint8_t *)p, n, (uint64_t)(uintptr_t)frame, why, sizeof why);
+    free(copy);
+    if (e) {                                             /* this frame never reached the DPB: report it here */
+        os_log_error(lg(), "decode (%d): %{public}s", e, why);
+        VTDecoderSessionEmitDecodedFrame(s->session, frame, e, 0, NULL);
+    }
+    return NVG_VT_OK;
+}
+
+static OSStatus finish_delayed_frames(NVGObjectRef d)
+{
+    NVGDecoder *s = st(d); char why[256] = "";
+    return s->vt ? nvg_vt_finish(s->vt, why, sizeof why) : NVG_VT_OK;
+}
+
+static OSStatus copy_supported_property_dictionary(NVGObjectRef d, CFDictionaryRef *out)
+{
+    (void)d;
+    *out = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    return *out ? NVG_VT_OK : NVG_VT_ERR_ALLOCATION;
+}
+
+static Boolean can_accept_format_description(NVGObjectRef d, CMFormatDescriptionRef fd)
+{
+    NVGDecoder *s = st(d);
+    if (CMFormatDescriptionGetMediaSubType(fd) != s->codec) return false;
+    CFDataRef x = copy_extradata(fd, s->codec);
+    Boolean same = x && s->extradata && CFEqual(x, s->extradata);
+    if (x) CFRelease(x);
+    return same;
+}
+
+static void finalize(NVGObjectRef o)
+{
+    NVGDecoder *s = st_base(o);
+    nvg_vt_destroy(s->vt); s->vt = NULL;
+    if (s->extradata) CFRelease(s->extradata);
+}
+
+static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoDecoder>", kCFStringEncodingUTF8); }
+static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, void *out) { (void)o; (void)k; (void)a; (void)out; return NVG_ERR_VALUE_NOT_AVAILABLE; }
+static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v) { (void)o; (void)k; (void)v; return NVG_ERR_VALUE_NOT_AVAILABLE; }
+
+static const NVGBaseClass g_base = { 1, sizeof(NVGDecoder), NULL, NULL, finalize, copy_debug_description, copy_property, set_property, NULL, NULL };
+static const NVGDecoderClass g_decoder = { 3, start_session, decode_frame, copy_supported_property_dictionary, NULL, NULL,
+                                           can_accept_format_description, finish_delayed_frames, NULL, NULL, { NULL, NULL } };
+static const NVGVTable g_vtable = { NULL, &g_base, &g_decoder };
+
+__attribute__((visibility("default")))
+OSStatus NVGVideoDecoder_CreateInstance(FourCharCode codec, CFAllocatorRef alloc, NVGObjectRef *out)
+{
+    (void)codec;
+    NVGObjectRef o = NULL;
+    OSStatus e = CMDerivedObjectCreate(alloc, &g_vtable, VTVideoDecoderGetClassID(), &o);
+    if (e) return e;
+    memset(CMBaseObjectGetDerivedStorage(o), 0, sizeof(NVGDecoder));
+    *out = o;
+    return NVG_VT_OK;
+}

@@ -42,7 +42,8 @@ typedef struct nvg_vt nvg_vt;
 
 /* Creates a session for a CMVideoCodecType and its avcC/hvcC (NULL for Annex B samples). status: NVG_VT_*; why says it in words. */
 int nvg_vt_create(nvg_video *v, uint32_t codec, const uint8_t *extradata, size_t n, const nvg_vt_ops *ops, nvg_vt **out, char *why, size_t why_len);
-/* One sample (one picture). Frames ready for output are delivered before this returns. */
+/* One sample (one picture). Frames ready for output are delivered before this returns, each with its own status. The return
+ * value is about this sample only: != 0 means it never reached the decoder (the caller reports that frame itself). */
 int nvg_vt_decode(nvg_vt *s, const uint8_t *sample, size_t n, uint64_t user, char *why, size_t why_len);
 /* VTDecompressionSessionFinishDelayedFrames / seek / end: delivers every frame still held back. */
 int nvg_vt_finish(nvg_vt *s, char *why, size_t why_len);
