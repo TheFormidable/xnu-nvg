@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The rules of kexts/NVRM/accel/nvaccel_plane_range.h: where one plane of a two-plane IOSurface lives in the surface's
  * memory, what a ranged grant accepts, which validity bit a plane uses, and what a page-off copies.
- * (Reused from TheFormidable/nvidia-macos-driver tools/test_plane_range.c, written in this project; run by
- * kernel/accel/host/run_host.sh as C and as C++ against kernel/accel/fork.)
+ * (Reused from the reference driver tools/test_plane_range.c, written in this project; run by
+ * kernel/accel/host/run_host.sh as C and as C++ against kernel/accel/reuse.)
  * Negative controls: the check written with an addition (off + len > mdLen), a validity rule that takes the lowest bit
  * of two, and a dirty rule that marks 1 << plane without a range are each run over the same inputs and must fail an arm
  * the header passes. */
-#include "nvga_fork_status.h"   /* NVGA: the fork's two status codes, as NVGA statuses */
+#include "nvga_reuse_status.h"   /* NVGA: the reference driver's two status codes, as NVGA statuses */
 #include "nvaccel_plane_range.h"
 #include <stdio.h>
 
@@ -55,7 +55,7 @@ int main(void)
         nvaccel_range_check(0xffffffffffffff00ull, 0x200, 8192, 65536) == NVRM_SS_BAD_RANGE);
     ARM("control: the check written with an addition lets that wrapped range through",
         check_added(0xffffffffffffff00ull, 0x200, 8192, 65536) == 0);
-    /* NVGA: the fork's arm checked its own ABI numbers (0x80000006, 0x80000009); here they are NVGA's statuses */
+    /* NVGA: the reference driver's arm checked its own ABI numbers (0x80000006, 0x80000009); here they are NVGA's statuses */
     ARM("the two refusals are NVGA's LIMIT and INVALID, two different non-zero statuses",
         NVRM_SS_TOO_SMALL == NVGA_ST_LIMIT && NVRM_SS_BAD_RANGE == NVGA_ST_INVALID && NVGA_ST_LIMIT != NVGA_ST_INVALID);
 

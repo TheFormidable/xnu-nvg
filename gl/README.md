@@ -1,7 +1,7 @@
 # gl/: NVGGL, OpenGL sobre el Vulkan propietario de NVIDIA
 
 OpenGL acelerado para macOS con la pila de xnu-nvg: **Mesa Zink** (MIT, tag fijado, fuera del repositorio) sobre el
-**ICD Vulkan propietario 620.70.06** que ya abre NGI. No hay NVK, NAK, MoltenVK ni código del fork. Diseño y fases:
+**ICD Vulkan propietario 620.70.06** que ya abre NGI. No hay NVK, NAK, MoltenVK ni código de la referencia. Diseño y fases:
 [docs/00-diseno-gl-zink.md](docs/00-diseno-gl-zink.md). Hoy el único OpenGL que funciona en esta pila es el de Apple
 sobre NVGMetal (sigue siendo el predeterminado); NVGGL no se publica ni se anuncia hasta que una prueba en GPU lo diga.
 
@@ -16,4 +16,4 @@ sobre NVGMetal (sigue siendo el predeterminado); NVGGL no se publica ni se anunc
 Pruebas: `python3 -I gl/caps/test_check_gl_claims.py`, `python3 -I gl/caps/check_gl_claims.py`, `sh gl/vkloader/test_loader.sh`
 (las tres están en la CI de host).
 
-Licencia: Apache-2.0. Del fork solo se leyó la documentación y la estructura como guía; ningún archivo se copió.
+Licencia: Apache-2.0. Del referencia solo se leyó la documentación y la estructura como guía; ningún archivo se copió.

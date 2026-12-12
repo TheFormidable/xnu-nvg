@@ -689,12 +689,12 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
         return nil;
     }
     /* K1 24H241 (2026-12-10): WindowServer's 4K no-copy buffers (66 MB) are pages the ICD will not import (-2), and a
-     * nil here left SkyLight without its composite. NullMoth's fork copies such a range once when it is mapped read only
+     * nil here left SkyLight without its composite. The reference driver copies such a range once when it is mapped read only
      * and privately (nothing but a protection change can alter its bytes, so the copy stays exact); the same rule here,
      * in nvg_sealed.h. The copy is a Shared buffer of NVGMetal's own; the caller's deallocator runs when it goes. */
     /* K1 24H241 (16:03): the same 66 MB range was read only but not sealed (shared or with a pager), and nil left
      * SkyLight without its composite again. A read-only range is copied once too: if another task changes those pages
-     * later, this buffer keeps the first bytes (NullMoth's fork resyncs such a range at every submission; not done here). */
+     * later, this buffer keeps the first bytes (the reference driver resyncs such a range at every submission; not done here). */
     /* K1 24H241 (18:28): the protection is read before any import. The ICD always asks to write the pages, so an import
      * of a read-only range cannot work, and the vkAllocateMemory right after the refused one answered -2 as well: the
      * copy and the 1920x1080 texture that followed were lost. */

@@ -1,4 +1,4 @@
-== k1_collect Fri Dec 11 22:44:36 -05 2026 · últimos 5 min · /Users/ike/nullmoth-claude/k1/collect-20261211-224436
+== k1_collect Fri Dec 11 22:44:36 -05 2026 · últimos 5 min · /Users/ike/xnu-nvg-work/k1/collect-20261211-224436
 boot-args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1
 boot: { sec = 1797045548, usec = 880955 } Fri Dec 11 22:19:08 2026
 kexts xnu-nvg cargados: 5
@@ -52,4 +52,4 @@ PID   COMMAND          %CPU
 398   mediaanalysisd   1.9 
 WindowServer CPU: 55.3 %
 apfs unclean: 1
-listo: /Users/ike/nullmoth-claude/k1/collect-20261211-224436.tgz  (y /Users/ike/nullmoth-claude/k1/collect-20261211-224436/summary.txt)
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261211-224436.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261211-224436/summary.txt)

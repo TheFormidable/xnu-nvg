@@ -2,9 +2,9 @@
 
 **Parte de:** [00-INDICE.md](00-INDICE.md) · **Estado:** diseño · **Fecha:** 2026-12-03
 
-## 1. Qué existe hoy [DF, código de stage145-metal-proprietary b055341 y del fork e48d686]
+## 1. Qué existe hoy [DF, código de stage145-metal-proprietary b055341 y de la referencia e48d686]
 
-El plugin del fork hace `dlopen(NVMTL_ICD_LIB)` sobre `libnvg_vulkan.dylib` y usa:
+El plugin de la referencia hace `dlopen(NVMTL_ICD_LIB)` sobre `libnvg_vulkan.dylib` y usa:
 
 - `vk_icdNegotiateLoaderICDInterfaceVersion` y `vk_icdGetInstanceProcAddr` (la interfaz ICD de Khronos, sin loader);
 - `nvg_backend_identity_v1`, `nvg_backend_owner_v1`, `nvg_backend_error_v1` y `nvg_backend_rm_stats_v1` (procedencia y contadores);
@@ -119,7 +119,7 @@ Pendiente en esta cadena: liberar los objetos del compilador tras cada compilaci
 | compilador AIR→NVVM | xnu-nvg | `sc/` (desde `research/nvvm_graphics/`) |
 | NVGMetal (frontal + nvg-core) | xnu-nvg | `metal/frontal/`, `metal/core/` |
 | especificaciones y tabla de capacidades | xnu-nvg | `metal/spec/`, `metal/caps/` |
-| fork de NullMoth | nvidia-macos-driver | sin cambios: referencia y recuperación |
+| driver de referencia | driver de referencia | sin cambios: referencia y recuperación |
 
 Un solo repo canónico encaja con la consolidación del grupo G y evita repetir la sincronización manual de `interpose/` entre ramas **[DF, informe §1.1]**. Licencia del código nuevo: Apache-2.0, como prefiere Isaac, sin que eso bloquee nada.
 
@@ -131,7 +131,7 @@ Un solo repo canónico encaja con la consolidación del grupo G y evita repetir 
 | `video` | extensiones `VK_KHR_video_*` del ICD o, si hace falta, librerías de vídeo NVIDIA | primera sesión de VideoToolbox | [06](06-video-audio.md) |
 
 Reglas comunes (decisión de Isaac del 2026-12-03: **un único runtime ELF compartido** para gráficos, CUDA, NGX, DLSS y vídeo):
-- Hay un solo cargador ELF, un solo shim de glibc, una sola tabla vfd y una sola conexión RMT por proceso. Un módulo añade módulos ELF al mismo espacio de enlace (`link_registry`), no abre un segundo runtime. NGX y DLSS no tienen cargador propio: el `dlss/elfhost.c` del fork no se reproduce en NVGMetal.
+- Hay un solo cargador ELF, un solo shim de glibc, una sola tabla vfd y una sola conexión RMT por proceso. Un módulo añade módulos ELF al mismo espacio de enlace (`link_registry`), no abre un segundo runtime. NGX y DLSS no tienen cargador propio: el `dlss/elfhost.c` de la referencia no se reproduce en NVGMetal.
 - Un módulo comparte el mismo cliente RM cuando es posible; la memoria se comparte con tokens (§4.3), no con un segundo asignador.
 - Un fallo al cargar un módulo deja el dispositivo gráfico intacto y marca las capacidades que dependen de él como no ofrecidas, con motivo.
 - La app que no pide RT ni DLSS nunca inicializa CUDA.

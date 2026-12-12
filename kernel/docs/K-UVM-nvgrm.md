@@ -1,4 +1,4 @@
-# K-UVM. `/dev/nvidia-uvm` sobre NVGRM (CUDA, RT y NGX sin NullMoth)
+# K-UVM. `/dev/nvidia-uvm` sobre NVGRM (CUDA, RT y NGX sin la referencia)
 
 **Parte de:** [K0-estudio-port.md](K0-estudio-port.md) (responde a D-K11) · **Fecha:** 2026-12-04 · **Grupo:** F
 **Estado:** diseño y medida. No hay código de kernel todavía, no se ha cargado nada y nada está validado sobre NVGRM.
@@ -7,12 +7,12 @@
 
 En la RTX 5050, CUDA, ray tracing (rtcore), las extensiones NVX y NGX/DLSS pasan por `libcuda.so.1`. Su `cuInit` abre
 `/dev/nvidia-uvm` y sin él falla: en f2/f3 (2026-12-03) fue el bloqueo confirmado. Con el kext de pruebas del stick
-(NVGUVM ABI 2: `nvidia-uvm` entero dentro de un kext de NullMoth, sobre el RM de NullMoth) todo pasa en la 5050:
+(NVGUVM ABI 2: `nvidia-uvm` entero dentro de un kext de la referencia, sobre el RM de la referencia) todo pasa en la 5050:
 ray query, PTX por NVX, NGX, DLSS SR, DLAA, RR, FG y MFG (rondas ngx3a–3e, par1a y res1a–1c de este mismo día).
 
 NVGRM (K1) no tiene UVM: el RM lo trae compilado, pero `kernel-open/nvidia/nv_uvm_interface.c` y `nvidia-uvm` no
 están en el kext, y los puntos UVM de la capa XNU son stubs (K0b §6). Isaac quiere el camino completo **sin depender de
-NullMoth**, así que NVGUVM y su capa `lkc` (licencia PolyForm-Noncommercial de NullMoth) no sirven como base: hay que
+la referencia**, así que NVGUVM y su capa `lkc` (licencia PolyForm-Noncommercial de la referencia) no sirven como base: hay que
 escribir lo nuestro.
 
 ## 2. D-K11 medido: qué UVM usa libcuda en nuestras cargas
@@ -87,7 +87,7 @@ contadores y guarda antes y después, y nada se anuncia sin demostrarlo en la 50
 
 ## 5. Lado de usuario ya preparado
 
-- Rama `stage149-nvgrm`: `stage149-uvm-abi2` (CUDA, NGX y DLSS validados sobre el RM de NullMoth) fusionada con
+- Rama `stage149-nvgrm`: `stage149-uvm-abi2` (CUDA, NGX y DLSS validados sobre el RM de la referencia) fusionada con
   `claude/nvgrm-k1` (adaptador RMT xnvg-v1). El tráfico RM de libcuda, rtcore y NGX ya va a NVGRM cuando está
   registrado `XnuNvgRM`. Sin compilar todavía: el Mac está en pausa en el arranque K1.
 - Sobre NVGRM, mientras no exista §3.A, `/dev/nvidia-uvm` da `ENODEV` (no hay servicio) y cuInit falla con su error
@@ -347,7 +347,7 @@ archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-k1
   WindowServer no cambió.
 - libcuda se carga (251 ms) y su tráfico RM va a NVGRM por xnvg-v1: `ALLOC64` de clase 0x41 (status 0), controles
   0x101 y 0xd04 (status 0), mapeos persistentes, heap virtual y TSG nativos del driver Vulkan, todo con status 0.
-- `/dev/nvidia-uvm`: `ENODEV` (no hay servicio `XnuNvgUVM`). Es el único fallo nuevo respecto al stick con NullMoth,
+- `/dev/nvidia-uvm`: `ENODEV` (no hay servicio `XnuNvgUVM`). Es el único fallo nuevo respecto al stick con la referencia,
   y es el error real: no se finge un dispositivo. El device NVX no se crea (`vkCreateDevice` -3), igual que en U1.
 - Los rechazos del runtime que aparecen antes (`NV0000_CTRL_CMD_SYSTEM_GET_FEATURES` 0x1f0, el control 0x20810107 y
   la ioctl 0xc0384627, todos con errno 95) ya salían igual en el stick (`s146/runs/s148-abi2f`), donde CUDA y NGX
@@ -367,8 +367,8 @@ Lanzados por el hilo del arranque con la autorización escrita de Isaac, sobre N
 archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-{k1cu2,k1rt1}/probe.log`.
 
 **Kexts del arranque** (`kmutil showloaded`): el RM es `com.theformidable.xnu-nvg.NVGRM`, que publica `XnuNvgUVM`
-(`xnvg-uvm` = ready). No está cargado ni el NVRM ni el NVGUVM de NullMoth. Sí siguen cargados NVRMFB, NVRMAGDC,
-NVAccel y NMXAudio de NullMoth, que con `-nvoff` dejan la tarjeta (D-K21).
+(`xnvg-uvm` = ready). No está cargado ni el NVRM ni el NVGUVM de la referencia. Sí siguen cargados NVRMFB, NVRMAGDC,
+NVAccel y NMXAudio de la referencia, que con `-nvoff` dejan la tarjeta (D-K21).
 
 - **k1cu2 (cuInit, fase 4): rc 0.** `/dev/nvidia-uvm` abre. Las seis ioctls de §2 devuelven rc 0:
   `UVM_INITIALIZE`, `MM_INITIALIZE` (rmStatus 0x10006, igual que en el stick con `SANDBOX_RUNTIME`),
@@ -377,16 +377,16 @@ NVAccel y NMXAudio de NullMoth, que con `-nvoff` dejan la tarjeta (D-K21).
 - **k1rt1 (fases 3479): rc 0.** Pasan RAY_QUERY, NVX PTX, NGX_INIT, DLSS SR (patrón contra la referencia de CPU:
   nonfinite 0, written = W·H, mae 0,0028–0,0049), DLAA (mae 0,0002–0,0003), UltraPerformance, Performance, Balanced,
   RR, FG y MFG. UltraQuality no está disponible, igual que en el stick. Las cifras coinciden con las rondas
-  ngx3a–3e sobre el RM de NullMoth.
+  ngx3a–3e sobre el RM de la referencia.
 - **Guarda:** WindowServer no cambió. Las líneas Xid/assert del kernel son 2 antes y 2 después, pero las dos son la
   propia línea de comando de `log show`, que contiene "Xid" en su predicado. Real: 0 Xid. `k1-cuinit.sh` ya no las
   cuenta.
 - **Recursos:** k1rt1 RES `rm_live` pasa de 57 a 58 tras el ciclo NGX; rss sube de 415 a 748 MB, que son los modelos
   de NGX. Los fds nuevos son los logs de NGX en su directorio de app. Los rechazos del runtime (shm_open,
-  timerfd_create, fork del actualizador de NGX) son los ya conocidos del stick.
+  timerfd_create, referencia del actualizador de NGX) son los ya conocidos del stick.
 
 Conclusión: **CUDA, ray query, PTX por NVX y NGX/DLSS (SR, DLAA, RR, FG, MFG) funcionan en la RTX 5050 sobre NVGRM,
-con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de NullMoth.** Es una validación de la sonda (corrección contra
+con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de la referencia.** Es una validación de la sonda (corrección contra
 referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`s148/par.sh`) y varios
 ciclos NGX sobre NVGRM, y retirar `SANDBOX_RUNTIME` (sbx2a) también aquí.
 
@@ -426,7 +426,7 @@ atrás.
 
 **k1sbx3 (3479, sin `SANDBOX_RUNTIME`, 2 procesos): rc 0**, 0 Xid, WindowServer igual. Las dos copias pasan todo, las
 6 ioctls UVM dan rc 0 en cada una y sockets se queda en 5. Con eso pasa la regresión que pedía Isaac. El loader
-(`native/inproc/nvg_loader.c`) ya no pone `SANDBOX_RUNTIME` cuando `XnuNvgRM` está registrado. Sobre el NVRM del fork
+(`native/inproc/nvg_loader.c`) ya no pone `SANDBOX_RUNTIME` cuando `XnuNvgRM` está registrado. Sobre el NVRM de la referencia
 y NVGUVM (el stick) sigue poniéndolo, porque allí no hay ninguna ejecución sin él. `NVG_SANDBOX_RUNTIME_DEFAULT=1`/`=0`
 fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás).
 

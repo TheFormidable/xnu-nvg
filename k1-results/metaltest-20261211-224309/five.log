@@ -949,7 +949,7 @@ NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000b1 devi
 NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=58590
 NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000b1 parent=0xbeef0004 object=0x67 event_client=0xc1d000b1 resource=0x0 class=0x79 index=0x38000023 data=34
 NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=58590
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | log del driver activado
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | log del driver activado
 FAIL        math_precision                                    64.2 ms  compute pipeline mathOracle: compute pipeline mathOracle: mathOracle (32x1x1): nvg_shader: the kernel's code has opcode 0xe2a, which no disassembled NVuc has shown (nvg_s3_opclass.h): its memory class decides S3 state +0x2dc; word 0x14007e2a 0x00000006 0x09741000 0x001e2400 (-8)
 NVG_INPROC optional libnvidia-rtcore.so.620.70.06 requested by the vendor closure: mapping
 NVG_INPROC libnvidia-rtcore.so.620.70.06 eh_frame registered with the host unwinder

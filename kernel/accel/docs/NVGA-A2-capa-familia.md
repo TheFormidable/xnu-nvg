@@ -84,7 +84,7 @@ KC. Lo que se sabe:
   - en la pila: el índice del swap, `0` y un puntero de `this+0x1050[idx]+4`.
 
   No se mira el valor de retorno. Es el envío del swap (la presentación de la superficie de WindowServer), así que A5 lo
-  implementa. El fork lo llama `setSyncCommand`, pero es una conjetura suya que este análisis no confirma.
+  implementa. La referencia lo llama `setSyncCommand`, pero es una conjetura suya que este análisis no confirma.
 - **333.** Ninguna llamada directa en la familia. En A2 queda como marcador, que registra y devuelve 0.
 
 El generador las declara como `nvga_unnamed_slot327/333(void*, void*, void*, void*, uint64_t × 4)`, que coincide con
@@ -94,7 +94,7 @@ así que nunca tiene que enlazar con nada de la familia.
 ## 6. Riesgos nuevos (6 y 7 en §9 del diseño)
 
 - **Riesgo 6 (tipo de retorno).** Si alguna ranura que NVGA implementa devolviera un float o un struct por valor (sret),
-  `nvga_ret_t` rompería el ABI. Ninguna de las 45 lo parece: el oráculo del fork no tiene ninguno así, y las llamadas
+  `nvga_ret_t` rompería el ABI. Ninguna de las 45 lo parece: el oráculo de la referencia no tiene ninguno así, y las llamadas
   vistas usan rax. Antes de implementar cada una en A3–A5 se mira cómo usa el retorno quien la llama.
 - **Riesgo 7 (SDK frente a KC).** Una raíz del SDK 26.5 podría declarar una ranura reservada con otro nombre. Por ejemplo,
   la ranura 12 de OSMetaClassBase es `Dispatch(IORPC)` y no `_RESERVEDOSMetaClassBase3`. La sonda en modo SDK lo
@@ -118,7 +118,7 @@ así que nunca tiene que enlazar con nada de la familia.
 ## 8. Cómo se regenera para otra build de macOS
 
 1. Lote A1 en el Mac: copiar los dos KC.
-2. `iofam_contract.py BOOT SYSTEM BUILD interop/iofam2-BUILD.json --compare <fork accel>`.
+2. `iofam_contract.py BOOT SYSTEM BUILD interop/iofam2-BUILD.json --compare <reference accel>`.
 3. `gen_family_headers.py` sobre la tabla nueva.
 4. `host_check.sh`.
 5. Lote A2 en el Mac.

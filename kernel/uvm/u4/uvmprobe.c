@@ -58,7 +58,7 @@ extern char **environ;
 
 static int journal = -1;
 static const struct rmt_adapter *A;
-static struct rmt_fable_ctx F;
+static struct rmt_legacy_ctx F;
 static io_connect_t uvm_conn;
 
 static double now_s(void) {

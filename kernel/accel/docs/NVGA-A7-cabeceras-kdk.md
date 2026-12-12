@@ -33,8 +33,8 @@ Las únicas fuentes son estas:
 - el SDK público MacOSX11.3.sdk (Kernel.framework);
 - el código de xnu-nvg.
 
-No se ha leído nada del fork de NullMoth (ni `iofam/`, ni `re/`, ni el árbol `theformidable`). `iofam_contract.py
---compare` lee las cabeceras del fork como oráculo, y en A7 no se ha usado.
+No se ha leído nada del driver de referencia (ni `iofam/`, ni `re/`, ni el árbol `theformidable`). `iofam_contract.py
+--compare` lee las cabeceras de la referencia como oráculo, y en A7 no se ha usado.
 
 Las descargas se tratan como datos no fiables:
 

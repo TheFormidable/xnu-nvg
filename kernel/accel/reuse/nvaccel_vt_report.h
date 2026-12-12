@@ -1,14 +1,14 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
- * Reused from TheFormidable/nvidia-macos-driver kexts/NVRM/accel/nvaccel_layout.h (fable 7ae653db), written in this project
- * (567555d4, 291404e9, 77177198, b99af8af); the fork's copy carries the repository's boilerplate header. Only the pure
+ * Reused from the reference driver kexts/NVRM/accel/nvaccel_layout.h (reference-driver 7ae653db), written in this project
+ * (567555d4, 291404e9, 77177198, b99af8af); the reference driver's copy carries the repository's boilerplate header. Only the pure
  * part: how the accelerator reads the family's vtable lengths and why a length is reported and never refuses (the
- * fork's header comment, kept below). NVGAccelerator's kernel part is kext/nvga_layout.cpp. One change from the fork:
+ * reference driver's header comment, kept below). NVGAccelerator's kernel part is kext/nvga_layout.cpp. One change from the reference driver:
  * nvaccelVtReport reads each table again for the line instead of keeping 64 results on the kernel stack (512 bytes in
  * probe's frame); the tables are constant data, so both readings agree.
  */
 
-/* From the fork's header comment (nvaccel_layout.h), what a vtable length means:
+/* From the reference driver's header comment (nvaccel_layout.h), what a vtable length means:
  *   A vtable that reads LONGER is REPORTED and refuses nothing. "Longer" means that the word after the last expected
  *   slot is not null. clang writes a null word behind every vtable it compiles for a kext, but these tables were
  *   placed by the tool that builds Apple's kernel collection, and nothing this kext can ask says what follows their

@@ -15,7 +15,7 @@ VER="620.70.06"
 NAME=f"NVIDIA-Linux-x86_64-{VER}.run"
 URL=f"https://download.nvidia.com/XFree86/Linux-x86_64/{VER}/{NAME}"
 SHA="29118e3abd08c07559bcca3d9c76238d039490af0362a2e5bcfcbe7204afd4b1"
-# Same pin as fable/package/fw_fetch.sh. Not an independent signature.
+# Same pin as reference package/fw_fetch.sh. Not an independent signature.
 def digest(path):
     h=hashlib.sha256()
     with path.open("rb") as f:
@@ -97,7 +97,7 @@ def main():
         if digest(part)!=SHA: raise SystemExit("download hash mismatch")
         part.rename(a.archive)
     if not a.archive.is_file(): p.error("archive absent; use --download or --archive")
-    if digest(a.archive)!=SHA: p.error("archive SHA-256 differs from the fable pin")
+    if digest(a.archive)!=SHA: p.error("archive SHA-256 differs from the reference-driver pin")
     a.dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=a.dest.parent,prefix=".nvg-") as tmp:
         stage=Path(tmp)/"libraries";stage.mkdir(mode=0o700)

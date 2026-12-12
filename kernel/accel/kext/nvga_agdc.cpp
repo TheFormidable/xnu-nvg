@@ -4,7 +4,7 @@
 // CoreDisplay maps each IOFramebuffer to a display pipe from the map IOPresentment builds, and IOPresentment builds it
 // by asking the GPU's AGDC object for its vendor and its framebuffers. Without one it logs "Unable to get AGDC
 // information" and CoreDisplay "Unable to find display pipe for IOFB service": frames then take the legacy surface path
-// and the pipe only sees gamma transactions (K1 12-11, black screen). NullMoth's fork solves it the same way
+// and the pipe only sees gamma transactions (K1 12-11, black screen). The reference driver solves it the same way
 // (kexts/NVRMAGDC); no code is copied.
 //
 // The class below is Apple's as this macOS has it (24H241 SystemKC): 0x110 bytes; after IOService's slots, a pure

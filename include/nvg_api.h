@@ -72,7 +72,7 @@ typedef struct nvg_identity {
     nvg_header h;
     char manifest_sha256[65];
     char driver_version[24];         /* "620.70.06" */
-    char rmt_adapter[24];            /* "fable-v0", later "nvg-kernel" */
+    char rmt_adapter[24];            /* "legacy-v0", later "nvg-kernel" */
     uint32_t pci_vendor, pci_device;
     uint32_t rmt_version, ngi_version;
     char json[4096];                 /* full identity, superset of nvg_backend_identity_v1 */
@@ -112,7 +112,7 @@ nvg_result nvg_runtime_compiler(nvg_runtime *rt, nvg_compiler_entry *out);
 /* An IOSurface plane's own video memory as Vulkan memory of this driver (design [05], Stage 145's surface token): the
  * facade's existing entry points, typed. vram_fd returns a descriptor for vkAllocateMemory with VkImportMemoryFdInfoKHR
  * (OPAQUE_FD) whose import is `bytes` of plane `plane` of IOSurface `surface` (the kernel grants it to this process:
- * the fork's NVRM, or NVGAccelerator under NVGRM), or -1 with error() saying why (a Linux errno). A successful import
+ * The reference driver's NVRM, or NVGAccelerator under NVGRM), or -1 with error() saying why (a Linux errno). A successful import
  * owns the descriptor; otherwise vram_close closes it. NVG_E_UNSUPPORTED when the facade does not export them. */
 typedef struct nvg_surface_entry {
     nvg_header h;

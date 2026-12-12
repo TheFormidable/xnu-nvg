@@ -3524,7 +3524,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
         if (k > 4 || !(et->isFloatTy() || et->isHalfTy() || et->isIntegerTy(32)))
           fail("metadata", "a [[color(n)]] input of this type (32-bit float/integer or half, up to 4 components)");
-        // framebuffer fetch as a texture read (the fork's design, written here: the runtime copies the attachment to a
+        // framebuffer fetch as a texture read (the reference driver's design, written here: the runtime copies the attachment to a
         // scratch image before a draw that reads it and binds that image's view at fragment texture slot fetchBase + n,
         // above every slot the function's own textures take, so the layout is the measured fixed one and no set 3 exists
         if (X.fetchBase + rt >= 128) fail("resource", "[[color(" + Twine(rt) + ")]] needs a texture slot beyond Metal's 128");

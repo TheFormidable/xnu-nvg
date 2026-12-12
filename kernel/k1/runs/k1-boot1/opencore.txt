@@ -26,8 +26,8 @@
 
 ## Kernel/Add on the stick (Enabled, BundlePath, ExecutablePath, MinKernel, Comment), injected into BootKernelExtensions.kc
   True  Lilu.kext                    Contents/MacOS/Lilu            -       V1.7.3
-  True  AMFIAnchor.kext              Contents/MacOS/AMFIAnchor      20.0.0  V0.1.2 - enabled with NVAnchorInjector (NullMoth signing anchor)
-  True  NVAnchorInjector.kext        -                              20.0.0  NullMoth signing anchor - codeless, root sha256 a0a9fd77, leaf sha1 42d3da3a
+  True  AMFIAnchor.kext              Contents/MacOS/AMFIAnchor      20.0.0  V0.1.2 - enabled with NVAnchorInjector (reference driver signing anchor)
+  True  NVAnchorInjector.kext        -                              20.0.0  reference driver signing anchor - codeless, root sha256 a0a9fd77, leaf sha1 42d3da3a
   True  AMFIPass.kext                Contents/MacOS/AMFIPass        20.0.0  V1.4.1
   True  AppleALC.kext                Contents/MacOS/AppleALC        -       V1.9.9
   True  AppleMCEReporterDisabler.kext -                              -       V1.2

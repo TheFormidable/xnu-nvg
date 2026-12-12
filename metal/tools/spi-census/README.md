@@ -2,7 +2,7 @@
 
 Records which Objective-C messages Metal.framework, QuartzCore, MPS, CoreImage and MetalFX send to the Metal plugin in
 real processes. The result (`metal/docs/spec/spi-census-*.json`, one per app) is the behaviour specification NVGMetal's
-frontal is written from (design 01 §2.2). The fork's plugin is only the object being observed.
+frontal is written from (design 01 §2.2). The reference driver's plugin is only the object being observed.
 
 Status: written in the cloud; **not built or run yet**. It runs as an ordinary user process with the installed plugin,
 so it belongs in a grouped physical window (WindowServer PID and NVRM counters checked before and after, as usual).

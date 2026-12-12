@@ -51,7 +51,7 @@ the normal install never does. Every process that opens the device logs `caps: p
 
 ## Validation on the RTX: what each claim needs (first GPU window)
 
-Every run is on the RTX 5050 with NVGMetal (never the fork's plugin), 0 Xid, WindowServer unchanged. After each probe,
+Every run is on the RTX 5050 with NVGMetal (never the reference driver's plugin), 0 Xid, WindowServer unchanged. After each probe,
 `/usr/bin/log show --last 5m --predicate 'eventMessage CONTAINS "NVGMetal: caps"'` must show the device's answers (all NO
 except the ON claims below). The `evidence` written in the table names the run (boot, probe, output folder, PASS line).
 

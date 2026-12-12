@@ -20,7 +20,7 @@ Isaac (07:38 UTC): detener todo, subir lo funcional y documentar el plan. El pla
 | alias | rama @ commit | validación en la tarjeta |
 |---|---|---|
 | NVG-RMP | `claude/nvgrm-k1-20` 023831c (nvgrm-k1-14 18bb9cb, con D-K40 y ukc, + #100 `nvgRmNewClient`/XnuNvgRMT) | 18.º–23.º K1, kext `k1uvm-acc` (UUID EE8A2CED) |
-| NVG-ACC | NVGA 0.6.0 cc9290f (`claude/nvga-a4-fork-reuse`): NVGARMTClient (puerta RM para procesos con sandbox) | 19.º flip 240/240 (0.5.11); 21.º NotificationCenter con dispositivo; 23.º WS compone sobre 0.6.0 |
+| NVG-ACC | NVGA 0.6.0 cc9290f : NVGARMTClient (puerta RM para procesos con sandbox) | 19.º flip 240/240 (0.5.11); 21.º NotificationCenter con dispositivo; 23.º WS compone sobre 0.6.0 |
 | NVG-MTL | `claude/nvgmetal-m3` 24aae5b («f4k», runtime rt-113 5e0adc5): SPI de MTLDevice, newBufferWithIOSurface, newTextureWithBytesNoCopy, prioridades de cola, carga en el WindowServer de plataforma, NSError a nil, ws-req (#139) | 23.º K1: WindowServer compone el escritorio sin caídas |
 | NVG-FBR, NVG-DSP | ya en `main` (#150: 9a49147; display-out16 9fbc31f) | 19.º: 271/271 flips a 84,9 Hz, 0 Xid |
 
@@ -53,10 +53,10 @@ WindowServer sobre NVGA) y NVGRM D-K40 (#30).
 
 | grupo | contenido | rama @ commit (PR) | validación en la tarjeta | cómo se activa |
 |---|---|---|---|---|
-| A | Stage 145: backend propietario para Metal, zero-copy de IOSurface en VRAM, sparse (#19, #21, #22), compilador AIR → NVVM → S3 en proceso (#32), K0b–K0f del RM propio (#15–#18), CI de host (#6) | `stage145-metal-proprietary` @ 50d2876 | arranque normal: MetalTest Stage 145; pb39k2 4/4 (AIR → `VkPipeline` en proceso) en normal y K1 | lo usa el plugin del fork cuando se le indica; no cambia nada del sistema por sí mismo |
+| A | Stage 145: backend propietario para Metal, zero-copy de IOSurface en VRAM, sparse (#19, #21, #22), compilador AIR → NVVM → S3 en proceso (#32), K0b–K0f del RM propio (#15–#18), CI de host (#6) | `stage145-metal-proprietary` @ 50d2876 | arranque normal: MetalTest Stage 145; pb39k2 4/4 (AIR → `VkPipeline` en proceso) en normal y K1 | lo usa el plugin de la referencia cuando se le indica; no cambia nada del sistema por sí mismo |
 | B | prefijo `nvg_` de `nvg_sparse` (#23); `--sparse` en `s145/metaltest-run.sh` (#24); rechazos del heap con su motivo (#25); rondas S3 en NVGRM y caché de claves tras reinicio (#38) | `claude/nvg-core-sparse-prefix` @ 74ae842 (#23), `claude/vfd-heap-refusal-reason` @ 643201d (#24, #25), `claude/air2nvvm` @ f2a490a (#38) | sparse4-extra: 4 PASS, 0 FAIL, 4 UNSUPPORTED, guarda limpia; pb27k (caché tras reinicio y cambio de kernel) | sparse solo con `--sparse` |
 | C | NVGRM K1: RM oficial 620.70.06 como kext, escalera física, arreglo del contador de eventos de xnvg-v1 (4be7345, e503ac1), sondas k1perf y k1alloc, memoria de sistema mapeada a la tarea por su propio búfer (D-K39, aa5d208) | `claude/nvgrm-k1` @ 9761a2c (#30) | 12.º K1: `K1 RUN PASS up to R8`, 0 Xid, GPU lista en 9,7 s; 13.º K1 con D-K39: escalera y k1sus7 (mapeo rápido) PASS, k1alloc ejecutado; latencia p90 10,17 → 0,037 ms (lat12b), 3D 9/9 a 0,107–0,144 ms por submit | inerte salvo `xnvg=1` y `-nvoff`; solo desde la memoria USB (`kernel/k1/k1_usb.sh`) |
-| C | guarda pb de K1 (cuenta los Xid de XnuNvgRM sin el NVRM del fork) | `claude/air2nvvm-k1` @ bdac47d | pb39k2 en K1 | runners `research/nvvm_graphics/pb/` |
+| C | guarda pb de K1 (cuenta los Xid de XnuNvgRM sin el NVRM de la referencia) | `claude/air2nvvm-k1` @ bdac47d | pb39k2 en K1 | runners `research/nvvm_graphics/pb/` |
 | C | NVGDisplay D0–D2: NVKMS oficial 620.70.06 sin modificar + capa XNU | `claude/nvgdisplay-d1` @ 2b0e2ed (#27) | 12.º K1: 7 conectores (1 HDMI + 3 DP++, igual que el DCB), EDID 256 B, 1920×1080, 0 Xid | kext aparte, solo en K1 |
 | C | NVGFramebuffer F0–F3 (IOFramebuffer sobre la KAPI oficial), arranque en el modo preferido del EDID | `claude/nvgfb-f3` @ 4963300 (#26, #29) | 11.º K1 primera imagen; 12.º EDID (MSI MP242L), 60/99,65 Hz y 720p, hotplug visto por Isaac; 13.º 26 modos con el preferido primero | auxKC + `nvgfb=N`; inerte sin el boot-arg |
 | C | NVGAccelerator A0–A3a: diseño, capa de IOAcceleratorFamily2 generada, backend RM y NVGAControl | `claude/nvga-a3` @ d26b2c0 (#28, #31, #33) | 11.º y 12.º K1: `nvga_ctl selftest` 40 y 200 MiB, 0 fallos, sin fugas | NVGAControl desde la memoria K1 con `nvga=1`; selftest con `sudo` |
@@ -85,7 +85,7 @@ Arreglos hechos al integrar (commit f427518 y las fusiones):
 | Puente MetalFX → NGX | `claude/mfx-ngx-bridge` | solo pruebas de host, apagado hasta la ronda en la tarjeta | tras su ronda física |
 | Precisión de Metal (`metal_math`) | `claude/ulp-precision`, PR #20 (borrador) | falta u9 (FPS en ventana exclusiva); la fusión con el air2nvvm actual conflictúa en `air2nvvm.cpp` y hay que resolverla en su hilo | después de u9, con el modo Metal por defecto y el aproximado apagado (decisión de Isaac, 04:57 UTC) |
 | Sonda de latencia Stage 144g (`--event-latency`) | `gfx-event-latency`, `claude/k1-event-count-lat` | su traza de polls (`evtrace.c`) choca con `NVG_EVENT_TRACE` de `stage149-nvgrm`, que ya cubre lo mismo; unirlas es trabajo nuevo | si se quiere mantener la sonda, reaplicarla sobre `main` |
-| Plugin de nvidia-macos-driver (#39, #40) | otro repositorio | grupo H: van al fork, no aquí | — |
+| Plugin de the reference driver (#39, #40) | otro repositorio | grupo H: van a la referencia, no aquí | — |
 
 Posterior a lo que ya está en `main`, todavía sin arrancar en la tarjeta: NVGRM D-K40 (57e9deb, puesta a cero y
 búsqueda física de la memoria de sistema) y NVGFB 2aa4c14 (una entrada por tamaño y refresco).
@@ -109,7 +109,7 @@ para cerrarlo; lo validado que aún no está en `main` entra por un PR de integr
 | `kernel/accel/README.md`, `kernel/accel/docs/NVGA-*.md` | NVGAccelerator A0–A3a |
 | `kernel/display/docs/D0-D1-nvgdisplay.md` | NVGDisplay D0–D2 |
 | `kernel/nvgfb/docs/NVGFB-00-diseno.md` | NVGFramebuffer (§10: resultado físico) |
-| `metal/docs/00-INDICE.md` | NVGMetal, diseño de independencia de NullMoth |
+| `metal/docs/00-INDICE.md` | NVGMetal, diseño de independencia de la referencia |
 | `docs/STAGE-144.md` | 3D por el ICD propietario |
 
 Los PR abiertos que este documento cubre siguen abiertos en GitHub; su contenido ya está en `main` hasta el commit

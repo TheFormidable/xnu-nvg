@@ -2,33 +2,33 @@
 
 **Pedido por:** Isaac, 2026-12-04 (punto 4 del plan de arranque independiente) · **Fase:** A0, diseño y núcleo probado en la nube · **Estado:** nada compilado como kext, nada cargado, nada ejecutado en la GPU. Ninguna función de este documento es operativa hasta su validación física.
 
-Leyenda (la del informe consolidado): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[C]** leído en código fuente (NVIDIA 620.70.06 o el fork), **[H]** hipótesis, **[P]** pendiente.
+Leyenda (la del informe consolidado): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[C]** leído en código fuente (NVIDIA 620.70.06 o la referencia), **[H]** hipótesis, **[P]** pendiente.
 
 ## 1. Qué reemplazamos
 
-`NVAccel.kext` del fork (`kexts/NVRM/accel/nvrm-accel.cpp`, 4338 líneas) es el `IOAccelerator` de la RTX 5050: el servicio que abren WindowServer, IOSurface y Metal.framework. Lo que hace hoy **[C, fork]**:
+`NVAccel.kext` de la referencia (`kexts/NVRM/accel/nvrm-accel.cpp`, 4338 líneas) es el `IOAccelerator` de la RTX 5050: el servicio que abren WindowServer, IOSurface y Metal.framework. Lo que hace hoy **[C, referencia]**:
 
-| función | cómo lo hace el fork | problema para nosotros |
+| función | cómo lo hace la referencia | problema para nosotros |
 |---|---|---|
 | ser el acelerador que macOS espera | subclase de `IOGraphicsAccelerator2` (IOAcceleratorFamily2 de Apple) con layouts de clase reconstruidos | los layouts son datos de interoperabilidad que hay que regenerar para 26.7.3 (§2.4) |
-| IOSurfaces en VRAM | `NVVidMemory::allocPhysical` pide VRAM a NVRMFB, siempre mapeada por BAR1 | la ventana BAR1 se agota y rechaza un frame tras otro (#387 del fork) |
-| zero-copy hacia el proceso | escape privada 0xE2 `SURF_VRAM` + `RM_DUP_OBJECT` en el proceso; 0xE3 `SURF_DIRTY` | funciona **[DF, Stage 145: 147→193 FPS]**, pero es un ABI privado del NVRM del fork |
+| IOSurfaces en VRAM | `NVVidMemory::allocPhysical` pide VRAM a NVRMFB, siempre mapeada por BAR1 | la ventana BAR1 se agota y rechaza un frame tras otro (#387 de la referencia) |
+| zero-copy hacia el proceso | escape privada 0xE2 `SURF_VRAM` + `RM_DUP_OBJECT` en el proceso; 0xE3 `SURF_DIRTY` | funciona **[DF, Stage 145: 147→193 FPS]**, pero es un ABI privado del NVRM de la referencia |
 | sincronización | stamps escritos por la CPU (`nvAccelWriteStamp`); surface fence en NVRM (selector 12) que sondea el canal del productor | sondeo; NVRM avisa cuando "renuncia" a un escritor |
 | procesos con sandbox | tipos de user client `0x4E56xxxx` ("NV") en el acelerador que llevan a clientes RM, colgados de "carriers" | el acelerador "se duerme" con ~1019 hijos (medido por el fork) |
-| presentación | display pipe (`performTransaction`) con flip a la superficie o copia al framebuffer, detrás del boot-arg K3 | depende de NVRMFB/NVKMS del fork |
-| macOS 26 | 27 métodos de la familia pasaron a privados y 7 cambiaron de tipo; el fork rellena esas ranuras saltando por la vtable exportada de la clase base | el layout de las vtables no cambió entre 15 y 26.7.1 (comprobado por el fork con el KDK 26.7.1) |
+| presentación | display pipe (`performTransaction`) con flip a la superficie o copia al framebuffer, detrás del boot-arg K3 | depende de NVRMFB/NVKMS de la referencia |
+| macOS 26 | 27 métodos de la familia pasaron a privados y 7 cambiaron de tipo; la referencia rellena esas ranuras saltando por la vtable exportada de la clase base | el layout de las vtables no cambió entre 15 y 26.7.1 (comprobado por la referencia con el KDK 26.7.1) |
 
-NVGAccelerator (NVGA) cumple el mismo contrato con macOS, sin el NVRM del fork y sin ABI privados: se apoya en **NVGRM** (RM oficial 620.70.06) y en **NVGDisplay** (NVKMS oficial portado), y no toca WindowServer.
+NVGAccelerator (NVGA) cumple el mismo contrato con macOS, sin el NVRM de la referencia y sin ABI privados: se apoya en **NVGRM** (RM oficial 620.70.06) y en **NVGDisplay** (NVKMS oficial portado), y no toca WindowServer.
 
 ## 2. El contrato que macOS exige
 
 ### 2.1 Por qué hay que ser subclase de IOAcceleratorFamily2
 
-Metal.framework (`MTLIOAccelDevice`, la clase de la que hereda el dispositivo del plugin), QuartzCore, IOSurface y WindowServer no hablan con el driver por una API propia: abren los **user clients de la familia de Apple** (`IOAccelSharedUserClient2`, `IOAccelDevice2`, la cola de comandos, `IOAccelDisplayPipeUserClient2`, la superficie heredada), que `IOGraphicsAccelerator2::newUserClient` crea **[C, fork `re/IOGraphicsAccelerator2.h`]**. Reimplementar esos user clients sería reescribir una familia privada de Apple. **D-A1:** NVGA es subclase de `IOGraphicsAccelerator2` y deja a la familia todos sus user clients; solo añade tipos propios en su rango (§5).
+Metal.framework (`MTLIOAccelDevice`, la clase de la que hereda el dispositivo del plugin), QuartzCore, IOSurface y WindowServer no hablan con el driver por una API propia: abren los **user clients de la familia de Apple** (`IOAccelSharedUserClient2`, `IOAccelDevice2`, la cola de comandos, `IOAccelDisplayPipeUserClient2`, la superficie heredada), que `IOGraphicsAccelerator2::newUserClient` crea **[C, referencia `re/IOGraphicsAccelerator2.h`]**. Reimplementar esos user clients sería reescribir una familia privada de Apple. **D-A1:** NVGA es subclase de `IOGraphicsAccelerator2` y deja a la familia todos sus user clients; solo añade tipos propios en su rango (§5).
 
 ### 2.2 Lo que la familia exige del fabricante
 
-`IOGraphicsAccelerator2` tiene 84 virtuales propias (ranuras 268-351), de las que **17 son puras** y el fabricante debe implementar **[C, fork]**:
+`IOGraphicsAccelerator2` tiene 84 virtuales propias (ranuras 268-351), de las que **17 son puras** y el fabricante debe implementar **[C, referencia]**:
 
 | grupo | virtuales puras | qué decide NVGA |
 |---|---|---|
@@ -38,21 +38,21 @@ Metal.framework (`MTLIOAccelDevice`, la clase de la que hereda el dispositivo de
 | contextos | `newGLContext`, `newCLContext`, `newSurface`, `new2DContext`, `newVideoContext` | objetos que existen pero rechazan el envío de comandos de la familia con `kIOReturnUnsupported`, contado y registrado (D-A10) |
 | memoria | `newSysMemory`, `newVidMemory`, `newResource`, `newMemoryMap` | la residencia de las IOSurfaces (§4.2) |
 
-Además hay fábricas con implementación por defecto que NVGA sobrescribe: `newDisplayPipe`/`createDisplayPipe(IOFramebuffer*, índice)` (presentación), `resourceTypeForIOSurface`, `newCommandQueue`, `newStatistics`, `newSharedUserClient`. Clases de la familia que NVGA subclasifica, igual que el fork: `IOAccelResource2` (con `pageon`/`pageoff`), `IOAccelVidMemory` (`allocPhysical`/`deallocPhysical`), `IOAccelSysMemory`, `IOAccelMemoryMap`, `IOAccelTask`, `IOAccelEventMachineFast2` (`writeStamp`, barreras, progreso), `IOAccelLegacyDisplayMachine`, `IOAccelLegacyDisplayPipe` (`validateTransaction`, `isTransactionComplete`, `performTransaction`, `signalTransactionInterrupt`) y los contextos.
+Además hay fábricas con implementación por defecto que NVGA sobrescribe: `newDisplayPipe`/`createDisplayPipe(IOFramebuffer*, índice)` (presentación), `resourceTypeForIOSurface`, `newCommandQueue`, `newStatistics`, `newSharedUserClient`. Clases de la familia que NVGA subclasifica, igual que la referencia: `IOAccelResource2` (con `pageon`/`pageoff`), `IOAccelVidMemory` (`allocPhysical`/`deallocPhysical`), `IOAccelSysMemory`, `IOAccelMemoryMap`, `IOAccelTask`, `IOAccelEventMachineFast2` (`writeStamp`, barreras, progreso), `IOAccelLegacyDisplayMachine`, `IOAccelLegacyDisplayPipe` (`validateTransaction`, `isTransactionComplete`, `performTransaction`, `signalTransactionInterrupt`) y los contextos.
 
 ### 2.3 Propiedades del servicio
 
-`IOClass` en la función de pantalla PCI de NVIDIA con `IOMatchCategory = IOAccelerator`; `MetalPluginName` y `MetalPluginClassName` (Metal.framework carga el bundle que nombran, en WindowServer también); `IOAccelRevision = 2`; `IOVARendererID`; `IOGLBundleName`; `PerformanceStatistics` (lo leen Monitor de Actividad, WindowServer y los juegos: utilización y VRAM); `IOAccelDisplayPipeCapabilities` solo cuando el display pipe hace flips de verdad **[C, fork]**. Regla: NVGA publica solo valores medidos por el RM (nada inventado); lo que no tenga, no lo publica.
+`IOClass` en la función de pantalla PCI de NVIDIA con `IOMatchCategory = IOAccelerator`; `MetalPluginName` y `MetalPluginClassName` (Metal.framework carga el bundle que nombran, en WindowServer también); `IOAccelRevision = 2`; `IOVARendererID`; `IOGLBundleName`; `PerformanceStatistics` (lo leen Monitor de Actividad, WindowServer y los juegos: utilización y VRAM); `IOAccelDisplayPipeCapabilities` solo cuando el display pipe hace flips de verdad **[C, referencia]**. Regla: NVGA publica solo valores medidos por el RM (nada inventado); lo que no tenga, no lo publica.
 
 ### 2.4 macOS 26 y los datos de interoperabilidad
 
-Los layouts (tamaño de instancia de cada clase, orden de ranuras de la vtable, qué ranuras son puras) no están en ningún SDK. El fork los reconstruyó del kernel collection y del KDK 26.7.1. **D-A2:** NVGA los regenera **por su cuenta** para cada build de macOS soportada desde el `BootKernelExtensions.kc` del Mac (lote A1, §8), usa los del fork solo como oráculo para comprobar, y guarda una tabla por build. El kext se niega a arrancar (probe falso, registrado) si la build de macOS no tiene tabla verificada: nunca se carga un layout supuesto.
+Los layouts (tamaño de instancia de cada clase, orden de ranuras de la vtable, qué ranuras son puras) no están en ningún SDK. La referencia los reconstruyó del kernel collection y del KDK 26.7.1. **D-A2:** NVGA los regenera **por su cuenta** para cada build de macOS soportada desde el `BootKernelExtensions.kc` del Mac (lote A1, §8), usa los de la referencia solo como oráculo para comprobar, y guarda una tabla por build. El kext se niega a arrancar (probe falso, registrado) si la build de macOS no tiene tabla verificada: nunca se carga un layout supuesto.
 
-Para las 27 ranuras que Tahoe hizo privadas, NVGA reenvía a la implementación de Apple a través de la vtable exportada de la clase base, que es lo que permite el enlazado de kexts de terceros sin nombrar un símbolo privado **[C, fork]**. Hay que volver a comprobarlo en 26.7.3 (A1).
+Para las 27 ranuras que Tahoe hizo privadas, NVGA reenvía a la implementación de Apple a través de la vtable exportada de la clase base, que es lo que permite el enlazado de kexts de terceros sin nombrar un símbolo privado **[C, referencia]**. Hay que volver a comprobarlo en 26.7.3 (A1).
 
 ### 2.5 Procesos con sandbox
 
-Una app con sandbox (y los procesos de WebKit) solo puede abrir user clients de servicios `IOAccelerator`, no de un `IOService` cualquiera **[C, fork: por eso enruta los tipos "NV" por el acelerador]**. Las conexiones RMT de NVGRM tienen que llegar también por el acelerador (§5, `NVGA_UC_RMT_*`).
+Una app con sandbox (y los procesos de WebKit) solo puede abrir user clients de servicios `IOAccelerator`, no de un `IOService` cualquiera **[C, referencia: por eso enruta los tipos "NV" por el acelerador]**. Las conexiones RMT de NVGRM tienen que llegar también por el acelerador (§5, `NVGA_UC_RMT_*`).
 
 ### 2.6 Medido en el Mac (lote A1, 2026-12-04, macOS 26.7.3 25G342, solo lectura)
 
@@ -63,7 +63,7 @@ Datos en `/mnt/project-files/nvga-a1.tgz` y `nvga-a1-skc.tgz.part-*`; tabla deri
 | clase | procesos | quién |
 |---|---|---|
 | `IOAccelDevice2` + `IOAccelSharedUserClient2` | 30 (34 de cada) | todo proceso que usa Metal: WindowServer, Finder, Safari, Firefox, Brave, Claude, Dock, VTDecoderXPCService, mediaanalysisd… |
-| puente RM del fork (`IOAccelNVRMBridge`) | 30 (405 en total, sobre 32 portadores) | los mismos: ~13 conexiones RM por proceso |
+| puente RM de la referencia (`IOAccelNVRMBridge`) | 30 (405 en total, sobre 32 portadores) | los mismos: ~13 conexiones RM por proceso |
 | `IOAccelDisplayPipeUserClient2` | 1 | WindowServer |
 | `NVSurface` (superficie heredada, `IOAccelLegacySurface`) | 1 (7 instancias) | WindowServer |
 | `NV2DContext` (`IOAccel2DContext2`) | 1 | WindowServer |
@@ -86,8 +86,8 @@ Consecuencia: **WindowServer usa la superficie heredada y el contexto 2D**. D-A1
 | IOAccelLegacySurface | 0x13b0 | 334 | 7 | 2 |
 | IOAccelGLContext2 / 2DContext2 / CLContext2 / VideoContext2 | 0x1238 / 0x1100 / 0x10e8 / 0x10e8 | 373 / 368 / 366 / 366 | 4 / 2 / 0 / 0 | 11 cada una |
 
-- Los 24 tamaños que el fork reconstruyó coinciden con los nuestros (0 diferencias): el oráculo confirma la herramienta, y la herramienta confirma que los layouts del fork valen para 25G342.
-- Las 84 virtuales propias de `IOGraphicsAccelerator2` están en el mismo orden que en el fork (ranuras 266-349 contando desde el destructor; el fork cuenta las dos palabras de cabecera) y las 17 puras son las mismas.
+- Los 24 tamaños que la referencia reconstruyó coinciden con los nuestros (0 diferencias): el oráculo confirma la herramienta, y la herramienta confirma que los layouts de la referencia valen para 25G342.
+- Las 84 virtuales propias de `IOGraphicsAccelerator2` están en el mismo orden que en la referencia (ranuras 266-349 contando desde el destructor; la referencia cuenta las dos palabras de cabecera) y las 17 puras son las mismas.
 - 30 métodos distintos ocupan ranuras **no exportadas** en esas 14 clases. Entre ellos `IOAccelResource2::pageon`/`pageoff`, `IOAccelLegacySurface::submitUpdate`/`submitCopyForward` y `IOGraphicsAccelerator2::getWorkLoop`: NVGA puede sobrescribirlos (su propia ranura), pero para llamar a la implementación de Apple tiene que saltar por la vtable exportada de la clase base.
 
 **Pendiente:**
@@ -96,7 +96,7 @@ Consecuencia: **WindowServer usa la superficie heredada y el contexto 2D**. D-A1
 
 ### 2.7 Línea base sin acelerador (primer arranque K1, 2026-12-04)
 
-Con XnuNvgRM cargado y sin NVRM ni NVAccel del fork (este último está en el auxKC pero no se instancia porque su proveedor no arranca), no hay **ninguna** instancia de IOAccelerator. WindowServer abre entonces 7 IOHIDEventServiceUserClient, 3 RootDomainUserClient, 2 IOHIDParamUserClient, 2 AppleGPUWranglerClient y uno de cada: IOSurfaceRootUserClient, IOHIDUserClient, IOHIDEventSystemUserClient, IOGDiagnosticGTraceClient, IOFramebufferUserClient e **IOAccelerationUserClient** (el de IOGraphicsFamily, no el de IOAcceleratorFamily2). system_profiler: 1920x1080, VRAM 8 MB, sin Metal. Es la referencia contra la que A3–A6 miden qué añade NVGA.
+Con XnuNvgRM cargado y sin NVRM ni NVAccel de la referencia (este último está en el auxKC pero no se instancia porque su proveedor no arranca), no hay **ninguna** instancia de IOAccelerator. WindowServer abre entonces 7 IOHIDEventServiceUserClient, 3 RootDomainUserClient, 2 IOHIDParamUserClient, 2 AppleGPUWranglerClient y uno de cada: IOSurfaceRootUserClient, IOHIDUserClient, IOHIDEventSystemUserClient, IOGDiagnosticGTraceClient, IOFramebufferUserClient e **IOAccelerationUserClient** (el de IOGraphicsFamily, no el de IOAcceleratorFamily2). system_profiler: 1920x1080, VRAM 8 MB, sin Metal. Es la referencia contra la que A3–A6 miden qué añade NVGA.
 
 ## 3. Arquitectura: NVGA es el "nvidia-drm" de macOS
 
@@ -128,11 +128,11 @@ Principio de implementación: cada operación del user client propio de NVGA cor
 2. Llama a `NVGA_SEL_SURF_EXPORT` con la IOSurface, el plano y ese índice. NVGA comprueba que la tarea tiene la superficie (búsqueda de IOSurface por tarea) y que el índice es suyo (NVGRM), pone la superficie en VRAM y asocia su objeto de memoria al descriptor con la misma control desde el cliente RM del kernel, que es lo que hace `ExportMemory` de la KAPI (`nvkms-kapi.c`) **[C]**.
 3. El proceso importa como cualquier opaque fd: `VkImportMemoryFdInfoKHR(OPAQUE_FD)` → `IMPORT_OBJECT_FROM_FD`. vfd ya sabe hacer export/import entre conexiones propias **[DF, Stage 145, `test_import_fd`]**.
 
-Ningún handle del cliente del kernel llega al proceso; el RM lleva la cuenta de referencias. **Compatibilidad:** `NVGA_SEL_SURF_GRANT`/`DIRTY` aceptan el registro de 40 bytes de las escapes 0xE2/0xE3 del fork (`nvg_surf_share` v2), con la semántica de concesión por política de compartición RM (`RS_SHARE_TYPE_CLIENT` + `RS_ACCESS_DUP_OBJECT`) y `RM_DUP_OBJECT` en el proceso. Es el camino ya validado y sirve mientras vfd migra; se retira cuando el export esté validado en el Mac.
+Ningún handle del cliente del kernel llega al proceso; el RM lleva la cuenta de referencias. **Compatibilidad:** `NVGA_SEL_SURF_GRANT`/`DIRTY` aceptan el registro de 40 bytes de las escapes 0xE2/0xE3 de la referencia (`nvg_surf_share` v2), con la semántica de concesión por política de compartición RM (`RS_SHARE_TYPE_CLIENT` + `RS_ACCESS_DUP_OBJECT`) y `RM_DUP_OBJECT` en el proceso. Es el camino ya validado y sirve mientras vfd migra; se retira cuando el export esté validado en el Mac.
 
 ### 4.2 Memoria
 
-**D-A4.** La VRAM de cada IOSurface se asigna con `allocateMemory` de la KAPI (`useVideoMemory`, layout pitch, `noDisplayCaching` según uso, sin compresión) en el cliente RM de NVKMS, que es de kernel. **No se mapea en BAR1 de forma permanente**: solo se mapea (o se copia) mientras dure un lock de CPU. Esto elimina el agotamiento de BAR1 del fork. Presupuesto de VRAM para superficies configurable (`vram_budget`); al llegar al límite se desalojan solo superficies sin export, hold, lock de CPU ni scanout, copiándolas antes a sus páginas de sistema si la VRAM era la copia más nueva. Una superficie desalojada recibe otro nombre de bloque al volver: quien cite el antiguo recibe `NVGA_ST_MOVED`.
+**D-A4.** La VRAM de cada IOSurface se asigna con `allocateMemory` de la KAPI (`useVideoMemory`, layout pitch, `noDisplayCaching` según uso, sin compresión) en el cliente RM de NVKMS, que es de kernel. **No se mapea en BAR1 de forma permanente**: solo se mapea (o se copia) mientras dure un lock de CPU. Esto elimina el agotamiento de BAR1 de la referencia. Presupuesto de VRAM para superficies configurable (`vram_budget`); al llegar al límite se desalojan solo superficies sin export, hold, lock de CPU ni scanout, copiándolas antes a sus páginas de sistema si la VRAM era la copia más nueva. Una superficie desalojada recibe otro nombre de bloque al volver: quien cite el antiguo recibe `NVGA_ST_MOVED`.
 
 **D-A6.** Toda IOSurface compartida es **pitch-linear** en v1: es lo que entienden el scanout, el lock de CPU y el import con `VK_EXT_image_drm_format_modifier` `LINEAR` sin adivinar nada. Block-linear solo después de medir qué gana y con el modificador exacto (doc 05 §4).
 
@@ -146,7 +146,7 @@ Ningún handle del cliente del kernel llega al proceso; el RM lleva la cuenta de
 | lock de CPU | VRAM + sistema | page-off si hacía falta; `NVGA_ST_BUSY` mientras haya escritor |
 | unlock tras escritura de CPU | VRAM + sistema | **page-on antes de soltar**: con exports vivos la VRAM es la copia de referencia |
 
-**D-A5.** La VRAM es la copia de referencia en cuanto hay un export: un proceso que ya importó la memoria nunca lee un plano viejo. El page-off de v1 es por mapeo BAR1 de la superficie durante el lock (lento en lectura pero correcto); la copia con el copy engine desde un canal del cliente del kernel es la mejora siguiente **[P]**, como hizo el fork.
+**D-A5.** La VRAM es la copia de referencia en cuanto hay un export: un proceso que ya importó la memoria nunca lee un plano viejo. El page-off de v1 es por mapeo BAR1 de la superficie durante el lock (lento en lectura pero correcto); la copia con el copy engine desde un canal del cliente del kernel es la mejora siguiente **[P]**, como hizo la referencia.
 
 ### 4.4 Sincronización
 
@@ -164,13 +164,13 @@ Nadie espera para siempre: un hold abierto y nunca armado se abandona a los 2 s,
 
 ### 4.6 Integración con NVGMetal y WindowServer
 
-- `MetalPluginName` apunta al plugin que toque en cada fase de migración (doc 08): primero el del fork, NVGMetal cuando M6 lo permita. WindowServer carga el plugin que nombra el acelerador: **no se modifica WindowServer**.
+- `MetalPluginName` apunta al plugin que toque en cada fase de migración (doc 08): primero el de la referencia, NVGMetal cuando M6 lo permita. WindowServer carga el plugin que nombra el acelerador: **no se modifica WindowServer**.
 - NVGMetal: el dispositivo hereda de `MTLIOAccelDevice` (único caso de herencia privada, doc 10). Para una textura sobre IOSurface usa `nvg_surface_import` → `NVGA_SEL_SURF_EXPORT` → import opaque fd; por cada command buffer que escribe una IOSurface abre y arma un hold con el semáforo de su cola; al terminar, release a `VK_QUEUE_FAMILY_EXTERNAL`.
 - En WindowServer, el lector es NVGMetal también, con el mismo protocolo; los lectores que no son Metal (capturas por CPU, IOSurface lock) esperan por la familia, que ve los stamps.
 
 ### 4.7 Arranque, exclusión y recuperación
 
-**D-A11.** NVGA solo hace match cuando el RM de esa sesión de arranque es NVGRM (`XnuNvgRM` publicado), nunca junto al NVRM del fork; boot-arg `nvga=0` lo desactiva; sin tabla de interoperabilidad verificada para la build, no arranca. El arranque normal (fork) queda intacto como recuperación: NVGA solo existe en la configuración USB de K1. **Corrección (2026-12-04, hallazgo F1 de NVGFramebuffer):** OpenCore solo inyecta en el Boot KC y las librerías de NVGA (IOAcceleratorFamily2, IOGraphicsFamily, IOPCIFamily) están en el System KC, así que NVGA solo puede cargarse desde el KC auxiliar (/Library/Extensions), que ven todos los arranques. Por eso: sin dependencia de bundle hacia NVGRM ni NVGDisplay (XnuNvgRM se busca por nombre de clase en probe), y en el arranque normal el kext hace match pero su probe declina (sin `nvga=1`); el NVAccel del fork conserva la categoría IOAccelerator. Instalarlo en /Library/Extensions cambia el auxKC del sistema normal: necesita el visto bueno de Isaac antes de A3.
+**D-A11.** NVGA solo hace match cuando el RM de esa sesión de arranque es NVGRM (`XnuNvgRM` publicado), nunca junto al NVRM de la referencia; boot-arg `nvga=0` lo desactiva; sin tabla de interoperabilidad verificada para la build, no arranca. El arranque normal (referencia) queda intacto como recuperación: NVGA solo existe en la configuración USB de K1. **Corrección (2026-12-04, hallazgo F1 de NVGFramebuffer):** OpenCore solo inyecta en el Boot KC y las librerías de NVGA (IOAcceleratorFamily2, IOGraphicsFamily, IOPCIFamily) están en el System KC, así que NVGA solo puede cargarse desde el KC auxiliar (/Library/Extensions), que ven todos los arranques. Por eso: sin dependencia de bundle hacia NVGRM ni NVGDisplay (XnuNvgRM se busca por nombre de clase en probe), y en el arranque normal el kext hace match pero su probe declina (sin `nvga=1`); el NVAccel de la referencia conserva la categoría IOAccelerator. Instalarlo en /Library/Extensions cambia el auxKC del sistema normal: necesita el visto bueno de Isaac antes de A3.
 
 **D-A10 (corregida con el censo A1).** El trabajo de GPU de las apps va por Vulkan y RMT, nunca por los contextos de envío de la familia. Pero WindowServer abre siete superficies heredadas (`IOAccelLegacySurface`) y un contexto 2D, así que esos dos sí se implementan: la superficie heredada con sus operaciones de forma, lock, `submitUpdate` y `submitCopyForward` sobre el núcleo nvga (mismas reglas de coherencia y holds), y el contexto 2D con las copias que WindowServer pida, hechas por el copy engine. GL, CL y vídeo, que nadie abre, rechazan cualquier envío con `kIOReturnUnsupported`, contado y registrado. Qué pide exactamente WindowServer se traza en A3 antes de implementar nada a ciegas.
 
@@ -219,7 +219,7 @@ Regla de NVGA: las llamadas del user client y de la familia entran con el lock d
 | **A0** | este diseño, ABI, núcleo y prueba de host | nube | 99/99 en host, CI verde |
 | **A1** ✓ | censo de user clients, propiedades de NVAccel, imports de NVAccel, copia de los dos kernel collections de 26.7.3 | Mac, solo lectura, sin reinicio | hecho 2026-12-04: §2.6 y `interop/iofam2-25G342.json` |
 | **A2** | (tabla de 26.7.3 ya hecha en A1) capa familia en C++ generada desde la tabla, con reenvío de las 30 ranuras privadas; el kext compila y enlaza con el SDK 26.5 con todos los indefinidos exportados. **Hecha** (`NVGA-A2-capa-familia.md`): 14 bases y 10 clases NVGA iguales ranura a ranura en el objeto, en la nube y con el SDK 26.5 en el Mac; 753 indefinidos, todos exportados por el kernel o la familia | nube + Mac (solo compilar) | 0 indefinidos privados |
-| **A3** | arranque USB K1: NVGRM + NVGA cargados, sin el NVRM ni el NVAccel del fork. Offscreen: IOSurface en VRAM, export, import en Vulkan, lectura por CPU idéntica, 100 ciclos sin fugas | Mac, USB, por SSH | imagen idéntica a la referencia de CPU, contadores a cero |
+| **A3** | arranque USB K1: NVGRM + NVGA cargados, sin el NVRM ni el NVAccel de la referencia. Offscreen: IOSurface en VRAM, export, import en Vulkan, lectura por CPU idéntica, 100 ciclos sin fugas | Mac, USB, por SSH | imagen idéntica a la referencia de CPU, contadores a cero |
 | **A4** | holds con callback de semáforo; esperas de la familia; muerte de procesos a mitad de frame | Mac, USB | cero frames leídos a medias (oráculo de MetalTest) |
 | **A5** | display pipe con flips de NVGDisplay en una pantalla de la RTX 5050 | Mac, USB, pantalla física | imagen en pantalla, vblank, sin tearing |
 | **A6** | WindowServer acelerado con NVGMetal: escritorio, ventana de MetalTest, juegos | Mac, USB | criterios del doc 05 §8 y del grupo B |
@@ -234,7 +234,7 @@ NVGAccelerator en el auxKC y el visto bueno de Isaac.
 
 ## 9. Riesgos
 
-1. **Layouts de la familia**: un tamaño de instancia o una ranura equivocados corrompen memoria del kernel. Mitigación: tablas regeneradas por build, comparadas con el oráculo del fork, y negativa a arrancar sin tabla.
+1. **Layouts de la familia**: un tamaño de instancia o una ranura equivocados corrompen memoria del kernel. Mitigación: tablas regeneradas por build, comparadas con el oráculo de la referencia, y negativa a arrancar sin tabla.
 2. **Cambios de la familia en actualizaciones de macOS**: cada build nueva necesita su tabla (A1 automatizado).
 3. **Propiedad de la pantalla**: NVGFramebuffer y NVGA deben compartir un único dispositivo KAPI; dos dueños de modeset se pisan.
 4. **El ICD y el export a descriptor**: el import de un descriptor exportado desde otro cliente (el del kernel) no está probado todavía en el Mac **[P, A3]**; el camino de concesión validado queda como respaldo.

@@ -36,16 +36,16 @@ $CC $FF $SAN -I "$A/kext" "$A/host/test_pageoff_timeline.c" -o "$O/test_pageoff_
 "$O/test_pageoff_timeline" > "$O/test_pageoff_timeline.txt" || { cat "$O/test_pageoff_timeline.txt"; exit 1; }
 tail -n 1 "$O/test_pageoff_timeline.txt"
 # Reference-only plane-range probes: the production plane and range path is implemented in nvga_core.c.
-$CC $FF $SAN -I "$A/include" -I "$A/fork" "$A/host/fork/test_plane_range.c" -o "$O/test_plane_range"
+$CC $FF $SAN -I "$A/include" -I "$A/reuse" "$A/host/reuse/test_plane_range.c" -o "$O/test_plane_range"
 "$O/test_plane_range" > "$O/test_plane_range.txt" || { cat "$O/test_plane_range.txt"; exit 1; }
 tail -n 1 "$O/test_plane_range.txt"
-${CXX:-clang++} -x c++ -std=c++17 -Wall -Wextra -Werror -g -O1 -I "$A/include" -I "$A/fork" "$A/host/fork/test_plane_range.c" -o "$O/test_plane_range_cpp"
+${CXX:-clang++} -x c++ -std=c++17 -Wall -Wextra -Werror -g -O1 -I "$A/include" -I "$A/reuse" "$A/host/reuse/test_plane_range.c" -o "$O/test_plane_range_cpp"
 "$O/test_plane_range_cpp" > "$O/test_plane_range_cpp.txt" || { cat "$O/test_plane_range_cpp.txt"; exit 1; }
 tail -n 1 "$O/test_plane_range_cpp.txt"
-# A6: the layout guard (kext/nvga_layout.h) on the generated rows, with sizes that differ; and the fork's pure layout
-# comparisons it is built on (fork/nvrm_layout_pure.h, with the fork's own test)
+# A6: the layout guard (kext/nvga_layout.h) on the generated rows, with sizes that differ; and the reference driver's pure layout
+# comparisons it is built on (reuse/nvrm_layout_pure.h, with the reference driver's own test)
 XX=${CXX:-c++}
-$XX -std=c++17 -Wall -Wextra -Werror -g -O1 $SAN -I "$A/fork" "$A/host/fork/test_layout_pure.cpp" -o "$O/test_layout_pure"
+$XX -std=c++17 -Wall -Wextra -Werror -g -O1 $SAN -I "$A/reuse" "$A/host/reuse/test_layout_pure.cpp" -o "$O/test_layout_pure"
 "$O/test_layout_pure" > "$O/test_layout_pure.txt" || { cat "$O/test_layout_pure.txt"; exit 1; }
 tail -n 1 "$O/test_layout_pure.txt"
 $XX -std=c++17 -Wall -Wextra -Werror -Wno-overloaded-virtual -g -O1 $SAN -I "$A/kext" "$A/host/test_nvga_layout.cpp" -o "$O/test_nvga_layout"

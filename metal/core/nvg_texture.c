@@ -472,7 +472,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         const int gated = type >= 0 && nvg_dev_vram_gate(d, (uint32_t)type, size);
         r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
         if (r && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
-            /* as the fork does when VRAM is full: the image goes to system memory (slower, still correct) and the
+            /* as the reference driver does when VRAM is full: the image goes to system memory (slower, still correct) and the
              * window keeps compositing instead of the texture failing. Collect+retry already ran in the allocator. */
             int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
             if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) &&

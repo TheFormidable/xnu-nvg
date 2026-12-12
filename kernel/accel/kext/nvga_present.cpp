@@ -116,7 +116,7 @@ struct ps_done { uint32_t head, home; int32_t status; };
 
 // REC_PENDING (0.6.22): performTransaction only notes the transaction; the work loop queues it in the core under the family's
 // lock. The family calls performTransaction under the display pipe's lock and its own paths take the accelerator's lock first,
-// so taking the accelerator's lock there deadlocked the two (K1 24H241 16:03). The fork's performTransaction takes none.
+// so taking the accelerator's lock there deadlocked the two (K1 24H241 16:03). The reference driver's performTransaction takes none.
 enum { REC_FREE = 0, REC_QUEUED = 1, REC_DONE = 2, REC_PENDING = 3 };
 struct ps_rec {
     const void *txn;
@@ -1416,7 +1416,7 @@ nvga_ret_t NVGADisplayPipe::isTransactionComplete(IOAccelDisplayPipeTransaction2
 // finishTransactionQueue -> transaction_queue_idle_gated, which sleeps with the family's lock held until every transaction of the
 // pipe reports complete (K1 24H241 18:09, WindowServer's main thread; spin symbolised in the 24H241 KC). The ones NVGA queued
 // complete in ps_run, which needs that same lock: ps_run (a thread call), the user client and the family sat for 120 s, and the
-// userspace watchdog panicked the Mac. The fork never has the problem because performTransaction flips inside the call and
+// userspace watchdog panicked the Mac. The reference driver never has the problem because performTransaction flips inside the call and
 // isTransactionComplete is a plain "not busy". Here the pipe's pending and queued transactions are completed without waiting
 // for their scan-out (the mode is about to change: the next frame carries newer content), so there is nothing left to wait for
 // and the core's own queue finishes by itself afterwards.
@@ -1429,7 +1429,7 @@ nvga_ret_t NVGADisplayPipe::displayModeWillChange()   // slot 269
     // K1 24H241 22:03 (0.6.28): the drain below was not enough: the family's wait (finishTransactionQueue, family lock held) hears
     // the next transaction too, WindowServer's own reconfiguration frame, which reached performTransaction after it, was left for
     // ps_run (needs that lock) and the wait ran into the 300 ms timeout and the 120 s watchdog. Until displayModeDidChange (5 s at
-    // most) performTransaction completes inside the call, as the fork's always does.
+    // most) performTransaction completes inside the call, as the reference driver's always does.
     __atomic_store_n(&g_ps.mode_until, ps_now() + 5000000000ull, __ATOMIC_RELEASE);
     if (s) {
         IOLockLock(g_ps.lock);

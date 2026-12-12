@@ -165,7 +165,7 @@ void     nvga_perf_forget(struct nvga_perf_state *s, uint32_t why);
  * wait for those locks, so one slow read can also be someone else (a mode set, a channel recovery) holding them. So: a read
  * that took longer than NVGA_PERF_HANG_NS pauses the sampler for NVGA_PERF_BACKOFF_NS; NVGA_PERF_SLOW_STOP slow reads in a
  * row stop it for this boot; a fast read starts the count again. The keys already published age out as always (5 s for
- * utilization), they are never made up in the meantime. Same idea as the fork's utilization pacing, own numbers and code. */
+ * utilization), they are never made up in the meantime. Same idea as the reference driver's utilization pacing, own numbers and code. */
 #define NVGA_PERF_HANG_NS     (500ull * 1000 * 1000)
 #define NVGA_PERF_BACKOFF_NS  (20ull * 1000 * 1000 * 1000)
 #define NVGA_PERF_SLOW_STOP   3u

@@ -1,5 +1,5 @@
 17:00:20.923 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17216: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
-17:00:21.135 I  kernel[0:4cad] (Quarantine) responsibility for MetalTest[3508] set to that of MetalTest[3508]: /Users/ike/nullmoth-claude/k1/metaltest-src/build/MetalTest
+17:00:21.135 I  kernel[0:4cad] (Quarantine) responsibility for MetalTest[3508] set to that of MetalTest[3508]: /Users/ike/xnu-nvg-work/k1/metaltest-src/build/MetalTest
 17:00:21.139 Df kernel[0:4cad] map_with_linking_np: [3508(MetalTest)]: region 0, not code signed
 17:00:21.147 Df kernel[0:4cae] map_with_linking_np: [3508(MetalTest)]: region 0, not code signed
 17:00:21.153 A  MetalTest[3508:4cae] (libsystem_info.dylib) Retrieve User by ID
@@ -302,7 +302,7 @@
 17:00:22.406 Df ReportCrash[562:445c] recordCrashEvent; isBeta 0, log: '/Users/ike/Library/Logs/DiagnosticReports/MetalTest-2026-12-11-170022.ips'
 17:00:23.083 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17280: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
 17:00:25.216 Df kernel[0:20d] (NVGFramebuffer) NVGFB: flip_ext #17344: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
-17:00:25.846 I  kernel[0:4d5d] (Quarantine) responsibility for MetalTest[3528] set to that of MetalTest[3528]: /Users/ike/nullmoth-claude/k1/metaltest-src/build/MetalTest
+17:00:25.846 I  kernel[0:4d5d] (Quarantine) responsibility for MetalTest[3528] set to that of MetalTest[3528]: /Users/ike/xnu-nvg-work/k1/metaltest-src/build/MetalTest
 17:00:25.849 Df kernel[0:4d5d] map_with_linking_np: [3528(MetalTest)]: region 0, not code signed
 17:00:25.856 Df kernel[0:4d5e] map_with_linking_np: [3528(MetalTest)]: region 0, not code signed
 17:00:25.862 A  MetalTest[3528:4d5e] (libsystem_info.dylib) Retrieve User by ID

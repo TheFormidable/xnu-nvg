@@ -919,7 +919,7 @@ NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000a2 devi
 NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=14714
 NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x67 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=34
 NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=14714
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186
 NVG_SYSCALL_UNSUPPORTED nr=186

@@ -48,7 +48,7 @@ static PFN_vkGetDeviceProcAddr gdpa;
 static const char *phases = "0123456";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
-/* Stage 149 diagnostics (NVG_FENCE_MARKS=1): the NVRM fence counters (read-only sysctls of the NullMoth NVRM) at each
+/* Stage 149 diagnostics (NVG_FENCE_MARKS=1): the NVRM fence counters (read-only sysctls of the reference driver NVRM) at each
  * phase boundary, printed as the ones that moved since the previous mark, so a given-up hold can be placed in time. */
 static const char *const fence_names[] = { "nvrm_fence_wait_timeout", "nvrm_fence_wait_dead", "nvrm_fence_wait_budget",
     "nvrm_fence_expired_gpu", "nvrm_fence_expired_cpu", "nvrm_fence_expired_penalty", "nvrm_fence_strikes",

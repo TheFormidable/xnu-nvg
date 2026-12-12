@@ -1,6 +1,6 @@
 {
  "app": "MetalTest",
- "roles": "apple | inherited-apple-base | inherited-nsobject | nsobject-override | fork-internal | contract",
+ "roles": "apple | inherited-apple-base | inherited-nsobject | nsobject-override | ref-internal | contract",
  "messages": [
   {
    "receiver": "MTLIOAccelDevice",
@@ -90,7 +90,7 @@
    "implemented_by": "NVMTLArgumentEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLArgumentEncoder",
@@ -470,7 +470,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -480,7 +480,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -490,7 +490,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -500,7 +500,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -510,7 +510,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -520,7 +520,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -530,7 +530,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -540,7 +540,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -550,7 +550,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -560,7 +560,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -570,7 +570,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -580,7 +580,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -590,7 +590,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -600,7 +600,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -610,7 +610,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -620,7 +620,7 @@
    "implemented_by": "NVMTLCommandBuffer",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLCommandBuffer",
@@ -750,7 +750,7 @@
    "implemented_by": "NVMTLComputeCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLComputeCommandEncoder",
@@ -760,7 +760,7 @@
    "implemented_by": "NVMTLComputeCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLComputeCommandEncoder",
@@ -1470,7 +1470,7 @@
    "implemented_by": "NVMTLDevice",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLDevice",
@@ -1480,7 +1480,7 @@
    "implemented_by": "NVMTLDevice",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLDevice",
@@ -1490,7 +1490,7 @@
    "implemented_by": "NVMTLDevice",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLDevice",
@@ -1500,7 +1500,7 @@
    "implemented_by": "NVMTLDevice",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLDevice",
@@ -4090,7 +4090,7 @@
    "implemented_by": "NVMTLHeap",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLHeap",
@@ -4100,7 +4100,7 @@
    "implemented_by": "NVMTLHeap",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLHeap",
@@ -4110,7 +4110,7 @@
    "implemented_by": "NVMTLHeap",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLHeap",
@@ -4310,7 +4310,7 @@
    "implemented_by": "NVMTLLibrary",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLMeshInfo",
@@ -4500,7 +4500,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4510,7 +4510,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4520,7 +4520,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4530,7 +4530,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4540,7 +4540,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4550,7 +4550,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4560,7 +4560,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4570,7 +4570,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4580,7 +4580,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4590,7 +4590,7 @@
    "implemented_by": "NVMTLRenderCommandEncoder",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLRenderCommandEncoder",
@@ -4790,7 +4790,7 @@
    "implemented_by": "NVMTLResSet",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLResSet",
@@ -4880,7 +4880,7 @@
    "implemented_by": "NVMTLSharedEvent",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLSharedEvent",
@@ -5040,7 +5040,7 @@
    "implemented_by": "NVMTLTexture",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -5050,7 +5050,7 @@
    "implemented_by": "NVMTLTexture",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -5060,7 +5060,7 @@
    "implemented_by": "NVMTLTexture",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -5070,7 +5070,7 @@
    "implemented_by": "NVMTLTexture",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -5080,7 +5080,7 @@
    "implemented_by": "NVMTLTexture",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",
@@ -5090,7 +5090,7 @@
    "implemented_by": "NVMTLTexture",
    "api": "spi",
    "class": "plugin-internal",
-   "role": "fork-internal"
+   "role": "ref-internal"
   },
   {
    "receiver": "NVMTLTexture",

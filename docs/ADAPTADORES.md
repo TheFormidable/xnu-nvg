@@ -12,7 +12,7 @@ Si NVIDIA ya tiene una implementación propietaria reutilizable, nuestro código
 | **Fetch `[[color(n)]]` por copias** (`nvg_render.c` `fetch_prepare`) | **Sí**: el driver 620.70.06 expone `VK_KHR_dynamic_rendering_local_read` (metal/caps/features-620.70.06.txt) | **Sustituir** por local_read; exige K1 (no se puede validar en lavapipe) |
 | **Paginador propio de VRAM** (`nvg_pager.h`, migración en `nvg_texture.c`) y puerta `nvg_vramgate.h` | **Parcial**: el driver expone `VK_EXT_pageable_device_local_memory` + `VK_EXT_memory_priority` (el propio driver baja a sistema lo de menor prioridad) | **Sustituir** la migración por prioridades + presupuesto (`VK_EXT_memory_budget`, ya usado por `nvg_memmgr.h`, #186); conservar solo el pool |
 | `nvxnu_pat.h` / `nvxnu_pcie.h` / `nvxnu_rtd3.h` | **Parcial**: ASPM/RTD3/PAT viven en el glue de kernel-open (`nv-pci.c`, `nv-pat.c`), que es justo la capa XNU que nos toca; el RM propietario decide el resto | Mantener solo lectura y adaptar los callbacks del glue; no escribir PAT/ASPM por cuenta propia hasta K1 |
-| Reserva fija 29 % de `recommendedMaxWorkingSetSize` | Sí (copia del fork) | Ya sustituida por presupuesto dinámico en #186 |
+| Reserva fija 29 % de `recommendedMaxWorkingSetSize` | Sí (copia de la referencia) | Ya sustituida por presupuesto dinámico en #186 |
 
 Pendiente de aplicar (todo exige GPU/K1, por la norma de no simular): fetch→local_read y paginador→pageable_device_local_memory. Se hacen detrás de la capacidad del driver (si no está la extensión, no se anuncia), con la ruta actual como interruptor de emergencia hasta validar.
 

@@ -950,7 +950,7 @@ NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d00142 devi
 NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=64368
 NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00142 parent=0xbeef0004 object=0x67 event_client=0xc1d00142 resource=0x0 class=0x79 index=0x38000023 data=34
 NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=64368
-Driver: (sin /Library/NullMoth/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
+Driver: (sin /Library/RefDriver/driver-version) 0.3 | plugin /Library/GPUBundles/NVGMetal.bundle | sin log del driver (--driver-log para verificar AIR a NIR)
 FAIL        texture_buffer_offsets                            11.1 ms  compute pipeline texBufferWrite: compute pipeline texBufferWrite: texBufferWrite (32x1x1): nvg_shader: no measured S3 compute state for layout f3a76a5eb989f60c (measured: 6fc0f39f6161cb8a pb40c, 0d2611a5200dfc98 pb41) (-3)
 FAIL        tessellation_quad                                  1.0 ms  compute pipeline tessFactors: compute pipeline tessFactors: tessFactors (32x1x1): nvg_shader: no measured S3 compute state for layout f3a76a5eb989f60c (measured: 6fc0f39f6161cb8a pb40c, 0d2611a5200dfc98 pb41) (-3)
 PASS 0 FAIL 2 UNSUPPORTED 0 | AIR a NIR: UNVERIFIED: run with --driver-log (the plugin's per-function log) | /Users/ike/xnu-nvg/k1-results/metaltest-perf-20261212-033437/optin.json

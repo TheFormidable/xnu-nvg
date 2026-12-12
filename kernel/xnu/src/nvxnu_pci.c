@@ -368,7 +368,7 @@ static NvBool rebar_entry(void *h, NvU32 bar, NvU32 *ctrl_off, NvU32 *sizes, NvU
     return NV_FALSE;
 }
 
-/* In the fifth K1 boot BAR1 was 64 MiB and every read through it returned 0xbad0ac00, while the NullMoth driver,
+/* In the fifth K1 boot BAR1 was 64 MiB and every read through it returned 0xbad0ac00, while the reference driver,
  * which runs this card, always resizes BAR1 to 8 GiB first. Read only. */
 NvBool nvxnu_pci_rebar(void *h, NvU32 bar, NvU32 *sizes, NvU32 *current_log2_mb)
 {
@@ -582,7 +582,7 @@ static void bar1_reapply(void *h)
     (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd);
 }
 
-/* D-K42, as NullMoth's NVRM at systemWillShutdown (nvrm_shutdown_plan.h) and NVIDIA's nv_pci_shutdown (bus mastering
+/* D-K42, as the reference driver's NVRM at systemWillShutdown (nvrm_shutdown_plan.h) and NVIDIA's nv_pci_shutdown (bus mastering
  * cleared): before power-off or restart the firmware gets back the layout it made, so it never starts from a BAR1 it did
  * not place with the card still mastering the bus. Order of the placement's own rollback: decoding and mastering off,
  * the Resizable BAR size, the card's BARs, the bridge window closed (base above limit) then reopened at its old range,

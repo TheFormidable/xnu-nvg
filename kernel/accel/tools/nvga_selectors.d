@@ -2,7 +2,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  * NVGA A4: the same census as NVGAccelerator's "nvga-selectors" (kext/nvga_selstat.h), taken read-only on a boot where
- * another accelerator serves IOAcceleratorFamily2 (the normal boot, with the fork's NVAccel): which user clients each
+ * another accelerator serves IOAcceleratorFamily2 (the normal boot, with the reference driver's NVAccel): which user clients each
  * process opens, which selectors it calls and what they return. It only observes (fbt entry/return probes, no
  * destructive actions); it changes nothing in the system and stops with Ctrl-C or after the given seconds.
  *

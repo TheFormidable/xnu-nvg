@@ -8,7 +8,7 @@
 // family. Mac SDK only, like nvga_gate.cpp: it uses IOKit beyond the family layer.
 //
 //  - Notification: first publication of NVGFramebuffer (its IOClass, NVGFramebuffer.cpp and its Info.plist), the
-//    equivalent of the fork's framebuffer class (spec 01 §3 step 7.13). The head is IOFramebuffer's own
+//    equivalent of the reference driver's framebuffer class (spec 01 §3 step 7.13). The head is IOFramebuffer's own
 //    kIOFBDependentIndex property, 0 when absent (spec 08 §1.1): NVGFramebuffer F1 drives one head and publishes no
 //    head property of its own, so today its framebuffer is head 0, the primary.
 //  - Arming: root's {"nvga-present": ...} of A5/P8 (nvga_present.cpp), no sysctl (spec 08 §2 levels, NVGA's mapping):
@@ -280,7 +280,7 @@ static void fr_publish(NVGAccelerator *a, const struct nvga_fbreg *r, bool machi
 extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_arg);
 static volatile uint32_t g_desk_once;
 
-// 0.6.9, as NullMoth's NVRM boot hold (adjustBusy until the display is armed, released by a capped timer otherwise):
+// 0.6.9, as the reference driver's NVRM boot hold (adjustBusy until the display is armed, released by a capped timer otherwise):
 // the accelerator stays busy from the first publication until the arm ends, so WindowServer's IOKitWaitQuiet returns
 // only then and WindowServer never builds its GPU while the kernel arms it underneath. Released once, by whichever
 // comes first: the arm's end on every path, or the cap (nvgaholdcap=<s>, 40..600, default 75: the 60 s wait for
@@ -400,7 +400,7 @@ static void fr_desk_maybe(void)
     // Opt-in (nvgahold=1) since its first boot (K1 24H241, 2026-12-10): NVGFramebuffer opens its device only once
     // the registry is quiet (IOFramebuffer::open, "power driver" right after the release), so the hold waited the
     // whole 60 s for a device it was itself keeping closed, and nvgadesk gave up. Kept for a framebuffer that opens
-    // inside its own start, as NullMoth's NVRMFB does.
+    // inside its own start, as the reference driver's NVRMFB does.
     if (nvga_default_on("nvgahold")) {   // on by default (K1 11-dic: nvgfbearly + nvgahold gave the desktop); nvgahold=0 turns it off
         IOLockLock(g_fr.lock);
         NVGAccelerator *a = g_fr.stopping ? nullptr : g_fr.a;

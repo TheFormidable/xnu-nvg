@@ -1,10 +1,10 @@
-# K1-37 — reuse Fable's independent presentation queue
+# K1-37 — reuse the reference driver's independent presentation queue
 
 K1-36 host CI run 48004021815 completed successfully before this change.
 
 ## Direct import (MIT)
 
-From TheFormidable/nvidia-macos-driver Fable 7ae653dbff8efc919f5f09c115683eba42e2ce5b. The three source/test files were introduced as new files in Claude-coauthored commit 51976f7db6eb2817b298c2d8c5c30a1d2701b4c8 and have identical Git blob IDs at the pinned Fable head. Original MIT notices and Dino Zink license retained. No Mesa/Zink/NAK runtime dependency.
+From the reference driver reference-driver 7ae653dbff8efc919f5f09c115683eba42e2ce5b. The three source/test files were introduced as new files in Claude-coauthored commit 51976f7db6eb2817b298c2d8c5c30a1d2701b4c8 and have identical Git blob IDs at the pinned reference-driver head. Original MIT notices and Dino Zink license retained. No Mesa/Zink/NAK runtime dependency.
 
 | Donor | Blob SHA |
 |---|---|
@@ -20,6 +20,6 @@ This is a reusable user-space module, **not** an active Metal/WSI path. Before e
 ## NVGA page-off
 
 A page-off that loses its resource or exhausts four rechecks cannot report done. Recheck both surface and plane identity (in addition to block). The page-off ticket algorithm now lives in the local `kernel/accel/kext/nvga_copy_timeline.h` and is exercised by
-`kernel/accel/host/test_pageoff_timeline.c`; no Fable page-off helper is imported by the kext. The donor's unlocked DMA copy is not enabled: NVGA still needs a pinned allocation lifetime, its own staging memory and write-generation validation before releasing the family lock around the transfer. Also the family's ABI may set validity words independently of the slot answer; this change alone does not fix that behavior.
+`kernel/accel/host/test_pageoff_timeline.c`; no reference-driver page-off helper is imported by the kext. The donor's unlocked DMA copy is not enabled: NVGA still needs a pinned allocation lifetime, its own staging memory and write-generation validation before releasing the family lock around the transfer. Also the family's ABI may set validity words independently of the slot answer; this change alone does not fix that behavior.
 
 No EFI, installation or hardware changes. The new queue is only built in tests.

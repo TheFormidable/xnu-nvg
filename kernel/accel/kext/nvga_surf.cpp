@@ -97,7 +97,7 @@ struct nvga_a4 {
 
 // ---- the family's lock (IOGraphicsAccelerator2, 25G342: IOLock * at +0x88, its waiter count at +0x90) ----
 // As the family's own lockers do it (IOAccelSharedUserClient2 and the others, read in the KC): count the waiter, take
-// the lock, lock_busy, acceleratorDidLock; and the reverse. The fork's NVAccel takes it the same way (nvFamLock).
+// the lock, lock_busy, acceleratorDidLock; and the reverse. The reference driver's NVAccel takes it the same way (nvFamLock).
 
 // A4 2b: NVGA's own paths pin the lock (nvga_lock_owner.h): a page-off they cause (a device cache let go) waits with
 // it held rather than let it go under them. Only the page-off itself takes it unpinned (nvga_cache.cpp).
@@ -647,7 +647,7 @@ bool NVGAUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 ty
     task_ = owningTask;
     accel_ = nullptr;
     closed_ = false;
-    // F4 (as the fork's GPU marks): the compositor is WindowServer running as a system account (uid < 500: root and
+    // F4 (as the reference driver's GPU marks): the compositor is WindowServer running as a system account (uid < 500: root and
     // _windowserver). The name alone never counts: any user can name an executable WindowServer. Opening runs in the
     // caller's context, so these are the opener's.
     char name[32] = { 0 };
