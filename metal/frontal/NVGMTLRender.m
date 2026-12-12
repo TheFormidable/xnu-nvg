@@ -661,13 +661,15 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
     /* 29th K1: a Xid 69 on the 3D class's indexed draw (DRAW_INDEX_BUFFER_BEGIN_END_B, count 4) in SecurityAgent.
      * The first indexed draws of each process are logged with everything that reaches the class, to find which one. */
     static int logged;
-    if (__atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 32) {
+    if (__atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 64) {
         struct nvg_buffer *core = ib && [(id)ib respondsToSelector:@selector(core)] ? [(NVGMTLBuffer *)ib core] : NULL;
         NVGMTLLog("drawIndexed: prim %lu, %lu indices of type %lu at offset %lu (%%4 = %lu), buffer %s length %lu storage %lu, "
-                  "instances %lu, baseVertex %ld, baseInstance %lu, core %s",
+                  "instances %lu, baseVertex %ld, baseInstance %lu, core %s; pipeline %s (%p%s), depth-stencil %p",
                   (unsigned long)t, (unsigned long)n, (unsigned long)it, (unsigned long)io, (unsigned long)(io % 4),
                   ib ? object_getClassName(ib) : "nil", (unsigned long)ib.length, (unsigned long)ib.storageMode,
-                  (unsigned long)ic, (long)bv, (unsigned long)bi, core ? "yes" : "NO");
+                  (unsigned long)ic, (long)bv, (unsigned long)bi, core ? "yes" : "NO",
+                  _pipeline ? (((NVGMTLRenderPipelineState *)_pipeline).label ?: @"").UTF8String : "NONE", (__bridge void *)_pipeline,
+                  _skip ? ", placeholder" : "", (__bridge void *)_dss);
     }
     if (_skip) return;
     nvg_render_draw_indexed(_c, (uint32_t)t, (uint32_t)n, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io, (uint32_t)ic,
