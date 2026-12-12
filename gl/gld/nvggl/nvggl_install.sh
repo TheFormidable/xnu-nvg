@@ -6,6 +6,7 @@
 # after it is published.
 #   sudo gl/gld/nvggl/nvggl_install.sh install [BUNDLE]   default: gl/gld/nvggl/build/NVGGL.bundle
 #   sudo gl/gld/nvggl/nvggl_install.sh uninstall
+#   sudo gl/gld/nvggl/nvggl_install.sh apps ["NAME [present]" ...]   processes NVIDIA's GL takes (E4b-1); none: off
 #        gl/gld/nvggl/nvggl_install.sh status
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
@@ -14,6 +15,8 @@ T=/Library/GPUBundles/NVGGL.bundle
 # publishes (../../../Library/GPUBundles/NVGGL) the second <name> resolves from Contents/MacOS, i.e. to
 # /Library/GPUBundles/Library/GPUBundles/NVGGL. The executable is also put there, signed on its own.
 X=/Library/GPUBundles/Library/GPUBundles/NVGGL
+APPS=$X.apps                                   # nvggl_nvidia.c: "<process name> [present]" per line
+FAC=/Library/GPUBundles/Library/GPUBundles/libnvg_vulkan.dylib   # NGI (compiled into NVGGL) opens the facade next to itself
 BK="/Library/Application Support/xnu-nvg/nvggl-backups"
 root() { [ "$(id -u)" = 0 ] || { echo "NVGGL_INSTALL NOT_ROOT: sudo"; exit 1; }; }
 save() {   # move the installed bundle (and the loader-path copy) to a new backup folder
@@ -37,14 +40,20 @@ install)
   mv /Library/GPUBundles/.NVGGL.bundle.new "$T"
   mkdir -p "$(dirname "$X")"; chmod 755 /Library/GPUBundles/Library /Library/GPUBundles/Library/GPUBundles
   cp "$T/Contents/MacOS/NVGGL" "$X"; codesign -s - --force "$X" > /dev/null; chown root:wheel "$X"; chmod 755 "$X"
+  ln -sfn /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib "$FAC"
   echo "NVGGL_INSTALL PASS $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16)); publish: sudo nvga_ctl publish nvgl"
   ;;
+apps)
+  root; shift
+  if [ $# -eq 0 ] || [ -z "$*" ]; then rm -f "$APPS"; echo "NVGGL_APPS none (Apple's GL everywhere)"
+  else printf '%s\n' "$@" > "$APPS"; chown root:wheel "$APPS"; chmod 644 "$APPS"; echo "NVGGL_APPS $(tr '\n' ';' < "$APPS")"; fi ;;
 uninstall)
-  root; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
+  root; rm -f "$APPS" "$FAC"; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
 status)
+  [ -e "$APPS" ] && echo "NVIDIA GL for: $(tr '\n' ';' < "$APPS")"
   [ -e "$X" ] && echo "loader path: $X ($(shasum -a 256 "$X" | cut -c1-16))"
   if [ -e "$T" ]; then echo "installed: $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16))"; else echo "not installed"; fi
   ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | grep -E '"(nvga-gl|IOGLBundleName)"' || echo "NVGAccelerator: absent"
   ls "$BK" 2>/dev/null | tail -3 | sed 's/^/backup: /' || true ;;
-*) echo "usage: $0 install [BUNDLE] | uninstall | status"; exit 2 ;;
+*) echo "usage: $0 install [BUNDLE] | apps [\"NAME [present]\" ...] | uninstall | status"; exit 2 ;;
 esac
