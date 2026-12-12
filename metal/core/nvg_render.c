@@ -20,6 +20,8 @@ void nvg_stage_set_texture(struct nvg_cmd *, int, uint32_t, struct nvg_texture *
 void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
 
 #define NSTAGES 2
+#define NVG_STAGE_TESS_CONTROL_SHADER 0x00000010ull   /* VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT */
+#define NVG_STAGE_TESS_EVAL_SHADER    0x00000020ull   /* ... _TESSELLATION_EVALUATION_SHADER_BIT: Metal's vertex function of a tessellated pipeline */
 #define MAX_RVARIANTS 12u
 #define VIS_QUERIES_PER_POOL 64u
 static const int stage_layout[NSTAGES] = { NVG_LAYOUT_VERTEX, NVG_LAYOUT_FRAGMENT };
@@ -268,6 +270,23 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     }
     if (p->depth_vk && p->stencil_vk && p->depth_vk != p->stencil_vk)
         REFUSE("separate depth and stencil formats: Vulkan renders depth and stencil from one image");
+    /* tessellation */
+    const int tess = ds->tess.control_points != 0;
+    if (tess) {
+        const struct nvg_tess_desc *t = &ds->tess;
+        if (!cp->tessellation || !cp->tess_layout) REFUSE("tessellation: the device was made without the tessellation stages (NVG_TESSELLATION=1 and tessellationShader)");
+        if (t->control_points > 32 || t->control_points > lim->maxTessellationPatchSize) REFUSE("tessellation: %u control points past the device's %u", t->control_points, lim->maxTessellationPatchSize);
+        if (t->domain != NVG_TESS_DOMAIN_TRIANGLE && t->domain != NVG_TESS_DOMAIN_QUAD) REFUSE("tessellation: patch kind %u (Metal has triangle and quad patches)", t->domain);
+        if (t->partition == NVG_TESS_PARTITION_POW2) REFUSE("tessellation: pow2 partitioning has no Vulkan equivalent");
+        if (t->partition > NVG_TESS_PARTITION_FRACTIONAL_EVEN) REFUSE("tessellation: partition mode %u", t->partition);
+        if (t->factor_step != NVG_TESS_FACTOR_CONSTANT && t->factor_step != NVG_TESS_FACTOR_PER_PATCH)
+            REFUSE("tessellation: factor step function %u (per-instance factors: not supported)", t->factor_step);
+        if (t->factor_format != NVG_TESS_FACTOR_HALF) REFUSE("tessellation: factor format %u (only half)", t->factor_format);
+        if (t->winding > NVG_WINDING_COUNTER_CLOCKWISE) REFUSE("tessellation: output winding %u", t->winding);
+        if (t->cp_index_type > NVG_TESS_CP_INDEX_UINT32) REFUSE("tessellation: control point index type %u", t->cp_index_type);
+        if (t->max_factor > 64 || t->max_factor > lim->maxTessellationGenerationLevel) REFUSE("tessellation: maximum factor %u past the device's %u", t->max_factor, lim->maxTessellationGenerationLevel);
+        if (!ds->has_vertex_descriptor) REFUSE("tessellation: no vertex descriptor (the control points come from it)");
+    }
     /* vertex descriptor */
     if (ds->has_vertex_descriptor) {
         for (uint32_t i = 0; i < 31; i++) {
@@ -293,7 +312,12 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
             uint32_t stride = l->stride;
             switch (l->step_function) {
             case NVG_STEP_PER_VERTEX:
+                if (tess) REFUSE("vertex buffer %u: per-vertex step function in a tessellated pipeline (Metal wants perPatchControlPoint)", b);
                 if (l->step_rate > 1) REFUSE("vertex buffer %u: per-vertex step rate %u", b, l->step_rate);
+                break;
+            case NVG_STEP_PER_PATCH_CONTROL_POINT:   /* the pass-through vertex stage runs once per control point of a patch list: a per-vertex rate */
+                if (!tess) REFUSE("vertex buffer %u: step function perPatchControlPoint in a pipeline that is not tessellated", b);
+                if (l->step_rate > 1) REFUSE("vertex buffer %u: perPatchControlPoint step rate %u", b, l->step_rate);
                 break;
             case NVG_STEP_CONSTANT: stride = 0; break;   /* every vertex and instance reads the same element */
             case NVG_STEP_PER_INSTANCE:
@@ -304,7 +328,7 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
                 if (l->step_rate > rdev(d)->max_divisor) REFUSE("vertex buffer %u: instance step rate %u past the device's %u", b, l->step_rate, rdev(d)->max_divisor);
                 p->div[p->ndiv++] = (VkVertexInputBindingDivisorDescriptionEXT){ b, l->step_rate };
                 break;
-            default: REFUSE("vertex buffer %u: step function %u (tessellation): not supported", b, l->step_function);
+            default: REFUSE("vertex buffer %u: step function %u (perPatch, tessellation): not supported", b, l->step_function);
             }
             if (stride > lim->maxVertexInputBindingStride) REFUSE("vertex buffer %u: stride %u past the device's limit", b, stride);
             if (stride % 4) REFUSE("vertex buffer %u: stride %u is not a multiple of 4", b, stride);
@@ -327,6 +351,14 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     rs->alpha_to_coverage = ds->alpha_to_coverage;
     rs->per_sample = ds->per_sample;
     rs->rasterization = ds->rasterization;
+    if (tess) {
+        rs->tess_control_points = ds->tess.control_points;
+        rs->tess_domain = ds->tess.domain;
+        rs->tess_spacing = ds->tess.partition == NVG_TESS_PARTITION_INTEGER ? 0 : ds->tess.partition == NVG_TESS_PARTITION_FRACTIONAL_ODD ? 1 : 2;
+        rs->tess_ccw = ds->tess.winding == NVG_WINDING_COUNTER_CLOCKWISE;
+        rs->tess_factor_step = ds->tess.factor_step == NVG_TESS_FACTOR_PER_PATCH;
+        rs->tess_max_factor = ds->tess.max_factor ? ds->tess.max_factor : 16;
+    }
     return 0;
 }
 
@@ -339,7 +371,10 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     if (!r) { nvg_say(why, why_len, "the graphics layout could not be made"); return VK_ERROR_INITIALIZATION_FAILED; }
     VkPipelineVertexInputDivisorStateCreateInfoEXT dv = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_DIVISOR_STATE_CREATE_INFO_EXT, NULL, p->ndiv, p->div };
     VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, p->ndiv ? &dv : NULL, 0, p->nvb, p->vb, p->nva, p->va };
-    VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0, topo[key & 3], VK_FALSE };
+    const int tess = p->desc.tess.control_points != 0;
+    VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
+                                                  tess ? VK_PRIMITIVE_TOPOLOGY_PATCH_LIST : topo[key & 3], VK_FALSE };
+    VkPipelineTessellationStateCreateInfo ts = { VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO, NULL, 0, p->desc.tess.control_points };
     VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
     VkPipelineRasterizationStateCreateInfo rz = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, NULL, 0,
         key >> 3 & 1 ? VK_TRUE : VK_FALSE, p->desc.rasterization ? VK_FALSE : VK_TRUE, key >> 2 & 1 ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL,
@@ -356,10 +391,11 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
         VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
         VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
         VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE };
-    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, sizeof dyn / sizeof *dyn, dyn };
+    /* a patch list has its own topology class: the last two states (topology, restart) are not dynamic then */
+    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, (uint32_t)(sizeof dyn / sizeof *dyn) - (tess ? 2u : 0u), dyn };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
-    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, &vi, &ia, NULL, &vp, &rz, &ms,
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, &vi, &ia, tess ? &ts : NULL, &vp, &rz, &ms,
                                         (p->depth_vk || p->stencil_vk) ? &dss : NULL, &cb, &dy, r->layout, VK_NULL_HANDLE, 0,
                                         VK_NULL_HANDLE, -1 };
     nvg_say(why, why_len, "ok");
@@ -494,6 +530,7 @@ struct rcmd {
     float bias, slope, bias_clamp, blend[4];
     uint32_t dyn_dirty;   /* DYN_*: the groups of dynamic state to record before the next draw */
     struct nvg_draw_cache dc;
+    const struct nvg_buffer *tess_buf; uint64_t tess_off, tess_stride; float tess_scale; int tess_scale_set;   /* the tessellation factor buffer and scale */
     struct stage s[NSTAGES];
 };
 
@@ -1274,6 +1311,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     if (nvg_cmd_args_prepare(c, L, cb, x->r->layout, VK_PIPELINE_BIND_POINT_GRAPHICS)) return -1;
     if (st->uses_dirty) {   /* what the stage's shader may touch through its table */
         uint64_t stage_bit = s ? NVG_STAGE_FRAGMENT_SHADER : NVG_STAGE_VERTEX_SHADER;
+        if (!s && x->pipe && x->pipe->desc.tess.control_points) stage_bit |= NVG_STAGE_TESS_EVAL_SHADER;
         for (uint32_t i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) {
             if (!st->buf[i]) continue;
             struct nvg_hz_use u = { st->buf[i]->rid, 0, 0, 0, 0, stage_bit, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE | (st->buf[i]->accel ? NVG_ACCESS_AS_READ : 0), 0 };
@@ -1414,7 +1452,17 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     if (!x || c->error) return VK_NULL_HANDLE;
     struct nvg_render_pipeline *p = x->pipe;
     if (!p) { nvg_cmd_fail(c, -1, "draw with no render pipeline"); return VK_NULL_HANDLE; }
-    if (prim > NVG_PRIM_TRIANGLE_STRIP) { nvg_cmd_fail(c, -1, "draw with primitive type %u", prim); return VK_NULL_HANDLE; }
+    if (prim > NVG_PRIM_PATCH) { nvg_cmd_fail(c, -1, "draw with primitive type %u", prim); return VK_NULL_HANDLE; }
+    const int tess = p->desc.tess.control_points != 0;
+    if (tess != (prim == NVG_PRIM_PATCH)) {
+        nvg_cmd_fail(c, -1, tess ? "a tessellated pipeline draws patches only (drawPatches), not primitive type %u" : "drawPatches with a pipeline that is not tessellated (primitive type %u)", prim);
+        return VK_NULL_HANDLE;
+    }
+    if (tess && !x->tess_buf) { nvg_cmd_fail(c, -1, "drawPatches with no tessellation factor buffer (setTessellationFactorBuffer)"); return VK_NULL_HANDLE; }
+    if (tess && ((ib != NULL) != (p->desc.tess.cp_index_type != NVG_TESS_CP_INDEX_NONE))) {
+        nvg_cmd_fail(c, -1, ib ? "drawPatches with a control point index buffer but a pipeline with no control point index type" : "drawPatches with no control point index buffer but a pipeline with a control point index type");
+        return VK_NULL_HANDLE;
+    }
     if (!x->pipe_checked) {   /* Metal's rule: the pipeline's attachment formats and sample count are the pass's */
         for (uint32_t i = 0; i < 8; i++)
             if (p->desc.color[i].pixel_format != x->pass_fmt[i]) {
@@ -1429,8 +1477,8 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
         x->pipe_checked = 1;
     }
-    uint32_t cls = prim_class[prim];
-    if (p->desc.topology_class && p->desc.topology_class != cls) {
+    uint32_t cls = tess ? NVG_TOPO_TRIANGLE : prim_class[prim];
+    if (!tess && p->desc.topology_class && p->desc.topology_class != cls) {
         nvg_cmd_fail(c, -1, "primitive type %u is not of the pipeline's topology class %u", prim, p->desc.topology_class);
         return VK_NULL_HANDLE;
     }
@@ -1446,11 +1494,25 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     struct rdev *r = x->r;
     if (vp != x->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vp); x->bound = vp; }
     if (x->dyn_dirty) dynamic_state(x, cb);
+    if (tess) {   /* topology and restart are the pipeline's; the control stage gets the factors' address and the scale by push words */
+        const VkPushConstantRange *pr = NULL;
+        nvg_device_graphics_layout(d, NULL, &pr);
+        uint32_t w[NVG_PUSH_CONSTANT_BYTES / 4];
+        memset(w, 0, sizeof w);
+        const float scale = x->tess_scale_set ? x->tess_scale : 1.0f;
+        memcpy(&w[NVG_TESS_PUSH_SCALE], &scale, sizeof scale);
+        uint64_t fa = x->tess_buf->address + x->tess_off;
+        w[NVG_TESS_PUSH_FACTORS] = (uint32_t)fa; w[NVG_TESS_PUSH_FACTORS + 1] = (uint32_t)(fa >> 32);
+        d->vk.CmdPushConstants(cb, x->r->layout, pr->stageFlags, 0, sizeof w, w);
+        struct nvg_hz_use fu = { x->tess_buf->rid, 0, 0, 0, 0, NVG_STAGE_TESS_CONTROL_SHADER, NVG_ACCESS_SHADER_READ, 0 };
+        if (use_add(x, &fu)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }
+    } else {
     int er;
     uint32_t restart = ib && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
     if (nvg_draw_cache_topology(&x->dc, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
     else x->st.binds_skipped++;
     if (er) r->CmdSetPrimitiveRestartEnable(cb, restart ? VK_TRUE : VK_FALSE);
+    }
     for (int s = 0; s < NSTAGES; s++) if (stage_bind(x, s, cb)) return VK_NULL_HANDLE;
     /* vertex buffers the vertex descriptor reads: the vertex stage's [[buffer(n)]] */
     struct stage *vs = &x->s[0];
@@ -1486,6 +1548,50 @@ int nvg_render_draw(struct nvg_cmd *c, uint32_t prim, uint32_t start, uint32_t c
     if (!cb) return -1;
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
     x->r->CmdDraw(cb, count, instances, start, base_instance);
+    return 0;
+}
+
+int nvg_render_set_tess_factors(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t offset, uint64_t instance_stride)
+{
+    struct rcmd *x = enc(c, "setTessellationFactorBuffer");
+    if (!x) return -1;
+    if (b && (offset % 2 || offset > b->length)) { nvg_cmd_fail(c, -1, "tessellation factor buffer offset %llu (half factors, buffer of %llu bytes)", (unsigned long long)offset, (unsigned long long)b->length); return -1; }
+    if (instance_stride) { nvg_cmd_fail(c, -1, "tessellation factor instance stride %llu: per-instance factors are not supported", (unsigned long long)instance_stride); return -1; }
+    x->tess_buf = b; x->tess_off = offset; x->tess_stride = instance_stride;
+    return 0;
+}
+void nvg_render_set_tess_factor_scale(struct nvg_cmd *c, float scale)
+{
+    struct rcmd *x = enc(c, "setTessellationFactorScale");
+    if (!x) return;
+    x->tess_scale = scale; x->tess_scale_set = 1;
+}
+
+int nvg_render_draw_patches(struct nvg_cmd *c, uint32_t patch_start, uint32_t patch_count, const struct nvg_buffer *patch_index,
+                            const struct nvg_buffer *cp_index, uint64_t cp_index_offset, uint32_t instances, uint32_t base_instance)
+{
+    struct rcmd *x = enc(c, "drawPatches");
+    if (!x) return -1;
+    struct nvg_render_pipeline *p = x->pipe;
+    if (!p || !p->desc.tess.control_points) { nvg_cmd_fail(c, -1, "drawPatches with %s", p ? "a pipeline that is not tessellated" : "no render pipeline"); return -1; }
+    if (patch_index) { nvg_cmd_fail(c, -1, "drawPatches with a patch index buffer: not supported"); return -1; }
+    if (patch_start) { nvg_cmd_fail(c, -1, "drawPatches with patchStart %u: the patch numbering of a start other than 0 is not measured", patch_start); return -1; }
+    const uint32_t n = p->desc.tess.control_points;
+    if (patch_count > 0xffffffffu / n) { nvg_cmd_fail(c, -1, "drawPatches: %u patches of %u control points overflow", patch_count, n); return -1; }
+    uint32_t isz = p->desc.tess.cp_index_type == NVG_TESS_CP_INDEX_UINT32 ? 4 : 2;
+    if (cp_index) {
+        if (cp_index_offset % isz) { nvg_cmd_fail(c, -1, "control point index buffer offset %llu is not a multiple of %u", (unsigned long long)cp_index_offset, isz); return -1; }
+        if (cp_index_offset > cp_index->length || (uint64_t)patch_count * n > (cp_index->length - cp_index_offset) / isz) {
+            nvg_cmd_fail(c, -1, "%u patches of control point indices at offset %llu read past the index buffer", patch_count, (unsigned long long)cp_index_offset);
+            return -1;
+        }
+    }
+    if (!patch_count || !instances) return 0;
+    VkCommandBuffer cb = nvg_render_prepare_draw(c, NVG_PRIM_PATCH, cp_index, cp_index_offset,
+                                                 p->desc.tess.cp_index_type == NVG_TESS_CP_INDEX_UINT32 ? NVG_INDEX_UINT32 : NVG_INDEX_UINT16);
+    if (!cb) return -1;
+    if (cp_index) x->r->CmdDrawIndexed(cb, patch_count * n, instances, 0, 0, base_instance);
+    else x->r->CmdDraw(cb, patch_count * n, instances, 0, base_instance);
     return 0;
 }
 
