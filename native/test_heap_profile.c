@@ -42,6 +42,24 @@ int main(void)
     CHECK(heap_extra_profile(&a) == 0);
     a.flags = 0xc000u; a.attr = 0x22005u;
     CHECK(heap_extra_profile(&a) == 0);
+    /* NVIDIA's GL depth/stencil renderbuffer (E4b-1, 256x256 D24S8): type 1, the two observed attr words only */
+    {
+        struct nvg_heap_alloc d = mk(0xc000u, 0x222004u, 4, 0x50000, 0);
+        d.owner = 0x474c0000u; d.range_end = 0; d.type = 1; d.width = d.height = 256;
+        CHECK(gl_depth_profile(&d) == 1 && heap_extra_profile(&d) == 1 && gl_image_profile(&d) == 0);
+        d.attr = 0x2222004u;
+        CHECK(gl_depth_profile(&d) == 1 && heap_extra_profile(&d) == 1);
+        d.attr = 0x2222005u;
+        CHECK(gl_depth_profile(&d) == 0 && heap_extra_profile(&d) == 0);
+        d.attr = 0x222004u; d.owner = 0x474c0463u;          /* only the ICD tag was observed */
+        CHECK(gl_depth_profile(&d) == 0);
+        d.owner = 0x474c0000u; d.type = 2;
+        CHECK(gl_depth_profile(&d) == 0);
+        d.type = 1; d.width = 0;                            /* eglcore names the extent */
+        CHECK(gl_depth_profile(&d) == 0);
+        d.width = 256; d.flags = 0x4000u;
+        CHECK(gl_depth_profile(&d) == 0);
+    }
     a.attr = 0x22004u; a.type = 1;
     CHECK(heap_extra_profile(&a) == 0);
     a.type = 0; a.alignment = 4096;
