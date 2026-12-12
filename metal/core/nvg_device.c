@@ -360,9 +360,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                   has_ext(ext, ne, "VK_KHR_ray_query") && has_ext(ext, ne, "VK_KHR_deferred_host_operations");
     /* texture buffers (MTLTextureTypeTextureBuffer): a [[texture(n)]] reads its descriptor from set 0 (32+n, 480+n), which holds images, so the
      * bands become VK_EXT_mutable_descriptor_type bindings of {image, texel buffer}. pb47 (K1 24H241) measured the layout's resolved words
-     * equal to the fixed layout's with this change (same fingerprints), but no kernel has run on a mutable layout: opt-in, NVG_TEXEL_BUFFER=1 */
+     * equal to the fixed layout's with this change (same fingerprints). K1 12-12: texture_buffer_offsets passes on the GPU, also together with
+     * NVG_TESSELLATION=1, so it is the default where the driver has VK_EXT_mutable_descriptor_type; NVG_TEXEL_BUFFER=0 turns it off */
     const char *tb_env = getenv("NVG_TEXEL_BUFFER");
-    const int texel_env = tb_env && tb_env[0] == '1';
+    const int texel_env = !(tb_env && tb_env[0] == '0');
     const int probe_mut = ((info->flags & NVG_DEV_PROBE) || texel_env) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);

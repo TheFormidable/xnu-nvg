@@ -511,10 +511,10 @@ VkResult nvg_shader_compute_plan(struct nvg_shader *s, const struct nvg_shader_f
     /* the state block of the compute layout (pb40b: the storage-buffer state on the table layout faulted, Xid 13;
      * pb40c measured the table layout's): only a layout whose state an export has shown */
     uint64_t fp = lr_fp(&s->layout);
-    if (fp != NVG_S3_TABLE_LAYOUT_FP && fp != NVG_S3_ARGS_LAYOUT_FP) {
+    if (fp != NVG_S3_TABLE_LAYOUT_FP && fp != NVG_S3_ARGS_LAYOUT_FP && fp != NVG_S3_ARGS_TESS_LAYOUT_FP) {
         if (error) *error = fmt("nvg_shader: no measured S3 compute state for layout %016llx (measured: %016llx pb40c, "
-                                "%016llx pb41)", (unsigned long long)fp, (unsigned long long)NVG_S3_TABLE_LAYOUT_FP,
-                                (unsigned long long)NVG_S3_ARGS_LAYOUT_FP);
+                                "%016llx pb41, %016llx pb50)", (unsigned long long)fp, (unsigned long long)NVG_S3_TABLE_LAYOUT_FP,
+                                (unsigned long long)NVG_S3_ARGS_LAYOUT_FP, (unsigned long long)NVG_S3_ARGS_TESS_LAYOUT_FP);
         nvg_shader_stage_free(k);
         return VK_ERROR_INITIALIZATION_FAILED;
     }

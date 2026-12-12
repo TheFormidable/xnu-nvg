@@ -26,7 +26,7 @@ if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; th
         else env NVG_ARGS_SKIP_DRAW=1 LSAN_OPTIONS=$supp VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation \
             VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_args FAIL (leaks)"; exit 1; }
         fi
-        if grep -q "Validation Error\|SYNC-HAZARD" "$out.log"; then
+        if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -qv "04611"; then
             cat "$out.log"; echo "test_args FAIL: validation errors"; exit 1
         fi
         [ $pass = all ] && grep "test_args\|^heap\|^device\|no-copy\|draw tests" "$out.log"

@@ -15,6 +15,10 @@ OUT=$1; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 VK=${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}
 [ -r "$VK/vulkan/vulkan_core.h" ] || { echo "NVGMETAL_BUILD NO_VULKAN_HEADERS: $VK"; exit 2; }
 [ -f "$X/build/libair2nvvm.a" ] && [ -f "$X/build/libair2nvvm.link" ] || { echo "NVGMETAL_BUILD NO_AIR2NVVM: run research/nvvm_graphics/air2nvvm/build_macos.sh first"; exit 2; }
+# a stale libair2nvvm.a (older than its sources or its header) read with the new frontal gave "the reflection has no resources" on every pipeline (K1 12-dic)
+for f in "$R"/air2nvvm/air2nvvm.cpp "$R"/air2nvvm/air2nvvm_api.h; do
+  [ ! "$f" -nt "$X/build/libair2nvvm.a" ] || { echo "NVGMETAL_BUILD STALE_AIR2NVVM: $f is newer than build/libair2nvvm.a; run research/nvvm_graphics/air2nvvm/build_macos.sh again"; exit 2; }
+done
 [ -f "$X/build/libnvg_vulkan.dylib" ] || echo "note: build/libnvg_vulkan.dylib is missing; the bundle's link will dangle until it is built"
 o=$(mktemp -d); trap 'rm -rf "$o"' EXIT
 arch=$(uname -m)
