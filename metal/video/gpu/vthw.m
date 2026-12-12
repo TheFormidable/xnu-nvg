@@ -2,7 +2,7 @@
  * vthw [--sw] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
  *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first (K1 12-dic: our bundle stays at -12906 with it).
  *   --any: no requirement, VideoToolbox chooses (a stream our decoder leaves must still decode, on the CPU);
- *   --auto: make the Metal device and wait until NVGMetal has registered its decoder in this process (NVGMTLVideo.m).
+ *   --auto (or --metal): make the Metal device and wait until NVGMetal has registered its decoder in this process (NVGMTLVideo.m).
  * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
 #import <Foundation/Foundation.h>
@@ -73,7 +73,7 @@ int main(int c, char **a)
     for (; i < c && a[i][0] == '-'; i++) {
         if (!strcmp(a[i], "--sw")) sw = 1;
         else if (!strcmp(a[i], "--any")) sw = 2;
-        else if (!strcmp(a[i], "--auto")) {
+        else if (!strcmp(a[i], "--auto") || !strcmp(a[i], "--metal")) {
             id<MTLDevice> d = MTLCreateSystemDefaultDevice(); int ms = 0;
             while (!VTIsHardwareDecodeSupported('avc1') && ms < 5000) { usleep(50000); ms += 50; }
             printf("auto: %s, hardware H.264 %d HEVC %d after %d ms\n", d.name.UTF8String, VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1'), ms);
