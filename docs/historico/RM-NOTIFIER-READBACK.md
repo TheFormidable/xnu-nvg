@@ -6,4 +6,4 @@ Read exactly NvNotification slot 1 using 620.70.06 nvgputypes.h (16 bytes, info3
 
 Use a 384 KiB system allocation and full VA mapping, with fixed nonoverlapping reservations: ring [0,0x40000), command [0x40000,0x50000), semaphore [0x50000,0x51000), remaining padding. Same existing memory class and full-range DMA gate. Zero the full arena; keep 32768 GPFIFO entries. No command encoding, producer update, doorbell or fence execution. This is a reservation experiment, not distinct RM allocations or a production allocator. Expected 1,843,200 bytes verified (0x1c2000), 28 objects.
 
-Parallel ABI: strsignal implements Linux numbering and C-locale descriptions, with thread-local unknown/real-time text; no signal delivery or handlers. Expected 49 worker / 58 guest pending. No Fable changes.
+Parallel ABI: strsignal implements Linux numbering and C-locale descriptions, with thread-local unknown/real-time text; no signal delivery or handlers. Expected 49 worker / 58 guest pending. No reference-driver changes.

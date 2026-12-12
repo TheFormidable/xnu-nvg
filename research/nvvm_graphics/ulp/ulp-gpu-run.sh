@@ -17,7 +17,7 @@ mkdir -p "$D/blobs" "$D/io" || exit 2
 tar -xzf "$U/blobs.tgz" -C "$D/blobs" || exit 2
 CC="xcrun --sdk macosx clang -arch x86_64"
 $CC -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers \
-  -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" "$U/gpu_run.c" -o "$D/gpu_run" || exit 2
+  -I"${NVG_VULKAN_INCLUDE:-$HOME/xnu-nvg-work/build2/build/gpu-src/mesa/include}" "$U/gpu_run.c" -o "$D/gpu_run" || exit 2
 $CC -O2 -o "$D/cpu_run" "$U/cpu_run.c" -lm || exit 2
 ICD=$X/build/libnvg_vulkan.dylib
 [ -f "$ICD" ] || { echo "no $ICD"; exit 2; }

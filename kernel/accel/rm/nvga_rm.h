@@ -66,7 +66,7 @@ struct nvga_rm_sem {
  * copy engine of NVGA's device, its CE object, a pushbuffer and notifiers in system memory, and a timeline semaphore
  * surface bound to the channel so that waits wake by REGISTER_WAITER callback instead of polling. Page-on/off copy
  * between the plane's video memory and two RM-owned system-memory staging buffers; the kext copies staging <-> the
- * IOSurface pages with its existing sys.copy (the CE never sees the surface's pages, as in the fork's staging). */
+ * IOSurface pages with its existing sys.copy (the CE never sees the surface's pages, as in the reference driver's staging). */
 #define NVGA_CE_STAGE_MAX   (8ull << 20)  /* one staging buffer; two of them, pipelined                          */
 #define NVGA_CE_STAGE_MIN   (1ull << 20)  /* what is tried when 8 MiB of system memory is not there              */
 #define NVGA_CE_PB_BYTES    0x10000u      /* pushbuffer ring                                                      */

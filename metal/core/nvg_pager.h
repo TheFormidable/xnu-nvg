@@ -4,7 +4,7 @@
  *
  * Why: the soft VRAM gate (nvg_vramgate.h) decides that a NEW allocation goes to system memory; this decides what
  * ALREADY resident goes there to make room, so a long-running app does not fall off the card after its first few
- * hundred MB of textures. Reference for the behaviour: the fork's res2 pager (plugin/NVMTLObjects.m,
+ * hundred MB of textures. Reference for the behaviour: the reference driver's res2 pager (plugin/NVMTLObjects.m,
  * nvmtl_res2_nowait.h); the policy below is written from its documented rules, not from its code.
  *
  * Rules:
@@ -12,7 +12,7 @@
  *    (use_epoch <= drained_epoch) are candidates; never a render target of the current frame (pinned);
  *  - the least recently used go first; among equally old ones the larger first (fewer moves for the same bytes);
  *  - an image used in the last `protect` epochs is left alone unless that is not enough (the second pass relaxes
- *    it, `force` in the request, as the fork forces when the driver itself refused an allocation);
+ *    it, `force` in the request, as the reference driver forces when the driver itself refused an allocation);
  *  - tiny images (< NVG_PG_MIN_BYTES) are not worth a copy: they never move;
  *  - the pick stops as soon as the bytes asked for are covered.
  * What the caller does after the pick (copy to system memory, rewrite the descriptor slot, defer freeing the old

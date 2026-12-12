@@ -1,8 +1,8 @@
 # Especificación de comportamiento del frontal de NVGMetal (censo SPI)
 
-**Versión:** 2 (2026-12-03): MetalTest `tests`, `extra` y la escena en ventana con CAMetalLayer. **Fuente:** `spi-census-MetalTest.json` en esta carpeta: mensajes que recibieron las clases del plugin mientras corría MetalTest `--tests-only --seed 7` con el plugin del fork en modo propietario (45 PASS). El análisis está en [../10-censo-spi-y-capacidades-mac.md](../10-censo-spi-y-capacidades-mac.md).
+**Versión:** 2 (2026-12-03): MetalTest `tests`, `extra` y la escena en ventana con CAMetalLayer. **Fuente:** `spi-census-MetalTest.json` en esta carpeta: mensajes que recibieron las clases del plugin mientras corría MetalTest `--tests-only --seed 7` con el plugin de la referencia en modo propietario (45 PASS). El análisis está en [../10-censo-spi-y-capacidades-mac.md](../10-censo-spi-y-capacidades-mac.md).
 
-**Cómo se usa:** cada selector de este documento es algo que Metal o una app pidió de verdad. NVGMetal lo implementa a partir de la semántica que se indica, no del código del fork. La columna "prueba" dice qué lo verifica. Un selector que llegue a NVGMetal y no esté aquí se registra siempre, y en `NVG_STRICT=1` es un fallo visible ([01](../01-contrato-metal.md) §2.2).
+**Cómo se usa:** cada selector de este documento es algo que Metal o una app pidió de verdad. NVGMetal lo implementa a partir de la semántica que se indica, no del código de la referencia. La columna "prueba" dice qué lo verifica. Un selector que llegue a NVGMetal y no esté aquí se registra siempre, y en `NVG_STRICT=1` es un fallo visible ([01](../01-contrato-metal.md) §2.2).
 
 ## 1. Estructura de clases
 
@@ -26,7 +26,7 @@
 | `maxTextureLayers` | máximo de capas de un array de texturas | `maxImageArrayLayers` | `texture_arrays` |
 | `supportsInt64` | aritmética de 64 bits en shaders | feature `shaderInt64` | `int64` |
 
-**b) Los hereda NVGMetal de `MTLIOAccelDevice` sin override.** El fork tampoco los implementa: la clase de Apple responde con lo que lee del registro de IOKit del acelerador.
+**b) Los hereda NVGMetal de `MTLIOAccelDevice` sin override.** La referencia tampoco los implementa: la clase de Apple responde con lo que lee del registro de IOKit del acelerador.
 
 `lazyInitialize`, `supportLazyInitialization`, `updateGPUSelectionProperties`, `getBuiltInGPUProperties:transferRate:`, `initialKernelCommandShmemSize`, `initialSegmentListShmemSize`, `isBuiltIn`, `isHeadless`, `isLowPower`, `isRemovable`, `isSlotted`, `supportsVertexAmplification`.
 
@@ -38,7 +38,7 @@ Consecuencia: estas respuestas dependen de las propiedades que publica el kext e
 
 ## 3. Contrato por clase (MetalTest)
 
-Lista completa de lo que recibieron las clases del plugin y que el plugin implementa: 141 pares. Se excluyen los heredados de Apple, los métodos de `NSObject` y la mecánica interna del fork (`nvmtl*`, `nv*`). † = no aparece en las cabeceras públicas según el filtro (ver §2c).
+Lista completa de lo que recibieron las clases del plugin y que el plugin implementa: 141 pares. Se excluyen los heredados de Apple, los métodos de `NSObject` y la mecánica interna de la referencia (`nvmtl*`, `nv*`). † = no aparece en las cabeceras públicas según el filtro (ver §2c).
 
 **NVMTLDevice** (53): `areProgrammableSamplePositionsSupported`†, `areRasterOrderGroupsSupported`†, `argumentBuffersSupport`, `counterSets`, `currentAllocatedSize`, `featureProfile`†, `hasUnifiedMemory`, `heapBufferSizeAndAlignWithLength:options:`, `initWithAcceleratorPort:`†, `isDepth24Stencil8PixelFormatSupported`†, `maxBufferLength`, `maxComputeThreadgroupMemory`†, `maxTextureLayers`†, `maxThreadgroupMemoryLength`, `maxThreadsPerThreadgroup`, `name`, `newBufferWithLength:options:`, `newCommandQueue`, `newCommandQueueWithMaxCommandBufferCount:`, `newComputePipelineStateWithFunction:error:`, `newComputePipelineStateWithFunction:options:reflection:error:`†, `newDepthStencilStateWithDescriptor:`, `newFence`, `newHeapWithDescriptor:`, `newIndirectCommandBufferWithDescriptor:maxCommandCount:options:`, `newLibraryWithFile:error:`, `newLibraryWithURL:error:`, `newRenderPipelineStateWithDescriptor:error:`, `newRenderPipelineStateWithMeshDescriptor:options:reflection:error:`†, `newSamplerStateWithDescriptor:`, `newSharedEvent`, `newTextureWithDescriptor:`, `readWriteTextureSupport`, `recommendedMaxWorkingSetSize`, `supports32BitFloatFiltering`, `supports32BitMSAA`, `supportsBCTextureCompression`, `supportsCounterSampling:`, `supportsDynamicLibraries`, `supportsFamily:`, `supportsFunctionPointers`, `supportsFunctionPointersFromRender`, `supportsInt64`†, `supportsPrimitiveMotionBlur`, `supportsPullModelInterpolation`, `supportsQueryTextureLOD`, `supportsRaytracing`, `supportsRaytracingFromRender`, `supportsRenderDynamicLibraries`, `supportsShaderBarycentricCoordinates`, `supportsTextureSampleCount:`, `supportsVertexAmplificationCount:`, `targetDeviceArchitecture`†
 
@@ -84,7 +84,7 @@ Lista completa de lo que recibieron las clases del plugin y que el plugin implem
 
 ## 3b. Añadidos por `extra` y por la escena en ventana
 
-39 pares de contrato nuevos. Se excluyen `methodSignatureForSelector:` y `forwardingTargetForSelector:`, que son el mecanismo de reenvío del fork y no forman parte del contrato. Todo lo que queda es API pública de Metal, incluido Metal 4 (`MTL4CommandQueue`, allocator, residency sets), aunque el filtro de cabeceras no reconozca algunos métodos.
+39 pares de contrato nuevos. Se excluyen `methodSignatureForSelector:` y `forwardingTargetForSelector:`, que son el mecanismo de reenvío de la referencia y no forman parte del contrato. Todo lo que queda es API pública de Metal, incluido Metal 4 (`MTL4CommandQueue`, allocator, residency sets), aunque el filtro de cabeceras no reconozca algunos métodos.
 
 **NVMTLDevice** (11): `newCommandAllocator`, `newCommandBuffer`, `newComputePipelineStateWithDescriptor:error:`, `newComputePipelineStateWithDescriptor:options:reflection:error:`, `newCounterSampleBufferWithDescriptor:error:`, `newDynamicLibrary:error:`, `newMTL4CommandQueue`, `newResidencySetWithDescriptor:error:`, `newTextureWithDescriptor:iosurface:plane:`, `sampleTimestamps:gpuTimestamp:`, `supportsRasterizationRateMapWithLayerCount:`
 

@@ -151,10 +151,10 @@ configuración de arranque o funcionamiento de la reconstrucción independiente 
 
 - **F1 (puente por OpenCore), dos intentos:** OpenCore no inyectó `NVGFramebufferBridge.kext` ("Prelinked injection ... Invalid
   Parameter"): depende de IOGraphicsFamily, que solo está en SystemKernelExtensions.kc y no en el BootKC donde inyecta
-  OpenCore. Ningún kext que enlace IOFramebuffer puede ir por `Kernel → Add`. El Mac no se colgó: el NVRM del fork subió
+  OpenCore. Ningún kext que enlace IOFramebuffer puede ir por `Kernel → Add`. El Mac no se colgó: el NVRM de la referencia subió
   GSP, publicó el nub y nadie lo tomó; WindowServer arrancó sin pantalla. Sin pánico. F1b instala el puente en el auxKC
   y usa `k1_usb.sh f1 --aux` (el stick no inyecta ningún kext NVIDIA, solo los boot-args, con `nvgfbpattern=1`).
-- **Efecto en el arranque normal siguiente:** el guardián de arranque del fork (`nullmoth-nv-starts`) contó los dos F1 sin
+- **Efecto en el arranque normal siguiente:** el guardián de arranque de la referencia (su contador de arranques en NVRAM) contó los dos F1 sin
   pantalla y el tercer arranque salió con su driver apagado (NVRMBootFB, sin aceleración); se borró solo y el siguiente
   arranque normal lo recupera. Un F1 sin pantalla vuelve a contar; K1 (`-nvoff`) no cuenta.
 - **boot-args:** el OpenCore interno escribe los suyos en cada arranque (comprobado: tras F1, `kern.bootargs` = los del
@@ -211,7 +211,7 @@ token opaco) y 4 (open_rmt_for_task) quedan para después de validar K1 y K1+NVG
 
 ## 9. Primer arranque K1 completo (2026-12-04, build5)
 
-- El arranque llega al escritorio con XnuNvgRM inyectado: módulo RM iniciado, GPU sondeada ("ready"), NVRM del fork
+- El arranque llega al escritorio con XnuNvgRM inyectado: módulo RM iniciado, GPU sondeada ("ready"), NVRM de la referencia
   ausente. **L1 PASS**: versión 620.70.06, card-info 10de:2d83, cliente raíz 0xc1d00001, BAR0 0xf8000000 (64 MiB), BAR1
   0x840000000 (64 MiB).
 - **L2 (03:45:56–57, 1,1 s):** `kgspInitRm` devolvió NV_OK, es decir, **el GSP-RM arrancó con nuestra capa** por primera
@@ -219,7 +219,7 @@ token opaco) y 4 (open_rmt_for_task) quedan para después de validar K1 y K1+NVG
   cacheada) y `os_map_kernel_space` rechazaba la dirección 0. Linux devuelve PAGE_OFFSET; corregido en 150e752 (solo se
   rechaza 0 sin caché, como Linux).
 - **Pantalla congelada (03:45:57):** el framebuffer de firmware (GOP en BAR1+0) deja de verse en cuanto el GSP-RM toma la
-  GPU, igual que el parpadeo en negro del fork antes del escritorio. Hasta que NVGDisplay tome la pantalla, todo arranque
+  GPU, igual que el parpadeo en negro de la referencia antes del escritorio. Hasta que NVGDisplay tome la pantalla, todo arranque
   K1 pierde la imagen en L2; la sesión remota sigue funcionando.
 - **Hallazgos de la exploración (bloques A–H, `runs/k1-try7/explore`):** los stubs ACPI (rsdp, _DSM, _DOD) no son
   fatales; tres aperturas repetidas no pierden objetos IOKit (ioclasscount estable); "iovaspaceDestruct_IMPL: 1 left-over
@@ -326,7 +326,7 @@ escalera en vivo (L1–L5) dio la causa probable: BAR1 mide **64 MiB** (0x840000
 BAR1, todas las lecturas devuelven **0xbad0ac00** y las escrituras se pierden; con 64 MiB el RM ni siquiera encuentra
 espacio virtual en BAR1. USERD y el doorbell de NVKMS van por BAR1, por eso el canal no avanza. El OpenCore del stick
 tiene `Booter > Quirks > ResizeAppleGpuBars = 0` (los BAR al mínimo que admite la tarjeta, 64 MiB). El driver de
-NullMoth, la única configuración probada en esta tarjeta, agranda BAR1 a 8 GiB antes de arrancar la GPU.
+la referencia, la única configuración probada en esta tarjeta, agranda BAR1 a 8 GiB antes de arrancar la GPU.
 
 ### D-K31. Tamaño de BAR1
 
@@ -341,7 +341,7 @@ NullMoth, la única configuración probada en esta tarjeta, agranda BAR1 a 8 GiB
 ### D-K32. NVGRM redimensiona y coloca BAR1
 
 El firmware deja BAR1 en 64 MiB (la capacidad ReBAR de la 5050, en 0x134, ofrece de 64 MiB a 8 GiB: máscara 0x3fc0)
-y macOS lo mantiene ahí, debajo de la pantalla de arranque. En el arranque normal, NullMoth lo agranda a 8 GiB y lo
+y macOS lo mantiene ahí, debajo de la pantalla de arranque. En el arranque normal, la referencia lo agranda a 8 GiB y lo
 mueve a 0x7c00000000, con BAR3 en 0x7e00000000 y la ventana prefetchable del root port alrededor (su log del
 2026-12-04 16:35Z; la ventana de 64 bits del host bridge llega a 0x7fffffffff). Linux haría lo mismo con
 `nv_resize_pcie_bars()` y el núcleo PCI. En macOS nadie lo hace, así que lo hace la capa, escrito desde la
@@ -356,7 +356,7 @@ especificación PCIe:
   `base` no está alineada o no está por encima de 4 GiB, el rango pasa de los bits de dirección de la CPU, otro
   dispositivo PCI tiene memoria en el rango nuevo o en la ventana vieja del puente.
 - Tras un FLR (xnvgflr) se vuelven a escribir el tamaño y las direcciones.
-- La consola GOP queda fuera de BAR1 (como en NullMoth): lo que macOS siga escribiendo en 0x840000000 ya no llega a la
+- La consola GOP queda fuera de BAR1 (como en la referencia): lo que macOS siga escribiendo en 0x840000000 ya no llega a la
   tarjeta. D-K30 lo registrará como "not this GPU's console".
 - Migas `bar1-placed` / `bar1-left` y líneas `NVRM: BAR1 placement…` en el log.
 - La consola GOP no se mueve con la ventana: su memoria de vídeo sigue en el mismo desplazamiento. `nv_get_screen_info`
@@ -379,7 +379,7 @@ Datos: autodump `20261204T174054Z` (t45, t120), log hasta 12:44:18 hora local y 
   no reservó la consola y NVKMS informó `vtFb base 0x0 size 0`.
 - A los 278 s WindowServer provocó un pánico en `IOFramebuffer::open + 0x56b`: `getProvider()` devolvió NULL y open
   lo usa para `setProperty("AAPL,gray-value", …)`. Es un IOFramebuffer publicado sin proveedor o ya desconectado. En
-  ese arranque cargaron del auxKC del disco el NVRMFB de NullMoth ("driver off - firmware framebuffer … in BAR1 lights
+  ese arranque cargaron del auxKC del disco el NVRMFB de la referencia ("driver off - firmware framebuffer … in BAR1 lights
   the screen", sobre la dirección vieja) y NVGFramebuffer ("holding VGA's framebuffer category"); el log se corta
   antes del pánico y no dice cuál fue.
 - El texto "Boot args:" del informe de pánico se corta en 255 bytes; `kern.bootargs` del autodump tiene los
@@ -397,11 +397,11 @@ Datos: autodump `20261204T174054Z` (t45, t120), log hasta 12:44:18 hora local y 
 
 ### D-K35. IODeviceMemory sigue a los BAR movidos
 
-En el sexto arranque, el probe del NVRMBootFB de NullMoth encontró la consola "in BAR1" en 0x840000000 después del
+En el sexto arranque, el probe del NVRMBootFB de la referencia encontró la consola "in BAR1" en 0x840000000 después del
 traslado: la lista IODeviceMemory del IOPCIDevice seguía con el BAR1 viejo de 64 MiB. Es lo que leen los
 framebuffers y la propia `nvxnu_kpi_pci_info`. Tras colocar BAR1, la capa sustituye la entrada de cada BAR movido
 (etiqueta = registro del BAR, como IOPCIFamily) por el rango nuevo y reemplaza la lista con `setDeviceMemory`, como
-hace el NVRM de NullMoth en el arranque normal (`IODeviceMemory` BAR1 0x7c00000000, 8 GiB).
+hace el NVRM de la referencia en el arranque normal (`IODeviceMemory` BAR1 0x7c00000000, 8 GiB).
 
 ## 15. Séptimo arranque K1 (2026-12-04 ~18:08Z, build13: D-K34 + D-K35)
 
@@ -416,9 +416,9 @@ máscara de los bits indicadores y la traducción de D-K32 siguen activas con am
 
 Sin rastro en disco (ni pánico en NVRAM, ni log, ni autodump): reinicio duro. En AMD, una transacción PCIe fallida
 hacia la GPU puede acabar en un reinicio inmediato de la plataforma, y D-K34 hacía que la consola verbosa leyera y
-escribiera en la BAR1 nueva mientras el RM y la GSP ponen en marcha la tarjeta. NullMoth hace lo contrario en este
+escribiera en la BAR1 nueva mientras el RM y la GSP ponen en marcha la tarjeta. la referencia hace lo contrario en este
 mismo Mac: tras colocar BAR1 silencia la consola (`setConsoleInfo(NULL, kPEDisableScreen)`) hasta que el framebuffer
-toma la pantalla. `xnvgcons` elige ahora: 1 (por defecto) silenciarla como NullMoth; 2 moverla a la BAR1 nueva
+toma la pantalla. `xnvgcons` elige ahora: 1 (por defecto) silenciarla como la referencia; 2 moverla a la BAR1 nueva
 (D-K34, el séptimo arranque); 0 dejarla escribir en la dirección vieja, que nadie decodifica (el sexto). En 0 y 1 la
 información de consola de la plataforma conserva la dirección vieja y `nv_get_screen_info` la traduce (D-K32).
 
@@ -497,9 +497,9 @@ en el undécimo).
   PAGEABLE_MEM_ACCESS y U5 UVM_REGISTER_GPU / UNREGISTER_GPU: todos ret 0, rmStatus 0x0. **nvidia-uvm registra la RTX
   5050 sobre NVGRM.**
 - CUDA (cuda-gate stage149-nvgrm 5c8e05b, `s148/k1-cuinit.sh`): k1cu2 rc 0. libcuda abre /dev/nvidia-uvm,
-  REGISTER_GPU y REGISTER_GPU_VASPACE rc 0, y **el primer kernel PTX corre en la GPU sin NullMoth** (1024/1024).
+  REGISTER_GPU y REGISTER_GPU_VASPACE rc 0, y **el primer kernel PTX corre en la GPU sin la referencia** (1024/1024).
   k1rt1 (fases 3479) rc 0: ray query, NVX PTX, NGX_INIT, DLSS SR, DLAA, RR, FG y MFG PASS en la sonda (UltraQuality no
-  disponible, igual que con el fork).
+  disponible, igual que con la referencia).
 - Ningún Xid ni assert de NVIDIA. WindowServer igual de principio a fin. Los printf del kext (RM, ukc, nvidia-uvm) no
   llegan al log unificado en este arranque: hará falta un anillo publicado en ioreg, como el nvg-log de NVGDisplay.
 
@@ -515,7 +515,7 @@ todas las rondas.
   recursos en cada evaluación, la GPU estaba ocupada un ~25 % (gr) y quedaba en P5, que es lo correcto. Con la
   reutilización de recursos de la sonda (01a44c3), gr ~57 % y la GPU sube sola a P0 (gpc ~2925–2955 MHz, dram 10001)
   sin PERF_BOOST. Al acabar vuelve a P8.
-- **DLSS en P0 frente a NullMoth (k1sus3).** GPU: SR 1,51 ms (stick 1,36), RR 3,17 (3,30), FG 2x 2,45 (2,71). p50
+- **DLSS en P0 frente al driver de referencia (k1sus3).** GPU: SR 1,51 ms (stick 1,36), RR 3,17 (3,30), FG 2x 2,45 (2,71). p50
   del fence: SR 3,90, RR 5,56, FG 4,93 ms. Están a la par; la diferencia que quedaba estaba en la sonda.
 - **Coste del RM por llamada (k1alloc, b03c4cb).** Desde un proceso nativo, sin ICD: control de CPU 7 µs, control del
   GSP ~151 µs p50, VRAM alloc ~19 µs y free ~21–26 µs, memoria de sistema alloc ~170 µs/MiB y free ~41 µs/MiB.
@@ -565,7 +565,7 @@ sin sudo desde la sesión del Mac, con 0 Xid y WindowServer 205 estable de princ
 - **NVGFramebuffer.** 26 modos; el id 1 es el preferido del EDID (1920x1080 a 60,000 Hz, clock 148500) y el arranque
   enciende en él. Después WindowServer elige 84,905 Hz y mueve allí la marca de modo por defecto (lo hace el lado de
   usuario; el kext la pone en el preferido). Dos 640x480 casi iguales salían duplicados: corregido en claude/nvgfb-f3.
-- **Metal sobre NVGAccelerator.** No se ejecutó: la prueba dependía del plugin y del traductor del fork.
+- **Metal sobre NVGAccelerator.** No se ejecutó: la prueba dependía del plugin y del traductor de la referencia.
 - **Coste de crear memoria de sistema por modo de caché (k1alloc 9761a2c, p50, µs).**
 
   | paso | 64 KiB | 4 MiB | 16 MiB |

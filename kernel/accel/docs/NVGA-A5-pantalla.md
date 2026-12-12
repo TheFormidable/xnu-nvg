@@ -1,7 +1,7 @@
 # NVGA-A5. Flips de NVGA en pantalla
 
 **Paquete 3 del reparto de NVGAccelerator** (`/mnt/project-files/nvga-reparto/PAQUETES.md`) · **Rama:**
-`claude/nvga-present` sobre `claude/nvga-a4-fork-reuse` (8143135) · **Estado:** compilado y probado en la nube; nada
+`claude/nvga-present` sobre `claude/nvga-a4-referencia-reuse` (8143135) · **Estado:** compilado y probado en la nube; nada
 cargado ni ejecutado en la tarjeta. Nada de este documento es operativo hasta su validación física.
 
 Leyenda (la del doc 0): **[DF]** demostrado físicamente, **[DC]** demostrado en CPU, **[C]** leído en código o en el KC,
@@ -180,7 +180,7 @@ lleva SSE).
 **Pipe activo (0.6.16, K1 12-11).** `transactionEnd` responde NotReady antes de `performTransaction` si el pipe no está
 activo (+0x298), y solo lo activa `init_framebuffer_resource` cuando `initFramebufferResource` (ranura 267) entrega
 memoria de vídeo que la familia puede cablear y mapear. La base no entrega ninguna: con el compositor de GPU la pantalla
-quedaba en negro. NVGA entrega un `NVGAVidMemory` marcado `fbres` (como el `NVDisplayPipe` del fork): `allocPhysical` y
+quedaba en negro. NVGA entrega un `NVGAVidMemory` marcado `fbres` (como el `NVDisplayPipe` de la referencia): `allocPhysical` y
 `commitIntoGPUPageTable` aceptan sin respaldar nada, porque ningún trabajo de GPU pasa por las tablas de la familia
 (A3m §4). `nvga-present` publica `pipe-active`, `pipe-wsaa-deferred` y `pipe-last-refusal`.
 

@@ -86,7 +86,7 @@ resto del bloque llega a NVGRM, que lo rechaza con su propio código (prueba de 
 
 - `NVGARMCarrier`: `IOService` sin métodos propios; `rmc_start` crea hasta 32 (`init`, `attach(acelerador)`,
   `start(acelerador)`), cada uno con la propiedad `nvga-rmc-carrier` = índice, y publica `nvga-rmc-carriers`.
-- RM: el `XnuNvgRM` de la **misma función PCI** del acelerador (la spec describe en el fork un "si no, el primero";
+- RM: el `XnuNvgRM` de la **misma función PCI** del acelerador (la spec describe en la referencia un "si no, el primero";
   en NVGA el probe ya exige el RM en la misma función, y el de otra GPU abriría otra tarjeta).
 - Cliente: `rm->callPlatformFunction("nvgRmNewClient", false, task, (void *) kind, &uc, securityID)` (§8.1).
 - Sondeo al arrancar: la misma llamada sin puntero de salida debe responder `kIOReturnBadArgument`; el resultado se
@@ -277,8 +277,8 @@ Falta: `build_kext.sh` en el Mac y las pruebas de aceptación de las specs 02, 0
 Todo el código y la documentación de A8 se escribieron a partir de: (a) la especificación de comportamiento de la sala
 limpia (`nvaccel-sala-limpia/spec/` 00–09 y 99); (b) el código y los documentos de xnu-nvg de esta rama
 (`kernel/accel` y `kernel/xnu`, incluido NVGRM y `nvg_rm_ptrs.h`); (c) las cabeceras públicas de Kernel.framework
-del MacOSX11.3.sdk, solo para compilar. No se ha leído, buscado ni descargado código de NullMoth ni del fork
-(`nvidia-macos-driver`, `nvrm-accel.cpp`, `iofam/`, `re/`), ni se ha usado el Mac. De `propio/` solo se leyeron el
+del MacOSX11.3.sdk, solo para compilar. No se ha leído, buscado ni descargado código de la referencia ni de la referencia
+(`driver de referencia`, `nvrm-accel.cpp`, `iofam/`, `re/`), ni se ha usado el Mac. De `propio/` solo se leyeron el
 índice y los marcadores para decidir que ningún fragmento correspondía a estas piezas (§1).
 
 ### Decisión del integrador (ABI 1.4)
@@ -430,8 +430,8 @@ Escrito a partir de: (a) la especificación de la sala limpia, `nvaccel-sala-lim
 (`kernel/accel`: README, NVGA-A5, A6, A8, `nvga_present.cpp`, `nvga_gate.cpp`, la capa generada y sus campos) y
 NVGFramebuffer de la rama `main` de este repositorio (`kernel/nvgfb/src/NVGFramebuffer.cpp` y su `Info.plist.in`, para
 la clase publicada y sus propiedades); (c) las cabeceras públicas de Kernel.framework del MacOSX11.3.sdk, para compilar
-y para `kIOFBDependentIndexKey`. No se ha leído, buscado ni descargado código de NullMoth ni del fork
-(`nvidia-macos-driver`, `nvrm-accel.cpp`, `iofam/`, `re/`, ni `kernel/accel/fork/`), ni se ha usado el Mac.
+y para `kIOFBDependentIndexKey`. No se ha leído, buscado ni descargado código de la referencia ni de la referencia
+(`the reference driver`, `nvrm-accel.cpp`, `iofam/`, `re/`, ni `kernel/accel/reuse/`), ni se ha usado el Mac.
 
 ### 11.9 H7 resuelto: los campos de la familia, desde su código
 
@@ -505,7 +505,7 @@ compilan sin el árbol de NVIDIA; en `nvga_fam_fbreg.o` las lecturas y escritura
 extraídos reproducen byte a byte las dos tablas. Falta, como siempre, el K1 (§11.7).
 
 **Procedencia de H7:** solo los binarios de Apple de los KDK (IOAcceleratorFamily2, y las tablas de vtables y tamaños
-ya hechas desde ellos) y el código de xnu-nvg. Ningún offset viene del fork, de NullMoth ni de memoria; no se ha
+ya hechas desde ellos) y el código de xnu-nvg. Ningún offset viene de la referencia, de la referencia ni de memoria; no se ha
 leído nada de ellos.
 
 ## 12. `PerformanceStatistics` con datos del RM (spec 09 §2)
@@ -641,6 +641,6 @@ en especial `rm/nvga_rm.*`, `nvga_gate.cpp`, `nvga_surf.cpp` y `docs/NVGA-A6-pub
 `cuda-analisis/nvml/` (`nvml-analisis.md`, `rm-controles-nvml.txt`); (d) las cabeceras públicas y el código del RM de
 NVIDIA open-gpu-kernel-modules en la etiqueta 620.70.06 (descargados de GitHub, clon parcial como `rm/host`); (e) las
 cabeceras de Kernel.framework del MacOSX11.3.sdk, solo para compilar. No se ha leído, buscado ni descargado código de
-NullMoth ni del fork (`nvidia-macos-driver`, `nvrm-accel.cpp`) por ninguna vía, ni se ha usado el Mac. La única pieza
+la referencia ni de la referencia (`driver de referencia`, `nvrm-accel.cpp`) por ninguna vía, ni se ha usado el Mac. La única pieza
 que no sale de la spec ni de NVIDIA son los nombres `vramUsedBytes`/`vramFreeBytes` (§12.1, T4). Todo lo nuevo es
 Apache-2.0, con `SPDX-License-Identifier` y línea de procedencia en cada fichero.

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * NGI v1, first slice (design 08 M1): nvg_runtime_open/close/error/vk/identity/caps over the existing in-process
- * facade, without changing it. It dlopens libnvg_vulkan.dylib (the same file MetalTest and the fork's proprietary route
+ * facade, without changing it. It dlopens libnvg_vulkan.dylib (the same file MetalTest and the reference driver's proprietary route
  * load), negotiates the ICD interface, and reads identity and capabilities from the driver itself: one VkInstance, the
  * one physical device, its API version and device extensions. No VkDevice, no submission.
  *
