@@ -96,6 +96,23 @@ size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t c
 /* Reads a file form; with want_global non-NULL, NVG_S3_KEYS_STALE unless its global key is that one. Slots checked. */
 int nvg_s3_keys_parse(const uint8_t *p, size_t n, const struct nvg_s3_keys *want_global, struct nvg_s3_keys *k);
 
+/* Tessellation (pb48, pb52): a pipeline of vertex + control + evaluation + fragment shaders. The keys follow what each stage
+ * reads of the previous one, so a donation compiles four stages together: the vertex and control stages as the driver's own
+ * compiler makes them from SPIR-V (nvg_s3_tess.h: a pass-through vertex stage and the control stage that sets the levels),
+ * the evaluation and fragment as twins that read what the real ones read. The vertex and control binaries are the product
+ * (the pipeline runs them as exported); of the evaluation and fragment only the keys are used, under which the NVuc of
+ * air2nvvm's shaders go. gtmpl is the pipeline's create info with its four stages in that order (its layout, patch list
+ * and fixed state kept, its modules ignored). Every stage is salted (nvg_s3_spv_salt). */
+struct nvg_s3_tess_donation {
+    uint8_t key[4][NVG_S3_KEY_SIZE];   /* vertex (slot 0), control (3), evaluation (4), fragment (1) */
+    uint8_t *data[4];                  /* the exported binary of each, malloc'd */
+    size_t size[4];
+};
+int nvg_s3_keys_donate_tess(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkGraphicsPipelineCreateInfo *gtmpl,
+                            const uint32_t *const spv[4], const size_t words[4], uint64_t salt, struct nvg_s3_tess_donation *out,
+                            VkResult *vk_result);
+void nvg_s3_tess_donation_free(struct nvg_s3_tess_donation *d);
+
 /* The key for an NVG_S3_STAGE_*, or NULL (also for a key k does not hold). */
 const uint8_t *nvg_s3_keys_for(const struct nvg_s3_keys *k, int stage);
 
