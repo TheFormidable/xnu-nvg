@@ -274,7 +274,7 @@ static void cast(const struct nvg_as *as, struct hit *out, uint32_t *words /* NR
     struct nvg_cmd *c = begin();
     CHECK(nvg_compute_begin(c) == 0);
     nvg_compute_set_kernel(c, KERNEL);
-    nvg_compute_set_buffer(c, 0, nvg_as_storage(as), 0);
+    nvg_compute_set_buffer(c, 0, nvg_as_query_storage(as), 0);
     nvg_compute_set_buffer(c, 1, RAYBUF, 0);
     nvg_compute_set_buffer(c, 2, RMBUF, 0);
     nvg_compute_set_buffer(c, 3, o, 0);
@@ -458,6 +458,17 @@ static void scene_tests(void)
         CHECK(finish(c));
         cast(t3, again, NULL);
         compare(again, "top level over compacted structures");
+        /* a primitive structure traced directly (Metal's intersect() on primitive_acceleration_structure): the query goes
+         * through its one-instance wrapper, so hits come back as instance 0, user id 0 */
+        {
+            struct hit prim[NRAYS];
+            cast(cq, prim, NULL);
+            int hits = 0, bad = 0;
+            for (int i = 0; i < NRAYS; i++) if (prim[i].type) { hits++; if (prim[i].type != 1 || prim[i].inst || prim[i].user) bad++; }
+            CHECK(hits > 0 && !bad);
+            CHECK(nvg_as_query_storage(cq) != nvg_as_storage(cq) && nvg_as_query_storage(t3) == nvg_as_storage(t3));
+            printf("  primitive structure traced through its wrapper: %d triangle hits, %d wrong\n", hits, bad);
+        }
         nvg_as_destroy(D, t3); nvg_as_destroy(D, cq); nvg_as_destroy(D, ct);
         nvg_buffer_destroy(D, cs);
     }
