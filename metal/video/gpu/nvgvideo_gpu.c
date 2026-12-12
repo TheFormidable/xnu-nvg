@@ -10,6 +10,7 @@
 #include "../nvg_nal.h"
 #include "../nvg_dpb.h"
 #include "../../../include/nvg_api.h"
+#include "../../../include/nvg_binding_abi.h"
 #include "nvg_md5.h"
 
 #define RUNTIME_DEFAULT "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal"
@@ -129,7 +130,7 @@ int main(int argc, char **argv)
     const char *(*err_fn)(const nvg_runtime *) = (const char *(*)(const nvg_runtime *))dlsym(h, "nvg_runtime_error");
     if (!open_fn || !vk_fn || !err_fn) { printf("%s: no nvg_runtime_* exports\n", rtp); return 1; }
     nvg_runtime *rt = NULL;
-    nvg_runtime_open_info oi = { { NVG_STRUCT_RUNTIME_OPEN_INFO, sizeof oi }, NVG_API_VERSION, 0, 0, 0, "nvgvideo-gpu" };
+    nvg_runtime_open_info oi = { { NVG_STRUCT_RUNTIME_OPEN_INFO, sizeof oi }, NVG_API_VERSION, NVG_BINDING_ABI_VERSION, 0, 0, "nvgvideo-gpu" };
     nvg_result r = open_fn(&oi, &rt);
     if (r) { const char *e = err_fn(rt); printf("nvg_runtime_open %d: %s\n", (int)r, e ? e : "?"); return 1; }
     nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
