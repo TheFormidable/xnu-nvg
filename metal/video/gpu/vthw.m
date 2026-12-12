@@ -1,10 +1,13 @@
 /* Decodes Annex B clips (.264/.265) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
- * vthw [--sw] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
- *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first. VideoToolbox offers the decoders of
- *   /Library/Video/Plug-Ins only to a process that asks for them so (K1 12-dic: -12906 without it).
+ * vthw [--sw] [--metal] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
+ *   --metal: MTLCopyAllDevices() first, as an app does (NVGMetal registers the decoder: frontal/NVGMTLVideo.m);
+ *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first (K1 12-dic: our bundle stays at -12906 with it).
+ * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
 #import <Foundation/Foundation.h>
 #import <VideoToolbox/VideoToolbox.h>
+#import <Metal/Metal.h>
+#include <dlfcn.h>
 #include "nvg_md5.h"
 #include "nvg_nal.h"
 static NSMutableArray *got; static int errs, ten; static OSStatus first;
@@ -63,8 +66,17 @@ static int clip(const char *path, int sw)
 int main(int c, char **a)
 {
     setvbuf(stdout, 0, _IOLBF, 0); int sw = 0, f = 0, i = 1;
+    const char *p = getenv("NVGVIDEO_PLUGIN");          /* register our decoder in this process */
+    if (p) { void *h = dlopen(p, RTLD_NOW); OSStatus (*r)(void) = h ? dlsym(h, "NVGVideoDecoder_Register") : NULL; int e = r ? r() : -1;
+             printf("plugin: register %d%s%s, hardware H.264 %d HEVC %d\n", e, r ? "" : " ", r ? "" : dlerror(), VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1')); }
     for (; i < c && a[i][0] == '-'; i++) {
         if (!strcmp(a[i], "--sw")) sw = 1;
+        else if (!strcmp(a[i], "--metal")) {   /* as an app: the Metal devices first; NVGMetal registers the decoder on a queue */
+            NSArray *d = MTLCopyAllDevices(); int k = 0;
+            while (k++ < 200 && !VTIsHardwareDecodeSupported('avc1')) usleep(10000);
+            printf("metal: %lu device(s) %s, hardware H.264 %d HEVC %d\n", (unsigned long)d.count, d.count ? [[d[0] name] UTF8String] : "",
+                   VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1'));
+        }
         else if (!strcmp(a[i], "--pro")) { VTRegisterProfessionalVideoWorkflowVideoDecoders(); printf("pro video workflow decoders registered\n"); }
         else { printf("unknown option %s\n", a[i]); return 2; }
     }
