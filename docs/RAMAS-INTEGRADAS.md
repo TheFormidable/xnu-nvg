@@ -10,3 +10,6 @@ Método: por cada rama, las líneas añadidas respecto a su base se buscaron en 
 **CUDA/NGX integrado (12-dic, rama `claude/recuperar-ramas`):** `claude/k1-cuda-ctx` y `claude/k1-ngx-reuse` (los 38 commits: forma de canal de libcuda, perfiles de heap 2 MiB VIDMEM / 41 MiB sysmem WC / notifier, MAP_FIXED, PERF_BOOST, gettid, `NVG_SLOW_US`) se fusionaron con `vfd.c` resuelto a mano contra `NVG_UNCERTAIN` y `NVG_EXTRA_REFUSE` (las validaciones se conservan: cada perfil nuevo exige su dueño y su tamaño exactos; no se quitó ninguna); los perfiles pasan a `rm_heap_profile.h`. Pruebas de host del ABI (`test_abi_runtime.sh`) en verde; sin validar en GPU (CUDA sigue en pausa, todo lo nuevo solo actúa ante las peticiones exactas de libcuda). Ya se pueden borrar todas.
 
 Borrado: `sh tools/borrar_ramas_restantes.sh` (solo git, con lease por SHA).
+
+## 12-dic (tarde)
+Todas las ramas restantes estaban contenidas o eran cabezas de PR fusionados por squash (#195–#218). PR #219 (GL3b `_ARB`) fusionado tras `gl/gld/test/run.sh` PASS. Resultados K1 de `claude/project-thread-8drylp` traídos a `k1-results/` (esa rama se conserva: hilo activo). Borrado: `tools/limpiar_ramas.sh`.
