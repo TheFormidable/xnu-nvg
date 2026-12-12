@@ -1,0 +1,2 @@
+bench_frame skipped: no Vulkan headers
+exit 0
