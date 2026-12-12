@@ -100,6 +100,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==(p->context?1u:0xbee07000u));   /* the TSG channel's error is memory, libcuda's form */
         a->object=0xbee04000u+channel_allocs++;p->cid=7;p->subdevice_id=1;a->status=0;return 0;
     }
+    if(a->cls==NVG_RM_COPY&&a->parent==0xbee04010u){   /* libcuda's copy object in its COPY4 channel, {0, 4} unchanged */
+        const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->root==0x1234&&a->size==8&&!p[0]&&p[1]==4);
+        a->object=0xbee20000u;a->status=0;return 0;
+    }
     if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE||a->cls==0x9072u||a->cls==0xcd40u||NVG_RM_VIDEO_CLASS(a->cls)){
         assert(a->root==0x1234&&a->parent==0xbee04000u);
         if(a->cls==NVG_RM_3D){uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&p[0]==2&&!p[1]&&p[2]==16&&!p[3]);p[3]=0x12;}
@@ -218,6 +222,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbee0cc00u){assert(a->parent==a->root);a->status=0;return 0;}
     assert(a->root==0x1234);
     if(a->object==0xbee04010u){assert(a->parent==0xbee03010u);a->status=0;return 0;}
+    if(a->object==0xbee20000u){assert(a->parent==0xbee04010u);a->status=0;return 0;}
     if(a->object==0xbee07000u){assert(a->parent==0x6789);notifier_frees++;a->status=0;return 0;}
     if(a->object==0xbee04000u||a->object==0xbee04001u){
         assert(a->parent==(a->object==0xbee04000u?0xbee03000u:0x6789u));channel_frees++;a->status=0;return 0;
@@ -2657,11 +2662,17 @@ int main(void){
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&bc)==-1&&*e==22);   /* a GRAPHICS TSG still needs its subcontext */
                 bc.parent=ct.object;bp.engine=0xe;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&bc)==-1&&*e==95);bp.engine=0;   /* unlisted engine */
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&bc)&&!bc.status&&bp.cid==9);
+                uint32_t ce_p[2]={0,5};   /* {version 0, instance}: only the TSG's own COPY4 */
+                struct nvg_rm_alloc64 ce={.root=oroot.object,.parent=bc.object,.object=0xfade1182,.cls=NVG_RM_COPY,.params=(uintptr_t)ce_p};
+                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ce)==-1&&*e==95);
+                ce_p[1]=4;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ce)&&!ce.status);
+                struct nvg_rm_free cef={.root=oroot.object,.parent=bc.object,.object=ce.object};
+                assert(!nvg_guest_root_free(oc,&cef)&&!cef.status);
                 struct nvg_rm_free bf={.root=oroot.object,.parent=ct.object,.object=bc.object};
                 assert(!nvg_guest_root_free(oc,&bf)&&!bf.status);
                 struct nvg_rm_free tf2={.root=oroot.object,.parent=oda.object,.object=ct.object};
                 assert(!nvg_guest_root_free(oc,&tf2)&&!tf2.status);
-                puts("RM_WORKER_CUDA_COPY_TSG_FIXTURE PASS: copy-engine TSG with own VA, bare channel inherits COPY4, GRAPHICS TSG still needs a subcontext");
+                puts("RM_WORKER_CUDA_COPY_TSG_FIXTURE PASS: copy-engine TSG with own VA, bare channel inherits COPY4, its copy object by instance, GRAPHICS TSG still needs a subcontext");
             }
             for(unsigned n=0;n<2;n++){
                 struct nvg_channel_params channel_p={ .fifo_offset=0x8000000,.fifo_entries=512,.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0,
