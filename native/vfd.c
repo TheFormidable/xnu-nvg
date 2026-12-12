@@ -2951,7 +2951,7 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     }
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
-        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u||arg->cls==NVG_RM_NVDEC?12:16)){
+        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:arg->cls==NVG_RM_NVDEC?NVG_BSP_PARAMS_BYTES:16)){
             fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=params_size size=%u\n",arg->cls,arg->parent,size);return 95;
         }
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
@@ -2971,15 +2971,15 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
              * Allocation only; no display modesetting controls. */
             if(p[0]>=32||p[2])return 95;
         }else if(arg->cls==NVG_RM_NVDEC){
-            /* RM wants its own size in the first word and picks the NVDEC from engineInstance (kernel_nvdec_engdesc.c):
-             * only the one the channel was made for. */
-            if(p[0]!=sizeof(struct nvg_nvdec_params)||p[1]>1||p[2]>=NVG_ENGINE_NVDEC_COUNT||c->engine!=NVG_ENGINE_NVDEC0+p[2]){
-                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=nvdec_params engine=%u\n",arg->cls,arg->parent,c->engine);return 95;
+            /* NV_BSP_ALLOCATION_PARAMETERS: its own size, prohibitMultipleInstances 0/1, one of the 8 NVDEC instances.
+             * RM picks the engine from the channel; the instance must agree with it, which RM checks itself. */
+            if(p[0]!=NVG_BSP_PARAMS_BYTES||p[1]>1||p[2]>=8){
+                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=bsp_params\n",arg->cls,arg->parent);return 95;
             }
         }else if(!(p[0]==2&&!p[1]&&p[2]==16&&!p[3])&&!(arg->cls==NVG_RM_COMPUTE&&!p[0]&&!p[1])){
             fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=gr_params\n",arg->cls,arg->parent);return 95;
         }
-    }else if(size||arg->cls==0x9072u||arg->cls==NVG_RM_NVDEC)return 95;
+    }else if(size||arg->cls==0x9072u)return 95;
     /* libcuda's compute object (k1cuctx18): NV_GR_ALLOCATION_PARAMETERS with version 0 and flags 0, and whatever its stack
      * held in size and caps. kgrobjConstruct does not read them; they reach the GSP in the alloc RPC as on Linux, where
      * RM copies the class's 16 bytes in and back out unchanged. So they go as they are and RM's 16 bytes come back. */
