@@ -926,7 +926,7 @@ static int resolve_pair_valid(struct rcmd *x)
     return x->depth.mode == x->stencil.mode || x->r->resolve.independentResolve;
 }
 
-static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int first, int last, VkImageLayout layout)
+static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int first, int last, VkImageLayout layout, VkImageLayout res_layout)
 {
     *o = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     if (!a->tex) return;
@@ -940,7 +940,7 @@ static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int firs
     if (last && a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE)) {
         o->resolveMode = a->mode;
         o->resolveImageView = a->res_view;
-        o->resolveImageLayout = layout;
+        o->resolveImageLayout = res_layout;   /* the resolve target is its own image: never the attachment's GENERAL */
     }
 }
 
@@ -981,12 +981,24 @@ static void segment_end(struct rcmd *x, int last)
     for (int i = 0; i < 2; i++)
         if (last && res_ds[i]->res && (res_ds[i]->store == NVG_STORE_RESOLVE || res_ds[i]->store == NVG_STORE_STORE_AND_RESOLVE) &&
             use_add(x, &res_ds[i]->res_use)) goto oom;
+    /* an attachment the segment also reads or writes another way (a texture sampled while it is the attachment, K1 24H241
+     * 18:03) is put in GENERAL by the tracker (nvg_hz_point): the pass must name that layout, not the attachment one
+     * (VUID-vkCmdBeginRendering-pRenderingInfo-09592, validation layers 1.4.3xx) */
+    VkImageLayout lay[3 + 8];
+    struct att *all[3 + 8] = { &x->depth, &x->stencil, NULL };
+    for (uint32_t i = 0; i < x->ncolor; i++) all[3 + i] = &x->color[i];
+    for (uint32_t i = 0; i < 3 + x->ncolor; i++) {
+        lay[i] = i < 2 ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        if (!all[i] || !all[i]->tex) continue;
+        for (size_t u = 0; u < x->nuses; u++)
+            if (x->uses[u].rid == all[i]->use.rid && x->uses[u].layout != all[i]->use.layout) { lay[i] = VK_IMAGE_LAYOUT_GENERAL; break; }
+    }
     if (nvg_cmd_point(c, x->uses, x->nuses)) { uses_reset(x); return; }
     uses_reset(x);
     VkRenderingAttachmentInfo col[8], dep, sten;
-    for (uint32_t i = 0; i < x->ncolor; i++) fill_att(&x->color[i], &col[i], first, last, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-    fill_att(&x->depth, &dep, first, last, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
-    fill_att(&x->stencil, &sten, first, last, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    for (uint32_t i = 0; i < x->ncolor; i++) fill_att(&x->color[i], &col[i], first, last, lay[3 + i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    fill_att(&x->depth, &dep, first, last, lay[0], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    fill_att(&x->stencil, &sten, first, last, x->ds_combined ? lay[0] : lay[1], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
     if (x->ds_combined) sten.imageView = x->depth.view;
     VkRenderingInfo ri = { VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, seg ? VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT : 0,
                            { { 0, 0 }, x->extent }, x->layers, 0, x->ncolor, col,
