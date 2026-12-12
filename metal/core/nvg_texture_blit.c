@@ -297,6 +297,7 @@ struct tstage {
 struct tcmd {
     struct tstage st[NVG_LAYOUT_STAGES];
     VkDescriptorImageInfo ii[NVG_BIND_TEXTURE_COUNT * 2 + NVG_BIND_SAMPLER_COUNT];   /* infos of the last writes */
+    VkBufferView bv[NVG_BIND_TEXTURE_COUNT * 2];   /* texel buffer views of the last writes */
     struct nvg_sampler **kept; size_t nkept, capkept;   /* nvg_cmd_keep_sampler: released when the GPU is done */
 };
 static void *tcmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct tcmd)); }
@@ -390,6 +391,11 @@ static int hk_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t ca
         struct nvg_texture *t = st->tex[i];
         if (!t) continue;
         if (n == cap) { nvg_cmd_fail(c, -1, "more texture uses than the device's dispatch takes"); return -1; }
+        if (t->desc.type == NVG_TEX_BUFFER) {   /* the buffer's own hazard entry */
+            u[n++] = (struct nvg_hz_use){ t->rid, 0, 0, 0, 0, sh, ((t->desc.usage & NVG_TEX_USAGE_READ) ? NVG_ACCESS_SHADER_READ : 0) |
+                                          ((t->desc.usage & NVG_TEX_USAGE_WRITE) ? NVG_ACCESS_SHADER_WRITE : 0), 0 };
+            continue;
+        }
         uint64_t acc = NVG_ACCESS_SHADER_READ | (nvg_texture_storage_view(t) ? NVG_ACCESS_SHADER_WRITE : 0);
         uint32_t layers = t->desc.type == NVG_TEX_3D ? 1 : t->layers;
         u[n++] = nvg_texture_use(t, 0, t->mips, 0, layers, sh, acc, NVG_LAYOUT_GENERAL);
@@ -403,6 +409,13 @@ static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteD
     const struct tstage *st = &s->st[stage];
     size_t n = 0;
     VkDescriptorImageInfo *ii = s->ii;
+    VkBufferView *bv = s->bv;
+    size_t nb = 0;
+#define PUTB(binding, type, view) do { \
+        if (n == cap) { nvg_cmd_fail(c, -1, "more texture writes than the argument set takes"); return -1; } \
+        bv[nb] = view; \
+        w[n] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, binding, 0, 1, type, NULL, NULL, &bv[nb] }; \
+        nb++; n++; } while (0)
 #define PUT(binding, type, info) do { \
         if (n == cap) { nvg_cmd_fail(c, -1, "more texture writes than the argument set takes"); return -1; } \
         ii[n] = info; \
@@ -411,6 +424,12 @@ static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteD
     for (uint32_t i = 0; i < st->ntex; i++) {
         struct nvg_texture *t = st->tex[i];
         if (!t) continue;
+        if (t->desc.type == NVG_TEX_BUFFER) {   /* the texel buffer view in the same bands (mutable bindings) */
+            VkBufferView v = nvg_texture_texel_view(t);
+            if (v && (t->desc.usage & NVG_TEX_USAGE_READ)) PUTB(NVG_BIND_TEXTURE_FIRST + i, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, v);
+            if (v && (t->desc.usage & NVG_TEX_USAGE_WRITE)) PUTB(NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, v);
+            continue;
+        }
         VkImageView sv = nvg_texture_sampled_view(t), so = nvg_texture_storage_view(t);
         if (sv) PUT(NVG_BIND_TEXTURE_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                     ((VkDescriptorImageInfo){ VK_NULL_HANDLE, sv, VK_IMAGE_LAYOUT_GENERAL }));
@@ -422,6 +441,7 @@ static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteD
             PUT(NVG_BIND_SAMPLER_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLER,
                 ((VkDescriptorImageInfo){ st->smp[i]->sampler, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED }));
 #undef PUT
+#undef PUTB
     return (int)n;
 }
 static void hk_encoder_end(struct nvg_cmd *c)

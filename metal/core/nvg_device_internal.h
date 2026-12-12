@@ -147,6 +147,10 @@ struct nvg_device {
     /* the fixed layouts (nvg_device.h, NVG_ARGS_*): one argument set per stage, every band of the Binding ABI */
     VkDescriptorSetLayoutBinding args_binding[NVG_LAYOUT_STAGES][NVG_ARGS_BINDINGS];
     VkDescriptorSetLayoutCreateInfo set_info[NVG_LAYOUT_STAGES];
+    /* texel buffers (caps.texel_buffers): the texture and storage bands are VK_DESCRIPTOR_TYPE_MUTABLE_EXT, measured by pb47 to leave the
+     * layout's resolved words (the fingerprint) as they are */
+    VkMutableDescriptorTypeCreateInfoEXT mut_ci[NVG_LAYOUT_STAGES];
+    VkMutableDescriptorTypeListEXT mut_list[NVG_LAYOUT_STAGES][NVG_ARGS_BINDINGS];
     VkDescriptorSetLayout set_layout[NVG_LAYOUT_STAGES];
     VkDescriptorSetLayout set0;       /* = set_layout[NVG_LAYOUT_COMPUTE]: the chunks' sets */
     /* set 2, the heap (nvg_device.h), and the empty set 1 of compute */

@@ -34,6 +34,7 @@ static void *td_make(struct nvg_device *d)
     TP(CreateImage); TP(DestroyImage); TP(GetImageMemoryRequirements); TP(GetDeviceImageMemoryRequirements); TP(BindImageMemory);
     TP(GetImageSubresourceLayout); TP(CreateImageView); TP(DestroyImageView); TP(CreateSampler); TP(DestroySampler);
     TP(CmdCopyImage); TP(CmdCopyBufferToImage); TP(CmdCopyImageToBuffer); TP(CmdBlitImage);
+    TP(CreateBufferView); TP(DestroyBufferView);
 #undef TP
     for (void **p = (void **)&td->vk; p < (void **)(&td->vk + 1); p++)
         if (!*p) { free(td); return NULL; }
@@ -235,8 +236,8 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     memset(o, 0, sizeof *o);
     if (desc->type > NVG_TEX_BUFFER) { nvg_say(why, n, "unknown MTLTextureType %u", desc->type); return -1; }
     if (desc->type == NVG_TEX_BUFFER) {
-        nvg_say(why, n, "MTLTextureTypeTextureBuffer: needs texel-buffer usage on buffers and a binding type for texel "
-                "buffers in the layout (asked of the integrator); not implemented yet");
+        nvg_say(why, n, "MTLTextureTypeTextureBuffer is a view of a buffer: newTextureWithDescriptor:offset:bytesPerRow: "
+                "(and NVG_TEXEL_BUFFER=1 so that the device takes the mutable layout)");
         return -1;
     }
     if (nvg_texfmt_get(desc->pixel_format, &o->fmt)) { nvg_say(why, n, "unknown MTLPixelFormat %u", desc->pixel_format); return -1; }
@@ -568,11 +569,88 @@ int nvg_texture_create_on_buffer(struct nvg_device *d, const struct nvg_texture_
 {
     return nvg_texture_create_on_buffer_ex(d, desc, b, offset, bytes_per_row, 0, out, why, why_len);
 }
+/* MTLTextureTypeTextureBuffer: a VkBufferView of the buffer, bound to the same set 0 bands as image textures (they are
+ * VK_EXT_mutable_descriptor_type bindings when NVG_TEXEL_BUFFER=1, nvg_device.c) and, for argument buffers, to heap bindings 3 and 4.
+ * Hardware-dependent (no kernel has run on a mutable layout yet): refused unless the device took the layout, never approximated. */
+static int texel_buffer_new(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b, uint64_t offset,
+                            uint64_t bytes_per_row, struct nvg_texture **out, char *why, size_t n)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    if (!td) { nvg_say(why, n, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    if (!d->caps.texel_buffers) {
+        nvg_say(why, n, "MTLTextureTypeTextureBuffer: the device has no texel-buffer descriptors (NVG_TEXEL_BUFFER=1 and VK_EXT_mutable_descriptor_type; opt-in until validated on a GPU)");
+        return -1;
+    }
+    if (!b || !b->buffer) { nvg_say(why, n, "a texture buffer needs a buffer"); return -1; }
+    struct nvg_texfmt f;
+    if (nvg_texfmt_get(desc->pixel_format, &f) || !f.vk) { nvg_say(why, n, "pixel format %u has no Vulkan format", desc->pixel_format); return -1; }
+    if (f.flags & (NVG_TEXFMT_COMPRESSED | NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) {
+        nvg_say(why, n, "a texture buffer takes a plain colour format, not %s", f.name); return -1;
+    }
+    if (!desc->width || (desc->height > 1) || (desc->depth > 1) || desc->array_length > 1 || desc->sample_count > 1 || desc->mip_levels > 1) {
+        nvg_say(why, n, "a texture buffer is %u texels in one row, one level, one slice, one sample", desc->width); return -1;
+    }
+    if (desc->usage & ~(uint32_t)(NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE | NVG_TEX_USAGE_PIXEL_FORMAT_VIEW | NVG_TEX_USAGE_ATOMIC)) {
+        nvg_say(why, n, "usage 0x%x on a texture buffer", desc->usage); return -1;
+    }
+    if (desc->usage & NVG_TEX_USAGE_ATOMIC) { nvg_say(why, n, "atomics on a texture buffer are not supported"); return -1; }
+    const VkPhysicalDeviceLimits *lim = &d->caps.props.limits;
+    const uint64_t range = (uint64_t)desc->width * f.bytes_per_block;
+    if (offset > b->length || range > b->length - offset) {
+        nvg_say(why, n, "%u texels of %u bytes from offset %llu run past the buffer (%llu bytes)", desc->width, f.bytes_per_block,
+                (unsigned long long)offset, (unsigned long long)b->length);
+        return -1;
+    }
+    if (bytes_per_row && bytes_per_row < range) { nvg_say(why, n, "bytesPerRow %llu for %llu bytes of texels", (unsigned long long)bytes_per_row, (unsigned long long)range); return -1; }
+    if (lim->minTexelBufferOffsetAlignment && offset % lim->minTexelBufferOffsetAlignment) {
+        nvg_say(why, n, "offset %llu is not a multiple of minTexelBufferOffsetAlignment (%llu)", (unsigned long long)offset,
+                (unsigned long long)lim->minTexelBufferOffsetAlignment);
+        return -1;
+    }
+    if (desc->width > lim->maxTexelBufferElements) { nvg_say(why, n, "%u texels, the device's maxTexelBufferElements is %u", desc->width, lim->maxTexelBufferElements); return -1; }
+    VkFormatProperties fp;
+    memset(&fp, 0, sizeof fp);
+    PFN_vkGetPhysicalDeviceFormatProperties fpp = (PFN_vkGetPhysicalDeviceFormatProperties)nvg_dev_iproc(d, "vkGetPhysicalDeviceFormatProperties");
+    if (fpp) fpp(nvg_device_physical(d), (VkFormat)f.vk, &fp);
+    if ((desc->usage & NVG_TEX_USAGE_READ) && !(fp.bufferFeatures & VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT)) {
+        nvg_say(why, n, "%s cannot be read as a texel buffer on this device", f.name); return -1;
+    }
+    if ((desc->usage & NVG_TEX_USAGE_WRITE) && !(fp.bufferFeatures & VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT)) {
+        nvg_say(why, n, "%s cannot be written as a texel buffer on this device", f.name); return -1;
+    }
+    struct tex_all *a = calloc(1, sizeof *a);
+    if (!a) { nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    struct nvg_texture *t = &a->t;
+    struct tpkg *p = &a->p;
+    t->package = p;
+    t->desc = *desc;
+    t->desc.height = t->desc.depth = t->desc.array_length = t->desc.mip_levels = 1;
+    t->desc.sample_count = 1;
+    t->rid = b->rid;              /* hazards: the buffer's */
+    t->format = (VkFormat)f.vk;
+    t->mips = t->layers = 1;
+    t->owns_memory = 0;
+    p->fmt = f;
+    p->root = t;
+    atomic_init(&p->refs, 1);
+    VkBufferViewCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL, 0, b->buffer, (VkFormat)f.vk, offset, range };
+    VkResult r = td->vk.CreateBufferView(d->dev, &bi, NULL, &p->bview);
+    if (r) { nvg_say(why, n, "vkCreateBufferView: %d", r); free(a); return r; }
+#ifdef NVG_TEX_HAVE_ARGS
+    char w[160];
+    p->heap_index = nvg_args_heap_texel_buffer(d, (desc->usage & NVG_TEX_USAGE_READ) ? p->bview : VK_NULL_HANDLE,
+                                               (desc->usage & NVG_TEX_USAGE_WRITE) ? p->bview : VK_NULL_HANDLE, w, sizeof w);
+#endif
+    *out = t;
+    return 0;
+}
+
 int nvg_texture_create_on_buffer_ex(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b,
                                     uint64_t offset, uint64_t bytes_per_row, VkExternalMemoryHandleTypeFlags handle_types,
                                     struct nvg_texture **out, char *why, size_t why_len)
 {
     *out = NULL;
+    if (desc->type == NVG_TEX_BUFFER) return texel_buffer_new(d, desc, b, offset, bytes_per_row, out, why, why_len);
     if (!b || offset > b->length) { nvg_say(why, why_len, "offset %llu past the buffer", (unsigned long long)offset); return -1; }
     if (!bytes_per_row) { nvg_say(why, why_len, "bytesPerRow 0"); return -1; }
     struct nvg_texfmt f;
@@ -740,6 +818,12 @@ static void release_now(struct nvg_device *d, void *arg)
 #ifdef NVG_TEX_HAVE_ARGS
     if (p->heap_index) nvg_args_heap_release(d, NVG_ARGS_HEAP_TEXTURE, p->heap_index);
 #endif
+    if (t->desc.type == NVG_TEX_BUFFER) {   /* a view of a buffer: nothing of an image, and its rid is the buffer's */
+        if (p->bview) td->vk.DestroyBufferView(d->dev, p->bview, NULL);
+        if (p->on_release) p->on_release(d, p->on_release_arg);
+        free(t);
+        return;
+    }
     for (size_t i = 0; i < p->natt; i++) td->vk.DestroyImageView(d->dev, p->att[i].view, NULL);
     free(p->att);
     if (p->storage_own) td->vk.DestroyImageView(d->dev, p->storage, NULL);
@@ -795,6 +879,7 @@ VkImageView nvg_texture_sampled_view(const struct nvg_texture *t)
     return (tpkg(t)->usage & VK_IMAGE_USAGE_SAMPLED_BIT) ? t->view : VK_NULL_HANDLE;
 }
 VkImageView nvg_texture_storage_view(const struct nvg_texture *t) { return tpkg(t)->storage; }
+VkBufferView nvg_texture_texel_view(const struct nvg_texture *t) { return t->desc.type == NVG_TEX_BUFFER ? tpkg(t)->bview : VK_NULL_HANDLE; }
 uint32_t nvg_texture_heap_index(const struct nvg_texture *t) { return tpkg(t)->heap_index; }
 void nvg_texture_base(const struct nvg_texture *t, uint32_t *base_mip, uint32_t *base_layer)
 {
@@ -976,6 +1061,7 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
     nvg_say(why, n, "ok");
     struct tpkg *p = tpkg(t);
     const struct nvg_texfmt *f = &p->fmt;
+    if (t->desc.type == NVG_TEX_BUFFER) { nvg_say(why, n, "a texture buffer has no CPU access of its own: its texels are its buffer's contents"); return -1; }
     if (t->desc.storage == NVG_STORAGE_PRIVATE) {
         nvg_say(why, n, "%s on a Private texture: Metal allows it only on Shared and Managed ones", upload ? "replaceRegion" : "getBytes");
         return -1;
