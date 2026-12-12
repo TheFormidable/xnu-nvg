@@ -427,16 +427,15 @@ static void loop_filter_params(fh *f)
 static void cdef_params(fh *f)
 {
     nvg_br *b = f->b; StdVideoAV1CDEF *c = &f->p->cdef; const nvg_av1_seq *s = f->s;
+    /* the secondary strengths go as coded (0..3): the decoder itself reads 3 as 4 (5.9.19) */
     if (f->coded_lossless || f->allow_intrabc || !s->enable_cdef) { c->cdef_bits = 0; c->cdef_damping_minus_3 = 0; return; }
     c->cdef_damping_minus_3 = (uint8_t)nvg_u(b, "cdef_damping_minus_3", 2); c->cdef_bits = (uint8_t)nvg_u(b, "cdef_bits", 2);
     for (int i = 0; i < (1 << c->cdef_bits); i++) {
         c->cdef_y_pri_strength[i] = (uint8_t)nvg_u(b, nvg_nm(b, "cdef_y_pri_strength[%d]", i), 4);
         c->cdef_y_sec_strength[i] = (uint8_t)nvg_u(b, nvg_nm(b, "cdef_y_sec_strength[%d]", i), 2);
-        if (c->cdef_y_sec_strength[i] == 3) c->cdef_y_sec_strength[i]++;
         if (s->num_planes > 1) {
             c->cdef_uv_pri_strength[i] = (uint8_t)nvg_u(b, nvg_nm(b, "cdef_uv_pri_strength[%d]", i), 4);
             c->cdef_uv_sec_strength[i] = (uint8_t)nvg_u(b, nvg_nm(b, "cdef_uv_sec_strength[%d]", i), 2);
-            if (c->cdef_uv_sec_strength[i] == 3) c->cdef_uv_sec_strength[i]++;
         }
     }
 }
@@ -446,6 +445,7 @@ static void lr_params(fh *f)
     static const int remap[4] = { STD_VIDEO_AV1_FRAME_RESTORATION_TYPE_NONE, STD_VIDEO_AV1_FRAME_RESTORATION_TYPE_SWITCHABLE,
                                   STD_VIDEO_AV1_FRAME_RESTORATION_TYPE_WIENER, STD_VIDEO_AV1_FRAME_RESTORATION_TYPE_SGRPROJ };
     nvg_br *b = f->b; StdVideoAV1LoopRestoration *l = &f->p->lr; const nvg_av1_seq *s = f->s; StdVideoDecodeAV1PictureInfoFlags *fl = &f->p->std.flags;
+    for (int i = 0; i < 3; i++) l->LoopRestorationSize[i] = 3;
     if (f->all_lossless || f->allow_intrabc || !s->enable_restoration) return;
     for (int i = 0; i < s->num_planes; i++) {
         l->FrameRestorationType[i] = (StdVideoAV1FrameRestorationType)remap[nvg_u(b, nvg_nm(b, "lr_type[%d]", i), 2)];
@@ -459,9 +459,10 @@ static void lr_params(fh *f)
             if (shift) { shift += (int)nvg_bits_raw(b, 1); nb = 2; }
             if (b->trace && !b->err) b->trace(b->tctx, "lr_unit_shift", shift, nb);        /* FFmpeg traces the two bits as one element */
         }
-        l->LoopRestorationSize[0] = (uint16_t)(256 >> (2 - shift));
+        /* Vulkan takes log2 of the unit size minus 5: 1, 2, 3 for units of 64, 128, 256 samples */
+        l->LoopRestorationSize[0] = (uint16_t)(1 + shift);
         int uv = (s->subx && s->suby && fl->usesChromaLr) ? (int)nvg_u(b, "lr_uv_shift", 1) : 0;
-        l->LoopRestorationSize[1] = l->LoopRestorationSize[2] = (uint16_t)(l->LoopRestorationSize[0] >> uv);
+        l->LoopRestorationSize[1] = l->LoopRestorationSize[2] = (uint16_t)(1 + shift - uv);
     }
 }
 
@@ -578,6 +579,7 @@ static void ref_info_for(const nvg_av1_ref *r, StdVideoDecodeAV1ReferenceInfo *o
     memset(o, 0, sizeof *o);
     o->flags.disable_frame_end_update_cdf = (uint32_t)r->disable_end_cdf; o->flags.segmentation_enabled = (uint32_t)r->seg_enabled;
     o->frame_type = (uint8_t)r->frame_type; o->OrderHint = r->order_hint; memcpy(o->SavedOrderHints, r->saved_order_hints, 8);
+    o->RefFrameSignBias = r->sign_bias;
 }
 
 /* Parses uncompressed_header. Returns 0, or an NVG_AV1_* error. The reference state is updated at the end (7.20, 7.21). */
@@ -741,11 +743,12 @@ static int frame_header(nvg_av1_dec *d, nvg_br *b, nvg_av1_pic *p)
     /* references as this frame sees them (indexed by reference name), and this frame as a reference */
     for (int i = 0; i < 7; i++) if (!f->intra) {
         const nvg_av1_ref *r = &d->ref[f->ref_idx[i]];
-        ref_info_for(r, &p->ref_info[1 + i]); p->ref_info[1 + i].RefFrameSignBias = (uint8_t)f->sign_bias[1 + i]; p->ref_valid[1 + i] = 1;
+        ref_info_for(r, &p->ref_info[1 + i]); p->ref_valid[1 + i] = 1;
     }
     nvg_av1_ref self; memset(&self, 0, sizeof self);
     self.frame_type = f->frame_type; self.order_hint = (uint8_t)f->order_hint; self.disable_end_cdf = f->disable_end_cdf; self.seg_enabled = f->seg_enabled;
     memcpy(self.saved_order_hints, si->OrderHints, 8);
+    for (int i = 1; i < 8; i++) if (f->sign_bias[i]) self.sign_bias |= (uint8_t)(1u << i);
     ref_info_for(&self, &p->setup_info);
     /* reference frame update process: the headers of the following frames depend on it */
     self.valid = 1; self.showable = f->showable; self.frame_id = d->cur_frame_id; self.up_w = f->up_w; self.w = f->w; self.h = f->h;
