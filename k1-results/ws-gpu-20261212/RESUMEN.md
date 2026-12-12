@@ -12,3 +12,8 @@ Por función: **234/258 validadas en GPU** (pipeline + ejecución). Fuera: 13 ti
 Pendiente: depurar los 3 cuelgues y las claves rechazadas de `fixed_*`; repetir `path_blit_*` con 3 adjuntos.
 
 Salida de la ejecución 2 (Isaac, Terminal): restarts = rc=3 tras 1724, 1748, 2900, 2924 (los 4 path_blit); RUN OK 132, RUN FAIL 4, RUN - 674.
+
+## ws_hang.sh (13:40 Bogotá, 0 Xid)
+- `convert_rgb8_to_rgba8_texture` y `fbs_slice_trilinear` **no cuelgan solos** en ninguna forma de despacho (1, 32, 8x8, 2x2 de 32x8), formato (RGBA16F/RGBA8) ni datos. En ws_gpu el buffer "a cero" compartido se ataba de lectura/escritura y los kernels anteriores dejaban en él su salida (cuentas, strides): los cuelgues eran del arnés. ws_gpu ahora pone el buffer a cero antes de cada trabajo.
+- Los 4 `path_blit_*` pasan con 3 adjuntos (fetch de `[[color(2)]]`).
+- Total: **238/258** validadas en GPU; fuera 13 `tile_*` (gemelo), 4 `fixed_*` con claves rechazadas en algunas variantes, y 3 pendientes de repetir con el arnés corregido (las dos de arriba y `fixed_frag_lph_cph` variante `ones`).
