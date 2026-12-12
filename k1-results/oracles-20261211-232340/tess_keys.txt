@@ -1,0 +1,13 @@
+stage keys of k_base:
+  control   722f4f34676f4834 4dc690e26d0d1a1d 03000000
+  eval      cec54239b47ac9ae 91145b0e29dc2907 04000000
+  fragment  5881b46a35f0e418 46d3fcbbba440593 01000000
+  vertex    34b3840b780e058a 64a95428c87c8656 00000000
+change -> stage: which halves differ from the base (A = bytes 0-7, B = bytes 8-15, T = tail 16-19)
+  k_again   control=same  eval=same  fragment=same  vertex=same
+  k_fsxy    control=B  eval=B  fragment=AB  vertex=same
+  k_tcjunk  control=AB  eval=B  fragment=same  vertex=same
+  k_tejunk  control=same  eval=AB  fragment=same  vertex=same
+  k_tezw    control=B  eval=AB  fragment=same  vertex=B
+  k_vsjunk  control=same  eval=same  fragment=same  vertex=AB
+TESS_KEYS PASS

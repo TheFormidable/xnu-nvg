@@ -1,0 +1,40 @@
+ORACLE k_again created
+ORACLE k_again-0 exported 7000 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE k_again-1 exported 10179 bytes key 722f4f34676f48344dc690e26d0d1a1d03000000
+ORACLE k_again-2 exported 8420 bytes key 34b3840b780e058a64a95428c87c865600000000
+ORACLE k_again-3 exported 9174 bytes key cec54239b47ac9ae91145b0e29dc290704000000
+ORACLE tess k_vsjunk vertex+control+evaluation+fragment, 4 control points
+ORACLE k_vsjunk created
+ORACLE k_vsjunk-0 exported 6999 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE k_vsjunk-1 exported 10179 bytes key 722f4f34676f48344dc690e26d0d1a1d03000000
+ORACLE k_vsjunk-2 exported 8520 bytes key 4e29b6910e13f47c6aece168afae6d8000000000
+ORACLE k_vsjunk-3 exported 9174 bytes key cec54239b47ac9ae91145b0e29dc290704000000
+ORACLE tess k_tcjunk vertex+control+evaluation+fragment, 4 control points
+ORACLE k_tcjunk created
+ORACLE k_tcjunk-0 exported 6998 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE k_tcjunk-1 exported 10236 bytes key c90fa56b47038321b8b6433110684d9a03000000
+ORACLE k_tcjunk-2 exported 8419 bytes key 34b3840b780e058a64a95428c87c865600000000
+ORACLE k_tcjunk-3 exported 9174 bytes key cec54239b47ac9ae3b13f3ec59d4387504000000
+ORACLE tess k_tejunk vertex+control+evaluation+fragment, 4 control points
+ORACLE k_tejunk created
+ORACLE k_tejunk-0 exported 9285 bytes key 5f62e4dd611729144c3fda58bf9addf504000000
+ORACLE k_tejunk-1 exported 6998 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE k_tejunk-2 exported 10179 bytes key 722f4f34676f48344dc690e26d0d1a1d03000000
+ORACLE k_tejunk-3 exported 8420 bytes key 34b3840b780e058a64a95428c87c865600000000
+ORACLE tess k_tezw vertex+control+evaluation+fragment, 4 control points
+ORACLE k_tezw created
+ORACLE k_tezw-0 exported 6998 bytes key 5881b46a35f0e41846d3fcbbba44059301000000
+ORACLE k_tezw-1 exported 10150 bytes key 722f4f34676f4834a4c984ac5e0d921903000000
+ORACLE k_tezw-2 exported 9373 bytes key 4f902c46edb9753fc3c60bae2f16c81204000000
+ORACLE k_tezw-3 exported 8450 bytes key 34b3840b780e058a0a48125c907eb1a800000000
+ORACLE tess k_fsxy vertex+control+evaluation+fragment, 4 control points
+ORACLE k_fsxy created
+ORACLE k_fsxy-0 exported 10175 bytes key 722f4f34676f483447e903ebd9890de103000000
+ORACLE k_fsxy-1 exported 8420 bytes key 34b3840b780e058a64a95428c87c865600000000
+ORACLE k_fsxy-2 exported 7030 bytes key 7b615efad38592a4dca87a55a676074e01000000
+ORACLE k_fsxy-3 exported 9175 bytes key cec54239b47ac9aede0296aae7b86c5904000000
+ORACLE PASS
+o1: 124 layout dumps, 124 exports
+WindowServer before: 159 Fri Dec 11 23:08:29 2026    
+WindowServer after:  159 Fri Dec 11 23:08:29 2026    
+guard clean
