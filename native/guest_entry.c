@@ -288,7 +288,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object){*nvg_errno_location()=95;return -1;}
         union {struct nvg_channel_params channel;struct nvg_context_dma notifier;uint32_t engine[4];struct {uint32_t memory,max_memory;uint64_t flags;} sem;} p={0};
         size_t size=x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A?sizeof(p.channel):x.cls==0xdau?sizeof(p.sem):
-            x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.cls==0x9072u||x.cls==NVG_RM_NVDEC?12:x.params?(x.cls==NVG_RM_COPY?8:16):0;
+            x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.cls==0x9072u?12:x.params?(x.cls==NVG_RM_COPY?8:x.cls==NVG_RM_NVDEC?NVG_BSP_PARAMS_BYTES:16):0;
         if((x.size&&x.size!=size)||!!x.params!=!!size){*nvg_errno_location()=95;return -1;}
         if(size){
 #ifdef __APPLE__
