@@ -77,18 +77,24 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
   every constexpr sampler without a comparison carries (MSL has no `none`), and it means no comparison, as `Never`
   does for an API sampler.
 
-## Pending GPU validation
+## GPU validation
 
-The host test runs on lavapipe (Mesa) with ASan/UBSan, the validation layer and synchronization validation: 263 checks,
-clean. Nothing here has run on the RTX 5050 yet. The probe `tools/nvgmetal_textures` (built by `build_macos.sh`)
-covers CPU access of every type, the refusals, blits, generateMipmaps, depth-stencil aspects, views, BC1/BC7, sampling,
-read / read_write access, 1D/2D/array/3D reads, linear textures over a buffer and heaps:
+The host test runs on lavapipe (Mesa) with ASan/UBSan, the validation layer and synchronization validation: 273 checks,
+clean. The probe `tools/nvgmetal_textures` (built by `build_macos.sh`) covers CPU access of every type, the refusals,
+blits, generateMipmaps, depth-stencil aspects, views, BC1/BC7, sampling, read / read_write / write-only access (with and
+without size queries, with and without a buffer), 1D/2D/array/3D reads, linear textures over a buffer and heaps:
 
-    nvgmetal_textures OUT/NVGMetal.bundle OUT/nvgmetal_textures.metallib [service]
+    nvgmetal_textures OUT/NVGMetal.bundle OUT/nvgmetal_textures.metallib [service] [--only SECTION,...]
 
-Until it passes on the GPU, the capability answers stay at what M3 said (`supportsBCTextureCompression` NO,
-`readWriteTextureSupport` None, `supportsTextureSampleCount:` 1 only, ...): they change only with the probe's result.
-The probe's compute part needs the AIR → NVVM fix of the set 0 bands (pb40c) first.
+**RTX 5050, 14th K1 (2026-12-05 03:34Z): NVGMETAL_TEXTURES PASS 82/82**, 0 Xid, no refused unmap (out30 = m3 f2d9e12
+with #104 #106 #111 #112, runtime rt-109; `~/nullmoth-claude/k1/runs/nvgm14-33`). On the way there the probe's
+sections isolated three faults outside this package: storage texture size queries (AIR→NVVM), the S3 state of kernels
+with no buffer (AIR→NVVM: `rw`, `sample`, `fstore-ng` failed and their `-buf` twins passed) and Private depth images
+whose sparse reservation vfd refused to unmap (runtime).
+
+The capability answers (`supportsBCTextureCompression`, `readWriteTextureSupport`, ...) still change only through
+`metal/caps/nvgmetal-caps.json` and its own runs (README-caps.md): this probe is part of the evidence for BC and
+read-write tier 1, not all of it.
 
 ## For the other packages
 

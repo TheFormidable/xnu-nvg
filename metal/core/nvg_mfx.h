@@ -46,7 +46,7 @@ struct nvg_mfx_ngx_caps {
     uint8_t sr_available, rr_available, fg_available;   /* *_Available == 1 and *_FeatureInitResult success */
     uint32_t fg_multi_frame_max;                  /* NVSDK_NGX_DLSSG_Parameter_MultiFrameCountMax, informative only */
     int jitter_sign;                              /* +1 or -1: MetalFX jitterOffset -> NGX InJitterOffset */
-    uint8_t conventions_validated;                /* set only after the card round of metal/docs/12 §6 */
+    uint8_t conventions_validated;                /* set only after the card round of metal/docs/13 §6 */
 };
 
 /* ---------------- MTLFXTemporalScaler / MTLFXTemporalDenoisedScaler -> DLSS SR / DLAA / RR ---------------- */
@@ -139,7 +139,7 @@ struct nvg_mfx_fg_eval nvg_mfx_eval_fi(const struct nvg_mfx_fg_plan *p, const st
  * [min, max] holds the whole content range and whose optimal size is closest to the input size. -1: none. */
 int nvg_mfx_pick_mode(const struct nvg_mfx_ngx_mode modes[NVG_NGX_PQ_COUNT], uint32_t in_w, uint32_t in_h,
                       uint32_t min_w, uint32_t min_h, uint32_t out_w, uint32_t out_h);
-/* simd_float4x4 memory (columns, M * v) to DLSS's row-major v * M: the same 16 floats (metal/docs/12 §4). */
+/* simd_float4x4 memory (columns, M * v) to DLSS's row-major v * M: the same 16 floats (metal/docs/13 §4). */
 void nvg_mfx_matrix_from_simd(const float simd[16], float dlss[16]);
 /* Perspective view-to-clip, Metal/D3D clip space (z in [0, 1], reversed when asked), row-major v * M, and its inverse. */
 int nvg_mfx_perspective(float fov_y_rad, float aspect, float n, float f, int reversed, float m[16], float inv[16]);

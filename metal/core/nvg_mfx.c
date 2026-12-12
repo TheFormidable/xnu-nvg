@@ -101,9 +101,9 @@ struct nvg_mfx_dlss_plan nvg_mfx_plan_scaler(const struct nvg_mfx_scaler_desc *d
         if (d->specular_hit_distance_enabled && !sampled(d->specular_hit_distance_fmt))
             { p.check = verdict(NVG_UNSUPPORTED, "NGX: specular hit distance format has no sampled Vulkan equivalent"); return p; }
         if (d->transparency_overlay_enabled)
-            { p.check = verdict(NVG_PENDING, "transparency overlay -> DLSS-D not mapped yet (metal/docs/12 §3)"); return p; }
+            { p.check = verdict(NVG_PENDING, "transparency overlay -> DLSS-D not mapped yet (metal/docs/13 §3)"); return p; }
         if (d->denoise_strength_mask_enabled)
-            { p.check = verdict(NVG_PENDING, "denoise strength mask has no DLSS-D input mapped yet (metal/docs/12 §3)"); return p; }
+            { p.check = verdict(NVG_PENDING, "denoise strength mask has no DLSS-D input mapped yet (metal/docs/13 §3)"); return p; }
         p.roughness_mode = NVG_NGX_ROUGHNESS_UNPACKED;   /* MetalFX passes roughness in its own texture */
         p.depth_type = NVG_NGX_DEPTH_HW;                 /* MetalFX passes the depth buffer, not linear depth */
         p.denoise_mode = NVG_NGX_DENOISE_DL_UNIFIED;
@@ -122,7 +122,7 @@ struct nvg_mfx_dlss_plan nvg_mfx_plan_scaler(const struct nvg_mfx_scaler_desc *d
     if (is_float_color(d->color_fmt)) p.flags |= NVG_NGX_DLSS_IS_HDR;
     p.bias_mask = d->reactive_mask_enabled ? 1 : 0;
     p.check = caps->conventions_validated ? verdict(NVG_OK, NULL)
-                                          : verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/12 §6)");
+                                          : verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/13 §6)");
     return p;
 }
 
@@ -197,7 +197,7 @@ struct nvg_mfx_fg_plan nvg_mfx_plan_fi(const struct nvg_mfx_fi_desc *d, const st
     p.multi_frame_count = 1;
     p.color_hdr = (uint8_t)is_float_color(d->color_fmt);
     p.check = caps->conventions_validated ? verdict(NVG_OK, NULL)
-                                          : verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/12 §6)");
+                                          : verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/13 §6)");
     return p;
 }
 
