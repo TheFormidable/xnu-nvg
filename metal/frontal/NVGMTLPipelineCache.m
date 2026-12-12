@@ -150,6 +150,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
     NVGMTLDevice *_device;
     struct nvg_shader_cache *_c;
     NSString *_label;
+    BOOL _foreign;
 }
 @synthesize label = _label;
 
@@ -179,6 +180,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
      * followed (K1 12-dic 12:06). Only an archive that says it is ours and is damaged is an error. */
     if (data.length < 8 || memcmp(data.bytes, "NVGMBA01", 8)) {
         NVGMTLLog("binary archive %s: not an NVGMetal archive (another maker's): taken as empty, its pipelines are compiled", d.url.path.UTF8String);
+        _foreign = YES;
         return self;
     }
     switch (nvg_shader_cache_load(_c, data.bytes, data.length)) {
@@ -198,6 +200,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
 }
 - (void)dealloc { nvg_shader_cache_destroy(_c); }
 - (struct nvg_shader_cache *)core { return _c; }
+- (BOOL)foreign { return _foreign; }
 - (id<MTLDevice>)device { return _device; }
 
 /* add*: the pipeline is made as the app would make it (the same compile, so the archive holds exactly what a creation
@@ -274,6 +277,7 @@ BOOL NVGMTLArchiveScopeBegin(NVGMTLArchiveScope *s, id<MTLDevice> device, NSArra
         if (error) *error = NVGMTLError(MTLLibraryErrorInternal, @"binary archives: no memory");
         return NO;
     }
+    BOOL foreign = NO;
     for (NSUInteger i = 0; i < n; i++) {
         id a = archives[i];
         if (![a isKindOfClass:[NVGMTLBinaryArchive class]] || ((NVGMTLBinaryArchive *)a).device != device) {
@@ -283,10 +287,13 @@ BOOL NVGMTLArchiveScopeBegin(NVGMTLArchiveScope *s, id<MTLDevice> device, NSArra
             return NO;
         }
         s->arr[i] = ((NVGMTLBinaryArchive *)a).core;
+        if (((NVGMTLBinaryArchive *)a).foreign) foreign = YES;
     }
     s->sc.archives = s->arr;
     s->sc.n_archives = (unsigned)n;
-    s->sc.fail_on_miss = (options & MTLPipelineOptionFailOnBinaryArchiveMiss) != 0;
+    /* another maker's archive was built to hold these pipelines for that maker's GPU: it was taken as empty, so a miss in it
+     * cannot fail the pipeline (RenderBox asks FailOnBinaryArchiveMiss and would draw nothing) */
+    s->sc.fail_on_miss = !foreign && (options & MTLPipelineOptionFailOnBinaryArchiveMiss) != 0;
     nvg_shader_scope_push(&s->sc);
     return YES;
 }
