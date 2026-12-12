@@ -129,7 +129,12 @@ struct nvg_check nvg_check_texture(const struct nvg_texture_desc *d)
     /* What the proprietary driver offers for the format (optimalTilingFeatures, RTX 5050, 620.70.06). */
     if ((d->usage & NVG_MTL_USAGE_SHADER_READ) && !(f->vk_features & NVG_VK_SAMPLED))
         return nvg_verdict_(NVG_UNSUPPORTED, "the driver cannot sample this format (no SAMPLED_IMAGE feature)");
-    if ((d->usage & NVG_MTL_USAGE_SHADER_WRITE) && !(f->vk_features & NVG_VK_STORAGE))
+    /* sRGB has no STORAGE_IMAGE. Apple's OpenGL renderer asks usage 0x17 (read, write, render target, view) for its sRGB
+     * drawables and, refused, was left with no read framebuffer: glReadPixels crashed at 0x28 (Chess, K1 24H241 12-12).
+     * A render target keeps the write bit ignored (the image is created without STORAGE, nvg_texture.c); sRGB asked only for
+     * shader writes is still refused. */
+    if ((d->usage & NVG_MTL_USAGE_SHADER_WRITE) && !(f->vk_features & NVG_VK_STORAGE) &&
+        !((f->flags & NVG_FMT_SRGB) && (d->usage & NVG_MTL_USAGE_RENDER_TARGET)))
         return nvg_verdict_(NVG_UNSUPPORTED, "the driver cannot write this format from a shader (no STORAGE_IMAGE feature)");
     if (d->usage & NVG_MTL_USAGE_SHADER_ATOMIC) {
         if (!(f->vk_features & NVG_VK_STORAGE))
