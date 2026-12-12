@@ -24,6 +24,15 @@ Los decodificadores por hardware corren allí. Su sandbox deniega por defecto y 
 
 Recomendación: medir A y B con la misma sonda (un BNDL mínimo que registre la decisión del sandbox en `os_log` al cargarse: `IOServiceOpen` de cada clase de NVGA y `bootstrap_look_up` de un servicio de prueba). Es la primera prueba del hilo K1. Si A pasa, B no hace falta. Si NVGA tiene que ser `IOAccelSharedUserClient2` para entrar por `(system-graphics)`, eso es un cambio de NVGA (hilo NVG-ACC), no del plugin.
 
+## Medido en el Mac (12-dic, sandbox-exec con el perfil de VT, sin instalar nada)
+
+- Sonda 1: dentro del perfil se abren los user clients de NVGAccelerator (tipos 0, CONTROL y RMT 0x4e47xxxx) gracias a `(system-graphics)`. XnuNvgRM/XnuNvgUVM directos dan NotPermitted y `mach-lookup` a un servicio propio da NOT_PRIVILEGED. **La ruta B (servicio aparte) queda descartada.**
+- Sonda 2: `nvgmetal_devices --runtime-only` con el runtime de `/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal` (que ahora exporta `nvg_runtime_*`) da PASS idéntico con y sin sandbox, sin ninguna denegación: carga la clausura 620.70.06 y da vkGetInstanceProcAddr. El modo Metal del sistema también pasa. **La ruta A (en proceso) es viable.** Límite: era un binario propio bajo sandbox-exec; el servicio real de Apple puede añadir AMFI o hardened runtime (tiene `disable-library-validation`), y eso se comprueba al cargar el bundle de verdad.
+- El plugin (`vtplugin/NVGVideoDecoder.c`) abre ese runtime por defecto (`NVGVIDEO_RUNTIME` lo cambia).
+
+- Censo 3: VideoToolbox llama a +34 (finishDelayedFrames) desde FinishDelayedFrames y WaitForAsynchronousFrames; +3C/+44/+4C son la API de tiles (NULL en el plugin). Una clave desconocida en copyProperty/setProperty se responde con -12900 (kVTPropertyNotSupportedErr), como AppleH264SW.
+- `build_vtplugin.sh` compila en el Mac (ca30a6b) y los desplazamientos de vtable, CMBaseClass y clase coinciden con AppleH264SW. Sin instalar: el paso siguiente es copiarlo a /Library/Video/Plug-Ins (Isaac) con NVGA publicando `NVGVideoDecode`, y decodificar los clips de `gen_corpus.sh` con VTDecompressionSession.
+
 ## Pedidos a otros hilos (no hechos aquí)
 
 - NVG-ACC: publicar `NVGVideoDecode` en el IORegistry cuando la cola de vídeo funcione, y la clase de user client admisible desde el sandbox si hace falta.

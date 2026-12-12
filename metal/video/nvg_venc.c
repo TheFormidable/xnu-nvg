@@ -174,7 +174,7 @@ struct nvg_venc {
 static void venc_teardown(nvg_venc *e)
 {
     nvg_video *v = e->v;
-    if (v->dev) {
+    if (v->dev && !v->lost) {          /* lost: leaked on purpose, the GPU may still use them */
         v->vk.QueueWaitIdle(v->equeue);
         if (e->params) v->vk.DestroyVideoSessionParametersKHR(v->dev, e->params, NULL);
         if (e->session) v->vk.DestroyVideoSessionKHR(v->dev, e->session, NULL);
@@ -802,13 +802,13 @@ int nvg_venc_encode(nvg_venc *e, const uint8_t *plane[2], const size_t stride[2]
     v->vk.EndCommandBuffer(cb);
     VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cb, 0, NULL };
     pthread_mutex_lock(&v->eqmu);
-    VkResult r = v->vk.QueueSubmit(v->equeue, 1, &si, e->fence);
+    VkResult r = v->lost ? VK_ERROR_DEVICE_LOST : v->vk.QueueSubmit(v->equeue, 1, &si, e->fence);
     pthread_mutex_unlock(&v->eqmu);
     free(f);
     if (r) { say(why, wl, "vkQueueSubmit: %d", r); return NVG_VIDEO_E_DEVICE; }
     r = v->vk.WaitForFences(v->dev, 1, &e->fence, VK_TRUE, 5ull * 1000000000ull);
+    if (r) { v->lost = 1; say(why, wl, "the encode did not finish in 5 s (%d): device lost or hung", r); return NVG_VIDEO_E_DEVICE; }
     v->vk.ResetFences(v->dev, 1, &e->fence);
-    if (r) { say(why, wl, "the encode did not finish (%d): device lost or hung", r); return NVG_VIDEO_E_DEVICE; }
     e->need_reset = 0;
     uint32_t qr[3] = { 0, 0, 0 };
     r = v->vk.GetQueryPoolResults(v->dev, e->qp, 0, 1, sizeof qr, qr, sizeof qr, VK_QUERY_RESULT_WITH_STATUS_BIT_KHR | VK_QUERY_RESULT_WAIT_BIT);

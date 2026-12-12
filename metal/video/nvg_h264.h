@@ -48,6 +48,9 @@ typedef struct nvg_h264_slice {
     nvg_h264_mmco mmco[NVG_H264_MAX_MMCO]; int num_mmco;
     int disable_deblocking_filter_idc, slice_qp_delta;
     uint32_t cabac_init_idc;
+    /* ref_pic_list_modification of list 0: bit positions in the RBSP (flag, first bit after it) and its commands */
+    size_t l0_mod_pos, l0_mod_end, header_end;
+    struct { uint8_t idc; uint32_t v; } l0_mod[66]; int num_l0_mod;
 } nvg_h264_slice;
 
 /* nal: first byte is the NAL header. Returns 0, or a negative code (-1 malformed/truncated, -2 not supported). */

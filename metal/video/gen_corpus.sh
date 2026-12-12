@@ -41,6 +41,7 @@ try $q $src2 -c:v libsvtav1 -b:v 500k -g 30 -f ivf av1_svt.ivf
 try $q $src2 -c:v librav1e -b 500k -g 30 -f ivf av1_rav1e.ivf
 for f in *.264 *.265 *.ivf; do
   [ -e "$f" ] || continue
-  ffmpeg -hide_banner -loglevel error -y -i "$f" -f framemd5 -fps_mode passthrough "${f%.*}.md5" 2>/dev/null || true
+  # -autoscale 0: a clip that changes size (av1_svt_resize) is hashed at the size of each frame, not scaled to the first one
+  ffmpeg -hide_banner -loglevel error -y -i "$f" -autoscale 0 -f framemd5 -fps_mode passthrough "${f%.*}.md5" 2>/dev/null || true
 done
 ls -la

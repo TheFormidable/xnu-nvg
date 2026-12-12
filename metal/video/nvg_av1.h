@@ -28,7 +28,7 @@ typedef struct nvg_av1_seq {
 typedef struct nvg_av1_ref {
     int valid, showable, frame_type, bit_depth, subx, suby, seg_enabled, disable_end_cdf, fg_valid;
     uint32_t frame_id, up_w, w, h, render_w, render_h, mi_cols, mi_rows;
-    uint8_t order_hint, saved_order_hints[8];
+    uint8_t order_hint, saved_order_hints[8], sign_bias;     /* sign_bias: bit i is RefFrameSignBias[i] of that frame */
     int32_t gm[8][6]; int8_t lf_ref[8], lf_mode[2]; uint8_t seg_en[8]; int16_t seg_data[8][8];
     StdVideoAV1FilmGrain fg;
 } nvg_av1_ref;
