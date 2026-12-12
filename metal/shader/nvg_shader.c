@@ -474,8 +474,11 @@ void nvg_shader_fragment_reads(const struct air2nvvm_info *f, struct nvg_fragmen
     out->count = f->n_twin < 32 ? f->n_twin : 32;
 }
 
+static void twin_output_of(uint32_t fmt0, uint8_t *type, uint8_t *size);
 void nvg_shader_twin_output(const struct nvg_render_state *rs, uint8_t *type, uint8_t *size) {
-    uint32_t fmt0 = rs && rs->color_count ? rs->color[0].pixel_format : 0;
+    twin_output_of(rs && rs->color_count ? rs->color[0].pixel_format : 0, type, size);
+}
+static void twin_output_of(uint32_t fmt0, uint8_t *type, uint8_t *size) {
     const struct nvg_format *f = fmt0 ? nvg_format_lookup(fmt0) : NULL;
     uint32_t comp = fmt0 ? nvg_color_components(fmt0) : 0;
     unsigned k = 0;
@@ -493,6 +496,14 @@ void nvg_shader_twin(const struct air2nvvm_info *f, const struct nvg_render_stat
                                                               f->twin[i].type, f->twin[i].interp, f->twin[i].aux };
     out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins;
     nvg_shader_twin_output(rs, &out->out_type, &out->out_size);
+    /* the other colour attachments are written too: the keys of a twin that wrote location 0 only were refused with the
+     * real fragment of a two-attachment pipeline (K1 12-dic, ControlCenter) */
+    for (uint32_t i = 1; rs && i < rs->color_count && i < 8; i++) {
+        uint8_t t = 0, z = 0;
+        if (rs->color[i].pixel_format) twin_output_of(rs->color[i].pixel_format, &t, &z);
+        out->extra_type[i - 1] = t; out->extra_size[i - 1] = z;
+        out->n_extra = (uint8_t)i;
+    }
 }
 
 static VkResult fail_with(char **error, struct nvg_shader_stage *st, int code) {

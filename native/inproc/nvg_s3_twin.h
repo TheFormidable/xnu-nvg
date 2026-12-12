@@ -44,6 +44,12 @@ struct nvg_s3_twin_spec {
     uint32_t builtins;     /* NVG_S3_TWIN_* */
     uint8_t out_type;      /* the location-0 output: nvg_s3_twin_type, */
     uint8_t out_size;      /* and vector size 1-4 */
+    /* the outputs of colour attachments 1..n_extra (locations 1..): the fragment shader of a pipeline with several colour
+     * attachments writes them all, and a twin that writes only location 0 gave keys the driver refused with the real
+     * fragment's pipeline (K1 12-dic, ControlCenter path_exterior/mask_accumulate: 2 colour attachments, the fresh keys
+     * refused with VK_PIPELINE_COMPILE_REQUIRED, then Xid 69 at the draw). size 0: no output at that location. */
+    uint8_t n_extra;       /* 0-7 */
+    uint8_t extra_type[7], extra_size[7];
 };
 
 /* SPIR-V 1.0 words of the twin into out (cap words). Returns the word count, which may exceed cap (nothing
