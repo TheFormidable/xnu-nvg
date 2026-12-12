@@ -96,6 +96,10 @@ void nvg_s3_twin_id(const struct nvg_s3_twin_spec *t, struct nvg_s3_id *out) {
     }
     uint8_t g[4] = { t->frag_coord, t->point_coord, t->out_type, t->out_size };
     h_bytes(&h, g, 4); h_u32(&h, t->builtins);
+    if (t->n_extra) {   /* one output only keeps the ids of before the extra outputs */
+        h_bytes(&h, "outs", 4); h_bytes(&h, &t->n_extra, 1);
+        h_bytes(&h, t->extra_type, 7); h_bytes(&h, t->extra_size, 7);
+    }
     h_out(&h, out);
 }
 
