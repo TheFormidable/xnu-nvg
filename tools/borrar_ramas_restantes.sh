@@ -3,11 +3,15 @@
 # Cada borrado lleva "lease": si la rama avanzó desde que se revisó, git NO la borra.
 # Uso: sh tools/borrar_ramas_restantes.sh        (lista y pregunta)   |   sh tools/borrar_ramas_restantes.sh -y
 # Nota: borrar la cabeza o la base de un PR abierto lo cierra (#20 #30 #100 #113 #158 #163: ya integrados).
-set -u
-cd "$(dirname "$0")/.." || exit 1
+[ -f "$0" ] && { cd "$(dirname "$0")/.." || exit 1; }   # también vale: git show FETCH_HEAD:tools/borrar_ramas_restantes.sh | sh -s -- -y
 [ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 45; read -r r; [ "$r" = s ] || exit 0; }
-ok=0; skip=0
-del() { if git push origin --force-with-lease="refs/heads/$1:$2" ":refs/heads/$1" >/dev/null 2>&1; then ok=$((ok+1)); echo "borrada  $1"; else skip=$((skip+1)); echo "SALTADA  $1 (avanzó o ya no existe)"; fi; }
+ok=0; skip=0; gone=0
+del() {
+    cur=$(git ls-remote origin "refs/heads/$1" 2>/dev/null | cut -f1)
+    if [ -z "$cur" ]; then gone=$((gone+1)); echo "ya no existe  $1"; return 0; fi
+    if git push origin --force-with-lease="refs/heads/$1:$2" ":refs/heads/$1" >/dev/null 2>&1; then ok=$((ok+1)); echo "borrada  $1"; else skip=$((skip+1)); echo "SALTADA  $1 (avanzó: ahora $cur)"; fi
+    return 0
+}
 del chatgpt/k1-30 0b62071e1259140918771cb9f17305bf0d0350c6
 del chatgpt/k1-36-parity 731d12f27710e55f2545b1f08e4741a81a303643
 del claude/air2nvvm f2a490ac73e6074761c5a1accd95091b67ff74a4
@@ -53,4 +57,4 @@ del gfx-event-latency 40dc20ca6597a559918ad5832423cc7c0624fea0
 del research/nvvm-graphics 8c5bfdd4fc65de50a4085aa998a219dc9dd9dbd7
 del stage145-metal-proprietary 0586c3d9b9f4dacbc4184373cc5e1da39ce40a37
 del stage149-nvgrm 188bda0ec30fffa253577e869483123aa588e277
-echo "hecho: $ok borradas, $skip saltadas"
+echo "hecho: $ok borradas, $skip saltadas, $gone ya inexistentes"
