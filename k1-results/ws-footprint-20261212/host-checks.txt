@@ -1,0 +1,8 @@
+NVGAGLContext                <- IOAccelGLContext2            373 slots: same 355, dtor 2, meta 1, forwarded 11, implemented 4
+NVGACLContext                <- IOAccelCLContext2            366 slots: same 352, dtor 2, meta 1, forwarded 11
+NVGAVideoContext             <- IOAccelVideoContext2         366 slots: same 352, dtor 2, meta 1, forwarded 11
+PASS: 0 errors
+test_nvga_fam_rmc: 764/764
+test_nvga_fam_rmc: 764/764
+test_nvga_fam_perf: 259/259
+nvga_fam_fbreg: 172/172 checks passed
