@@ -1,0 +1,309 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* ws_gpu: WindowServer's pipelines (QuartzCore, SkyLight, CoreImage of the running macOS) on the GPU, through the
+ * NVGMetal device of this K1: the jobs of ws_gpu_jobs.py (the same functions, function constants, render states and
+ * vertex candidates as the CPU check ws_pipelines.py). Each job: the pipeline (AIR -> NVVM -> NVIDIA's compiler -> S3 ->
+ * the driver's vkCreate*), then, unless "pipelines" mode, one dispatch / one draw of 64x64 with every binding the
+ * pipeline's reflection lists bound to a zeroed resource of its type; the command buffer must complete without error.
+ * A shader that reads a pointer from a buffer is not run (zero pointers would fault): RUN SKIP.
+ * usage: ws_gpu <jobs.tsv> <out.tsv> <mode: pipelines|run> <first job> QuartzCore=<metallib> SkyLight=<..> CoreImage=<..>
+ * Writes one line per job: "<n>\t<kind>\t<lib>\t<function>\t<detail>\tPIPE OK|FAIL\tRUN OK|FAIL|SKIP|-\t<reason>".
+ * Exit 0 = all jobs done; 3 = a command buffer failed (the caller restarts at the next job: a channel error can poison
+ * the queue). NVG_MT_BUNDLE=<NVGMetal.bundle> uses that bundle instead of the system device. No sudo, no kexts. */
+#import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static id<MTLDevice> dev;
+static id<MTLCommandQueue> q;
+static NSMutableDictionary<NSString *, id<MTLLibrary>> *libs;
+static FILE *out;
+
+static MTLDataType dtype(NSString *t, size_t *size)
+{
+    static const struct { const char *n; MTLDataType t; size_t s; } T[] = {
+        {"bool", MTLDataTypeBool, 1}, {"char", MTLDataTypeChar, 1}, {"uchar", MTLDataTypeUChar, 1}, {"uchar2", MTLDataTypeUChar2, 2},
+        {"uchar3", MTLDataTypeUChar3, 3}, {"uchar4", MTLDataTypeUChar4, 4}, {"short", MTLDataTypeShort, 2}, {"ushort", MTLDataTypeUShort, 2},
+        {"int", MTLDataTypeInt, 4}, {"uint", MTLDataTypeUInt, 4}, {"long", MTLDataTypeLong, 8}, {"ulong", MTLDataTypeULong, 8},
+        {"half", MTLDataTypeHalf, 2}, {"float", MTLDataTypeFloat, 4}, {"float2", MTLDataTypeFloat2, 8}, {"float3", MTLDataTypeFloat3, 12},
+        {"float4", MTLDataTypeFloat4, 16}, {"half2", MTLDataTypeHalf2, 4}, {"half4", MTLDataTypeHalf4, 8}, {"int2", MTLDataTypeInt2, 8},
+        {"uint2", MTLDataTypeUInt2, 8}, {"int4", MTLDataTypeInt4, 16}, {"uint4", MTLDataTypeUInt4, 16}};
+    for (size_t i = 0; i < sizeof T / sizeof *T; i++) if (!strcmp(t.UTF8String, T[i].n)) { *size = T[i].s; return T[i].t; }
+    return MTLDataTypeNone;
+}
+
+/* "name|type|value;..." -> constant values; every component of a vector gets the value (0, 1 or 2) */
+static MTLFunctionConstantValues *constants(NSString *fc, NSString **why)
+{
+    MTLFunctionConstantValues *v = [MTLFunctionConstantValues new];
+    if ([fc isEqualToString:@"-"]) return v;
+    for (NSString *c in [fc componentsSeparatedByString:@";"]) {
+        NSArray *p = [c componentsSeparatedByString:@"|"];
+        if (p.count != 3) { *why = [NSString stringWithFormat:@"bad constant %@", c]; return nil; }
+        size_t sz = 0; MTLDataType t = dtype(p[1], &sz);
+        if (t == MTLDataTypeNone) { *why = [NSString stringWithFormat:@"constant type %@ not handled by ws_gpu", p[1]]; return nil; }
+        uint8_t b[16] = {0}; int val = [p[2] intValue];
+        if (t == MTLDataTypeHalf || t == MTLDataTypeHalf2 || t == MTLDataTypeHalf4) {
+            uint16_t h = val == 0 ? 0 : val == 1 ? 0x3c00 : 0x4000;
+            for (size_t i = 0; i < sz; i += 2) memcpy(b + i, &h, 2);
+        } else if (t == MTLDataTypeFloat || t == MTLDataTypeFloat2 || t == MTLDataTypeFloat3 || t == MTLDataTypeFloat4) {
+            float f = (float)val; for (size_t i = 0; i < sz; i += 4) memcpy(b + i, &f, 4);
+        } else if (sz == 1 || t == MTLDataTypeUChar2 || t == MTLDataTypeUChar3 || t == MTLDataTypeUChar4) {
+            memset(b, val, sz);
+        } else if (t == MTLDataTypeShort || t == MTLDataTypeUShort) { uint16_t s = (uint16_t)val; memcpy(b, &s, 2); }
+        else if (t == MTLDataTypeLong || t == MTLDataTypeULong) { uint64_t l = (uint64_t)val; memcpy(b, &l, 8); }
+        else { uint32_t u = (uint32_t)val; for (size_t i = 0; i < sz; i += 4) memcpy(b + i, &u, 4); }
+        [v setConstantValue:b type:t withName:p[0]];
+    }
+    return v;
+}
+
+static id<MTLFunction> fn(NSString *lib, NSString *name, NSString *fc, NSString **why)
+{
+    id<MTLLibrary> l = libs[lib];
+    if (!l) { *why = [NSString stringWithFormat:@"no library %@", lib]; return nil; }
+    MTLFunctionConstantValues *v = constants(fc, why);
+    if (!v) return nil;
+    NSError *e = nil;
+    id<MTLFunction> f = [l newFunctionWithName:name constantValues:v error:&e];
+    if (!f) *why = [NSString stringWithFormat:@"function %@: %@", name, e.localizedDescription ?: @"nil"];
+    return f;
+}
+
+/* ---- resources for one binding ------------------------------------------------------------------------------------ */
+static BOOL has_pointer(MTLStructType *s, int depth)
+{
+    if (!s || depth > 4) return NO;
+    for (MTLStructMember *m in s.members) {
+        if (m.dataType == MTLDataTypePointer || m.dataType == MTLDataTypeTexture || m.dataType == MTLDataTypeSampler) return YES;
+        if (m.dataType == MTLDataTypeStruct && has_pointer(m.structType, depth + 1)) return YES;
+        if (m.dataType == MTLDataTypeArray && m.arrayType.elementType == MTLDataTypeStruct && has_pointer(m.arrayType.elementStructType, depth + 1)) return YES;
+        if (m.dataType == MTLDataTypeArray && (m.arrayType.elementType == MTLDataTypePointer || m.arrayType.elementType == MTLDataTypeTexture)) return YES;
+    }
+    return NO;
+}
+static id<MTLBuffer> zero_buffer(void)
+{
+    static id<MTLBuffer> b;
+    if (!b) { b = [dev newBufferWithLength:1 << 20 options:MTLResourceStorageModeShared]; memset(b.contents, 0, b.length); }
+    return b;
+}
+static id<MTLTexture> texture_for(id<MTLTextureBinding> t, BOOL write)
+{
+    MTLPixelFormat f = MTLPixelFormatRGBA16Float;
+    if (t.isDepthTexture) f = MTLPixelFormatDepth32Float;
+    else if (t.textureDataType == MTLDataTypeUInt || t.textureDataType == MTLDataTypeUShort) f = MTLPixelFormatRGBA32Uint;
+    else if (t.textureDataType == MTLDataTypeInt || t.textureDataType == MTLDataTypeShort) f = MTLPixelFormatRGBA32Sint;
+    MTLTextureDescriptor *d = [MTLTextureDescriptor new];
+    d.textureType = t.textureType; d.pixelFormat = f; d.width = 64; d.height = 64; d.depth = 1; d.arrayLength = 1;
+    if (t.textureType == MTLTextureType1D || t.textureType == MTLTextureType1DArray) d.height = 1;
+    if (t.textureType == MTLTextureType3D) d.depth = 4;
+    if (t.textureType == MTLTextureTypeCube || t.textureType == MTLTextureTypeCubeArray) d.height = 64;
+    if (t.textureType == MTLTextureTypeTextureBuffer) return nil;
+    if (t.textureType == MTLTextureType2DMultisample || t.textureType == MTLTextureType2DMultisampleArray) d.sampleCount = 4;
+    d.storageMode = MTLStorageModePrivate;
+    d.usage = MTLTextureUsageShaderRead | (write ? MTLTextureUsageShaderWrite : 0);
+    return [dev newTextureWithDescriptor:d];
+}
+static id<MTLSamplerState> sampler(void)
+{
+    static id<MTLSamplerState> s;
+    if (!s) { MTLSamplerDescriptor *d = [MTLSamplerDescriptor new]; d.minFilter = d.magFilter = MTLSamplerMinMagFilterLinear; s = [dev newSamplerStateWithDescriptor:d]; }
+    return s;
+}
+
+typedef void (^bind_fn)(MTLBindingType type, NSUInteger index, id obj, NSUInteger tgsize);
+/* binds every binding; returns nil or why it cannot run */
+static NSString *bind_all(NSArray<id<MTLBinding>> *bs, bind_fn bind)
+{
+    for (id<MTLBinding> b in bs) {
+        if (!b.used) continue;
+        switch (b.type) {
+        case MTLBindingTypeBuffer: {
+            id<MTLBufferBinding> bb = (id<MTLBufferBinding>)b;
+            if (bb.bufferPointerType && has_pointer(bb.bufferStructType, 0)) return [NSString stringWithFormat:@"buffer %lu holds pointers", (unsigned long)b.index];
+            if (bb.bufferDataType == MTLDataTypePointer) return [NSString stringWithFormat:@"buffer %lu holds pointers", (unsigned long)b.index];
+            bind(b.type, b.index, zero_buffer(), 0); break; }
+        case MTLBindingTypeTexture: {
+            id<MTLTextureBinding> tb = (id<MTLTextureBinding>)b;
+            if (tb.arrayLength > 1) return [NSString stringWithFormat:@"texture array %lu", (unsigned long)b.index];
+            id<MTLTexture> t = texture_for(tb, b.access != MTLBindingAccessReadOnly);
+            if (!t) return [NSString stringWithFormat:@"texture %lu type %lu not made by ws_gpu", (unsigned long)b.index, (unsigned long)tb.textureType];
+            bind(b.type, b.index, t, 0); break; }
+        case MTLBindingTypeSampler: bind(b.type, b.index, sampler(), 0); break;
+        case MTLBindingTypeThreadgroupMemory: bind(b.type, b.index, nil, ((id<MTLThreadgroupBinding>)b).threadgroupMemoryDataSize); break;
+        default: return [NSString stringWithFormat:@"binding %@ of type %ld", b.name, (long)b.type];
+        }
+    }
+    return nil;
+}
+
+/* a command buffer that does not complete in 2 s: stop everything (exit 5) — a shader that loops on zeroed data ends in a
+ * context-switch timeout (Xid 109), and every further job would pile onto a stuck channel */
+static NSString *finish(id<MTLCommandBuffer> cb)
+{
+    dispatch_semaphore_t s = dispatch_semaphore_create(0);
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> c) { (void)c; dispatch_semaphore_signal(s); }];
+    [cb commit];
+    if (dispatch_semaphore_wait(s, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC))) {
+        fprintf(stderr, "ws_gpu: command buffer did not complete in 2 s, stopping\n"); fflush(out); _exit(5);
+    }
+    if (cb.status == MTLCommandBufferStatusCompleted) return nil;
+    return [NSString stringWithFormat:@"command buffer status %ld: %@", (long)cb.status, cb.error.localizedDescription ?: @""];
+}
+
+/* ---- one kernel ------------------------------------------------------------------------------------------------- */
+static int run_kernel(NSString *lib, NSString *name, NSString *fc, BOOL exec, NSString **pipe, NSString **run, NSString **why)
+{
+    id<MTLFunction> f = fn(lib, name, fc, why);
+    if (!f) { *pipe = @"FAIL"; return 0; }
+    NSError *e = nil; MTLComputePipelineReflection *r = nil;
+    id<MTLComputePipelineState> p = [dev newComputePipelineStateWithFunction:f options:MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo reflection:&r error:&e];
+    if (!p) { *pipe = @"FAIL"; *why = e.localizedDescription ?: @"nil"; return 0; }
+    *pipe = @"OK";
+    if (!exec) return 0;
+    if (!r) { *run = @"SKIP"; *why = @"no reflection"; return 0; }
+    id<MTLCommandBuffer> cb = [q commandBuffer];
+    id<MTLComputeCommandEncoder> en = [cb computeCommandEncoder];
+    [en setComputePipelineState:p];
+    NSString *no = bind_all(r.bindings, ^(MTLBindingType t, NSUInteger i, id o, NSUInteger tg) {
+        if (t == MTLBindingTypeBuffer) [en setBuffer:o offset:0 atIndex:i];
+        else if (t == MTLBindingTypeTexture) [en setTexture:o atIndex:i];
+        else if (t == MTLBindingTypeSampler) [en setSamplerState:o atIndex:i];
+        else [en setThreadgroupMemoryLength:(tg + 15) & ~15ul atIndex:i]; });
+    if (no) { [en endEncoding]; *run = @"SKIP"; *why = no; return 0; }
+    NSUInteger w = p.threadExecutionWidth, h = MAX(1, MIN(8, p.maxTotalThreadsPerThreadgroup / w));
+    [en dispatchThreadgroups:MTLSizeMake(2, 2, 1) threadsPerThreadgroup:MTLSizeMake(w, h, 1)];
+    [en endEncoding];
+    NSString *err = finish(cb);
+    *run = err ? @"FAIL" : @"OK"; if (err) *why = err;
+    return err ? 3 : 0;
+}
+
+/* ---- one render pipeline ---------------------------------------------------------------------------------------- */
+static int run_render(NSString *lib, NSString *vname, NSString *vfc, NSString *fname, NSString *ffc, NSString *state, BOOL exec,
+                      NSString **pipe, NSString **run, NSString **why)
+{
+    id<MTLFunction> vf = fn(lib, vname, vfc, why), ff = vf ? fn(lib, fname, ffc, why) : nil;
+    if (!vf || !ff) { *pipe = @"FAIL"; return 0; }
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.vertexFunction = vf; d.fragmentFunction = ff;
+    NSArray *atts = [state componentsSeparatedByString:@","];
+    for (NSUInteger i = 0; i < atts.count; i++) {
+        NSArray *a = [atts[i] componentsSeparatedByString:@":"];
+        MTLRenderPipelineColorAttachmentDescriptor *c = d.colorAttachments[i];
+        c.pixelFormat = (MTLPixelFormat)[a[0] integerValue];
+        if ([a[1] intValue]) {
+            c.blendingEnabled = YES; c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorOne;
+            c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        }
+    }
+    NSError *e = nil; MTLRenderPipelineReflection *r = nil;
+    id<MTLRenderPipelineState> p = [dev newRenderPipelineStateWithDescriptor:d options:MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo reflection:&r error:&e];
+    if (!p) { *pipe = @"FAIL"; *why = e.localizedDescription ?: @"nil"; return 0; }
+    *pipe = @"OK";
+    if (!exec) return 0;
+    if (!r) { *run = @"SKIP"; *why = @"no reflection"; return 0; }
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor new];
+    for (NSUInteger i = 0; i < atts.count; i++) {
+        MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:d.colorAttachments[i].pixelFormat width:64 height:64 mipmapped:NO];
+        td.usage = MTLTextureUsageRenderTarget; td.storageMode = MTLStorageModePrivate;
+        rp.colorAttachments[i].texture = [dev newTextureWithDescriptor:td];
+        rp.colorAttachments[i].loadAction = MTLLoadActionClear; rp.colorAttachments[i].storeAction = MTLStoreActionStore;
+    }
+    id<MTLCommandBuffer> cb = [q commandBuffer];
+    id<MTLRenderCommandEncoder> en = [cb renderCommandEncoderWithDescriptor:rp];
+    [en setRenderPipelineState:p];
+    NSString *no = bind_all(r.vertexBindings, ^(MTLBindingType t, NSUInteger i, id o, NSUInteger tg) { (void)tg;
+        if (t == MTLBindingTypeBuffer) [en setVertexBuffer:o offset:0 atIndex:i];
+        else if (t == MTLBindingTypeTexture) [en setVertexTexture:o atIndex:i];
+        else if (t == MTLBindingTypeSampler) [en setVertexSamplerState:o atIndex:i]; });
+    if (!no) no = bind_all(r.fragmentBindings, ^(MTLBindingType t, NSUInteger i, id o, NSUInteger tg) { (void)tg;
+        if (t == MTLBindingTypeBuffer) [en setFragmentBuffer:o offset:0 atIndex:i];
+        else if (t == MTLBindingTypeTexture) [en setFragmentTexture:o atIndex:i];
+        else if (t == MTLBindingTypeSampler) [en setFragmentSamplerState:o atIndex:i]; });
+    if (no) { [en endEncoding]; *run = @"SKIP"; *why = no; return 0; }
+    [en drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+    [en endEncoding];
+    NSString *err = finish(cb);
+    *run = err ? @"FAIL" : @"OK"; if (err) *why = err;
+    return err ? 3 : 0;
+}
+
+static void emit(long n, NSArray *c, NSString *detail, NSString *pipe, NSString *run, NSString *why)
+{
+    fprintf(out, "%ld\t%s\t%s\t%s\t%s\tPIPE %s\tRUN %s\t%s\n", n, [c[0] UTF8String], [c[1] UTF8String], [c[2] UTF8String], detail.UTF8String,
+            pipe.UTF8String, run.UTF8String, [[why stringByReplacingOccurrencesOfString:@"\n" withString:@" "] stringByReplacingOccurrencesOfString:@"\t" withString:@" "].UTF8String);
+    fflush(out);
+}
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        if (argc < 6) { fprintf(stderr, "usage: ws_gpu jobs.tsv out.tsv pipelines|run first Lib=metallib...\n"); return 2; }
+        const char *bp = getenv("NVG_MT_BUNDLE");
+        if (bp) {
+            NSBundle *b = [NSBundle bundleWithPath:@(bp)]; [b load];
+            io_service_t sv = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+            dev = [[[b principalClass] alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)sv];
+        } else dev = MTLCreateSystemDefaultDevice();
+        if (!dev) { fprintf(stderr, "ws_gpu: no Metal device\n"); return 2; }
+        fprintf(stderr, "ws_gpu: device %s (%s)\n", dev.name.UTF8String, NSStringFromClass([(id)dev class]).UTF8String);
+        q = [dev newCommandQueue];
+        libs = [NSMutableDictionary new];
+        for (int i = 5; i < argc; i++) {
+            NSArray *kv = [@(argv[i]) componentsSeparatedByString:@"="]; NSError *e = nil;
+            id<MTLLibrary> l = [dev newLibraryWithURL:[NSURL fileURLWithPath:kv[1]] error:&e];
+            if (!l) { fprintf(stderr, "ws_gpu: library %s: %s\n", argv[i], e.description.UTF8String); return 2; }
+            libs[kv[0]] = l;
+        }
+        BOOL exec = !strcmp(argv[3], "run");
+        long first = atol(argv[4]);
+        NSArray<NSString *> *lines = [[NSString stringWithContentsOfFile:@(argv[1]) encoding:NSUTF8StringEncoding error:nil] componentsSeparatedByString:@"\n"];
+        out = fopen(argv[2], "a");
+        /* pairs found so far: re-derived from out.tsv on a restart (a P line with PIPE OK at variant zero, state 0) */
+        NSMutableDictionary<NSString *, NSString *> *pair = [NSMutableDictionary new];   /* lib/fragment -> candidate index */
+        NSMutableSet<NSString *> *pairedVerts = [NSMutableSet new];
+        NSString *prev = [NSString stringWithContentsOfFile:@(argv[2]) encoding:NSUTF8StringEncoding error:nil];
+        for (NSString *l in [prev componentsSeparatedByString:@"\n"]) {
+            NSArray *c = [l componentsSeparatedByString:@"\t"];
+            if (c.count > 6 && [c[1] isEqualToString:@"P"] && [c[5] isEqualToString:@"PIPE OK"]) {
+                NSArray *dd = [c[4] componentsSeparatedByString:@" "];   /* "cand=<i> vertex=<v> ..." */
+                NSString *key = [NSString stringWithFormat:@"%@/%@", c[2], c[3]];
+                if (!pair[key]) { pair[key] = [dd[0] substringFromIndex:5]; [pairedVerts addObject:[NSString stringWithFormat:@"%@/%@", c[2], [dd[1] substringFromIndex:7]]]; }
+            }
+        }
+        int rc = 0;
+        const char *stop = getenv("WS_GPU_STOP");   /* file the runner creates on the first Xid: stop at once (exit 4) */
+        for (long n = first; n < (long)lines.count && !rc; n++) {
+            if (stop && access(stop, F_OK) == 0) { fprintf(stderr, "ws_gpu: Xid seen, stopping before job %ld\n", n); rc = 4; break; }
+            NSArray<NSString *> *c = [lines[n] componentsSeparatedByString:@"\t"];
+            if (c.count < 5) continue;
+            NSString *pipe = @"-", *run = @"-", *why = @"";
+            @autoreleasepool {
+                if ([c[0] isEqualToString:@"K"]) {
+                    rc = run_kernel(c[1], c[2], c[4], exec, &pipe, &run, &why);
+                    emit(n, @[@"K", c[1], c[2]], [NSString stringWithFormat:@"%@", c[3]], pipe, run, why);
+                } else if ([c[0] isEqualToString:@"P"]) {
+                    NSString *key = [NSString stringWithFormat:@"%@/%@", c[1], c[2]];
+                    NSString *chosen = pair[key];
+                    if (chosen && ![chosen isEqualToString:c[3]]) continue;        /* another candidate is the pair */
+                    BOOL probe = !chosen;
+                    if (probe && !([c[5] isEqualToString:@"zero"] || [c[5] isEqualToString:@"none"])) continue;  /* only variant zero tries a candidate */
+                    if (probe && ![c[8] isEqualToString:@"80:1"] && ![c[8] isEqualToString:@"103:0"]) continue;
+                    rc = run_render(c[1], c[4], c[6], c[2], c[7], c[8], exec, &pipe, &run, &why);
+                    if (probe && [pipe isEqualToString:@"OK"]) { pair[key] = c[3]; [pairedVerts addObject:[NSString stringWithFormat:@"%@/%@", c[1], c[4]]]; }
+                    if (probe && ![pipe isEqualToString:@"OK"]) why = [@"(candidate) " stringByAppendingString:why];
+                    emit(n, @[@"P", c[1], c[2]], [NSString stringWithFormat:@"cand=%@ vertex=%@ %@ %@", c[3], c[4], c[5], c[8]], pipe, run, why);
+                } else if ([c[0] isEqualToString:@"V"]) {
+                    if ([pairedVerts containsObject:[NSString stringWithFormat:@"%@/%@", c[1], c[2]]]) continue;
+                    rc = run_render(c[1], c[2], c[5], c[3], c[6], c[7], exec, &pipe, &run, &why);
+                    emit(n, @[@"V", c[1], c[2]], [NSString stringWithFormat:@"fragment=%@ %@", c[3], c[4]], pipe, run, why);
+                }
+            }
+        }
+        fclose(out);
+        return rc;
+    }
+}
