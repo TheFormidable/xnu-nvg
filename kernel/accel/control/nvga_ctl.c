@@ -704,7 +704,7 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "flip"))
         return flip(argc - 2, argv + 2);   /* A5 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl all [--only ..] [--skip ..] [--ce MiB,..] [--frames N] [--idle S] [--max S] [--log DIR] | caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|reference|applegl|zink]\n");
+        fprintf(stderr, "usage: nvga_ctl all [--only ..] [--skip ..] [--ce MiB,..] [--frames N] [--idle S] [--max S] [--log DIR] | caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|applegl|zink]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
