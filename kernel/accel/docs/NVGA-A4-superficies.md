@@ -362,8 +362,10 @@ hay propiedad de alineación en IOSurface.kext de 25G342), así que el import de
 
 ### 9.4 Límites conocidos
 
-- Una caché actual por IOSurface: en una superficie de dos planos solo el plano cuya caché es la actual pasa por page-off
-  en un lock de CPU (el otro conserva lo que tenía la memoria de sistema).
+- Una caché actual por IOSurface: en un lock de CPU, IOSurface solo hace page-off de su caché actual. Desde 0.6.31 el
+  page-off de un plano de NVGA (`pageoff_bound`, nvga_cache.cpp) baja también los otros planos de la misma superficie
+  cuya VRAM es más nueva (`a4_res_of`); antes, el otro plano conservaba lo que tenía la memoria de sistema (K1 12-dic:
+  VTPixelTransfer x420 → 420v desde 1280x720 perdía la croma en el fotograma 0 y la luma después).
 - Tabla de 256 planos: los planos con caché quedan registrados mientras viva la IOSurface (su VRAM se desaloja si hace
   falta).
 - `set_transaction_args` de la familia (flips, paquete 3) también crea la caché: esos planos quedan atados y con VRAM por
