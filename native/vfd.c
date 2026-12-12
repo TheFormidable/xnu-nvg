@@ -2763,6 +2763,7 @@ static int tsg_refused(const struct discovery_root *r,const struct nvg_rm_alloc 
         r&&r->tsg_known,r&&arg->parent==r->device_guest,r&&root_guest_used(r,arg->object));
     return rc;
 }
+static int worker_engine_known(struct discovery_root *r,uint32_t id);
 static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     if(o->root_uncertain)return tsg_refused(NULL,arg,"root_uncertain",NULL,16);
     struct discovery_root *r=find_discovery_root(o,arg->root);
@@ -2778,18 +2779,21 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
      * subcontext brings its own, checked in alloc_discovery_ctx against the client's own VA. libcuda's form
      * (k1cuctx5). On any other device a null handle would mean the device default VA, which stays refused. */
     const int no_va=!in.vaspace&&r->multi_va;
-    if(in.error||in.ecc||(in.vaspace!=r->va_guest&&!no_va)||in.engine!=NVG_ENGINE_GRAPHICS||
+    /* libcuda's second TSG (cuc5) is for a copy engine (COPY4, 0xd on the 5050): a copy engine this GPU lists for the
+     * client (NV2080_CTRL_CMD_GPU_GET_ENGINES_V2, engine_ids) is admitted and sent to RM as asked; RM checks it again. */
+    const int engine_ok=in.engine==NVG_ENGINE_GRAPHICS||(NVG_ENGINE_IS_COPY(in.engine)&&worker_engine_known(r,in.engine));
+    if(in.error||in.ecc||(in.vaspace!=r->va_guest&&!no_va)||!engine_ok||
        in.vgpu||in.reserved||in.reserved2||in.internal_flags)return tsg_refused(r,arg,"params",&in,95);
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(!r->tsg[k].native)break;
     if(k==DISCOVERY_TSG_MAX)return 28;
-    struct nvg_tsg_params p={.vaspace=no_va?0:r->va_native,.engine=NVG_ENGINE_GRAPHICS};
+    struct nvg_tsg_params p={.vaspace=no_va?0:r->va_native,.engine=in.engine};
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object};arg->status=q.status;}
-    fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s\n",rc,q.status,no_va?"per-subcontext":"own");
+    fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s engine=0x%x\n",rc,q.status,no_va?"per-subcontext":"own",in.engine);
     return rc;
 }
 /* Reference events 223+: context share under a live owned TSG.
