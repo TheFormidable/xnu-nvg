@@ -63,6 +63,12 @@ void main() {
     Q q = Q(t[2]);
     c += textureLod(sampler2D(tx, sm), p.zw, 0.0) + textureLod(sampler2D(ht[nonuniformEXT(r0)], hs[nonuniformEXT(r1)]), p.zw, 0.0) + q.v[gl_PrimitiveID];
 #endif
+#ifdef JUNK   // pb52: code only, same interface
+    c = c * 1.0009765625 + vec4(0.0009765625);
+#endif
+#ifdef ZW     // pb52: reads the control points' z and w, which the evaluation stage did not read
+    c += vec4(p.z, p.w, 0.0, 0.0);
+#endif
     col = c;
     gl_Position = vec4(p.xy, 0.0, 1.0);
 #ifdef POINT_SIZE
