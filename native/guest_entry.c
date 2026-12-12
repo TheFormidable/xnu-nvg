@@ -5,6 +5,7 @@
 #include "vfd.h"
 #include <stdarg.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <string.h>
 #include <stdlib.h>
 #include <pthread.h>
@@ -125,6 +126,71 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if(!rc)arg->status=a.status;
         return rc;
     }
+    /* NV01_MEMORY_LOCAL_USER (0x40) with NV_MEMORY_ALLOCATION_PARAMS (nvos.h 620.70.06, 128 bytes; size zero means the
+     * class size, as RM's rmapiParamsCopyInit does). RM's own NVOS32_FUNCTION_ALLOC_SIZE is this very allocation:
+     * rmapi_deprecated_vidheapctrl.c copies the AllocSize fields into NV_MEMORY_ALLOCATION_PARAMS and RmAllocs class
+     * 0x40 on hObjectParent (0x3e when VIRTUAL, 0x3e/0x40 by attr LOCATION). So the request is sent as that ALLOC_SIZE,
+     * with the caller's handle (MEMORY_HANDLE_PROVIDED, which only names the handle: mem_list.c is its sole other user),
+     * through the same owned-root, profile, range and VA checks as every heap allocation, and RM's outputs are copied
+     * back. Fields ALLOC_SIZE cannot carry (pitch, internalflags, tag, a range without USE_BEGIN_END) must be zero, VIRTUAL
+     * and non-VIDMEM are refused here: what reaches RM is exactly what the caller asked for. libcuda asks for it at
+     * cuDevicePrimaryCtxRetain after UVM_REGISTER_GPU_VASPACE (k1cuctx2, 2026-12-04).
+     * NV01_MEMORY_SYSTEM (0x3e) is the same ALLOC_SIZE with attr LOCATION other than VIDMEM (RM picks 0x3e exactly then,
+     * rmapi_deprecated_vidheapctrl.c), so it takes this path with that one difference: LOCATION must not be VIDMEM, as
+     * 0x40's must be. libcuda asks for it right after its UVM 0x49/0x21 (k1cuctx8). */
+    if(x.cls==0x40u||x.cls==0x3eu){
+        const int sysmem=x.cls==0x3eu;const char *tag=sysmem?"MEMSYS":"MEMLOCAL";
+        struct mem_alloc {uint32_t owner,type,flags,width,height;int32_t pitch;uint32_t attr,attr2,format,compr,zcull,pad;
+            uint64_t range_lo,range_hi,size,alignment,offset,limit,address;uint32_t ctag,vaspace,internal,tag;int32_t numa;uint32_t pad2;} m={0};
+        _Static_assert(sizeof(struct mem_alloc)==128&&offsetof(struct mem_alloc,range_lo)==48&&offsetof(struct mem_alloc,address)==96&&
+                       offsetof(struct mem_alloc,ctag)==104&&offsetof(struct mem_alloc,numa)==120,"NV_MEMORY_ALLOCATION_PARAMS");
+        if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(m))){*nvg_errno_location()=95;return -1;}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(m),(mach_vm_address_t)(uintptr_t)&m,&copied)!=KERN_SUCCESS||copied!=sizeof(m)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&m,(const void*)(uintptr_t)x.params,sizeof(m));
+#endif
+        /* unbudgeted: every field, so a refused profile names itself */
+        fprintf(stderr,"NVG_%s_INPUT class=0x%x root=0x%x parent=0x%x object=0x%x owner=0x%x type=%u flags=0x%x width=%u height=%u pitch=%d attr=0x%x attr2=0x%x format=%u compr=0x%x zcull=0x%x range=0x%llx-0x%llx size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx address=0x%llx ctag=0x%x vaspace=0x%x internal=0x%x tag=0x%x numa=%d\n",
+            tag,x.cls,x.root,x.parent,x.object,m.owner,m.type,m.flags,m.width,m.height,m.pitch,m.attr,m.attr2,m.format,m.compr,m.zcull,
+            (unsigned long long)m.range_lo,(unsigned long long)m.range_hi,(unsigned long long)m.size,(unsigned long long)m.alignment,
+            (unsigned long long)m.offset,(unsigned long long)m.limit,(unsigned long long)m.address,m.ctag,m.vaspace,m.internal,m.tag,m.numa);
+        const uint32_t use_begin_end=0x00020000u,is_virtual=0x00080000u;   /* NVOS32_ALLOC_FLAGS_USE_BEGIN_END, _VIRTUAL */
+        if(m.pitch||m.internal||m.tag||m.pad||m.pad2||(m.flags&is_virtual)||(!((m.attr>>25)&3u))!=!sysmem||   /* ATTR_LOCATION 26:25: VIDMEM (0) for 0x40 only */
+           (!(m.flags&use_begin_end)&&(m.range_lo||m.range_hi))){
+            fprintf(stderr,"NVG_%s_REFUSED reason=%s\n",tag,(m.flags&is_virtual)||(!((m.attr>>25)&3u))!=!sysmem?"location_or_virtual_not_this_class":"fields_alloc_size_cannot_carry");*nvg_errno_location()=95;return -1;
+        }
+        struct nvg_heap32 q={.root=x.root,.parent=x.parent,.function=2,.vaspace=m.vaspace};
+        struct nvg_heap_alloc *a=&q.data.alloc;
+        *a=(struct nvg_heap_alloc){.owner=m.owner,.memory=x.object,.type=m.type,.flags=m.flags|0x00004000u,.attr=m.attr,.format=m.format,
+            .compr=m.compr,.zcull=m.zcull,.width=m.width,.height=m.height,.size=m.size,.alignment=m.alignment,.offset=m.offset,
+            .limit=m.limit,.address=m.address,.range_begin=m.range_lo,.range_end=m.range_hi,.attr2=m.attr2,.ctag=m.ctag,.numa=m.numa};
+        int rc=nvg_guest_heap(fd,&q);
+        fprintf(stderr,"NVG_%s_RESULT rc=%d errno=%d status=0x%x memory=0x%x size=0x%llx offset=0x%llx attr=0x%x attr2=0x%x\n",
+            tag,rc,rc?*nvg_errno_location():0,rc?0u:q.status,a->memory,(unsigned long long)a->size,(unsigned long long)a->offset,a->attr,a->attr2);
+        if(rc)return rc;
+        if(!q.status&&a->memory!=x.object){   /* RM named it otherwise: not the caller's handle, so undo */
+            struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=a->memory};(void)nvg_guest_root_free(fd,&f);
+            *nvg_errno_location()=5;return -1;
+        }
+        if(!q.status){   /* ALLOC_SIZE's _COPY_OUT fields, as RM returns them */
+            m.size=a->size;m.offset=a->offset;m.attr=a->attr;m.attr2=a->attr2;m.format=a->format;m.limit=a->limit;
+            m.address=a->address;m.compr=a->compr;m.zcull=a->zcull;m.ctag=a->ctag;
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),x.params,(vm_offset_t)(uintptr_t)&m,(mach_msg_type_number_t)sizeof(m))!=KERN_SUCCESS){
+#else
+            if(0){
+#endif
+                struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=x.object};(void)nvg_guest_root_free(fd,&f);
+                *nvg_errno_location()=14;return -1;
+            }
+#ifndef __APPLE__
+            memcpy((void*)(uintptr_t)x.params,&m,sizeof(m));
+#endif
+        }
+        arg->status=q.status;return 0;
+    }
     /* NV_CONFIDENTIAL_COMPUTE: NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS {hClient}, size zero (class size) or 4. */
     if(x.cls==NVG_RM_CONF_COMPUTE){
         uint32_t client=0;
@@ -216,11 +282,11 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
     }
     /* Native channel and engine creation use the class-specific ABI, even
      * when Linux's legacy ALLOC64 size field is zero. */
-    if(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_COPY||x.cls==NVG_RM_2D||
+    if(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A||x.cls==NVG_RM_COPY||x.cls==NVG_RM_2D||
        x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xdau||x.cls==NVG_RM_CONTEXT_DMA||x.cls==0x9072u||x.cls==0xcd40u){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object){*nvg_errno_location()=95;return -1;}
         union {struct nvg_channel_params channel;struct nvg_context_dma notifier;uint32_t engine[4];struct {uint32_t memory,max_memory;uint64_t flags;} sem;} p={0};
-        size_t size=x.cls==NVG_RM_GPFIFO?sizeof(p.channel):x.cls==0xdau?sizeof(p.sem):
+        size_t size=x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A?sizeof(p.channel):x.cls==0xdau?sizeof(p.sem):
             x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.cls==0x9072u?12:x.params?(x.cls==NVG_RM_COPY?8:16):0;
         if((x.size&&x.size!=size)||!!x.params!=!!size){*nvg_errno_location()=95;return -1;}
         if(size){
@@ -235,7 +301,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             .params=size?(uintptr_t)&p:0,.size=(uint32_t)size,.status=x.status};
         int rc=nvg_guest_root_alloc(fd,&a);
         if(!rc){
-            if(!a.status&&(x.cls==NVG_RM_GPFIFO||((x.cls==NVG_RM_2D||x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xcd40u)&&size==16))){
+            if(!a.status&&(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A||((x.cls==NVG_RM_2D||x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xcd40u)&&size==16))){
 #ifdef __APPLE__
                 if(mach_vm_write(mach_task_self(),x.params,(vm_offset_t)(uintptr_t)&p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){
                     struct nvg_rm_free free_channel={.root=x.root,.parent=x.parent,.object=x.object};
@@ -514,6 +580,28 @@ static int control_result(int fd,struct nvg_rm_control *arg){
 #endif
     int rc=nvg_guest_gpu_info(fd,arg);
     if(rc<0&&arg)fprintf(stderr,"NVG_CONTROL_REFUSED client=0x%x object=0x%x cmd=0x%x size=%u errno=%d\n",arg->client,arg->object,arg->cmd,arg->size,*nvg_errno_location());
+#ifdef __APPLE__
+    /* A refused PERF_BOOST always shows what was asked (the INPUT line above is budgeted): flags and duration decide
+     * whether it is the two-second profile the registry admits or something it must keep refusing (indefinite boost). */
+    if(rc<0&&arg&&arg->cmd==0x2080200au&&arg->size==8&&arg->params){
+        int saved=errno;uint32_t v[2]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,sizeof(v),(mach_vm_address_t)(uintptr_t)v,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(v))
+            fprintf(stderr,"NVG_PERF_BOOST_REFUSED_INPUT client=0x%x object=0x%x flags=0x%x duration=%u\n",arg->client,arg->object,v[0],v[1]);
+        fflush(stderr);errno=saved;
+    }
+    /* A refused NV2081 BINAPI control is an opaque GSP passthrough with no public layout: it stays refused, and the
+     * bytes the caller sent are shown so the request can be identified before anything is forwarded (k1pst NVML P-state). */
+    if(rc<0&&arg&&(arg->cmd>>16)==0x2081u&&arg->size&&arg->size<=16&&arg->params){
+        int saved=errno;unsigned char v[16]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,arg->size,(mach_vm_address_t)(uintptr_t)v,&copied);
+        if(kr==KERN_SUCCESS&&copied==arg->size){
+            char hex[33]={0};for(unsigned k=0;k<arg->size;k++)snprintf(hex+2*k,3,"%02x",v[k]);
+            fprintf(stderr,"NVG_BINAPI_REFUSED_INPUT client=0x%x object=0x%x cmd=0x%x size=%u bytes=%s diagnostic_only=1\n",arg->client,arg->object,arg->cmd,arg->size,hex);
+        }
+        fflush(stderr);errno=saved;
+    }
+#endif
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
@@ -815,6 +903,10 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
             if(cmd==NVG_UVM_INITIALIZE)nvg_uvm_note_initialized(token);
             else if(cmd==NVG_UVM_REGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_registered(client,guest_object,serial);
             else if(cmd==NVG_UVM_UNREGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_unregistered(serial);
+            else if(cmd==NVG_UVM_MAP_EXTERNAL_ALLOCATION&&!nvg_uvm_serial(token,&serial)){
+                uint64_t base,length,offset;memcpy(&base,p,8);memcpy(&length,p+8,8);memcpy(&offset,p+16,8);   /* base, length, offset */
+                nvg_vfd_uvm_mapped(serial,client,guest_object,base,length,offset);
+            }
         }
         if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d rmStatus=0x%x\n",cmd,rc,rc?0u:status);fflush(stderr);}
         if(!rc)rc=uvm_copy(arg,p,x->size,0);
@@ -851,6 +943,17 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     else{
         rc=nvg_uvm_call(token,cmd,arg);
         if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);fflush(stderr);}
+        /* UVM_CREATE_EXTERNAL_RANGE {base,length,rmStatus}: recorded once nvidia-uvm said NV_OK. UVM_FREE {base,rmStatus}
+         * and UVM_UNMAP_EXTERNAL {base,length,gpuUuid,rmStatus} drop records whatever the outcome (only ever narrower). */
+        if((cmd==0x49u||cmd==0x22u||cmd==0x42u)&&arg){
+            unsigned char q[24];uint64_t serial=0,base=0,length=0;uint32_t status=1;
+            if(!uvm_copy(q,arg,cmd==0x22u?16:24,1)&&!nvg_uvm_serial(token,&serial)){
+                memcpy(&base,q,8);
+                if(cmd==0x49u){memcpy(&length,q+8,8);memcpy(&status,q+16,4);if(!rc&&!status)nvg_vfd_uvm_range_created(serial,base,length);}
+                else if(cmd==0x42u){memcpy(&length,q+8,8);nvg_vfd_uvm_unmapped(serial,base,length);}
+                else nvg_vfd_uvm_freed(serial,base);
+            }
+        }
     }
     errno=saved;
     if(rc){*nvg_errno_location()=rc;return -1;}

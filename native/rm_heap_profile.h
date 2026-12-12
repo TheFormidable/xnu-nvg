@@ -107,8 +107,35 @@ static inline int typed_sparse_attr(uint32_t type,uint32_t attr){
     if(location==1)return type==2&&!aa&&!compr&&page!=3&&(coherency==1||coherency==2||coherency==5);
     return 0;
 }
+/* libcuda at cuDevicePrimaryCtxRetain (k1cuctx3, 2026-12-04), as NV01_MEMORY_LOCAL_USER by RM_ALLOC64: 2 MiB of VIDMEM
+ * owned by its own client, flags IGNORE_BANK_PLACEMENT|ALIGNMENT_FORCE|MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED|
+ * PERSISTENT_VIDMEM (0x1c101), attr PHYSICALITY_ALLOW_NONCONTIGUOUS with default page size, VIDMEM, no compression
+ * (0x18000000), attr2 default, forced 2 MiB alignment. Whole 2 MiB units only; the owner is checked against the root
+ * in alloc_extra_heap; RM places it and it is never mapped here (MAP_NOT_REQUIRED). */
+static inline int cuda_vidmem_profile(const struct nvg_heap_alloc *a){
+    return a->flags==0x1c101u&&a->attr==0x18000000u&&!a->attr2&&a->alignment==0x200000u&&a->memory&&
+           a->size&&!(a->size&0x1fffffu)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+}
+/* libcuda right after its UVM 0x49/0x21 (k1cuctx9, 2026-12-04), as NV01_MEMORY_SYSTEM by RM_ALLOC64: 41 MiB of system
+ * memory owned by its own client, flags IGNORE_BANK_PLACEMENT|MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED (0xc001), attr
+ * COHERENCY_WRITE_COMBINE|PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI with default page size (0x5a000000), attr2
+ * default, no alignment asked. Whole 4 KiB pages; the owner is checked against the root in alloc_extra_heap; RM places
+ * it and it is never mapped here (MAP_NOT_REQUIRED). */
+static inline int cuda_sysmem_profile(const struct nvg_heap_alloc *a){
+    return a->flags==0xc001u&&a->attr==0x5a000000u&&!a->attr2&&!a->alignment&&a->memory&&
+           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+}
+/* libcuda next (k1cuctx12), class 0x3e again: a NOTIFIER (type 13) page of system memory whose owner is the Device,
+ * flags 0xc001 as above, attr COHERENCY_CACHED|PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI (0x3a000000), attr2
+ * default, no alignment; 4 KiB observed, whole 4 KiB pages up to 64 KiB here. The owner is checked against the root's
+ * Device in alloc_extra_heap and RM gets the Device's native handle as owner. */
+static inline int cuda_notifier_profile(const struct nvg_heap_alloc *a){
+    return a->type==13&&a->flags==0xc001u&&a->attr==0x3a000000u&&!a->attr2&&!a->alignment&&a->memory&&
+           a->size&&!(a->size&4095u)&&a->size<=65536&&!a->range_begin&&!a->range_end;
+}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
+    if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
