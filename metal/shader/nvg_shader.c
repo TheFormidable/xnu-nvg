@@ -17,8 +17,10 @@ struct nvg_shader {
     char opt[12];
     /* nvg_shader_set_compute_layout: the resolved record words of kernels (CONTRACT §11e) */
     struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
-    /* nvg_shader_set_graphics_layout: the same for vertex ([0], model 0) and fragment ([1], model 4) stages (pb41) */
-    struct lr_rules grules; struct lr_layout glayout[2]; uint32_t *glayout_mem[2][32]; int has_glayout;
+    /* nvg_shader_set_graphics_layout: the same for vertex ([0], model 0) and fragment ([1], model 4) stages (pb41), [2] the evaluation's */
+    struct lr_rules grules; struct lr_layout glayout[3]; uint32_t *glayout_mem[3][32]; int has_glayout;
+    int has_tess_layout;              /* nvg_shader_set_tess_layout: glayout[2], the tessellation evaluation stage's (model 2) */
+    uint8_t tess_sum[32];
     uint8_t glayout_sum[32];          /* SHA-256 of the three files: part of a vertex or fragment stage's cache key */
     struct nvg_shader_cache *cache;   /* the app cache (nvg_shader_set_cache), or NULL */
     nvg_shader_compiled_fn on_compiled; void *on_compiled_ctx;   /* nvg_shader_on_compiled */
@@ -53,11 +55,11 @@ static void layout_free(struct nvg_shader *s) {
 }
 
 static void glayout_free(struct nvg_shader *s) {
-    for (unsigned k = 0; k < 2; k++)
+    for (unsigned k = 0; k < 3; k++)
         for (unsigned i = 0; i < 32; i++) { free(s->glayout_mem[k][i]); s->glayout_mem[k][i] = NULL; }
     free(s->grules.r);
     memset(&s->grules, 0, sizeof s->grules); memset(s->glayout, 0, sizeof s->glayout);
-    s->has_glayout = 0;
+    s->has_glayout = 0; s->has_tess_layout = 0;
 }
 
 /* the ICD's descriptor layout entries as the air2nvvm hook's NVG_AIR2NVVM_LOWERDUMP wrote them (N-5-main.lower.txt):
@@ -222,6 +224,19 @@ void nvg_shader_stage_free(struct nvg_shader_stage *st) {
 
 static const char *const stage_name[] = { "kernel", "vertex", "fragment", "mesh", "object" };
 
+int nvg_shader_set_tess_layout(struct nvg_shader *s, const char *tese) {
+    if (!s->has_glayout || !tese) return -1;
+    for (unsigned i = 0; i < 32; i++) { free(s->glayout_mem[2][i]); s->glayout_mem[2][i] = NULL; }
+    memset(&s->glayout[2], 0, sizeof s->glayout[2]); s->has_tess_layout = 0;
+    if (layout_parse(&s->glayout[2], s->glayout_mem[2], tese)) return -1;
+    struct nvg_sha256 h; nvg_sha256_init(&h);
+    nvg_sha256_field(&h, "nvg_shader tess layout 1", 24);
+    if (sha256_file(&h, tese)) return -1;
+    nvg_sha256_final(&h, s->tess_sum);
+    s->has_tess_layout = 1;
+    return 0;
+}
+
 /* The key of one stage's result: everything nvg_shader_stage_nvuc's output depends on besides the identity (the
  * templates' and compute layout's contents, the binary, the driver: nvg_shader_cache_identity). The template paths are
  * left out (their contents are in the identity, so moving the bundle keeps the cache). */
@@ -242,6 +257,8 @@ static void stage_key(const struct nvg_shader *s, int stage, int gstage, const s
         /* the graphics layout's resolved words (nvg_shader_set_graphics_layout): with or without, and which */
         nvg_sha256_u32(&h, (uint32_t)s->has_glayout);
         if (s->has_glayout) nvg_sha256_field(&h, s->glayout_sum, sizeof s->glayout_sum);
+        nvg_sha256_u32(&h, (uint32_t)s->has_tess_layout);
+        if (s->has_tess_layout) nvg_sha256_field(&h, s->tess_sum, sizeof s->tess_sum);
     }
     nvg_sha256_u32(&h, (uint32_t)argc);
     for (int i = 0; i < argc; i++) {
@@ -359,9 +376,14 @@ again:;
         /* vertex and fragment stages: the resolved words from the graphics layout (pb41, models 0 and 4) */
         if (s->has_glayout && (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT)) {
             char note[200] = "";
-            int fs = stage == AIR2NVVM_FRAGMENT;
-            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : 0, &s->glayout[fs], &s->grules, note, sizeof note, NULL)) {
-                out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : "vertex", note);
+            int fs = stage == AIR2NVVM_FRAGMENT, tes = !fs && out->info.patch_kind != 0;   /* a post-tessellation vertex function: model 2 */
+            if (tes && !s->has_tess_layout) {
+                out->error = dup_str("nvg_shader: a post-tessellation vertex function needs the tessellation evaluation layout (nvg_shader_set_tess_layout)");
+                air2nvvm_out_free(&t);
+                return NVG_SHADER_STATE;
+            }
+            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : tes ? 2 : 0, &s->glayout[fs ? 1 : tes ? 2 : 0], &s->grules, note, sizeof note, NULL)) {
+                out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : tes ? "tessellation evaluation" : "vertex", note);
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
             }
@@ -391,11 +413,19 @@ again:;
     return NVG_SHADER_OK;
 }
 
+static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, int graphics, struct air2nvvm_info *info, char **error);
 int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error) {
+    return function_info(s, fn, 0, info, error);
+}
+int nvg_shader_function_info_graphics(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error) {
+    return function_info(s, fn, 1, info, error);
+}
+static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, int graphics, struct air2nvvm_info *info, char **error) {
     if (error) *error = NULL;
     const char *a[64]; int n = 0;
     if (fn->entry) { a[n++] = "--entry"; a[n++] = fn->entry; }
     a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap, as the compile above: is_null_texture needs it */
+    if (graphics) a[n++] = "--link-auto";      /* a vertex or fragment function's varyings take locations of their own: nothing here links them */
     if (fn->argc < 0 || fn->argc > 60) { if (error) *error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
     uint8_t key[32];
@@ -403,7 +433,7 @@ int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *f
     if (s->cache || sc) {
         struct nvg_sha256 h;
         nvg_sha256_init(&h);
-        nvg_sha256_field(&h, "nvg_shader info 1", 17);
+        nvg_sha256_field(&h, "nvg_shader info 2", 17);   /* 2: the info has the control point reads (air2nvvm_info.patch) */
         nvg_sha256_u32(&h, (uint32_t)n);
         for (int i = 0; i < n; i++) nvg_sha256_field(&h, a[i], strlen(a[i]));
         nvg_sha256_field(&h, fn->air, fn->air_len);
@@ -557,6 +587,11 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
     nvg_shader_fragment_reads(&f->info, &reads);
     r = nvg_shader_stage_nvuc(s, vertex, AIR2NVVM_VERTEX, rs, &reads, f->links, v);
     if (r) { res = fail_with(error, v, r); goto fail; }
+    if (v->info.patch_kind) {   /* a post-tessellation vertex function is an evaluation stage: nvg_shader_tess_pipeline (NVG_TESSELLATION=1) */
+        if (error) *error = dup_str("nvg_shader: a post-tessellation vertex function ([[patch(...)]]) needs a tessellated pipeline (NVG_TESSELLATION=1, nvg_shader_tess_pipeline)");
+        res = VK_ERROR_FEATURE_NOT_PRESENT;
+        goto fail;
+    }
     nvg_shader_twin(&f->info, rs, twin);
     if (!s->has_glayout) return VK_SUCCESS;
     /* NVGMetal's graphics layout: each stage's state words (pb41, pb42: nvg_s3_blob.h nvg_s3_state_graphics_used),
@@ -625,5 +660,124 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
     }
 done:
     nvg_shader_stage_free(&f); nvg_shader_stage_free(&v); nvg_shader_stage_free(&o);
+    return res;
+}
+
+/* ---- tessellated pipelines ------------------------------------------------------------------------------------------- */
+/* nvg_render.h's TESS_TRIANGLE / _QUAD and TESS_FACTOR_PER_PATCH (the render core is not linked into every user of this file) */
+#define TESS_TRIANGLE 1u
+#define TESS_QUAD 2u
+#define TESS_FACTOR_PER_PATCH 1u
+/* the number class of a Metal vertex format (nvg_render_fmt.c's table): the type of the pass-through stage's input */
+static unsigned vertex_class(uint32_t f) {
+    switch (f) {
+    case 1: case 2: case 3: case 13: case 14: case 15: case 36: case 37: case 38: case 39: case 45: case 49: return NVG_S3_TWIN_U32;
+    case 4: case 5: case 6: case 16: case 17: case 18: case 32: case 33: case 34: case 35: case 46: case 50: return NVG_S3_TWIN_I32;
+    default: return NVG_S3_TWIN_F32;
+    }
+}
+
+VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_state *rs, const uint32_t vertex_formats[31],
+                              const struct nvg_shader_fn *evaluation, const struct nvg_shader_fn *fragment, struct nvg_shader_stage *e, struct nvg_shader_stage *f,
+                              struct nvg_s3_twin_spec *twin, struct nvg_s3_tess_spec *spec, uint8_t estate[NVG_S3_STATE_SIZE],
+                              uint8_t fstate[NVG_S3_STATE_SIZE], char **error) {
+    if (error) *error = NULL;
+    memset(e, 0, sizeof *e); memset(f, 0, sizeof *f);
+    VkResult res = VK_ERROR_INITIALIZATION_FAILED;
+    const char **args = NULL;
+    if (!rs->tess_control_points || rs->tess_control_points > 32 || rs->object_stage ||
+        (rs->tess_domain != TESS_TRIANGLE && rs->tess_domain != TESS_QUAD)) {
+        if (error) *error = dup_str("nvg_shader: not a tessellated render pipeline (control points, patch kind, or an object stage)");
+        return res;
+    }
+    if (!s->has_glayout || !s->has_tess_layout) {
+        if (error) *error = dup_str("nvg_shader: a tessellated pipeline needs the widened graphics layout and the tessellation evaluation layout");
+        return VK_ERROR_FEATURE_NOT_PRESENT;
+    }
+    int r = nvg_shader_stage_nvuc(s, fragment, AIR2NVVM_FRAGMENT, rs, NULL, NULL, f);
+    if (r) { res = fail_with(error, f, r); goto fail; }
+    struct nvg_fragment_reads reads;
+    nvg_shader_fragment_reads(&f->info, &reads);
+    /* the evaluation stage: the post-tessellation vertex function, with the tessellator's spacing and winding (pipeline state, not in the AIR) */
+    static const char *const spacing[3] = { "NVTessSpacingEqual", "NVTessSpacingFractionalOdd", "NVTessSpacingFractionalEven" };
+    if (rs->tess_spacing > 2) { if (error) *error = dup_str("nvg_shader: tessellation spacing out of range"); goto fail; }
+    char tess[96];
+    snprintf(tess, sizeof tess, "%s,%s", spacing[rs->tess_spacing], rs->tess_ccw ? "NVVertexOrderCCW" : "NVVertexOrderCW");
+    args = malloc(((size_t)evaluation->argc + 2) * sizeof *args);
+    if (!args) { if (error) *error = dup_str("no memory"); res = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
+    for (int i = 0; i < evaluation->argc; i++) args[i] = evaluation->argv[i];
+    args[evaluation->argc] = "--tess"; args[evaluation->argc + 1] = tess;
+    struct nvg_shader_fn ef = *evaluation;
+    ef.argc = evaluation->argc + 2; ef.argv = args;
+    r = nvg_shader_stage_nvuc(s, &ef, AIR2NVVM_VERTEX, rs, &reads, f->links, e);
+    if (r) { res = fail_with(error, e, r); goto fail; }
+    const struct air2nvvm_info *ei = &e->info;
+    if (ei->patch_kind != (int)rs->tess_domain || ei->patch_control_points != rs->tess_control_points) {
+        if (error) *error = fmt("nvg_shader: the post-tessellation vertex function is [[patch(%s, %u)]] but the pipeline tessellates %s patches of %u control points",
+                                ei->patch_kind == 2 ? "quad" : ei->patch_kind == 1 ? "triangle" : "none", ei->patch_control_points,
+                                rs->tess_domain == TESS_QUAD ? "quad" : "triangle", rs->tess_control_points);
+        goto fail;
+    }
+    /* the interface the donation's vertex, control and evaluation twin stages are built from */
+    memset(spec, 0, sizeof *spec);
+    spec->domain = (uint8_t)rs->tess_domain; spec->control_points = (uint8_t)rs->tess_control_points;
+    spec->per_patch = rs->tess_factor_step == TESS_FACTOR_PER_PATCH; spec->spacing = (uint8_t)rs->tess_spacing; spec->ccw = rs->tess_ccw != 0;
+    for (unsigned i = 0; i < ei->n_patch; i++) {
+        unsigned loc = ei->patch[i].location;
+        if (loc >= 31 || !vertex_formats[loc]) {
+            if (error) *error = fmt("nvg_shader: the post-tessellation vertex function reads control point attribute %u, which the vertex descriptor does not declare", loc);
+            goto fail;
+        }
+        spec->attr[spec->n_attrs++] = (struct nvg_s3_tess_attr){ (uint8_t)loc, ei->patch[i].size, (uint8_t)vertex_class(vertex_formats[loc]),
+                                                                 ei->patch[i].read };
+    }
+    if (!spec->n_attrs) {   /* the evaluation reads no control point: the pass-through stages still need one attribute to carry */
+        if (error) *error = dup_str("nvg_shader: the post-tessellation vertex function reads no control point attribute (not measured)");
+        goto fail;
+    }
+    nvg_shader_twin(&f->info, rs, twin);
+    /* the evaluation and fragment state words, from their memory instructions as the vertex and fragment of nvg_shader_render_plan; what no export has shown is refused */
+    struct nvg_s3_mem me, mf;
+    int a = nvg_s3_nvuc_memory(e->nvuc, e->nvuc_len, &me), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
+    const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
+                    : me.generic || mf.generic ? "generic memory instructions"
+                    : me.global_store || me.surface_store || me.surface_load ? "an evaluation stage that stores or reads storage textures"
+                    : mf.global_store ? "a fragment stage that stores to device memory"
+                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+    if (why) {
+        const struct nvg_s3_mem *bad = a ? &me : &mf;
+        if (error) *error = a || b ? fmt("nvg_shader: tessellation S3 state: %s, 0x%03x stage=%s words=%08x,%08x,%08x,%08x", why, bad->unknown_op,
+                                         a ? "evaluation" : "fragment", bad->unknown_words[0], bad->unknown_words[1], bad->unknown_words[2],
+                                         bad->unknown_words[3])
+                                      : fmt("nvg_shader: no S3 export has shown the tessellation state of %s", why);
+        res = VK_ERROR_FEATURE_NOT_PRESENT;
+        goto fail;
+    }
+    struct nvg_s3_tess t = { rs->tess_domain == TESS_QUAD ? NVG_S3_TESS_QUADS : NVG_S3_TESS_TRIANGLES, (int)rs->tess_spacing, rs->tess_ccw != 0, 0 };
+    if (nvg_s3_state_tess_eval(estate, &t, me.global_load)) { if (error) *error = dup_str("nvg_shader: tessellation state out of range"); goto fail; }
+    nvg_s3_state_graphics_mem(fstate, 1, &mf);
+    free(args);
+    return VK_SUCCESS;
+fail:
+    free(args);
+    nvg_shader_stage_free(f); nvg_shader_stage_free(e);
+    return res;
+}
+
+VkResult nvg_shader_tess_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci,
+                                  const struct nvg_s3_id *layout, const struct nvg_render_state *rs, const uint32_t vertex_formats[31],
+                                  const struct nvg_shader_fn *evaluation, const struct nvg_shader_fn *fragment, VkPipeline *out,
+                                  char **error) {
+    struct nvg_shader_stage e, f;
+    struct nvg_s3_twin_spec twin; struct nvg_s3_tess_spec spec;
+    uint8_t es[NVG_S3_STATE_SIZE], fs[NVG_S3_STATE_SIZE];
+    VkResult res = nvg_shader_tess_plan(s, rs, vertex_formats, evaluation, fragment, &e, &f, &twin, &spec, es, fs, error);
+    if (res) return res;
+    res = nvg_s3_tess_pipeline(c, ci, layout, &spec, e.nvuc, e.nvuc_len, f.nvuc, f.nvuc_len, &twin, es, fs, out);
+    if (res && error) {
+        struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);
+        *error = fmt("nvg_s3_tess_pipeline %d: %s", (int)res, sst.why ? sst.why : "?");
+    }
+    nvg_shader_stage_free(&e); nvg_shader_stage_free(&f);
     return res;
 }

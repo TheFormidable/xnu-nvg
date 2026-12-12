@@ -18,7 +18,7 @@ cf="-std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -D_GNU
 cc $cf -o "$t/gst" "$X/metal/core/glvc_state_tool.c" "$X/metal/core/nvg_glvc_state.c" "$X/metal/core/nvg_rules.c" "$X/metal/core/nvg_sparse.c"
 objs=
 for f in metal/shader/test_shader.c metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c native/inproc/nvg_s3_pipeline.c native/inproc/nvg_s3_keys.c \
-         native/inproc/nvg_s3_keycache.c native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
+         native/inproc/nvg_s3_keycache.c native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_tess.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
          metal/core/nvg_glvc_state.c metal/core/nvg_rules.c metal/core/nvg_sparse.c; do
   o=$t/$(basename "$f" .c).o; cc $cf -c "$X/$f" -o "$o"; objs="$objs $o"
 done

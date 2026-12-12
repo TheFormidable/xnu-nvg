@@ -10,7 +10,7 @@ mkdir -p "$O"
 cf="-std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -D_GNU_SOURCE -I$VK -I$X/native/inproc -I$X/metal/core -I$X/metal/shader -I$A2"
 objs=
 for f in metal/shader/ws_pipelines.c metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c native/inproc/nvg_s3_pipeline.c \
-         native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_blob.c \
+         native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_tess.c native/inproc/nvg_s3_blob.c \
          native/inproc/nvg_s3_compile.c metal/core/nvg_glvc_state.c metal/core/nvg_rules.c metal/core/nvg_sparse.c metal/core/nvg_metallib.c; do
   o=$O/$(basename "$f" .c).o; cc $cf -c "$X/$f" -o "$o"; objs="$objs $o"
 done

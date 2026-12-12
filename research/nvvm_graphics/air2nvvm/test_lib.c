@@ -47,6 +47,11 @@ int main(int argc, char **argv) {
             for (unsigned i = 0; i < in->n_twin; i++)
                 fprintf(g, " %u:%u:%u:%u:%u:%u", in->twin[i].location, in->twin[i].size, in->twin[i].read, in->twin[i].type, in->twin[i].interp, in->twin[i].aux);
         }
+        if (in->patch_kind) {
+            fprintf(g, " patch %d %u", in->patch_kind, in->patch_control_points);
+            for (unsigned i = 0; i < in->n_patch; i++)
+                fprintf(g, " %u:%u:%u", in->patch[i].location, in->patch[i].size, in->patch[i].read);
+        }
         for (unsigned i = 0; i < 8; i++) if (in->fetch_mask >> i & 1) fprintf(g, " fetch %u:%u", i, in->fetch_slot[i]);
         fputc('\n', g); bad |= fclose(g) != 0;
     } else bad = 1;

@@ -45,6 +45,7 @@ struct render_src {
     struct nvg_s3_id layout_id;
     const void *vair; size_t vair_len; char ventry[256]; char *vfc;
     const void *fair; size_t fair_len; char fentry[256]; char *ffc;
+    uint32_t vfmt[31];   /* the vertex descriptor's formats by attribute index (tessellated pipelines: the pass-through stages' input types) */
 };
 
 static VkResult build_render(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, VkPipeline *out,
@@ -64,9 +65,24 @@ static VkResult build_render(void *ctx, const VkGraphicsPipelineCreateInfo *ci, 
     VkGraphicsPipelineCreateInfo c = *ci;
     c.stageCount = 2; c.pStages = st;
     char *err = NULL;
-    NVGMTLCompileLock();   /* the compiler and the S3 key cache are shared with the compute pipelines */
-    VkResult r = nvg_shader_render_pipeline(k->shader, k->s3, &c, &k->layout_id, rs, NULL, &v, 0, &f, out, &err);
-    NVGMTLCompileUnlock();
+    VkResult r;
+    if (rs->tess_control_points) {
+        /* a tessellated pipeline: vertex, control, evaluation (Metal's post-tessellation vertex function), fragment. The vertex and
+         * control stages are the driver's own compilation of SPIR-V built from the interface (nvg_s3_tess.h), never the app's code */
+        VkPipelineShaderStageCreateInfo st4[4] = {
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, VK_NULL_HANDLE, "main", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT, VK_NULL_HANDLE, "main", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, VK_NULL_HANDLE, k->ventry, NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, VK_NULL_HANDLE, k->fentry, NULL } };
+        c.stageCount = 4; c.pStages = st4;
+        NVGMTLCompileLock();
+        r = nvg_shader_tess_pipeline(k->shader, k->s3, &c, &k->layout_id, rs, k->vfmt, &v, &f, out, &err);
+        NVGMTLCompileUnlock();
+    } else {
+        NVGMTLCompileLock();   /* the compiler and the S3 key cache are shared with the compute pipelines */
+        r = nvg_shader_render_pipeline(k->shader, k->s3, &c, &k->layout_id, rs, NULL, &v, 0, &f, out, &err);
+        NVGMTLCompileUnlock();
+    }
     if (r) {
         char msg[1024];
         snprintf(msg, sizeof msg, "%s + %s: %s", k->ventry, k->fentry, err ? err : "the compiler gave no reason");
@@ -111,6 +127,16 @@ static NSError *pipe_error(NSString *label, NSString *fmt, ...)
     return NVGMTLError(MTLLibraryErrorCompileFailure, @"render pipeline %@: %@", label ?: @"", s);
 }
 
+/* The tessellation fields of the descriptor, for a vertex function whose AIR says it is a post-tessellation one ([[patch(kind, n)]]:
+ * vi from its own reflection; the descriptor's tessellation properties mean nothing without one, Metal ignores them too). */
+static void tess_desc(MTLRenderPipelineDescriptor *d, const struct air2nvvm_info *vi, struct nvg_render_pipeline_desc *p)
+{
+    p->tess = (struct nvg_tess_desc){ vi->patch_control_points, (uint32_t)vi->patch_kind, (uint32_t)d.tessellationPartitionMode,
+                                      (uint32_t)d.tessellationFactorStepFunction, (uint32_t)d.tessellationFactorFormat,
+                                      (uint32_t)d.tessellationOutputWindingOrder, (uint32_t)d.tessellationControlPointIndexType,
+                                      (uint32_t)d.maxTessellationFactor };
+}
+
 /* MTLRenderPipelineDescriptor -> nvg_render_pipeline_desc; nil, or the reason it is refused */
 static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render_pipeline_desc *p)
 {
@@ -131,10 +157,6 @@ static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render
     p->has_fragment = d.fragmentFunction != nil;
     p->topology_class = (uint32_t)d.inputPrimitiveTopology;
     p->max_vertex_amplification = (uint32_t)d.maxVertexAmplificationCount;
-    /* tessellation: a post-tessellation vertex function needs patches (drawPatches), which nvg_render does not draw;
-     * the descriptor's tessellation fields mean nothing without one (Metal ignores them too) */
-    if (d.vertexFunction.patchType != MTLPatchTypeNone)
-        return [NSString stringWithFormat:@"%@ is a post-tessellation vertex function: tessellation is not supported", d.vertexFunction.name];
     MTLVertexDescriptor *vd = d.vertexDescriptor;
     if (vd) {
         p->has_vertex_descriptor = 1;
@@ -211,6 +233,17 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
         pd.fetch_mask = info.fetch_mask;
         memcpy(pd.fetch_slot, info.fetch_slot, sizeof pd.fetch_slot);
     }
+    /* tessellation (NVG_TESSELLATION=1: the device layout with the tessellation stages): the vertex function's own reflection says whether it
+     * is a post-tessellation one, which this library does not (patchType is none); a reflection that fails leaves the pipeline a plain one */
+    if (nvg_device_caps(device.core)->tess_layout) {
+        const char *va[2]; int vn = 0;
+        if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
+        struct nvg_shader_fn vfn = { k->vair, k->vair_len, k->ventry, { 0, 0, 0 }, vn, va };
+        struct air2nvvm_info vi; char *verr = NULL;
+        if (!nvg_shader_function_info_graphics(k->shader, &vfn, &vi, &verr) && vi.patch_kind) tess_desc(d, &vi, &pd);
+        free(verr);
+    }
+    for (unsigned i = 0; i < 31; i++) k->vfmt[i] = pd.attr[i].format;
     /* checks the descriptor and builds the default variant now: a pipeline refused fails here, not at its first draw */
     char why[512];
     /* the descriptor's binary archives first, then the app cache (package 7); later variants use the app cache */
@@ -658,40 +691,55 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
                                      b ? ((NVGMTLBuffer *)b).core : NULL, o);
 }
 
-/* -- tessellation: not supported (no tessellation pipeline can be made). The factors are plain state Metal lets an
- * encoder set without drawing patches, so setting them refuses nothing; drawing patches fails the command buffer. -- */
-static void tess_state_once(void)
+/* -- tessellation (NVG_TESSELLATION=1 and a post-tessellation vertex function): the factors are state, drawPatches draws the patches
+ * of the pipeline's control points; the indirect forms, patch index buffers and a patch start stay refused (nvg_render.h) -- */
+- (void)setTessellationFactorBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o instanceStride:(NSUInteger)s
 {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ NVGMTLLog("render encoder: tessellation factors set; patches are not drawn (tessellation is not supported)"); });
+    [_cb keep:b];
+    if (!_skip) nvg_render_set_tess_factors(_c, b ? ((NVGMTLBuffer *)b).core : NULL, o, s);
 }
-- (void)setTessellationFactorBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o instanceStride:(NSUInteger)s { (void)b; (void)o; (void)s; tess_state_once(); }
-- (void)setTessellationFactorScale:(float)scale { (void)scale; tess_state_once(); }
+- (void)setTessellationFactorScale:(float)scale { if (!_skip) nvg_render_set_tess_factor_scale(_c, scale); }
+/* the draw's control point count is the pipeline's (Metal's numberOfPatchControlPoints) */
+- (BOOL)patchesOf:(NSUInteger)cp
+{
+    NVGMTLRenderPipelineState *ps = (NVGMTLRenderPipelineState *)_pipeline;
+    const struct nvg_render_state *rs = ps && ps.core ? nvg_render_pipeline_state(ps.core) : NULL;
+    if (rs && rs->tess_control_points && rs->tess_control_points != cp) {
+        [self refuse:[NSString stringWithFormat:@"drawPatches of %lu control points with a pipeline of %u", (unsigned long)cp, rs->tess_control_points]];
+        return NO;
+    }
+    return YES;
+}
 - (void)drawPatches:(NSUInteger)cp patchStart:(NSUInteger)ps patchCount:(NSUInteger)pc patchIndexBuffer:(id<MTLBuffer>)pib
     patchIndexBufferOffset:(NSUInteger)pio instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
 {
-    (void)ps; (void)pib; (void)pio; (void)ic; (void)bi;
-    [self refuse:[NSString stringWithFormat:@"drawPatches (%lu control points, %lu patches): tessellation is not supported", (unsigned long)cp, (unsigned long)pc]];
+    (void)pio;
+    [_cb keep:pib];
+    if (_skip || ![self patchesOf:cp]) return;
+    nvg_render_draw_patches(_c, (uint32_t)ps, (uint32_t)pc, pib ? ((NVGMTLBuffer *)pib).core : NULL, NULL, 0, (uint32_t)ic, (uint32_t)bi);
 }
 - (void)drawPatches:(NSUInteger)cp patchIndexBuffer:(id<MTLBuffer>)pib patchIndexBufferOffset:(NSUInteger)pio
      indirectBuffer:(id<MTLBuffer>)ib indirectBufferOffset:(NSUInteger)io
 {
     (void)pib; (void)pio; (void)ib; (void)io;
-    [self refuse:[NSString stringWithFormat:@"drawPatches indirect (%lu control points): tessellation is not supported", (unsigned long)cp]];
+    [self refuse:[NSString stringWithFormat:@"drawPatches indirect (%lu control points): not supported", (unsigned long)cp]];
 }
 - (void)drawIndexedPatches:(NSUInteger)cp patchStart:(NSUInteger)ps patchCount:(NSUInteger)pc patchIndexBuffer:(id<MTLBuffer>)pib
     patchIndexBufferOffset:(NSUInteger)pio controlPointIndexBuffer:(id<MTLBuffer>)cib controlPointIndexBufferOffset:(NSUInteger)cio
              instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
 {
-    (void)ps; (void)pib; (void)pio; (void)cib; (void)cio; (void)ic; (void)bi;
-    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches (%lu control points, %lu patches): tessellation is not supported", (unsigned long)cp, (unsigned long)pc]];
+    (void)pio;
+    [_cb keep:pib]; [_cb keep:cib];
+    if (_skip || ![self patchesOf:cp]) return;
+    nvg_render_draw_patches(_c, (uint32_t)ps, (uint32_t)pc, pib ? ((NVGMTLBuffer *)pib).core : NULL, cib ? ((NVGMTLBuffer *)cib).core : NULL,
+                            cio, (uint32_t)ic, (uint32_t)bi);
 }
 - (void)drawIndexedPatches:(NSUInteger)cp patchIndexBuffer:(id<MTLBuffer>)pib patchIndexBufferOffset:(NSUInteger)pio
    controlPointIndexBuffer:(id<MTLBuffer>)cib controlPointIndexBufferOffset:(NSUInteger)cio indirectBuffer:(id<MTLBuffer>)ib
       indirectBufferOffset:(NSUInteger)io
 {
     (void)pib; (void)pio; (void)cib; (void)cio; (void)ib; (void)io;
-    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches indirect (%lu control points): tessellation is not supported", (unsigned long)cp]];
+    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches indirect (%lu control points): not supported", (unsigned long)cp]];
 }
 
 /* -- ordering inside the pass: a barrier ends the segment, the next one's barriers order after it -- */

@@ -90,6 +90,10 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
  * it (nvg_shader_cache.h), else translated and stored. fn->local is not used. 0, or an NVG_SHADER_* code with *error
  * malloc'd. */
 int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error);
+/* The same for a vertex function (air2nvvm with --link-auto, which a vertex function needs to be read alone): its patch kind and
+ * control point count (info.patch_kind, patch_control_points: [[patch(quad, 4)]] makes it a post-tessellation vertex function)
+ * and the control point reads that make up the tessellation interface. */
+int nvg_shader_function_info_graphics(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error);
 
 /* the fragment's live reads (for the stage before the rasterizer) and its twin (for the keys), from its reflection */
 void nvg_shader_fragment_reads(const struct air2nvvm_info *frag, struct nvg_fragment_reads *out);
@@ -108,6 +112,9 @@ int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const
 /* The same for vertex and fragment stages: rules (pb41's carry models 0 and 4) and the graphics layout's entries as each
  * stage's compile got them (payload/nvgmetal/layout-vertex.txt, layout-fragment.txt). All NULL: as before. */
 int nvg_shader_set_graphics_layout(struct nvg_shader *s, const char *rules, const char *vertex, const char *fragment);
+/* After it, with the widened layout (NVG_TESSELLATION=1, rules with the models 1 and 2): the layout entries of the tessellation
+ * evaluation stage's compile (model 2, graphics-layout-tess/tese.txt). Without it a post-tessellation vertex function is refused. */
+int nvg_shader_set_tess_layout(struct nvg_shader *s, const char *tese);
 
 /* Everything a compute pipeline decides before the driver is called (no Vulkan, so the CPU can run it: tools/ws_pipelines):
  * the kernel's NVuc in *k and, with a compute layout set, the checks on its measured S3 state and the state itself
@@ -121,6 +128,23 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
                                 const struct nvg_shader_fn *fragment, struct nvg_shader_stage *v, struct nvg_shader_stage *f,
                                 struct nvg_s3_twin_spec *twin, uint8_t vstate[NVG_S3_STATE_SIZE],
                                 uint8_t fstate[NVG_S3_STATE_SIZE], int *has_state, char **error);
+
+/* Everything a tessellated render pipeline decides before the driver is called: the evaluation stage (the post-tessellation
+ * vertex function: Metal's vertex function with [[patch(triangle|quad, n)]], compiled as model 2 with the pipeline's spacing and
+ * winding) and the fragment's NVuc, the fragment twin, the interface (nvg_s3_tess.h) the donation's vertex, control and
+ * evaluation twin stages are built from (its read components from the function: air2nvvm_info.patch), and the evaluation's and
+ * fragment's state words. vertex_formats: the Metal vertex format (MTLVertexFormat, 0 unused) of each attribute index of the pipeline's
+ * vertex descriptor, which gives the pass-through stage's input types. rs->tess_* must be set (a tessellated pipeline); needs nvg_shader_set_tess_layout. On failure both
+ * stages are freed and *error malloc'd. */
+VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_state *rs, const uint32_t vertex_formats[31],
+                              const struct nvg_shader_fn *evaluation, const struct nvg_shader_fn *fragment, struct nvg_shader_stage *e, struct nvg_shader_stage *f,
+                              struct nvg_s3_twin_spec *twin, struct nvg_s3_tess_spec *spec, uint8_t estate[NVG_S3_STATE_SIZE],
+                              uint8_t fstate[NVG_S3_STATE_SIZE], char **error);
+/* A tessellated pipeline: ci's stages vertex, control, evaluation, fragment (modules ignored), patch list, tessellation state. */
+VkResult nvg_shader_tess_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci,
+                                  const struct nvg_s3_id *layout, const struct nvg_render_state *rs, const uint32_t vertex_formats[31],
+                                  const struct nvg_shader_fn *evaluation, const struct nvg_shader_fn *fragment, VkPipeline *out,
+                                  char **error);
 
 /* A compute pipeline from a kernel: ci's stage module is ignored, ci->pNext NULL; layout: the id of ci->layout. */
 VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci,
