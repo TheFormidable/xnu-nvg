@@ -46,7 +46,7 @@ static const struct nvg_uvm_ops uvm_fake={uvm_open_fake,uvm_bind_fake,uvm_call_f
 static unsigned surf_grants,surf_dirties,surf_dups,dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
-static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes,ctxbuf_sizes;
+static unsigned tsg_schedules,channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes,ctxbuf_sizes;
 static _Alignas(4096) unsigned char heap_map_fixture[524288];
 static _Alignas(4096) unsigned char cuda_vid_fixture[0x200000];
 static _Alignas(4096) unsigned char cuda_sys_fixture[0x2900000];   /* and of its 41 MiB WC sysmem */
@@ -522,6 +522,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         const uint32_t *h=(const uint32_t*)(uintptr_t)l->handles;uint32_t *out=(uint32_t*)(uintptr_t)l->list;
         assert((h[0]==0xbee04000u||h[0]==0xbee04001u)&&!h[1]);
         out[0]=0x20+(h[0]&1);out[1]=0xffffffffu;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_TSG_SCHEDULE){   /* libcuda's whole-TSG schedule (cuc4): RM's TSG handle, the 3 bytes as asked */
+        const struct nvg_channel_schedule *p=(void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0xbee03000u&&q->size==3&&p->enable<=1&&!p->skip_submit&&!p->skip_enable);
+        tsg_schedules++;q->status=0;return 0;
     }
     if(q->cmd==NVG_CHANNEL_BIND||q->cmd==NVG_CHANNEL_TOKEN_INDEX||q->cmd==NVG_CHANNEL_TOKEN||q->cmd==NVG_CHANNEL_SCHEDULE||q->cmd==NVG_CHANNEL_CLASS_ENGINE){
         assert(q->client==0x1234&&(q->object==0xbee04000u||q->object==0xbee04001u));
@@ -2709,7 +2714,18 @@ int main(void){
                 cq.cmd=NVG_CHANNEL_TOKEN;w.value=0;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
                 if(!n){
-                    uint32_t sem_bind[10]={channel_a.object,2,12,13};   /* 13: no public notifier */
+                    /* the channel's TSG scheduled as a whole (cuc4): only the owned group, 0/1, no skip bits */
+                    struct nvg_channel_schedule ts={.enable=1};
+                    struct nvg_rm_control tq={.client=oroot.object,.object=group_a.object,.cmd=NVG_TSG_SCHEDULE,.params=(uintptr_t)&ts,.size=3};
+                    tq.size=4;assert(nvg_guest_gpu_info(oc,&tq)==-1&&*e==95);tq.size=3;
+                    ts.skip_submit=1;assert(nvg_guest_gpu_info(oc,&tq)==-1&&*e==95);ts.skip_submit=0;
+                    ts.skip_enable=1;assert(nvg_guest_gpu_info(oc,&tq)==-1&&*e==95);ts.skip_enable=0;
+                    ts.enable=2;assert(nvg_guest_gpu_info(oc,&tq)==-1&&*e==95);ts.enable=1;
+                    tq.object=channel_a.object;assert(nvg_guest_gpu_info(oc,&tq)==-1&&*e==22);tq.object=group_a.object;   /* a channel, not a TSG */
+                    assert(!tsg_schedules);
+                    assert(!nvg_guest_gpu_info(oc,&tq)&&!tq.status&&tsg_schedules==1&&ts.enable==1);
+                    ts.enable=0;assert(!nvg_guest_gpu_info(oc,&tq)&&!tq.status&&tsg_schedules==2);
+                                        uint32_t sem_bind[10]={channel_a.object,2,12,13};   /* 13: no public notifier */
                     struct nvg_rm_control sbq={.client=oroot.object,.object=sem_a.object,.cmd=0xda0002,.params=(uintptr_t)sem_bind,.size=40};
                     assert(nvg_guest_gpu_info(oc,&sbq)==-1&&*e==95&&!sem_binds);
                     sem_bind[3]=35;

@@ -162,6 +162,9 @@ _Static_assert(sizeof(struct nvg_channel_params)==376 &&
 struct nvg_channel_schedule {uint8_t enable,skip_submit,skip_enable;};
 _Static_assert(sizeof(struct nvg_channel_schedule)==3,"schedule ABI");
 #define NVG_CHANNEL_BIND 0xa06f0104u
+/* NVA06C_CTRL_CMD_GPFIFO_SCHEDULE (ctrla06c.h 620.70.06): the same 3-byte params, on a channel group (KAMPERE_CHANNEL_GPFIFO's
+ * TSG); libcuda schedules its whole TSG this way after UVM_REGISTER_CHANNEL of each channel (cuc4, 2026-12-12). */
+#define NVG_TSG_SCHEDULE 0xa06c0101u
 #define NVG_CHANNEL_CLASS_ENGINE 0x906f0101u
 struct nvg_class_engine {uint32_t object,class_engine,class_id,engine_id;};
 _Static_assert(sizeof(struct nvg_class_engine)==16,"NV906F class engine ABI");
