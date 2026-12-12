@@ -60,6 +60,30 @@ int main(void)
         d.width = 256; d.flags = 0x4000u;
         CHECK(gl_depth_profile(&d) == 0);
     }
+    /* NVIDIA's GL in Chess.app (K1 12-dic): flags 0xc00d, no extent, the two observed type/attr pairs only */
+    {
+        struct nvg_heap_alloc g = mk(0xc00du, 0x22004u, 4, 0x200000, 0);
+        g.owner = 0x474c0000u; g.range_end = UINT64_MAX; g.type = 2;
+        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        g.size = 0x15c00;
+        CHECK(gl_app_profile(&g) == 1);
+        g.type = 1; g.attr = 0xa2004u; g.size = 0x4a6000;
+        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        g.attr = 0x22004u;                                  /* DEPTH with the texture attrs: not observed */
+        CHECK(gl_app_profile(&g) == 0);
+        g.type = 2; g.attr = 0xa2004u;                      /* TEXTURE with the depth attrs: not observed */
+        CHECK(gl_app_profile(&g) == 0);
+        g.attr = 0x22004u; g.width = g.height = 64;         /* no extent was named */
+        CHECK(gl_app_profile(&g) == 0);
+        g.width = g.height = 0; g.owner = 0x474c0463u;
+        CHECK(gl_app_profile(&g) == 0);
+        g.owner = 0x474c0000u; g.flags = 0x400du;
+        CHECK(gl_app_profile(&g) == 0);
+        g.flags = 0xc00du; g.alignment = 4096;
+        CHECK(gl_app_profile(&g) == 0);
+        g.alignment = 0; g.type = 0;
+        CHECK(gl_app_profile(&g) == 0);
+    }
     a.attr = 0x22004u; a.type = 1;
     CHECK(heap_extra_profile(&a) == 0);
     a.type = 0; a.alignment = 4096;

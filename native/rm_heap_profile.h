@@ -29,6 +29,17 @@ static inline int gl_depth_profile(const struct nvg_heap_alloc *a){
     return a->type==1&&a->flags==0xc000u&&(a->attr==0x222004u||a->attr==0x2222004u)&&a->attr2==4&&!a->alignment&&
            a->width&&a->height;
 }
+/* NVIDIA's GL inside a real app (Chess.app on K1, 12-dic 18:44): two more exact combinations, owner 0x474c0000, flags
+ * 0xc00d (the ICD's 0x400d with MAP_NOT_REQUIRED), attr2 4, no alignment, no extent, no range:
+ *   type 2 (TEXTURE) attr 0x22004 (the image attrs), 0x200000/0x100000/0x15c00 observed;
+ *   type 1 (DEPTH)   attr 0xa2004, 0x4a6000 observed.
+ * RM places and sizes them; nothing else of these types is opened by this. */
+static inline int gl_app_profile(const struct nvg_heap_alloc *a){
+    if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
+       a->size>NVG_WORKER_HEAP_MAX-65536||a->width||a->height)return 0;
+    return a->flags==0xc00du&&a->attr2==4&&!a->alignment&&
+           ((a->type==2&&a->attr==0x22004u)||(a->type==1&&a->attr==0xa2004u));
+}
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
  * Range flags apply only to virtual allocations in an explicitly owned VA. */
@@ -177,7 +188,7 @@ static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX;
 }
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
-    if(icd_heap_profile(a)||gl_image_profile(a)||gl_depth_profile(a))return 1;
+    if(icd_heap_profile(a)||gl_image_profile(a)||gl_depth_profile(a)||gl_app_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     if(gl_sparse_va_profile(a))return 3;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
