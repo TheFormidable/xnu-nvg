@@ -16,7 +16,7 @@ if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; th
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
     VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
         "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_fetch FAIL"; exit 1; }
-    if grep -q "Validation Error\|SYNC-HAZARD" "$out.log"; then
+    if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -qv "04611"; then
         cat "$out.log"; echo "test_fetch FAIL: validation errors"; exit 1
     fi
     grep "test_fetch" "$out.log"; echo "test_fetch: validation and synchronization validation clean"

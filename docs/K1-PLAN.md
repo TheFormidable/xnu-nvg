@@ -43,7 +43,7 @@ Boot-args:
 | emergencia (`=0` apaga) | `nvga=0`, `nvgaccel=0`, `nvgfb=0`, `nvgfbearly=0`, `nvgahold=0`, `nvgadesk=0` |
 | opt-in, solo para su prueba | `nvgpatwc=1` (B10), `nvgfbgamma=1` (B5) |
 
-`nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1`, `NVG_TEXEL_BUFFER=1`, `NVG_S3_DUMP_REFUSED=<dir>`.
+`nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1` (`NVG_TEXEL_BUFFER` va por defecto desde el K1 del 12-dic; `=0` lo apaga), `NVG_S3_DUMP_REFUSED=<dir>`.
 
 **A4. Apagado limpio**: menú Apple → Reiniciar; arrancar K1 desde el USB (F12).
 
