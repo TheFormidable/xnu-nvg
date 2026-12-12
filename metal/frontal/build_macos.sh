@@ -71,6 +71,9 @@ for t in compute-layout-tess graphics-layout-tess; do
   [ -f "$here/$t/rules.txt" ] && cp -R "$here/$t" "$B/Contents/Resources/$t"
 done
 ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
+# NVGVideo's VideoToolbox decoder, registered by NVGMTLVideo.m
+sh "$X/metal/video/vtplugin/build_vtplugin.sh" "$o/vt" "$VK" > "$o/vt.log" 2>&1 || { cat "$o/vt.log"; echo "NVGMETAL_BUILD VTPLUGIN failed"; exit 2; }
+cp "$o/vt/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder" "$B/Contents/MacOS/NVGVideoDecoder"
 bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
 [ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }
 codesign -s - --force "$B" > /dev/null 2>&1 || echo "note: ad-hoc signature failed"

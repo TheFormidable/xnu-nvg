@@ -15,6 +15,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "../nvg_vt.h"
 #include "../../../include/nvg_api.h"
 #include "../../../include/nvg_binding_abi.h"
@@ -71,7 +72,12 @@ static char g_why[512];
 
 static void open_video(void)
 {
-    const char *path = getenv("NVGVIDEO_RUNTIME"); if (!path) path = NVG_RUNTIME_DEFAULT;
+    /* the NVGMetal this library is packed with (Contents/MacOS), else the installed one */
+    const char *path = getenv("NVGVIDEO_RUNTIME");
+    Dl_info me; char own[1024]; const char *cut;
+    if (!path && dladdr((const void *)open_video, &me) && me.dli_fname && (cut = strrchr(me.dli_fname, '/')) &&
+        (size_t)snprintf(own, sizeof own, "%.*s/NVGMetal", (int)(cut - me.dli_fname), me.dli_fname) < sizeof own && !access(own, R_OK)) path = own;
+    if (!path) path = NVG_RUNTIME_DEFAULT;
     void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!h) { snprintf(g_why, sizeof g_why, "dlopen %s: %s", path, dlerror()); return; }
     nvg_result (*open_fn)(const nvg_runtime_open_info *, nvg_runtime **) = dlsym(h, "nvg_runtime_open");
@@ -158,7 +164,18 @@ static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoForm
     if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* VT gives length-prefixed samples with avcC/hvcC */
     nvg_vt_ops ops = { s, acquire, deliver };
     char why[256] = "";
-    int e = nvg_vt_create(g_video, (uint32_t)s->codec, CFDataGetBytePtr(s->extradata), (size_t)CFDataGetLength(s->extradata), &ops, &s->vt, why, sizeof why);
+    /* Refused here, VideoToolbox gives the session to its next decoder (K1 12-dic); refused at a picture, the video breaks. So
+     * what this decoder cannot finish is refused now: interlaced H.264 may bring field pictures at any point.
+     * NVGVIDEO_INTERLACED=1 takes it (MBAFF is bit exact on the GPU: the corpus). */
+    nvg_vdec_traits t;
+    const char *il = getenv("NVGVIDEO_INTERLACED");
+    int e = nvg_vdec_probe_traits(g_video, s->codec == kCMVideoCodecType_H264 ? NVG_VCODEC_H264 : NVG_VCODEC_H265,
+                                  CFDataGetBytePtr(s->extradata), (size_t)CFDataGetLength(s->extradata), 0, &t, why, sizeof why);
+    if (!e && (t.chroma != 1 || t.monochrome || (t.interlaced && !(il && il[0] == '1')))) {
+        os_log(lg(), "left to the next decoder: chroma %d%s%s", t.chroma, t.monochrome ? ", monochrome" : "", t.interlaced ? ", interlaced" : "");
+        return NVG_VT_ERR_UNSUPPORTED;
+    }
+    if (!e) e = nvg_vt_create(g_video, (uint32_t)s->codec, CFDataGetBytePtr(s->extradata), (size_t)CFDataGetLength(s->extradata), &ops, &s->vt, why, sizeof why);
     if (e) os_log_error(lg(), "session refused (%d): %{public}s", e, why);
     return e;
 }
@@ -196,7 +213,13 @@ static OSStatus finish_delayed_frames(NVGObjectRef d)
 static OSStatus copy_supported_property_dictionary(NVGObjectRef d, CFDictionaryRef *out)
 {
     (void)d;
-    *out = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    /* VideoToolbox asks the decoder only for the properties listed here */
+    const void *ik[] = { kVTPropertyTypeKey, kVTPropertyReadWriteStatusKey }, *iv[] = { kVTPropertyType_Boolean, kVTPropertyReadWriteStatus_ReadOnly };
+    CFDictionaryRef ro = CFDictionaryCreate(NULL, ik, iv, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!ro) return NVG_VT_ERR_ALLOCATION;
+    const void *k[] = { kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder }, *v[] = { ro };
+    *out = CFDictionaryCreate(NULL, k, v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFRelease(ro);
     return *out ? NVG_VT_OK : NVG_VT_ERR_ALLOCATION;
 }
 
@@ -218,7 +241,13 @@ static void finalize(NVGObjectRef o)
 }
 
 static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoDecoder>", kCFStringEncodingUTF8); }
-static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, void *out) { (void)o; (void)k; (void)a; (void)out; return NVG_ERR_VALUE_NOT_AVAILABLE; }
+static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, void *out)
+{
+    (void)o; (void)a;
+    if (!out || !k || !CFEqual(k, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder)) return NVG_ERR_VALUE_NOT_AVAILABLE;
+    *(CFTypeRef *)out = CFRetain(kCFBooleanTrue);       /* the caller releases it */
+    return NVG_VT_OK;
+}
 static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v) { (void)o; (void)k; (void)v; return NVG_ERR_VALUE_NOT_AVAILABLE; }
 
 static const NVGBaseClass g_base = { 1, sizeof(NVGDecoder), NULL, NULL, finalize, copy_debug_description, copy_property, set_property, NULL, NULL };

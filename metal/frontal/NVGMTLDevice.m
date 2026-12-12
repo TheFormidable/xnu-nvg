@@ -354,6 +354,7 @@ static void nvg_name_missing_selectors(void)
               getprogname(), (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached",
               _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)",
               _f.graphics_layout ? "measured" : "NOT measured (render pipelines refused)");
+    NVGMTLVideoStart(port);
     return self;
 }
 
