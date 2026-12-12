@@ -69,7 +69,8 @@ struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *t
     }
     const struct nvg_device_caps *caps = nvg_device_caps(core);
     if (nvg_shader_cache_identity(uuid, sizeof uuid, templates.fileSystemRepresentation, dp_templates.fileSystemRepresentation,
-                                  compute_layout ? compute_layout.fileSystemRepresentation : NULL, caps->props.vendorID,
+                                  compute_layout ? compute_layout.fileSystemRepresentation : NULL,
+                                  (caps->tess_layout ? 1u : 0u) | (caps->texel_buffers ? 2u : 0u), caps->props.vendorID,
                                   caps->props.deviceID, caps->props.driverVersion, caps->props.pipelineCacheUUID, identity)) {
         NVGMTLLog("pipeline cache off: the bundle's resources could not be read");
         return NULL;
