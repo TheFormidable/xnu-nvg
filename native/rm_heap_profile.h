@@ -66,6 +66,10 @@ static inline int icd_heap_profile(const struct nvg_heap_alloc *a){
      * whether compression tags are actually attached); attr2 GPU_CACHEABLE. */
     if(a->flags==0xc10du&&(a->attr==0x1000000u||a->attr==0x1002000u)&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
+    /* GL1b (Zink probe, K1 12-12): the same without MAP_NOT_REQUIRED (flags 0x410d, attr 0x1000000, 2 MiB observed): VIDMEM
+     * the CPU maps, behind the DEVICE_LOCAL|HOST_VISIBLE memory type Zink puts its upload slabs in. RM/BAR1 decide. */
+    if(a->flags==0x410du&&a->attr==0x1000000u&&a->attr2==4&&a->alignment==65536)
+        return !(a->size&65535u);
     /* Stage 145: the same with PHYSICALITY_NONCONTIGUOUS (attr bits 28:27 = 1), which the ICD asks for large
      * device-local images and buffers (>= 16 MiB observed); RM chooses the pages. */
     if(a->flags==0xc10du&&(a->attr==0x9000000u||a->attr==0x9002000u)&&a->attr2==4&&a->alignment==65536)

@@ -17,10 +17,23 @@ inc=""
 for d in include src src/gallium/include src/gallium/auxiliary src/gallium/drivers/zink src/compiler src/compiler/nir src/mapi src/mesa src/util; do
   inc="$inc -I$S/$d -I$B/$d"
 done
+# meson builds libzink.a's dependencies only for a final GL library, which this platform does not have: build them by name
+PATH="$HOME/Library/Python/3.9/bin:$PATH" ninja -C "$B" src/c11/impl/libmesa_util_c11.a src/util/blake3/libblake3.a \
+  src/util/libmesa_util_clflush.a src/util/libmesa_util_clflushopt.a src/util/libmesa_util_simd.a src/util/libmesa_util.a src/util/libxmlconfig.a \
+  src/compiler/libcompiler.a src/compiler/nir/libnir.a src/compiler/spirv/libvtn.a src/vulkan/util/libvulkan_util.a \
+  src/gallium/auxiliary/libgallium.a src/gallium/auxiliary/libgalliumvl_stub.a
 # every archive of the Zink build (ld64 resolves across archives in any order); the GL front end is not needed here
 libs=$(cd "$B" && find src -name '*.a' ! -path '*/tests/*' | sed "s|^|$B/|" | tr '\n' ' ')
-xcrun --sdk macosx clang -arch "$(uname -m)" -std=gnu11 -O1 -g $inc -c "$here/zink_probe.c" -o "$OUT/zink_probe.o"
-xcrun --sdk macosx clang++ -arch "$(uname -m)" "$OUT/zink_probe.o" $libs -lz \
+# Mesa's headers need the defines the Zink build itself was compiled with (HAVE_PTHREAD, HAVE_STRUCT_TIMESPEC, ...), and
+# the same ones keep struct layouts equal between the probe and libzink.a: take them from meson's compile_commands.json
+defs=()
+while IFS= read -r d; do defs+=("$d"); done < <(python3 -I -c 'import json,shlex,sys
+for e in json.load(open(sys.argv[1])):
+    if e["file"].endswith("zink_screen.c"):
+        print("\n".join(a for a in shlex.split(e["command"]) if a.startswith("-D"))); break' "$B/compile_commands.json")
+[ ${#defs[@]} -gt 0 ] || { echo "ZINK_PROBE_BUILD NO_DEFINES: no zink_screen.c command in $B/compile_commands.json" >&2; exit 2; }
+xcrun --sdk macosx clang -arch "$(uname -m)" -std=gnu11 -O1 -g "${defs[@]}" $inc -c "$here/zink_probe.c" -o "$OUT/zink_probe.o"
+xcrun --sdk macosx clang++ -arch "$(uname -m)" "$OUT/zink_probe.o" $libs -lz -lexpat \
   -framework Foundation -framework IOSurface -framework QuartzCore -framework Metal -framework CoreFoundation \
   -Wl,-rpath,"$OUT" -o "$OUT/zink_probe"
 echo "ZINK_PROBE_BUILD PASS $OUT/zink_probe"
