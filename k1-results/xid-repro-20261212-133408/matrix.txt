@@ -1,0 +1,7 @@
+tex d32s8 nostate status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+tex d32s8 state status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf d32s8 state HANG status 3 | rc=2 xid=ErrorCode 0000009c 
+surf d32s8 nostate HANG status 3 | rc=2 xid=ErrorCode 0000009c 
+tex d32 nostate status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf d32 nostate HANG status 3 | rc=2 xid=ErrorCode 0000009c 
+tex none nostate status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
