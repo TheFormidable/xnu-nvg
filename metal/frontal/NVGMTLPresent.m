@@ -125,7 +125,9 @@ static const void *kPresentKey = &kPresentKey;
 /* 0, or -1 with the reason */
 static int attach(NVGMTLDevice *d, char *why, size_t n)
 {
-    @synchronized(d) {
+    static NSObject *attachLock; static dispatch_once_t once;   /* not the device's monitor: apps may hold it */
+    dispatch_once(&once, ^{ attachLock = [NSObject new]; });
+    @synchronized(attachLock) {
         NVGMTLPresentKernel *pk = objc_getAssociatedObject(d, kPresentKey);
         if (pk) return 0;
         nvg_runtime *rt = d.runtime;

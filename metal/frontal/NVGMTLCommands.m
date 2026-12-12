@@ -6,6 +6,7 @@
 #import "NVGMTLInternal.h"
 #import "NVGMTLArguments.h"
 #import "NVGMTLTextures.h"
+#include <os/lock.h>
 
 @implementation NVGMTLComputeCommandEncoder {
     NVGMTLCommandBuffer *_cb;
@@ -164,6 +165,10 @@
     NSMutableArray<NVGMTLEncoderInfo *> *_infos;   /* with MTLCommandBufferErrorOptionEncoderExecutionStatus only */
     NSInteger _faulted;                            /* index in _infos of the encoder the error was recorded in, or -1 */
     BOOL _faultStopsRecording;                     /* an nvg-core error: nothing after it was recorded */
+    /* guards _committed and the handler arrays. Never @synchronized(self): an app may hold the command buffer's own
+     * monitor while it waits for it (Unity: @synchronized(cb) { addCompletedHandler; commit; waitUntilCompleted }),
+     * and the submit and completion threads take this lock, so the wait never ended (Angry Birds, black window). */
+    os_unfair_lock _hlock;
 }
 @synthesize label = _label;
 
@@ -178,6 +183,7 @@
     _scheduled = [NSMutableArray new];
     _completed = [NSMutableArray new];
     _faulted = -1;
+    _hlock = OS_UNFAIR_LOCK_INIT;
     return self;
 }
 - (void)dealloc
@@ -274,12 +280,22 @@
 
 - (void)addScheduledHandler:(MTLCommandBufferHandler)block
 {
-    @synchronized(self) { if (!_committed) { [_scheduled addObject:[block copy]]; return; } }
+    MTLCommandBufferHandler h = [block copy];
+    os_unfair_lock_lock(&_hlock);
+    BOOL late = _committed;
+    if (!late) [_scheduled addObject:h];
+    os_unfair_lock_unlock(&_hlock);
+    if (!late) return;
     NVGMTLLog("addScheduledHandler after commit is ignored (Metal's rule)");
 }
 - (void)addCompletedHandler:(MTLCommandBufferHandler)block
 {
-    @synchronized(self) { if (!_committed) { [_completed addObject:[block copy]]; return; } }
+    MTLCommandBufferHandler h = [block copy];
+    os_unfair_lock_lock(&_hlock);
+    BOOL late = _committed;
+    if (!late) [_completed addObject:h];
+    os_unfair_lock_unlock(&_hlock);
+    if (!late) return;
     NVGMTLLog("addCompletedHandler after commit is ignored (Metal's rule)");
 }
 
@@ -290,7 +306,10 @@
  * array is emptied before they do. */
 static NSArray *take_handlers(NVGMTLCommandBuffer *me, NSMutableArray *a)
 {
-    @synchronized(me) { NSArray *h = [a copy]; [a removeAllObjects]; return h; }
+    os_unfair_lock_lock(&me->_hlock);
+    NSArray *h = [a copy]; [a removeAllObjects];
+    os_unfair_lock_unlock(&me->_hlock);
+    return h;
 }
 static void on_scheduled(void *ctx, struct nvg_cb *cb)
 {
@@ -316,10 +335,11 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 - (void)enqueue { if (!_committed) nvg_cb_enqueue(_cb); }
 - (void)commit
 {
-    @synchronized(self) {
-        if (_committed) { NVGMTLLog("commit of a committed command buffer"); return; }
-        _committed = YES;
-    }
+    os_unfair_lock_lock(&_hlock);
+    BOOL again = _committed;
+    _committed = YES;
+    os_unfair_lock_unlock(&_hlock);
+    if (again) { NVGMTLLog("commit of a committed command buffer"); return; }
     if (_encoder) { NVGMTLLog("commit with an open encoder: ended"); [_encoder endEncoding]; }
     nvg_cmd_commit_hooks(_nvcmd);   /* the packages' last work before submission (a failure is the command buffer's error) */
     if (nvg_cmd_error(_nvcmd) && !_encodeError)
@@ -332,6 +352,8 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     nvg_cmd_release(_nvcmd);
     _nvcmd = NULL;
 }
+/* MTLCommandBufferSPI: Apple's GL renderer commits this way; there is no hold to keep, so it is a commit */
+- (void)commitAndHold { [self commit]; }
 - (void)waitUntilScheduled { if (_committed) nvg_cb_wait_scheduled(_cb); }
 - (void)waitUntilCompleted { if (_committed) nvg_cb_wait_completed(_cb); }
 
@@ -390,6 +412,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     unsigned int _gpuPriority, _bgGpuPriority;
     dispatch_queue_t _completionQueue;   /* MTLCommandQueueSPI: where scheduled/completed handlers run (nil: our own thread) */
     dispatch_queue_t _submissionQueue;   /* MTLCommandQueueSPI: kept and returned (see -setSubmissionQueue:) */
+    os_unfair_lock _qlock;               /* the two above; not @synchronized(self): apps may hold the queue's monitor while they wait */
     NSUInteger _maxCommandBufferCount;
     unsigned long long _qosLevel;
     int _backgroundTrackingPID;
@@ -435,19 +458,19 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 /* MTLCommandQueueSPI completionQueue (26th K1: SkyLight CompositorMetal::new_compositor sets it, WindowServer aborted
  * on the missing selector). The command buffers of this queue deliver their scheduled and completed handlers there, in
  * order (dispatch_async from the queue's completion thread); nil restores delivery on that thread. */
-- (dispatch_queue_t)completionQueue { @synchronized(self) { return _completionQueue; } }
-- (void)setCompletionQueue:(dispatch_queue_t)q { @synchronized(self) { _completionQueue = q; } }
+- (dispatch_queue_t)completionQueue { os_unfair_lock_lock(&_qlock); dispatch_queue_t q = _completionQueue; os_unfair_lock_unlock(&_qlock); return q; }
+- (void)setCompletionQueue:(dispatch_queue_t)q { os_unfair_lock_lock(&_qlock); _completionQueue = q; os_unfair_lock_unlock(&_qlock); }
 - (dispatch_queue_t)nvgCompletionQueue { return [self completionQueue]; }
 /* The rest of MTLCommandQueueSPI (27th K1: CompositorMetal::new_compositor sets submissionQueue right after
  * completionQueue). Values that only describe the queue are kept and returned. Features this queue does not have
  * (profiling, statistics, skip-render, disabled execution) stay off: a request to turn one on is logged and the getter
  * keeps saying off, so nobody is told it happened. */
-- (dispatch_queue_t)submissionQueue { @synchronized(self) { return _submissionQueue; } }
+- (dispatch_queue_t)submissionQueue { os_unfair_lock_lock(&_qlock); dispatch_queue_t q = _submissionQueue; os_unfair_lock_unlock(&_qlock); return q; }
 - (void)setSubmissionQueue:(dispatch_queue_t)q
 {
     /* Submission runs on the physical queue's submit thread, in commit order (nvg_queue). The caller's queue is kept so
      * the getter answers what was set; commit does not move to it. */
-    @synchronized(self) { _submissionQueue = q; }
+    os_unfair_lock_lock(&_qlock); _submissionQueue = q; os_unfair_lock_unlock(&_qlock);
 }
 - (NSUInteger)maxCommandBufferCount { return _maxCommandBufferCount; }
 - (unsigned long long)qosLevel { return _qosLevel; }
@@ -496,11 +519,12 @@ static NSMutableDictionary *NVGMTLUserDictionary(id o, SEL _cmd)
 {
     (void)_cmd;
     static char key;
-    @synchronized (o) {
-        NSMutableDictionary *d = objc_getAssociatedObject(o, &key);
-        if (!d) { d = [NSMutableDictionary new]; objc_setAssociatedObject(o, &key, d, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-        return d;
-    }
+    static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;   /* not @synchronized(o): the app may hold o's monitor */
+    os_unfair_lock_lock(&lock);
+    NSMutableDictionary *d = objc_getAssociatedObject(o, &key);
+    if (!d) { d = [NSMutableDictionary new]; objc_setAssociatedObject(o, &key, d, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    os_unfair_lock_unlock(&lock);
+    return d;
 }
 __attribute__((constructor)) static void NVGMTLAddTraceSPI(void)
 {

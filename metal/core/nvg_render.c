@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core render (nvg_render.h). */
+#include <math.h>
 #include "nvg_render.h"
 #include "nvg_device_internal.h"
 #include "nvg_texture.h"
@@ -1170,7 +1171,13 @@ void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, 
 {
     struct rcmd *x = enc(c, "setViewport");
     if (!x) return;
-    if (!(w > 0) || !(h > 0)) { nvg_cmd_fail(c, -1, "setViewport with width %g and height %g", w, h); return; }
+    /* Metal takes a negative height (Apple's GL renderer flips y with it, Chess on K1 12-dic): its mapping
+     * y = originY + (1 - ndc) * height / 2 holds for either sign, and the record's flip below (y + height, -height) gives
+     * Vulkan the same mapping, a positive height for a negative one (VK_KHR_maintenance1 allows both). Width must be > 0
+     * in both APIs; a zero or non-finite height is still refused. */
+    if (!(w > 0) || !isfinite(h) || h == 0 || !isfinite(vx) || !isfinite(vy)) {
+        nvg_cmd_fail(c, -1, "setViewport with width %g and height %g", w, h); return;
+    }
     VkViewport v = { (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
     if (memcmp(&v, &x->viewport, sizeof v)) { x->viewport = v; x->dyn_dirty |= DYN_VIEWPORT; }
 }
