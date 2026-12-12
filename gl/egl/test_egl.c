@@ -55,7 +55,9 @@ int main(void) {
     CHECK(nvg_egl_make_current(e, dpy, NULL, NULL, NULL) && !gx->getCurrentContext() && !gx->getCurrentVendor(), "release");
     CHECK(!gx->fetchDispatchEntry(gv, 0), "no dispatch stubs handed out");
     CHECK(mc_calls == 3 && nvg_egl_proc(e, "eglMakeCurrent") == (void *)f_mc, "vendor procs");
+    CHECK(nvg_egl_resolve("eglBindAPI") == (void (*)(void))f_bind && !nvg_egl_resolve("glNotThere"), "dispatch resolver");
     nvg_egl_close(e);
+    CHECK(!nvg_egl_resolve("eglBindAPI"), "no resolver once closed");
     CHECK(nvg_egl_open(fake_main, &e, why, sizeof why) == 0, "reopen after close");
     nvg_egl_close(e);
     printf("nvg_egl: %s\n", fails ? "FAIL" : "PASS");
