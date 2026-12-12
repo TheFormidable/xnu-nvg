@@ -1147,6 +1147,117 @@ struct Lower {
     fail("intrinsic", name);
   }
 
+  // air.intersect.[instancing.]triangle_data: Metal's intersector<>::intersect() over an acceleration structure, as
+  // NVIDIA's own ray query (research/nvvm_graphics/RQ-ABI.md, measured from glvkspirv on GLSL rayQuery*):
+  //   nv_rq_trace(q, 0, 2, as, flags, mask, org, tmin, dir, tmax); while (nv_rq_proceed(q, 0, 2)) commit triangles;
+  // then the committed values fill Metal's result. Operands (Apple's AIR, metal 32023.883): origin, direction, tmin,
+  // tmax, the structure, [mask (instancing)], the intersection function table, payload ptr, payload size, then nine
+  // i32 and one i1 per option (two with instancing) ending in accept_any_intersection. Only the call without
+  // intersection functions and with the default options is lowered (the corpus that tells each option's operand,
+  // fixtures/rt-src/rt_intersect.metal, is not compiled yet): anything else is refused with its reason.
+  Value *rqQuery() {
+    auto *st = StructType::getTypeByName(X.C, "struct.RTCRayQuery");
+    if (!st) {
+      Type *i8 = B.getInt8Ty(), *i16 = B.getInt16Ty(), *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy();
+      Type *f3 = ArrayType::get(f, 3);
+      // the layout NVIDIA's frontend gives the query (results/620.70.06-sm120/ir/rq_*.comp.ll)
+      st = StructType::create(X.C, {i64, ArrayType::get(i32, 12), f3, f, f3, f, i16, i8, i8, i8, i8, i8, i8, f, i32, i32, i32,
+                                    i32, i32, i32, i32, i32, f3, f3, f3, f3, f, f, f, f, i32, i64, ArrayType::get(i32, 2),
+                                    ArrayType::get(i32, 2)}, "struct.RTCRayQuery");
+    }
+    auto *g = new GlobalVariable(X.M, st, false, GlobalValue::InternalLinkage, UndefValue::get(st), "nvmtl.rq", nullptr,
+                                 GlobalValue::NotThreadLocal, 5);
+    std::string cast = "nv.glv.globalvaraddrspacecast" + g->getName().str();
+    return B.CreateCall(X.decl(cast, B.getPtrTy(), {g->getType()}), {g});
+  }
+  Value *intersect(CallInst *ci, StringRef name) {
+    SmallVector<StringRef, 4> tok; name.drop_front(strlen("air.intersect.")).split(tok, '.');
+    bool inst = false, tri = false;
+    for (StringRef t : tok) {
+      if (t == "instancing" && !inst) inst = true;
+      else if (t == "triangle_data" && !tri) tri = true;
+      else fail("unsupported", "intersect() with " + t.str() + " (only [instancing,] triangle_data or none is lowered)");
+    }
+    unsigned argc = ci->arg_size(), want = inst ? 20 : 18;
+    if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
+    auto cint = [&](unsigned i) -> int64_t {
+      auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(i));
+      if (!c) fail("unsupported", "intersect() with an option that is not a constant (operand " + std::to_string(i) + ")");
+      return c->getSExtValue();
+    };
+    unsigned ift = inst ? 6 : 5;
+    if (!isa<ConstantPointerNull>(ci->getArgOperand(ift)->stripPointerCasts()))
+      fail("unsupported", "intersect() with an intersection function table (custom intersection functions)");
+    // the options block: nine i32 (default 0 0 0 0 0 L -1 -1 0, L = 1, or 3 with instancing) and the trailing i1s
+    unsigned o = ift + 3;
+    const int64_t def[9] = {0, 0, 0, 0, 0, inst ? 3 : 1, -1, -1, 0};
+    for (unsigned k = 0; k < 9; ++k)
+      if (cint(o + k) != def[k])
+        fail("unsupported", "intersect() with a non-default option (operand " + std::to_string(o + k) + " = " + std::to_string(cint(o + k)) +
+             "): its meaning is not measured yet (fixtures/rt-src/rt_intersect.metal)");
+    if (inst && cint(o + 9) != 0) fail("unsupported", "intersect() with a non-default option (operand " + std::to_string(o + 9) + ")");
+    bool any = cint(argc - 1) != 0;
+    Value *as = B.CreatePtrToInt(ci->getArgOperand(4), B.getInt64Ty());
+    Value *mask = inst ? B.CreateTrunc(ci->getArgOperand(5), B.getInt8Ty()) : (Value *)B.getInt8(0xff);
+    Value *org = ci->getArgOperand(0), *dir = ci->getArgOperand(1);
+    auto e = [&](Value *v, unsigned i) { return B.CreateExtractElement(v, i); };
+    Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty(), *f = B.getFloatTy();
+    Value *q = rqQuery(), *z = B.getInt16(0), *two = B.getInt16(2);
+    // ray flags as Vulkan's (SPIR-V RayFlags): 4 = TerminateOnFirstHit, what accept_any_intersection(true) asks
+    B.CreateCall(X.decl("nv_rq_trace", B.getVoidTy(), {pt, i16, i16, B.getInt64Ty(), i16, B.getInt8Ty(), f, f, f, f, f, f, f, f}),
+                 {q, z, two, as, B.getInt16(any ? 4 : 0), mask, e(org, 0), e(org, 1), e(org, 2), ci->getArgOperand(2),
+                  e(dir, 0), e(dir, 1), e(dir, 2), ci->getArgOperand(3)});
+    // the traversal loop: a triangle candidate (non-opaque, since opaque ones commit themselves) is a hit, as Metal
+    // accepts triangles when no intersection function is given; a bounding box without a function is no hit
+    BasicBlock *pre = B.GetInsertBlock();
+    BasicBlock *after = pre->splitBasicBlock(ci->getIterator(), "rq.done");
+    pre->getTerminator()->eraseFromParent();
+    Function *F = pre->getParent();
+    BasicBlock *head = BasicBlock::Create(X.C, "rq.head", F, after), *body = BasicBlock::Create(X.C, "rq.body", F, after),
+               *conf = BasicBlock::Create(X.C, "rq.commit", F, after);
+    B.SetInsertPoint(pre); B.CreateBr(head);
+    B.SetInsertPoint(head);
+    Value *more = B.CreateCall(X.decl("nv_rq_proceed", B.getInt1Ty(), {pt, i16, i16}), {q, z, two});
+    B.CreateCondBr(more, body, after);
+    B.SetInsertPoint(body);
+    Value *ct = B.CreateCall(X.decl("nv_rq_read_candidate_type", B.getInt8Ty(), {pt, i16}), {q, z});
+    B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), conf, head);
+    B.SetInsertPoint(conf);
+    B.CreateCall(X.decl("nv_rq_commit_nonopaque_triangle_hit", B.getVoidTy(), {pt, i16}), {q, z});
+    B.CreateBr(head);
+    B.SetInsertPoint(ci);
+    auto rd = [&](const char *fn, Type *t) { return B.CreateCall(X.decl(std::string("nv_rq_read_committed_") + fn, t, {pt, i16}), {q, z}); };
+    auto *rt = dyn_cast<StructType>(ci->getType());
+    if (!rt) fail("legalization", "intersect() result is not a struct");
+    std::vector<Value *> fld;
+    fld.push_back(B.CreateZExt(rd("status", B.getInt8Ty()), B.getInt32Ty()));  // 0 none, 1 triangle, 2 box: Metal's intersection_type
+    fld.push_back(rd("ray_tmax", f));
+    fld.push_back(rd("primitive_idx", B.getInt32Ty()));
+    fld.push_back(rd("geometry_idx", B.getInt32Ty()));
+    fld.push_back(nullptr);  // primitive data pointer: no primitive data without extended limits
+    if (inst) { fld.push_back(rd("instance_idx", B.getInt32Ty())); fld.push_back(rd("instance_id", B.getInt32Ty())); }
+    if (tri) {
+      Value *uv = UndefValue::get(FixedVectorType::get(f, 2));
+      uv = B.CreateInsertElement(uv, rd("triangle_u", f), (uint64_t)0);
+      uv = B.CreateInsertElement(uv, rd("triangle_v", f), (uint64_t)1);
+      fld.push_back(uv);
+      fld.push_back(rd("triangle_face", B.getInt1Ty()));
+    }
+    if (rt->getNumElements() != fld.size()) fail("legalization", name.str() + " result with " + std::to_string(rt->getNumElements()) + " fields");
+    for (User *u : ci->users()) {
+      auto *ev = dyn_cast<ExtractValueInst>(u);
+      if (!ev) fail("unsupported", "intersect() result used other than field by field");
+      if (ev->getIndices()[0] == 4) fail("unsupported", "intersect() primitive data (needs primitive data in the acceleration structure)");
+    }
+    Value *r = UndefValue::get(rt);
+    for (unsigned k = 0; k < fld.size(); ++k) {
+      Value *v = fld[k] ? fld[k] : Constant::getNullValue(rt->getElementType(k));
+      if (v->getType() != rt->getElementType(k)) fail("legalization", name.str() + " result field " + std::to_string(k));
+      r = B.CreateInsertValue(r, v, k);
+    }
+    return r;
+  }
+
   Value *atomic(CallInst *ci, StringRef name) {
     // air.atomic.{global,local}.<op>[.s|.u|.f].<ty>(ptr, [args,] order, scope, volatile)
     SmallVector<StringRef, 6> p; name.split(p, '.');
@@ -1595,6 +1706,8 @@ struct Lower {
     Value *r = nullptr; bool handled = true;
     if (n.starts_with("air.convert.")) r = convert(ci, n);
     else if (n.starts_with("air.atomic.")) r = atomic(ci, n);
+    else if (n.starts_with("air.intersect.")) r = intersect(ci, n);
+    else if (n == "air.get_null_intersection_function_table") r = Constant::getNullValue(ci->getType());
     else if (n == "air.wg.barrier" || n == "air.simdgroup.barrier" || n.starts_with("air.mem.barrier") || n == "air.atomic.fence") {
       unsigned flags = 0;
       if (auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(0))) flags = c->getZExtValue();
@@ -3343,6 +3456,19 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
         bool ro = cast<PointerType>(ty)->getAddressSpace() == 2 || has(n, "air.read");
         v = (X.allSsbo || X.ssboIdx.count(loc)) ? X.ssboBase(loc, ty, ro) : X.tableEntry(loc, ty);
+      } else if (kind == "air.primitive_acceleration_structure" || kind == "air.instance_acceleration_structure") {
+        // an acceleration structure: NVGMetal binds it as the buffer that holds it (setAccelerationStructure:atBufferIndex:),
+        // whose GPU address is the structure's handle (metal/core/README-rt.md); always from the address table, since
+        // nv_rq_trace takes the 64-bit address (RQ-ABI.md)
+        int loc = after(n, "air.location_index");
+        if (loc < 0) fail("metadata", "acceleration structure without location_index");
+        if (!ty->isPointerTy()) fail("resource", "an acceleration structure passed by value");
+        v = X.tableEntry(loc, ty);
+      } else if (kind == "air.intersection_function_table") {
+        // custom intersection functions (NVIDIA: an intersection shader of a ray tracing pipeline) are not lowered: a
+        // kernel that passes a table to intersect() is refused there; a table that is never used costs nothing
+        v = ConstantPointerNull::get(cast<PointerType>(ty));
+        X.notes.push_back("intersection function table argument: only accepted when intersect() does not use it");
       } else if (kind == "air.texture") {
         TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
         int tloc = (int)after(n, "air.location_index");
@@ -3855,7 +3981,8 @@ static int run(int argc, const char *const *argv, Io *io) {
     }
     for (GlobalVariable &g : M.globals()) {
       unsigned as = g.getAddressSpace();
-      if (as != 1 && as != 3 && as != 4) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
+      // 5: a ray query (nvmtl.rq, the private global NVIDIA's frontend gives rayQueryEXT)
+      if (as != 1 && as != 3 && as != 4 && !(as == 5 && g.getName().starts_with("nvmtl.rq"))) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
     }
     M.setDataLayout(kDataLayout); M.setTargetTriple(kTriple); M.setSourceFileName("AIR");
 
