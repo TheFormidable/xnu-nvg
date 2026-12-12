@@ -189,6 +189,8 @@ struct nvga_ps {
     // P8: the worker sleeps until a hold's wake-up (nvga-hold-wakeups callback): present_wake kicks while on_gen;
     // wake_inflight keeps the kick source alive for a wake-up running while present_stop takes it away
     volatile uint32_t on_gen, wake_inflight;
+    // 0.6.29: until when (ps_now) the display is changing its mode; performTransaction completes at once meanwhile
+    volatile uint64_t mode_until;
 };
 
 static struct nvga_ps g_ps;   // one accelerator; NVGA stays loaded once started, so this lives as long as the kext
@@ -1347,6 +1349,10 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
             s->base++;
         return IOAccelLegacyDisplayPipe::performTransaction(txn);   // the family's: unsupported
     }
+    if (__atomic_load_n(&g_ps.mode_until, __ATOMIC_ACQUIRE) > ps_now()) {   // see displayModeWillChange
+        s->refused++;
+        return ps_complete_now(s, txn);
+    }
     uint32_t plane = 0;
     bool by_resource = false;
     uint64_t seen = 0;
@@ -1420,6 +1426,11 @@ nvga_ret_t NVGADisplayPipe::displayModeWillChange()   // slot 269
     struct nvga_pipe_state *s = ps;
     OSObject *drop[PS_RECS];
     unsigned n = 0, queued = 0;
+    // K1 24H241 22:03 (0.6.28): the drain below was not enough: the family's wait (finishTransactionQueue, family lock held) hears
+    // the next transaction too, WindowServer's own reconfiguration frame, which reached performTransaction after it, was left for
+    // ps_run (needs that lock) and the wait ran into the 300 ms timeout and the 120 s watchdog. Until displayModeDidChange (5 s at
+    // most) performTransaction completes inside the call, as the fork's always does.
+    __atomic_store_n(&g_ps.mode_until, ps_now() + 5000000000ull, __ATOMIC_RELEASE);
     if (s) {
         IOLockLock(g_ps.lock);
         for (unsigned j = 0; j < PS_RECS; j++) {
@@ -1462,6 +1473,7 @@ nvga_ret_t NVGADisplayMachine::displayModeWillChange()   // slot 269
 nvga_ret_t NVGADisplayMachine::displayModeDidChange()   // slot 270: the head's mode, the pool's sizes
 {
     NVGA_SLOT("NVGADisplayMachine::displayModeDidChange");
+    __atomic_store_n(&g_ps.mode_until, 0ull, __ATOMIC_RELEASE);
     ps_kick();
     nvgak::fbreg_enable("displayModeDidChange");   // A8 (spec 08 §3): enableAccelerator on every mode change
     return 1;
