@@ -1127,7 +1127,7 @@ int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     if(arg->offset||arg->linear||(!nvg_worker_map_profile(arg->length,arg->flags)&&
        !(arg->flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES)&&
        !(arg->flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES)&&
-       !(arg->flags==NVG_MAP_FIXED_CUDA_FLAGS&&nvg_worker_map_profile(arg->length,0)))){
+       !(nvg_map_cuda_fixed_flags(arg->flags)&&nvg_worker_map_profile(arg->length,0)))){
         /* unbudgeted: one line per refused mapping request, with everything the guest asked for */
         fprintf(stderr,"NVG_MAP_PREPARE_REFUSED where=profile object=0x%x length=0x%llx offset=0x%llx flags=0x%x linear=0x%llx rc=95\n",
             arg->memory,(unsigned long long)arg->length,(unsigned long long)arg->offset,arg->flags,(unsigned long long)arg->linear);

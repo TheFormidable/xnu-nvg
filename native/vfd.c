@@ -4013,7 +4013,7 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
         uint64_t bytes=s->map.bytes;
         /* a heap mappable only by the MAP_FIXED request stays so (RM was sent native flags 0 for it) */
-        uint32_t request=s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
+        uint32_t request=nvg_map_cuda_fixed_flags(s->guest_flags)?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
         if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
         s->map_target=s->claimed=s->updated=s->guest_flags=s->via_device=0;s->fixed=0;s->map=(struct nvg_persistent_map){0};
         if(s->cls==NVG_HEAP_MAP_KIND){s->map.bytes=bytes;s->map.request_flags=request;}
@@ -4026,8 +4026,9 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
     const uint32_t guest_flags=arg->flags;
     const int cuda_usermode=guest_flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES;
     const int cuda_rusd=guest_flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES;
-    const int cuda_fixed=guest_flags==NVG_MAP_FIXED_CUDA_FLAGS&&nvg_worker_map_profile(arg->length,0);
-    const uint32_t native_flags=cuda_usermode||cuda_fixed?0:cuda_rusd?1:guest_flags;
+    const int cuda_fixed=nvg_map_cuda_fixed_flags(guest_flags)&&nvg_worker_map_profile(arg->length,0);
+    const int cuda_direct=cuda_fixed&&guest_flags==NVG_MAP_FIXED_DIRECT_CUDA_FLAGS;
+    const uint32_t native_flags=cuda_usermode?0:cuda_fixed?(cuda_direct?0x8000u:0):cuda_rusd?1:guest_flags;
     if(arg->offset||arg->linear||(!cuda_usermode&&!cuda_rusd&&!cuda_fixed&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
     pthread_mutex_lock(&lock);
     int i=find(control),j=find(target),rc=9;
@@ -4044,7 +4045,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
                   (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&
-                   (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed:(arg->flags==0||arg->flags==0x8000u)))))rc=95;
+                   (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed&&(!cuda_direct||s->device_ok):(arg->flags==0||arg->flags==0x8000u)))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
@@ -4085,7 +4086,7 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
                     struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);
                     if(s->map_target==id){
                         if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
-                        else if(s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS)rc=95;   /* only at the guest's own fixed address */
+                        else if(nvg_map_cuda_fixed_flags(s->guest_flags))rc=95;   /* only at the guest's own fixed address */
                         /* PROT_WRITE alone only for a mapping the guest asked as WRITE_ONLY (x86 gives it read too, as Linux) */
                         else if((prot!=(s->map.request_flags==1?1:3)&&!(prot==2&&(s->guest_flags&3u)==2u))||
                             (bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095))))rc=95;
@@ -4111,7 +4112,7 @@ int nvg_vfd_map_claim_fixed(nvg_vfd target,size_t bytes,int prot,uint64_t fixed,
                     if(s->map_target!=id)continue;
                     uint64_t whole=(s->map.bytes+4095u)&~UINT64_C(4095);
                     if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
-                    else if(s->guest_flags!=NVG_MAP_FIXED_CUDA_FLAGS||(bytes!=s->map.bytes&&bytes!=whole))rc=95;
+                    else if(!nvg_map_cuda_fixed_flags(s->guest_flags)||(bytes!=s->map.bytes&&bytes!=whole))rc=95;
                     else if(alias_fixed(fixed,s->map.address,whole))rc=12;
                     else{s->claimed=1;s->fixed=fixed;rc=0;}
                     fprintf(stderr,"NVG_MAP_FIXED_CLAIM rc=%d address=0x%llx bytes=0x%zx\n",rc,(unsigned long long)fixed,bytes);
