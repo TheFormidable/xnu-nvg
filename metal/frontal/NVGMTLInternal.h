@@ -61,6 +61,8 @@ struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);
 /* ==== P10, WindowServer (NVGMTLWindowServer.m) ======================================================================== */
 /* YES in WindowServer running as a system account (uid < 500), the compositor NVGAccelerator also recognises */
 BOOL NVGMTLIsCompositor(void);
+/* NVGMTLVideo.m: offer NVGVideo's decoder to this process's VideoToolbox, when the accelerator publishes NVGVideoDecode */
+void NVGMTLVideoStart(mach_port_t accelerator);
 /* a function the compositor asked a library for, with its function constants (air2nvvm --fc text, nil for none): logged
  * once per name and values, only in the compositor */
 void NVGMTLNoteFunction(NSString *name, NSString *fc, BOOL found);

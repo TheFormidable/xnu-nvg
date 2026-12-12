@@ -50,7 +50,7 @@ for f in "$corpus"/vp9_*.ivf "$corpus"/av1_*.ivf; do
     case $b in
     *_refused) cmp_ivf; "$tmp/vid" $codec "$f" - 0 refused;;
     *grain*) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames" grain; "$tmp/vid" $codec "$f" - "$frames" grain-coincide;;
-    *) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames";;
+    *) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames"; "$tmp/vid" vt-$codec "$f" "$frames";;
     esac
     m=$((m + 1))
 done

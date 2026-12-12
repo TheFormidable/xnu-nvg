@@ -70,12 +70,15 @@ static int vertex_format_supported(struct nvg_device *d, VkFormat f)
 }
 
 /* ---- per device: entry points, the graphics layout (the integrator's) and the secondary command pools ------------------- */
+/* a pool of the segments' secondary command buffers. Resetting a pool does not free its command buffers: they stay with
+ * it and are recorded again (allocating new ones each time left about 28 KB of host memory behind per render segment) */
+struct segpool { VkCommandPool pool; VkCommandBuffer *cbs; size_t ncbs, capcbs, used; };
 struct rdev {
     pthread_mutex_t mu;
     VkPipelineLayout layout;          /* nvg_device_graphics_layout */
     uint32_t family, max_divisor;
     VkPhysicalDeviceDepthStencilResolveProperties resolve;
-    VkCommandPool *cpools; size_t ncpools, capcpools;
+    struct segpool *cpools; size_t ncpools, capcpools;
     PFN_vkCreateCommandPool CreateCommandPool;
     PFN_vkDestroyCommandPool DestroyCommandPool;
     PFN_vkResetCommandPool ResetCommandPool;
@@ -154,7 +157,7 @@ static void *rdev_make(struct nvg_device *d)
 static void rdev_destroy(struct nvg_device *d, void *e)
 {
     struct rdev *r = e;
-    for (size_t i = 0; i < r->ncpools; i++) r->DestroyCommandPool(d->dev, r->cpools[i], NULL);
+    for (size_t i = 0; i < r->ncpools; i++) { r->DestroyCommandPool(d->dev, r->cpools[i].pool, NULL); free(r->cpools[i].cbs); }
     free(r->cpools);
     pthread_mutex_destroy(&r->mu);
     free(r);
@@ -504,7 +507,7 @@ struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
 struct rcmd {
     struct nvg_cmd *c;
     struct rdev *r;
-    VkCommandPool pool;
+    struct segpool sp;
     struct nvg_render_stats st;
     /* the encoder */
     int active;
@@ -553,13 +556,14 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     struct nvg_device *d = c->d;
     struct rdev *r = x->r;
     /* the GPU is done with this command buffer (or it was never committed): its pool goes back for reuse */
-    if (x->pool) {
-        r->ResetCommandPool(d->dev, x->pool, 0);
+    if (x->sp.pool) {
+        int full = r->ResetCommandPool(d->dev, x->sp.pool, 0) != VK_SUCCESS;   /* its command buffers are initial again */
+        x->sp.used = 0;
         pthread_mutex_lock(&r->mu);
-        int full = nvg_grow((void **)&r->cpools, &r->capcpools, r->ncpools + 1, sizeof *r->cpools);
-        if (!full) r->cpools[r->ncpools++] = x->pool;
+        if (!full) full = nvg_grow((void **)&r->cpools, &r->capcpools, r->ncpools + 1, sizeof *r->cpools);
+        if (!full) r->cpools[r->ncpools++] = x->sp;
         pthread_mutex_unlock(&r->mu);
-        if (full) r->DestroyCommandPool(d->dev, x->pool, NULL);
+        if (full) { r->DestroyCommandPool(d->dev, x->sp.pool, NULL); free(x->sp.cbs); }
     }
     for (size_t i = 0; i < x->npools; i++)
         r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
@@ -896,18 +900,23 @@ static VkCommandBuffer segment(struct rcmd *x)
     struct nvg_device *d = c->d;
     struct rdev *r = x->r;
     VkResult res;
-    if (!x->pool) {
+    if (!x->sp.pool) {
         pthread_mutex_lock(&r->mu);
-        if (r->ncpools) x->pool = r->cpools[--r->ncpools];
+        if (r->ncpools) x->sp = r->cpools[--r->ncpools];
         pthread_mutex_unlock(&r->mu);
-        if (!x->pool) {
+        if (!x->sp.pool) {
             VkCommandPoolCreateInfo pi = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, r->family };
-            if ((res = r->CreateCommandPool(d->dev, &pi, NULL, &x->pool))) { x->pool = VK_NULL_HANDLE; nvg_cmd_fail(c, res, "command pool for render: %d", res); return VK_NULL_HANDLE; }
+            if ((res = r->CreateCommandPool(d->dev, &pi, NULL, &x->sp.pool))) { x->sp.pool = VK_NULL_HANDLE; nvg_cmd_fail(c, res, "command pool for render: %d", res); return VK_NULL_HANDLE; }
         }
     }
-    VkCommandBufferAllocateInfo ai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, x->pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY, 1 };
-    VkCommandBuffer cb;
-    if ((res = r->AllocateCommandBuffers(d->dev, &ai, &cb))) { nvg_cmd_fail(c, res, "secondary command buffer: %d", res); return VK_NULL_HANDLE; }
+    if (x->sp.used == x->sp.ncbs) {
+        VkCommandBufferAllocateInfo ai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, x->sp.pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY, 1 };
+        VkCommandBuffer made;
+        if (nvg_grow((void **)&x->sp.cbs, &x->sp.capcbs, x->sp.ncbs + 1, sizeof *x->sp.cbs)) { nvg_cmd_fail(c, -1, "no memory for a secondary command buffer"); return VK_NULL_HANDLE; }
+        if ((res = r->AllocateCommandBuffers(d->dev, &ai, &made))) { nvg_cmd_fail(c, res, "secondary command buffer: %d", res); return VK_NULL_HANDLE; }
+        x->sp.cbs[x->sp.ncbs++] = made;
+    }
+    VkCommandBuffer cb = x->sp.cbs[x->sp.used++];
     VkCommandBufferInheritanceRenderingInfo ir = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO, NULL, 0, 0, x->ncolor,
         x->color_vk, x->ds_combined || x->depth.tex ? x->depth_vk : VK_FORMAT_UNDEFINED, x->stencil_vk, (VkSampleCountFlagBits)x->samples };
     VkCommandBufferInheritanceInfo ii = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO, &ir, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, VK_FALSE, 0, 0 };

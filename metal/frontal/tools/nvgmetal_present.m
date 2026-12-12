@@ -301,6 +301,7 @@ static void window_test(id<MTLDevice> d, id<MTLCommandQueue> q, NSUInteger frame
     NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(200, 200, 512, 512)
                                               styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
                                                 backing:NSBackingStoreBuffered defer:NO];
+    w.releasedWhenClosed = NO;   /* ARC owns it: the release close makes by default crashed the pool's end (K1 12-dic) */
     w.title = @"NVGMetal presentation probe";
     CAMetalLayer *layer = [CAMetalLayer layer];
     layer.device = d;
@@ -510,6 +511,7 @@ static void xproc(id<MTLDevice> d, id<MTLCommandQueue> q, const char *self, cons
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* a crash must not take the results with it */
     @autoreleasepool {
         if (argc < 2) { fprintf(stderr, "usage: %s NVGMetal.bundle [service] [--frames N] [--no-window]\n", argv[0]); return 2; }
         const char *svc_name = "NVGAccelerator";
