@@ -571,6 +571,7 @@ static int zc_setup(struct nv_ctx *c, GLIContext r)
         goto fail;
     }
     c->zc = 1, c->zw = c->w, c->zh = c->h, c->zrow = row;
+    c->presents = 0;   /* the first presents at each size are logged with what the drawable holds */
     LOG("NVGGL NVIDIA present surface %u for %p: %dx%d, row %zu, %llu bytes, block 0x%x, Apple texture complete", id,
         (void *) c->cgl, c->w, c->h, row, (unsigned long long) bytes, c->block);
     return 1;
