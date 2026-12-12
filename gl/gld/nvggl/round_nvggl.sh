@@ -26,7 +26,10 @@ if [ "${1:-}" = --abi ]; then
 fi
 start=$(date '+%Y-%m-%d %H:%M:%S')
 if [ -n "$ABI" ]; then
-  DYLD_LIBRARY_PATH=$ABI perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
+  # straight from bash: SIP drops DYLD_* when a protected binary (perl, env) is executed in between
+  DYLD_LIBRARY_PATH=$ABI "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1 &
+  pid=$!; (sleep 60; kill -ALRM "$pid" 2>/dev/null) & killer=$!
+  wait "$pid"; rc=$?; kill "$killer" 2>/dev/null
 else
   perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
 fi
