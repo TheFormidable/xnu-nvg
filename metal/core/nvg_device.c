@@ -1006,7 +1006,22 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
                       VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | \
                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT)
 
+static int buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, int zero, struct nvg_buffer **out);
+
 int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, struct nvg_buffer **out)
+{
+    return buffer_create(d, length, storage, 1, out);
+}
+
+/* A shared buffer whose every byte the caller writes before anything reads it (a staging copy): no zero fill, which in
+ * WindowServer cost a tenth of its CPU when the P3 route staged every plane. Bytes of an earlier buffer of this process
+ * may be there until the caller writes them. */
+int nvg_buffer_create_staging(struct nvg_device *d, uint64_t length, struct nvg_buffer **out)
+{
+    return buffer_create(d, length, NVG_STORAGE_SHARED, 0, out);
+}
+
+static int buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, int zero, struct nvg_buffer **out)
 {
     *out = NULL;
     if (!length || storage > NVG_STORAGE_PRIVATE) return -1;
@@ -1017,7 +1032,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
     VkResult r = make_buffer(d, length, type, BUFFER_USAGE | d->extra_usage, &b->buffer, &b->al, &b->contents, &b->address);
     if (r) { free(b); return r; }
     if (storage == NVG_STORAGE_PRIVATE) b->contents = NULL;   /* mapped on a unified-memory device; Metal gives none */
-    if (b->contents) memset(b->contents, 0, length);   /* suballocated: an earlier buffer's bytes may be there */
+    if (zero && b->contents) memset(b->contents, 0, length);   /* suballocated: an earlier buffer's bytes may be there */
     if ((r = nvg_dev_buffer_register(d, b))) return r;
     /* Private memory is not mapped: a range reused from an earlier buffer of this process keeps its bytes. Metal does
      * not promise zeroed Private buffers, and nothing of another process can be there (new driver memory is zero). */
