@@ -3,6 +3,7 @@
  * host: hashes raw NV12/P010 frames the same way, to check this tool's oracle path against FFmpeg without a GPU.
  * usage: nvgvideo_gpu [--runtime PATH] [--dump DIR] [--ref YUV FIRST] CLIP.264|CLIP.265|CLIP.ivf (AV1, VP9) ...   (each clip needs CLIP.md5 next to it)  Apache-2.0. */
 #include <dlfcn.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -208,6 +209,95 @@ static int run_clip(nvg_video *v, const char *path)
     return ok ? 0 : 1;
 }
 
+/* --encode h264|hevc|av1 BITS W H N [QP] [OUT]: N synthetic frames (a moving gradient and square) through the GPU encoder, the
+ * result decoded back by the GPU decoder (bit exact against FFmpeg on the corpus) and compared with the source: PSNR per plane.
+ * PASS when every frame comes back and the worst luma PSNR is above 30 dB. OUT keeps the bitstream (Annex B, or AV1 OBUs). */
+static void synth(uint8_t *y, uint8_t *uv, size_t stride, uint32_t w, uint32_t h, int bits, int k)
+{
+    int bps = bits > 8 ? 2 : 1;
+    for (uint32_t r = 0; r < h; r++)
+        for (uint32_t x = 0; x < w; x++) {
+            unsigned v = (x + 2 * r + 3u * (unsigned)k) & 255;
+            uint32_t sx = (uint32_t)(20 + 4 * k) % (w > 64 ? w - 64 : 1), sy = (uint32_t)(10 + 2 * k) % (h > 64 ? h - 64 : 1);
+            if (x >= sx && x < sx + 48 && r >= sy && r < sy + 48) v = 235;
+            if (bps == 1) y[r * stride + x] = (uint8_t)v;
+            else { unsigned q = (v << 2 | (x & 3)) << 6; y[r * stride + 2 * x] = (uint8_t)q; y[r * stride + 2 * x + 1] = (uint8_t)(q >> 8); }
+        }
+    for (uint32_t r = 0; r < (h + 1) / 2; r++)
+        for (uint32_t x = 0; x < (w + 1) / 2; x++)
+            for (int c = 0; c < 2; c++) {
+                unsigned v = c ? (128 + (int)((x + (unsigned)k) & 63) - 32) & 255 : (96 + r) & 255;
+                size_t i = r * stride + (2 * x + (size_t)c) * (size_t)bps;
+                if (bps == 1) uv[i] = (uint8_t)v; else { unsigned q = (v << 2) << 6; uv[i] = (uint8_t)q; uv[i + 1] = (uint8_t)(q >> 8); }
+            }
+}
+
+static double psnr_plane(const uint8_t *a, const uint8_t *b, size_t stride, uint32_t w, uint32_t h, int bps, int inter, int c)
+{
+    double se = 0; uint64_t n = 0; double peak = bps == 1 ? 255.0 : 1023.0;
+    for (uint32_t r = 0; r < h; r++)
+        for (uint32_t x = 0; x < w; x++) {
+            size_t i = r * stride + ((inter ? 2 * (size_t)x + (size_t)c : x) * (size_t)bps);
+            double va = bps == 1 ? a[i] : (double)((a[i] | a[i + 1] << 8) >> 6), vb = bps == 1 ? b[i] : (double)((b[i] | b[i + 1] << 8) >> 6);
+            se += (va - vb) * (va - vb); n++;
+        }
+    return se == 0 ? 99.0 : 10.0 * log10(peak * peak * (double)n / se);
+}
+
+static int encode_mode(nvg_video *v, char **a, int na)
+{
+    int codec = !strcmp(a[0], "h264") ? NVG_VCODEC_H264 : !strcmp(a[0], "hevc") ? NVG_VCODEC_H265 : NVG_VCODEC_AV1;
+    int bits = atoi(a[1]); uint32_t w = (uint32_t)atoi(a[2]), h = (uint32_t)atoi(a[3]); int n = atoi(a[4]);
+    int qp = na > 5 ? atoi(a[5]) : 0; const char *outp = na > 6 ? a[6] : NULL;
+    nvg_venc_config cfg = { codec, w, h, bits, 30, 1, 0, qp, 0, 0, 30, 1 };
+    nvg_venc *e; char why[512] = "";
+    printf("encode %s %d-bit %ux%u, %d frames, qp %d\n", a[0], bits, w, h, n, qp);
+    if (nvg_venc_create(v, &cfg, &e, why, sizeof why)) { printf("encode: create: %s\n", why); return 1; }
+    nvg_vdec *d;
+    if (nvg_vdec_create(v, codec, &d, why, sizeof why)) { printf("encode: decoder: %s\n", why); nvg_venc_destroy(e); return 1; }
+    if (codec == NVG_VCODEC_AV1) {
+        const uint8_t *hd; size_t hn; uint8_t c[512];
+        if (nvg_venc_headers(e, &hd, &hn) || hn + 4 > sizeof c) { printf("encode: no sequence header\n"); return 1; }
+        c[0] = 0x81; c[1] = c[2] = c[3] = 0; memcpy(c + 4, hd, hn);
+        if (nvg_vdec_set_extradata(d, c, hn + 4, why, sizeof why)) { printf("encode: av1C: %s\n", why); return 1; }
+    }
+    FILE *of = outp ? fopen(outp, "wb") : NULL;
+    size_t stride = 4096, bps = bits > 8 ? 2 : 1;
+    uint8_t *src[2] = { malloc(stride * h), malloc(stride * ((h + 1) / 2)) }, *dec[2] = { malloc(stride * h), malloc(stride * ((h + 1) / 2)) };
+    uint8_t **keep = calloc((size_t)n, sizeof *keep);
+    double worst[3] = { 99, 99, 99 }, sum = 0; size_t bytes = 0; int got = 0, keys = 0, err = 0;
+    nvg_frame fr[NVG_DPB_MAX_OUT]; int nf;
+#define ETAKE() do { for (int k = 0; k < nf; k++) { \
+        size_t st2[2] = { stride, stride }; int idx = (int)fr[k].user; \
+        if (nvg_vdec_read(d, &fr[k], dec, st2, why, sizeof why)) { printf("encode: read: %s\n", why); err = 1; } \
+        else if (idx >= 0 && idx < n && keep[idx]) { \
+            const uint8_t *sy = keep[idx], *suv = keep[idx] + stride * h; \
+            double p[3] = { psnr_plane(sy, dec[0], stride, w, h, (int)bps, 0, 0), psnr_plane(suv, dec[1], stride, (w + 1) / 2, (h + 1) / 2, (int)bps, 1, 0), \
+                            psnr_plane(suv, dec[1], stride, (w + 1) / 2, (h + 1) / 2, (int)bps, 1, 1) }; \
+            for (int c = 0; c < 3; c++) if (p[c] < worst[c]) worst[c] = p[c]; \
+            sum += p[0]; if (idx < 3 || p[0] < 30) printf("encode: frame %d: PSNR Y %.2f U %.2f V %.2f dB\n", idx, p[0], p[1], p[2]); \
+            free(keep[idx]); keep[idx] = NULL; } \
+        got++; nvg_vdec_release(d, &fr[k]); } } while (0)
+    for (int i = 0; i < n && !err; i++) {
+        synth(src[0], src[1], stride, w, h, bits, i);
+        keep[i] = malloc(stride * h + stride * ((h + 1) / 2)); memcpy(keep[i], src[0], stride * h); memcpy(keep[i] + stride * h, src[1], stride * ((h + 1) / 2));
+        const uint8_t *pl[2] = { src[0], src[1] }; size_t st[2] = { stride, stride }; nvg_packet pk;
+        if (nvg_venc_encode(e, pl, st, 0, (uint64_t)i, &pk, why, sizeof why)) { printf("encode: frame %d: %s\n", i, why); err = 1; break; }
+        bytes += pk.size; keys += pk.key; if (of) fwrite(pk.data, 1, pk.size, of);
+        if (nvg_vdec_decode(d, pk.data, pk.size, codec != NVG_VCODEC_AV1, pk.user, fr, &nf, why, sizeof why)) { printf("encode: decode back %d: %s\n", i, why); err = 1; break; }
+        ETAKE();
+    }
+    if (!err) { nvg_vdec_flush(d, fr, &nf, why, sizeof why); ETAKE(); }
+    if (of) fclose(of);
+    int ok = !err && got == n && worst[0] > 30.0;
+    printf("encode %s %d-bit: %d frames in, %d decoded back, %d key, %zu bytes (%.1f kbit/s at 30 fps), PSNR Y avg %.2f worst %.2f, U %.2f, V %.2f: %s\n",
+           a[0], bits, n, got, keys, bytes, n ? (double)bytes * 8 * 30 / n / 1000 : 0, got ? sum / got : 0, worst[0], worst[1], worst[2], ok ? "PASS" : "FAIL");
+    for (int i = 0; i < n; i++) free(keep[i]);
+    free(keep); free(src[0]); free(src[1]); free(dec[0]); free(dec[1]);
+    nvg_vdec_destroy(d); nvg_venc_destroy(e);
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);   /* every line reaches the file even if a hang gets the process killed */
@@ -245,6 +335,7 @@ int main(int argc, char **argv)
                ci->bitstream_offset_align, ci->bitstream_size_align, ci->dpb_output_coincide, ci->dpb_output_distinct, ci->formats);
     }
     int fails = 0;
+    if (a + 5 <= argc && !strcmp(argv[a], "--encode")) { fails = encode_mode(v, argv + a + 1, argc - a - 1); a = argc; a0 = argc - 1; }
     for (; a < argc; a++) fails += run_clip(v, argv[a]);
     nvg_video_close(v);
     printf("nvgvideo_gpu: %d clips, %d failed: %s\n", argc - a0, fails, fails ? "FAIL" : "PASS");

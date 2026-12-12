@@ -46,7 +46,8 @@ typedef struct nvg_module nvg_module;
 enum nvg_struct_type {
     NVG_STRUCT_RUNTIME_OPEN_INFO = 1, NVG_STRUCT_VK_ENTRY = 2, NVG_STRUCT_IDENTITY = 3, NVG_STRUCT_CAPS = 4,
     NVG_STRUCT_SHADER_BLOB = 5, NVG_STRUCT_SHADER_STAGE = 6, NVG_STRUCT_MEM_TOKEN = 7, NVG_STRUCT_SURFACE_IMPORT = 8,
-    NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10, NVG_STRUCT_COMPILER_ENTRY = 11, NVG_STRUCT_SURFACE_ENTRY = 12
+    NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10, NVG_STRUCT_COMPILER_ENTRY = 11, NVG_STRUCT_SURFACE_ENTRY = 12,
+    NVG_STRUCT_EGL_ENTRY = 13
 };
 typedef struct nvg_header { uint32_t type, size; } nvg_header;
 
@@ -123,8 +124,19 @@ typedef struct nvg_surface_entry {
      * date with the CPU's writes. 0 when the request reached the kernel (*status its answer, *block the video memory's
      * name: another one means the plane moved), or -1 with error(). */
     int (*refresh)(uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
+    /* the GPU wrote the plane's video memory (named `block`, from refresh) and finished: the kernel takes it as the
+     * newest copy. Return and *status as refresh. Added at the end: filled only when h.size covers it. */
+    int (*dirty)(uint32_t surface, uint32_t plane, uint32_t block, uint32_t *status);
 } nvg_surface_entry;
 nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out);
+/* NVIDIA's own EGL/GL (NVGGL): the EGL vendor entry point of libEGL_nvidia from the runtime's ELF closure, typed as
+ * the EGL vendor ABI declares it (gl/egl/nvg_eglabi.h: version, exports, vendor, imports). The caller plays libEGL
+ * for this one vendor; libnvidia-eglcore is loaded by the vendor itself. NVG_E_UNSUPPORTED when absent. */
+typedef struct nvg_egl_entry {
+    nvg_header h;
+    unsigned int (*egl_main)(uint32_t version, const void *exports, void *vendor, void *imports);
+} nvg_egl_entry;
+nvg_result nvg_runtime_egl(nvg_runtime *rt, nvg_egl_entry *out);
 
 /* ---- 4.2 shaders (design §5): AIR -> NVVM into NVIDIA's compiler -------------------------------------------------- */
 enum nvg_shader_stage { NVG_STAGE_VERTEX = 0, NVG_STAGE_FRAGMENT = 1, NVG_STAGE_COMPUTE = 2, NVG_STAGE_OBJECT = 3,
