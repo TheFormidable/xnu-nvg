@@ -82,6 +82,7 @@ klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
 NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
+sleep 5  # RM lines reach the unified log a few seconds late (cuc3: ~3 s)
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
 P=$X/s146/runs/s148-$T/probe.log
 { echo "rc $rc"; echo "kernel Xid/assert lines before $x0 after $x1"
