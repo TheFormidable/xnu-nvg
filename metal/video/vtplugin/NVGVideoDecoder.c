@@ -306,7 +306,9 @@ OSStatus NVGVideoDecoder_Register(void)
     static unsigned done;                                   /* codecs registered; a second call adds nothing */
     OSStatus e = NVG_VT_OK;
     pthread_mutex_lock(&m);
-    CFNumberRef rating = num(100);
+    /* VTRating 400, as Apple's hardware decoders (census plugins.json); at 100 VideoToolbox took its H.264 software decoder (200)
+     * whenever an app did not require hardware (K1 12-dic: HEVC, AV1 and VP9 came here, H.264 did not). */
+    CFNumberRef rating = num(400);
     for (; !e && done < sizeof c / sizeof *c; done += !e) {
         const void *k[] = { CFSTR("CMClassImplementationID"), CFSTR("CMClassImplementationName"), CFSTR("VTIsHardwareAccelerated"), CFSTR("VTRating") };
         const void *v[] = { c[done].id, CFSTR("NVGVideo H.264/HEVC/AV1/VP9 (Vulkan Video)"), kCFBooleanTrue, rating };
