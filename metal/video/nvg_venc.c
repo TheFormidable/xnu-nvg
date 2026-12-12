@@ -174,7 +174,7 @@ struct nvg_venc {
 static void venc_teardown(nvg_venc *e)
 {
     nvg_video *v = e->v;
-    if (v->dev) {
+    if (v->dev && !v->lost) {
         v->vk.QueueWaitIdle(v->equeue);
         if (e->params) v->vk.DestroyVideoSessionParametersKHR(v->dev, e->params, NULL);
         if (e->session) v->vk.DestroyVideoSessionKHR(v->dev, e->session, NULL);
@@ -807,8 +807,8 @@ int nvg_venc_encode(nvg_venc *e, const uint8_t *plane[2], const size_t stride[2]
     free(f);
     if (r) { say(why, wl, "vkQueueSubmit: %d", r); return NVG_VIDEO_E_DEVICE; }
     r = v->vk.WaitForFences(v->dev, 1, &e->fence, VK_TRUE, 5ull * 1000000000ull);
-    v->vk.ResetFences(v->dev, 1, &e->fence);
-    if (r) { say(why, wl, "the encode did not finish (%d): device lost or hung", r); return NVG_VIDEO_E_DEVICE; }
+    if (!r) v->vk.ResetFences(v->dev, 1, &e->fence);
+    if (r) { v->lost = 1; say(why, wl, "the encode did not finish (%d): device lost or hung", r); return NVG_VIDEO_E_DEVICE; }
     e->need_reset = 0;
     uint32_t qr[3] = { 0, 0, 0 };
     r = v->vk.GetQueryPoolResults(v->dev, e->qp, 0, 1, sizeof qr, qr, sizeof qr, VK_QUERY_RESULT_WITH_STATUS_BIT_KHR | VK_QUERY_RESULT_WAIT_BIT);

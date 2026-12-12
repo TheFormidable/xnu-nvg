@@ -311,7 +311,7 @@ static void VKAPI_CALL f_CmdDecode(VkCommandBuffer c, const VkVideoDecodeInfoKHR
         int poc = h->pStdPictureInfo->PicOrderCnt[0];
         if (h->pStdPictureInfo->flags.IdrPicFlag) CHECK(d->referenceSlotCount == 0);
         (void)poc;
-        for (uint32_t i = 0; i < d->referenceSlotCount; i++) { const VkVideoDecodeH264DpbSlotInfoKHR *s = d->pReferenceSlots[i].pNext; CHECK(s && s->pStdReferenceInfo && s->pStdReferenceInfo->flags.top_field_flag && s->pStdReferenceInfo->flags.bottom_field_flag); }
+        for (uint32_t i = 0; i < d->referenceSlotCount; i++) { const VkVideoDecodeH264DpbSlotInfoKHR *s = d->pReferenceSlots[i].pNext; CHECK(s && s->pStdReferenceInfo && !s->pStdReferenceInfo->flags.top_field_flag && !s->pStdReferenceInfo->flags.bottom_field_flag); }
         CHECK(((const VkVideoDecodeH264DpbSlotInfoKHR *)d->pSetupReferenceSlot->pNext)->pStdReferenceInfo->PicOrderCnt[0] == h->pStdPictureInfo->PicOrderCnt[0]);
     } else {
         const VkVideoDecodeH265PictureInfoKHR *h = d->pNext; CHECK(h->sType == VK_STRUCTURE_TYPE_VIDEO_DECODE_H265_PICTURE_INFO_KHR && h->pStdPictureInfo);

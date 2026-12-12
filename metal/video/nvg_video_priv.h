@@ -39,6 +39,7 @@ struct nvg_video {
     int has_query_reset;
     int enc_ok;                             /* the encode extensions and a queue were created */
     pthread_mutex_t qmu;
+    int lost;                               /* a submission never finished: submit nothing more, wait for nothing, destroy nothing it may use */
 };
 
 

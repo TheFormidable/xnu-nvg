@@ -30,7 +30,7 @@ typedef struct nvg_out {
 typedef struct nvg_pic {
     int in_use, slot;
     int32_t poc[2];
-    uint32_t frame_num, frame_num_wrap;
+    uint32_t frame_num; int32_t frame_num_wrap;   /* FrameNumWrap is negative once frame_num wrapped (8.2.4.1) */
     int is_ref, long_term, lt_idx, non_existing, needs_output, held, idr;
     uint64_t user;
 } nvg_pic;

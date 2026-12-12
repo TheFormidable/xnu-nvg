@@ -18,6 +18,7 @@ int nvg_dpb_hold(nvg_dpb *d, int slot, int delta)
 {
     if (slot < 0 || slot >= NVG_DPB_MAX_SLOTS) return NVG_DPB_BAD;
     d->pic[slot].held += delta;
+    if (delta > 0) d->pic[slot].in_use = 1;               /* bump() freed it: the application still has to read it */
     if (d->pic[slot].held < 0) { d->pic[slot].held = 0; return NVG_DPB_BAD; }
     if (!d->pic[slot].is_ref && !d->pic[slot].needs_output && !d->pic[slot].held) d->pic[slot].in_use = 0;
     return 0;
@@ -25,16 +26,22 @@ int nvg_dpb_hold(nvg_dpb *d, int slot, int delta)
 
 static void release_if_free(nvg_pic *p) { if (!p->is_ref && !p->needs_output && !p->held) p->in_use = 0; }
 
-static int alloc_slot(nvg_dpb *d)
+/* a free slot that is not among the pictures this call hands out: the caller reads those after the next decode was submitted */
+static int alloc_slot(const nvg_dpb *d, const nvg_out *out, int nout)
 {
-    for (int i = 0; i < d->nslots; i++) if (!d->pic[i].in_use) return i;
+    for (int i = 0; i < d->nslots; i++) {
+        int leaving = 0;
+        for (int k = 0; k < nout; k++) leaving |= out[k].slot == i;
+        if (!d->pic[i].in_use && !leaving) return i;
+    }
     return -1;
 }
 
+/* pictures of the DPB (C.4): references and pictures waiting for output, not the ones only the application holds */
 static int count_used(const nvg_dpb *d)
 {
     int n = 0;
-    for (int i = 0; i < d->nslots; i++) if (d->pic[i].in_use) n++;
+    for (int i = 0; i < d->nslots; i++) if (d->pic[i].in_use && (d->pic[i].is_ref || d->pic[i].needs_output)) n++;
     return n;
 }
 
@@ -79,7 +86,7 @@ static void h264_wrap(nvg_dpb *d, uint32_t cur_frame_num)
     for (int i = 0; i < d->nslots; i++) {
         nvg_pic *p = &d->pic[i];
         if (!p->in_use || !p->is_ref || p->long_term) continue;
-        p->frame_num_wrap = p->frame_num > cur_frame_num ? p->frame_num - d->max_frame_num : p->frame_num;
+        p->frame_num_wrap = (int32_t)p->frame_num - (p->frame_num > cur_frame_num ? (int32_t)d->max_frame_num : 0);
     }
 }
 
@@ -152,8 +159,8 @@ static int h264_gap(nvg_dpb *d, const nvg_h264_sps *sps, const nvg_h264_slice *s
     while (expect != sl->frame_num && guard++ < 16) {
         h264_wrap(d, expect);
         h264_sliding(d, sps);
-        int s = alloc_slot(d);
-        while (s < 0) { if (bump(d, out, nout) < 0) return NVG_DPB_FULL; s = alloc_slot(d); }
+        int s = alloc_slot(d, out, *nout);
+        while (s < 0) { if (bump(d, out, nout) < 0) return NVG_DPB_FULL; s = alloc_slot(d, out, *nout); }
         nvg_pic *p = &d->pic[s];
         memset(&p->poc, 0, sizeof p->poc);
         p->in_use = 1; p->is_ref = 1; p->long_term = 0; p->non_existing = 1; p->needs_output = 0; p->held = 0; p->frame_num = expect; p->frame_num_wrap = expect; p->user = 0;
@@ -189,8 +196,8 @@ int nvg_h264_dpb_begin(nvg_dpb *d, const nvg_h264_sps *sps, const nvg_h264_pps *
         nvg_ref *r = &cur->refs[cur->nrefs++];
         r->slot = i; r->frame_num = p->frame_num; r->poc[0] = p->poc[0]; r->poc[1] = p->poc[1]; r->long_term = p->long_term; r->lt_idx = p->lt_idx; r->non_existing = p->non_existing;
     }
-    int s = alloc_slot(d);
-    while (s < 0) { if (bump(d, out, nout) < 0) return NVG_DPB_FULL; s = alloc_slot(d); }
+    int s = alloc_slot(d, out, *nout);
+    while (s < 0) { if (bump(d, out, nout) < 0) return NVG_DPB_FULL; s = alloc_slot(d, out, *nout); }
     cur->slot = s;
     d->pic[s].in_use = 1; d->pic[s].is_ref = 0; d->pic[s].needs_output = 0; d->pic[s].held = 0;   /* reserved: marked at end_picture */
     return 0;
@@ -378,8 +385,8 @@ int nvg_hevc_dpb_begin(nvg_dpb *d, const nvg_hevc_sps *sps, const nvg_hevc_slice
     /* make room (C.5.2.2): bump while the DPB is full or reordering demands it */
     while (count_waiting(d) > d->num_reorder) if (bump(d, out, nout) < 0) break;
     while (count_used(d) >= d->max_frames && count_waiting(d) > 0) if (bump(d, out, nout) < 0) break;
-    int s = alloc_slot(d);
-    while (s < 0) { if (bump(d, out, nout) < 0) return NVG_DPB_FULL; s = alloc_slot(d); }
+    int s = alloc_slot(d, out, *nout);
+    while (s < 0) { if (bump(d, out, nout) < 0) return NVG_DPB_FULL; s = alloc_slot(d, out, *nout); }
     cur->slot = s; cur->idr = idr; cur->is_ref = 1; cur->user = user;
     d->pic[s].in_use = 1; d->pic[s].is_ref = 0; d->pic[s].needs_output = 0; d->pic[s].held = 0;
     d->first_pic = 0;
