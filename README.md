@@ -1,80 +1,130 @@
 # xnu-nvg
 
-Pila independiente de controladores NVIDIA para macOS Intel (x86_64, OpenCore) sobre una RTX 5050 (Blackwell, GB207).
-La integración de RM, NVKMS y UVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, NVGMetal y el runtime se reconstruyen
-dentro de `xnu-nvg`, usando las bibliotecas oficiales NVIDIA y AIR → NVVM. La producción no depende de NullMoth y no
-incluye Mesa NVK ni NAK.
+Pila de controladores NVIDIA **propios de XNU** para macOS Intel (x86_64, OpenCore) sobre una RTX 5050 (Blackwell, GB207).
+Corre el driver **propietario NVIDIA 620.70.06** sin modificarlo (RM, NVKMS, UVM, ICD Vulkan y compilador) y le pone encima
+solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
+Sin Mesa NVK/NAK y sin NullMoth en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
-**Estado de `main`: [docs/ESTADO-MAIN.md](docs/ESTADO-MAIN.md).** Plan para ver el escritorio acelerado en el monitor: [docs/PLAN-ESCRITORIO.md](docs/PLAN-ESCRITORIO.md). Ese documento dice qué está aquí, qué se validó en
-la tarjeta, cómo se activa cada pieza y qué quedó fuera y por qué. El historial de stages 0.1–144 está en
-[docs/HISTORIAL-STAGES.md](docs/HISTORIAL-STAGES.md).
+Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-La comparación funcional, medida contra `TheFormidable/nvidia-macos-driver` rama `fable`, está en
-[docs/PARIDAD-FABLE.md](docs/PARIDAD-FABLE.md). Distingue código, pruebas de host y evidencia en hardware.
+## 1. Estado (12-dic-2026)
 
-## Etapa 1: independencia del código
+- **Escritorio acelerado en pantalla en K1**: WindowServer compone con NVG-MTL (~3 % de CPU), flips por NVG-ACC → NVG-FBR sin caídas, cursor por hardware.
+- Cambio de tasa de refresco ya sin pantalla negra ni cuelgue (NVGA 0.6.29 + NVGFB 0.1.11). Apps que no refrescaban: arreglado con NVGFB 0.1.10 + ruta CPU de NVG-MTL.
+- Memoria: gestor unificado bajo demanda (#186, sin reserva fija del 29 %); paginación del propio driver (`VK_EXT_pageable_device_local_memory`, #187/#188) **apagada** (`NVG_PAGEABLE=1`).
+- MetalTest en GPU: pasan int64_math, dispatch_nonuniform_shapes y texture_buffer_offsets; **fallan 2**: `math_precision` (opcodes SASS nuevos admitidos, sin repetir en GPU) y `tessellation_quad` (estados medidos, falta el runtime de teselación).
+- Medidos en el K1: PAT con entradas 2 y 6 en UC- (fix-PAT de AMD) y enlace PCIe x8 a 8 GT/s ([k1-results/pat-pcie-20261211](k1-results/pat-pcie-20261211)).
+- **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector y apagado. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-FABLE.md](docs/PARIDAD-FABLE.md).
 
-La rama de trabajo `chatgpt/independence-stage1` elimina las dependencias operativas del fork antes de compilar o probar. Véase [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md). Los resultados siguientes son históricos, no validación de esta rama.
+## 2. Cómo funciona
 
-## Etapa 2: entorno y compilación
+Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 
-Preparación reproducible y compilación CPU-only en Intel macOS:
+| alias | componente | qué es | dónde |
+|---|---|---|---|
+| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales 620.70.06 compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). Publica el servicio `XnuNvgRM` y el user client `XnuNvgRMT` (transporte `xnvg-v1`). Carga el firmware GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
+| **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial 620.70.06 sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
+| **NVG-FBR** | `NVGFramebuffer.kext` | `IOFramebuffer` de macOS sobre la KAPI de NVKMS: modos por EDID, vblank, flips, cursor HW, gamma | `kernel/nvgfb` |
+| **NVG-ACC** | `NVGAccelerator.kext` (NVGA) y `NVGAControl.kext` | `IOAccelerator` en sala limpia sobre `IOAcceleratorFamily2`: lo que WindowServer, IOSurface y Metal abren. Superficies en VRAM, copy engine, cola de flips hacia NVG-FBR. `nvga_ctl` es su herramienta de diagnóstico | `kernel/accel` |
+| **NVG-MTL** | `NVGMetal.bundle` (en `/Library/GPUBundles`) | Plugin Metal: frontal Objective-C + `nvg-core` (C): colas, command buffers, texturas, sincronización, render, presentación de IOSurface | `metal/` |
+| **NVG-AIR** | `air2nvvm` | Única ruta de shaders: **AIR → NVVM → compilador de NVIDIA → S3** (`VK_KHR_pipeline_binary`), en el mismo proceso | `research/nvvm_graphics` |
+| runtime | `libnvg_abi`, `libnvg_vulkan` | Carga las bibliotecas ELF/Linux del driver propietario (ICD Vulkan, compilador) dentro de procesos macOS y traduce su ABI y sus ioctl del RM a `XnuNvgRMT` | `native/` |
+| extras | NVGGL (OpenGL por Zink), NVGVideo (Vulkan Video), audio HDMI/DP, selección de GPU, RT, puente MetalFX→NGX | `gl/`, `metal/video`, `kernel/audio`, `kernel/gpusel`, `metal/core` | ver [docs/PENDIENTES.md](docs/PENDIENTES.md) |
 
-```sh
-bash tools/build-independent.sh all --install-tools
+Camino de un fotograma:
+
+```
+App Metal ─► NVG-MTL ─► NVG-AIR (AIR→NVVM→S3) ─► ICD Vulkan propietario (ELF, en proceso)
+                │                                        │ ioctl del RM (libnvg_abi)
+                │ IOSurface                              ▼
+WindowServer ─► NVG-ACC ───────────────────────────► NVG-RMP (RM 620.70.06 + UVM) ─► GPU (GSP)
+                │ flip
+                ▼
+          NVG-FBR ─► NVG-DSP (NVKMS 620.70.06) ─► monitor
 ```
 
-Desde un Mac limpio, instala primero las Apple Command Line Tools con `xcode-select --install`, clona esta rama y ejecuta ese comando. En Intel, instala MacPorts para tu versión de macOS antes de ejecutar el bootstrap; el script prepara las herramientas restantes mediante MacPorts. Detalles: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
+- **NVG-RMP** es el único que toca la tarjeta. NVG-DSP, NVG-ACC y el runtime de usuario piden todo al RM por sus tablas de operaciones y por `XnuNvgRMT`.
+- **NVG-FBR y NVG-ACC deben ir en el auxKC** (dependen de `IOGraphicsFamily` e `IOAcceleratorFamily2`, que viven en el System KC; OpenCore no puede inyectarlos). NVG-RMP y NVG-DSP entran por OpenCore desde el USB.
+- **Puerta de seguridad**: todo es inerte salvo con `xnvg=1` en un arranque K1. El arranque normal del disco no se toca.
 
-El flujo descarga/pinea OGKM 620.70.06 y Vulkan-Headers v1.4.370, prepara las bibliotecas NVIDIA verificadas y compila
-NVGRM+NVGUVM, NVGDisplay, NVGFramebuffer, NVGAccelerator, NVGAControl, Vulkan propietario, AIR → NVVM y NVGMetal. No ejecuta pruebas,
-no carga ni instala kexts y no modifica EFI/USB. Detalles: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
+## 3. Cómo se construye (en el Mac, solo CPU)
 
-## Estado y evidencia
+Requisitos: macOS Intel con SDK 26+ (Command Line Tools), MacPorts (LLVM 20, xz, zstd, Python 3.9+). Detalle: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
+Los kexts y el código Objective-C **no se compilan en la nube**.
 
-Las mediciones físicas documentadas en stages anteriores pertenecen a una configuración previa y no prueban esta
-reconstrucción independiente. En esta rama, el código y los scripts se revisan por etapas; cada resultado nuevo debe
-identificar si es una prueba de host, una compilación, o una ejecución sobre hardware real. El plan y los bloqueos
-actuales están en [docs/INDEPENDENCIA-ETAPAS.md](docs/INDEPENDENCIA-ETAPAS.md), y la medición de dependencia por kext en [docs/INDEPENDENCIA-KEXT.md](docs/INDEPENDENCIA-KEXT.md). El trabajo no se declara operativo
-hasta volver a validarlo con la configuración independiente en K1.
+Primera vez (descarga y verifica OGKM 620.70.06, Vulkan-Headers 1.4.370 y las bibliotecas NVIDIA; compila runtime, air2nvvm y todos los kexts; no instala ni carga nada):
 
-Última medición local (2026-12-10): build independiente completo PASS; K1 `prepare` PASS (herramientas de usuario,
-sin escritura EFI/USB). En host Darwin: NVGFramebuffer 452/452; NVGA RM 128/128, CE 3405/3405, VA 34/34 y perf 114/114;
-núcleo NVGAccelerator 247/247 y suite completa de acelerador PASS; Metal core 3195 checks PASS. La suite de Metal omite las pruebas que dependen
-del loader Vulkan ausente. Los harnesses XNU/UKC de Linux no compilan en Darwin (`sched_getcpu`/`gettid`), y el
-harness host de NVGDisplay usa ensamblador GNU no aceptado por Apple clang. Ninguno de estos resultados es una
-prueba de GPU física. La máquina sigue en su arranque legado; K1 requiere firmware local y validación física con
-la configuración independiente. No se instaló/cargó ningún kext ni se modificó EFI/USB o el arranque.
+```bash
+git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg && cd ~/xnu-nvg && bash tools/build-independent.sh all --install-tools
+```
 
-## Estructura
+Recompilar un componente (tras `git pull --no-edit origin claude/nvga-24H241`; los nombres de salida bajo `build/` son libres):
+
+```bash
+cd ~/xnu-nvg \
+&& bash kernel/k1/build_kext.sh vendor-local/ogkm620 build/nvgrm --uvm \
+&& bash kernel/display/build_kext.sh vendor-local/ogkm620 build/nvgrm build/nvgdisplay \
+&& bash kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb \
+&& bash kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga \
+&& bash kernel/accel/control/build_kext.sh vendor-local/ogkm620 build/nvgacontrol \
+&& bash metal/frontal/build_macos.sh build/nvgmetal && bash metal/install/make_bundle.sh build/nvgmetal build
+```
+
+Salidas: `build/nvgrm/XnuNvgRM.kext`, `build/nvgdisplay/…`, `build/nvgfb/target/NVGFramebuffer.kext`, `build/nvga/…`, `build/nvgmetal/install/NVGMetal.bundle`. Cada script termina con `… BUILD PASS` o `STOP:`.
+
+## 4. Cómo se instala y se arranca (K1)
+
+**K1** = arrancar desde un **USB OpenCore separado** (el disco interno y su EFI no se tocan; la recuperación es arrancar sin el USB). Guía completa con pruebas, recogida de datos y vuelta atrás: [docs/K1-PLAN.md](docs/K1-PLAN.md).
+
+1. **Una vez**, firmware GSP (copia verificada por SHA-256 a `/Library/Application Support/xnu-nvg/firmware/620.70.06/`):
+   `sudo ~/xnu-nvg/kernel/k1/install_firmware.sh ~/Downloads/NVIDIA-Linux-x86_64-620.70.06.run`
+2. **Desde el disco normal**, instalar (cada script guarda copia y se puede deshacer):
+
+```bash
+sudo ~/xnu-nvg/kernel/accel/kext/install_auxkc.sh install ~/xnu-nvg/build/nvga \
+&& sudo bash ~/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install ~/xnu-nvg/build/nvgfb/target/NVGFramebuffer.kext \
+&& sudo ~/xnu-nvg/metal/install/nvgmetal_install.sh install ~/xnu-nvg/build/nvgmetal/install/NVGMetal.bundle
+```
+
+3. **USB OpenCore**: poner NVG-RMP y NVG-DSP en su `Kernel → Add` y los boot-args del perfil K1 (hace copia del `config.plist`; el USB debe reescribir `boot-args` en cada arranque):
+   `~/xnu-nvg/kernel/k1/k1_usb.sh k1 ~/xnu-nvg/build/nvgrm --display ~/xnu-nvg/build/nvgdisplay --with "xnvgbar1=0x7c00000000"` y comprobar con `~/xnu-nvg/kernel/k1/k1_usb.sh status`.
+4. Reiniciar **desde el menú Apple** (los apagados forzados dañan APFS) y arrancar con **F12 → USB**.
+
+**Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. `xnvgbar1=0x7c00000000` mueve BAR1 a 8 GiB (necesario para que WindowServer dibuje). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
+Interruptores de emergencia (`=0` apaga): `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold`, `nvgadesk`. Opt-in (apagados): `nvgfbgamma`, `nvgpatwc`, `nvgace` (copy engine para page-off) y, en NVG-MTL, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE`, `NVG_TEXEL_BUFFER`.
+
+Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg-pcie`) y, para recoger todo lo que dejó el arranque, `~/xnu-nvg/tools/k1_collect.sh 45`. Volver atrás: arrancar sin el USB, o `restore`/`remove` de cada instalador (en K1-PLAN).
+
+## 5. Pruebas
+
+- **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
+- **En la tarjeta** (solo K1): `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
+- Cada resultado dice si es compilación, prueba de host o ejecución en hardware; las cifras de paridad son estimaciones, no validación.
+
+## 6. Mapa del repositorio
 
 | ruta | qué |
 |---|---|
-| `native/` | runtime ELF/glibc (`libnvg_abi`), backend RM (`vfd.c`) y transporte de producción únicamente a NVGRM (`rmt_xnvg.c`) |
-| `metal/` | NVGMetal: contrato, núcleo `metal/core` (reglas, sparse), capacidades, diseño ASTC/sparse/tile |
-| `research/nvvm_graphics/` | air2nvvm y libair2nvvm (AIR → NVVM), GLVC, S3/pipeline binaries, sondas pb* |
-| `kernel/xnu`, `kernel/k0c`, `kernel/k1` | NVGRM: capa XNU del RM, RM como Mach-O, kext K1 y la escalera física |
-| `kernel/display` | NVGDisplay (NVKMS oficial sobre XNU) |
-| `kernel/nvgfb` | NVGFramebuffer |
-| `kernel/accel` | NVGAccelerator (A0–A3a) |
-| `kernel/uvm` | ukc (capa Linux propia, Apache-2.0) y nvidia-uvm dentro de NVGRM |
-| `s145/`, `s146/`, `s148/` | runners de MetalTest, CUDA/UVM, NGX, latencia de fences |
-| `docs/` | ABI, stages y estado |
+| `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` | NVG-RMP: capa XNU, RM como Mach-O, kext K1 y su escalera física, `ukc` + UVM |
+| `kernel/display`, `kernel/nvgfb`, `kernel/accel` | NVG-DSP, NVG-FBR, NVG-ACC |
+| `kernel/audio`, `kernel/gpusel` | audio HDMI/DP y selección de GPU |
+| `metal/` | NVG-MTL: `core/` (nvg-core), `frontal/` (Objective-C), `shader/`, `install/`, `video/`, `docs/` (diseño: empezar por `docs/00-INDICE.md`) |
+| `research/nvvm_graphics/` | NVG-AIR (air2nvvm), GLVC, S3, sondas y oráculos `pb*` |
+| `native/`, `include/` | runtime ELF/glibc (`libnvg_abi`), backend RM (`vfd.c`), transporte `rmt_xnvg.c`, contratos NGI/RMT |
+| `gl/` | NVGGL: OpenGL por Zink sobre el ICD propietario |
+| `s145/`, `s146/`, `s148/` | runners de MetalTest, CUDA/UVM/NGX y latencia de fences |
+| `tools/` | build independiente, recogida y pruebas de K1, limpieza de ramas |
+| `k1-results/` | datos de los arranques K1 |
+| `docs/` | documentación vigente; `docs/historico/` = stages y planes superados (índice en [docs/INDICE.md](docs/INDICE.md)) |
 
-## Pruebas
+## 7. Documentación
 
-Las pruebas de host corren en la CI (`.github/workflows/host-tests.yml`) en Linux, sin GPU: pruebas Python, runtime
-ABI, núcleo de NVGMetal, NVGA (núcleo, RM y vtables), NVGFB contra las cabeceras KAPI oficiales, ukc con ASan/UBSan,
-la puerta de enlace de nvidia-uvm y la conformidad de la capa XNU contra el RM real como Mach-O. Lo que necesita la
-tarjeta se valida en el Mac con los runners de `s145/`, `s148/` y `kernel/k1/` y queda anotado en los documentos de
-cada componente.
+[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/PENDIENTES.md](docs/PENDIENTES.md) (lo que falta), [docs/PARIDAD-FABLE.md](docs/PARIDAD-FABLE.md) (comparación funcional con el fork de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
 
-## Reglas del proyecto
+## 8. Reglas del proyecto
 
 - Nunca simular GPU, RM, fences ni extensiones; nunca quitar validaciones; nunca anunciar capacidades que no existen.
-- No parchear librerías de NVIDIA ni modificar WindowServer.
-- Nada se da por operativo sin validación física; lo experimental va detrás de un selector y apagado por defecto.
-- No se distribuye ningún binario de NVIDIA ni ninguno que enlace código de NVIDIA. El paquete 620.70.06 se descarga
-  y se extrae localmente (`prepare_driver.py`); el código abierto de NVIDIA (open-gpu-kernel-modules, MIT) se clona
-  en la etiqueta 620.70.06 cuando hace falta.
-- Preferencia de licencia Apache-2.0; no se copia código GPL.
+- No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS y el RM 620.70.06 van sin modificar; nuestra capa es solo XNU.
+- Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
+- No se distribuye ningún binario de NVIDIA. El paquete 620.70.06 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado); el código abierto de NVIDIA (MIT) se clona en la etiqueta 620.70.06.
+- Licencia preferida Apache-2.0; no se copia código GPL. El fork de referencia (`TheFormidable/nvidia-macos-driver`, rama `fable`) es solo guía de comportamiento, salvo lo escrito por nosotros.

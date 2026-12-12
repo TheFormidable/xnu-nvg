@@ -1,6 +1,6 @@
 # 10. Resultados de la ventana en el Mac: censo SPI de MetalTest y capacidades decodificadas
 
-**Parte de:** [00-INDICE.md](00-INDICE.md) · **Fecha:** 2026-12-03 · **Fuente:** lote del grupo E ejecutado por el hilo MetalTest con el commit `bb8e3f0`. Los datos crudos están en [mac/](mac/).
+**Parte de:** [00-INDICE.md](00-INDICE.md) · **Fecha:** 2026-12-03 · **Fuente:** lote del grupo E ejecutado por el hilo MetalTest con el commit `bb8e3f0`. Los datos crudos están en [mac/](../caps/).
 
 | | resultado |
 |---|---|
@@ -43,7 +43,7 @@ El censo cuenta mensajes recibidos, no quién los envía. Las llamadas del plugi
 
 ## 2. Capacidades decodificadas
 
-Los bits ya tienen nombre ([mac/caps-620.70.06-decoded.json](mac/caps-620.70.06-decoded.json), generado con `native/inproc/decode_caps.py` y el registro de Khronos). **El desajuste de "N bits para N-1 campos" era el relleno de alineación:** un struct con un número impar de `VkBool32` lleva una palabra de relleno al final. Las 20 palabras de relleno valen 0, y el decodificador lo comprueba.
+Los bits ya tienen nombre ([mac/caps-620.70.06-decoded.json](../caps/caps-620.70.06-decoded.json), generado con `native/inproc/decode_caps.py` y el registro de Khronos). **El desajuste de "N bits para N-1 campos" era el relleno de alineación:** un struct con un número impar de `VkBool32` lleva una palabra de relleno al final. Las 20 palabras de relleno valen 0, y el decodificador lo comprueba.
 
 Features desactivadas, de las 20 estructuras leídas (todo lo demás está activo):
 

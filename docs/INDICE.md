@@ -1,0 +1,39 @@
+# Índice de documentación (12-dic-2026)
+
+Empezar por el [README](../README.md): cómo funciona la pila, cómo se construye y cómo se arranca.
+
+## Vigente (docs/)
+
+| documento | para qué |
+|---|---|
+| [K1-PLAN.md](K1-PLAN.md) | compilar, instalar, arrancar K1 desde el USB, pruebas B1–B11, recogida de datos y vuelta atrás; versiones instaladas hoy |
+| [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
+| [PENDIENTES.md](PENDIENTES.md) | inventario único de lo que falta, por componente y prioridad |
+| [PARIDAD-FABLE.md](PARIDAD-FABLE.md) | comparación funcional con el fork de referencia (rama `fable`), por familias |
+| [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
+| [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) | qué se integró de cada rama y qué se descartó |
+| [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas el 11-dic con su SHA (lo lee `tools/borrar_ramas.sh`) |
+| [CUDA-UVM.md](CUDA-UVM.md) | puente `/dev/nvidia-uvm` para el módulo CUDA opcional (en pausa) |
+| [STAGE-144.md](STAGE-144.md) | prueba de render fuera de pantalla por el ICD propietario (referencia; imágenes en `stage144/`) |
+
+## Por componente
+
+| componente | documentos |
+|---|---|
+| NVG-RMP (NVGRM, UVM) | `kernel/docs/` (`K1-primer-arranque.md` = diario de los arranques K1 1.º–13.º (4-dic) y sus switches; los posteriores están en `k1-results/` y en PENDIENTES, `K-UVM-nvgrm.md`, `K0*-*.md` diseño del port), `kernel/uvm/ukc/README.md` |
+| NVG-DSP | `kernel/display/docs/D0-D1-nvgdisplay.md` |
+| NVG-FBR | `kernel/nvgfb/docs/NVGFB-00-diseno.md` |
+| NVG-ACC | `kernel/accel/README.md` y `kernel/accel/docs/NVGA-*.md` |
+| NVG-MTL | `metal/docs/00-INDICE.md` (diseño, empezar aquí), `metal/README.md`, `metal/core/README-*.md`, `metal/install/README.md`, `metal/video/README.md` |
+| NVG-AIR | `research/nvvm_graphics/` (README de cada carpeta; sondas `pb*` y oráculos) |
+| OpenGL (NVGGL) | `gl/docs/00-diseno-gl-zink.md`, `gl/README.md` |
+| audio / selección de GPU | `kernel/audio/docs/AUDIO-00-diseno.md`, `kernel/gpusel/docs/GPUSEL-00-diseno.md` |
+| CUDA / NGX / latencia | `s148/` (`fence-latency.md`, `ngx/`) |
+
+## Datos de hardware
+
+`k1-results/`: salidas de los arranques K1 (MetalTest, oráculos pb47–pb49, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
+
+## Histórico (docs/historico/)
+
+Stages 0.1–144 del runtime ELF y del RM, planes de escritorio y de independencia superados, y notas de ChatGPT. No describen el estado actual: ver [docs/historico/README.md](historico/README.md).

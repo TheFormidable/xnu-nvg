@@ -1,10 +1,10 @@
-# Pendientes de xnu-nvg (inventario único, 11-dic 2026, ~18:40Z)
+# Pendientes de xnu-nvg (inventario único, actualizado 12-dic 2026)
 
-Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-FABLE.md`, `docs/K1-PARIDAD.md`,
-`docs/PLAN-ESCRITORIO.md`, `docs/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
+Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-FABLE.md`, `docs/K1-PLAN.md`,
+`docs/historico/PLAN-ESCRITORIO.md`, `docs/historico/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
 Es un inventario, no un plan: solo lectura del código. Nada de esto está validado en GPU salvo lo marcado "K1 OK".
 
-**Plan de pruebas en K1 para todo esto: [K1-PLAN.md](K1-PLAN.md)** (comandos de compilación, instalación, pruebas B1–B10, recogida con `tools/k1_collect.sh` y vuelta atrás).
+**Plan de pruebas en K1 para todo esto: [K1-PLAN.md](K1-PLAN.md)** (compilación, instalación, boot-args, pruebas B1–B11, recogida con `tools/k1_collect.sh` y vuelta atrás). Cómo funciona la pila, cómo se construye y cómo se arranca: [README](../README.md).
 
 Leyenda. **Prio**: P0 = impide un escritorio usable hoy; P1 = siguiente tras P0; P2 = paridad/funciones; P3 = largo plazo.
 **K1**: sí = exige un arranque físico (hardware); nube = se puede avanzar sin Mac/GPU; Mac = compilar/leer en el Mac sin GPU.
@@ -12,16 +12,17 @@ Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA
 
 ## Dónde estamos
 
-K1 con `nvgfbearly=1 nvgahold=1`, NVGA 0.6.20 + NVGFB 0.1.7 (nombre con "NVDA" para la ruta AGDC/IOPresentment): **escritorio acelerado en pantalla**,
-WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. Lo que sigue roto o sin probar está abajo.
+K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan3`): **escritorio acelerado en pantalla**, WindowServer ~3 % CPU
+(881/881 cuadros en el hito del 11-dic), cursor por hardware por defecto, cambio de Hz sin cuelgue, apps que se refrescan. Sigue la sensación de poca aceleración
+(cuello de botella sin medir; BAR1 con PAT en UC- y enlace PCIe x8 medidos el 11-dic). Lo que sigue roto o sin probar está abajo.
 
 ## 0. Problemas vivos hoy (los trabaja el hilo "Integrar trabajo de ChatGPT en main")
 
 | # | Problema | Estado | Prio | K1 |
 |---|---|---|---|---|
-| 0.1 | Apps no refrescan menús/contenido hasta cerrar y reabrir (chat de Claude no se actualiza al responder o escribir) | **Sin causa confirmada. Arreglo candidato 11-dic (nube):** la ruta P3 (último escalón, copia por CPU) decidía releer solo por la *semilla* de la IOSurface, que solo cambia con escrituras de CPU; una escritura de GPU de la app (hold retirado o `SURF_DIRTY`) deja la semilla igual y NVGA lo marca como "solo VRAM válida". Ahora P3 también relee en ese caso (el bloqueo de CPU hace el page-off y el siguiente uso se salta); el fork hace lo mismo con una generación VRAM además de la semilla. P2 (copia GPU) ya copiaba en cada command buffer, no está afectada. Falta confirmar en K1 que WS usa P3 para esas ventanas (log `by the CPU route`). Limitación: un page-off de un tercero entre dos usos ocultaría una escritura (NVGA no tiene contador de generación). Antes: Sospecha: ruta de copia (P3) de WS para ventanas pequeñas sin import directo; la copia solo se relee si cambia el contador de la superficie. Falta la hora exacta de un caso para cruzar con el log. Quizá lo explique 0.4 (cada caída de WS reinicia con estado a medias) | P0 | sí (log) |
-| 0.2 | Escritorio "se siente lento" | Sin medir. Candidatos: copia por CPU de P3, WS que cae/reinicia, coste de CPU por command buffer (D5 #133 sin medir en RTX) | P0 | sí |
-| 0.3 | Pantalla negra al cambiar la tasa de refresco | Sin causa. Hay que ver el modeset en NVGFB/DSP con el log del momento (nvgfb-flips, display-out). Salida de emergencia conocida: desenchufar HDMI | P0 | sí |
+| 0.1 | Apps no refrescan menús/contenido hasta cerrar y reabrir (chat de Claude no se actualiza al responder o escribir) | **ARREGLADO en el K1 del 11-dic 20:50Z** (NVGFB 0.1.10: vblank siempre que haya manejador, como el fork; NVGMetal `k1plan2`: ruta CPU por defecto para pitch no alineado). Se deja B3 como regresión. Historia del análisis: **arreglo candidato 11-dic (nube):** la ruta P3 (último escalón, copia por CPU) decidía releer solo por la *semilla* de la IOSurface, que solo cambia con escrituras de CPU; una escritura de GPU de la app (hold retirado o `SURF_DIRTY`) deja la semilla igual y NVGA lo marca como "solo VRAM válida". Ahora P3 también relee en ese caso (el bloqueo de CPU hace el page-off y el siguiente uso se salta); el fork hace lo mismo con una generación VRAM además de la semilla. P2 (copia GPU) ya copiaba en cada command buffer, no está afectada. Falta confirmar en K1 que WS usa P3 para esas ventanas (log `by the CPU route`). Limitación: un page-off de un tercero entre dos usos ocultaría una escritura (NVGA no tiene contador de generación). Antes: Sospecha: ruta de copia (P3) de WS para ventanas pequeñas sin import directo; la copia solo se relee si cambia el contador de la superficie. Falta la hora exacta de un caso para cruzar con el log. Quizá lo explique 0.4 (cada caída de WS reinicia con estado a medias) | P0 | sí (log) |
+| 0.2 | Escritorio "se siente lento" / sin sensación de aceleración | Sin medir (Isaac: "lo miramos luego"); ~30 page-on/s bajados con NVGA 0.6.24/0.6.26; faltan PAT WC (B10) y medir D5. Candidatos: copia por CPU de P3, WS que cae/reinicia, coste de CPU por command buffer (D5 #133 sin medir en RTX) | P0 | sí |
+| 0.3 | Pantalla negra / cuelgue de WindowServer al cambiar la tasa de refresco | **ARREGLADO**: negro (NVGFB 0.1.8) y cuelgue en `finishTransactionQueue` (NVGA 0.6.27–0.6.29, K1 11-dic 22:45; ver K1-PLAN). Mantener B4 como regresión. Antes: sin causa. Hay que ver el modeset en NVGFB/DSP con el log del momento (nvgfb-flips, display-out). Salida de emergencia conocida: desenchufar HDMI | P0 | sí |
 | 0.4 | Launchpad tumba WindowServer | Arreglo subido (0c3e1a4: la tabla del *hazard tracker* local crecía y dejaba punteros colgados; ASan lo reproducía). **Sin confirmar en GPU** (pendiente `nvgmetal_install.sh install` y probar) | P0 | sí |
 | 0.5 | Xid 69 aislado del Centro de Control (a los 28 s del arranque) | Visto 1 vez. Antes: SecurityAgent daba 8 Xid 69 (clase ce97, método 0x26c, dato 4). Sin causa; posible efecto visual que falta | P1 | sí |
 | 0.6 | "A WindowServer le falla un shader" (efecto visual) | Sin identificar cuál; en el último arranque no falló. 258/258 funciones compilan en CPU, pero eso no prueba GPU | P1 | sí |
@@ -30,7 +31,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 
 | Pendiente | Detalle | Prio | K1 |
 |---|---|---|---|
-| Validar gamma/VRR/cursor/HDR-read | `nvgfbgamma=1 nvgfbvrr=1`; lecturas ioreg y pruebas en `docs/K1-PARIDAD.md` §2–3. El MP242L es SDR y sin VRR | P1 | sí |
+| Validar gamma/VRR/cursor/HDR-read | `nvgfbgamma=1`; lecturas ioreg y pruebas B5/B6 de `docs/K1-PLAN.md`. El MP242L es SDR y sin VRR (`nvgfbvrr` ya no hace falta) | P1 | sí |
 | Notificador KAPI de NVKMS nunca se lee FINISHED | No bloquea (el evento FLIP_OCCURRED es el testigo). Pregunta de coherencia/mapeo de sysmem entre RMP y DSP | P3 | sí |
 | DPMS-off sin validar en tarjeta | | P2 | sí |
 | Emitir HDR | Solo se lee la capacidad (`nvg-hdr`). Falta superficie FP16/PQ y atributo IOGraphics; monitor SDR → no validable aquí | P3 | sí |
@@ -93,7 +94,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 | Paquetes del juego: Asphalt 8+ y Angry Birds | Inventario API (P9) hecho; huecos de NVGMetal listados; juego **no ejecutado** | P2 | sí |
 | Caché de pipelines por app / MTLBinaryArchive | Hecho en host; sin medir en GPU | P3 | sí |
 | ~~`test_render.c:1006` (UChar3, visibility_buffer UBSan)~~ **Hecho**: `test_render` 8743 checks, 0 fallos, sin errores de UBSan/ASan (12-dic, `test_core.sh` rc=0) | Hecho | nube |
-- **MetalTest en K1 (11-dic, k1-results/metaltest-20261211)**: 17 PASS, 5 FAIL, 4 no soportadas, y metalfx_spatial aborta el proceso.
+- **MetalTest en K1: estado actual 2 FAIL (`math_precision`, `tessellation_quad`)**; los otros tres pasan desde el K1 11-dic 22:45. Primera pasada (11-dic, k1-results/metaltest-20261211): 17 PASS, 5 FAIL, 4 no soportadas, y metalfx_spatial aborta el proceso.
   - **K1 11-dic 22:45 (NVGA 0.6.29, NVGFB 0.1.11, k1-results/metaltest-20261211-224309)**: PASS int64_math, dispatch_nonuniform_shapes (bigGrid troceado), texture_buffer_offsets (texel buffers en GPU, `NVG_TEXEL_BUFFER=1`); FAIL math_precision (opcode 0xe2a = DSETP con operando uniforme, nvdisasm: ahora admitido, junto con F2F.F64.F32 0xd10, UPOPC 0x2bf y ATOMG.CAS 0x3a9 de un segundo corpus de 200 formas; sin validar en GPU) y tessellation_quad (`step function 4` = perPatchControlPoint, sin runtime de teselación).
   - math_precision: opcode 0x310 = F2F (f32↔f64), nombrado por nvdisasm 13.5.37 sobre palabras de ptxas; se añaden además PRMT, IMNMX, FCHK, ATOMS, UMOV, MUFU (inmediato), SHFL, REDG (clase 2), FLO, POPC y DMUL (reducción de sinf/cosf/tanf) a `nvg_s3_opclass.h`. Falta K1 para confirmar que no aparece otro opcode (el error ahora imprime la palabra de 128 bits).
   - int64_math (K1 11-dic 17:37): el NVuc volcado (3 1 69 23 55 83 58 57 33, stage 5) llama con CALL.REL a tres subrutinas (división/resto de 64 bits de libdevice); las secciones 23/55/58/83 ya se admiten en compute (nvg_s3_blob.c). Sin validar en GPU: el estado de un compute con CALL.REL se compara con el export del driver en el próximo oráculo.
@@ -151,7 +152,7 @@ WindowServer ~3 % CPU, 881/881 cuadros, cursor por hardware activo por defecto. 
 
 ## 8. Pruebas de K1 planeadas (un solo arranque)
 
-Lista y comandos: `docs/K1-PARIDAD.md`. Norma de Isaac (10-dic): no más arranques hasta que todo esté al 100 % de paridad con el fork; hoy hay arranques por urgencia de pantalla.
+Lista y comandos: `docs/K1-PLAN.md` (fase B). Norma de Isaac: mínimos reinicios (APFS), exprimir los logs y atacar el máximo de problemas por arranque.
 Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica), `nvg-hdr`, `xnvg-pat`, `xnvg-pcie`, puerta VRAM, `pace-*` (ver 2 y 5).
 
 ## 9. OpenGL (NVGGL, Zink) — hilo bloqueado a la espera de K1
@@ -202,22 +203,16 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
 | Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | Hito pendiente tras escritorio estable; benchmark ~150 FPS honestos (metal3) | P2 | sí |
 
-## 14. Ramas y PRs abiertos
+## 14. Ramas y PRs
 
-| PR | Estado | Acción |
-|---|---|---|
-| #100 `nvgRmNewClient` (borrador, base main) | RMP; hecho cherry-pick en k1-20 | Cerrar la fusión tras validar RMT en NVGA |
-| #158 realloc DockHelper (base m3) | Abierto | Confirmar si el contenido ya está en 24H241 (símbolo presente) y cerrar |
-| #113 texturas README (base m3, conflicto) | Abierto | Llevar o cerrar |
-| #30 K1 primer arranque NVGRM (base stage145) | Abierto, histórico | Cerrar si superado |
-| #20 ULP (borrador) | Superado por #176 | Cerrar |
-| #163 K1-36/37 (ChatGPT, borrador) | Abierto | Decidir |
-| `main` = 39d51150 | Va por detrás de 24H241 | Llevar 24H241 a main cuando Isaac valide paridad |
+- Rama de trabajo e integradora: `claude/nvga-24H241`. `main` (39d51150) va muy por detrás: se lleva 24H241 a main cuando Isaac valide la paridad.
+- Integrado y listo para borrar (12-dic): todas las ramas salvo la de trabajo; qué entró de cada una en [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) (incluida la pila CUDA/NGX, #194). Lo ejecuta Isaac: `sh tools/borrar_ramas_restantes.sh` (lease por SHA). Al borrar ramas se cierran los PR #20, #30, #100, #113, #158 y #163, cuyo contenido ya está dentro. Las 159 borradas el 11-dic y sus SHA: [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md).
+- Un `git push` a una rama sin prefijo `claude/` crea una rama basura que no se puede borrar desde la nube.
 
 ## 15. Procesos y entorno (para no repetir)
 
 - El Mac: compilar solo con Remote Control; ObjC y kexts **no se compilan en la nube**. Los comandos instalan desde `/Users/ike/xnu-nvg`; `restore` existe para NVGMetal, NVGA y NVGFB (volver a `nvgfb-015` si 017 deja negro).
-- Boot-args K1: `nvgfbearly=1 nvgahold=1` (+ `-v`). Stick con `k1uvm-acc` (RMP #100); con `k1uvm-zero` WS no tiene ICD.
+- Boot-args K1 mínimos: `-v xnvg=1` (más `xnvgbar1=0x7c00000000`; ver K1-PLAN). Stick con `k1uvm-acc` (RMP #100); con `k1uvm-zero` WS no tiene ICD.
 - Reglas permanentes: nunca simular GPU/RM/fences/extensiones; no quitar validaciones; no parchear libs NVIDIA; no copiar código del fork (PolyForm NC), solo guía de comportamiento.
 - `lldb` en el K1 abre ventana de admin: no usarlo. No relanzar con `relogin` para F4: WS no reinicia.
 - Sin credenciales GitHub en el Mac: push desde la nube o Isaac.
@@ -245,10 +240,9 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | Validar MetalTest en el driver propietario | Solo diagnóstico, sin plugin del fork |
 | Auditar nvdriver / Redactar informes / Instalar NVGMetal en GPUBundles | Sin pendientes propios |
 
-## 17. Boot-args y ramas (11-dic, pedido de Isaac)
+## 17. Boot-args y normas vigentes (11–12-dic)
 
-- Norma 11-dic 21:26Z: adaptar, no reimplementar (ver [ADAPTADORES.md](ADAPTADORES.md)): candidatos a sustituir = fetch por copias → local_read y paginador propio → pageable_device_local_memory.
-
-- **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` pasan a ser por defecto (`=0` los apaga). Siguen opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgfbvrr` (monitor sin VRR, se puede retirar), `nvgpatwc`, `NVG_VRAM_GATE`. Aún por recompilar y probar en K1.
-- **Reserva del 29 %** (`NVG_WS_RESERVE_MB`, copiada del fork): es solo el tope de `recommendedMaxWorkingSetSize` que se anuncia, no VRAM apartada; aun así es fija. La sustituye el gestor de memoria unificado (bajo demanda, libera cuando es seguro, pequeño pool reutilizable) que lleva el hilo de paridad.
-- **Ramas**: 207 en el remoto; 159 están totalmente contenidas en `claude/nvga-24H241` (lista y SHA en [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md)). Lista nombre→SHA en RAMAS-BORRADAS.md (para restaurarlas); este entorno no puede borrarlas: lo ejecuta Isaac con `bash tools/borrar_ramas.sh --yes`. Las otras 38 tienen commits propios (muchas ya entraron por squash); revisar una a una.
+- Norma 11-dic 21:26Z: adaptar, no reimplementar ([ADAPTADORES.md](ADAPTADORES.md)); candidatos a sustituir = fetch por copias → `VK_KHR_dynamic_rendering_local_read` y paginador propio → `pageable_device_local_memory` (el segundo ya cableado y apagado: `NVG_PAGEABLE=1`, falta la reserva de VA que el K1 dirá).
+- Norma 12-dic 03:31Z: lo que escribimos nosotros (Claude) en el fork de NullMoth se puede usar directamente; lo de NullMoth sigue siendo solo guía (PolyForm-NC). Distinguir por autoría antes de traer código.
+- **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son por defecto (`=0` los apaga). Opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgpatwc` (B10), `nvgace`, `NVG_VRAM_GATE`, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_TEXEL_BUFFER`.
+- **Reserva del 29 %** (copiada del fork): sustituida por el gestor de memoria unificado (#186, bajo demanda, pool de ≤2 bloques); `NVG_WS_RESERVE_MB` sigue como único override.
