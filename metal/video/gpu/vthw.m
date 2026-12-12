@@ -1,5 +1,7 @@
 /* Decodes Annex B clips (.264/.265) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
- * vthw [--sw] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control).
+ * vthw [--sw] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
+ *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first. VideoToolbox offers the decoders of
+ *   /Library/Video/Plug-Ins only to a process that asks for them so (K1 12-dic: -12906 without it).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
 #import <Foundation/Foundation.h>
 #import <VideoToolbox/VideoToolbox.h>
@@ -58,4 +60,14 @@ static int clip(const char *path, int sw)
     printf("%s: hardware %s, %ld pictures, %lu frames, %lu expected, %d md5 mismatches, %d errors", path, hw == kCFBooleanTrue ? "yes" : "no", pics, (unsigned long)got.count, (unsigned long)want.count, bad, errs);
     if (errs) printf(" (first %d)", (int)first); printf(": %s\n", ok ? "PASS" : "FAIL"); return !ok;
 }
-int main(int c, char **a) { setvbuf(stdout, 0, _IOLBF, 0); int sw = c > 1 && !strcmp(a[1], "--sw"), f = 0; for (int i = 1 + sw; i < c; i++) @autoreleasepool { f += clip(a[i], sw); } return f != 0; }
+int main(int c, char **a)
+{
+    setvbuf(stdout, 0, _IOLBF, 0); int sw = 0, f = 0, i = 1;
+    for (; i < c && a[i][0] == '-'; i++) {
+        if (!strcmp(a[i], "--sw")) sw = 1;
+        else if (!strcmp(a[i], "--pro")) { VTRegisterProfessionalVideoWorkflowVideoDecoders(); printf("pro video workflow decoders registered\n"); }
+        else { printf("unknown option %s\n", a[i]); return 2; }
+    }
+    for (; i < c; i++) @autoreleasepool { f += clip(a[i], sw); }
+    return f != 0;
+}
