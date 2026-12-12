@@ -338,15 +338,18 @@ int nvg_h264_parse_pps(const uint8_t *nal, size_t n, const nvg_h264_sps sps[NVG_
     return 0;
 }
 
-static int ref_list_mod(nvg_br *b, int lx)
+static int ref_list_mod(nvg_br *b, int lx, nvg_h264_slice *o)   /* o: where list 0 is recorded */
 {
+    if (o) o->l0_mod_pos = b->pos;
     int flag = (int)nvg_u(b, nvg_nm(b, "ref_pic_list_modification_flag_l%d", lx), 1);
+    if (o) o->l0_mod_end = b->pos;
     if (!flag) return 0;
     for (int guard = 0; guard < 66 && !b->err; guard++) {
         uint32_t idc = nvg_ue(b, "modification_of_pic_nums_idc");
-        if (idc == 3) return 0;
+        if (idc == 3) { if (o) o->l0_mod_end = b->pos; return 0; }
         if (idc > 5) { b->err = 1; return -1; }
-        nvg_ue(b, idc < 2 ? "abs_diff_pic_num_minus1" : idc == 2 ? "long_term_pic_num" : "abs_diff_view_idx_minus1");
+        uint32_t v = nvg_ue(b, idc < 2 ? "abs_diff_pic_num_minus1" : idc == 2 ? "long_term_pic_num" : "abs_diff_view_idx_minus1");
+        if (o) { o->l0_mod[o->num_l0_mod].idc = (uint8_t)idc; o->l0_mod[o->num_l0_mod++].v = v; }
     }
     b->err = 1;
     return -1;
@@ -421,8 +424,8 @@ int nvg_h264_parse_slice(const uint8_t *nal, size_t n, const nvg_h264_sps sps[NV
     if (!(is_p || is_b)) o->num_ref_idx_active[0] = 0;
     if (o->num_ref_idx_active[0] > 32 || o->num_ref_idx_active[1] > 32) return -1;
     if (o->slice_type != 2 && o->slice_type != 4) {
-        ref_list_mod(&b, 0);
-        if (is_b) ref_list_mod(&b, 1);
+        ref_list_mod(&b, 0, o);
+        if (is_b) ref_list_mod(&b, 1, NULL);
     }
     if ((pp->std.flags.weighted_pred_flag && is_p) || (pp->weighted_bipred_idc == 1 && is_b))
         pred_weights(&b, s->chroma_array_type, o->num_ref_idx_active[0], o->num_ref_idx_active[1], is_b);
@@ -461,5 +464,6 @@ int nvg_h264_parse_slice(const uint8_t *nal, size_t n, const nvg_h264_sps sps[NV
             nvg_se(&b, "slice_beta_offset_div2");
         }
     }
+    o->header_end = b.pos;
     return b.err ? -1 : 0;
 }
