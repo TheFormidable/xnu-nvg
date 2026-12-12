@@ -253,6 +253,7 @@ struct Ctx {
   // a post-tessellation vertex function ([[patch(quad, n)]]): NVIDIA's tessellation evaluation stage
   std::string patch; unsigned patchCP = 0;
   std::vector<unsigned> patchInSlots;
+  std::map<unsigned, unsigned> patchInSize;   // slot -> components of the control point field read there
   // a fragment stage's user inputs by attribute slot: vector size, type (0 f32, 1 i32, 2 u32), interpolation (0 smooth,
   // 1 flat, 2 noperspective), centroid; for the S3 graphics key twin (native/inproc/nvg_s3_twin.h, pb21-pb24)
   struct FragIn { unsigned size, type, interp; bool centroid; };
@@ -2390,21 +2391,40 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
 // The driver takes a vertex binary's donated key only if it was made next to a fragment shader that reads, live, the
 // very components this fragment reads. Which those are is read from an optimized clone of the module (the module that
 // is written is not touched): each surviving llvm.nvvm.read.attribute call, and the components its users extract.
-static unsigned usedComponents(Value *v, unsigned n, int depth = 0) {
+// elementwise: also follow lane-for-lane vector operations (the tessellation evaluation stage does its interpolation on whole
+// control point vectors; a fragment shader's inputs are taken as before, where those operations count as reading everything)
+static bool elementwiseCall(const CallInst *c) {
+  switch (c->getIntrinsicID()) {
+  case Intrinsic::fma: case Intrinsic::fmuladd: case Intrinsic::fabs: case Intrinsic::minnum: case Intrinsic::maxnum:
+  case Intrinsic::minimum: case Intrinsic::maximum: case Intrinsic::copysign: case Intrinsic::sqrt: case Intrinsic::floor:
+  case Intrinsic::ceil: case Intrinsic::trunc: case Intrinsic::rint: case Intrinsic::round: case Intrinsic::exp2:
+  case Intrinsic::log2: case Intrinsic::sin: case Intrinsic::cos: case Intrinsic::pow: return true;
+  default: return false;
+  }
+}
+static unsigned usedComponents(Value *v, unsigned n, int depth = 0, bool elementwise = false) {
   unsigned m = 0, all = (1u << n) - 1;
   for (User *u : v->users()) {
+    if (elementwise && depth < 12 && u->getType()->isVectorTy() && cast<FixedVectorType>(u->getType())->getNumElements() == n &&
+        (isa<BinaryOperator>(u) || isa<UnaryOperator>(u) || isa<CastInst>(u) || isa<FCmpInst>(u) || isa<ICmpInst>(u) ||
+         isa<SelectInst>(u) ||
+         (isa<CallInst>(u) && elementwiseCall(cast<CallInst>(u))))) {
+      if (cast<Instruction>(u)->use_empty()) continue;
+      m |= usedComponents(u, n, depth + 1, true);
+      continue;
+    }
     if (auto *ee = dyn_cast<ExtractElementInst>(u)) {
       if (ee->use_empty()) continue;
       if (auto *ci = dyn_cast<ConstantInt>(ee->getIndexOperand())) m |= 1u << ci->getZExtValue(); else return all;
     } else if (auto *sv = dyn_cast<ShuffleVectorInst>(u)) {
       if (sv->use_empty()) continue;
-      unsigned sub = depth < 8 ? usedComponents(sv, cast<FixedVectorType>(sv->getType())->getNumElements(), depth + 1) : ~0u;
+      unsigned sub = depth < 8 ? usedComponents(sv, cast<FixedVectorType>(sv->getType())->getNumElements(), depth + 1, elementwise) : ~0u;
       ArrayRef<int> mask = sv->getShuffleMask();
       for (unsigned i = 0; i < mask.size(); ++i)
         if ((sub >> i & 1) && mask[i] >= 0) { if (sv->getOperand(0) == v && (unsigned)mask[i] < n) m |= 1u << mask[i];
                                              else if (sv->getOperand(1) == v && (unsigned)mask[i] >= n) m |= 1u << (mask[i] - n); }
     } else if (isa<CastInst>(u) && u->getType()->isVectorTy() && depth < 8) {
-      m |= usedComponents(u, n, depth + 1);
+      m |= usedComponents(u, n, depth + 1, elementwise);
     } else if (!cast<Instruction>(u)->use_empty() || cast<Instruction>(u)->mayHaveSideEffects()) return all;
   }
   return m & all;
@@ -2475,6 +2495,53 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
   }
   if (info) { info->has_twin = 1; info->frag_coord = (uint8_t)fragCoord; info->point_coord = (uint8_t)pointCoord; info->builtins = builtins; }
   js << "],\"frag_coord\":" << fragCoord << ",\"point_coord\":" << pointCoord << ",\"builtins\":" << builtins << "}";
+  return js.str();
+}
+
+// ---- tessellation evaluation reads (the donation's evaluation twin, native/inproc/nvg_s3_tess.h) ----
+// The keys of a tessellated pipeline follow what the evaluation stage reads live of the control points the stage before it
+// writes (pb52: tezw), as the fragment twin follows the fragment's reads. Which components survive is read the same way, from
+// an optimized clone of the module: each remaining control point attribute read (kind 0, a user slot, a vertex index) and the
+// components its users extract.
+static std::string patchReads(Module &M, const std::map<unsigned, unsigned> &sizes, air2nvvm_info *info) {
+  std::unique_ptr<Module> c = CloneModule(M);
+  {
+    LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+    PassBuilder pb;
+    pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+    ModulePassManager mpm = pb.buildPerModuleDefaultPipeline(OptimizationLevel::O2);
+    mpm.run(*c, mam);
+  }
+  std::map<unsigned, unsigned> reads;   // slot -> components
+  for (Function &f : *c) {
+    if (!f.getName().starts_with("llvm.nvvm.read.attribute.")) continue;
+    for (User *u : f.users()) {
+      auto *call = dyn_cast<CallInst>(u);
+      if (!call || call->use_empty()) continue;
+      auto *kind = dyn_cast<ConstantInt>(call->getArgOperand(0)), *slot = dyn_cast<ConstantInt>(call->getArgOperand(1));
+      if (!kind || !slot || kind->getZExtValue() != 0 || slot->getZExtValue() < kUserSlotBase) continue;
+      unsigned sl = (unsigned)slot->getZExtValue();
+      auto it = sizes.find(sl);
+      if (it == sizes.end()) fail("legalization", "tessellation evaluation reads: slot " + Twine(sl) + " is no control point field");
+      unsigned n = call->getType()->isVectorTy() ? cast<FixedVectorType>(call->getType())->getNumElements() : 1;
+      unsigned m = n > 1 ? usedComponents(call, n, 0, true) : 1;
+      if (m) reads[sl] |= m;
+    }
+  }
+  std::string j; raw_string_ostream js(j);
+  js << "[";
+  bool first = true;
+  for (auto &[slot, m] : reads) {
+    unsigned size = sizes.at(slot);
+    js << (first ? "" : ",") << "{\"location\":" << slot - kUserSlotBase << ",\"size\":" << size << ",\"read\":" << m << "}";
+    first = false;
+    if (info) {
+      if (info->n_patch >= 16) fail("legalization", "tessellation evaluation reads: more than 16 control point fields");
+      info->patch[info->n_patch++] = {(uint8_t)(slot - kUserSlotBase), (uint8_t)size, (uint8_t)m};
+    }
+  }
+  js << "]";
   return js.str();
 }
 
@@ -3517,6 +3584,7 @@ static int run(int argc, const char *const *argv, Io *io) {
           if (rt != ft) f = et->isFloatingPointTy() ? B.CreateFPTrunc(f, ft) : B.CreateTrunc(f, ft);
           r = B.CreateInsertValue(r, f, j);
           X.patchInSlots.push_back(kUserSlotBase + loc);
+          X.patchInSize[kUserSlotBase + loc] = k;
         }
         B.CreateRet(r);
         cpf->setLinkage(GlobalValue::InternalLinkage); cpf->setSection("");
@@ -3905,6 +3973,10 @@ static int run(int argc, const char *const *argv, Io *io) {
       if (io) for (auto &n : X.linkOrder) io->links += (io->links.empty() ? "" : ",") + n + "=" + std::to_string(X.link[n]);
     }
     if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask, io ? &io->info : nullptr);
+    if (X.stage == "vertex" && !X.patch.empty()) {
+      js << ",\"patch_inputs\":" << patchReads(M, X.patchInSize, io ? &io->info : nullptr);
+      if (io) { io->info.patch_kind = X.patch == "quad" ? 2 : 1; io->info.patch_control_points = X.patchCP; }
+    }
     if (io) {
       static const std::map<std::string, int> sk = {{"kernel", AIR2NVVM_KERNEL}, {"vertex", AIR2NVVM_VERTEX}, {"fragment", AIR2NVVM_FRAGMENT},
                                                      {"mesh", AIR2NVVM_MESH}, {"object", AIR2NVVM_OBJECT}};

@@ -24,6 +24,10 @@ enum { AIR2NVVM_KERNEL = 0, AIR2NVVM_VERTEX = 1, AIR2NVVM_FRAGMENT = 2, AIR2NVVM
  * encodings of native/inproc/nvg_s3_twin.h (type: f32 0, i32 1, u32 2; interp: smooth 0, flat 1, noperspective 2; aux:
  * centroid 1), the same values the GPU rounds passed through the probe's twin strings. */
 struct air2nvvm_twin_input { uint8_t location, size, read, type, interp, aux; };
+/* A post-tessellation vertex function's (a tessellation evaluation stage's) reads of the control points, live after
+ * optimization: per control point field, its location (the [[attribute(n)]] the patch_control_point<T> field has), its
+ * component count and the components read (bit c). The evaluation twin of nvg_s3_tess.h is built from these. */
+struct air2nvvm_patch_input { uint8_t location, size, read; };
 struct air2nvvm_info {
     int stage;                     /* AIR2NVVM_KERNEL ... */
     uint32_t local[3];             /* the local size compiled in (kernel: from --local-size or 1,1,1) */
@@ -37,6 +41,10 @@ struct air2nvvm_info {
     uint32_t max_total_threads;    /* the kernel's [[max_total_threads_per_threadgroup]], 0 when it has none */
     uint8_t fetch_mask;            /* fragment: bit n set when the function reads [[color(n)]] (framebuffer fetch) */
     uint8_t fetch_slot[8];         /* ... and the fragment texture slot (binding 32 + slot) where it reads that attachment's copy */
+    int patch_kind;                /* vertex functions with [[patch(triangle|quad, n)]]: 1 triangle, 2 quad; 0 for any other function */
+    uint32_t patch_control_points; /* ... and the n of that attribute */
+    unsigned n_patch;              /* ... the control point fields it reads live */
+    struct air2nvvm_patch_input patch[16];
 };
 
 struct air2nvvm_out {
