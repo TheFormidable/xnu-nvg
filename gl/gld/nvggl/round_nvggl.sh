@@ -37,7 +37,8 @@ sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
 say "probe rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | grep -vE ' (image|renderer\[)' | head -12 | tr '\n' ' ')"
 say "log $(grep -E 'NVGGL (NVIDIA|takeover|FAIL)' "$O/5-nvggl.log" | sed 's/^.*nvggl\] //' | head -40 | cut -c1-400 | tr '\n' ';')"
-say "abi $(grep -oE '[^ ]*libnvg_abi.dylib' "$O/4-probe.txt" | sort -u | tr '\n' ' ') refusals $(grep -cE 'NVG_HEAP(32|_EXTRA)?_REFUSED' "$O/4-probe.txt"): $(grep -E 'NVG_HEAP(32|_EXTRA)?_REFUSED' "$O/4-probe.txt" | head -3 | cut -c1-200 | tr '\n' ';') nvg: $(grep -c '^nvg:' "$O/4-probe.txt")"
+say "gld calls $(grep -E 'NVGGL calls:' "$O/5-nvggl.log" | sed 's/^.*NVGGL calls://' | tail -3 | cut -c1-600 | tr '\n' ';')"
+say "abi ${ABI:-installed} refusals $(grep -cE 'NVG_HEAP(32|_EXTRA)?_REFUSED' "$O/4-probe.txt"): $(grep -E 'NVG_HEAP(32|_EXTRA)?_REFUSED' "$O/4-probe.txt" | head -3 | cut -c1-200 | tr '\n' ';') nvg: $(grep -c '^nvg:' "$O/4-probe.txt")"
 say "stderr $(grep -vE '^GLD_SPY_PROBE|deferred until|NVG_INPROC mapped' "$O/4-probe.txt" | grep -iE 'fail|error|assert|abort|fault|NVG_' | head -8 | cut -c1-300 | tr '\n' ';')"
 if grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt" && grep -q 'version="[^"]*NVIDIA' "$O/4-probe.txt"; then
   say "NVGGL_ROUND PASS: NVIDIA's GL drew in an NSOpenGLView app $O"

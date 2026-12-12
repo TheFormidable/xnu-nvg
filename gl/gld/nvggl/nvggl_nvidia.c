@@ -68,7 +68,7 @@ static int g_present, g_hooks;
 static nvg_egl *g_e;
 static EGLDisplay g_dpy;
 static EGLConfig g_cfg[2];              /* [0] RGBA8 + depth 24 + stencil 8, [1] RGBA8 only (E1's validated config) */
-static struct nv_ctx g_ctx[NVGGL_MAX_CTX];
+static struct nv_ctx g_ctx[NVGGL_MAX_CTX], *g_last;   /* g_last: the context a drawable was last attached to */
 static EGLSurface (*p_create_pb)(EGLDisplay, EGLConfig, const EGLint *);
 static EGLContext (*p_create_ctx)(EGLDisplay, EGLConfig, EGLContext, const EGLint *);
 static EGLBoolean (*p_destroy_surface)(EGLDisplay, EGLSurface);
@@ -379,6 +379,13 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
     if (!cgl || (c && c->failed))
         goto out;
     if (!c) {
+        /* only a context the app attaches a drawable to: a context first seen at gldUpdateDispatch was, on K1, the
+         * layer-backed NSOpenGLView's own (AppKit composites the app's surface with it at flush): Apple's */
+        if (strcmp(why_called, "gldAttachDrawable")) {
+            if (g_hooks <= 16)
+                LOG("NVGGL NVIDIA left %p to Apple: first seen at %s, no drawable attached", (void *) cgl, why_called);
+            goto out;
+        }
         if (!guard(&cgl->disp, why, sizeof why)) {
             LOG("NVGGL NVIDIA REFUSED %s: dispatch layout (%s)", why_called, why);
             goto out;
@@ -398,6 +405,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
             c->failed = 1;
             goto out;
         }
+        g_last = c;
         unsigned char served[NVGGL_MEMBERS];
         int n = nvggl_fill_dispatch(&cgl->disp, nvg_egl_resolve, served);
         cgl->disp.bind_framebuffer_EXT = w_bind_framebuffer;
@@ -432,6 +440,8 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         LOG("NVGGL NVIDIA FAIL make current %p (egl 0x%x)", (void *) cgl, (unsigned) p_get_error());
         goto out;
     }
+    if (!strcmp(why_called, "gldAttachDrawable"))
+        g_last = c;
     drawable_size(c, &w, &h, from, sizeof from);
     if (w > 0 && h > 0)
         size_fbo(c, w, h, from);
@@ -447,10 +457,15 @@ EXPORT void nvggl_nv_flush(void)
         return;
     t_busy = 1;
     pthread_mutex_lock(&g_lock);
-    CGLContextObj cgl = CGLGetCurrentContext();
+    CGLContextObj now = CGLGetCurrentContext(), cgl = now;
     struct nv_ctx *c = cgl ? find(cgl) : NULL;
+    if (!c && g_last && !g_last->failed)   /* AppKit's layer context flushing: the app's surface is the last attached */
+        c = g_last, cgl = c->cgl;
     if (!c || c->failed || !c->fbo || !current(c))
         goto out;
+    static int flushes;
+    if (flushes++ < 6)
+        LOG("NVGGL NVIDIA flush with current CGL %p: presenting %p", (void *) now, (void *) cgl);
     char from[64];
     int dw = 0, dh = 0;
     drawable_size(c, &dw, &dh, from, sizeof from);
