@@ -1,10 +1,12 @@
 /* Decodes Annex B clips (.264/.265) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
- * vthw [--sw] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
+ * vthw [--sw] [--metal] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
+ *   --metal: MTLCopyAllDevices() first, as an app does (NVGMetal registers the decoder: frontal/NVGMTLVideo.m);
  *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first (K1 12-dic: our bundle stays at -12906 with it).
  * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
 #import <Foundation/Foundation.h>
 #import <VideoToolbox/VideoToolbox.h>
+#import <Metal/Metal.h>
 #include <dlfcn.h>
 #include "nvg_md5.h"
 #include "nvg_nal.h"
@@ -69,6 +71,12 @@ int main(int c, char **a)
              printf("plugin: register %d%s%s, hardware H.264 %d HEVC %d\n", e, r ? "" : " ", r ? "" : dlerror(), VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1')); }
     for (; i < c && a[i][0] == '-'; i++) {
         if (!strcmp(a[i], "--sw")) sw = 1;
+        else if (!strcmp(a[i], "--metal")) {   /* as an app: the Metal devices first; NVGMetal registers the decoder on a queue */
+            NSArray *d = MTLCopyAllDevices(); int k = 0;
+            while (k++ < 200 && !VTIsHardwareDecodeSupported('avc1')) usleep(10000);
+            printf("metal: %lu device(s) %s, hardware H.264 %d HEVC %d\n", (unsigned long)d.count, d.count ? [[d[0] name] UTF8String] : "",
+                   VTIsHardwareDecodeSupported('avc1'), VTIsHardwareDecodeSupported('hvc1'));
+        }
         else if (!strcmp(a[i], "--pro")) { VTRegisterProfessionalVideoWorkflowVideoDecoders(); printf("pro video workflow decoders registered\n"); }
         else { printf("unknown option %s\n", a[i]); return 2; }
     }
