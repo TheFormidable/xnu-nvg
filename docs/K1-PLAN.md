@@ -41,7 +41,7 @@ Boot-args:
 | mínimos | `-v xnvg=1` (`xnvg>=1` enciende NVGA, NVGAccelerator y NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son ya el comportamiento por defecto) |
 | línea actual del USB (copia anterior: `config.plist.before-minimal`) | `-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1 nvgpatwc=1` (desde el 12-dic 04:51 lleva `nvgpatwc=1`; copia anterior: `config.plist.before-patwc`) |
 | emergencia (`=0` apaga) | `nvga=0`, `nvgaccel=0`, `nvgfb=0`, `nvgfbearly=0`, `nvgahold=0`, `nvgadesk=0` |
-| opt-in, solo para su prueba | `nvgpatwc=1` (B10), `nvgfbgamma=1` (B5) |
+| opt-in, solo para su prueba | `nvgfbgamma=1` (B5). `nvgpatwc` ya no hace falta: el WC de BAR1 va por defecto (`nvgpatwc=0` lo apaga) |
 
 `nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1` (`NVG_TEXEL_BUFFER` va por defecto desde el K1 del 12-dic; `=0` lo apaga), `NVG_S3_DUMP_REFUSED=<dir>`.
 
@@ -106,7 +106,7 @@ sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xn
 
 Teselación (12-dic, #198 y #199; sin validar en GPU, apagada por defecto): `NVG_TESSELLATION=1` activa tessellationShader y ensancha el layout gráfico (banda del set 0 de vértice, heap y push con TESS_CONTROL|TESS_EVAL; huella nueva, sin reglas hasta medirla). **Próximo K1, después de `tools/k1_metaltest.sh`: `tools/k1_oracles.sh`** corre ahora **pb50** (`--widened`: el oráculo gráfico y de cómputo normal sobre ese layout; da las reglas de los modelos 0 y 4) y **pb51** (`--widened-tess`: los 20 pipelines de pb48 más `tq_r`, `tt_r`, `ti_r`, `tq_rx`, con textura, sampler, heap, buffer por tabla en la etapa de evaluación y la dirección de factores por push r10/r11; da las reglas de los modelos 1 y 2). pb48 y pb49 ya están decodificados (`PB48=1`/`PB49=1` los repiten). Deja `pb50.tar.xz` y `pb51.tar.xz` en `k1-results/oracles-<fecha>/`. El núcleo de render ya hace `drawPatches` (PATCH_LIST, factores half y escala por push 8/10/11) y pasa `test_tess` en lavapipe. **Lo que falta y depende de esos datos**: reglas del layout ancho (derive_resolved.py), el TCS y el VS de paso generados por air2nvvm (el TCS lee el factor half de la dirección del push; verificar contra el IR del propio driver, pb48 `002-1`/`003-0`), `nvg_s3_tess_pipeline` (VS+TCS+TES+FS; claves donadas por contenido: la del TES difiere por variante) y el frontal `NVGMTLRender.m` (dominio, partición, paso del factor, `drawPatches`; sin compilar en la nube).
 
-Sigue **apagado por defecto**: puerta de VRAM, paginador propio, paginación del driver (`NVG_PAGEABLE`), ASPM, RTD3, HDR, `nvgpatwc`.
+Sigue **apagado por defecto**: puerta de VRAM, paginador propio, paginación del driver (`NVG_PAGEABLE`), ASPM, RTD3, HDR.
 Abierto: los procesos con GPU despiertan la CPU ~1250 veces/s (`caught waking the CPU`); causa sin confirmar, pedir `sudo sample <proceso> 3`.
 
 ## Lo que este K1 no prueba
