@@ -3126,8 +3126,11 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(p.count>8)return 95;
     for(unsigned k=0;k<p.count;k++){
         uint32_t n=p.indices[k];
-        /* Public GR/CE and FIFO trap notification indexes only. */
-        if(!(n==12||n==35||(n>=23&&n<=32)||(n>=146&&n<=152)||(n>=166&&n<=175)))return 95;
+        /* Public GR/CE, FIFO trap and video engine notification indexes only (cl2080_notification.h 620.70.06:
+         * NVDEC0-7 = 14-21, NVENC0-2 = 38-40, NVENC3 = 183; the ICD's video queues bind their semaphores to them). */
+        if(!(n==12||n==35||(n>=23&&n<=32)||(n>=146&&n<=152)||(n>=166&&n<=175)||(n>=14&&n<=21)||(n>=38&&n<=40)||n==183)){
+            fprintf(stderr,"NVG_ICD_SEMAPHORE_REFUSED cmd=0x%x reason=index index=%u\n",arg->cmd,n);return 95;
+        }
     }
     memset(p.indices+p.count,0,(8-p.count)*sizeof(uint32_t));
     pthread_mutex_lock(&lock);int i=find(fd);rc=9;

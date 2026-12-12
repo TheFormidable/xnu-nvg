@@ -2547,8 +2547,10 @@ int main(void){
                 cq.cmd=NVG_CHANNEL_TOKEN;w.value=0;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
                 if(!n){
-                    uint32_t sem_bind[10]={channel_a.object,2,12,35};
+                    uint32_t sem_bind[10]={channel_a.object,2,12,13};   /* 13: no public notifier */
                     struct nvg_rm_control sbq={.client=oroot.object,.object=sem_a.object,.cmd=0xda0002,.params=(uintptr_t)sem_bind,.size=40};
+                    assert(nvg_guest_gpu_info(oc,&sbq)==-1&&*e==95&&!sem_binds);
+                    sem_bind[3]=35;
                     assert(!nvg_guest_gpu_info(oc,&sbq)&&!sbq.status&&sem_binds==1);
                     struct nvg_zcull_bind zb={.client=oroot.object,.channel=channel_a.object,.va=0x8000000,.mode=3};
                     struct nvg_rm_control zq={.client=oroot.object,.object=osa.object,.cmd=NVG_GR_ZCULL_BIND,.params=(uintptr_t)&zb,.size=24};
