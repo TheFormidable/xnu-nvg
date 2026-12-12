@@ -1210,6 +1210,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
                                 if(local.classes.ids[j]==0x9072u)engine_mask|=16u;
                                 if(local.classes.ids[j]==0xcd40u)engine_mask|=32u;
+                                if(local.classes.ids[j]==NVG_RM_NVDEC)engine_mask|=64u;
                             }
                             if(worker){r->tsg_known=tsg;r->ctx_known=ctx;r->channel_known=channel;r->engine_known=engine_mask;}
                             if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel&1;o->usermode_known=usermode;o->engine_known=engine_mask;}
@@ -2934,7 +2935,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     return rc;
 }
 #undef CHANNEL_REFUSE
-static int worker_engine_slot(uint32_t cls){return cls==0x9072u?4:cls==0xcd40u?5:engine_slot(cls);}
+static int worker_engine_slot(uint32_t cls){return cls==0x9072u?4:cls==0xcd40u?5:cls==NVG_RM_NVDEC?6:engine_slot(cls);}
 static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(o->root_uncertain)return 16;
@@ -2950,7 +2951,7 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     }
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
-        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:16)){
+        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u||arg->cls==NVG_RM_NVDEC?12:16)){
             fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=params_size size=%u\n",arg->cls,arg->parent,size);return 95;
         }
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
@@ -2969,10 +2970,16 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
              * Native RM validates the actual head and active display mask.
              * Allocation only; no display modesetting controls. */
             if(p[0]>=32||p[2])return 95;
+        }else if(arg->cls==NVG_RM_NVDEC){
+            /* RM wants its own size in the first word and picks the NVDEC from engineInstance (kernel_nvdec_engdesc.c):
+             * only the one the channel was made for. */
+            if(p[0]!=sizeof(struct nvg_nvdec_params)||p[1]>1||p[2]>=NVG_ENGINE_NVDEC_COUNT||c->engine!=NVG_ENGINE_NVDEC0+p[2]){
+                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=nvdec_params engine=%u\n",arg->cls,arg->parent,c->engine);return 95;
+            }
         }else if(!(p[0]==2&&!p[1]&&p[2]==16&&!p[3])&&!(arg->cls==NVG_RM_COMPUTE&&!p[0]&&!p[1])){
             fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=gr_params\n",arg->cls,arg->parent);return 95;
         }
-    }else if(size||arg->cls==0x9072u)return 95;
+    }else if(size||arg->cls==0x9072u||arg->cls==NVG_RM_NVDEC)return 95;
     /* libcuda's compute object (k1cuctx18): NV_GR_ALLOCATION_PARAMETERS with version 0 and flags 0, and whatever its stack
      * held in size and caps. kgrobjConstruct does not read them; they reach the GSP in the alloc RPC as on Linux, where
      * RM copies the class's 16 bytes in and back out unchanged. So they go as they are and RM's 16 bytes come back. */
