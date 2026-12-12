@@ -30,3 +30,7 @@ Entre 15:29:50 y 15:30:25: 27 mapeos de 0x7f0000; 11 fallan con 0x1f y 16 salen 
 Fallan exactamente los 11 cuya VA cae alineada a 2 MiB (0xdf6d600000, 0xdf6dc00000, 0xdf76c00000...); ninguno de los otros 16 lo está.
 Lectura: con VA alineada a 2 MiB el RM usa páginas de 2 MiB y redondea el final a 0x800000, fuera de la reserva de 0x7f0000.
 64 rechazos desde el arranque, todos de ese pid; el último assert a las 15:34:33 y ninguno en los 2 minutos previos a la comprobación.
+
+## Fuga probable en WindowServer
+
+El RSS sube de 8 238 064 a 8 361 976 KB entre 15:37:09 y 15:37:49: unos 3 MB/s con el escritorio sin tocar. No se ha visto qué reserva crece.
