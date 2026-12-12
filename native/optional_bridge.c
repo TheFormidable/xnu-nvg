@@ -143,7 +143,7 @@ int64_t nvg___getdelim(char **line, size_t *size, int delim, FILE *f) {
     return (int64_t)used;
 }
 
-/* ---------- process / reference ---------- */
+/* ---------- process / fork ---------- */
 int nvg_optional_execle(const char *path, const char *arg, ...) { (void)path; (void)arg; return refuse(R_EXECLE, 38); }
 int nvg_optional_execvp(const char *file, char *const argv[]) { (void)file; (void)argv; return refuse(R_EXECVP, 38); }
 
