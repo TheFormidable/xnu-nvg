@@ -5950,7 +5950,9 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     for(;;){
         pthread_mutex_lock(&lock);
         int rc=0,ready_count=0;unsigned pin=OBJECT_MAX;uintptr_t cookie=0;uint32_t seen=0;
-        uint32_t snapshot[OBJECT_MAX]={0};unsigned char sampled[OBJECT_MAX]={0},consume[OBJECT_MAX]={0};
+        /* the objects this call sampled, at most n (<= MAX): per-call scratch, not per-object arrays (32 KiB + 16 KiB
+         * zeroed under the lock on every pass of every poll: the bzero K1 12-dic's sample of the completion path showed) */
+        unsigned obj[MAX],nobj=0;uint32_t snapshot[MAX];unsigned char consume[MAX];
         for(unsigned k=0;k<n;k++){revents[k]=0;}
         for(unsigned k=0;k<n&&!rc;k++){
             revents[k]=0;
@@ -5959,19 +5961,20 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
             unsigned j=handles[i].object;
             struct object *d=&objects[j];
             if(!d->device||!d->event_registered||!event_wait){rc=95;break;}
-            if(!sampled[j]){
+            unsigned m=0;while(m<nobj&&obj[m]!=j)m++;
+            if(m==nobj){
                 uint64_t now=0;rc=event_wait(context,d->cookie,d->event_seen,0,&now);
                 if(rc)break;
-                snapshot[j]=(uint32_t)now;sampled[j]=1;
+                obj[m]=j;snapshot[m]=(uint32_t)now;consume[m]=0;nobj++;
             }
-            if(snapshot[j]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
-                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[j]=1;ready_count++;
+            if(snapshot[m]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
+                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[m]=1;ready_count++;
             }
             if(pin==OBJECT_MAX&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){pin=j;cookie=d->cookie;seen=d->event_seen;}
         }
         /* Commit observations only after the entire set has been validated.
          * Duplicate descriptors and aliases see the same count transition. */
-        if(!rc)for(unsigned j=0;j<OBJECT_MAX;j++)if(consume[j])objects[j].event_seen=snapshot[j];
+        if(!rc)for(unsigned m=0;m<nobj;m++)if(consume[m])objects[obj[m]].event_seen=snapshot[m];
         if(rc||ready_count||!timeout_ms){pthread_mutex_unlock(&lock);if(!rc)*count=ready_count;return rc;}
         int64_t now_us=event_now_us();
         if(now_us<0){pthread_mutex_unlock(&lock);return 5;}
