@@ -1406,6 +1406,46 @@ nvga_ret_t NVGADisplayPipe::isTransactionComplete(IOAccelDisplayPipeTransaction2
 
 // ---- the display machine (moved from NVGAccelerator.cpp, A5) ----
 
+// A mode change (a refresh-rate change in Displays) runs display_change_handler -> IOAccelDisplayPipe::displayModeWillChange ->
+// finishTransactionQueue -> transaction_queue_idle_gated, which sleeps with the family's lock held until every transaction of the
+// pipe reports complete (K1 24H241 18:09, WindowServer's main thread; spin symbolised in the 24H241 KC). The ones NVGA queued
+// complete in ps_run, which needs that same lock: ps_run (a thread call), the user client and the family sat for 120 s, and the
+// userspace watchdog panicked the Mac. The fork never has the problem because performTransaction flips inside the call and
+// isTransactionComplete is a plain "not busy". Here the pipe's pending and queued transactions are completed without waiting
+// for their scan-out (the mode is about to change: the next frame carries newer content), so there is nothing left to wait for
+// and the core's own queue finishes by itself afterwards.
+nvga_ret_t NVGADisplayPipe::displayModeWillChange()   // slot 269
+{
+    NVGA_SLOT("NVGADisplayPipe::displayModeWillChange");
+    struct nvga_pipe_state *s = ps;
+    OSObject *drop[PS_RECS];
+    unsigned n = 0, queued = 0;
+    if (s) {
+        IOLockLock(g_ps.lock);
+        for (unsigned j = 0; j < PS_RECS; j++) {
+            if (s->recs[j].state == REC_PENDING) {
+                if (s->recs[j].surf)
+                    drop[n++] = s->recs[j].surf;
+                s->recs[j].surf = nullptr;
+                s->recs[j].state = REC_DONE;
+                s->refused++;
+            } else if (s->recs[j].state == REC_QUEUED) {
+                s->recs[j].state = REC_DONE;
+                queued++;
+            } else {
+                continue;
+            }
+            s->signal = true;
+        }
+        IOLockUnlock(g_ps.lock);
+        for (unsigned i = 0; i < n; i++)
+            drop[i]->release();
+        if (n || queued)
+            IOLog("NVGA: pipe: mode change, %u pending and %u queued transactions completed without waiting\n", n, queued);
+    }
+    return IOAccelLegacyDisplayPipe::displayModeWillChange();
+}
+
 nvga_ret_t NVGADisplayMachine::displayModeWillChange()   // slot 269
 {
     NVGA_SLOT("NVGADisplayMachine::displayModeWillChange");
