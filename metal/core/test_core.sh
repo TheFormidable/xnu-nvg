@@ -19,6 +19,8 @@ if [ -r /usr/include/vulkan/vulkan_core.h ]; then
 else
     echo "gen_formats.py --check skipped: no vulkan_core.h"
 fi
+# the bundle's measured layouts are consistent with their rules (fingerprints), the fixed ones and the tessellation ones (pb50/pb51)
+python3 -I "$root/research/nvvm_graphics/tools/check_layout_data.py" "$root/metal/frontal"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out" "$here/test_core.c" "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_glvc_state.c"
 "$out" "$root/metal/caps/sparse-formats-620.70.06.txt" "$root/metal/caps/glvc-state-pb32.txt" "$root/research/nvvm_graphics/interpose/dp-templates"

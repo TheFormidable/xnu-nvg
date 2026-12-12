@@ -24,6 +24,13 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
         snprintf(why, why_len, "NVIDIA's compiler refused to start"); goto fail;
     }
     if (!(f->shader = nvg_shader_create(f->compiler, templates, dp_templates, 2))) { snprintf(why, why_len, "shader compiler: no memory"); goto fail; }
+    /* the tessellation layout (NVG_TESSELLATION=1 widens the device's graphics and heap layouts: another fingerprint, other rules and dumps,
+     * pb50/pb51): the "<dir>-tess" directories; none there means no pipelines, as for any layout that was not measured */
+    char cdir[1000], gdir[1000];
+    if (caps->tess_layout) {
+        if (compute_layout) { snprintf(cdir, sizeof cdir, "%s-tess", compute_layout); compute_layout = cdir; }
+        if (graphics_layout) { snprintf(gdir, sizeof gdir, "%s-tess", graphics_layout); graphics_layout = gdir; }
+    }
     if (compute_layout) {
         char rules[1024], dump[1024];
         snprintf(rules, sizeof rules, "%s/rules.txt", compute_layout);
