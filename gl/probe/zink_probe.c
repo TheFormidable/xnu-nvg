@@ -49,6 +49,7 @@ static int check_tex(struct pipe_context *p, struct pipe_resource *r, uint32_t w
 }
 
 int main(void) {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* to a file or a pipe: keep the PASS lines if a later step crashes */
     glsl_type_singleton_init_or_ref();
     struct pipe_screen *s = zink_create_screen(NULL, NULL);
     if (!s) return fail("screen", "zink_create_screen returned NULL (see the ZINK/NVGGL lines above)");
@@ -70,7 +71,7 @@ int main(void) {
     if (check_tex(p, b, 0xff8000ffu, "copy")) return 1;
 
     /* step 4: a compute shader through NIR -> SPIR-V -> the driver's compiler */
-    const nir_shader_compiler_options *o = s->get_compiler_options(s, PIPE_SHADER_IR_NIR, PIPE_SHADER_COMPUTE);
+    const nir_shader_compiler_options *o = s->nir_options[MESA_SHADER_COMPUTE];
     nir_builder nb = nir_builder_init_simple_shader(MESA_SHADER_COMPUTE, o, "nvggl_probe");
     nb.shader->info.workgroup_size[0] = 64; nb.shader->info.workgroup_size[1] = 1; nb.shader->info.workgroup_size[2] = 1;
     nb.shader->info.num_ssbos = 1;
@@ -85,7 +86,7 @@ int main(void) {
     if (!buf) return fail("shader", "pipe_buffer_create returned NULL");
     struct pipe_shader_buffer sb = { .buffer = buf, .buffer_offset = 0, .buffer_size = N * 4 };
     p->bind_compute_state(p, cso);
-    p->set_shader_buffers(p, PIPE_SHADER_COMPUTE, 0, 1, &sb, 0x1);
+    p->set_shader_buffers(p, MESA_SHADER_COMPUTE, 0, 1, &sb, 0x1);
     struct pipe_grid_info g; memset(&g, 0, sizeof g);
     g.block[0] = 64; g.block[1] = 1; g.block[2] = 1; g.grid[0] = N / 64; g.grid[1] = 1; g.grid[2] = 1;
     p->launch_grid(p, &g);

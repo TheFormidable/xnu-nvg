@@ -28,6 +28,9 @@ int main(void)
     CHECK(icd_heap_profile(&a) == 1 && heap_extra_profile(&a) == 1);
     a.attr = 0xab000000u;
     CHECK(icd_heap_profile(&a) == 1);                      /* noncontiguous twin */
+    /* Zink's host-visible VIDMEM slab (GL1b): mappable, so without MAP_NOT_REQUIRED */
+    a = mk(0x410du, 0x1000000u, 4, 0x200000, 65536);
+    CHECK(icd_heap_profile(&a) == 1);
     /* what it must still refuse */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870001, 65536);      /* not whole 64 KiB pages */
     CHECK(icd_heap_profile(&a) == 0);

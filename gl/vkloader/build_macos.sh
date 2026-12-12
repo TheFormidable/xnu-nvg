@@ -13,7 +13,7 @@ arch=$(uname -m)
 xcrun --sdk macosx clang -arch "$arch" -mmacosx-version-min=15.0 -std=c11 -O2 -g -Wall -Wextra -Werror -fvisibility=hidden \
     -I"$X/include" -dynamiclib -install_name @rpath/libvulkan.1.dylib -current_version 1.0.0 -compatibility_version 1.0.0 \
     "$here/nvg_gl_loader.c" "$here/nvg_gl_loader_ngi.c" -L"$X/build" -lnvg_ngi -Wl,-rpath,@loader_path -o "$OUT/libvulkan.1.dylib"
-# only the five loader entry points may be exported
-bad=$(nm -gU "$OUT/libvulkan.1.dylib" | awk '{print $3}' | grep -vE '^_(vkGetInstanceProcAddr|vkEnumerateInstanceVersion|vkEnumerateInstanceExtensionProperties|vkEnumerateInstanceLayerProperties|vkCreateInstance|nvg_gl_loader_[a-z_]+)$' || true)
+# only the six loader entry points may be exported
+bad=$(nm -gU "$OUT/libvulkan.1.dylib" | awk '{print $3}' | grep -vE '^_(vkGetInstanceProcAddr|vkGetDeviceProcAddr|vkEnumerateInstanceVersion|vkEnumerateInstanceExtensionProperties|vkEnumerateInstanceLayerProperties|vkCreateInstance|nvg_gl_loader_[a-z_]+)$' || true)
 [ -z "$bad" ] || { echo "NVGGL_BUILD UNEXPECTED_EXPORTS: $bad" >&2; exit 1; }
 echo "NVGGL_BUILD PASS $OUT/libvulkan.1.dylib"

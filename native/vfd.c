@@ -1210,6 +1210,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
                                 if(local.classes.ids[j]==0x9072u)engine_mask|=16u;
                                 if(local.classes.ids[j]==0xcd40u)engine_mask|=32u;
+                                if(local.classes.ids[j]==NVG_RM_OFA)engine_mask|=64u;
                             }
                             if(worker){r->tsg_known=tsg;r->ctx_known=ctx;r->channel_known=channel;r->engine_known=engine_mask;}
                             if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel&1;o->usermode_known=usermode;o->engine_known=engine_mask;}
@@ -2934,7 +2935,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     return rc;
 }
 #undef CHANNEL_REFUSE
-static int worker_engine_slot(uint32_t cls){return cls==0x9072u?4:cls==0xcd40u?5:engine_slot(cls);}
+static int worker_engine_slot(uint32_t cls){return cls==0x9072u?4:cls==0xcd40u?5:cls==NVG_RM_OFA?6:engine_slot(cls);}
 static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(o->root_uncertain)return 16;
@@ -2950,7 +2951,7 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     }
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
-        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:16)){
+        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u||arg->cls==NVG_RM_OFA?12:16)){
             fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=params_size size=%u\n",arg->cls,arg->parent,size);return 95;
         }
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
@@ -2961,6 +2962,13 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
         if(arg->cls==NVG_RM_COPY){
             if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])){
                 fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=copy_params tsg=%u\n",arg->cls,arg->parent,tsg_channel);return 95;
+            }
+        }
+        else if(arg->cls==NVG_RM_OFA){
+            /* NV_OFA_ALLOCATION_PARAMETERS (nvos.h): {size, prohibitMultipleInstances, engineInstance}. RM validates
+             * the engine instance. */
+            if((p[0]&&p[0]!=12)||p[1]>1||p[2]>=2){
+                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=ofa_params\n",arg->cls,arg->parent);return 95;
             }
         }
         else if(arg->cls==0x9072u){
@@ -3118,8 +3126,10 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(p.count>8)return 95;
     for(unsigned k=0;k<p.count;k++){
         uint32_t n=p.indices[k];
-        /* Public GR/CE and FIFO trap notification indexes only. */
-        if(!(n==12||n==35||(n>=23&&n<=32)||(n>=146&&n<=152)||(n>=166&&n<=175)))return 95;
+        /* Public GR/CE/OFA and FIFO trap notification indexes only (OFA0 153, OFA1 180: cl2080_notification.h). */
+        if(!(n==12||n==35||(n>=23&&n<=32)||(n>=146&&n<=153)||(n>=166&&n<=175)||n==180)){
+            fprintf(stderr,"NVG_ICD_SEMAPHORE_REFUSED cmd=0x%x reason=notify_index index=%u\n",arg->cmd,n);return 95;
+        }
     }
     memset(p.indices+p.count,0,(8-p.count)*sizeof(uint32_t));
     pthread_mutex_lock(&lock);int i=find(fd);rc=9;
@@ -4537,7 +4547,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
             if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in)||notifier)&&q.data.alloc.size==in->size)
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_sysmem_profile(in)||notifier,
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
-            if(!virt&&(in->flags==0x400du||in->flags==0x1400du)&&
+            if(!virt&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du)&&   /* 0x410d: Zink's host-visible VIDMEM */
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size}};

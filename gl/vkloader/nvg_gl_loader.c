@@ -28,6 +28,8 @@ static pfn_create g_create;
 static pfn_enum_ext g_enum_ext;
 static pfn_version g_version;
 static char g_why[256];
+typedef void *(*pfn_gdpa)(void *, const char *);
+static pfn_gdpa g_gdpa;                    /* the driver's, taken from the first instance that offers it */
 
 void nvg_gl_loader_set_provider(nvg_gl_provider p) {
     pthread_mutex_lock(&g_lock);
@@ -38,6 +40,7 @@ void nvg_gl_loader_set_provider(nvg_gl_provider p) {
 void nvg_gl_loader_reset_for_test(void) {
     pthread_mutex_lock(&g_lock);
     g_state = 0; g_why[0] = 0; g_create = 0; g_enum_ext = 0; g_version = 0; g_icd.get_instance_proc_addr = 0;
+    __atomic_store_n(&g_gdpa, (pfn_gdpa)0, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -61,6 +64,8 @@ static int ready(void) {
         }
     }
     int ok = g_state == 1;
+    static int said;                  /* Zink only reports a VkResult: say why, once */
+    if (!ok && !said) { said = 1; fprintf(stderr, "NVGGL: %s\n", g_why); }
     pthread_mutex_unlock(&g_lock);
     return ok;
 }
@@ -89,7 +94,17 @@ int32_t vkCreateInstance(const void *create_info, const void *allocator, void **
     if (!create_info || !instance) return VK_ERROR_INITIALIZATION_FAILED;
     if (((const nvgvk_instance_create_info *)create_info)->layer_count) return VK_ERROR_LAYER_NOT_PRESENT;
     if (!ready()) return VK_ERROR_INITIALIZATION_FAILED;
-    return g_create(create_info, allocator, instance);
+    int32_t r = g_create(create_info, allocator, instance);
+    if (r == VK_SUCCESS && !__atomic_load_n(&g_gdpa, __ATOMIC_ACQUIRE))
+        __atomic_store_n(&g_gdpa, (pfn_gdpa)g_icd.get_instance_proc_addr((uint64_t)(uintptr_t)*instance, "vkGetDeviceProcAddr"),
+                         __ATOMIC_RELEASE);
+    return r;
+}
+
+/* Zink resolves this one by symbol, next to vkGetInstanceProcAddr, before it has any instance. */
+void *vkGetDeviceProcAddr(void *device, const char *name) {
+    pfn_gdpa gdpa = __atomic_load_n(&g_gdpa, __ATOMIC_ACQUIRE);
+    return device && name && gdpa ? gdpa(device, name) : NULL;
 }
 
 void *vkGetInstanceProcAddr(void *instance, const char *name) {
