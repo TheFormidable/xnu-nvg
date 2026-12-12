@@ -15,6 +15,8 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
 | `nvg_texture_ext.h` | The package's API for the frontal and the other packages (beyond the integrator's `nvg_texture.h`). |
 | `nvg_texture_pkg.h` | Internal to the package. |
 | `test_textures.c`, `test_pkg_textures.sh` | Host test (run by `test_core.sh`). |
+| `test_texel.c`, `test_pkg_texel.sh`, `testdata/texel_kernel.comp` | Host test of texture buffers: `NVG_TEXEL_BUFFER=1`, a kernel reads one and writes another. |
+| `test_texel.c`, `test_pkg_texel.sh`, `testdata/texel_kernel.comp` | Host test of texture buffers (`NVG_TEXEL_BUFFER=1`, mutable set 0 bands, a kernel reading one and writing another). |
 
 ## What it offers
 
@@ -62,8 +64,8 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
 ## What it refuses (always with the reason)
 
 - ASTC, ETC, PVRTC (decided: not supported; BC1–BC7 instead), Memoryless, lossy compression, `ShaderAtomic` usage
-  (pending), `MTLTextureTypeTextureBuffer` in set 0 (decided with the integrator: texture buffers come through argument
-  buffers first), sparse textures and sparse heaps, shared textures between processes.
+  (pending), `MTLTextureTypeTextureBuffer` unless the device took `NVG_TEXEL_BUFFER=1` (set 0's texture and storage bands become
+  VK_EXT_mutable_descriptor_type bindings of {image, texel buffer}; pb47 measured the same layout fingerprints; opt-in until a GPU runs it), sparse textures and sparse heaps, shared textures between processes.
 - Whatever needs an optional feature the device was not created with (`nvg_device_caps`): `samplerAnisotropy`,
   `imageCubeArray`, `textureCompressionBC`, `shaderStorageImageMultisample`, `samplerMirrorClampToEdge`,
   `samplerFilterMinmax`.
@@ -102,4 +104,4 @@ The probe's compute part needs the AIR → NVVM fix of the set 0 bands (pb40c) f
 ## Later
 
 - Reuse the fork's own `nvmtl_texrc.h` (texture recycling) once allocation shows up in profiles.
-- Texture atomics, texture buffers in set 0, sparse textures (nvg_sparse.c has the binds).
+- Texture atomics, texture buffers on a GPU (host test only), sparse textures (nvg_sparse.c has the binds).

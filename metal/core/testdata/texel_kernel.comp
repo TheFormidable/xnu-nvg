@@ -1,0 +1,14 @@
+#version 450
+// Host-test stand-in for a Metal kernel that reads [[texture(0)]] and writes [[texture(1)]], both texture<float, ...,
+// access::...> over buffers (MTLTextureTypeTextureBuffer), at the bands Binding ABI v2 gives images (32+n, 480+n), which
+// are VK_EXT_mutable_descriptor_type bindings with NVG_TEXEL_BUFFER=1: out[i] = in[i] + 0.5.
+// glslangValidator -V --target-env vulkan1.3 --vn texel_kernel_spv -o test_texel_spv.h texel_kernel.comp
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 32) uniform textureBuffer src;
+layout(set = 0, binding = 481, rgba32f) uniform writeonly imageBuffer dst;
+void main()
+{
+    int i = int(gl_GlobalInvocationID.x);
+    if (i < textureSize(src)) imageStore(dst, i, texelFetch(src, i) + vec4(0.5));
+}

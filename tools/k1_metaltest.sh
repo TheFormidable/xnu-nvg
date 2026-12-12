@@ -17,6 +17,6 @@ run() { # name, env..., -- args
   echo "$n rc=$?"; grep -E '^(PASS|FAIL|SKIP) ' "$D/$n.log" | cut -c1-140
 }
 ONLY=math_precision,int64_math,dispatch_nonuniform_shapes,texture_buffer_offsets,tessellation_quad
-run five NVG_S3_DUMP_REFUSED="$D/nuvc"
+run five NVG_S3_DUMP_REFUSED="$D/nuvc" NVG_TEXEL_BUFFER=1   # texture buffers: mutable set 0 bands (opt-in, first run on a GPU)
 ws1=$(pgrep -x WindowServer | head -1)
 echo "WindowServer $ws0 -> $ws1"; ls -la "$D/nuvc"; echo "$D"
