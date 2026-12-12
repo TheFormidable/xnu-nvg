@@ -597,6 +597,12 @@ id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core,
                                   NSUInteger offset, NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types)
 {
     if (!d || !core || !buffer) return nil;
+    /* SkyLight and CA pass a default descriptor (Managed on this arch) with a Shared buffer: the texture takes the buffer's
+     * mode. Without this every tiled backing fell to the snapshot, and the render-target ones got nil (K1 12-12). */
+    if (d.storageMode != buffer.storageMode) {
+        d = [d copy];
+        d.storageMode = buffer.storageMode;
+    }
     id<MTLTexture> alias = NVGMTLTextureOnBuffer(buffer, core, d, offset, bpr, handle_types);
     if (alias) return alias;
 

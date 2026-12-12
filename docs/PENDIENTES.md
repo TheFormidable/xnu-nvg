@@ -124,7 +124,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 | **Cuelgue en detach de XnuNvgRM** ("stalling for detach"), también al apagar | Sin spindump nunca: hay que correr `sudo spindump -notarget 10` en el próximo cuelgue. Informe: `/mnt/project-files/shutdown-stall-1528-disco-fork.txt` (IOServiceTerminateThread, sin frames xnu-nvg). Causa probable en el close de XnuNvgRMT (#100 `nvgRmNewClient`) | P0 | sí |
 | Pánico `IODeviceMemory::metaClass` (arreglado 73f264f); auditado, ningún otro `metaClass` por cast | Confirmar tras arranques largos | P2 | sí |
 | 18 desmontajes sucios APFS en 13 h | Isaac pidió dejarlo; el riesgo son los apagados forzados con pantalla negra y pánicos (los dos de 01:19/01:21 corregidos en 0.6.14). **Mínimos reinicios**. Sin IOMMU en AMD: un fallo de driver podría escribir fuera | P2 | — |
-| ASPM L1 (plan hecho, sin enganchar), RTD3 (exige `_PR3`, portátil), PAT write-combining (`nvgpatwc=1`) | Leer `xnvg-pat` / `xnvg-pcie` primero | P2 | sí |
+| ASPM L1 (plan hecho, sin enganchar), RTD3 (exige `_PR3`, portátil), PAT write-combining (por defecto desde el 12-dic; `nvgpatwc=0` apaga) | Leer `xnvg-pat` / `xnvg-pcie` primero | P2 | sí |
 | BAR1 de 64 MiB bajo K1 | Rendimiento de subida; PAT/ReBAR | P2 | sí |
 | `fence_table`/`evwait`/`chan_note`/`dma` del fork | No aplican (contrato con NVK); equivalentes propios | — | — |
 | Suspend/resume, reset, fault recovery físicos | Sin probar | P2 | sí |
@@ -244,5 +244,5 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 
 - Norma 11-dic 21:26Z: adaptar, no reimplementar ([ADAPTADORES.md](ADAPTADORES.md)); candidatos a sustituir = fetch por copias → `VK_KHR_dynamic_rendering_local_read` y paginador propio → `pageable_device_local_memory` (el segundo ya cableado y apagado: `NVG_PAGEABLE=1`, falta la reserva de VA que el K1 dirá).
 - Norma 12-dic 03:31Z: lo que escribimos nosotros (Claude) en el fork de NullMoth se puede usar directamente; lo de NullMoth sigue siendo solo guía (PolyForm-NC). Distinguir por autoría antes de traer código.
-- **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son por defecto (`=0` los apaga). Opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgpatwc` (B10), `nvgace`, `NVG_VRAM_GATE`, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_TEXEL_BUFFER`.
+- **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son por defecto (`=0` los apaga). Validado y por defecto desde el K1 del 12-dic: `nvgpatwc` (B10; `=0` apaga; subida 3,5→6,3 GB/s, CB vacío 94→77 µs, escena 156→174 FPS). Opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgace`, `NVG_VRAM_GATE`, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_TEXEL_BUFFER`.
 - **Reserva del 29 %** (copiada del fork): sustituida por el gestor de memoria unificado (#186, bajo demanda, pool de ≤2 bloques); `NVG_WS_RESERVE_MB` sigue como único override.
