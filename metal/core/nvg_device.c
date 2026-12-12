@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #ifdef __APPLE__
 #include <syslog.h>
 #endif
@@ -547,12 +548,16 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
     e2.features.vertexPipelineStoresAndAtomics = f2.features.vertexPipelineStoresAndAtomics;
     /* tessellation (drawPatches, MTLTessellation*): the graphics layout is widened to the control and evaluation stages (set 0's bands, the heap, the
-     * push range), which changes its fingerprint (pb48: aaa9e14284127e48 against 539be6755f7e8500), so the rules of the fixed layout do not apply
-     * until pb50 has measured the widened one: opt-in, NVG_TESSELLATION=1, and a shader whose rules are missing is refused, as with any layout */
+     * push range), which changes its fingerprint (pb48: aaa9e14284127e48 against 539be6755f7e8500); pb50/pb51 measured the widened one, and the
+     * full MetalTest pass on the GPU (K1 12-12, empty pipeline cache, 41 PASS 0 FAIL with it, 40 PASS and the tessellation test without) is the
+     * validation. On by default in NVGMetal's own processes except the compositor and system accounts (WindowServer keeps the layout it was
+     * validated on and never tessellates); NVG_TESSELLATION=0 / =1 forces it off / on anywhere. Host tests (require_vendor 0) stay opt-in. */
     const char *tess_env = getenv("NVG_TESSELLATION");
-    if (((info->flags & NVG_DEV_PROBE) || (tess_env && tess_env[0] == '1')) && f2.features.tessellationShader) {
+    int tess_on = tess_env && tess_env[0] == '1';
+    if (!tess_env && info->require_vendor == 0x10de && getuid() >= 500 && !(info->app && !strcmp(info->app, "WindowServer"))) tess_on = 1;
+    if (((info->flags & NVG_DEV_PROBE) || tess_on) && f2.features.tessellationShader) {
         e2.features.tessellationShader = VK_TRUE; d->caps.tessellation = 1;
-        if (tess_env && tess_env[0] == '1') d->caps.tess_layout = 1;
+        if (tess_on) d->caps.tess_layout = 1;
     }
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
