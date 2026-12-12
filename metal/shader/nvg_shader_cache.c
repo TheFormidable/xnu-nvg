@@ -175,14 +175,18 @@ int nvg_sha256_tree(struct nvg_sha256 *s, const char *dir)
 }
 
 int nvg_shader_cache_identity(const void *build_id, size_t build_id_len, const char *templates, const char *dp_templates,
-                              const char *compute_layout, uint32_t vendor, uint32_t device, uint32_t driver_version,
-                              const uint8_t pipeline_cache_uuid[16], struct nvg_sc_id *out)
+                              const char *compute_layout, uint32_t layout_flags, uint32_t vendor, uint32_t device,
+                              uint32_t driver_version, const uint8_t pipeline_cache_uuid[16], struct nvg_sc_id *out)
 {
     struct nvg_sha256 s;
     nvg_sha256_init(&s);
-    nvg_sha256_field(&s, "NVGMetal pipeline cache identity 3", 34);
+    nvg_sha256_field(&s, "NVGMetal pipeline cache identity 4", 34);
     nvg_sha256_field(&s, build_id, build_id ? build_id_len : 0);
     if (nvg_sha256_tree(&s, templates) || nvg_sha256_tree(&s, dp_templates) || nvg_sha256_tree(&s, compute_layout)) return -1;
+    /* the device's pipeline layouts (nvg_device_caps: tess_layout, texel_buffers) pick the rules directories (<dir>-tess) and the
+     * descriptor kinds the compiled words name: a cache made under one set of them is not valid under another (K1 12-12: entries made with
+     * NVG_TESSELLATION=1 kept failing storage-texture tests without it) */
+    nvg_sha256_u32(&s, layout_flags);
     nvg_sha256_u32(&s, vendor); nvg_sha256_u32(&s, device); nvg_sha256_u32(&s, driver_version);
     nvg_sha256_field(&s, pipeline_cache_uuid, 16);
     nvg_sha256_u32(&s, (uint32_t)sizeof(struct air2nvvm_info));
