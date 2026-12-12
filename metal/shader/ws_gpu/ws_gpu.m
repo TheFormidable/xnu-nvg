@@ -278,6 +278,7 @@ int main(int argc, char **argv)
         for (long n = first; n < (long)lines.count && !rc; n++) {
             NSArray<NSString *> *c = [lines[n] componentsSeparatedByString:@"\t"];
             if (c.count < 5) continue;
+            if (getenv("WS_GPU_ONLY") && ![c[2] isEqualToString:@(getenv("WS_GPU_ONLY"))]) continue;
             NSString *pipe = @"-", *run = @"-", *why = @"";
             NSString *var = [c[0] isEqualToString:@"V"] ? c[4] : c[0].length && [c[0] isEqualToString:@"P"] ? c[5] : c[3];
             NSString *st = [c[0] isEqualToString:@"P"] ? c[8] : @"80:1";
@@ -294,6 +295,15 @@ int main(int argc, char **argv)
                     if (probe && !([c[5] isEqualToString:@"zero"] || [c[5] isEqualToString:@"none"])) continue;  /* only variant zero tries a candidate */
                     if (probe && ![c[8] isEqualToString:@"80:1"] && ![c[8] isEqualToString:@"103:0"]) continue;
                     rc = run_render(c[1], c[4], c[6], c[2], c[7], c[8], exec, &pipe, &run, &why);
+                    NSRange fr = [why rangeOfString:@"reads [[color("];
+                    if (rc == 3 && fr.location != NSNotFound) {   /* framebuffer fetch: the pass needs attachments 0..n; again with n+1 of the same format */
+                        int need = [[why substringFromIndex:fr.location + fr.length] intValue] + 1;
+                        NSMutableArray *a = [NSMutableArray array];
+                        for (int i = 0; i < need; i++) [a addObject:[c[8] componentsSeparatedByString:@","][0]];
+                        pipe = @"-"; run = @"-"; why = @"";
+                        rc = run_render(c[1], c[4], c[6], c[2], c[7], [a componentsJoinedByString:@","], exec, &pipe, &run, &why);
+                        why = [NSString stringWithFormat:@"(%d attachments for [[color(n)]]) %@", need, why];
+                    }
                     if (probe && [pipe isEqualToString:@"OK"]) { pair[key] = c[3]; [pairedVerts addObject:[NSString stringWithFormat:@"%@/%@", c[1], c[4]]]; }
                     if (probe && ![pipe isEqualToString:@"OK"]) why = [@"(candidate) " stringByAppendingString:why];
                     emit(n, @[@"P", c[1], c[2]], [NSString stringWithFormat:@"cand=%@ vertex=%@ %@ %@", c[3], c[4], c[5], c[8]], pipe, run, why);
