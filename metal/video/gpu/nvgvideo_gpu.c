@@ -118,6 +118,7 @@ static int run_clip(nvg_video *v, const char *path)
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* every line reaches the file even if a hang gets the process killed */
     if (argc >= 6 && !strcmp(argv[1], "--raw")) return raw_mode(argv + 2);
     const char *rtp = RUNTIME_DEFAULT; int a = 1, a0;
     if (argc > 2 && !strcmp(argv[1], "--runtime")) { rtp = argv[2]; a = 3; }
