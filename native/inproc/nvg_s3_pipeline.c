@@ -189,7 +189,18 @@ static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, i
     if (b) {
         st = graphics ? nvg_s3_blob_build_graphics_state(nvuc, len, state, b, size)
                       : nvg_s3_blob_build(nvuc, len, state, local[0], local[1], local[2], tg, b, size);
-        if (!st) return b;
+        if (!st) {
+            /* diagnostics: NVG_S3_DUMP_ALL=<directory> keeps every blob handed to the driver (all-<pid>-<n>.blob), to diff
+             * its state words with a driver export (pb oracles; pb51 ray query) */
+            const char *dir = getenv("NVG_S3_DUMP_ALL");
+            if (dir && *dir) {
+                static unsigned n; char path[1024];
+                snprintf(path, sizeof path, "%s/all-%d-%u.blob", dir, (int)getpid(), n++);
+                FILE *f = fopen(path, "wb");
+                if (f) { fwrite(b, 1, *size, f); fclose(f); }
+            }
+            return b;
+        }
         free(b);
     }
     uint32_t k = 0;
