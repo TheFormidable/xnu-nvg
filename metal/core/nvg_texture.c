@@ -237,7 +237,7 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     if (desc->type > NVG_TEX_BUFFER) { nvg_say(why, n, "unknown MTLTextureType %u", desc->type); return -1; }
     if (desc->type == NVG_TEX_BUFFER) {
         nvg_say(why, n, "MTLTextureTypeTextureBuffer is a view of a buffer: newTextureWithDescriptor:offset:bytesPerRow: "
-                "(and NVG_TEXEL_BUFFER=1 so that the device takes the mutable layout)");
+                "(a device with VK_EXT_mutable_descriptor_type and without NVG_TEXEL_BUFFER=0 takes the mutable layout)");
         return -1;
     }
     if (nvg_texfmt_get(desc->pixel_format, &o->fmt)) { nvg_say(why, n, "unknown MTLPixelFormat %u", desc->pixel_format); return -1; }
@@ -578,7 +578,7 @@ static int texel_buffer_new(struct nvg_device *d, const struct nvg_texture_desc 
     struct tdev *td = nvg_tex_dev(d);
     if (!td) { nvg_say(why, n, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     if (!d->caps.texel_buffers) {
-        nvg_say(why, n, "MTLTextureTypeTextureBuffer: the device has no texel-buffer descriptors (NVG_TEXEL_BUFFER=1 and VK_EXT_mutable_descriptor_type; opt-in until validated on a GPU)");
+        nvg_say(why, n, "MTLTextureTypeTextureBuffer: the device has no texel-buffer descriptors (VK_EXT_mutable_descriptor_type is missing, or NVG_TEXEL_BUFFER=0)");
         return -1;
     }
     if (!b || !b->buffer) { nvg_say(why, n, "a texture buffer needs a buffer"); return -1; }
