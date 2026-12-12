@@ -3,7 +3,7 @@
 # Cada borrado lleva "lease": si la rama avanzó desde que se revisó, git NO la borra.
 # Uso: sh tools/limpiar_ramas.sh        (lista y pregunta)   |   sh tools/limpiar_ramas.sh -y
 [ -f "$0" ] && { cd "$(dirname "$0")/.." || exit 1; }   # también vale: git show FETCH_HEAD:tools/limpiar_ramas.sh | sh -s -- -y
-[ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 47; read -r r; [ "$r" = s ] || exit 0; }
+[ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 28; read -r r; [ "$r" = s ] || exit 0; }
 ok=0; skip=0; gone=0
 del() {
     cur=$(git ls-remote origin "refs/heads/$1" 2>/dev/null | cut -f1)
