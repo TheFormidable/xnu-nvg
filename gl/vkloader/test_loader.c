@@ -15,6 +15,7 @@ static int32_t fake_create(const void *ci, const void *alloc, void **inst) { (vo
 static int32_t fake_enum(const char *layer, uint32_t *n, void *p) { CHECK(layer == NULL, "layer reaches the driver"); (void)p; *n = 3; return 0; }
 static int32_t fake_version(uint32_t *v) { *v = (1u << 22) | (4u << 12); return 0; }
 static int32_t fake_physdevs(void) { return 77; }
+static void *fake_gdpa(void *dev, const char *name) { (void)name; return dev; }
 static void *fake_gipa(uint64_t inst, const char *name) {
     if (!inst) {
         if (!strcmp(name, "vkCreateInstance")) return (void *)fake_create;
@@ -22,6 +23,7 @@ static void *fake_gipa(uint64_t inst, const char *name) {
         if (!strcmp(name, "vkEnumerateInstanceVersion")) return driver_has_version ? (void *)fake_version : NULL;
         return NULL;
     }
+    if (!strcmp(name, "vkGetDeviceProcAddr")) return (void *)fake_gdpa;
     return !strcmp(name, "vkEnumeratePhysicalDevices") ? (void *)fake_physdevs : NULL;
 }
 static int provider(nvg_gl_icd *out, char *why, size_t n) {
@@ -71,7 +73,10 @@ int main(void) {
     ci_t ci = {.t = 1, .lc = 1, .layers = layers};
     CHECK(vkCreateInstance(&ci, NULL, &inst) == -6 && create_calls == 0, "layers refused before the driver sees them");
     ci.lc = 0;
+    CHECK(vkGetDeviceProcAddr((void *)1, "vkCmdDraw") == NULL, "no device functions before an instance");
     CHECK(vkCreateInstance(&ci, NULL, &inst) == 0 && inst == g_inst && create_calls == 1, "create reaches the driver");
+    CHECK(vkGetDeviceProcAddr((void *)1, "vkCmdDraw") == (void *)1, "device commands are the driver's");
+    CHECK(vkGetDeviceProcAddr(NULL, "vkCmdDraw") == NULL, "null device");
     CHECK(vkCreateInstance(NULL, NULL, &inst) == -3, "null create info");
 
     CHECK(vkGetInstanceProcAddr(NULL, "vkGetInstanceProcAddr") == (void *)vkGetInstanceProcAddr, "gipa of gipa");
