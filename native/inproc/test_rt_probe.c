@@ -39,6 +39,7 @@
 #include <sys/socket.h>
 #include <mach/mach.h>
 #include "rt_probe_spv.h"
+#include "cuda_sm120_cubin.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 static PFN_icd_gipa gipa;
@@ -480,8 +481,10 @@ static int cuda_latency(void) {
         CU(cuDevicePrimaryCtxSetFlags_v2(dev, modes[m].flags));
         CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
         t0 = now_ms();
-        CU(cuModuleLoadData(&mod, k_ptx)); CU(cuModuleGetFunction(&fn, mod, "nvg_store"));
-        printf("cuda-%s module+function in %.1f ms\n", modes[m].name, now_ms() - t0);
+        /* NVG_CUDA_CUBIN=1: the sm_120 cubin (no JIT, the RTX 50's own SASS) instead of the PTX; same kernel and check. */
+        const int cubin = getenv("NVG_CUDA_CUBIN") && !strcmp(getenv("NVG_CUDA_CUBIN"), "1");
+        CU(cuModuleLoadData(&mod, cubin ? (const void *)k_sm120_cubin : (const void *)k_ptx)); CU(cuModuleGetFunction(&fn, mod, "nvg_store"));
+        printf("cuda-%s module+function (%s) in %.1f ms\n", modes[m].name, cubin ? "cubin sm_120" : "ptx", now_ms() - t0);
         CU(cuMemAlloc_v2(&d, 4096)); CU(cuEventCreate(&e0, 0)); CU(cuEventCreate(&e1, 0));
         uint32_t base = 0;
         for (int i = 0; i < reps; i++) {

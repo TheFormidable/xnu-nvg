@@ -21,6 +21,7 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #   evtrace   NVG_EVENT_TRACE=1: one NVG_EVENT_POLL line per guest poll on RM event files (caller, timeout, ready, wait)
 #   nvxrep=N  NVG_NVX_REPEAT=N (1..1000): phase 4's NVX kernel resubmitted N times, each submit -> fence timed
 #   curep=N   NVG_CUDA_REPEAT=N (1..1000): phase c (CUDA driver API, needs 'c' in PHASES) launches per scheduling mode
+#   cubin     NVG_CUDA_CUBIN=1: phase c loads the sm_120 cubin (s148/cubin/nvg_store_sm120.cubin) instead of the PTX
 #   cudaboost NVG_CUDA_PERF_BOOST=1: forward libcuda's PERF_BOOST (flags 0x12, until cleared) and its CLEAR; the runtime
 #             CLEARs a boost still held before the subdevice is freed (s148/cuda-perf-boost.md). Off by default.
 #   sustain=N NVG_NGX_SUSTAIN=N (1..1000): after the checked NGX evaluations, N more per feature back to back with no CPU
@@ -43,6 +44,7 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     evtrace) export NVG_EVENT_TRACE=1 ;;
     nvxrep=[0-9]*) export NVG_NVX_REPEAT=${o#nvxrep=} ;;
     curep=[0-9]*) export NVG_CUDA_REPEAT=${o#curep=} ;;
+    cubin) export NVG_CUDA_CUBIN=1 ;;
     cudaboost) export NVG_CUDA_PERF_BOOST=1 ;;
     sustain=[0-9]*) export NVG_NGX_SUSTAIN=${o#sustain=} ;;
     reuse) export NVG_NGX_REUSE=1 ;;
