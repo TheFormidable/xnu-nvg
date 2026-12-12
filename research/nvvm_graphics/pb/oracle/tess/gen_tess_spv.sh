@@ -3,6 +3,8 @@
 # tq_p / tt_p are the two first samples (tq.*, tt.*: the originals, unchanged); the rest are variants of vt.tesc / vt.tese
 # (-D macros) that change one thing at a time against a base of each domain: spacing, winding, point mode, a per-patch
 # output, a second per-control-point output (with tv2.vert / tf2.frag), the number of control points out.
+# pb50 (NVG_TESSELLATION=1: the widened device layout): the *_r variants add resources to the evaluation stage (RES: vertex-set texture
+# and sampler, heap images and samplers, a buffer through the table) and the factor buffer's address in push words r10/r11 (FPUSH).
 set -euo pipefail
 cd "$(dirname "$0")"
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
@@ -37,14 +39,19 @@ VARIANTS=(
   "ti_ev ISO $EV ccw - - - - 2 2"
   "ti_cw ISO $EQ cw - - - - 2 2"
   "ti_x ISO $EQ ccw - - 1 - 2 2"
+  "tq_r QUAD $OD ccw - - - - 4 4 R"
+  "tt_r TRI $EQ cw - - - - 3 3 R"
+  "ti_r ISO $EQ ccw - - - - 2 2 R"
+  "tq_rx QUAD $OD ccw - 1 1 - 4 4 R"
 )
 : > "$d/table"
 for line in "${VARIANTS[@]}"; do
-  read -r n dom sp wi pt pa ex no nc pp <<<"$line"
+  res=-; read -r n dom sp wi pt pa ex no nc pp res <<<"$line"
   c=("D_$dom"); e=("D_$dom" "SPACING=$sp" "WINDING=$wi")
   [ "$pt" = 1 ] && e+=("POINTM=,point_mode") || e+=("POINTM=")
   [ "$pa" = 1 ] && { c+=(PATCHVAR); e+=(PATCHVAR); }
   [ "$ex" = 1 ] && { c+=(EXTRA); e+=(EXTRA); }
+  [ "${res:--}" = R ] && { c+=(FPUSH); e+=(RES); }
   [ "$no" != "-" ] && c+=("NOUT=$no")
   [ "$nc" != "-" ] && e+=("NCP=$nc")
   v "${n}_tesc" vt.tesc "${c[@]}"
