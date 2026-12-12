@@ -48,8 +48,12 @@ static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32
     p.type = NVOS32_TYPE_IMAGE;
     p.flags = NVOS32_ALLOC_FLAGS_NO_SCANOUT | NVOS32_ALLOC_FLAGS_FORCE_MEM_GROWS_UP;
     p.size = (bytes + 0xffffull) & ~0xffffull;
+    /* 64 KiB pages, never 2 MiB: the size is rounded to 64 KiB only, and an importer's driver reserves exactly that much
+     * VA. With the default page size the RM gave a large plane 2 MiB pages, and a mapping at a 2 MiB-aligned VA then ran
+     * past the reservation (K1 12-dic, mediaanalysisd, 1920x1080 BGRA8 = 0x7f0000: "vaHi <= pMemBlock->end",
+     * gpu_vaspace.c:1801; 11 of 27 mappings refused, exactly the 2 MiB-aligned ones). */
     p.attr = DRF_DEF(OS32, _ATTR, _FORMAT, _PITCH) | DRF_DEF(OS32, _ATTR, _LOCATION, _VIDMEM) |
-             DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS);
+             DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS) | DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _BIG);
     p.attr2 = DRF_DEF(OS32, _ATTR2, _GPU_CACHEABLE, _NO);
     uint32_t h = nvga_new_handle(rm);
     uint32_t st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_LOCAL_USER, &p);
