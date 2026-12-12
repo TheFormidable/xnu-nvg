@@ -266,8 +266,14 @@ static int size_fbo(struct nv_ctx *c, int w, int h, const char *from)
     gl_bind_fb(GL_FRAMEBUFFER, c->fbo);
     gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->rb_color);
     gl_fb_rb(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, ed ? 0 : c->rb_depth);
-    GLenum st = gl_check_fb(GL_FRAMEBUFFER);
+    GLenum st = gl_check_fb(GL_FRAMEBUFFER), st_depth = 0;
     c->depth = !ed;
+    if (st != GL_FRAMEBUFFER_COMPLETE && c->depth) {   /* E1 validated color alone: drop depth/stencil, say so */
+        st_depth = st;
+        gl_fb_rb(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+        st = gl_check_fb(GL_FRAMEBUFFER);
+        c->depth = 0;
+    }
     if (first) {   /* GL's rule: the first drawable sets viewport and scissor */
         gl_draw_buffer(GL_COLOR_ATTACHMENT0);
         gl_read_buffer(GL_COLOR_ATTACHMENT0);
@@ -277,8 +283,9 @@ static int size_fbo(struct nv_ctx *c, int w, int h, const char *from)
         gl_bind_fb(GL_DRAW_FRAMEBUFFER, c->draw_default ? c->fbo : (GLuint) prev_draw);
         gl_bind_fb(GL_READ_FRAMEBUFFER, c->read_default ? c->fbo : (GLuint) prev_read);
     }
-    LOG("NVGGL NVIDIA framebuffer 0 of %p: %dx%d -> %dx%d (%s), color 0x%x, depth/stencil %s (0x%x), status 0x%x",
-        (void *) c->cgl, c->w, c->h, w, h, from, ec, ed ? "none" : "yes", ed, st);
+    LOG("NVGGL NVIDIA framebuffer 0 of %p: %dx%d -> %dx%d (%s), color 0x%x, depth/stencil %s (0x%x, status with it 0x%x), "
+        "status 0x%x, error 0x%x", (void *) c->cgl, c->w, c->h, w, h, from, ec, c->depth ? "yes" : "none", ed, st_depth, st,
+        gl_get_error());
     if (ec || st != GL_FRAMEBUFFER_COMPLETE)
         return 0;
     c->w = w, c->h = h;
