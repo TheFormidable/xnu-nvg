@@ -148,9 +148,33 @@ static CFDataRef copy_extradata(CMFormatDescriptionRef fd, CMVideoCodecType c)
 {
     CFDictionaryRef atoms = CMFormatDescriptionGetExtension(fd, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms);
     if (!atoms || CFGetTypeID(atoms) != CFDictionaryGetTypeID()) return NULL;
-    CFTypeRef x = CFDictionaryGetValue(atoms, c == kCMVideoCodecType_H264 ? CFSTR("avcC") : CFSTR("hvcC"));
+    CFStringRef key = c == kCMVideoCodecType_H264 ? CFSTR("avcC") : c == 'av01' ? CFSTR("av1C") : c == 'vp09' ? CFSTR("vpcC") : CFSTR("hvcC");
+    CFTypeRef x = CFDictionaryGetValue(atoms, key);
     if (x && CFGetTypeID(x) == CFArrayGetTypeID() && CFArrayGetCount(x) > 0) x = CFArrayGetValueAtIndex(x, 0);
     return x && CFGetTypeID(x) == CFDataGetTypeID() ? CFRetain(x) : NULL;
+}
+
+/* AV1 and VP9 (decoded bit exact on the GPU: gpu/corpus, K1 12-dic). What the hardware path does not take is left to the next
+ * decoder here, from the container's record: av1C byte 2 = tier, high_bitdepth, twelve_bit, mono_chrome, subsampling_x,
+ * subsampling_y, ...; vpcC (version 1) byte 6 = bitDepth (4 bits), chromaSubsampling (3 bits: 0 and 1 are 4:2:0), fullRange. */
+static OSStatus start_frame_codec(NVGDecoder *s)
+{
+    const uint8_t *x = CFDataGetBytePtr(s->extradata); const size_t n = (size_t)CFDataGetLength(s->extradata);
+    int depth = 8, ok = 0;
+    if (s->codec == 'av01') {
+        ok = n >= 4 && (x[0] & 0x80) && !(x[2] & 0x20) && !(x[2] & 0x10) && (x[2] & 0x08) && (x[2] & 0x04);
+        depth = (x[2] & 0x40) ? 10 : 8;
+    } else {
+        ok = n >= 8 && x[0] == 1 && (x[6] & 0x0e) >> 1 <= 1 && (x[6] >> 4) <= 10;
+        depth = n >= 7 ? x[6] >> 4 : 8;
+    }
+    if (!ok) { os_log(lg(), "left to the next decoder: %s record not 4:2:0 up to 10 bits", s->codec == 'av01' ? "av1C" : "vpcC"); return NVG_VT_ERR_UNSUPPORTED; }
+    nvg_vt_ops ops = { s, acquire, deliver };
+    char why[256] = "";
+    const int av1 = s->codec == 'av01';
+    int e = nvg_vt_create(g_video, (uint32_t)s->codec, av1 ? x : NULL, av1 ? n : 0, &ops, &s->vt, why, sizeof why);
+    if (e) os_log_error(lg(), "session refused (%d, %d-bit): %{public}s", e, depth, why);
+    return e;
 }
 
 static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoFormatDescriptionRef fd)
@@ -161,7 +185,8 @@ static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoForm
     s->session = session;
     s->codec = CMFormatDescriptionGetMediaSubType(fd);
     s->extradata = copy_extradata(fd, s->codec);
-    if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* VT gives length-prefixed samples with avcC/hvcC */
+    if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* avcC/hvcC (length-prefixed samples), av1C, vpcC */
+    if (s->codec == 'av01' || s->codec == 'vp09') return start_frame_codec(s);
     nvg_vt_ops ops = { s, acquire, deliver };
     char why[256] = "";
     /* Refused here, VideoToolbox gives the session to its next decoder (K1 12-dic); refused at a picture, the video breaks. So
@@ -276,14 +301,15 @@ OSStatus NVGVideoDecoder_Register(void)
 {
     static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
     static const struct { FourCharCode codec; CFStringRef id; } c[] = {
-        { 'avc1', CFSTR("org.xnu-nvg.nvgvideo.decoder.avc1") }, { 'hvc1', CFSTR("org.xnu-nvg.nvgvideo.decoder.hvc1") }, { 'hev1', CFSTR("org.xnu-nvg.nvgvideo.decoder.hev1") } };
+        { 'avc1', CFSTR("org.xnu-nvg.nvgvideo.decoder.avc1") }, { 'hvc1', CFSTR("org.xnu-nvg.nvgvideo.decoder.hvc1") }, { 'hev1', CFSTR("org.xnu-nvg.nvgvideo.decoder.hev1") },
+        { 'av01', CFSTR("org.xnu-nvg.nvgvideo.decoder.av01") }, { 'vp09', CFSTR("org.xnu-nvg.nvgvideo.decoder.vp09") } };
     static unsigned done;                                   /* codecs registered; a second call adds nothing */
     OSStatus e = NVG_VT_OK;
     pthread_mutex_lock(&m);
     CFNumberRef rating = num(100);
     for (; !e && done < sizeof c / sizeof *c; done += !e) {
         const void *k[] = { CFSTR("CMClassImplementationID"), CFSTR("CMClassImplementationName"), CFSTR("VTIsHardwareAccelerated"), CFSTR("VTRating") };
-        const void *v[] = { c[done].id, CFSTR("NVGVideo H.264/HEVC (Vulkan Video)"), kCFBooleanTrue, rating };
+        const void *v[] = { c[done].id, CFSTR("NVGVideo H.264/HEVC/AV1/VP9 (Vulkan Video)"), kCFBooleanTrue, rating };
         CFDictionaryRef info = CFDictionaryCreate(NULL, k, v, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
         e = VTRegisterVideoDecoderWithInfo(c[done].codec, info, (void *)NVGVideoDecoder_CreateInstance);
         CFRelease(info);
