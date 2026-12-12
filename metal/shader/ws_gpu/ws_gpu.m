@@ -147,7 +147,7 @@ static NSString *finish(id<MTLCommandBuffer> cb)
     [cb addCompletedHandler:^(id<MTLCommandBuffer> c) { (void)c; dispatch_semaphore_signal(s); }];
     [cb commit];
     if (dispatch_semaphore_wait(s, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC))) {
-        fprintf(stderr, "ws_gpu: command buffer did not complete in 2 s, stopping\n"); fflush(out); _exit(5);
+        fprintf(stderr, "ws_gpu: command buffer did not complete in 2 s, stopping\n"); return @"HANG";
     }
     if (cb.status == MTLCommandBufferStatusCompleted) return nil;
     return [NSString stringWithFormat:@"command buffer status %ld: %@", (long)cb.status, cb.error.localizedDescription ?: @""];
@@ -178,7 +178,7 @@ static int run_kernel(NSString *lib, NSString *name, NSString *fc, BOOL exec, NS
     [en endEncoding];
     NSString *err = finish(cb);
     *run = err ? @"FAIL" : @"OK"; if (err) *why = err;
-    return err ? 3 : 0;
+    return !err ? 0 : [err isEqualToString:@"HANG"] ? 5 : 3;
 }
 
 /* ---- one render pipeline ---------------------------------------------------------------------------------------- */
@@ -228,7 +228,7 @@ static int run_render(NSString *lib, NSString *vname, NSString *vfc, NSString *f
     [en endEncoding];
     NSString *err = finish(cb);
     *run = err ? @"FAIL" : @"OK"; if (err) *why = err;
-    return err ? 3 : 0;
+    return !err ? 0 : [err isEqualToString:@"HANG"] ? 5 : 3;
 }
 
 static void emit(long n, NSArray *c, NSString *detail, NSString *pipe, NSString *run, NSString *why)
@@ -258,7 +258,7 @@ int main(int argc, char **argv)
             if (!l) { fprintf(stderr, "ws_gpu: library %s: %s\n", argv[i], e.description.UTF8String); return 2; }
             libs[kv[0]] = l;
         }
-        BOOL exec = !strcmp(argv[3], "run");
+        BOOL execMode = !strcmp(argv[3], "run"), runAll = getenv("WS_GPU_RUN_ALL") && atoi(getenv("WS_GPU_RUN_ALL"));
         long first = atol(argv[4]);
         NSArray<NSString *> *lines = [[NSString stringWithContentsOfFile:@(argv[1]) encoding:NSUTF8StringEncoding error:nil] componentsSeparatedByString:@"\n"];
         out = fopen(argv[2], "a");
@@ -275,12 +275,13 @@ int main(int argc, char **argv)
             }
         }
         int rc = 0;
-        const char *stop = getenv("WS_GPU_STOP");   /* file the runner creates on the first Xid: stop at once (exit 4) */
         for (long n = first; n < (long)lines.count && !rc; n++) {
-            if (stop && access(stop, F_OK) == 0) { fprintf(stderr, "ws_gpu: Xid seen, stopping before job %ld\n", n); rc = 4; break; }
             NSArray<NSString *> *c = [lines[n] componentsSeparatedByString:@"\t"];
             if (c.count < 5) continue;
             NSString *pipe = @"-", *run = @"-", *why = @"";
+            NSString *var = [c[0] isEqualToString:@"V"] ? c[4] : c[0].length && [c[0] isEqualToString:@"P"] ? c[5] : c[3];
+            NSString *st = [c[0] isEqualToString:@"P"] ? c[8] : @"80:1";
+            BOOL exec = execMode && (runAll || (([var isEqualToString:@"zero"] || [var isEqualToString:@"none"]) && ([st isEqualToString:@"80:1"] || [st isEqualToString:@"103:0"])));
             @autoreleasepool {
                 if ([c[0] isEqualToString:@"K"]) {
                     rc = run_kernel(c[1], c[2], c[4], exec, &pipe, &run, &why);
@@ -304,6 +305,7 @@ int main(int argc, char **argv)
             }
         }
         fclose(out);
+        if (rc) _exit(rc);   /* no driver teardown on a stuck channel */
         return rc;
     }
 }
