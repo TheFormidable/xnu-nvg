@@ -47,8 +47,8 @@ static int map_error(int e){
         case EPIPE:return 32;case ENOTSUP:return 95;default:return 5;
     }
 }
-/* GPU connections: never inherited, never duplicated into a reference. */
-/* Eventfd counters live in this process only, so a reference or an inherited spawn
+/* GPU connections: never inherited, never duplicated into a fork. */
+/* Eventfd counters live in this process only, so a fork or an inherited spawn
  * descriptor could never share them: they are kept out of both like the GPU kinds. */
 static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE||kind==UVM||kind==EVENT;}
 
@@ -235,7 +235,7 @@ static void sx_unref(int sx){
  * Only this closed worker namespace is emulated, not arbitrary host fcntl. */
 struct record_lock {int used,fd;dev_t dev;ino_t ino;};
 static struct record_lock record_locks[LIMIT];
-/* Host-only pre-reference check. OFD locks would be inherited with the wrong
+/* Host-only pre-fork check. OFD locks would be inherited with the wrong
  * process ownership; never duplicate them or virtual GPU resources. */
 int nvg_guest_fork_allowed(void){
     pthread_mutex_lock(&lock);int ok=1;
@@ -545,7 +545,7 @@ int nvg_guest_close(int fd){
  * final close. No ordinary host descriptor is touched. */
 int nvg_guest_worker_close_rm(void){
 #ifdef __APPLE__
-    /* Unlike reference, terminal cleanup needs current quiescence rather than
+    /* Unlike fork, terminal cleanup needs current quiescence rather than
      * never-threaded history. Only permit one live Mach thread; do not
      * suspend other threads or infer quiescence from import traces. */
     thread_act_array_t threads=NULL;mach_msg_type_number_t count=0;
