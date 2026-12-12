@@ -1,0 +1,39 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# NVGGL E4b-0 on a K1 (NVGA >= 0.6.31, Metal armed), the whole run in one command, from a checkout of this tree:
+#   gl/gld/nvggl/k1_nvggl.sh
+# 1. builds NVGGL.bundle, gld_spy_probe and nvggl_publish (no root); 2. installs the bundle in /Library/GPUBundles
+# (sudo, backup kept); 3. publishes it (sudo; only OpenGL processes started afterwards load it); 4. runs gld_spy_probe
+# (60 s at most); 5. saves the unified log of the run; 6. ALWAYS puts Apple's OpenGL back (sudo nvggl_publish apple),
+# also on failure or Ctrl-C. Results in ~/xnu-nvg-work/nvggl-k1-<UTC time>/ (resumen.txt first).
+set -uo pipefail
+H=$(cd "$(dirname "$0")" && pwd)
+O=$HOME/xnu-nvg-work/nvggl-k1-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$O"
+B=$H/build
+say() { echo "$*" | tee -a "$O/resumen.txt"; }
+back() { sudo "$B/nvggl_publish" apple > "$O/6-apple.txt" 2>&1; say "6 $(cat "$O/6-apple.txt")"; }
+start=$(date '+%Y-%m-%d %H:%M:%S')
+"$H/build_nvggl_macos.sh" > "$O/1-build.txt" 2>&1 \
+  && clang -arch x86_64 -mmacosx-version-min=11.0 -Wall -Werror -O1 "$H/nvggl_publish.c" -framework IOKit \
+       -framework CoreFoundation -o "$B/nvggl_publish" >> "$O/1-build.txt" 2>&1
+say "1 $(grep -E '^NVGGL_BUILD' "$O/1-build.txt" || echo 'NVGGL_BUILD FAIL (1-build.txt)')"
+[ -x "$B/nvggl_publish" ] && grep -q '^NVGGL_BUILD PASS' "$O/1-build.txt" || { say "NVGGL_K1 FAIL build"; exit 1; }
+sudo "$H/nvggl_install.sh" install "$B/NVGGL.bundle" > "$O/2-install.txt" 2>&1
+say "2 $(tail -n 1 "$O/2-install.txt")"
+grep -q '^NVGGL_INSTALL PASS' "$O/2-install.txt" || { say "NVGGL_K1 FAIL install"; exit 1; }
+trap back EXIT
+sudo "$B/nvggl_publish" nvgl > "$O/3-publish.txt" 2>&1
+say "3 $(cat "$O/3-publish.txt")"
+grep -q '^NVGGL_PUBLISH PASS' "$O/3-publish.txt" || { say "NVGGL_K1 FAIL publish"; exit 1; }
+perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
+say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE (renderer|frames|PASS|FAIL)' "$O/4-probe.txt" | tr '\n' ' ')"
+sleep 2
+log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
+log show --start "$start" --style compact --predicate 'process == "gld_spy_probe"' > "$O/5-probe-process.log" 2>&1
+say "5 $(grep -c '#1 gld' "$O/5-nvggl.log") gld entry points logged; $(grep -oE 'forwarder: [0-9]+/[0-9]+' "$O/5-nvggl.log" | sort | uniq -c | tr '\n' ' ')"
+loaded=$(grep -c 'nvggl=1' "$O/4-probe.txt")
+if [ "$loaded" -gt 0 ] && grep -q 'forwarder: 134/134' "$O/5-nvggl.log" && grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt"; then
+  say "NVGGL_K1 PASS (GLEngine loaded NVGGL; Apple's GL drew through it) $O"
+else
+  say "NVGGL_K1 FAIL nvggl_loaded=$loaded (see $O) $O"
+fi

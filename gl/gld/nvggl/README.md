@@ -14,10 +14,13 @@ trick as NVGMetal's `MetalPluginName`).
 
 Host test (Linux, CI): `sh gl/gld/nvggl/test_nvggl.sh`.
 
-On the Mac (K1, NVGA with the `nvgl` key):
+On the Mac (K1, NVGA >= 0.6.31 with Metal armed), one command; it always puts Apple's OpenGL back at the end:
 
 ```
-bash gl/gld/nvggl/build_nvggl_macos.sh && sudo gl/gld/nvggl/nvggl_install.sh install && sudo nvga_ctl publish nvgl && gl/gld/nvggl/build/gld_spy_probe; log show --last 5m --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > ~/xnu-nvg-work/nvggl-spy.log; sudo nvga_ctl publish applegl
+gl/gld/nvggl/k1_nvggl.sh
 ```
 
-Undo: `sudo nvga_ctl publish applegl` (and `sudo gl/gld/nvggl/nvggl_install.sh uninstall`).
+Results in `~/xnu-nvg-work/nvggl-k1-<time>/resumen.txt`. `nvggl_publish apple|nvgl` sets NVGA's `nvga-gl` without
+building nvga_ctl.
+
+Undo by hand: `sudo gl/gld/nvggl/build/nvggl_publish apple` (and `sudo gl/gld/nvggl/nvggl_install.sh uninstall`).
