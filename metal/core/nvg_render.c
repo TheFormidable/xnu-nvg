@@ -18,6 +18,7 @@ void nvg_blit_copy_texture(struct nvg_cmd *, struct nvg_texture *, uint32_t, uin
                            struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3]) __attribute__((weak));
 void nvg_stage_set_texture(struct nvg_cmd *, int, uint32_t, struct nvg_texture *) __attribute__((weak));
 void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
+int nvg_texture_is_linear(const struct nvg_texture *) __attribute__((weak));
 
 #define NSTAGES 2
 #define NVG_STAGE_TESS_CONTROL_SHADER 0x00000010ull   /* VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT */
@@ -494,7 +495,10 @@ struct att {   /* one attachment of the pass as Vulkan begins it */
     VkResolveModeFlagBits mode;
     struct nvg_hz_use use, res_use;
     uint32_t level, base, nlay;   /* the level and slices of the texture the pass renders to (framebuffer fetch copies them) */
+    /* a linear colour attachment or resolve target drawn through a stand-in (tex / res): the texture to copy back to */
+    struct nvg_texture *linear, *res_linear;
 };
+struct standin { struct nvg_texture *t; unsigned pass; };
 struct use_slot { uint64_t key; uint32_t index; };
 struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
 struct rcmd {
@@ -512,6 +516,8 @@ struct rcmd {
     VkFormat color_vk[8], depth_vk, stencil_vk;
     VkCommandBuffer seg;
     unsigned segment;
+    struct standin *standins; size_t nstandins, capstandins;   /* optimal-tiled, destroyed with the command buffer */
+    unsigned pass;
     const struct nvg_buffer *vis_buffer;
     struct vis_query *vis; size_t nvis, capvis, vis_pass, vis_segment;
     VkQueryPool *vis_pools; size_t npools, cappools;
@@ -559,6 +565,8 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
         r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
     free(x->vis_pools); free(x->vis);
     for (int i = 0; i < 8; i++) if (x->fscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fscratch[i]);   /* once the GPU is done with them */
+    for (size_t i = 0; i < x->nstandins; i++) nvg_texture_destroy(d, x->standins[i].t);
+    free(x->standins);
     free(x->uses); free(x->hash);
     free(x);
 }
@@ -741,6 +749,58 @@ static void state_defaults(struct rcmd *x)
     for (int s = 0; s < NSTAGES; s++) x->s[s].table_dirty = x->s[s].uses_dirty = 1;
 }
 
+/* an optimal-tiled 2D image of t's size and format that no other attachment of this pass has */
+static struct nvg_texture *standin_get(struct rcmd *x, const struct nvg_texture *t)
+{
+    for (size_t i = 0; i < x->nstandins; i++) {
+        struct standin *s = &x->standins[i];
+        if (s->pass != x->pass && s->t->desc.width == t->desc.width && s->t->desc.height == t->desc.height &&
+            s->t->desc.pixel_format == t->desc.pixel_format) { s->pass = x->pass; return s->t; }
+    }
+    if (nvg_grow((void **)&x->standins, &x->capstandins, x->nstandins + 1, sizeof *x->standins)) return NULL;
+    struct nvg_texture_desc td = { NVG_TEX_2D, t->desc.pixel_format, t->desc.width, t->desc.height, 1, 1, 1, 1,
+                                   NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
+    struct nvg_texture *n = NULL;
+    char why[160];
+    if (nvg_texture_create(x->c->d, &td, &n, why, sizeof why)) return NULL;
+    x->standins[x->nstandins++] = (struct standin){ n, x->pass };
+    return n;
+}
+
+static int standin_swap(struct rcmd *x, struct nvg_texture **tex, VkImageView *view, struct nvg_hz_use *use,
+                        struct nvg_texture **linear)
+{
+    struct nvg_texture *s = standin_get(x, *tex);
+    if (!s) return -1;
+    VkImageView v = nvg_texture_attachment_view(x->c->d, s, 0, 0, 1);
+    if (!v) return -1;
+    struct nvg_hz_use u = nvg_texture_use(s, 0, 1, 0, 1, use->stages, use->access, use->layout);
+    *linear = *tex; *tex = s; *view = v; *use = u;
+    return 0;
+}
+
+/* NVIDIA's 3D engine faults (Xid 69, and the command buffer never completes) drawing to a pitch-linear colour target beside
+ * a depth/stencil or a block-linear colour target, and a resolve into a linear image lands in block-linear order (K1 12-dic,
+ * ControlCenter drawing into its IOSurface). Such attachments are drawn to an optimal stand-in, copied in if the pass loads
+ * and back at the end if it stores. */
+static int standins_begin(struct rcmd *x, char *why, size_t why_len)
+{
+    if (!nvg_texture_is_linear || !nvg_texture_create || !nvg_blit_copy_texture) return 0;
+    int beside = x->depth.tex != NULL || x->stencil.tex != NULL;
+    for (uint32_t i = 0; i < x->ncolor; i++)
+        if (x->color[i].tex && !nvg_texture_is_linear(x->color[i].tex)) beside = 1;
+    x->pass++;
+    for (uint32_t i = 0; i < x->ncolor; i++) {
+        struct att *a = &x->color[i];
+        if (!a->tex) continue;
+        if (beside && nvg_texture_is_linear(a->tex) && standin_swap(x, &a->tex, &a->view, &a->use, &a->linear))
+            REFUSE("color attachment %u: no optimal stand-in for the linear texture", i);
+        if (a->res && nvg_texture_is_linear(a->res) && standin_swap(x, &a->res, &a->res_view, &a->res_use, &a->res_linear))
+            REFUSE("color attachment %u: no optimal stand-in for the linear resolve texture", i);
+    }
+    return 0;
+}
+
 int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, char *why, size_t why_len)
 {
     nvg_say(why, why_len, "ok");
@@ -800,11 +860,18 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     if (ext.width > lim->maxFramebufferWidth || ext.height > lim->maxFramebufferHeight || layers > lim->maxFramebufferLayers)
         REFUSE("render target %ux%u x %u layers past the device's limits", ext.width, ext.height, layers);
     x->extent = ext; x->layers = layers; x->samples = samples;
+    if (standins_begin(x, why, why_len)) return -1;
     x->vis_buffer = p->visibility_buffer;
     x->vis_pass = x->vis_segment = x->nvis; x->vis_active = 0;
     x->active = 1; x->segment = 0; x->seg = VK_NULL_HANDLE;
     uses_reset(x);
     state_defaults(x);
+    for (uint32_t i = 0; i < x->ncolor; i++) {
+        const struct att *a = &x->color[i];
+        if (!a->linear || a->load != NVG_LOAD_LOAD) continue;
+        const uint32_t origin[3] = { 0, 0, 0 }, size[3] = { a->linear->desc.width, a->linear->desc.height, 1 };
+        nvg_blit_copy_texture(c, a->linear, 0, 0, origin, size, a->tex, 0, 0, origin);
+    }
     return 0;
 }
 
@@ -1019,6 +1086,14 @@ static void segment_end(struct rcmd *x, int last)
                                        q->offset, 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
         }
         x->vis_segment = x->nvis;
+    }
+    for (uint32_t k = 0; last && k < x->ncolor; k++) {   /* the stand-ins go back to their linear textures */
+        const struct att *a = &x->color[k];
+        const uint32_t origin[3] = { 0, 0, 0 }, size[3] = { x->extent.width, x->extent.height, 1 };
+        if (a->linear && (a->store == NVG_STORE_STORE || a->store == NVG_STORE_STORE_AND_RESOLVE || a->store == NVG_STORE_UNKNOWN))
+            nvg_blit_copy_texture(c, a->tex, 0, 0, origin, size, a->linear, 0, 0, origin);
+        if (a->res_linear && resolves(a))
+            nvg_blit_copy_texture(c, a->res, 0, 0, origin, size, a->res_linear, 0, 0, origin);
     }
     return;
 oom:
