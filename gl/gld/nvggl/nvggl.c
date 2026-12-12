@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nvggl_names.h"
+#include "nvggl_int.h"
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -47,12 +48,12 @@ struct nvggl_regs {               /* nvggl_forward.S's frame, from rbp-192 */
 };
 
 static void *g_target[NVGGL_COUNT];
+static unsigned g_i_attach = NVGGL_COUNT, g_i_update = NVGGL_COUNT, g_i_flush = NVGGL_COUNT;
 static unsigned long g_calls[NVGGL_COUNT];
 static unsigned g_resolved;
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 
-static void nvggl_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-static void nvggl_log(const char *fmt, ...)
+void nvggl_log(const char *fmt, ...)
 {
     char b[960];
     va_list ap;
@@ -137,6 +138,12 @@ static void nvggl_load(void)
         g_target[i] = dlsym(h, nvggl_names[i]);
 #endif
     for (unsigned i = 0; i < NVGGL_COUNT; i++) {
+        if (!strcmp(nvggl_names[i], "gldAttachDrawable"))
+            g_i_attach = i;
+        else if (!strcmp(nvggl_names[i], "gldUpdateDispatch"))
+            g_i_update = i;
+        else if (!strcmp(nvggl_names[i], "gldFlushContext"))
+            g_i_flush = i;
         if (g_target[i])
             g_resolved++;
         else
@@ -201,6 +208,10 @@ __attribute__((visibility("hidden"))) void *nvggl_spy(unsigned i, const struct n
     int logged = n <= NVGGL_LOG_FIRST;
     if (logged)
         nvggl_log_args(i, n, r, stack);
+#ifdef NVGGL_NVIDIA
+    if (i == g_i_flush)
+        nvggl_nv_flush();
+#endif
     if (nvggl_call_through[i]) {
         int d = t_depth++;
         if (d < NVGGL_DEPTH) {
@@ -227,6 +238,10 @@ __attribute__((visibility("hidden"))) void *nvggl_spy(unsigned i, const struct n
 __attribute__((visibility("hidden"))) void nvggl_spy_post(unsigned i, const struct nvggl_regs *r, uint64_t ret)
 {
     int d = --t_depth;
+#ifdef NVGGL_NVIDIA
+    if (i == g_i_attach || i == g_i_update)
+        nvggl_nv_after_update(nvggl_names[i]);
+#endif
     if (d < 0 || d >= NVGGL_DEPTH)
         return;
     struct nvggl_frame *f = &t_stack[d];

@@ -11,7 +11,8 @@ H=$(cd "$(dirname "$0")" && pwd)
 O=$HOME/xnu-nvg-work/nvggl-k1-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$O"
 B=$H/build
 say() { echo "$*" | tee -a "$O/resumen.txt"; }
-back() { sudo "$B/nvggl_publish" apple > "$O/6-apple.txt" 2>&1; say "6 $(cat "$O/6-apple.txt")"; }
+back() { sudo "$B/nvggl_publish" apple > "$O/6-apple.txt" 2>&1; sudo "$H/nvggl_install.sh" apps > /dev/null 2>&1
+        say "6 $(cat "$O/6-apple.txt"); NVIDIA GL list cleared"; }
 start=$(date '+%Y-%m-%d %H:%M:%S')
 "$H/build_nvggl_macos.sh" > "$O/1-build.txt" 2>&1 \
   && clang -arch x86_64 -mmacosx-version-min=13.0 -Wall -Werror -O1 "$H/nvggl_publish.c" -framework IOKit \
@@ -26,6 +27,8 @@ sudo "$B/nvggl_publish" apple > "$O/3a-apple.txt" 2>&1
 perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/3b-probe-apple.txt" 2>&1
 say "3b baseline Apple rc=$? $(grep -E '^GLD_SPY_PROBE' "$O/3b-probe-apple.txt" | grep -v ' image ' | head -8 | tr '\n' ' ')"
 trap back EXIT
+sudo "$H/nvggl_install.sh" apps "gld_spy_probe present" > "$O/3c-apps.txt" 2>&1
+say "3c $(cat "$O/3c-apps.txt")"
 sudo "$B/nvggl_publish" nvgl > "$O/3-publish.txt" 2>&1
 say "3 $(cat "$O/3-publish.txt")"
 grep -q '^NVGGL_PUBLISH PASS' "$O/3-publish.txt" || { say "NVGGL_K1 FAIL publish"; exit 1; }
@@ -40,9 +43,10 @@ sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
 log show --start "$start" --style compact --predicate 'process == "gld_spy_probe"' > "$O/5-probe-process.log" 2>&1
 say "5 $(grep -c 'NVGGL mapped' "$O/5-nvggl.log") processes mapped NVGGL ($(grep -oE 'mapped in pid [0-9]+' "$O/5-nvggl.log" | head -5 | tr '\n' ' ')); $(grep -c '#1 gld' "$O/5-nvggl.log") gld entry points logged; $(grep -oE 'forwarder: [0-9]+/[0-9]+' "$O/5-nvggl.log" | sort | uniq -c | tr '\n' ' ')"
+say "5n $(grep -E 'NVGGL NVIDIA' "$O/5-nvggl.log" | sed 's/^.*nvggl\] //' | head -8 | tr '\n' ';')"
 loaded=$(grep -c 'nvggl=1' "$O/4-probe.txt")
 if [ "$loaded" -gt 0 ] && grep -q 'forwarder: 134/134' "$O/5-nvggl.log" && grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt"; then
-  say "NVGGL_K1 PASS (GLEngine loaded NVGGL; Apple's GL drew through it) $O"
+  say "NVGGL_K1 PASS (GLEngine loaded NVGGL; $(grep -q 'version=\"[^\"]*NVIDIA' "$O/4-probe.txt" && grep -q 'NVIDIA took context' "$O/5-nvggl.log" && echo "NVIDIA's GL drew" || echo "Apple's GL drew") through it) $O"
 else
   say "NVGGL_K1 FAIL nvggl_loaded=$loaded (see $O) $O"
 fi

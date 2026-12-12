@@ -17,10 +17,22 @@ fail() { echo "NVGGL_BUILD FAIL $*"; exit 1; }
 nm -gU -arch x86_64 "$APPLE/Contents/MacOS/AppleMetalOpenGLRenderer" | awk '{print $3}' | sort > "$O/gen/apple.txt" \
   || fail "nm of $APPLE"
 sort "$EXPORTS" | diff - "$O/gen/apple.txt" > "$O/gen/apple.diff" || fail "Apple's renderer exports differ from $EXPORTS (see $O/gen/apple.diff)"
-# 2. stubs and the bundle
+# 2. stubs, the GL dispatch thunks from this Mac's SDK (E4b-1) and the bundle: forwarders + NVIDIA takeover (nvggl_nvidia.c,
+#    only for processes in NVGGL.apps) + NGI and the EGL host compiled in. Exports: exactly Apple's list.
+X=$(cd "$H/../../.." && pwd)
+VK=""
+for d in "$X/vendor-local/Vulkan-Headers/include" "$HOME/xnu-nvg/vendor-local/Vulkan-Headers/include"; do
+  [ -f "$d/vulkan/vulkan.h" ] && { VK=$d; break; }
+done
+[ -n "$VK" ] || fail "vulkan.h not found (vendor-local/Vulkan-Headers/include here or in ~/xnu-nvg)"
 python3 -I "$H/gen_forward.py" "$EXPORTS" "$O/gen"
-clang -arch x86_64 -mmacosx-version-min=11.0 -std=gnu11 -Wall -Wextra -Werror -O2 -g -fvisibility=hidden -bundle \
-  -I "$O/gen" "$H/nvggl.c" "$O/gen/nvggl_forward.S" -framework CoreFoundation -o "$B/Contents/MacOS/NVGGL"
+SDK=$(xcrun --sdk macosx --show-sdk-path)
+python3 -I "$H/../gen_dispatch.py" --headers "$SDK/System/Library/Frameworks/OpenGL.framework/Headers" --out "$O/gen" > /dev/null \
+  || fail "gen_dispatch"
+clang -arch x86_64 -mmacosx-version-min=13.0 -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-parameter \
+  -O2 -g -fvisibility=hidden -bundle -DNVGGL_NVIDIA -I "$O/gen" -I "$H" -I "$X/include" -I "$X/gl/egl" -I "$VK" \
+  "$H/nvggl.c" "$H/nvggl_nvidia.c" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" "$O/gen/nvggl_forward.S" \
+  -Wl,-exported_symbols_list,"$O/gen/apple.txt" -framework CoreFoundation -framework OpenGL -o "$B/Contents/MacOS/NVGGL"
 nm -gU "$B/Contents/MacOS/NVGGL" | awk '{print $3}' | sort | diff - "$O/gen/apple.txt" > /dev/null \
   || fail "NVGGL does not export exactly Apple's symbols"
 # 3. Info.plist: Apple's, renamed
