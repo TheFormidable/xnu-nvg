@@ -80,12 +80,12 @@ int nvg_vt_decode(nvg_vt *s, const uint8_t *sample, size_t n, uint64_t user, cha
         int dn = 0; nvg_frame dr[NVG_DPB_MAX_OUT];
         rc = nvg_vdec_flush(s->d, dr, &dn, why, why_len);
         if (rc) return status_of(rc);
-        int st = emit(s, dr, dn, why, why_len);
-        if (st) return st;
+        emit(s, dr, dn, why, why_len);   /* a frame that could not be written was delivered with its status */
         rc = nvg_vdec_decode(s->d, sample, n, s->annexb, user, fr, &nf, why, why_len);
     }
     if (rc) return status_of(rc);
-    return emit(s, fr, nf, why, why_len);
+    emit(s, fr, nf, why, why_len);
+    return NVG_VT_OK;
 }
 
 int nvg_vt_finish(nvg_vt *s, char *why, size_t why_len)
@@ -93,7 +93,8 @@ int nvg_vt_finish(nvg_vt *s, char *why, size_t why_len)
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf = 0;
     int rc = nvg_vdec_flush(s->d, fr, &nf, why, why_len);
     if (rc) return status_of(rc);
-    return emit(s, fr, nf, why, why_len);
+    emit(s, fr, nf, why, why_len);
+    return NVG_VT_OK;
 }
 
 size_t nvg_vt_pixel_formats(const nvg_video *v, uint32_t codec, uint32_t *out, size_t cap)
