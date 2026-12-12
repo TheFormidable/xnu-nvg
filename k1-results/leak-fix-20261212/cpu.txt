@@ -1,0 +1,1967 @@
+NVG_SHARED_DEVICE_NATIVE client=0xc1d000a1 share=0xc1d0009f native_object=0xcaf00000
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000a1 native_object=0xcaf00000
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000a2 native_object=0xcaf00000
+NVG_ADVANCED_DEVICE_NATIVE client=0xc1d000a2 native_object=0xcaf00000 va_size=0x10000000000
+NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0xc1d000a2 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+NVG_BINAPI_REFUSED_INPUT client=0xc1d000a2 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbeef000c memory=0x8 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80000 engine=1 flags=0x0 entries=32768 fifo=0x4020000 ctx=0xcef00000 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7fe00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0x4100000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fc00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4160000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fa00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x0,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=0 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x1,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=1 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x2,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=2 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x3,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=3 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=13 client=0xc1d000a2 device=0xbeef0003 event_fd=13 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15446
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=14 client=0xc1d000a2 device=0xbeef0003 event_fd=14 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15447
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=15 client=0xc1d000a2 device=0xbeef0003 event_fd=15 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15448
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=16 client=0xc1d000a2 device=0xbeef0003 event_fd=16 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15449
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=17 client=0xc1d000a2 device=0xbeef0003 event_fd=17 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15450
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0xbeef0404 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x3800000c data=13
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800000c parent=subdevice via=device file_index=15446
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef4900 object=0xbeef0400 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x9 data=14
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15447
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef4901 object=0xbeef0401 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x9 data=15
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15448
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef4902 object=0xbeef0402 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x9 data=16
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15449
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef4903 object=0xbeef0403 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x9 data=17
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15450
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x4280000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MEMFD_INPUT diagnostic_only=1 name_present=1 flags=0x13
+NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=12288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=12288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=12288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbeee000c memory=0x25 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80002 engine=1 flags=0x0 entries=32768 fifo=0x4570000 ctx=0xcef00080 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7f800 error=0xbeee000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0x45d0000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7f600 error=0xbeee000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4630000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7f400 error=0xbeee000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeee0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeee0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeee0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x46c0000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=20 client=0xc1d000a2 device=0xbeef0003 event_fd=20 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15477
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x2f event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=20
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15477
+NVG_EVENT_NOTIFICATION_NATIVE event=35 action=2 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=21 client=0xc1d000a2 device=0xbeef0003 event_fd=21 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15479
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x31 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=21
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15479
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=22 client=0xc1d000a2 device=0xbeef0003 event_fd=22 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15480
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x32 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=22
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15480
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=23 client=0xc1d000a2 device=0xbeef0003 event_fd=23 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15483
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x34 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=23
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15483
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=24 client=0xc1d000a2 device=0xbeef0003 event_fd=24 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15484
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x35 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=24
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15484
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=25 client=0xc1d000a2 device=0xbeef0003 event_fd=25 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15485
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x36 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=25
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15485
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=26 client=0xc1d000a2 device=0xbeef0003 event_fd=26 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15486
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x37 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=26
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15486
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=27 client=0xc1d000a2 device=0xbeef0003 event_fd=27 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15487
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x38 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=27
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15487
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbeed000c memory=0x3b flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4b30000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7f200 error=0xbeed000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeed0101 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=channel flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=28 client=0xc1d000a2 device=0xbeef0003 event_fd=28 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15496
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x4a event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=28
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15496
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbeec000c memory=0x4f flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80003 engine=1 flags=0x0 entries=32768 fifo=0x4e40000 ctx=0xcef000c0 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7f000 error=0xbeec000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80003 engine=1 flags=0x10000010 entries=32768 fifo=0x4ea0000 ctx=0xcef000c1 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7ee00 error=0xbeec000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeec0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x4f30000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=29 client=0xc1d000a2 device=0xbeef0003 event_fd=29 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15513
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x5c event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x10000008 data=29
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x10000008 parent=subdevice via=control file_index=15513
+NVG_EVENT_NOTIFICATION_NATIVE event=8 action=2 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=32 client=0xc1d000a2 device=0xbeef0003 event_fd=32 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15515
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x60 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=32
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15515
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=33 client=0xc1d000a2 device=0xbeef0003 event_fd=33 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15518
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x61 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=33
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15518
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4194304 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4194304 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4194304 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000a2 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15520
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x67 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=34
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15520
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=34 client=0xc1d000a2 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15520
+device NVIDIA GeForce RTX 5050 on NVGAccelerator
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000a2 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15522
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x67 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=34
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15522
+ok   IOSurfaceCreate BGRA 256x128
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=70 plane=0x0 size=0x20000 granted=0x20000 block=0x8e
+NVG_SURFACE_DUP rc=0 status=0x0
+ok   newTextureWithDescriptor:iosurface:plane: (row 1024)
+ok   texture.iosurface and iosurfacePlane
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=67108864 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=67108864 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=67108864 bar1=0 guest_flags=0x8000 hdevice=subdevice
+ok   surface-read: the GPU sees what the CPU wrote (first wrong byte -1)
+ok   surface-write: an IOSurface lock reads what the GPU wrote (first wrong byte -1)
+ok   render-clear: render command encoder
+ok   render-clear: status 4 
+ok   render-clear: green everywhere, read by the GPU (first wrong byte -1)
+ok   render-clear: green everywhere, read by an IOSurface lock (first wrong byte -1)
+ok   IOSurfaceCreate '420v' 128x64, two planes
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=75 plane=0x0 size=0x2000 granted=0x10000 block=0x8f
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=75 plane=0x1 size=0x1000 granted=0x10000 block=0x90
+NVG_SURFACE_DUP rc=0 status=0x0
+ok   nv12: R8 texture on plane 0 and RG8 texture on plane 1
+ok   nv12: each plane read back at its own offset (first wrong byte -1 / -1)
+ok   formats BGRA/BGRA8Unorm: IOSurfaceCreate 200x96 (832 bytes a row)
+ok   formats BGRA/BGRA8Unorm: texture
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=35 client=0xc1d000a2 device=0xbeef0003 event_fd=35 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15529
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x6f event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=35
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15529
+ok   formats BGRA/BGRA8Unorm: the GPU reads what the CPU wrote (first wrong byte -1)
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x0 hdevice=subdevice
+ok   formats BGRA/BGRA8Unorm: a lock reads what the GPU wrote (first wrong byte -1)
+ok   formats BGRA/BGRA8Unorm_sRGB: IOSurfaceCreate 200x96 (832 bytes a row)
+ok   formats BGRA/BGRA8Unorm_sRGB: texture
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x8000 hdevice=subdevice
+ok   formats BGRA/BGRA8Unorm_sRGB: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats BGRA/BGRA8Unorm_sRGB: a lock reads what the GPU wrote (first wrong byte -1)
+ok   formats RGhA/RGBA16Float: IOSurfaceCreate 200x96 (1600 bytes a row)
+ok   formats RGhA/RGBA16Float: texture
+ok   formats RGhA/RGBA16Float: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats RGhA/RGBA16Float: a lock reads what the GPU wrote (first wrong byte -1)
+ok   formats l10r/BGR10A2Unorm: IOSurfaceCreate 200x96 (832 bytes a row)
+ok   formats l10r/BGR10A2Unorm: texture
+ok   formats l10r/BGR10A2Unorm: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats l10r/BGR10A2Unorm: a lock reads what the GPU wrote (first wrong byte -1)
+ok   formats L008/R8Unorm: IOSurfaceCreate 200x96 (256 bytes a row)
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=83 plane=0x0 size=0x6000 granted=0x10000 block=0x91
+NVG_SURFACE_DUP rc=0 status=0x0
+ok   formats L008/R8Unorm: texture
+ok   formats L008/R8Unorm: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats L008/R8Unorm: a lock reads what the GPU wrote (first wrong byte -1)
+ok   formats 2C08/RG8Unorm: IOSurfaceCreate 200x96 (448 bytes a row)
+ok   formats 2C08/RG8Unorm: texture
+ok   formats 2C08/RG8Unorm: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats 2C08/RG8Unorm: a lock reads what the GPU wrote (first wrong byte -1)
+ok   formats BGRA sRGB view: texture and view
+ok   formats BGRA sRGB view: the view reads the surface's bytes (first wrong byte -1)
+ok   formats 420f: IOSurfaceCreate 128x64
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=86 plane=0x0 size=0x2000 granted=0x10000 block=0x92
+NVG_SURFACE_DUP rc=0 status=0x0
+ok   formats 420f plane 0/R8Unorm: texture
+ok   formats 420f plane 0/R8Unorm: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats 420f plane 0/R8Unorm: a lock reads what the GPU wrote (first wrong byte -1)
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=86 plane=0x1 size=0x1000 granted=0x10000 block=0x93
+NVG_SURFACE_DUP rc=0 status=0x0
+ok   formats 420f plane 1/RG8Unorm: texture
+ok   formats 420f plane 1/RG8Unorm: the GPU reads what the CPU wrote (first wrong byte -1)
+ok   formats 420f plane 1/RG8Unorm: a lock reads what the GPU wrote (first wrong byte -1)
+ok   xproc: global IOSurface
+NVG_SHARED_DEVICE_NATIVE client=0xc1d000a6 share=0xc1d000a4 native_object=0xcaf00000
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000a6 native_object=0xcaf00000
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000a7 native_object=0xcaf00000
+NVG_ADVANCED_DEVICE_NATIVE client=0xc1d000a7 native_object=0xcaf00000 va_size=0x10000000000
+NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0xc1d000a7 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+NVG_BINAPI_REFUSED_INPUT client=0xc1d000a7 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a7 object=0xbeef000c memory=0x8 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80000 engine=1 flags=0x0 entries=32768 fifo=0x4020000 ctx=0xcef00000 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7fe00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0x4100000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fc00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4160000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fa00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x0,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=0 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x1,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=1 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x2,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=2 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x3,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=3 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=13 client=0xc1d000a7 device=0xbeef0003 event_fd=13 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15604
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=14 client=0xc1d000a7 device=0xbeef0003 event_fd=14 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15605
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=15 client=0xc1d000a7 device=0xbeef0003 event_fd=15 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15606
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=16 client=0xc1d000a7 device=0xbeef0003 event_fd=16 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15607
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=17 client=0xc1d000a7 device=0xbeef0003 event_fd=17 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15608
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0xbeef0404 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x3800000c data=13
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800000c parent=subdevice via=device file_index=15604
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef4900 object=0xbeef0400 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x9 data=14
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15605
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef4901 object=0xbeef0401 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x9 data=15
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15606
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef4902 object=0xbeef0402 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x9 data=16
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15607
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef4903 object=0xbeef0403 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x9 data=17
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=device file_index=15608
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x4280000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MEMFD_INPUT diagnostic_only=1 name_present=1 flags=0x13
+NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=12288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=12288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=12288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a7 object=0xbeee000c memory=0x25 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80002 engine=1 flags=0x0 entries=32768 fifo=0x4570000 ctx=0xcef00080 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7f800 error=0xbeee000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0x45d0000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7f600 error=0xbeee000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4630000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7f400 error=0xbeee000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeee0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeee0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeee0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x46c0000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=20 client=0xc1d000a7 device=0xbeef0003 event_fd=20 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15631
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x2f event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=20
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15631
+NVG_EVENT_NOTIFICATION_NATIVE event=35 action=2 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=21 client=0xc1d000a7 device=0xbeef0003 event_fd=21 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15632
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x31 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=21
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15632
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=22 client=0xc1d000a7 device=0xbeef0003 event_fd=22 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15633
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x32 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=22
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15633
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=23 client=0xc1d000a7 device=0xbeef0003 event_fd=23 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15635
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x34 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=23
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15635
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=24 client=0xc1d000a7 device=0xbeef0003 event_fd=24 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15636
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x35 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=24
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15636
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=25 client=0xc1d000a7 device=0xbeef0003 event_fd=25 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15637
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x36 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=25
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15637
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=26 client=0xc1d000a7 device=0xbeef0003 event_fd=26 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15638
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x37 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=26
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15638
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=27 client=0xc1d000a7 device=0xbeef0003 event_fd=27 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15639
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x38 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=27
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15639
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a7 object=0xbeed000c memory=0x3b flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4b30000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7f200 error=0xbeed000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeed0101 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=channel flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=28 client=0xc1d000a7 device=0xbeef0003 event_fd=28 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15650
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x4a event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=28
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15650
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a7 object=0xbeec000c memory=0x4f flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80003 engine=1 flags=0x0 entries=32768 fifo=0x4e40000 ctx=0xcef000c0 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7f000 error=0xbeec000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80003 engine=1 flags=0x10000010 entries=32768 fifo=0x4ea0000 ctx=0xcef000c1 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7ee00 error=0xbeec000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeec0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x4f30000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=29 client=0xc1d000a7 device=0xbeef0003 event_fd=29 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15665
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x5c event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x10000008 data=29
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x10000008 parent=subdevice via=control file_index=15665
+NVG_EVENT_NOTIFICATION_NATIVE event=8 action=2 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=32 client=0xc1d000a7 device=0xbeef0003 event_fd=32 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15667
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x60 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=32
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15667
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=33 client=0xc1d000a7 device=0xbeef0003 event_fd=33 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15670
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x61 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=33
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15670
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4194304 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4194304 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4194304 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000a7 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15672
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x67 event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=34
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15672
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=34 client=0xc1d000a7 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15672
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=87 plane=0x0 size=0x20000 granted=0x20000 block=0x94
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=34 client=0xc1d000a7 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15675
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x6a event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=34
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15675
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=35 client=0xc1d000a7 device=0xbeef0003 event_fd=35 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15676
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a7 parent=0xbeef0004 object=0x6b event_client=0xc1d000a7 resource=0x0 class=0x79 index=0x38000023 data=35
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15676
+ok   xproc: the child committed its write (xproc-child: committed)
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=87 plane=0x0 size=0x20000 granted=0x20000 block=0x94
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_EVENT_TRIGGER_FIFO_NATIVE rc=0 status=0x0
+NVG_EVENT_TRIGGER_FIFO_NATIVE rc=0 status=0x0
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=35 client=0xc1d000a7 device=0xbeef0003 event_fd=35 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15676
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=34 client=0xc1d000a7 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15675
+xproc: the read took 302.2 ms (the child's write was in flight for ~300 ms)
+NVG_EVENT_TRIGGER_FIFO_NATIVE rc=0 status=0x0
+ok   xproc: the parent's GPU read sees the child's green (first wrong byte -1)
+ok   xproc: the parent's commit waited for the child's write hold (302.2 ms)
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=33 client=0xc1d000a7 device=0xbeef0003 event_fd=33 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15670
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=32 client=0xc1d000a7 device=0xbeef0003 event_fd=32 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15667
+NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg
+NVG_EVENT_NOTIFICATION_NATIVE event=8 action=0 rc=0 status=0x0
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=29 client=0xc1d000a7 device=0xbeef0003 event_fd=29 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15665
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0006 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0006 rc=0 status=0x0
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=20 client=0xc1d000a7 device=0xbeef0003 event_fd=20 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15631
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=21 client=0xc1d000a7 device=0xbeef0003 event_fd=21 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15632
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=22 client=0xc1d000a7 device=0xbeef0003 event_fd=22 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15633
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=23 client=0xc1d000a7 device=0xbeef0003 event_fd=23 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15635
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=24 client=0xc1d000a7 device=0xbeef0003 event_fd=24 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15636
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=25 client=0xc1d000a7 device=0xbeef0003 event_fd=25 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15637
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=26 client=0xc1d000a7 device=0xbeef0003 event_fd=26 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15638
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=27 client=0xc1d000a7 device=0xbeef0003 event_fd=27 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15639
+NVG_ORPHAN_NOTIFIER_FREE_ACK object=0xbeed000c
+NVG_EVENT_NOTIFICATION_NATIVE event=35 action=0 rc=0 status=0x0
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=28 client=0xc1d000a7 device=0xbeef0003 event_fd=28 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15650
+NVG_ENGINE_UNMAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ORPHAN_NOTIFIER_FREE_ACK object=0xbeec000c
+NVG_ENGINE_UNMAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ORPHAN_NOTIFIER_FREE_ACK object=0xbeee000c
+NVG_WATCHDOG_NATIVE cmd=0x2080220c rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x2080220c rc=0 status=0x0
+xproc-child: status 4
+ok   xproc: the child ended with 0
+objc[4410]: Class NVGMTLNoCopyBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aec80) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5c80). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLArgumentEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aecd0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5cd0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLReflectBox is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aed20) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5d20). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLArrayType is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aed70) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5d70). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLStructMember is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aede8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5de8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLStructType is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aed98) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5d98). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLBinding is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aee60) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5e60). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLArgument is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aeeb0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5eb0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLComputeReflection is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aef00) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5f00). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLNoCopyRelease is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aef50) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5f50). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLUploadedBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aefc8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5fc8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLComputeCommandEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9aeff0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c5ff0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLBlitCommandEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af040) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6040). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLEncoderInfo is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af0b8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c60b8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLCommandBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af0e0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c60e0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLCommandQueue is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af130) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6130). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLArchitecture is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af180) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6180). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLDevice is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af1d0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c61d0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLIndirectCommandBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af220) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6220). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLIndirectRenderCommand is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af248) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6248). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLIndirectComputeCommand is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af270) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6270). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTL4CommandAllocator is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af310) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTL4ArgumentTable is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af360) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6360). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLRenderSubEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af3d8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c63d8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLParallelRenderCommandEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af400) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6400). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLBinaryArchive is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af450) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6450). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLPresentKernel is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af4c8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c64c8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLSurfaceTexture is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af4f0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c64f0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLSurfaceBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af540) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6540). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLDeferredPresent is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af5b8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c65b8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLAccelerationStructure is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af5e0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c65e0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLAccelerationStructureCommandEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af630) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6630). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLRenderPipelineState is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af680) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6680). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLRenderReflection is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af6d0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c66d0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLDepthStencilState is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af720) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6720). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLRenderCommandEncoder is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af770) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6770). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af7c0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c67c0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLFunction is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af810) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6810). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLLibrary is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af860) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6860). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLComputePipelineState is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af8b0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c68b0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLFence is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af900) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6900). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLEvent is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af950) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6950). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLBridgeSignal is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9af9c8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c69c8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLCounter is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afa18) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6a18). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLCounterSet is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afa40) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6a40). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLCounterSampleBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afa90) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6a90). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLLogContainer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afb08) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6b08). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLTexture is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afb30) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6b30). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLSamplerState is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afb80) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6b80). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLHeap is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afbd0) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6bd0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLHeapBuffer is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afbf8) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6bf8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[4410]: Class NVGMTLStaticSamplers is implemented in both ~/xnu-nvg/build/nvgmetal-leak/install/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x10d9afc70) and /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x12b2c6c70). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbeea000c memory=0x7d flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80004 engine=1 flags=0x0 entries=32768 fifo=0xd900000 ctx=0xcef00100 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7ec00 error=0xbeea000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0xd960000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7ea00 error=0xbeea000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0xd9c0000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7e800 error=0xbeea000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeea0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeea0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeea0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0xde50000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=36 client=0xc1d000a2 device=0xbeef0003 event_fd=36 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15725
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x87 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=36
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15725
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=37 client=0xc1d000a2 device=0xbeef0003 event_fd=37 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15726
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x88 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=37
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15726
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=38 client=0xc1d000a2 device=0xbeef0003 event_fd=38 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15727
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x89 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=38
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15727
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=39 client=0xc1d000a2 device=0xbeef0003 event_fd=39 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15728
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x8a event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=39
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15728
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=40 client=0xc1d000a2 device=0xbeef0003 event_fd=40 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15729
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x8b event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=40
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15729
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=41 client=0xc1d000a2 device=0xbeef0003 event_fd=41 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15730
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x8c event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=41
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15730
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=42 client=0xc1d000a2 device=0xbeef0003 event_fd=42 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15731
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x8d event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=42
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15731
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=43 client=0xc1d000a2 device=0xbeef0003 event_fd=43 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15732
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x8e event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=43
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15732
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbee9000c memory=0x91 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0xe040000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7e600 error=0xbee9000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbee90101 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=channel flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=44 client=0xc1d000a2 device=0xbeef0003 event_fd=44 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15741
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0x9f event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=44
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15741
+NVG_TSG_NATIVE rc=0 status=0x0 va=own
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d000a2 object=0xbee8000c memory=0xa4 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80005 engine=1 flags=0x0 entries=32768 fifo=0xe2d0000 ctx=0xcef00140 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7e400 error=0xbee8000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80005 engine=1 flags=0x10000010 entries=32768 fifo=0xe330000 ctx=0xcef00141 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7e200 error=0xbee8000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbee80100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0xe3c0000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=30
+NVG_ZBC_ENTRY_NATIVE type=1 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=4 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=5 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=6 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=7 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=8 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=15 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=16 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=17 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=18 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=19 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=20 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=21 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=45 client=0xc1d000a2 device=0xbeef0003 event_fd=45 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15756
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0xb1 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x10000008 data=45
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x10000008 parent=subdevice via=control file_index=15756
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=48 client=0xc1d000a2 device=0xbeef0003 event_fd=48 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15758
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0xb5 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=48
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15758
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=49 client=0xc1d000a2 device=0xbeef0003 event_fd=49 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15761
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0xb6 event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=49
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15761
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4194304 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4194304 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4194304 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=50 client=0xc1d000a2 device=0xbeef0003 event_fd=50 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=15763
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d000a2 parent=0xbeef0004 object=0xbc event_client=0xc1d000a2 resource=0x0 class=0x79 index=0x38000023 data=50
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x38000023 parent=subdevice via=control file_index=15763
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=50 client=0xc1d000a2 device=0xbeef0003 event_fd=50 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15763
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=3 plane=0x0 size=0x4000 granted=0x10000 block=0x95
+NVG_SURFACE_DUP rc=0 status=0x0
+layer-format BGRA8Unorm: IOSurface 'BGRA' (0x42475241) bpe 4 bytesPerRow 256 planes 0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=71 plane=0x0 size=0x4000 granted=0x10000 block=0x96
+NVG_SURFACE_DUP rc=0 status=0x0
+layer-format BGRA8Unorm_sRGB: IOSurface 'BGRA' (0x42475241) bpe 4 bytesPerRow 256 planes 0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=88 plane=0x0 size=0x8000 granted=0x10000 block=0x97
+NVG_SURFACE_DUP rc=0 status=0x0
+layer-format RGBA16Float: IOSurface 'RGhA' (0x52476841) bpe 8 bytesPerRow 512 planes 0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=90 plane=0x0 size=0x4000 granted=0x10000 block=0x98
+NVG_SURFACE_DUP rc=0 status=0x0
+layer-format RGB10A2Unorm: IOSurface 'R10k' (0x5231306b) bpe 4 bytesPerRow 256 planes 0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=93 plane=0x0 size=0x4000 granted=0x10000 block=0x99
+NVG_SURFACE_DUP rc=0 status=0x0
+layer-format BGR10A2Unorm: IOSurface 'l10r' (0x6c313072) bpe 4 bytesPerRow 256 planes 0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=94 plane=0x0 size=0x100000 granted=0x100000 block=0x9a
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=6 plane=0x0 size=0x100000 granted=0x100000 block=0x9b
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=89 plane=0x0 size=0x100000 granted=0x100000 block=0x9e
+NVG_SURFACE_DUP rc=0 status=0x0
+window: 1800 frames, 1800 completed, 0 errors, 1800 presented handlers, 1799 presented, 60/60 read back right, 0 drawables without IOSurface
+ok   window: every frame's command buffer completed
+ok   window: every drawable's texture is an IOSurface texture
+ok   window: every frame read back has its colour
+ok   window: at least 90% of the frames presented (presentedTime > 0)
+NVGMETAL_PRESENT PASS 54/54
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=34 client=0xc1d000a2 device=0xbeef0003 event_fd=34 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=15522
+       33.07 real         2.31 user         1.74 sys
+           414633984  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              232248  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+              115726  involuntary context switches
+           469008384  peak memory footprint
+rc=0
