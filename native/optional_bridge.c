@@ -67,7 +67,7 @@ _Static_assert(R_COUNT <= 64, "refused_mask is 64 bits");
 static const char *const refused_name[R_COUNT] = {
     "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
     "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv",
-    "reference", "shmget", "shmat", "shmdt", "sigaction", "raise", "tcgetattr", "tcsetattr", "getaddrinfo",
+    "fork", "shmget", "shmat", "shmdt", "sigaction", "raise", "tcgetattr", "tcsetattr", "getaddrinfo",
     "getnameinfo", "gethostbyname", "getpeername", "getsockname", "sendto", "recvfrom",
     "vfork", "iopl", "setmntent", "sched_setaffinity", "pthread_setaffinity_np", "sched_getcpu", "fdopendir" };
 static atomic_ulong refused_mask;
@@ -143,7 +143,7 @@ int64_t nvg___getdelim(char **line, size_t *size, int delim, FILE *f) {
     return (int64_t)used;
 }
 
-/* ---------- process / reference ---------- */
+/* ---------- process / fork ---------- */
 int nvg_optional_execle(const char *path, const char *arg, ...) { (void)path; (void)arg; return refuse(R_EXECLE, 38); }
 int nvg_optional_execvp(const char *file, char *const argv[]) { (void)file; (void)argv; return refuse(R_EXECVP, 38); }
 
