@@ -1,0 +1,40 @@
+ORACLE a_bf_xor_u created
+ORACLE a_bf_xor_u-0 exported 7888 bytes key 3a2d78979db9fb161fcd164723f9b35505000000
+ORACLE compute a_bf_xor_n compute
+ORACLE a_bf_xor_n created
+ORACLE a_bf_xor_n-0 exported 7617 bytes key da3a33d7839108af5fbdd3488f1f1b1e05000000
+ORACLE compute a_bf_xchg_u compute
+ORACLE a_bf_xchg_u created
+ORACLE a_bf_xchg_u-0 exported 7743 bytes key d85e8cd4f8e24b787622055c7f9f47a305000000
+ORACLE compute a_bf_xchg_n compute
+ORACLE a_bf_xchg_n created
+ORACLE a_bf_xchg_n-0 exported 7561 bytes key 0a92e54edae582325b18c4b39814381605000000
+ORACLE compute a_bf_cas_u compute
+ORACLE a_bf_cas_u created
+ORACLE a_bf_cas_u-0 exported 7833 bytes key a0162c4245dd0c85141dee74c2bed48405000000
+ORACLE compute a_bf_cas_n compute
+ORACLE a_bf_cas_n created
+ORACLE a_bf_cas_n-0 exported 7698 bytes key cc66ee818a6e5b16f2763cb4d48fe05305000000
+ORACLE compute a_bf_iadd_u compute
+ORACLE a_bf_iadd_u created
+ORACLE a_bf_iadd_u-0 exported 7915 bytes key a1ad0ea74fd029208d5083d771bf06f305000000
+ORACLE compute a_bf_iadd_n compute
+ORACLE a_bf_iadd_n created
+ORACLE a_bf_iadd_n-0 exported 7662 bytes key b588ba88c86491d00edbfaac9d63417c05000000
+ORACLE compute a_bf_ixchg_u compute
+ORACLE a_bf_ixchg_u created
+ORACLE a_bf_ixchg_u-0 exported 7760 bytes key 06ecc1abd402f76f9af8e5c144e52d4e05000000
+ORACLE compute a_bf_ixchg_n compute
+ORACLE a_bf_ixchg_n created
+ORACLE a_bf_ixchg_n-0 exported 7579 bytes key 0ca1d933bb705df2aedd19286d1a9bef05000000
+ORACLE compute a_bf_icas_u compute
+ORACLE a_bf_icas_u created
+ORACLE a_bf_icas_u-0 exported 7847 bytes key da3ef46d58974e34850f2f2bbdea715d05000000
+ORACLE compute a_bf_icas_n compute
+ORACLE a_bf_icas_n created
+ORACLE a_bf_icas_n-0 exported 7702 bytes key 62d24245f4b6a6e3c042ac357244d83305000000
+ORACLE PASS
+o1: 52 layout dumps, 52 exports
+WindowServer before: 159 Fri Dec 11 22:19:10 2026    
+WindowServer after:  159 Fri Dec 11 22:19:10 2026    
+guard clean

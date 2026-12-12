@@ -1,0 +1,40 @@
+ORACLE tt_x created
+ORACLE tt_x-0 exported 7121 bytes key 3c06892f44f8b4033524060cccb4681301000000
+ORACLE tt_x-1 exported 10223 bytes key b3a96fbb67891705eccf64c3c616f19603000000
+ORACLE tt_x-2 exported 8684 bytes key 25ca6bc7d0757732d62fee3153ef790c00000000
+ORACLE tt_x-3 exported 9212 bytes key 5fc6f79fc9ac276d5bbc8df3363db3e004000000
+ORACLE tess ti_eq vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_eq created
+ORACLE ti_eq-0 exported 8938 bytes key d1a80c3a087e5c0d57846a037cda599904000000
+ORACLE ti_eq-1 exported 7001 bytes key 5881b46a35f0e418b27039e66e45712a01000000
+ORACLE ti_eq-2 exported 9725 bytes key 8e030f6c34d8114ad58ba1552e7f61ed03000000
+ORACLE ti_eq-3 exported 8418 bytes key 34b3840b780e058a60cdadae991e8bf800000000
+ORACLE tess ti_od vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_od created
+ORACLE ti_od-0 exported 6998 bytes key 5881b46a35f0e418b27039e66e45712a01000000
+ORACLE ti_od-1 exported 9724 bytes key 8e030f6c34d8114ad58ba1552e7f61ed03000000
+ORACLE ti_od-2 exported 8419 bytes key 34b3840b780e058a60cdadae991e8bf800000000
+ORACLE ti_od-3 exported 8943 bytes key 38005cc6353e73bee720685b25ef43cc04000000
+ORACLE tess ti_ev vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_ev created
+ORACLE ti_ev-0 exported 6998 bytes key 5881b46a35f0e418b27039e66e45712a01000000
+ORACLE ti_ev-1 exported 9724 bytes key 8e030f6c34d8114ad58ba1552e7f61ed03000000
+ORACLE ti_ev-2 exported 8420 bytes key 34b3840b780e058a60cdadae991e8bf800000000
+ORACLE ti_ev-3 exported 8941 bytes key 7584e1a9eb6d96b7f1971f9b9c8ca29f04000000
+ORACLE tess ti_cw vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_cw created
+ORACLE ti_cw-0 exported 6998 bytes key 5881b46a35f0e418b27039e66e45712a01000000
+ORACLE ti_cw-1 exported 9724 bytes key 8e030f6c34d8114ad58ba1552e7f61ed03000000
+ORACLE ti_cw-2 exported 8941 bytes key fa39a4c1573bdb75b7ed1e046ec23df904000000
+ORACLE ti_cw-3 exported 8419 bytes key 34b3840b780e058a60cdadae991e8bf800000000
+ORACLE tess ti_x vertex+control+evaluation+fragment, 2 control points
+ORACLE ti_x created
+ORACLE ti_x-0 exported 7123 bytes key 3c06892f44f8b4033524060cccb4681301000000
+ORACLE ti_x-1 exported 9939 bytes key 2d6dffd765e16f0a73f862cc7ba8a80c03000000
+ORACLE ti_x-2 exported 9195 bytes key 2c54cc053e0b272f73ccf7fb4087e1f504000000
+ORACLE ti_x-3 exported 8683 bytes key 25ca6bc7d0757732d62fee3153ef790c00000000
+ORACLE PASS
+o1: 80 layout dumps, 80 exports
+WindowServer before: 159 Fri Dec 11 22:19:10 2026    
+WindowServer after:  159 Fri Dec 11 22:19:10 2026    
+guard clean
