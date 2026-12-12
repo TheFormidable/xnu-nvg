@@ -22,12 +22,14 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as o:
             r = run(FIX, o, "--include", '"fixture_types.h"')
             self.assertEqual(r.returncode, 0, r.stdout)
-            self.assertIn("members 13, reached by a GL name 11 (3 of them only by a header prototype), no name reaches 2", r.stdout)
+            self.assertIn("members 16, reached by a GL name 13 (4 of them only by a header prototype or a suffix-less twin), no name reaches 3", r.stdout)
             m = json.loads((pathlib.Path(o) / "dispatch-map.json").read_text())
-            self.assertEqual(m["unserved"], ["apple_only", "twin"])   # twin: glTwinARB and glTwinEXT, ambiguous
+            self.assertEqual(m["unserved"], ["apple_only", "is_query_ARB", "twin"])   # twin: glTwinARB and glTwinEXT, ambiguous
             by = {x["member"]: x for x in m["map"]}
             self.assertEqual(by["tex_a"]["gl_names"], ["glTexA", "glTexAEXT"])
             self.assertEqual((by["bind_vertex_array"]["gl_names"], by["bind_vertex_array"]["how"]), (["glBindVertexArray"], "prototype"))
+            self.assertEqual(by["bind_buffer_ARB"]["gl_names"], ["glBindBuffer"])   # the member without its _ARB, name free
+            self.assertEqual(by["is_query_ARB"]["gl_names"], [])                     # glIsQuery is is_query's: not shared
             self.assertEqual(by["gen_samplers"]["gl_names"], ["glGenSamplers"])
             self.assertEqual(by["finish_fence"]["gl_names"], ["glFinishFenceAPPLE"])   # vendor suffix dropped from the GL name
             self.assertEqual(by["is_texture"]["params"], [["GLuint", "arg0"]])

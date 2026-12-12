@@ -17,6 +17,9 @@ typedef struct GLIFunctionDispatchRec {
     void (*bind_vertex_array)(GLIContext ctx, GLuint array);          /* only gl3.h names it */
     void (*gen_samplers)(GLIContext ctx, GLsizei n, GLuint *samplers);  /* only gl3.h names it */
     void (*finish_fence)(GLIContext ctx, GLuint fence);                 /* only glFinishFenceAPPLE */
+    void (*bind_buffer_ARB)(GLIContext ctx, GLuint b);                  /* glBindBuffer exists, no other member has it */
+    void (*is_query_ARB)(GLIContext ctx, GLuint q);                     /* glIsQuery is already another member's */
+    void (*is_query)(GLIContext ctx, GLuint q);
     void (*twin)(GLIContext ctx, GLint x);                              /* glTwinARB and glTwinEXT: ambiguous */
 } GLIFunctionDispatch;
 #endif
