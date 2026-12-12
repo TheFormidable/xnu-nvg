@@ -80,6 +80,10 @@ typedef struct nvg_frame {
 
 /* Can this hardware and build decode the stream the extradata (avcC/hvcC) or the Annex B parameter sets describe? Fills why when not. */
 int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *extradata, size_t n, int annexb, char *why, size_t why_len);
+/* The same, and what the H.264/HEVC SPS says (zeros for AV1/VP9, or when there is no usable SPS). interlaced: H.264 that may
+ * carry field pictures, which are only refused at the picture that has them. */
+typedef struct { int bit_depth, chroma /* 1 4:2:0 or monochrome, 2 4:2:2, 3 4:4:4 */, monochrome, interlaced; } nvg_vdec_traits;
+int nvg_vdec_probe_traits(nvg_video *v, int codec, const uint8_t *extradata, size_t n, int annexb, nvg_vdec_traits *t, char *why, size_t why_len);
 
 int nvg_vdec_create(nvg_video *v, int codec, nvg_vdec **out, char *why, size_t why_len);
 void nvg_vdec_destroy(nvg_vdec *d);
