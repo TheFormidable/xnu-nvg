@@ -813,8 +813,27 @@ static int decode_picture(nvg_vdec *d, const pic_in *pi, const nvg_cur *cur, con
     StdVideoDecodeH265ReferenceInfo h265_ri[NVG_DPB_MAX_REFS + 1], h265_si;
     memset(&h264_si, 0, sizeof h264_si); memset(&h265_si, 0, sizeof h265_si);
     int nref = cur->nrefs;
+    /* H.264: the order the references are given in (NVGVIDEO_H264_REFORDER, diagnosis on the GPU): 0 DPB slots,
+     * 1 short term by descending FrameNumWrap then long term (the order of FFmpeg's NVDEC path), 2 the reverse of 1 */
+    int order[NVG_DPB_MAX_REFS];
+    for (int i = 0; i < nref; i++) order[i] = i;
+    if (d->codec == NVG_VCODEC_H264) {
+        const char *e = getenv("NVGVIDEO_H264_REFORDER"); int mode = e ? atoi(e) : 0;
+        if (mode) {
+            const nvg_h264_sps *sp = &d->sps264[d->pps264[s264->pps_id].std.seq_parameter_set_id];
+            int32_t maxfn = 1 << (sp->std.log2_max_frame_num_minus4 + 4), key[NVG_DPB_MAX_REFS];
+            for (int i = 0; i < nref; i++) {
+                const nvg_ref *rf = &cur->refs[i];
+                int32_t w = (int32_t)rf->frame_num - ((int32_t)rf->frame_num > (int32_t)s264->frame_num ? maxfn : 0);
+                key[i] = rf->long_term ? -0x100000 - rf->lt_idx : w;       /* long term after every short term, by index */
+            }
+            for (int i = 1; i < nref; i++)
+                for (int j = i; j > 0 && key[order[j - 1]] < key[order[j]]; j--) { int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; }
+            if (mode == 2) for (int i = 0; i < nref / 2; i++) { int t = order[i]; order[i] = order[nref - 1 - i]; order[nref - 1 - i] = t; }
+        }
+    }
     for (int i = 0; i < nref; i++) {
-        const nvg_ref *rf = &cur->refs[i];
+        const nvg_ref *rf = &cur->refs[order[i]];
         ref_res[i] = (VkVideoPictureResourceInfoKHR){ VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, { d->cw, d->ch }, (uint32_t)rf->slot, d->dpb_view };
         void *pn = NULL;
         if (d->codec == NVG_VCODEC_H264) {
