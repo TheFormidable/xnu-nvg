@@ -45,3 +45,5 @@ Recomendación: medir A y B con la misma sonda (un BNDL mínimo que registre la 
 - NullMoth registra sus decodificadores desde el plugin Metal en cada proceso. Aquí: `NVGVideoDecoder_Register()` (`VTRegisterVideoDecoderWithInfo`, SPI) para avc1/hvc1/hev1. Con la GPU denegada por sandbox, `VTIsHardwareDecodeSupported` pasa a 1 y la sesión llega a `start_session`.
 - `gpu/vthw.sh` decodifica los clips así, sin instalar nada. Pendiente: que NVGMetal lo llame en los procesos que cargan VideoToolbox (no en WindowServer).
 - `VTCopyVideoDecoderList` y la conversión de formatos de VideoToolbox abren NVGMetal: una prueba «solo CPU» debe denegar `iokit-open`.
+- NVGMetal ya lo hace (`metal/frontal/NVGMTLVideo.m`). Al iniciar, el plugin rechaza H.264 entrelazado, monocromo y 4:2:2/4:4:4; medido con decodificadores de prueba: tras un rechazo en `start_session`, VideoToolbox pasa al siguiente. Comprobación en K1: `gpu/k1_video.sh antes|despues`.
+- Fuera por ahora: VTDecoderXPCService (decodifica para todas las apps). Una sesión creada antes de que NVGMetal registre el decodificador usa la CPU.
