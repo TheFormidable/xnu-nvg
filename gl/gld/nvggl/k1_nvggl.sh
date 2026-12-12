@@ -38,12 +38,12 @@ perl -e 'alarm 60; exec @ARGV' "$B/gld_spy_probe" > "$O/4-probe.txt" 2>&1; rc=$?
 sleep 1; sudo pkill -INT -x fs_usage; wait "$fsu" 2>/dev/null
 grep -E 'NVGGL|GPUBundles|Renderer|/Extensions/' "$O/4-fs_usage.txt" | awk '{for (i = 1; i <= NF; i++) if ($i ~ /\//) {print $2, $i; break}}' | sort | uniq -c | sort -rn | head -15 > "$O/4-paths.txt"
 say "4p paths tried: $(tr -s ' ' < "$O/4-paths.txt" | tr '\n' ';')"
-say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | head -10 | tr '\n' ' ')"
+say "4 rc=$rc $(grep -E '^GLD_SPY_PROBE' "$O/4-probe.txt" | grep -vE ' (image|renderer\[)' | head -12 | tr '\n' ' ')"
 sleep 2
 log show --start "$start" --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/5-nvggl.log" 2>&1
 log show --start "$start" --style compact --predicate 'process == "gld_spy_probe"' > "$O/5-probe-process.log" 2>&1
 say "5 $(grep -c 'NVGGL mapped' "$O/5-nvggl.log") processes mapped NVGGL ($(grep -oE 'mapped in pid [0-9]+' "$O/5-nvggl.log" | head -5 | tr '\n' ' ')); $(grep -c '#1 gld' "$O/5-nvggl.log") gld entry points logged; $(grep -oE 'forwarder: [0-9]+/[0-9]+' "$O/5-nvggl.log" | sort | uniq -c | tr '\n' ' ')"
-say "5n $(grep -E 'NVGGL NVIDIA' "$O/5-nvggl.log" | sed 's/^.*nvggl\] //' | head -8 | tr '\n' ';')"
+say "5n $(grep -E 'NVGGL NVIDIA' "$O/5-nvggl.log" | sed 's/^.*nvggl\] //' | head -24 | tr '\n' ';')"
 say "5e probe stderr: $(grep -vE '^GLD_SPY_PROBE|deferred until|NVG_INPROC mapped' "$O/4-probe.txt" | head -12 | cut -c1-300 | tr '\n' ';')"
 loaded=$(grep -c 'nvggl=1' "$O/4-probe.txt")
 if [ "$loaded" -gt 0 ] && grep -q 'forwarder: 134/134' "$O/5-nvggl.log" && grep -q '^GLD_SPY_PROBE PASS' "$O/4-probe.txt"; then
