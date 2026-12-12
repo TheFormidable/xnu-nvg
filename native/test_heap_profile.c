@@ -28,6 +28,9 @@ int main(void)
     CHECK(icd_heap_profile(&a) == 1 && heap_extra_profile(&a) == 1);
     a.attr = 0xab000000u;
     CHECK(icd_heap_profile(&a) == 1);                      /* noncontiguous twin */
+    /* Zink's host-visible VIDMEM slab (GL1b): mappable, so without MAP_NOT_REQUIRED */
+    a = mk(0x410du, 0x1000000u, 4, 0x200000, 65536);
+    CHECK(icd_heap_profile(&a) == 1);
     /* NVIDIA's GL image allocation (GL-E1, 64x64): the two observed owner tags, exact fields only */
     a = mk(0xc000u, 0x22004u, 4, 0x4000, 0); a.owner = 0x474c0463u; a.range_end = 0; a.width = a.height = 64;
     CHECK(gl_image_profile(&a) == 1 && heap_extra_profile(&a) == 1 && icd_heap_profile(&a) == 0);
