@@ -144,9 +144,28 @@ static inline int cuda_notifier_profile(const struct nvg_heap_alloc *a){
     return a->type==13&&a->flags==0xc001u&&a->attr==0x3a000000u&&!a->attr2&&!a->alignment&&a->memory&&
            a->size&&!(a->size&4095u)&&a->size<=65536&&!a->range_begin&&!a->range_end;
 }
+/* NVIDIA's GL (GL-E2, glImportMemoryFdEXT of a 64x64 IOSurface): the VA it reserves for the imported memory.
+ * attr 0x1022004 = its images' 0x22004 (gl_image_profile) with PAGE_SIZE_BIG, the 64 KiB page RM reports for that
+ * memory (GET_MEM_PAGE_SIZE); attr2 4, RM picks the handle; 16 KiB (the surface's bytes) observed. */
+static inline int gl_import_va_profile(const struct nvg_heap_alloc *a){
+    return !a->memory&&a->flags==0xa0000u&&!a->alignment&&a->attr==0x1022004u&&a->attr2==4&&!a->type&&
+           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536;
+}
+/* GL-E2, the sparse VA NVIDIA's GL reserves to bind imported memory to an object of its own, 64 KiB observed for a
+ * 64x64 surface. A VA reservation only (SPARSE|VIRTUAL), attr2 4, type 0, 64 KiB aligned, owner 0x474c0000:
+ *  - glTexStorageMem2DEXT: flags 0x408c100, attr 0x1022004, no range;
+ *  - glBufferStorageMemEXT: flags 0x40ac10d (Vulkan's sparse reservation below), attr 0x1002000, range
+ *    0x4000000..0xdfffffffff. */
+static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
+    const int texture=a->flags==0x408c100u&&a->attr==0x1022004u&&!a->range_begin&&!a->range_end;
+    const int buffer=a->flags==0x40ac10du&&a->attr==0x1002000u&&a->range_begin==0x4000000u&&a->range_end==UINT64_C(0xdfffffffff);
+    return (texture||buffer)&&a->attr2==4&&!a->type&&a->alignment==65536&&a->owner==0x474c0000u&&a->memory&&
+           a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX;
+}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a)||gl_image_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
+    if(gl_sparse_va_profile(a))return 3;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
@@ -169,6 +188,7 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
          * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
          * OS descriptor's pages with the coherency it records for them. */
         if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
+        if(gl_import_va_profile(a))return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */

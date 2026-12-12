@@ -124,6 +124,9 @@ typedef struct nvg_surface_entry {
      * date with the CPU's writes. 0 when the request reached the kernel (*status its answer, *block the video memory's
      * name: another one means the plane moved), or -1 with error(). */
     int (*refresh)(uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
+    /* the GPU wrote the plane's video memory (named `block`, from refresh) and finished: the kernel takes it as the
+     * newest copy. Return and *status as refresh. Added at the end: filled only when h.size covers it. */
+    int (*dirty)(uint32_t surface, uint32_t plane, uint32_t block, uint32_t *status);
 } nvg_surface_entry;
 nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out);
 /* NVIDIA's own EGL/GL (NVGGL): the EGL vendor entry point of libEGL_nvidia from the runtime's ELF closure, typed as

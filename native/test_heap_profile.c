@@ -46,6 +46,34 @@ int main(void)
     /* and the GL tag opens none of the ICD's families */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870000, 65536); a.owner = 0x474c0463u;
     CHECK(heap_extra_profile(&a) == 0);
+    /* the VA GL reserves for memory it imports (GL-E2): a virtual profile (kind 2), exact fields only */
+    a = mk(0xa0000u, 0x1022004u, 4, 0x4000, 0); a.memory = 0;
+    CHECK(heap_extra_profile(&a) == 2);
+    a.attr = 0x22004u;                                     /* default page size: only when the page-size query failed */
+    CHECK(heap_extra_profile(&a) == 0);
+    a.attr = 0x1022004u; a.attr2 = 5;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.attr2 = 4; a.type = 1;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.type = 0; a.memory = 7;
+    CHECK(heap_extra_profile(&a) == 0);
+    /* GL's sparse VA for a texture over imported memory: kind 3, exact fields only */
+    a = mk(0x408c100u, 0x1022004u, 4, 0x10000, 65536); a.owner = 0x474c0000u; a.memory = 0x21; a.range_end = 0;
+    CHECK(heap_extra_profile(&a) == 3);
+    a.owner = 0x474c0463u;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.owner = 0x474c0000u; a.size = 0x4000;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.size = 0x10000; a.range_end = UINT64_MAX;
+    CHECK(heap_extra_profile(&a) == 0);
+    /* GL's sparse VA for a buffer over imported memory: kind 3, with exactly its range */
+    a = mk(0x40ac10du, 0x1002000u, 4, 0x10000, 65536); a.owner = 0x474c0000u; a.memory = 0x21;
+    a.range_begin = 0x4000000u; a.range_end = UINT64_C(0xdfffffffff);
+    CHECK(heap_extra_profile(&a) == 3);
+    a.range_end = UINT64_MAX;
+    CHECK(heap_extra_profile(&a) == 0);
+    a.range_end = UINT64_C(0xdfffffffff); a.attr = 0x1002001u;
+    CHECK(heap_extra_profile(&a) == 0);
     /* what it must still refuse */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870001, 65536);      /* not whole 64 KiB pages */
     CHECK(icd_heap_profile(&a) == 0);
