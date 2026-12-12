@@ -1906,7 +1906,7 @@ int main(void){
                 #define MP_CSY() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0xc001,mp.attr=0x3a000000u,mp.attr2=4,mp.size=0x200000)
                 ma.object=0x5c10;
                 MP_CSY();mp.owner=dc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==ms+2);   /* not its own client */
-                MP_CSY();mp.attr2=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();mp.attr2=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);   /* GPU_CACHEABLE_NO */
                 MP_CSY();mp.attr2=8;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
                 MP_CSY();mp.type=7;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
                 MP_CSY();mp.size=0x200800;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
