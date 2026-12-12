@@ -5,8 +5,10 @@
 // With NVGGL published (sudo nvga_ctl publish nvgl), the GLD calls it causes are in the unified log (nvggl.c).
 //   gl/gld/nvggl/build/gld_spy_probe
 #import <Cocoa/Cocoa.h>
+#include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
 #include <mach-o/dyld.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const char *vs = "#version 410 core\nlayout(location=0) in vec2 p;\nvoid main(){gl_Position=vec4(p,0,1);}\n";
@@ -31,15 +33,43 @@ static int nvggl_mapped(void)
 {
     for (uint32_t i = 0; i < _dyld_image_count(); i++) {
         const char *n = _dyld_get_image_name(i);
-        if (n && strstr(n, "/NVGGL.bundle/"))
+        if (n && (strstr(n, "/NVGGL.bundle/") || strstr(n, "/GPUBundles/NVGGL")))
             return 1;
     }
     return 0;
 }
 
-int main(void)
+/* every renderer CGL knows for all displays, and the GL renderer images mapped so far */
+static void list_renderers(void)
+{
+    CGLRendererInfoObj ri;
+    GLint n = 0;
+    CGLError e = CGLQueryRendererInfo(0xffffffff, &ri, &n);
+    printf("GLD_SPY_PROBE renderers=%d err=%d\n", (int) n, (int) e);
+    for (GLint i = 0; !e && i < n; i++) {
+        GLint id = 0, acc = 0, online = 0, mask = 0, ver = 0, vram = 0;
+        CGLDescribeRenderer(ri, i, kCGLRPRendererID, &id);
+        CGLDescribeRenderer(ri, i, kCGLRPAccelerated, &acc);
+        CGLDescribeRenderer(ri, i, kCGLRPOnline, &online);
+        CGLDescribeRenderer(ri, i, kCGLRPDisplayMask, &mask);
+        CGLDescribeRenderer(ri, i, kCGLRPMajorGLVersion, &ver);
+        CGLDescribeRenderer(ri, i, kCGLRPVideoMemoryMegabytes, &vram);
+        printf("GLD_SPY_PROBE renderer[%d] id=0x%08x accelerated=%d online=%d displays=0x%x gl_major=%d vram_mb=%d\n",
+               (int) i, (unsigned) id, (int) acc, (int) online, (unsigned) mask, (int) ver, (int) vram);
+    }
+    if (!e)
+        CGLDestroyRendererInfo(ri);
+    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+        const char *m = _dyld_get_image_name(i);
+        if (m && (strstr(m, "Renderer") || strstr(m, "NVGGL") || strstr(m, "GLEngine") || strstr(m, "GLDriver")))
+            printf("GLD_SPY_PROBE image %s\n", m);
+    }
+}
+
+int main(int argc, char **argv)
 {
     @autoreleasepool {
+        list_renderers();
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         NSOpenGLPixelFormatAttribute at[] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
@@ -61,12 +91,29 @@ int main(void)
         [NSApp activateIgnoringOtherApps:YES];
         NSOpenGLContext *ctx = v.openGLContext;
         [ctx makeCurrentContext];
+        /* as an NSOpenGLView subclass would in prepareOpenGL: the drawable is attached before the app's GL objects */
+        for (int i = 0; i < 3; i++) {
+            NSEvent *ev;
+            while ((ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES]))
+                [NSApp sendEvent:ev];
+            [ctx setView:v];
+            [ctx update];
+            usleep(16000);
+        }
+        printf("GLD_SPY_PROBE cgl %p (NSOpenGLContext CGL %p)\n", (void *) CGLGetCurrentContext(), (void *) ctx.CGLContextObj);
         printf("GLD_SPY_PROBE renderer=\"%s\" version=\"%s\" nvggl=%d\n", (const char *) glGetString(GL_RENDERER),
                (const char *) glGetString(GL_VERSION), nvggl_mapped());
         GLuint p = glCreateProgram();
         glAttachShader(p, shader(GL_VERTEX_SHADER, vs));
         glAttachShader(p, shader(GL_FRAGMENT_SHADER, fs));
         glLinkProgram(p);
+        GLint linked = 0;
+        glGetProgramiv(p, GL_LINK_STATUS, &linked);
+        if (!linked) {
+            char log[512];
+            glGetProgramInfoLog(p, sizeof log, NULL, log);
+            printf("GLD_SPY_PROBE step=link FAIL %s\n", log);
+        }
         GLuint vao, vbo;
         const float tri[] = { -0.8f, -0.8f, 0.8f, -0.8f, 0.0f, 0.8f };
         glGenVertexArrays(1, &vao);
@@ -76,7 +123,8 @@ int main(void)
         glBufferData(GL_ARRAY_BUFFER, sizeof tri, tri, GL_STATIC_DRAW);
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
         glEnableVertexAttribArray(0);
-        int good = 0, frames = 120;
+        int good = 0, frames = argc > 1 ? atoi(argv[1]) : 120;   /* show.sh: 600 (10 s at 60 Hz) */
+        if (frames < 2) frames = 2;
         GLint vp[4];
         for (int f = 0; f < frames; f++) {
             NSEvent *ev;
@@ -91,6 +139,12 @@ int main(void)
             unsigned char c[4] = { 0 }, k[4] = { 0 };
             glReadPixels(vp[2] / 2, vp[3] / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, c);
             glReadPixels(1, vp[3] - 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, k);
+            if (f == 0)
+                printf("GLD_SPY_PROBE frame 0 cgl %p glerror 0x%x viewport %d,%d,%d,%d\n", (void *) CGLGetCurrentContext(),
+                       glGetError(), vp[0], vp[1], vp[2], vp[3]);
+            if (f == 0 || f == frames - 1)
+                printf("GLD_SPY_PROBE frame %d centre %u,%u,%u,%u corner %u,%u,%u,%u\n", f, c[0], c[1], c[2], c[3], k[0], k[1],
+                       k[2], k[3]);
             good += c[0] == 255 && c[1] >= 126 && c[1] <= 129 && c[2] == 0 && k[0] == 0 && k[2] >= 203 && k[2] <= 205;
             [ctx flushBuffer];
             usleep(16000);
