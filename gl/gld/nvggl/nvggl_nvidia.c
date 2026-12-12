@@ -256,8 +256,9 @@ void nvggl_nv_after_update(const char *why_called)
         for (size_t i = 0; i < SLOTS; i++)
             c->mine[i] = ((void **) &c->ours)[i] != ((void **) &c->apple)[i];
         const char *ren = (const char *) glGetString(GL_RENDERER), *ver = (const char *) glGetString(GL_VERSION);
-        nvggl_log("NVGGL NVIDIA took context %p at %s: %d of %d GL entries, %dx%d, renderer \"%s\" version \"%s\" (%s)",
-                  (void *) cgl, why_called, n, NVGGL_MEMBERS, c->w, c->h, ren ? ren : "", ver ? ver : "", why);
+        nvggl_log("NVGGL NVIDIA took context %p at %s on thread %u: %d of %d GL entries, %dx%d, renderer \"%s\" version \"%s\" (%s)",
+                  (void *) cgl, why_called, (unsigned) pthread_mach_thread_np(pthread_self()), n, NVGGL_MEMBERS, c->w, c->h,
+                  ren ? ren : "", ver ? ver : "", why);
         goto out;
     }
     if (c->failed)
@@ -274,8 +275,17 @@ void nvggl_nv_after_update(const char *why_called)
             redone++;
         }
     }
-    if (!nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx))
-        nvggl_log("NVGGL NVIDIA FAIL make current %p (0x%x)", (void *) cgl, (unsigned) nvg_egl_host_error());
+    /* GLEngine sets the viewport itself when a drawable is first attached: that is the drawable's size */
+    GLint vp[4] = { 0, 0, 0, 0 };
+    c->apple.get_integerv(cgl->rend, GL_VIEWPORT, vp);
+    if (vp[2] > 0 && vp[3] > 0 && (vp[2] != c->w || vp[3] != c->h)) {
+        int ow = c->w, oh = c->h;
+        if (size_pbuffer(c, vp[2], vp[3]))
+            nvggl_log("NVGGL NVIDIA %p drawable %dx%d -> %dx%d at %s", (void *) cgl, ow, oh, c->w, c->h, why_called);
+        else
+            nvggl_log("NVGGL NVIDIA FAIL resize %p to %dx%d", (void *) cgl, vp[2], vp[3]);
+    } else if (!nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx))
+        nvggl_log("NVGGL NVIDIA FAIL make current %p (egl 0x%x)", (void *) cgl, (unsigned) p_get_error());
     if (redone)
         nvggl_log("NVGGL NVIDIA %s: %u slots rewritten by GLEngine, ours again", why_called, redone);
 out:
@@ -296,6 +306,8 @@ void nvggl_nv_flush(void)
         goto out;
     GLIContext r = cgl->rend;
     GLIFunctionDispatch *a = &c->apple;
+    if (!nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx))   /* this CGL context's NVIDIA context, this thread */
+        goto out;
     GLint fb = 0;
     nv_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
     nv_bind_fb(GL_READ_FRAMEBUFFER, 0);
@@ -305,9 +317,18 @@ void nvggl_nv_flush(void)
         a->gen_textures(r, 1, &c->tex);
         a->bind_texture(r, GL_TEXTURE_2D, c->tex);
         a->tex_image2D(r, GL_TEXTURE_2D, 0, GL_RGBA8, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        a->tex_parameteri(r, GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        a->tex_parameteri(r, GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         a->gen_framebuffers_EXT(r, 1, &c->fbo);
-        a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->fbo);
-        a->framebuffer_texture2D_EXT(r, GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->tex, 0);
+        a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, c->fbo);
+        a->framebuffer_texture2D_EXT(r, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->tex, 0);
+        GLenum st = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
+        GLint dfb = -1;
+        a->bind_framebuffer_EXT(r, GL_FRAMEBUFFER, 0);
+        GLenum s0 = a->check_framebuffer_status_EXT(r, GL_FRAMEBUFFER);
+        a->get_integerv(r, GL_DRAW_FRAMEBUFFER_BINDING, &dfb);
+        nvggl_log("NVGGL NVIDIA present target %dx%d: copy fbo status 0x%x, default fbo status 0x%x (binding %d), apple error 0x%x",
+                  c->w, c->h, st, s0, dfb, a->get_error(r));
     }
     a->bind_texture(r, GL_TEXTURE_2D, c->tex);
     a->tex_sub_image2D(r, GL_TEXTURE_2D, 0, 0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
@@ -317,8 +338,8 @@ void nvggl_nv_flush(void)
     GLenum ae = a->get_error(r);
     if (c->presents++ < 3 || ae) {
         const unsigned char *m = c->px + 4 * ((size_t)(c->h / 2) * c->w + c->w / 2);
-        nvggl_log("NVGGL NVIDIA present #%d %dx%d centre %u,%u,%u,%u apple error 0x%x", c->presents, c->w, c->h, m[0], m[1],
-                  m[2], m[3], ae);
+        nvggl_log("NVGGL NVIDIA present #%d %dx%d on thread %u centre %u,%u,%u,%u apple error 0x%x", c->presents, c->w, c->h,
+                  (unsigned) pthread_mach_thread_np(pthread_self()), m[0], m[1], m[2], m[3], ae);
     }
 out:
     pthread_mutex_unlock(&g_lock);
