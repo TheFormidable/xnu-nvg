@@ -48,7 +48,7 @@ static VkVideoComponentBitDepthFlagBitsKHR depth_bits(int depth)
 }
 
 /* codec-specific profile value: H.264 StdVideoH264ProfileIdc, HEVC StdVideoH265ProfileIdc (as Vulkan names them) */
-static int fill_profile(vprofile *vp, int codec, int std_profile, int depth, int chroma, int film_grain)
+static int fill_profile(vprofile *vp, int codec, int std_profile, int depth, int chroma, int film_grain, int interlaced)
 {
     memset(vp, 0, sizeof *vp);
     vp->p.sType = VK_STRUCTURE_TYPE_VIDEO_PROFILE_INFO_KHR;
@@ -61,7 +61,7 @@ static int fill_profile(vprofile *vp, int codec, int std_profile, int depth, int
         vp->p.videoCodecOperation = VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR;
         vp->c.h264.sType = VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_PROFILE_INFO_KHR;
         vp->c.h264.stdProfileIdc = (StdVideoH264ProfileIdc)std_profile;
-        vp->c.h264.pictureLayout = VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_PROGRESSIVE_KHR;
+        vp->c.h264.pictureLayout = interlaced ? VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_INTERLACED_INTERLEAVED_LINES_BIT_KHR : VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_PROGRESSIVE_KHR;
         vp->usage.pNext = &vp->c.h264;
         break;
     case NVG_VCODEC_H265:
@@ -185,7 +185,7 @@ static void probe_codec(nvg_video *v, int codec)
     }
     for (int i = 0; i < n; i++) {
         vprofile vp; vcaps c;
-        if (fill_profile(&vp, codec, combos[i].std, combos[i].depth, combos[i].chroma, 0)) continue;
+        if (fill_profile(&vp, codec, combos[i].std, combos[i].depth, combos[i].chroma, 0, 0)) continue;
         if (query_caps(v, codec, &vp, &c) != VK_SUCCESS) continue;
         int bit = (combos[i].chroma - 1) * 2 + (combos[i].depth == 10 ? 1 : 0);
         ci->formats |= 1u << bit;
@@ -321,7 +321,7 @@ fail:
 
 void nvg_video_close(nvg_video *v)
 {
-    if (!v) return;
+    if (!v || v->lost) return;                  /* lost: vkDestroyDevice would wait for the submission that hangs */
     if (v->dev && v->vk.DestroyDevice) v->vk.DestroyDevice(v->dev, NULL);
     if (v->instance && v->vk.DestroyInstance) v->vk.DestroyInstance(v->instance, NULL);
     pthread_mutex_destroy(&v->qmu); pthread_mutex_destroy(&v->eqmu);
@@ -356,6 +356,7 @@ struct nvg_vdec {
     int params_dirty;
     /* active stream properties */
     int have_stream; uint32_t cw, ch, crop_x, crop_y, crop_w, crop_h; int depth, chroma, profile_std, profile_idc;
+    int interlaced;                      /* H.264 SPS with frame_mbs_only_flag 0: the profile names the interleaved layout */
     int max_dpb_frames, num_reorder;
     int sps_gen;                         /* the SPS identity the session was built for */
     /* Vulkan objects */
@@ -409,6 +410,7 @@ static void session_teardown(nvg_vdec *d)
 {
     nvg_video *v = d->v;
     if (!v->dev) return;
+    if (v->lost) goto forget;
     v->vk.QueueWaitIdle(v->queue);
     if (d->params) v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL);
     if (d->session) v->vk.DestroyVideoSessionKHR(v->dev, d->session, NULL);
@@ -424,6 +426,8 @@ static void session_teardown(nvg_vdec *d)
     if (d->fence) v->vk.DestroyFence(v->dev, d->fence, NULL);
     if (d->pool) v->vk.DestroyCommandPool(v->dev, d->pool, NULL);
     buf_destroy(d, &d->bs); buf_destroy(d, &d->stage);
+forget:
+    if (v->lost) { memset(&d->bs, 0, sizeof d->bs); memset(&d->stage, 0, sizeof d->stage); free(d->sess_mem); }
     d->params = VK_NULL_HANDLE; d->session = VK_NULL_HANDLE; d->sess_mem = NULL; d->nsess_mem = 0;
     d->dpb_view = d->out_view = VK_NULL_HANDLE; d->dpb_img = d->out_img = VK_NULL_HANDLE; d->dpb_mem = d->out_mem = VK_NULL_HANDLE;
     d->qp = VK_NULL_HANDLE; d->fence = VK_NULL_HANDLE; d->pool = VK_NULL_HANDLE; d->cmd = VK_NULL_HANDLE;
@@ -535,7 +539,7 @@ static int build_session(nvg_vdec *d, char *why, size_t wl)
     nvg_video *v = d->v;
     const nvg_video_codec_info *ci = &v->info.dec[codec_index(d->codec)];
     VkResult r;
-    if (fill_profile(&d->prof, d->codec, d->profile_std, d->depth, d->chroma, d->film_grain)) { say(why, wl, "bad profile"); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (fill_profile(&d->prof, d->codec, d->profile_std, d->depth, d->chroma, d->film_grain, d->interlaced)) { say(why, wl, "bad profile"); return NVG_VIDEO_E_UNSUPPORTED; }
     vcaps c;
     r = query_caps(v, d->codec, &d->prof, &c);
     if (r) { say(why, wl, "the hardware does not decode this profile (%s, %d-bit, %s): vkGetPhysicalDeviceVideoCapabilitiesKHR %d",
@@ -694,6 +698,7 @@ static int rebuild_params(nvg_vdec *d, char *why, size_t wl)
         free(pps);
     }
     if (r) { say(why, wl, "vkCreateVideoSessionParametersKHR: %d", r); return NVG_VIDEO_E_DEVICE; }
+    if (v->lost) { say(why, wl, "an earlier submission never finished: the device is lost"); return NVG_VIDEO_E_DEVICE; }
     if (d->params) { v->vk.QueueWaitIdle(v->queue); v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL); }
     d->params = np; d->params_dirty = 0;
     return 0;
@@ -720,13 +725,14 @@ static int submit_wait(nvg_vdec *d, VkCommandBuffer cb, char *why, size_t wl)
 {
     nvg_video *v = d->v;
     VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cb, 0, NULL };
+    if (v->lost) { say(why, wl, "an earlier submission never finished: the device is lost"); return NVG_VIDEO_E_DEVICE; }
     pthread_mutex_lock(&v->qmu);
     VkResult r = v->vk.QueueSubmit(v->queue, 1, &si, d->fence);
     pthread_mutex_unlock(&v->qmu);
     if (r) { say(why, wl, "vkQueueSubmit: %d", r); return NVG_VIDEO_E_DEVICE; }
     r = v->vk.WaitForFences(v->dev, 1, &d->fence, VK_TRUE, 5ull * 1000000000ull);
-    v->vk.ResetFences(v->dev, 1, &d->fence);
-    if (r) { say(why, wl, "the decode did not finish (%d): device lost or hung", r); return NVG_VIDEO_E_DEVICE; }
+    if (!r) v->vk.ResetFences(v->dev, 1, &d->fence);
+    if (r) { v->lost = 1; say(why, wl, "the decode did not finish (%d): device lost or hung", r); return NVG_VIDEO_E_DEVICE; }
     return 0;
 }
 
@@ -811,7 +817,7 @@ static int decode_picture(nvg_vdec *d, const pic_in *pi, const nvg_cur *cur, con
         void *pn = NULL;
         if (d->codec == NVG_VCODEC_H264) {
             memset(&h264_ri[i], 0, sizeof h264_ri[i]);
-            h264_ri[i].flags.top_field_flag = 1; h264_ri[i].flags.bottom_field_flag = 1;
+            /* top/bottom_field_flag stay 0: that is a frame reference, both set are two field references */
             h264_ri[i].flags.used_for_long_term_reference = rf->long_term; h264_ri[i].flags.is_non_existing = rf->non_existing;
             h264_ri[i].FrameNum = (uint16_t)(rf->long_term ? (uint32_t)rf->lt_idx : rf->frame_num);
             h264_ri[i].PicOrderCnt[0] = rf->poc[0]; h264_ri[i].PicOrderCnt[1] = rf->poc[1];
@@ -831,7 +837,6 @@ static int decode_picture(nvg_vdec *d, const pic_in *pi, const nvg_cur *cur, con
     VkVideoPictureResourceInfoKHR setup_res = { VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, NULL, { 0, 0 }, { d->cw, d->ch }, (uint32_t)cur->slot, d->dpb_view };
     void *spn = NULL;
     if (d->codec == NVG_VCODEC_H264) {
-        h264_si.flags.top_field_flag = 1; h264_si.flags.bottom_field_flag = 1;
         h264_si.FrameNum = (uint16_t)(s264->long_term_reference && s264->idr ? 0 : cur->frame_num);
         h264_si.flags.used_for_long_term_reference = s264->idr && s264->long_term_reference;
         h264_si.PicOrderCnt[0] = cur->poc[0]; h264_si.PicOrderCnt[1] = cur->poc[1];
@@ -884,9 +889,9 @@ static int decode_picture(nvg_vdec *d, const pic_in *pi, const nvg_cur *cur, con
 static int vk_depth_of(int bit_depth_minus8) { return bit_depth_minus8 == 0 ? 8 : bit_depth_minus8 == 2 ? 10 : 12; }
 
 /* (re)builds the Vulkan session when the stream's shape changed */
-static int ensure_session(nvg_vdec *d, uint32_t cw, uint32_t ch, int depth, int chroma, int std_profile, int max_dpb, int reorder, char *why, size_t wl)
+static int ensure_session(nvg_vdec *d, uint32_t cw, uint32_t ch, int depth, int chroma, int std_profile, int max_dpb, int reorder, int interlaced, char *why, size_t wl)
 {
-    if (d->have_stream && d->cw == cw && d->ch == ch && d->depth == depth && d->chroma == chroma && d->profile_std == std_profile && d->max_dpb_frames == max_dpb) {
+    if (d->have_stream && d->cw == cw && d->ch == ch && d->depth == depth && d->chroma == chroma && d->profile_std == std_profile && d->max_dpb_frames == max_dpb && d->interlaced == interlaced) {
         d->num_reorder = reorder;
         return 0;
     }
@@ -895,7 +900,7 @@ static int ensure_session(nvg_vdec *d, uint32_t cw, uint32_t ch, int depth, int 
             if (d->dpb.pic[i].in_use) { say(why, wl, "the stream's format changed: flush and drain every frame first"); return NVG_VIDEO_E_RECONFIG; }
         session_teardown(d);
     }
-    d->cw = cw; d->ch = ch; d->depth = depth; d->chroma = chroma; d->profile_std = std_profile; d->max_dpb_frames = max_dpb; d->num_reorder = reorder;
+    d->cw = cw; d->ch = ch; d->depth = depth; d->chroma = chroma; d->profile_std = std_profile; d->max_dpb_frames = max_dpb; d->num_reorder = reorder; d->interlaced = interlaced;
     int rc = build_session(d, why, wl);
     if (rc) { session_teardown(d); return rc; }
     d->params_dirty = 1;
@@ -920,7 +925,7 @@ static int finish_picture264(nvg_vdec *d, pic_in *pi, const nvg_h264_slice *firs
     if (sp->unsupported) { say(why, wl, "lossless or separate-plane H.264 is not a hardware profile"); return NVG_VIDEO_E_UNSUPPORTED; }
     d->crop_x = sp->crop_x; d->crop_y = sp->crop_y; d->crop_w = sp->crop_w; d->crop_h = sp->crop_h;
     int rc = ensure_session(d, sp->width, sp->height, vk_depth_of(sp->std.bit_depth_luma_minus8), sp->chroma_array_type == 0 ? 1 : sp->chroma_array_type,
-                            h264_std_profile((int)sp->std.profile_idc), sp->max_dpb_frames, sp->num_reorder_frames, why, wl);
+                            h264_std_profile((int)sp->std.profile_idc), sp->max_dpb_frames, sp->num_reorder_frames, !sp->std.flags.frame_mbs_only_flag, why, wl);
     if (rc) return rc;
     if (d->params_dirty && (rc = rebuild_params(d, why, wl))) return rc;
     nvg_cur cur; nvg_out o[NVG_DPB_MAX_OUT]; int no = 0, nf = 0;
@@ -945,7 +950,7 @@ static int finish_picture265(nvg_vdec *d, pic_in *pi, const nvg_hevc_slice *firs
     int hi = sp->std.sps_max_sub_layers_minus1;
     int maxdpb = sp->dpb.max_dec_pic_buffering_minus1[hi] + 1;
     int rc = ensure_session(d, sp->width, sp->height, vk_depth_of(sp->std.bit_depth_luma_minus8), sp->chroma_array_type == 0 ? 1 : sp->chroma_array_type,
-                            h265_std_profile((int)sp->ptl.general_profile_idc), maxdpb, sp->dpb.max_num_reorder_pics[hi], why, wl);
+                            h265_std_profile((int)sp->ptl.general_profile_idc), maxdpb, sp->dpb.max_num_reorder_pics[hi], 0, why, wl);
     if (rc) return rc;
     if (d->params_dirty && (rc = rebuild_params(d, why, wl))) return rc;
     nvg_cur cur; nvg_out o[NVG_DPB_MAX_OUT]; int no = 0, nf = 0;
@@ -1308,7 +1313,7 @@ static int probe_frame_codec(nvg_video *v, int codec, const uint8_t *x, size_t n
     }
     if (chroma != 1 || depth > 10) { say(why, wl, "%d-bit %s is not decoded: only 8 and 10-bit 4:2:0 can be read back", depth, chroma == 0 ? "monochrome" : chroma == 2 ? "4:2:2" : "4:4:4"); return NVG_VIDEO_E_UNSUPPORTED; }
     vprofile vp; vcaps c;
-    fill_profile(&vp, codec, std, depth, chroma, fg);
+    fill_profile(&vp, codec, std, depth, chroma, fg, 0);
     VkResult r = query_caps(v, codec, &vp, &c);
     if (r) { say(why, wl, "the hardware does not decode this profile (%s, %d-bit): %d", codec_name(codec), depth, r); return NVG_VIDEO_E_UNSUPPORTED; }
     if (w > c.c.maxCodedExtent.width || h > c.c.maxCodedExtent.height) { say(why, wl, "%ux%u is larger than the hardware's %ux%u", w, h, c.c.maxCodedExtent.width, c.c.maxCodedExtent.height); return NVG_VIDEO_E_UNSUPPORTED; }
@@ -1331,14 +1336,14 @@ int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int anne
         if (rc) { say(why, wl, "malformed extradata"); return NVG_VIDEO_E_BAD_STREAM; }
         nl = pl.nals; cnt = pl.count;
     }
-    int depth = 0, chroma = 0, std = 0; uint32_t w = 0, h = 0, dpb = 0;
+    int depth = 0, chroma = 0, std = 0, interlaced = 0; uint32_t w = 0, h = 0, dpb = 0;
     if (codec == NVG_VCODEC_H264) {
         static nvg_h264_sps s; int ok = 0;
         for (size_t i = 0; i < cnt; i++) if ((nl[i].data[0] & 31) == 7 && !nvg_h264_parse_sps(nl[i].data, nl[i].size, &s, NULL, NULL)) { ok = 1; break; }
         if (!ok) { say(why, wl, "no SPS"); return NVG_VIDEO_E_BAD_STREAM; }
         if (s.unsupported) { say(why, wl, "lossless or separate-plane H.264 is not a hardware profile"); return NVG_VIDEO_E_UNSUPPORTED; }
         depth = vk_depth_of(s.std.bit_depth_luma_minus8); chroma = s.chroma_array_type == 0 ? 1 : s.chroma_array_type; std = h264_std_profile((int)s.std.profile_idc);
-        w = s.width; h = s.height; dpb = (uint32_t)s.max_dpb_frames + 2;
+        w = s.width; h = s.height; dpb = (uint32_t)s.max_dpb_frames + 2; interlaced = !s.std.flags.frame_mbs_only_flag;
     } else {
         static nvg_hevc_ps ps; int ok = 0;
         memset(&ps, 0, sizeof ps);
@@ -1352,7 +1357,7 @@ int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int anne
     }
     if (depth > 10) { say(why, wl, "%d-bit video is not decoded", depth); return NVG_VIDEO_E_UNSUPPORTED; }
     vprofile vp; vcaps c;
-    fill_profile(&vp, codec, std, depth, chroma, 0);
+    fill_profile(&vp, codec, std, depth, chroma, 0, interlaced);
     VkResult r = query_caps(v, codec, &vp, &c);
     if (r) { say(why, wl, "the hardware does not decode this profile (%d-bit, chroma %d): %d", depth, chroma, r); return NVG_VIDEO_E_UNSUPPORTED; }
     if (w > c.c.maxCodedExtent.width || h > c.c.maxCodedExtent.height) { say(why, wl, "%ux%u is larger than the hardware's %ux%u", w, h, c.c.maxCodedExtent.width, c.c.maxCodedExtent.height); return NVG_VIDEO_E_UNSUPPORTED; }

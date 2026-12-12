@@ -124,10 +124,51 @@ static void test_h264(void)
     CHECK(nvg_h264_dpb_end(&d, &s, &sl, &cur, out, &nout) == 0);
 }
 
+/* the window across a frame_num wrap (MaxFrameNum 16): FrameNumWrap is negative, the oldest picture goes first */
+static void test_h264_wrap(void)
+{
+    nvg_h264_sps s = mk_sps(3, 2);
+    nvg_dpb d; nvg_dpb_init(&d, 4, 0, 0);
+    nvg_cur cur; nvg_out out[NVG_DPB_MAX_OUT]; int nout;
+    nvg_h264_slice sl; memset(&sl, 0, sizeof sl); sl.nal_ref_idc = 1;
+    sl.idr = 1; sl.nal_unit_type = 5;
+    for (int n = 0; n < 40; n++) {
+        sl.frame_num = (uint32_t)n % 16;
+        CHECK(nvg_h264_dpb_begin(&d, &s, &(nvg_h264_pps){0}, &sl, (uint64_t)n, &cur, out, &nout) == 0);
+        CHECK(cur.nrefs == (n < 3 ? n : 3));
+        unsigned seen = 0, want = 0;
+        for (int i = 0; i < cur.nrefs; i++) seen |= 1u << cur.refs[i].frame_num;
+        for (int k = 1; k <= 3 && k <= n; k++) want |= 1u << ((n - k) % 16);
+        CHECK(seen == want);
+        CHECK(nvg_h264_dpb_end(&d, &s, &sl, &cur, out, &nout) == 0);
+        sl.idr = 0; sl.nal_unit_type = 1;
+    }
+}
+
+/* a picture handed out by begin() is still unread when the next one is decoded: it must not get its slot, nor later while held */
+static void test_output_slot(void)
+{
+    nvg_h264_sps s = mk_sps(1, 2);
+    s.max_dpb_frames = 2; s.num_reorder_frames = 2;
+    nvg_dpb d; nvg_dpb_init(&d, 2, 2, 0);
+    nvg_cur cur; nvg_out out[NVG_DPB_MAX_OUT]; int nout, seen = 0;
+    nvg_h264_slice sl; memset(&sl, 0, sizeof sl); sl.nal_ref_idc = 1; sl.idr = 1; sl.nal_unit_type = 5;
+    for (int n = 0; n < 12; n++) {                     /* all IDR: each begin() outputs what waits */
+        CHECK(nvg_h264_dpb_begin(&d, &s, &(nvg_h264_pps){0}, &sl, (uint64_t)n, &cur, out, &nout) == 0);
+        int held[NVG_DPB_MAX_OUT], nh = nout;
+        for (int i = 0; i < nout; i++) { held[i] = out[i].slot; CHECK(out[i].slot != cur.slot); nvg_dpb_hold(&d, out[i].slot, 1); seen++; }
+        CHECK(nvg_h264_dpb_end(&d, &s, &sl, &cur, out, &nout) == 0);
+        for (int i = 0; i < nh; i++) { CHECK(d.pic[held[i]].in_use); nvg_dpb_hold(&d, held[i], -1); CHECK(!d.pic[held[i]].in_use); }
+    }
+    CHECK(seen == 11);
+}
+
 int main(void)
 {
     test_hevc_rps();
     test_h264();
+    test_h264_wrap();
+    test_output_slot();
     printf("test_dpb_unit: %s\n", fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
 }
