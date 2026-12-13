@@ -122,9 +122,15 @@ static uint32_t pres_vram_alloc_plane(void *ctx, const struct nvga_plane_desc *d
     struct nvga_pres_head hd;
     zero(&hd, sizeof hd);
     struct nvga_pres_scan *s = 0;
-    if (p->enabled && p->ops.head_info && !p->ops.head_info(p->ops.ctx, &hd) && nvga_pres_scanout_plane(d, &hd, 0))
+    if (p->enabled && p->ops.head_info && !p->ops.head_info(p->ops.ctx, &hd) && nvga_pres_scanout_plane(d, &hd, 0)) {
         for (unsigned i = 0; !s && i < NVGA_PRES_SCANS; i++)
             if (p->scans[i].state == NVGA_PRES_FREE) s = &p->scans[i];
+        if (!s) {   /* its flips will be refused (flip-not-scanout): said at 1, 2, 4, ... and every 1024th */
+            const uint64_t n = ++p->stats.scan_table_full;
+            if (p->rm.log && (!(n & (n - 1)) || !(n & 1023)))
+                p->rm.log(p->rm.ctx, "A5: scan-out table full, plane of the mode's size gets ordinary video memory", 0, 0, bytes, n);
+        }
+    }
     if (s) {
         void *km = p->ops.kalloc(p->ops.ctx, bytes);
         uint32_t hc = 0, hm = 0, h = 0;

@@ -42,7 +42,11 @@ extern "C" {
 #define NVGA_FOURCC_RGHA 0x52476841u   /* 'RGhA': half float R G B A (Metal RGBA16Float)                        */
 #define NVGA_FOURCC_L10R 0x6c313072u   /* 'l10r': ARGB2101010 LE, red in the high bits: no NVKMS format (A5 §3) */
 
-#define NVGA_PRES_SCANS 32u   /* scan-out allocations alive at once (a few per head: WindowServer's flip chain) */
+/* scan-out allocations alive at once: every plane of the mode's size is one (WindowServer's flip chain, its full-screen
+ * layers and every app's drawables). 32 filled on K1 13-dic (63 made, 31 freed) and a full-screen game's drawables then
+ * got ordinary video memory, so WindowServer's direct flip of them was refused 240 times in 44 s (Angry Birds: black,
+ * seen only during Cmd+Tab, when WindowServer composites). The memory is the same either way: only the kind changes. */
+#define NVGA_PRES_SCANS 128u
 #define NVGA_PRES_SEMS  64u   /* writer semaphore references NVGA knows the index of                           */
 
 /* What a scan-out surface must match: the driven head and its mode (nvgfb head_info). */
@@ -89,6 +93,7 @@ struct nvga_pres_sem {
 
 struct nvga_pres_stats {
     uint64_t scan_allocs, scan_alloc_failed, plain_allocs, frees, forget_busy, forget_retried;
+    uint64_t scan_table_full;   /* a plane of the mode's size got ordinary memory: no free scan-out slot */
     uint64_t flips, flip_waits, flip_refused, flip_not_scanout, flip_wrong_size, flip_wait_not_ready;
     uint64_t sem_imports, sem_import_failed, done_ok, done_abandoned, invalidated;
     uint32_t last_flip_status, last_head;

@@ -616,7 +616,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
         }
         if (arr) { d->setObject("scanout-fourccs", arr); arr->release(); }
     }
-    PUT("scan-allocs", ps->scan_allocs); PUT("scan-alloc-failed", ps->scan_alloc_failed); PUT("plain-allocs", ps->plain_allocs);
+    PUT("scan-allocs", ps->scan_allocs); PUT("scan-alloc-failed", ps->scan_alloc_failed); PUT("plain-allocs", ps->plain_allocs); PUT("scan-table-full", ps->scan_table_full);
     PUT("forget-waits", ps->forget_busy); PUT("forget-retried", ps->forget_retried);
     PUT("flips", ps->flips); PUT("flip-waits", ps->flip_waits); PUT("flip-not-scanout", ps->flip_not_scanout);
     PUT("flip-wrong-size", ps->flip_wrong_size); PUT("flip-wait-not-ready", ps->flip_wait_not_ready);
