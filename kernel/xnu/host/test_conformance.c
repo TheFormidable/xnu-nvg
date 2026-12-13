@@ -343,8 +343,35 @@ int main(void)
         nvxnu_kpi_set_interrupts(0);
         EXPECT(os_flush_user_cache(), NV_ERR_NOT_SUPPORTED);
         nvxnu_kpi_set_interrupts(1);
-        EXPECT(os_allocate_temporary_file(&pi, 4096), NV_ERR_OPERATING_SYSTEM);
-        EXPECT(os_read_file(NULL, NULL, 0, 0), NV_ERR_NOT_SUPPORTED);
+        EXPECT(os_allocate_temporary_file(&pi, 4096), NV_ERR_OPERATING_SYSTEM);  /* no power management */
+        EXPECT(os_read_file(NULL, NULL, 0, 0), NV_ERR_INVALID_ARGUMENT);
+        {   /* with power management: the RM's save file over sleep, in pageable chunks of 4 MiB */
+            extern int nvxnu_host_pm;
+            const NvU64 big = (9ull << 20) + 123;  /* three chunks, the last one partly */
+            NvU8 *w = malloc(big), *r = malloc(big);
+            void *f = NULL;
+            NvU64 i;
+
+            nvxnu_host_pm = 1;
+            EXPECT(os_allocate_temporary_file(&f, big), NV_OK);
+            for (i = 0; i < big; i++)
+                w[i] = (NvU8)(i * 7 + (i >> 20));
+            EXPECT(os_write_file(f, w, 1000, (4ull << 20) - 500), NV_OK);  /* across a chunk boundary */
+            EXPECT(os_read_file(f, r, 1000, (4ull << 20) - 500), NV_OK);
+            CHECK(memcmp(r, w, 1000) == 0, "temporary file: a write across chunks reads back");
+            EXPECT(os_read_file(f, r, 64, 0), NV_OK);
+            CHECK(r[0] == 0 && r[63] == 0, "temporary file: an unwritten range reads as zeros");
+            EXPECT(os_write_file(f, w, big, 0), NV_OK);
+            memset(r, 0xee, big);
+            EXPECT(os_read_file(f, r, big, 0), NV_OK);
+            CHECK(memcmp(r, w, big) == 0, "temporary file: the whole file reads back");
+            EXPECT(os_write_file(f, w, 2, big - 1), NV_ERR_INVALID_ARGUMENT);
+            EXPECT(os_read_file(f, r, 1, big), NV_ERR_INVALID_ARGUMENT);
+            os_close_file(f);
+            nvxnu_host_pm = 0;
+            free(w);
+            free(r);
+        }
     }
 
     /* registry: the boot-arg reaches the RM's option parser, and every nv_parms entry is written */
