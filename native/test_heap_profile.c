@@ -60,6 +60,76 @@ int main(void)
         d.width = 256; d.flags = 0x4000u;
         CHECK(gl_depth_profile(&d) == 0);
     }
+    /* NVIDIA's GL in Chess.app (K1 12-dic): flags 0xc00d, no extent, the two observed type/attr pairs only */
+    {
+        struct nvg_heap_alloc g = mk(0xc00du, 0x22004u, 4, 0x200000, 0);
+        g.owner = 0x474c0000u; g.range_end = UINT64_MAX; g.type = 2;
+        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        g.size = 0x15c00;
+        CHECK(gl_app_profile(&g) == 1);
+        g.type = 1; g.attr = 0xa2004u; g.size = 0x4a6000;
+        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        g.attr = 0x22004u;                                  /* DEPTH with the texture attrs: not observed */
+        CHECK(gl_app_profile(&g) == 0);
+        g.type = 2; g.attr = 0xa2004u;                      /* TEXTURE with the depth attrs: not observed */
+        CHECK(gl_app_profile(&g) == 0);
+        g.attr = 0x22004u; g.width = g.height = 64;         /* no extent was named */
+        CHECK(gl_app_profile(&g) == 0);
+        g.width = g.height = 0; g.owner = 0x474c0463u;
+        CHECK(gl_app_profile(&g) == 0);
+        g.owner = 0x474c0000u; g.flags = 0x400du;
+        CHECK(gl_app_profile(&g) == 0);
+        g.flags = 0xc00du; g.alignment = 4096;
+        CHECK(gl_app_profile(&g) == 0);
+        g.alignment = 0; g.type = 0;
+        CHECK(gl_app_profile(&g) == 0);
+        g.type = 2; g.attr = 0xa2022004u; g.size = 0x155c00;   /* compatibility profile textures */
+        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        g.type = 1;
+        CHECK(gl_app_profile(&g) == 0);
+        /* the format sweep (L/A/I, LA, RGB, big RGB) and their retries */
+        static const uint32_t tex[] = { 0x20001u, 0xa2020001u, 0x20002u, 0xa2020002u, 0x20004u, 0xa2020004u, 0x8022004u, 0xaa022004u };
+        g.type = 2; g.size = 0x6400;
+        for (unsigned i = 0; i < sizeof tex / sizeof tex[0]; i++) {
+            g.attr = tex[i];
+            CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        }
+        g.attr = 0x20008u;
+        CHECK(gl_app_profile(&g) == 0);
+        g.attr = 0x20001u; g.type = 1;
+        CHECK(gl_app_profile(&g) == 0);
+    }
+    /* and the VA it reserves for them (kind 2), exact fields only */
+    {
+        struct nvg_heap_alloc v = mk(0xa0000u, 0x11021004u, 6, 0x160000, 0);
+        v.memory = 0; v.range_begin = 0x4000000u; v.range_end = UINT64_C(0xdfffffffff);
+        CHECK(gl_tex_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
+        v.attr = 0x11821004u; v.attr2 = 0x100006u; v.size = 0x200000;
+        CHECK(gl_tex_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
+        v.size = 0x160000;                                       /* huge-page form: whole 2 MiB only */
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.size = 0x200000; v.attr2 = 6;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.attr = 0x11021004u; v.size = 0x15c00;                   /* whole 64 KiB pages */
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.size = 0x10000; v.range_end = UINT64_MAX;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.range_end = UINT64_C(0xdfffffffff); v.memory = 0x55;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.memory = 0; v.alignment = 65536;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.alignment = 0;
+        static const struct { uint32_t attr, attr2; uint64_t size; int ok; } fv[] = {
+            { 0x11820001u, 0x100005u, 0x600000, 1 }, { 0x11020001u, 5, 0x60000, 1 }, { 0x11820002u, 0x100005u, 0x200000, 1 },
+            { 0x11020002u, 5, 0xb0000, 1 }, { 0x11820004u, 0x100005u, 0x200000, 1 }, { 0x11020004u, 5, 0x10000, 1 },
+            { 0x9821004u, 0x100006u, 0x1600000, 1 }, { 0x11820001u, 0x100005u, 0x110000, 0 }, { 0x11020001u, 6, 0x10000, 0 },
+            { 0xaa820001u, 5, 0x100000, 0 }, { 0x9821004u, 0x100005u, 0x1600000, 0 },
+        };
+        for (unsigned i = 0; i < sizeof fv / sizeof fv[0]; i++) {
+            v.attr = fv[i].attr; v.attr2 = fv[i].attr2; v.size = fv[i].size;
+            CHECK(gl_tex_va_profile(&v) == fv[i].ok);
+        }
+    }
     a.attr = 0x22004u; a.type = 1;
     CHECK(heap_extra_profile(&a) == 0);
     a.type = 0; a.alignment = 4096;
