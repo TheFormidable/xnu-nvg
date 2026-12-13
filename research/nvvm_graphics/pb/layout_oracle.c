@@ -51,7 +51,13 @@
  * pb49 (second argument "atomics"): 52 compute shaders, ONE atomic operation each (add, min/max signed and unsigned, and, or, xor,
  * exchange, compare-swap) on a buffer word or a shared word, result used or ignored (oracle/atomics): the driver's own lowering
  * (the bitcode in each hook dump's icd.glvc) shows the op word that nv.glv.atomic_p3_i needs (tools/atomic_ops.py).
- * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess|atomics]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb53 + pb54 (second argument "icb", ICB encoded by the GPU: metal/core/README-icb.md "Phase 2"): pb53 = ip_v/ip_vf/ip_c, vertex,
+ * fragment and kernel functions that find their buffer table by PUSH CONSTANT (a u64 in push words 2-3 / 4-5) instead of set 0
+ * binding 640, on the device's own layouts, with the hook: how the driver lowers a push-constant read and which S3 word it takes.
+ * pb54 = when the device has VK_EXT_device_generated_commands: ip_vf and ip_c again with INDIRECT_BINDABLE (ib_g, ib_c; the
+ * exported keys say whether the flag changes them), an indirect execution set of each, and indirect commands layouts
+ * [EXECUTION_SET, PUSH_CONSTANT 8 bytes at word 2, DRAW | DISPATCH] with their preprocess memory size ("ORACLE dgc ..." lines).
+ * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess|atomics|icb]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -70,6 +76,7 @@
 #include "oracle/texel/texel_spv.h"
 #include "oracle/tess/tess_spv.h"
 #include "oracle/atomics/atomics_spv.h"
+#include "oracle/icb/icb_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -81,6 +88,8 @@ static PFN_vkDestroyPipeline DestroyPipeline;
 static PFN_vkCreatePipelineBinariesKHR CreatePipelineBinaries; static PFN_vkGetPipelineBinaryDataKHR GetPipelineBinaryData;
 static PFN_vkReleaseCapturedPipelineDataKHR ReleaseCapturedPipelineData; static PFN_vkDestroyPipelineBinaryKHR DestroyPipelineBinary;
 static int capture;
+static VkPipelineCreateFlags2KHR xflags;   /* pb54: added to every pipeline's flags2 (INDIRECT_BINDABLE) */
+static VkPipeline *keep;                  /* pb54: the created pipeline is handed back instead of destroyed */
 
 static int save(const char *path, const void *p, size_t n) {
     FILE *f = fopen(path, "wb"); if (!f) return -1;
@@ -133,7 +142,7 @@ static int compute(VkPipelineLayout pl, const char *name, const uint32_t *spv, s
     VkShaderModule m = module(spv, bytes);
     if (!m) FAIL("%s shader module", name);
     VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, NULL,
-                                               capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0 };
+                                               (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
     VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, &fl, 0,
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, m, "main", NULL }, pl, VK_NULL_HANDLE, -1 };
     VkPipeline p = VK_NULL_HANDLE;
@@ -142,7 +151,7 @@ static int compute(VkPipelineLayout pl, const char *name, const uint32_t *spv, s
     if (r) FAIL("%s compute pipeline %d", name, r);
     printf("ORACLE %s created\n", name);
     int bad = export_all(name, p);
-    DestroyPipeline(dev, p, NULL);
+    if (keep) *keep = p; else DestroyPipeline(dev, p, NULL);
     return bad;
 }
 
@@ -171,7 +180,7 @@ static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, s
     VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color,
                                           VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
     VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
-                                               capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0 };
+                                               (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
     VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vp, &rs, &ms,
                                         NULL, &cb, &ds, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
     VkPipeline p = VK_NULL_HANDLE;
@@ -180,7 +189,7 @@ static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, s
     if (r) FAIL("%s graphics pipeline %d", name, r);
     printf("ORACLE %s created\n", name);
     int bad = export_all(name, p);
-    DestroyPipeline(dev, p, NULL);
+    if (keep) *keep = p; else DestroyPipeline(dev, p, NULL);
     return bad;
 }
 
@@ -225,7 +234,7 @@ static int render_variant(VkPipelineLayout pl, const char *name, const uint32_t 
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, sizeof dyn / sizeof *dyn, dyn };
     VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color, depth, stencil };
     VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
-                                               capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0 };
+                                               (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
     VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vp, &rz, &ms,
                                         (depth || stencil) ? &dss : NULL, &cb, &dy, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
     VkPipeline p = VK_NULL_HANDLE;
@@ -333,7 +342,7 @@ static int tess_pipeline(VkPipelineLayout pl, const char *name, const uint32_t *
     VkFormat color = VK_FORMAT_R8G8B8A8_UNORM;
     VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
     VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
-                                               capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0 };
+                                               (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
     VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 4, st, &vi, &ia, &ts, &vp, &rz, &ms,
                                         NULL, &cb, &dy, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
     VkPipeline p = VK_NULL_HANDLE;
@@ -344,6 +353,68 @@ static int tess_pipeline(VkPipelineLayout pl, const char *name, const uint32_t *
     int bad = export_all(name, p);
     DestroyPipeline(dev, p, NULL);
     return bad;
+}
+
+/* pb54: VK_EXT_device_generated_commands with pipelines made the way NVGMetal makes them (README-icb.md "Phase 2") */
+static int dgc_probe(PFN_vkGetDeviceProcAddr gdpa, VkPipelineLayout gl, VkPipelineLayout cl, const VkPushConstantRange *gp,
+                     const VkPushConstantRange *cp, uint32_t on) {
+#ifdef VK_EXT_device_generated_commands
+    if (!on) { printf("ORACLE dgc skipped: the device has no VK_EXT_device_generated_commands (or maintenance5)\n"); return 0; }
+    PFN_vkCreateIndirectExecutionSetEXT CreateSet = (PFN_vkCreateIndirectExecutionSetEXT)gdpa(dev, "vkCreateIndirectExecutionSetEXT");
+    PFN_vkDestroyIndirectExecutionSetEXT DestroySet = (PFN_vkDestroyIndirectExecutionSetEXT)gdpa(dev, "vkDestroyIndirectExecutionSetEXT");
+    PFN_vkCreateIndirectCommandsLayoutEXT CreateLayout = (PFN_vkCreateIndirectCommandsLayoutEXT)gdpa(dev, "vkCreateIndirectCommandsLayoutEXT");
+    PFN_vkDestroyIndirectCommandsLayoutEXT DestroyLayout = (PFN_vkDestroyIndirectCommandsLayoutEXT)gdpa(dev, "vkDestroyIndirectCommandsLayoutEXT");
+    PFN_vkGetGeneratedCommandsMemoryRequirementsEXT Req =
+        (PFN_vkGetGeneratedCommandsMemoryRequirementsEXT)gdpa(dev, "vkGetGeneratedCommandsMemoryRequirementsEXT");
+    if (!CreateSet || !DestroySet || !CreateLayout || !DestroyLayout || !Req) FAIL("dgc entry points");
+    int bad = 0;
+    for (int g = 1; g >= 0; g--) {
+        VkPipeline p = VK_NULL_HANDLE;
+        xflags = VK_PIPELINE_CREATE_2_INDIRECT_BINDABLE_BIT_EXT; keep = &p;
+        int b = g ? graphics(gl, "ib_g", ib_ipv_vert, sizeof ib_ipv_vert, ib_ipf_frag, sizeof ib_ipf_frag)
+                  : compute(cl, "ib_c", ib_ipc_comp, sizeof ib_ipc_comp);
+        xflags = 0; keep = NULL;
+        const char *what = g ? "graphics" : "compute";
+        if (b || !p) { printf("ORACLE dgc %s INDIRECT_BINDABLE pipeline refused\n", what); bad = 1; continue; }
+        VkShaderStageFlags st = g ? (VkShaderStageFlags)(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT) : VK_SHADER_STAGE_COMPUTE_BIT;
+        VkIndirectExecutionSetPipelineInfoEXT pi = { VK_STRUCTURE_TYPE_INDIRECT_EXECUTION_SET_PIPELINE_INFO_EXT, NULL, p, 4 };
+        VkIndirectExecutionSetCreateInfoEXT si = { VK_STRUCTURE_TYPE_INDIRECT_EXECUTION_SET_CREATE_INFO_EXT, NULL,
+                                                   VK_INDIRECT_EXECUTION_SET_INFO_TYPE_PIPELINES_EXT, { .pPipelineInfo = &pi } };
+        VkIndirectExecutionSetEXT set = VK_NULL_HANDLE;
+        VkResult r = CreateSet(dev, &si, NULL, &set);
+        printf("ORACLE dgc %s execution set %d\n", what, r);
+        VkIndirectCommandsExecutionSetTokenEXT es = { VK_INDIRECT_EXECUTION_SET_INFO_TYPE_PIPELINES_EXT, st };
+        VkIndirectCommandsPushConstantTokenEXT pc = { { (g ? gp : cp)->stageFlags, 8, 8 } };
+        VkIndirectCommandsLayoutTokenEXT tok[3] = {
+            { VK_STRUCTURE_TYPE_INDIRECT_COMMANDS_LAYOUT_TOKEN_EXT, NULL, VK_INDIRECT_COMMANDS_TOKEN_TYPE_EXECUTION_SET_EXT, { .pExecutionSet = &es }, 0 },
+            { VK_STRUCTURE_TYPE_INDIRECT_COMMANDS_LAYOUT_TOKEN_EXT, NULL, VK_INDIRECT_COMMANDS_TOKEN_TYPE_PUSH_CONSTANT_EXT, { .pPushConstant = &pc }, 4 },
+            { VK_STRUCTURE_TYPE_INDIRECT_COMMANDS_LAYOUT_TOKEN_EXT, NULL,
+              g ? VK_INDIRECT_COMMANDS_TOKEN_TYPE_DRAW_EXT : VK_INDIRECT_COMMANDS_TOKEN_TYPE_DISPATCH_EXT, { .pExecutionSet = NULL }, 12 } };
+        const uint32_t stride = 12 + (g ? 16 : 12);
+        VkIndirectCommandsLayoutCreateInfoEXT li = { VK_STRUCTURE_TYPE_INDIRECT_COMMANDS_LAYOUT_CREATE_INFO_EXT, NULL, 0, st, stride,
+                                                     g ? gl : cl, 3, tok };
+        VkIndirectCommandsLayoutEXT lay = VK_NULL_HANDLE;
+        VkResult r2 = CreateLayout(dev, &li, NULL, &lay);
+        printf("ORACLE dgc %s commands layout stride %u: %d\n", what, stride, r2);
+        if (!r && !r2) {
+            VkMemoryRequirements2 mr = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
+            VkGeneratedCommandsMemoryRequirementsInfoEXT ri = { VK_STRUCTURE_TYPE_GENERATED_COMMANDS_MEMORY_REQUIREMENTS_INFO_EXT, NULL,
+                                                                set, lay, 16384, 0 };
+            Req(dev, &ri, &mr);
+            printf("ORACLE dgc %s preprocess for 16384 commands: %llu bytes, align %llu, types 0x%x\n", what,
+                   (unsigned long long)mr.memoryRequirements.size, (unsigned long long)mr.memoryRequirements.alignment,
+                   mr.memoryRequirements.memoryTypeBits);
+        } else bad = 1;
+        if (lay) DestroyLayout(dev, lay, NULL);
+        if (set) DestroySet(dev, set, NULL);
+        DestroyPipeline(dev, p, NULL);
+    }
+    return bad;
+#else
+    (void)gdpa; (void)gl; (void)cl; (void)gp; (void)cp;
+    printf("ORACLE dgc skipped: built with Vulkan headers older than VK_EXT_device_generated_commands (on %u)\n", on);
+    return 0;
+#endif
 }
 
 int main(int argc, char **argv) {
@@ -357,7 +428,7 @@ int main(int argc, char **argv) {
     uint32_t ver = 5;
     if (neg(&ver)) FAIL("negotiate");
     int any = getenv("LAYOUT_ORACLE_ANY_DEVICE") && atoi(getenv("LAYOUT_ORACLE_ANY_DEVICE"));
-    const int probe = argc > 2 && (!strcmp(argv[2], "texel") || !strcmp(argv[2], "tess"));
+    const int probe = argc > 2 && (!strcmp(argv[2], "texel") || !strcmp(argv[2], "tess") || !strcmp(argv[2], "icb"));
     struct nvg_device_info info = { (PFN_vkGetInstanceProcAddr)gipa, any ? 0 : 0x10de, probe ? NVG_DEV_PROBE : 0, "xnu-nvg-layout-oracle" };
     char why[256];
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
@@ -451,6 +522,16 @@ int main(int argc, char **argv) {
             }
         }
         vset_free(&g0);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[2], "icb")) {
+        printf("ORACLE probe features: dgc %u\n", caps->dgc);
+        bad |= graphics(gl, "ip_v", ib_ipv_vert, sizeof ib_ipv_vert, rd_fnone_frag, sizeof rd_fnone_frag);
+        bad |= graphics(gl, "ip_vf", ib_ipv_vert, sizeof ib_ipv_vert, ib_ipf_frag, sizeof ib_ipf_frag);
+        bad |= compute(cl, "ip_c", ib_ipc_comp, sizeof ib_ipc_comp);
+        bad |= dgc_probe(gdpa, gl, cl, gp, cp, caps->dgc);
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;
