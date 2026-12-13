@@ -28,12 +28,14 @@ grep -E '^FAIL ' "$D/todo.out" | cut -c1-140 >> "$P"
 
 note "2/5 k1_paridad.sh"
 "$X/tools/k1_paridad.sh" "$M" > "$D/paridad.out" 2>&1; note "k1_paridad rc=$?"
-sed -n '/^== XnuNvgRM/,$p' "$D/paridad.out" | head -80 >> "$P"
+sed -n '/^== XnuNvgRM/,/^== log/p' "$D/paridad.out" | head -30 >> "$P"
+grep -E '^ORACLE (PASS|FAIL)|ORACLE .*(refused|failed|error)|^RESULT|pb5[34]' "$D/paridad.out" | tail -20 | cut -c1-160 >> "$P"
 
 note "3/5 RT de AIR->NVVM"
+[ -d "$X/vendor-local/Vulkan-Headers/include" ] && export NVG_VULKAN_INCLUDE=${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}
 if [ -x "$RT/tools/k1_air2nvvm_gpu.sh" ]; then
   git -C "$RT" pull -q --no-edit origin claude/air2nvvm-rt-op >> "$D/rt.out" 2>&1
-  "$RT/tools/k1_air2nvvm_gpu.sh" --rq >> "$D/rt.out" 2>&1; note "rt rc=$?"; tail -12 "$D/rt.out" >> "$P"
+  "$RT/tools/k1_air2nvvm_gpu.sh" --rq >> "$D/rt.out" 2>&1; note "rt rc=$?"; grep -E '^(section|trace:|FAIL|rc=)' "$D/rt.out" | tail -20 >> "$P"; tail -6 "$D/rt.out" >> "$P"
 else note "rt: no hay $RT (worktree de claude/air2nvvm-rt-op): saltado"; fi
 
 note "4/5 pantalla y sueño (automático: tools/k1_auto.sh)"
