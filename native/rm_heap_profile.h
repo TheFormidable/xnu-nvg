@@ -29,6 +29,52 @@ static inline int gl_depth_profile(const struct nvg_heap_alloc *a){
     return a->type==1&&a->flags==0xc000u&&(a->attr==0x222004u||a->attr==0x2222004u)&&a->attr2==4&&!a->alignment&&
            a->width&&a->height;
 }
+/* NVIDIA's GL inside a real app (Chess.app on K1, 12-dic 18:44): two more exact combinations, owner 0x474c0000, flags
+ * 0xc00d (the ICD's 0x400d with MAP_NOT_REQUIRED), attr2 4, no alignment, no extent, no range:
+ *   type 2 (TEXTURE) attr 0x22004 (the image attrs), 0x200000/0x100000/0x15c00 observed;
+ *   type 1 (DEPTH)   attr 0xa2004, 0x4a6000 observed.
+ * RM places and sizes them; nothing else of these types is opened by this. */
+/* The TEXTURE attr words NVIDIA's GL asked for on K1 (12-13 dic, Chess and the format sweep of the compatibility
+ * profile: gluBuild2DMipmaps of L/A/I, LA, RGB 2x2 and 2048, RGBA), each with the sysmem form it retries with when
+ * the first is refused: 8-bit 0x20001/0xa2020001, 16-bit 0x20002/0xa2020002, 32-bit 0x20004/0xa2020004,
+ * block-linear 32-bit 0x22004/0xa2022004, big-page block-linear 0x8022004/0xaa022004. Nothing else. */
+static inline int gl_texture_attr(uint32_t attr){
+    switch(attr){
+    case 0x20001u: case 0xa2020001u: case 0x20002u: case 0xa2020002u: case 0x20004u: case 0xa2020004u:
+    case 0x22004u: case 0xa2022004u: case 0x8022004u: case 0xaa022004u: return 1;
+    default: return 0;
+    }
+}
+static inline int gl_app_profile(const struct nvg_heap_alloc *a){
+    if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
+       a->size>NVG_WORKER_HEAP_MAX-65536||a->width||a->height)return 0;
+    return a->flags==0xc00du&&a->attr2==4&&!a->alignment&&
+           ((a->type==2&&gl_texture_attr(a->attr))||(a->type==1&&a->attr==0xa2004u));
+}
+/* NVIDIA's GL compatibility profile with textures (legacy GL 2.1 app like Chess, K1 12-dic 23:58): besides the TEXTURE
+ * 0xa2022004 above, the VA it reserves for them, memory 0 (RM names it), flags 0xa0000, no alignment, type 0, owner
+ * the root, range exactly 0x4000000..0xdfffffffff, whole 64 KiB pages, and only these two attr words:
+ *   attr 0x11821004 attr2 0x100006 (2 MiB observed, huge-page form: whole 2 MiB);
+ *   attr 0x11021004 attr2 6 (0x10000..0x160000 observed);
+ * and, from the format sweep, the 8/16/32-bit pitch forms 0x1182000N/0x100005 (whole 2 MiB) and 0x1102000N/5, and
+ * 0x9821004/0x100006 (whole 2 MiB) for 2048x2048. The sysmem retries seen only after a refusal are not admitted. */
+static inline int gl_tex_va_profile(const struct nvg_heap_alloc *a){
+    if(a->memory||a->type||a->flags!=0xa0000u||a->alignment||a->range_begin!=0x4000000u||
+       a->range_end!=UINT64_C(0xdfffffffff)||!a->size||(a->size&65535u)||a->size>NVG_WORKER_HEAP_MAX-65536||
+       a->width||a->height)return 0;
+    const int huge=!(a->size&0x1fffffu);
+    switch(a->attr){
+    /* block-linear 32-bit (RGB/RGBA up to 1024) */
+    case 0x11821004u: return a->attr2==0x100006u&&huge;
+    case 0x11021004u: return a->attr2==6;
+    /* pitch-linear 8, 16 and 32-bit (L/A/I, LA, RGB 2x2: the format sweep, 13-dic) */
+    case 0x11820001u: case 0x11820002u: case 0x11820004u: return a->attr2==0x100005u&&huge;
+    case 0x11020001u: case 0x11020002u: case 0x11020004u: return a->attr2==5;
+    /* noncontiguous big-page block-linear (RGB/RGBA 2048, 0x1600000 observed) */
+    case 0x9821004u: return a->attr2==0x100006u&&huge;
+    default: return 0;
+    }
+}
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
  * Range flags apply only to virtual allocations in an explicitly owned VA. */
@@ -177,7 +223,7 @@ static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX;
 }
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
-    if(icd_heap_profile(a)||gl_image_profile(a)||gl_depth_profile(a))return 1;
+    if(icd_heap_profile(a)||gl_image_profile(a)||gl_depth_profile(a)||gl_app_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     if(gl_sparse_va_profile(a))return 3;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
@@ -202,7 +248,7 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
          * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
          * OS descriptor's pages with the coherency it records for them. */
         if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
-        if(gl_import_va_profile(a))return 2;
+        if(gl_import_va_profile(a)||gl_tex_va_profile(a))return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
