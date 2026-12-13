@@ -1,0 +1,14 @@
+WindowServer ws_main_thread (spin 12:32:15, 12/12 muestras, TH_WAIT|TH_UNINT)
+Símbolos sacados del LC_SYMTAB de com.apple.iokit.IOGraphicsFamily dentro de
+/System/Library/KernelCollections/SystemKernelExtensions.kc (fileset entry vmaddr 0x14faa000; offset relativo a __TEXT)
+
++151523 (0x24fe3) -> IOFramebufferUserClient::externalMethod(...) + 0xaf
++107432 (0x1a3a8) -> IOFramebuffer::extAcknowledgeNotification(OSObject*, void*, IOExternalMethodArguments*) + 0x28
++56852  (0x0de14) -> IOFramebuffer::_extEntry(bool, bool, unsigned int, char const*) + 0x108
++147139 (0x23ec3) -> IOGraphicsControllerWorkLoop::sleepGate(void*, unsigned int) + 0x9
++41106  (0x0a092) -> IOGraphicsWorkLoop::sleepGate(void*, unsigned int) + 0x66   (-> kernel: espera en el gate)
+
+Lectura: CoreDisplay respondía (ack) a una notificación del framebuffer (extAcknowledgeNotification,
+la respuesta de WindowServer a kIOFBNotify* de sueño/despertar) y _extEntry se durmió en el gate del
+workloop de IOGraphics esperando una condición del framebuffer (en IOGraphics: que vuelva a estar
+usable/paging tras el despertar) que nunca se señaló. Desensamblado no disponible (sin llvm-mc/KDK).
