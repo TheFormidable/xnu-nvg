@@ -83,6 +83,30 @@ int main(void)
         CHECK(gl_app_profile(&g) == 0);
         g.alignment = 0; g.type = 0;
         CHECK(gl_app_profile(&g) == 0);
+        g.type = 2; g.attr = 0xa2022004u; g.size = 0x155c00;   /* compatibility profile textures */
+        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        g.type = 1;
+        CHECK(gl_app_profile(&g) == 0);
+    }
+    /* and the VA it reserves for them (kind 2), exact fields only */
+    {
+        struct nvg_heap_alloc v = mk(0xa0000u, 0x11021004u, 6, 0x160000, 0);
+        v.memory = 0; v.range_begin = 0x4000000u; v.range_end = UINT64_C(0xdfffffffff);
+        CHECK(gl_tex_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
+        v.attr = 0x11821004u; v.attr2 = 0x100006u; v.size = 0x200000;
+        CHECK(gl_tex_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
+        v.size = 0x160000;                                       /* huge-page form: whole 2 MiB only */
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.size = 0x200000; v.attr2 = 6;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.attr = 0x11021004u; v.size = 0x15c00;                   /* whole 64 KiB pages */
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.size = 0x10000; v.range_end = UINT64_MAX;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.range_end = UINT64_C(0xdfffffffff); v.memory = 0x55;
+        CHECK(gl_tex_va_profile(&v) == 0);
+        v.memory = 0; v.alignment = 65536;
+        CHECK(gl_tex_va_profile(&v) == 0);
     }
     a.attr = 0x22004u; a.type = 1;
     CHECK(heap_extra_profile(&a) == 0);
