@@ -500,6 +500,7 @@ static int h264_param_nal(nvg_vdec *d, const uint8_t *nal, size_t n, char *why, 
 static int h265_param_nal(nvg_vdec *d, const uint8_t *nal, size_t n, char *why, size_t wl)
 {
     int t = (nal[0] >> 1) & 63;
+    if (t < 32 || t > 34) return 0;              /* hvcC arrays may also carry SEI (39, 40): nothing for the session (K1 13-dic: refused) */
     int rc = nvg_hevc_parse_param_nal(&d->ps265, nal, n, NULL, NULL);
     if (rc == -1) { say(why, wl, "malformed HEVC parameter set (type %d)", t); return NVG_VIDEO_E_BAD_STREAM; }
     if (rc == -2) say(why, wl, "HEVC multilayer, 3D or screen-content parameter set (type %d)", t);
@@ -1399,4 +1400,39 @@ int nvg_vdec_probe_traits(nvg_video *v, int codec, const uint8_t *x, size_t n, i
 int nvg_vdec_probe(nvg_video *v, int codec, const uint8_t *x, size_t n, int annexb, char *why, size_t wl)
 {
     return nvg_vdec_probe_traits(v, codec, x, n, annexb, NULL, why, wl);
+}
+
+/* Builds the session now, from the extradata's parameter sets, instead of at the first picture. A device that cannot open one (no
+ * free decoder, no memory, a size it refuses) then fails here, where the caller can still give the stream to another decoder
+ * (K1 13-dic: VideoToolbox kept feeding pictures to a session that failed at each of them). Nothing to do for VP9, or without a
+ * usable sequence header. */
+int nvg_vdec_open_session(nvg_vdec *d, char *why, size_t wl)
+{
+    if (d->have_stream) return 0;
+    if (d->codec == NVG_VCODEC_H264) {
+        const nvg_h264_sps *sp = NULL;
+        for (int i = 0; i < NVG_H264_MAX_PPS && !sp; i++)
+            if (d->pps264[i].valid && d->sps264[d->pps264[i].std.seq_parameter_set_id].valid) sp = &d->sps264[d->pps264[i].std.seq_parameter_set_id];
+        if (!sp || sp->unsupported) return 0;
+        d->interlaced = !sp->std.flags.frame_mbs_only_flag;
+        d->crop_x = sp->crop_x; d->crop_y = sp->crop_y; d->crop_w = sp->crop_w; d->crop_h = sp->crop_h;
+        return ensure_session(d, sp->width, sp->height, vk_depth_of(sp->std.bit_depth_luma_minus8), sp->chroma_array_type == 0 ? 1 : sp->chroma_array_type,
+                              h264_std_profile((int)sp->std.profile_idc), sp->max_dpb_frames, sp->num_reorder_frames, why, wl);
+    }
+    if (d->codec == NVG_VCODEC_H265) {
+        const nvg_hevc_sps *sp = NULL;
+        for (int i = 0; i < NVG_HEVC_MAX_PPS && !sp; i++)
+            if (d->ps265.pps[i].valid && d->ps265.sps[d->ps265.pps[i].std.pps_seq_parameter_set_id].valid) sp = &d->ps265.sps[d->ps265.pps[i].std.pps_seq_parameter_set_id];
+        if (!sp || sp->unsupported) return 0;
+        d->crop_x = sp->crop_x; d->crop_y = sp->crop_y; d->crop_w = sp->crop_w; d->crop_h = sp->crop_h;
+        int hi = sp->std.sps_max_sub_layers_minus1;
+        return ensure_session(d, sp->width, sp->height, vk_depth_of(sp->std.bit_depth_luma_minus8), sp->chroma_array_type == 0 ? 1 : sp->chroma_array_type,
+                              h265_std_profile((int)sp->ptl.general_profile_idc), sp->dpb.max_dec_pic_buffering_minus1[hi] + 1, sp->dpb.max_num_reorder_pics[hi], why, wl);
+    }
+    if (d->codec == NVG_VCODEC_AV1) {
+        const nvg_av1_seq *sq = &d->av1.seq;
+        if (!sq->valid || sq->mono || chroma_of(sq->subx, sq->suby) != 1 || sq->bit_depth > 10 || ((sq->op_idc >> 8) & 0xe)) return 0;
+        return fc_ensure_session(d, sq->max_w, sq->max_h, sq->bit_depth, 1, sq->profile, sq->film_grain_present, why, wl);
+    }
+    return 0;
 }

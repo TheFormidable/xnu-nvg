@@ -89,6 +89,9 @@ int nvg_vdec_create(nvg_video *v, int codec, nvg_vdec **out, char *why, size_t w
 void nvg_vdec_destroy(nvg_vdec *d);
 /* avcC / hvcC (ISO 14496-15): parameter sets and the NAL length size. Call before the first sample of a length-prefixed stream. */
 int nvg_vdec_set_extradata(nvg_vdec *d, const uint8_t *x, size_t n, char *why, size_t why_len);
+/* Opens the hardware session now from what set_extradata gave (H.264/HEVC SPS, AV1 sequence header); 0 when there is nothing to open
+ * it from (VP9). Optional: the first picture opens it otherwise. */
+int nvg_vdec_open_session(nvg_vdec *d, char *why, size_t why_len);
 /* Decodes one sample: exactly one access unit (one picture). out receives up to NVG_DPB_MAX_OUT frames in display order (may be none: the DPB holds
  * them back). Each frame holds a slot until nvg_vdec_release. */
 int nvg_vdec_decode(nvg_vdec *d, const uint8_t *sample, size_t n, int annexb, uint64_t user, nvg_frame *out, int *nout, char *why, size_t why_len);
