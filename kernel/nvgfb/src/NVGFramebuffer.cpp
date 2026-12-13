@@ -117,6 +117,8 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fConnOwed = false;
     unsigned fNotReadyLogs = 0;                     /* K1 boot 23: answers with no display, logged a few times */
     void logNotReady(const char *who);
+    unsigned long fPowerState = 2;   /* last kIOPowerAttribute value (IOFramebuffer starts usable) */
+    bool fSysSlept = false;         /* handleEvent(WillSleep) sent: the next leave of state 0 owes DidWake */
     bool fPMWoken = false;   /* IOFramebuffer has reached wake (2) once: doze before that is boot, not display sleep */
     bool fWait = false;                        /* nvgfb&2: no framebuffer (and no GPU open) until debug.nvgfb_open=1 */
     volatile bool fOpenWanted = false;
@@ -1894,7 +1896,25 @@ IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
          * K1 boot 13: displaysleepnow sent 1 and caffeinate -u sent 2, with no other state in between.
          * initForPM asks for doze from enableController and the head is lit right after, so a 1 can arrive before
          * the first 2: only a doze after wake turns the head off, never the boot console or the login screen. */
-        return fGate->runAction(gPower, (void *)v);
+        /* IOFramebuffer's wake work is the driver's to start, as IONDRVFramebuffer::ndrvSetPowerState does: at system
+         * sleep (state 0) handleEvent(WillSleep, true), and on leaving 0 handleEvent(DidWake, true), which sets
+         * pagingState and wakes WindowServer. Without it WindowServer slept in _extEntry on fServerConnect for good
+         * after the first system sleep (K1 13-dic: spin in IOGraphics under IOConnectCall, watchdog panic 128 s after
+         * wake). DidWake only after a WillSleep: at start pagingState is set by the family itself. */
+        const unsigned long was = fPowerState;
+        fPowerState = v;
+        IOIndex post = 0;
+        if (was == kNVGFBWake && v < kNVGFBWake) { handleEvent(kIOFBNotifyWillPowerOff); post = kIOFBNotifyDidPowerOff; }
+        else if (v == kNVGFBWake && was < kNVGFBWake) { handleEvent(kIOFBNotifyWillPowerOn); post = kIOFBNotifyDidPowerOn; }
+        if (v == kNVGFBSleep && was != kNVGFBSleep) { handleEvent(kIOFBNotifyWillSleep, (void *)true); fSysSlept = true; }
+        const IOReturn r = fGate->runAction(gPower, (void *)v);
+        if (was == kNVGFBSleep && v != kNVGFBSleep && fSysSlept) {
+            fSysSlept = false;
+            const IOReturn w = handleEvent(kIOFBNotifyDidWake, (void *)true);
+            FBLOG("system wake: family wake work (DidWake) 0x%x, paging %d", w, (int)pagingState);
+        }
+        if (post) handleEvent(post);
+        return r;
     }
     return IOFramebuffer::setAttribute(a, v);
 }
