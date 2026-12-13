@@ -691,7 +691,7 @@ static void xform_decorate(const struct nvgfb_dev *d, struct NvKmsKapiRequestedM
                 NvU16 t = l->srcWidth; l->srcWidth = l->srcHeight; l->srcHeight = t;
             }
         }
-        if (hc->flags.modeChanged) {
+        if (hc->flags.modeChanged && d->hdr_touched) {   /* never set: the infoframe and colorimetry stay NVKMS's own */
             hc->modeSetConfig.hdrInfoFrame.enabled = d->hdr_on ? NV_TRUE : NV_FALSE;
             hc->modeSetConfig.hdrInfoFrame.eotf = d->hdr_on ? NVKMS_INFOFRAME_EOTF_ST2084 : NVKMS_INFOFRAME_EOTF_SDR_GAMMA;
             if (d->hdr_on) cp(&hc->modeSetConfig.hdrInfoFrame.staticMetadata, &d->hdr_md, sizeof d->hdr_md);
@@ -1310,6 +1310,7 @@ enum nvgfb_status nvgfb_set_rotation(struct nvgfb_dev *d, NvU32 rot)
 enum nvgfb_status nvgfb_set_hdr(struct nvgfb_dev *d, const struct NvKmsHDRStaticMetadata *md)
 {
     if (!d) return NVGFB_ERR_ARGS;
+    d->hdr_touched = 1;
     if (md) { cp(&d->hdr_md, md, sizeof *md); d->hdr_on = 1; }
     else { z(&d->hdr_md, sizeof d->hdr_md); d->hdr_on = 0; }
     return NVGFB_OK;

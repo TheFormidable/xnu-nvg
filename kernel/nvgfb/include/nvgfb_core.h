@@ -216,6 +216,7 @@ struct nvgfb_dev {
     NvU8   wake_lit;             /* the head was lit when the sleep began: light it again at wake */
     /* presentation transforms (nvgfb_set_rotation, nvgfb_set_hdr), applied to every commit by nvgfb_apply */
     NvU8   rot;                  /* enum NvKmsRotation of the primary layer */
+    NvU8   hdr_touched;          /* nvgfb_set_hdr was called once: only then does a modeset carry our infoframe/colorimetry */
     NvU8   hdr_on;               /* HDR10: ST 2084 infoframe and BT.2100 colorimetry on every modeset */
     struct NvKmsHDRStaticMetadata hdr_md;
     NvU32  dsr_pct[4], dsr_n;    /* DSR factors every enumeration adds over each display's native mode (0: none) */
