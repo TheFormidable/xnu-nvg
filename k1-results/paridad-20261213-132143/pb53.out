@@ -1,0 +1,40 @@
+ORACLE_BUILD PASS /Users/ike/xnu-nvg/build/layout_oracle 0dfe4c8addfdcfed
+0000000000000650 T _nvg_interpose_v1
+HOOK_BUILD PASS /Users/ike/xnu-nvg/build/libair2nvvm_hook.dylib c84a35a84a6df8b5
+== o1 rc=0
+ORACLE device NVIDIA GeForce RTX 5050 vendor 0x10de id 0x2d83 pipeline_binary 1
+ORACLE layout compute id 45f0999ab0389469841e0f5092a38df7
+ORACLE layout graphics id bd5cc54c02dd199d9c210e24e25e626b
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE probe features: dgc 1
+ORACLE graphics ip_v vertex+fragment
+ORACLE ip_v created
+ORACLE ip_v-0 exported 6997 bytes key e6324a673e8d18bbc386a8ee2a3e11e101000000
+ORACLE ip_v-1 exported 8825 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE graphics ip_vf vertex+fragment
+ORACLE ip_vf created
+ORACLE ip_vf-0 exported 7758 bytes key 71e58b7ffa03c769dd7e873a009f9ecb01000000
+ORACLE ip_vf-1 exported 8825 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE compute ip_c compute
+ORACLE ip_c created
+ORACLE ip_c-0 exported 7971 bytes key 7c06dafba1953a2aa5590c06d6bef35105000000
+ORACLE graphics ib_g vertex+fragment
+ORACLE ib_g created
+ORACLE ib_g-0 exported 7758 bytes key 71e58b7ffa03c769dd7e873a009f9ecb01000000
+ORACLE ib_g-1 exported 8825 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE dgc graphics execution set 0
+ORACLE dgc graphics commands layout stride 28: 0
+ORACLE dgc graphics preprocess for 16384 commands: 18612480 bytes, align 256, types 0xf
+ORACLE compute ib_c compute
+ORACLE ib_c created
+ORACLE ib_c-0 exported 7970 bytes key 7c06dafba1953a2aa5590c06d6bef35105000000
+ORACLE dgc compute execution set 0
+ORACLE dgc compute commands layout stride 24: 0
+ORACLE dgc compute preprocess for 16384 commands: 23601664 bytes, align 256, types 0xf
+ORACLE PASS
+o1: 10 layout dumps, 8 exports
+WindowServer before: 159 Sun Dec 13 13:19:12 2026    
+WindowServer after:  159 Sun Dec 13 13:19:12 2026    
+guard clean
