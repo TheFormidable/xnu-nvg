@@ -31,7 +31,7 @@ A = {
   ('HDR: emitir', 1, 0, 'infoframe ST 2084 + BT.2100 desde kIOFBHDRMetaDataAttribute', 'nvgfbhdr=1'),
   ('DPMS', 1, 0, 'sin validar en tarjeta'),
   ('Hotplug', 1, 0.5, 'solo un monitor'),
-  ('Rotación y DSR', 1, 0, 'rrParams del plano + IOFBTransform; DSR 1,5x/2x escalado por la cabeza', 'nvgfbxform=1 / nvgfbdsr=1'),
+  ('Rotación y DSR', 0.5, 0, 'K1 13-dic: la ventana no gira 90/270 (solo 180) y NVKMS rechaza DSR por KAPI; haría falta headSurface/viewport, que KAPI no expone', 'nvgfbxform=1 (180)'),
   ('Multi-head', 0.5, 0, 'solo HDMI probado'),
   ('Sueño/despertar', 1, 0, 'cabeza apagada/encendida con el aviso de NVGRM', 'xnvgpm=1'),
   ('Cola de bloques VRAM por clase y borrado por CE', 1, 0, 'adaptador: PMA del RM + borrado por CE al liberar (norma adaptador-primero)'),

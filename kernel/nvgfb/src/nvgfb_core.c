@@ -1299,6 +1299,11 @@ enum nvgfb_status nvgfb_set_rotation(struct nvgfb_dev *d, NvU32 rot)
 {
     struct NvKmsRRParams rr;
     if (!d || rot > NVKMS_ROTATION_270) return NVGFB_ERR_ARGS;
+    /* The display engine's windows only scan out from a corner (0, 180 and reflections): 90/270 are asserted invalid
+     * in nvkms-evo3.c and fall back to 0, whatever validRRTransforms says (K1 13-dic: a 1080x1920 box, not rotated).
+     * Quarter turns would need NVKMS's head surface, which KAPI does not drive. */
+    if (rot == NVKMS_ROTATION_90 || rot == NVKMS_ROTATION_270)
+        return fail(d, NVGFB_ERR_UNSUPPORTED, "rotation: quarter turns are not scanned out by the window hardware");
     z(&rr, sizeof rr);
     rr.rotation = (enum NvKmsRotation)rot;
     if (rot != NVKMS_ROTATION_0 && !(d->caps.primary_rr & (1u << NvKmsRRParamsToCapBit(&rr))))
