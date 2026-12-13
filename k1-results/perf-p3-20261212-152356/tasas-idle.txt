@@ -1,0 +1,21 @@
+nvga-slots | NVGADisplayPipe::isTransactionComplete | [44767, 46522, 48050] | 56.6/s | 50.9/s
+nvga-slots | NVGADisplayPipe::performTransaction | [22384, 23262, 24026] | 28.3/s | 25.5/s
+nvga-slots | cache: IOSurfaceDeviceCache::setCurrent | [146370, 151635, 156236] | 169.8/s | 153.4/s
+nvga-slots | cache: deviceCacheForIOSurface | [98045, 101554, 104622] | 113.2/s | 102.3/s
+nvga-slots | cache: only +0x10 moved (an unlock), no page-on | [97622, 101131, 104199] | 113.2/s | 102.3/s
+nvga-slots | cache: setCurrent's own counter bump absorbed | [146170, 151435, 156036] | 169.8/s | 153.4/s
+nvga-slots | rmc: RMT client opened through NVGARMTClient | [46695, 48449, 49976] | 56.6/s | 50.9/s
+nvga-slots | rmc: RMT client under a carrier | [46695, 48449, 49976] | 56.6/s | 50.9/s
+nvga-present | done-ok | [22388, 23267, 24044] | 28.4/s | 25.9/s
+nvga-present | flips | [22388, 23267, 24045] | 28.4/s | 25.9/s
+nvga-present | nvgfb-dones | [22388, 23267, 24044] | 28.4/s | 25.9/s
+nvga-present | nvgfb-flips | [22388, 23267, 24045] | 28.4/s | 25.9/s
+nvga-present | pipe-transactions | [22389, 23267, 24045] | 28.3/s | 25.9/s
+nvga-present | wl-kicks | [67218, 69854, 72187] | 85.0/s | 77.8/s
+nvga-present | wl-passes | [213875, 223086, 231671] | 297.1/s | 286.2/s
+nvga-present | wl-timer | [146657, 153232, 159485] | 212.1/s | 208.4/s
+nvga-perf | merges | [3434, 3556, 3678] | 3.9/s | 4.1/s
+nvga-perf | merges-written | [468, 468, 470] | 0.0/s | 0.1/s
+nvga-perf | temperature-reads | [3389, 3509, 3629] | 3.9/s | 4.0/s
+nvga-perf | utilization-reads | [848, 878, 908] | 1.0/s | 1.0/s
+nvga-perf | vram-reads | [848, 878, 908] | 1.0/s | 1.0/s
