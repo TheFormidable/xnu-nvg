@@ -51,7 +51,7 @@ static void *g_target[NVGGL_COUNT];
 static unsigned g_i_attach = NVGGL_COUNT, g_i_update = NVGGL_COUNT, g_i_flush = NVGGL_COUNT;
 static unsigned long g_calls[NVGGL_COUNT];
 static unsigned g_resolved;
-static void (*g_nv_after)(const char *);   /* libnvggl_nv.dylib, only in processes NVGGL.apps names */
+static void (*g_nv_after)(const char *);   /* libnvggl_nv.dylib, in every app process (nvggl_takeover_load) */
 static void (*g_nv_flush)(void);
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 
@@ -111,29 +111,63 @@ static const char *nvggl_where(uint64_t v, char *b, size_t n)
 }
 
 #ifdef __APPLE__
+#include <mach-o/dyld.h>
 #define NVGGL_DIR "/Library/GPUBundles/Library/GPUBundles/"
-/* E4b-1: NVGGL.apps (root-owned) names the processes whose GL NVIDIA takes, one "<process> [present] [dylib]" per line;
- * the dylib defaults to the installed libnvggl_nv.dylib. Every other process only gets the forwarders. */
+/* NVIDIA's GL serves every app (Isaac 13-dic: every OpenGL app, system processes excepted; a context it cannot take
+ * stays Apple's). A system process is one whose executable lives under the OS's own trees (/System/Library, /usr,
+ * /bin, /sbin, /Library/Apple, /System/iOSSupport, /System/Cryptexes): WindowServer, loginwindow, the agents and daemons.
+ * Apple's apps in /System/Applications (Chess) are apps. NVGGL.apps (root-owned, optional) only overrides, one line each:
+ *   "-<process>"                    that process keeps Apple's GL;
+ *   "<process> [present] [dylib]"   that process gets NVIDIA's GL even if it is a system one, from another dylib if
+ *                                   named (a dev build); "present" is the default and kept for old files.
+ *   "*off"                          nobody gets NVIDIA's GL (the forwarders only). */
+static int nvggl_system_process(const char *exe)
+{
+    static const char *const sys[] = { "/System/Library/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/",
+                                       "/System/iOSSupport/", "/System/Cryptexes/", "/private/var/db/" };
+    for (size_t i = 0; i < sizeof sys / sizeof sys[0]; i++)
+        if (!strncmp(exe, sys[i], strlen(sys[i])))
+            return 1;
+    return 0;
+}
 static void nvggl_takeover_load(void)
 {
-    FILE *f = fopen(NVGGL_DIR "NVGGL.apps", "r");
-    if (!f)
-        return;
     const char *me = getprogname();
-    char line[1200], dylib[1024] = "";
-    int in = 0, present = 0;
-    while (!in && fgets(line, sizeof line, f)) {
+    char exe[1024] = "";
+    uint32_t en = sizeof exe;
+    if (_NSGetExecutablePath(exe, &en))
+        exe[0] = 0;
+    char line[1200], dylib[1024] = NVGGL_DIR "libnvggl_nv.dylib";
+    int in = exe[0] && !nvggl_system_process(exe), named = 0, present = 1;
+    FILE *f = fopen(NVGGL_DIR "NVGGL.apps", "r");
+    while (f && fgets(line, sizeof line, f)) {
         char name[200] = "", a[1024] = "", b[1024] = "";
         int n = sscanf(line, "%199s %1023s %1023s", name, a, b);
-        if (n < 1 || name[0] == '#' || strcmp(name, me))
+        if (n < 1 || name[0] == '#')
             continue;
-        in = 1;
-        present = n >= 2 && !strcmp(a, "present");
-        snprintf(dylib, sizeof dylib, "%s", n >= 2 && !present ? a : n >= 3 ? b : NVGGL_DIR "libnvggl_nv.dylib");
+        if (!strcmp(name, "*off")) {
+            in = 0, named = 1;
+            break;
+        }
+        if (name[0] == '-' && !strcmp(name + 1, me)) {
+            in = 0, named = 1;
+            break;
+        }
+        if (strcmp(name, me))
+            continue;
+        in = named = 1;
+        const char *d = n >= 2 && strcmp(a, "present") ? a : n >= 3 ? b : NULL;
+        if (d)
+            snprintf(dylib, sizeof dylib, "%s", d);
+        break;
     }
-    fclose(f);
-    if (!in)
+    if (f)
+        fclose(f);
+    if (!in) {
+        if (named || !exe[0])
+            nvggl_log("NVGGL %s keeps Apple's GL (%s)", me, named ? "NVGGL.apps" : "no executable path");
         return;
+    }
     void *h = dlopen(dylib, RTLD_NOW | RTLD_LOCAL);
     void (*init)(void (*)(const char *, ...), int) = h ? (void (*)(void (*)(const char *, ...), int)) dlsym(h, "nvggl_nv_init") : NULL;
     void (*after)(const char *) = h ? (void (*)(const char *)) dlsym(h, "nvggl_nv_after_update") : NULL;

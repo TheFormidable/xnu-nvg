@@ -407,6 +407,13 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         return;
     t_busy = 1;
     pthread_mutex_lock(&g_lock);
+    /* NVIDIA's runtime opens only when an app attaches a drawable (a context we would take): an app that loads the
+     * renderer for AppKit's own contexts alone never starts it */
+    if (!g_state && strcmp(why_called, "gldAttachDrawable")) {
+        pthread_mutex_unlock(&g_lock);
+        t_busy = 0;
+        return;
+    }
     if (!g_state)
         g_state = nv_open() ? 1 : -1;
     CGLContextObj cgl = g_state > 0 ? CGLGetCurrentContext() : NULL;
