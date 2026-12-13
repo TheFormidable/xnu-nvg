@@ -45,3 +45,6 @@ $CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_
 # NVGRM: PCIe link / ASPM / BAR sizing / runtime D3 (nvxnu_pcie.h, nvxnu_rtd3.h), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_pcie.c" -o "$O/test_pcie"
 "$O/test_pcie"
+# NVGRM: where BAR1 goes without xnvgbar1 (nvxnu_bar1_auto.h), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -pedantic -I "$X/include" "$X/host/test_bar1_auto.c" -o "$O/test_bar1_auto"
+"$O/test_bar1_auto"
