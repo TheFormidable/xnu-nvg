@@ -551,8 +551,11 @@ static size_t build_extradata(int hevc, const nvg_nal *nals, size_t cnt, uint8_t
     for (size_t i = 0; i < cnt; i++) { int t = (nals[i].data[0] >> 1) & 63; if (t >= 32 && t <= 34 && !ps[t - 32]) ps[t - 32] = &nals[i]; }
     if (!ps[0] || !ps[1] || !ps[2]) return 0;
     memset(out, 0, 22); out[0] = 1; out[21] = 0x03 | 0x0; o = 22;                   /* 4-byte lengths; the rest of the header is not read */
-    out[o++] = 3;
+    out[o++] = 4;
     for (int k = 0; k < 3; k++) { out[o++] = (uint8_t)(32 + k); o += put_be(out + o, 1, 2); o += put_be(out + o, (uint32_t)ps[k]->size, 2); memcpy(out + o, ps[k]->data, ps[k]->size); o += ps[k]->size; }
+    /* a prefix SEI array too, as MP4 muxers write (K1 13-dic: refused as a malformed parameter set) */
+    static const uint8_t sei[] = { 0x4E, 0x01, 0x05, 0x02, 0x00, 0x00, 0x80 };
+    out[o++] = 39; o += put_be(out + o, 1, 2); o += put_be(out + o, sizeof sei, 2); memcpy(out + o, sei, sizeof sei); o += sizeof sei;
     return o;
 }
 /* the unit's slice NALs, each behind a 4-byte length: what an MP4 sample holds */

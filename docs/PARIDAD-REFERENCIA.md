@@ -109,3 +109,7 @@ Los tests Vulkan que requieren loader/lavapipe, validación Khronos o `/usr/incl
 6. Separar compatibilidad por versión de macOS, GPU y tipo de máquina; no extrapolar el único host que la referencia reporta.
 
 El driver de referencia se mantiene como referencia de requisitos y evidencia publicada. No se incorpora su código, Mesa NVK ni NAK al runtime de producción.
+
+## Avance 13-dic (rama claude/paridad-100)
+
+Cerrado en código con pruebas de host (todo opt-in hasta su K1, ver K1-PLAN "Paridad 13-dic"): NVG-RMP BAR1 automático por `_CRS` (sin `xnvgbar1`), ASPM L1 enganchado (`nvgaspm=1`), suspensión/reanudación con VRAM retenida (`xnvgpm=1`: STANDBY/RESUME del RM, archivo temporal paginable, compuerta de escapes RMT); NVG-FBR sueño/despertar (avisos 0x4e01/0x4e02 de NVGRM), HDR10 emitido (`nvgfbhdr=1`), rotación (`nvgfbxform=1`) y DSR (`nvgfbdsr=1`). La cola de VRAM por clase y el borrado por CE los hace el RM propietario (PMA + borrado al liberar): adaptador, sin código propio. NVG-ACC: RMT ya en NVGRM (`nvgRmNewClient`), superficies multiplano desde 0.6.31; los stubs restantes (copyFromBuffer, blitCopy fuera de WS, GLContext) son también stubs en la referencia. Siguen parciales: detach de XnuNvgRM (sin datos), multi-head (un monitor), desalojo de residencia (reserva de VA pendiente del K1), ICB codificados por GPU (fase 2), MetalFX y RT (en pausa por decisión de Isaac). Porcentajes: docs/PARIDAD-PORCENTAJE.md.

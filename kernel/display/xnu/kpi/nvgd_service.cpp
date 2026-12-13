@@ -25,6 +25,7 @@ public:
     IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
                                   void *param1, void *param2, void *param3, void *param4) override;
     bool serializeProperties(OSSerialize *s) const override;
+    IOReturn message(UInt32 type, IOService *provider, void *argument) override;
 
 private:
     unsigned int fGpuId;
@@ -85,6 +86,18 @@ bool NVGDisplayDevice::start(IOService *provider)
     /* D-D14: NVKMS's console restore, on the console thread (it opens the GPU) */
     setProperty("nvg-console", (unsigned long long)nvgd_console_start(gpu_id), 32);
     return true;
+}
+
+/* System sleep: XnuNvgRM's notes before its standby and after its resume reach the framebuffers on this nub (they
+ * must stop committing before the RM sleeps and re-light only once it is back). Same values in the three kexts. */
+#define kNVGMessageGPUWillSleep iokit_vendor_specific_msg(0x4e01)
+#define kNVGMessageGPUDidWake   iokit_vendor_specific_msg(0x4e02)
+
+IOReturn NVGDisplayDevice::message(UInt32 type, IOService *provider, void *argument)
+{
+    if (type == kNVGMessageGPUWillSleep || type == kNVGMessageGPUDidWake)
+        return messageClients(type, argument);
+    return IOService::message(type, provider, argument);
 }
 
 void NVGDisplayDevice::stop(IOService *provider)

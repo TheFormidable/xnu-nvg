@@ -13,6 +13,7 @@
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/IOInterruptEventSource.h>
 #include <IOKit/pci/IOPCIDevice.h>
+#include <IOKit/acpi/IOACPIPlatformDevice.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/c++/OSIterator.h>
 
@@ -744,6 +745,44 @@ extern "C" void *nvxnu_kpi_pci_upstream_bridge(void *os_device)
         (p = p->getParentEntry(gIOServicePlane)) == NULL)
         return NULL;
     return OSDynamicCast(IOPCIDevice, p);
+}
+
+extern "C" void *nvxnu_kpi_pageable_alloc(unsigned long long size)
+{
+    return size == 0 || size > (1ull << 30) ? NULL : IOMallocPageable((vm_size_t)size, PAGE_SIZE);
+}
+
+extern "C" void nvxnu_kpi_pageable_free(void *p, unsigned long long size)
+{
+    if (p != NULL)
+        IOFreePageable(p, (vm_size_t)size);
+}
+
+/* The ACPI node of the host bridge above the GPU (PCI0 under AppleACPIPCI): the first IOACPIPlatformDevice up the
+ * service plane. Found by class name (metaCast with a string), so the kext imports nothing from IOACPIFamily and
+ * the D-K44 trap (a metaclass the kernel does not export to kexts) cannot happen; the call is a virtual one. */
+extern "C" int nvxnu_kpi_host_crs(void *os_device, unsigned char *buf, unsigned int cap)
+{
+    IOService *s = (IOService *)os_device;
+    IOACPIPlatformDevice *acpi = NULL;
+    OSObject *o = NULL;
+    OSData *d;
+    int len = -1;
+
+    for (int i = 0; s != NULL && i < 16 && acpi == NULL; i++) {
+        s = s->getProvider();
+        if (s != NULL && s->metaCast("IOACPIPlatformDevice") != NULL)
+            acpi = static_cast<IOACPIPlatformDevice *>(s);
+    }
+    if (acpi == NULL || buf == NULL || acpi->evaluateObject("_CRS", &o) != kIOReturnSuccess || o == NULL)
+        return -1;
+    d = OSDynamicCast(OSData, o);
+    if (d != NULL && d->getLength() <= cap) {
+        memcpy(buf, d->getBytesNoCopy(), d->getLength());
+        len = (int)d->getLength();
+    }
+    o->release();
+    return len;
 }
 
 extern "C" int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size)

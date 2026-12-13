@@ -33,6 +33,18 @@ NV_STATUS NV_API_CALL rm_write_registry_string(nvidia_stack_t *, nv_state_t *, c
 
 static char registry_dwords[512];
 
+/* 1 when the "name=value;..." string s sets name */
+static int nvxnu_registry_names(const char *s, const char *name)
+{
+    NvU32 n = os_string_length(name);
+
+    for (; *s != '\0'; s++)
+        if ((s == NVreg_RegistryDwords || s[-1] == ';' || s[-1] == ',' || s[-1] == ' ') &&
+            os_mem_cmp((const NvU8 *)s, (const NvU8 *)name, n) == 0 && s[n] == '=')
+            return 1;
+    return 0;
+}
+
 NV_STATUS NV_API_CALL os_registry_init(void)
 {
     nv_parm_t *entry;
@@ -53,6 +65,13 @@ NV_STATUS NV_API_CALL os_registry_init(void)
      * boot has finished and every volume is mounted; never while macOS starts. */
     if (nvxnu_kpi_k1_level() == 1)
         NVreg_GpuInitOnProbe = NV_GPU_INIT_ON_PROBE_FORCE_OFF;
+
+    /* System sleep keeps every video memory allocation (WindowServer's surfaces, push buffers and semaphores), not
+     * only the RM's own: the RM copies them into its temporary file (nvxnu_process.c, pageable kernel memory) at
+     * STANDBY. On by default with power management (xnvgpm=0 turns both off); a value in NVreg_RegistryDwords wins. */
+    if (nvxnu_kpi_pm_enabled() &&
+        (NVreg_RegistryDwords == NULL || !nvxnu_registry_names(NVreg_RegistryDwords, "PreserveVideoMemoryAllocations")))
+        NVreg_PreserveVideoMemoryAllocations = 1;
 
     rm_parse_option_string(NULL, NVreg_RegistryDwords);
     for (i = 0; (entry = &nv_parms[i])->name != NULL; i++)

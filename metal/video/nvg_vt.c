@@ -50,6 +50,7 @@ int nvg_vt_create(nvg_video *v, uint32_t codec, const uint8_t *extradata, size_t
     s->v = v; s->ops = *ops; s->annexb = annexb;
     rc = nvg_vdec_create(v, c, &s->d, why, why_len);
     if (!rc && extradata) rc = nvg_vdec_set_extradata(s->d, extradata, n, why, why_len);
+    if (!rc && extradata) rc = nvg_vdec_open_session(s->d, why, why_len);   /* refused now, VideoToolbox takes its next decoder */
     if (rc) { nvg_vdec_destroy(s->d); free(s); return status_of(rc); }
     *out = s;
     return NVG_VT_OK;

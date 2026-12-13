@@ -1,0 +1,1 @@
+NVGGL_PUBLISH PASS set 0x0, nvga-gl "apple", IOGLBundleName "AppleMetalOpenGLRenderer"

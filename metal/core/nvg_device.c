@@ -322,7 +322,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
-    const char *want[20]; uint32_t nw = 0;
+    const char *want[24]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
@@ -366,6 +366,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const char *tb_env = getenv("NVG_TEXEL_BUFFER");
     const int texel_env = !(tb_env && tb_env[0] == '0');
     const int probe_mut = ((info->flags & NVG_DEV_PROBE) || texel_env) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
+    /* ICB by GPU, phase 2 (README-icb.md): only the oracle (NVG_DEV_PROBE) turns VK_EXT_device_generated_commands on, to measure it (pb54) */
+    const int probe_dgc = (info->flags & NVG_DEV_PROBE) && has_ext(ext, ne, "VK_EXT_device_generated_commands") &&
+                          has_ext(ext, ne, "VK_KHR_maintenance5");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -385,6 +388,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (probe_mut) { fmut.pNext = ftail; ftail = &fmut; }
     if (pageable_ext) { fpg.pNext = ftail; fmp.pNext = &fpg; ftail = &fmp; }
     if (want_rt) { frq.pNext = ftail; fas.pNext = &frq; ftail = &fas; }
+    /* VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT and ...Maintenance5FeaturesKHR, spelled out so older headers build them too */
+    struct { VkStructureType sType; void *pNext; VkBool32 dgc, dynamic_layout; } fdgc = { (VkStructureType)1000572000, NULL, 0, 0 };
+    struct { VkStructureType sType; void *pNext; VkBool32 m5; } fm5 = { (VkStructureType)1000470000, NULL, 0 };
+    if (probe_dgc) { fdgc.pNext = ftail; fm5.pNext = &fdgc; ftail = &fm5; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
@@ -510,6 +517,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             d->caps.texel_buffers = 1;
             d->extra_usage |= VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;
         }
+    }
+    struct { VkStructureType sType; void *pNext; VkBool32 dgc, dynamic_layout; } edgc = { (VkStructureType)1000572000, NULL, VK_TRUE,
+                                                                                        fdgc.dynamic_layout };
+    struct { VkStructureType sType; void *pNext; VkBool32 m5; } em5 = { (VkStructureType)1000470000, NULL, VK_TRUE };
+    if (probe_dgc && fdgc.dgc && fm5.m5) {
+        d->caps.dgc = 1;
+        edgc.pNext = e13.pNext; em5.pNext = &edgc; e13.pNext = &em5;
+        want[nw++] = "VK_EXT_device_generated_commands";
+        want[nw++] = "VK_KHR_maintenance5";
     }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,

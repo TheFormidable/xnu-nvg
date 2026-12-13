@@ -85,7 +85,7 @@ struct discovery_semaphore {uint32_t guest,native,memory,max_memory;};
 /* NV01_EVENT_OS_EVENT under the subdevice or an owned channel; file is the
  * pinned event file object + 1. */
 struct discovery_event {uint32_t guest,native,parent_guest,parent_native,index;unsigned file;};
-#define DISCOVERY_EVENT_MAX 32
+#define DISCOVERY_EVENT_MAX 512   /* RM OS events per client: 32 filled with four video sessions in one process (K1 13-dic, errno 28) */
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 /* mapped: the object's 4 KiB NVOS46 window in the legacy virtual object. */
 struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};

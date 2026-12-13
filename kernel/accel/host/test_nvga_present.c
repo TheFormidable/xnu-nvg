@@ -440,8 +440,22 @@ static void test_arming(void)
     CHECK(nvga_pres_set_armed(&s, 1, 7, "a-process-name-much-longer-than-thirty-two-bytes") == 1 && strlen(s.by) == sizeof s.by - 1);
 }
 
+/* K1 13-dic: every slot taken, a plane of the mode's size gets ordinary memory, counted and logged */
+static void test_table_full(void)
+{
+    reset();
+    for (unsigned i = 0; i < NVGA_PRES_SCANS; i++) { P.scans[i].state = NVGA_PRES_LIVE; P.scans[i].rm_memory = 0x7000u + i; }
+    uint32_t m = 0; uint64_t g = 0;
+    CHECK(BE.vram_alloc_plane(BE.ctx, &D1080, D1080.bytes, NVGA_LAYOUT_PITCH, &m, &g) == NVGA_ST_OK);
+    CHECK(P.stats.scan_table_full == 1 && P.stats.plain_allocs == 1 && P.stats.scan_allocs == 0 && K.nkm == 0);
+    CHECK(!nvga_pres_is_scanout(&P, m));
+    CHECK(BE.vram_alloc_plane(BE.ctx, &D720, D720.bytes, NVGA_LAYOUT_PITCH, &m, &g) == NVGA_ST_OK);
+    CHECK(P.stats.scan_table_full == 1);   /* not the mode: never a scan-out candidate */
+}
+
 int main(void)
 {
+    test_table_full();
     test_formats(); test_arming(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;

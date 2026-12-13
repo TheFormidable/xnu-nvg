@@ -101,29 +101,125 @@ NV_STATUS NV_API_CALL os_flush_user_cache(void)
 void NV_API_CALL os_disable_console_access(void) { }
 void NV_API_CALL os_enable_console_access(void) { }
 
-/* Temporary files back video memory during suspend when NVreg_PreserveVideoMemoryAllocations is set. A kext has no
- * safe file API, so this layer behaves as Linux without filesystem access: allocation fails with
- * NV_ERR_OPERATING_SYSTEM and reads and writes are not supported (K0b §3). */
-NV_STATUS NV_API_CALL os_allocate_temporary_file(void **ppFile, NvU64 size)
+/* Temporary files back video memory during system sleep (NVreg_PreserveVideoMemoryAllocations, FBSR_TYPE_FILE): at
+ * STANDBY the RM writes every VRAM allocation into the file, at RESUME reads it back. A kext has no safe file API, so
+ * the "file" is pageable kernel memory (the pager can move it to the swap file while the machine sleeps), in chunks
+ * of NVXNU_TMPF_CHUNK made on first write, behind a table that doubles as the file grows. A chunk never written reads
+ * back as zeros. The RM uses one file per sleep, from one thread at a time. */
+#define NVXNU_TMPF_CHUNK (4ull << 20)
+
+typedef struct {
+    void  **chunk;
+    NvU64   count;      /* entries in chunk[] */
+    NvU64   size;       /* the size the RM asked for: writes and reads stay inside it */
+} nvxnu_tmpf_t;
+
+static NvU64 tmpf_written;   /* bytes written since boot, for the sleep log */
+
+NvU64 nvxnu_tmpf_written(void)
 {
-    (void)ppFile; (void)size;
-    NVXNU_STUB_HIT("os_allocate_temporary_file");
-    return NV_ERR_OPERATING_SYSTEM;
+    return __atomic_load_n(&tmpf_written, __ATOMIC_RELAXED);
 }
 
-NV_STATUS NV_API_CALL os_read_file(void *pFile, NvU8 *pBuffer, NvU64 size, NvU64 offset)
+NV_STATUS NV_API_CALL os_allocate_temporary_file(void **ppFile, NvU64 size)
 {
-    (void)pFile; (void)pBuffer; (void)size; (void)offset;
-    return NV_ERR_NOT_SUPPORTED;
+    nvxnu_tmpf_t *f;
+
+    if (ppFile == NULL)
+        return NV_ERR_INVALID_ARGUMENT;
+    if (!nvxnu_kpi_pm_enabled()) {
+        NVXNU_STUB_HIT("os_allocate_temporary_file");
+        return NV_ERR_OPERATING_SYSTEM;  /* no power management: as Linux without filesystem access (K0b §3) */
+    }
+    f = nvxnu_kpi_alloc(sizeof *f);
+    if (f == NULL)
+        return NV_ERR_NO_MEMORY;
+    os_mem_set(f, 0, sizeof *f);
+    f->size = size;
+    *ppFile = f;
+    return NV_OK;
+}
+
+static NV_STATUS tmpf_grow(nvxnu_tmpf_t *f, NvU64 need)
+{
+    NvU64 n = f->count != 0 ? f->count : 16, i;
+    void **t;
+
+    if (need <= f->count)
+        return NV_OK;
+    while (n < need)
+        n *= 2;
+    t = nvxnu_kpi_alloc(n * sizeof *t);
+    if (t == NULL)
+        return NV_ERR_NO_MEMORY;
+    for (i = 0; i < n; i++)
+        t[i] = i < f->count ? f->chunk[i] : NULL;
+    if (f->chunk != NULL)
+        nvxnu_kpi_free(f->chunk, f->count * sizeof *f->chunk);
+    f->chunk = t;
+    f->count = n;
+    return NV_OK;
 }
 
 NV_STATUS NV_API_CALL os_write_file(void *pFile, NvU8 *pBuffer, NvU64 size, NvU64 offset)
 {
-    (void)pFile; (void)pBuffer; (void)size; (void)offset;
-    return NV_ERR_NOT_SUPPORTED;
+    nvxnu_tmpf_t *f = pFile;
+
+    if (f == NULL || (pBuffer == NULL && size != 0) || offset > f->size || size > f->size - offset)
+        return NV_ERR_INVALID_ARGUMENT;
+    __atomic_add_fetch(&tmpf_written, size, __ATOMIC_RELAXED);
+    while (size != 0) {
+        const NvU64 idx = offset / NVXNU_TMPF_CHUNK, in = offset % NVXNU_TMPF_CHUNK;
+        const NvU64 n = size < NVXNU_TMPF_CHUNK - in ? size : NVXNU_TMPF_CHUNK - in;
+
+        if (tmpf_grow(f, idx + 1) != NV_OK)
+            return NV_ERR_NO_MEMORY;
+        if (f->chunk[idx] == NULL) {
+            f->chunk[idx] = nvxnu_kpi_pageable_alloc(NVXNU_TMPF_CHUNK);
+            if (f->chunk[idx] == NULL)
+                return NV_ERR_NO_MEMORY;
+            os_mem_set(f->chunk[idx], 0, (NvU32)NVXNU_TMPF_CHUNK);
+        }
+        os_mem_copy((NvU8 *)f->chunk[idx] + in, pBuffer, (NvU32)n);
+        pBuffer += n;
+        offset += n;
+        size -= n;
+    }
+    return NV_OK;
+}
+
+NV_STATUS NV_API_CALL os_read_file(void *pFile, NvU8 *pBuffer, NvU64 size, NvU64 offset)
+{
+    nvxnu_tmpf_t *f = pFile;
+
+    if (f == NULL || (pBuffer == NULL && size != 0) || offset > f->size || size > f->size - offset)
+        return NV_ERR_INVALID_ARGUMENT;
+    while (size != 0) {
+        const NvU64 idx = offset / NVXNU_TMPF_CHUNK, in = offset % NVXNU_TMPF_CHUNK;
+        const NvU64 n = size < NVXNU_TMPF_CHUNK - in ? size : NVXNU_TMPF_CHUNK - in;
+
+        if (idx < f->count && f->chunk[idx] != NULL)
+            os_mem_copy(pBuffer, (NvU8 *)f->chunk[idx] + in, (NvU32)n);
+        else
+            os_mem_set(pBuffer, 0, (NvU32)n);
+        pBuffer += n;
+        offset += n;
+        size -= n;
+    }
+    return NV_OK;
 }
 
 void NV_API_CALL os_close_file(void *pFile)
 {
-    (void)pFile;
+    nvxnu_tmpf_t *f = pFile;
+    NvU64 i;
+
+    if (f == NULL)
+        return;
+    for (i = 0; i < f->count; i++)
+        if (f->chunk[i] != NULL)
+            nvxnu_kpi_pageable_free(f->chunk[i], NVXNU_TMPF_CHUNK);
+    if (f->chunk != NULL)
+        nvxnu_kpi_free(f->chunk, f->count * sizeof *f->chunk);
+    nvxnu_kpi_free(f, sizeof *f);
 }

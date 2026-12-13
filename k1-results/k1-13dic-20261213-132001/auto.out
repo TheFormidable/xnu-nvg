@@ -1,0 +1,60 @@
+[13:23:36] rotación 90
+[13:23:42] rotación 0
+[13:23:48] sueño: despertar programado en 45 s
+[13:25:14] despierto
+[13:25:34] WindowServer responde tras despertar
+
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+  |   "IOFBTransform" = 0x0
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+[13:23:36] rotación 90
+rot 90: probe 0x0, rotation now 90
+rot mode 1080x1920 (pixels 1080x1920) 84.88 Hz
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x3
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+[13:23:42] rotación 0
+rot 0: probe 0x0, rotation now 0
+rot mode 1920x1080 (pixels 1920x1080) 84.88 Hz
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+[13:23:48] sueño: despertar programado en 45 s
+Sleeping now...
+[13:25:14] despierto
+current 1920x1080 (pixels 1920x1080) 84.88 Hz
+[13:25:34] WindowServer responde tras despertar
+2026-12-13 13:24:42 -0500 Kernel Client Acks  	Delays to Sleep notifications: [NVGNVDAFramebuffer driver is slow(msg: SetState to 1)(404 ms)] [wifip2pd timed ou
+2026-12-13 13:24:42 -0500 Kernel Client Acks  	Delays to Wake notifications: [XnuNvgRM driver is slow(msg: SetState to 1)(1270 ms)] [IOUSBMassStorageDriverNub d
+2026-12-13 13:24:42 -0500 Assertions          	PID 103(powerd) Created InternalPreventSleep "com.apple.powermanagement.acwakelinger" 00:00:00  id:0x0xd0000824a 
+2026-12-13 13:24:42 -0500 Assertions          	PID 103(powerd) Created ExternalMedia "com.apple.powermanagement.externalmediamounted" 00:00:00  id:0x0x80000824e
+2026-12-13 13:24:45 -0500 Assertions          	Summary- [System: PrevIdle DeclUser SRPrevSleep kCPU kDisp] Using AC          
+2026-12-13 13:25:27 -0500 Assertions          	PID 103(powerd) TimedOut InternalPreventSleep "com.apple.powermanagement.acwakelinger" 00:00:45  id:0x0xd0000824a
+  |   "xnvg-pm" = "running"
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+2026-12-13 13:23:39.667 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.667 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 228000000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.667 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 198500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.667 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148350000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.667 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.669 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.669 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 228000000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.669 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 198500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.669 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148350000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:39.669 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.631 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.631 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 228000000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.631 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 198500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.631 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148350000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.631 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.632 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.632 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 228000000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.632 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 198500000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:46.632 Df kernel[0:335] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148350000 -> not rotated (the mode list already has it)
+2026-12-13 13:23:49.211 Df kernel[0:6c8] (NVGFramebuffer) NVGFB: power state 1
+2026-12-13 13:24:26.755 Df kernel[0:6c8] (NVGFramebuffer) NVGFB: power state 0
+2026-12-13 13:24:26.756 Df kernel[0:37ea] (NVGFramebuffer) NVGFB: system sleep: head dark (ok)
+2026-12-13 13:24:41.303 Df kernel[0:37ef] (NVGFramebuffer) NVGFB: system wake: ok
+2026-12-13 13:24:41.304 Df kernel[0:6c8] (NVGFramebuffer) NVGFB: power state 2
+2026-12-13 13:24:41.329 Df kernel[0:6c8] (NVGFramebuffer) NVGFB: system wake: family wake work (DidWake) 0x0, paging 1
+/Users/ike/xnu-nvg/k1-results/k1-auto-20261213-132336

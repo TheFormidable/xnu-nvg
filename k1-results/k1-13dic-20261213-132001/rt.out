@@ -1,0 +1,38 @@
+== libair2nvvm
+== NVGMetal.bundle
+== probe
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace: 0 0 0 0
+FAIL rays at x = 0 hit at distance 1, rays at x = 3 miss
+section trace      FAIL 1/2
+NVGMETAL_RT FAIL 15/16
+rc=1  Xid: 0  WindowServer 159 -> 159
+/Users/ike/xnu-nvg-work/wt-rt/k1-results/air2nvvm-gpu-20261213-132220
+layout_oracle.c:61:10: fatal error: 'vulkan/vulkan.h' file not found
+   61 | #include <vulkan/vulkan.h>
+      |          ^~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /Users/ike/xnu-nvg-work/wt-rt/metal/core/nvg_device.c:3:
+In file included from /Users/ike/xnu-nvg-work/wt-rt/metal/core/nvg_device_internal.h:13:
+/Users/ike/xnu-nvg-work/wt-rt/metal/core/nvg_device.h:33:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   33 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /Users/ike/xnu-nvg-work/wt-rt/metal/core/nvg_queue.c:18:
+/Users/ike/xnu-nvg-work/wt-rt/metal/core/nvg_queue.h:42:10: fatal error: 'vulkan/vulkan_core.h' file not found
+   42 | #include <vulkan/vulkan_core.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+In file included from /Users/ike/xnu-nvg-work/wt-rt/native/inproc/nvg_s3_keycache.c:4:
+In file included from /Users/ike/xnu-nvg-work/wt-rt/native/inproc/nvg_s3_keycache.h:24:
+/Users/ike/xnu-nvg-work/wt-rt/native/inproc/nvg_s3_keys.h:26:10: fatal error: 'vulkan/vulkan.h' file not found
+   26 | #include <vulkan/vulkan.h>
+      |          ^~~~~~~~~~~~~~~~~
+1 error generated.
+tar: could not chdir to '/Users/ike/xnu-nvg-work/wt-rt/research/nvvm_graphics/pb/runs'
+

@@ -1,0 +1,2 @@
+gen_forward: 134 forwarders, 16 call-through
+NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-nvggl-k1/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-nvggl-k1/gl/gld/nvggl/build/gld_spy_probe

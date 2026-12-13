@@ -1,0 +1,3 @@
+saved in /Library/Application Support/xnu-nvg/nvggl-backups/20261212T213731Z
+/Library/GPUBundles/Library/GPUBundles/NVGGL: replacing existing signature
+NVGGL_INSTALL PASS /Library/GPUBundles/NVGGL.bundle (01f7ad4e1421a040); publish: sudo nvga_ctl publish nvgl
