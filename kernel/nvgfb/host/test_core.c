@@ -576,15 +576,14 @@ int main(void)
         CHECK(D.caps.primary_rr == 0x7);
         CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_270) == NVGFB_ERR_UNSUPPORTED && D.rot == 0);
         CHECK(nvgfb_set_rotation(&D, 7) == NVGFB_ERR_ARGS);
-        CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_90) == NVGFB_OK && D.rot == NVKMS_ROTATION_90);
+        CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_90) == NVGFB_ERR_UNSUPPORTED && D.rot == 0);   /* window hw: no quarter turns */
+        CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_180) == NVGFB_OK && D.rot == NVKMS_ROTATION_180);
         nvgfb_src_dims(&D, m, &sw, &sh);
-        CHECK(sw == m->height && sh == m->width);
-        CHECK(nvgfb_light_reallocates(&D, di, mi));                        /* the scanout's sides swap */
-        CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK && D.buf[0].width >= m->height && D.buf[0].height >= m->width);
-        CHECK(pl->rrParams.rotation == NVKMS_ROTATION_90 && pl->srcWidth == m->height && pl->srcHeight == m->width);
+        CHECK(sw == m->width && sh == m->height);
+        CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK);
+        CHECK(pl->rrParams.rotation == NVKMS_ROTATION_180 && pl->srcWidth == m->width && pl->srcHeight == m->height);
         CHECK(pl->dstWidth == m->kmode.timings.hVisible && pl->dstHeight == m->kmode.timings.vVisible);
-        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && pl->rrParams.rotation == NVKMS_ROTATION_90 &&
-              pl->srcWidth == m->height);                                   /* flips carry it too */
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && pl->rrParams.rotation == NVKMS_ROTATION_180);   /* flips carry it too */
         CHECK(nvgfb_flip_occurred(&D, 0, 0, 1) == 1);
         CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_0) == NVGFB_OK && nvgfb_light(&D, di, mi) == NVGFB_OK);
         CHECK(pl->rrParams.rotation == NVKMS_ROTATION_0 && pl->srcWidth == m->width);

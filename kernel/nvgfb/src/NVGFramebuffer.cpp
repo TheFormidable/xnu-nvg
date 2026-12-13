@@ -362,9 +362,9 @@ bool NVGFramebuffer::start(IOService *provider)
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
     if (!fD) return false;
-    if (nvgfbArgIs1("nvgfbdsr")) {   /* DSR: 1.5x and 2x of each display's native timing, scaled down by the head */
-        fD->dsr_pct[0] = 150; fD->dsr_pct[1] = 200; fD->dsr_n = 2;
-    }
+    /* DSR (nvgfb_add_dsr) is not offered: NVKMS refused both 1.5x and 2x at validation (K1 13-dic, RTX 5050); the
+     * window's downscale through KAPI is not enough, real DSR scales in the head's viewport, which KAPI does not expose */
+    if (nvgfbArgIs1("nvgfbdsr")) FBLOG("nvgfbdsr=1 ignored: NVKMS refuses the scaled modes through KAPI");
     fPending = (struct nvgfb_display *)IOMallocZero(sizeof *fPending * NVGFB_MAX_DISPLAYS);
     fConnLock = IOLockAlloc();
     if (!fPending || !fConnLock) return false;
@@ -503,12 +503,8 @@ void NVGFramebuffer::publishAudio()
         }
         setProperty("nvg-hdr", hdr);
     }
-    if (fXformArg && fD->caps.primary_rr > 1) {   /* the layer rotates: IOGraphics offers rotation in Displays */
-        IODisplayScalerInformation si = {};
-        si.scalerFeatures = kIOScaleCanRotate;
-        si.maxHorizontalPixels = fD->caps.max_w; si.maxVerticalPixels = fD->caps.max_h;
-        setProperty(kIOFBScalerInfoKey, &si, sizeof si);
-    }
+    /* no kIOScaleCanRotate: macOS offers 90/180/270 together and the hardware only does 180 (nvgfb_set_rotation);
+     * nvgfbxform=1 still takes a 180 that IOFBTransform asks for */
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);
     setProperty("nvg-audio", line);
