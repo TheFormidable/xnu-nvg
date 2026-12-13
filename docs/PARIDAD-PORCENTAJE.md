@@ -5,7 +5,7 @@ Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1
 | Kext | Funciones | % código | % activo por defecto | % validado en GPU |
 |---|---|---|---|---|
 | NVG-RMP | 10 | 95 % | 75 % | 35 % |
-| NVG-FBR | 15 | 97 % | 77 % | 30 % |
+| NVG-FBR | 15 | 93 % | 77 % | 30 % |
 | NVG-ACC | 11 | 95 % | 91 % | 55 % |
 | NVG-MTL | 18 | 92 % | 92 % | 69 % |
 
@@ -38,7 +38,7 @@ Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1
 | HDR: emitir | 1 | 0 | nvgfbhdr=1 | infoframe ST 2084 + BT.2100 desde kIOFBHDRMetaDataAttribute |
 | DPMS | 1 | 0 | por defecto | sin validar en tarjeta |
 | Hotplug | 1 | 0,5 | por defecto | solo un monitor |
-| Rotación y DSR | 1 | 0 | nvgfbxform=1 / nvgfbdsr=1 | rrParams del plano + IOFBTransform; DSR 1,5x/2x escalado por la cabeza |
+| Rotación y DSR | 0,5 | 0 | nvgfbxform=1 (180) | K1 13-dic: la ventana no gira 90/270 (solo 180) y NVKMS rechaza DSR por KAPI; haría falta headSurface/viewport, que KAPI no expone |
 | Multi-head | 0,5 | 0 | por defecto | solo HDMI probado |
 | Sueño/despertar | 1 | 0 | xnvgpm=1 | cabeza apagada/encendida con el aviso de NVGRM |
 | Cola de bloques VRAM por clase y borrado por CE | 1 | 0 | por defecto | adaptador: PMA del RM + borrado por CE al liberar (norma adaptador-primero) |
