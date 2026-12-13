@@ -34,11 +34,22 @@ static inline int gl_depth_profile(const struct nvg_heap_alloc *a){
  *   type 2 (TEXTURE) attr 0x22004 (the image attrs), 0x200000/0x100000/0x15c00 observed;
  *   type 1 (DEPTH)   attr 0xa2004, 0x4a6000 observed.
  * RM places and sizes them; nothing else of these types is opened by this. */
+/* The TEXTURE attr words NVIDIA's GL asked for on K1 (12-13 dic, Chess and the format sweep of the compatibility
+ * profile: gluBuild2DMipmaps of L/A/I, LA, RGB 2x2 and 2048, RGBA), each with the sysmem form it retries with when
+ * the first is refused: 8-bit 0x20001/0xa2020001, 16-bit 0x20002/0xa2020002, 32-bit 0x20004/0xa2020004,
+ * block-linear 32-bit 0x22004/0xa2022004, big-page block-linear 0x8022004/0xaa022004. Nothing else. */
+static inline int gl_texture_attr(uint32_t attr){
+    switch(attr){
+    case 0x20001u: case 0xa2020001u: case 0x20002u: case 0xa2020002u: case 0x20004u: case 0xa2020004u:
+    case 0x22004u: case 0xa2022004u: case 0x8022004u: case 0xaa022004u: return 1;
+    default: return 0;
+    }
+}
 static inline int gl_app_profile(const struct nvg_heap_alloc *a){
     if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
        a->size>NVG_WORKER_HEAP_MAX-65536||a->width||a->height)return 0;
     return a->flags==0xc00du&&a->attr2==4&&!a->alignment&&
-           ((a->type==2&&(a->attr==0x22004u||a->attr==0xa2022004u))||(a->type==1&&a->attr==0xa2004u));
+           ((a->type==2&&gl_texture_attr(a->attr))||(a->type==1&&a->attr==0xa2004u));
 }
 /* NVIDIA's GL compatibility profile with textures (legacy GL 2.1 app like Chess, K1 12-dic 23:58): besides the TEXTURE
  * 0xa2022004 above, the VA it reserves for them, memory 0 (RM names it), flags 0xa0000, no alignment, type 0, owner

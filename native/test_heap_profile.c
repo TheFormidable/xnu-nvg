@@ -87,6 +87,17 @@ int main(void)
         CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
         g.type = 1;
         CHECK(gl_app_profile(&g) == 0);
+        /* the format sweep (L/A/I, LA, RGB, big RGB) and their retries */
+        static const uint32_t tex[] = { 0x20001u, 0xa2020001u, 0x20002u, 0xa2020002u, 0x20004u, 0xa2020004u, 0x8022004u, 0xaa022004u };
+        g.type = 2; g.size = 0x6400;
+        for (unsigned i = 0; i < sizeof tex / sizeof tex[0]; i++) {
+            g.attr = tex[i];
+            CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        }
+        g.attr = 0x20008u;
+        CHECK(gl_app_profile(&g) == 0);
+        g.attr = 0x20001u; g.type = 1;
+        CHECK(gl_app_profile(&g) == 0);
     }
     /* and the VA it reserves for them (kind 2), exact fields only */
     {
