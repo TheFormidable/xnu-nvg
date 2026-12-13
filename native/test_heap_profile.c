@@ -31,122 +31,105 @@ int main(void)
     /* Zink's host-visible VIDMEM slab (GL1b): mappable, so without MAP_NOT_REQUIRED */
     a = mk(0x410du, 0x1000000u, 4, 0x200000, 65536);
     CHECK(icd_heap_profile(&a) == 1);
-    /* NVIDIA's GL image allocation (GL-E1, 64x64): the two observed owner tags, exact fields only */
-    a = mk(0xc000u, 0x22004u, 4, 0x4000, 0); a.owner = 0x474c0463u; a.range_end = 0; a.width = a.height = 64;
-    CHECK(gl_image_profile(&a) == 1 && heap_extra_profile(&a) == 1 && icd_heap_profile(&a) == 0);
-    a.owner = 0x474c0000u;                                 /* the FBO renderbuffer's tag, same fields */
-    CHECK(gl_image_profile(&a) == 1 && heap_extra_profile(&a) == 1 && icd_heap_profile(&a) == 0);
-    a.owner = 0x474c0001u;                                 /* no other tag */
-    CHECK(gl_image_profile(&a) == 0 && heap_extra_profile(&a) == 0);
-    a.owner = 0x474c0463u; a.flags = 0x4000u;              /* mappable form: not observed */
-    CHECK(heap_extra_profile(&a) == 0);
-    a.flags = 0xc000u; a.attr = 0x22005u;
-    CHECK(heap_extra_profile(&a) == 0);
-    /* NVIDIA's GL depth/stencil renderbuffer (E4b-1, 256x256 D24S8): type 1, the two observed attr words only */
+    /* NVIDIA's GL memory, general rules: every combination seen on K1 (probes, Chess, the format sweep) is admitted */
     {
-        struct nvg_heap_alloc d = mk(0xc000u, 0x222004u, 4, 0x50000, 0);
-        d.owner = 0x474c0000u; d.range_end = 0; d.type = 1; d.width = d.height = 256;
-        CHECK(gl_depth_profile(&d) == 1 && heap_extra_profile(&d) == 1 && gl_image_profile(&d) == 0);
-        d.attr = 0x2222004u;
-        CHECK(gl_depth_profile(&d) == 1 && heap_extra_profile(&d) == 1);
-        d.attr = 0x2222005u;
-        CHECK(gl_depth_profile(&d) == 0 && heap_extra_profile(&d) == 0);
-        d.attr = 0x222004u; d.owner = 0x474c0463u;          /* only the ICD tag was observed */
-        CHECK(gl_depth_profile(&d) == 0);
-        d.owner = 0x474c0000u; d.type = 2;
-        CHECK(gl_depth_profile(&d) == 0);
-        d.type = 1; d.width = 0;                            /* eglcore names the extent */
-        CHECK(gl_depth_profile(&d) == 0);
-        d.width = 256; d.flags = 0x4000u;
-        CHECK(gl_depth_profile(&d) == 0);
-    }
-    /* NVIDIA's GL in Chess.app (K1 12-dic): flags 0xc00d, no extent, the two observed type/attr pairs only */
-    {
-        struct nvg_heap_alloc g = mk(0xc00du, 0x22004u, 4, 0x200000, 0);
-        g.owner = 0x474c0000u; g.range_end = UINT64_MAX; g.type = 2;
-        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
-        g.size = 0x15c00;
-        CHECK(gl_app_profile(&g) == 1);
-        g.type = 1; g.attr = 0xa2004u; g.size = 0x4a6000;
-        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
-        g.attr = 0x22004u;                                  /* DEPTH with the texture attrs: not observed */
-        CHECK(gl_app_profile(&g) == 0);
-        g.type = 2; g.attr = 0xa2004u;                      /* TEXTURE with the depth attrs: not observed */
-        CHECK(gl_app_profile(&g) == 0);
-        g.attr = 0x22004u; g.width = g.height = 64;         /* no extent was named */
-        CHECK(gl_app_profile(&g) == 0);
-        g.width = g.height = 0; g.owner = 0x474c0463u;
-        CHECK(gl_app_profile(&g) == 0);
-        g.owner = 0x474c0000u; g.flags = 0x400du;
-        CHECK(gl_app_profile(&g) == 0);
-        g.flags = 0xc00du; g.alignment = 4096;
-        CHECK(gl_app_profile(&g) == 0);
-        g.alignment = 0; g.type = 0;
-        CHECK(gl_app_profile(&g) == 0);
-        g.type = 2; g.attr = 0xa2022004u; g.size = 0x155c00;   /* compatibility profile textures */
-        CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
-        g.type = 1;
-        CHECK(gl_app_profile(&g) == 0);
-        /* the format sweep (L/A/I, LA, RGB, big RGB) and their retries */
-        static const uint32_t tex[] = { 0x20001u, 0xa2020001u, 0x20002u, 0xa2020002u, 0x20004u, 0xa2020004u, 0x8022004u, 0xaa022004u };
-        g.type = 2; g.size = 0x6400;
-        for (unsigned i = 0; i < sizeof tex / sizeof tex[0]; i++) {
-            g.attr = tex[i];
-            CHECK(gl_app_profile(&g) == 1 && heap_extra_profile(&g) == 1);
-        }
-        g.attr = 0x20008u;
-        CHECK(gl_app_profile(&g) == 0);
-        g.attr = 0x20001u; g.type = 1;
-        CHECK(gl_app_profile(&g) == 0);
-    }
-    /* and the VA it reserves for them (kind 2), exact fields only */
-    {
-        struct nvg_heap_alloc v = mk(0xa0000u, 0x11021004u, 6, 0x160000, 0);
-        v.memory = 0; v.range_begin = 0x4000000u; v.range_end = UINT64_C(0xdfffffffff);
-        CHECK(gl_tex_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
-        v.attr = 0x11821004u; v.attr2 = 0x100006u; v.size = 0x200000;
-        CHECK(gl_tex_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
-        v.size = 0x160000;                                       /* huge-page form: whole 2 MiB only */
-        CHECK(gl_tex_va_profile(&v) == 0);
-        v.size = 0x200000; v.attr2 = 6;
-        CHECK(gl_tex_va_profile(&v) == 0);
-        v.attr = 0x11021004u; v.size = 0x15c00;                   /* whole 64 KiB pages */
-        CHECK(gl_tex_va_profile(&v) == 0);
-        v.size = 0x10000; v.range_end = UINT64_MAX;
-        CHECK(gl_tex_va_profile(&v) == 0);
-        v.range_end = UINT64_C(0xdfffffffff); v.memory = 0x55;
-        CHECK(gl_tex_va_profile(&v) == 0);
-        v.memory = 0; v.alignment = 65536;
-        CHECK(gl_tex_va_profile(&v) == 0);
-        v.alignment = 0;
-        static const struct { uint32_t attr, attr2; uint64_t size; int ok; } fv[] = {
-            { 0x11820001u, 0x100005u, 0x600000, 1 }, { 0x11020001u, 5, 0x60000, 1 }, { 0x11820002u, 0x100005u, 0x200000, 1 },
-            { 0x11020002u, 5, 0xb0000, 1 }, { 0x11820004u, 0x100005u, 0x200000, 1 }, { 0x11020004u, 5, 0x10000, 1 },
-            { 0x9821004u, 0x100006u, 0x1600000, 1 }, { 0x11820001u, 0x100005u, 0x110000, 0 }, { 0x11020001u, 6, 0x10000, 0 },
-            { 0xaa820001u, 5, 0x100000, 0 }, { 0x9821004u, 0x100005u, 0x1600000, 0 },
+        static const struct { uint32_t owner, type, flags, attr; uint32_t w; } seen[] = {
+            { 0x474c0463u, 0, 0xc000u, 0x22004u, 64 }, { 0x474c0000u, 0, 0xc000u, 0x22004u, 64 },
+            { 0x474c0000u, 1, 0xc000u, 0x222004u, 256 }, { 0x474c0000u, 1, 0xc000u, 0x2222004u, 256 },
+            { 0x474c0000u, 1, 0xc00du, 0xa2004u, 0 }, { 0x474c0000u, 2, 0xc00du, 0x22004u, 0 },
+            { 0x474c0000u, 2, 0xc00du, 0xa2022004u, 0 }, { 0x474c0000u, 2, 0xc00du, 0x20001u, 0 },
+            { 0x474c0000u, 2, 0xc00du, 0xa2020001u, 0 }, { 0x474c0000u, 2, 0xc00du, 0x20002u, 0 },
+            { 0x474c0000u, 2, 0xc00du, 0xa2020002u, 0 }, { 0x474c0000u, 2, 0xc00du, 0x20004u, 0 },
+            { 0x474c0000u, 2, 0xc00du, 0xa2020004u, 0 }, { 0x474c0000u, 2, 0xc00du, 0x8022004u, 0 },
+            { 0x474c0000u, 2, 0xc00du, 0xaa022004u, 0 },
         };
-        for (unsigned i = 0; i < sizeof fv / sizeof fv[0]; i++) {
-            v.attr = fv[i].attr; v.attr2 = fv[i].attr2; v.size = fv[i].size;
-            CHECK(gl_tex_va_profile(&v) == fv[i].ok);
+        for (unsigned i = 0; i < sizeof seen / sizeof seen[0]; i++) {
+            struct nvg_heap_alloc g = mk(seen[i].flags, seen[i].attr, 4, 0x15c00, 0);
+            g.owner = seen[i].owner; g.type = seen[i].type; g.width = g.height = seen[i].w;
+            g.range_end = i & 1 ? 0 : UINT64_MAX;
+            CHECK(gl_phys_profile(&g) == 1 && heap_extra_profile(&g) == 1);
+        }
+        /* and what the same rules admit for other apps: 64/128-bit float, MSAA, pitch, cached sysmem, prefer-ZBC */
+        static const uint32_t more[] = { 0x22005u, 0x22006u, 0x22024u, 0x22064u, 0x2004u, 0x22a2022004u & 0xffffffffu,
+                                         0x3a022004u, 0x1822004u, 0x41022004u & 0x1fffffffu };
+        for (unsigned i = 0; i < sizeof more / sizeof more[0]; i++) {
+            struct nvg_heap_alloc g = mk(0xc00du, more[i], 6, 0x10000, 0);
+            g.type = 2;
+            CHECK(gl_phys_profile(&g) == 1);
+        }
+        /* what they still refuse */
+        struct nvg_heap_alloc g = mk(0xc00du, 0x22004u, 4, 0x10000, 0); g.type = 2;
+        CHECK(gl_phys_profile(&g) == 1);
+        g.owner = 0x474c0001u;                              /* no other tag */
+        CHECK(gl_phys_profile(&g) == 0 && heap_extra_profile(&g) == 0);
+        g.owner = 0x474c0000u; g.flags = 0x400du;           /* CPU-mappable form */
+        CHECK(gl_phys_profile(&g) == 0);
+        g.flags = 0x4000u;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.flags = 0xc00du; g.alignment = 4096;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.alignment = 0; g.type = 3;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.type = 2; g.memory = 0;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.memory = 0x1234; g.range_begin = 0x1000;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.range_begin = 0; g.range_end = 0xdfffffffffu;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.range_end = UINT64_MAX; g.width = 64; g.height = 0;   /* half an extent */
+        CHECK(gl_phys_profile(&g) == 0);
+        g.height = 65536; g.width = 65536;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.width = g.height = 0; g.size = NVG_WORKER_HEAP_MAX;
+        CHECK(gl_phys_profile(&g) == 0);
+        g.size = 0x10000;
+        static const uint32_t bad_attr[] = { 0x22000u, 0x22007u, 0x2200cu, 0x22094u, 0x22c04u, 0x26004u, 0x32004u,
+                                             0x6022004u, 0x62022004u, 0x82022004u, 0x22104u };
+        for (unsigned i = 0; i < sizeof bad_attr / sizeof bad_attr[0]; i++) {
+            g.attr = bad_attr[i];
+            CHECK(gl_phys_profile(&g) == 0);
+        }
+        g.attr = 0x22004u;
+        static const uint32_t bad_attr2[] = { 3u, 0xcu, 0x10u, 0x40u, 0x400u, 0x200000u, 0x1000000u, 0x80000000u };
+        for (unsigned i = 0; i < sizeof bad_attr2 / sizeof bad_attr2[0]; i++) {
+            g.attr2 = bad_attr2[i];
+            CHECK(gl_phys_profile(&g) == 0);
         }
     }
-    a.attr = 0x22004u; a.type = 1;
-    CHECK(heap_extra_profile(&a) == 0);
-    a.type = 0; a.alignment = 4096;
-    CHECK(heap_extra_profile(&a) == 0);
-    /* and the GL tag opens none of the ICD's families */
+    /* the VA it reserves (kind 2): every form seen, then the rules' limits */
+    {
+        static const struct { uint32_t attr, attr2; uint64_t size, begin, end; } seen[] = {
+            { 0x1022004u, 4, 0x4000, 0, 0 },
+            { 0x11021004u, 6, 0x160000, 0x4000000u, 0xdfffffffffu }, { 0x11821004u, 0x100006u, 0x200000, 0x4000000u, 0xdfffffffffu },
+            { 0x11820001u, 0x100005u, 0x600000, 0x4000000u, 0xdfffffffffu }, { 0x11020001u, 5, 0x60000, 0x4000000u, 0xdfffffffffu },
+            { 0x11820002u, 0x100005u, 0x200000, 0x4000000u, 0xdfffffffffu }, { 0x11020002u, 5, 0xb0000, 0x4000000u, 0xdfffffffffu },
+            { 0x11820004u, 0x100005u, 0x200000, 0x4000000u, 0xdfffffffffu }, { 0x11020004u, 5, 0x10000, 0x4000000u, 0xdfffffffffu },
+            { 0x9821004u, 0x100006u, 0x1600000, 0x4000000u, 0xdfffffffffu },
+        };
+        for (unsigned i = 0; i < sizeof seen / sizeof seen[0]; i++) {
+            struct nvg_heap_alloc v = mk(0xa0000u, seen[i].attr, seen[i].attr2, seen[i].size, 0);
+            v.memory = 0; v.range_begin = seen[i].begin; v.range_end = seen[i].end;
+            CHECK(gl_va_profile(&v) == 1 && heap_extra_profile(&v) == 2);
+        }
+        struct nvg_heap_alloc v = mk(0xa0000u, 0x11821004u, 0x100006u, 0x160000, 0); v.memory = 0;
+        CHECK(gl_va_profile(&v) == 0);                       /* 2 MiB huge pages: whole 2 MiB only */
+        v.size = 0x200000; v.attr = 0x11021004u;             /* and only with PAGE_SIZE HUGE */
+        CHECK(gl_va_profile(&v) == 0);
+        v.attr2 = 6; v.size = 0x15c00;                       /* whole 4 KiB pages */
+        CHECK(gl_va_profile(&v) == 0);
+        v.size = 0x10000; v.memory = 0x55;
+        CHECK(gl_va_profile(&v) == 0);
+        v.memory = 0; v.alignment = 65536;
+        CHECK(gl_va_profile(&v) == 0);
+        v.alignment = 0; v.type = 1;
+        CHECK(gl_va_profile(&v) == 0);
+        v.type = 0; v.attr2 = 0x200006u;                     /* 512 MiB pages */
+        CHECK(gl_va_profile(&v) == 0);
+        v.attr2 = 6; v.flags = 0xa0100u;
+        CHECK(gl_va_profile(&v) == 0);
+    }
+    /* the GL tag opens none of the ICD's families */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870000, 65536); a.owner = 0x474c0463u;
-    CHECK(heap_extra_profile(&a) == 0);
-    /* the VA GL reserves for memory it imports (GL-E2): a virtual profile (kind 2), exact fields only */
-    a = mk(0xa0000u, 0x1022004u, 4, 0x4000, 0); a.memory = 0;
-    CHECK(heap_extra_profile(&a) == 2);
-    a.attr = 0x22004u;                                     /* default page size: only when the page-size query failed */
-    CHECK(heap_extra_profile(&a) == 0);
-    a.attr = 0x1022004u; a.attr2 = 5;
-    CHECK(heap_extra_profile(&a) == 0);
-    a.attr2 = 4; a.type = 1;
-    CHECK(heap_extra_profile(&a) == 0);
-    a.type = 0; a.memory = 7;
     CHECK(heap_extra_profile(&a) == 0);
     /* GL's sparse VA for a texture over imported memory: kind 3, exact fields only */
     a = mk(0x408c100u, 0x1022004u, 4, 0x10000, 65536); a.owner = 0x474c0000u; a.memory = 0x21; a.range_end = 0;
