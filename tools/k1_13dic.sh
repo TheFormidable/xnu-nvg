@@ -4,7 +4,7 @@
 #   1. tools/k1_todo.sh      MetalTest (all but MetalFX), micro, scene, ioreg, k1_collect
 #   2. tools/k1_paridad.sh   kernel reads (bar1-auto, ASPM, PM, HDR), oracles pb53/pb54 (ICB by GPU), MetalTest with NVG_PAGEABLE=1
 #   3. AIR->NVVM RT round    ~/xnu-nvg-work/wt-rt (branch claude/air2nvvm-rt-op): tools/k1_air2nvvm_gpu.sh --rq
-#   4. tools/k1_auto.sh: rotation 90/0, a DSR mode, sleep with automatic wake (no hands; pmset asks the password once)
+#   4. tools/k1_auto.sh: rotation 90/0 (WindowServer), sleep with automatic wake (sudo asks the password once)
 #   5. tools/k1_collect.sh 45 (last)
 # Output: k1-results/k1-13dic-<date>/pasos.txt (times and results of each step). Paste pasos.txt in the thread.
 # Shutdown afterwards from the Apple menu; if it hangs: sudo tools/k1_collect.sh --spin 30 BEFORE forcing anything.
@@ -19,6 +19,8 @@ note() { echo "[$(date '+%H:%M:%S')] $*" | tee -a "$P"; }
 fb() { ioreg -rxw0 -c NVGFramebuffer | grep -E '"(nvg-hdr|IOFBTransform|IOFBScalerInfo|nvgfb-flips)"' | cut -c1-160 >> "$P"; }
 wait_enter() { printf '\n>>> %s\n    (Enter cuando termines) ' "$1"; read -r _; note "hecho: $1"; }
 note "boot-args: $(sysctl -n kern.bootargs)"
+echo ">>> contraseña una sola vez (para el sueño del paso 4); luego todo va solo"
+sudo -v && { while sudo -n true 2>/dev/null; do sleep 50; done & SK=$!; trap 'kill $SK 2>/dev/null' EXIT; }
 
 note "1/5 k1_todo.sh"
 "$X/tools/k1_todo.sh" "$M" > "$D/todo.out" 2>&1; note "k1_todo rc=$?"; grep -E "PASS|FAIL|RESULT|rc=" "$D/todo.out" | tail -40 | cut -c1-160 >> "$P"
