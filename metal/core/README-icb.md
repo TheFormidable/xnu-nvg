@@ -48,5 +48,19 @@ instead of the bundle it runs on Apple's driver as the reference.
 ## Phase 2 (pending)
 
 GPU encoding and GPU-read ranges map to `VK_EXT_device_generated_commands` (the ICD has `deviceGeneratedCommands` and
-`dynamicGeneratedPipelineLayout`): an ICB becomes an indirect commands layout plus a preprocess buffer, and
-air2nvvm must lower `command_buffer` / `render_command` / `compute_command` in kernels to writes of that layout.
+`dynamicGeneratedPipelineLayout`; lavapipe 25.2 has it too, so the runtime half can be tested in the cloud).
+Design (13-dic): an ICB is a buffer of DGC sequences, one per command, in a layout fixed per ICB:
+`[EXECUTION_SET pipeline index] [PUSH_CONSTANT: address of the command's own buffer table] [INDEX_BUFFER] [DRAW | DRAW_INDEXED | DISPATCH]`;
+air2nvvm lowers `air.set_pipeline_state_*_command`, `air.set_{vertex,fragment,kernel}_buffer_*_command`,
+`air.draw_*_render_command`, `air.concurrent_dispatch_*_compute_command` and `air.reset_*_command` to stores into that
+sequence; `executeCommandsInBuffer` becomes `vkCmdExecuteGeneratedCommandsEXT` (a GPU-read range: `sequenceCountAddress`).
+
+Why it is not built yet (each needs a K1 oracle, not a guess):
+1. Buffers reach shaders through the address table at set 0 binding 640, a dynamic uniform buffer; DGC cannot change a
+   descriptor offset per sequence. The table address must come by push constant in ICB pipelines, and air2nvvm has no
+   push-constant read: how the driver lowers one to NVVM and which S3 constant-bank rule it takes must be measured
+   (oracle pb53: the graphics/compute oracle with a push-constant table pointer, same layout fingerprint expected).
+2. Pipelines made from the driver's binaries under donated keys: whether `VK_PIPELINE_CREATE_2_INDIRECT_BINDABLE_BIT_EXT`
+   (needed for execution sets) changes the keys, and whether `vkCreateIndirectExecutionSetEXT` accepts them
+   (oracle pb54).
+Until both answer, `ICB_GPU`, Common3 and Mac2 stay NO and the refusals keep their reason.
