@@ -38,7 +38,7 @@ Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1
 | HDR: emitir | 1 | 0 | nvgfbhdr=1 | infoframe ST 2084 + BT.2100 desde kIOFBHDRMetaDataAttribute |
 | DPMS | 1 | 0 | por defecto | sin validar en tarjeta |
 | Hotplug | 1 | 0,5 | por defecto | solo un monitor |
-| Rotación y DSR | 0,5 | 0 | nvgfbxform=1 (180) | K1 13-dic: la ventana no gira 90/270 (solo 180) y NVKMS rechaza DSR por KAPI; haría falta headSurface/viewport, que KAPI no expone |
+| Rotación y DSR | 0,5 | 0 | nvgfbxform=1 | rotación 90/180/270 compuesta por WindowServer (detailed timings, como la referencia; el cabezal no gira); DSR: NVKMS rechazó el escalado del cabezal por KAPI |
 | Multi-head | 0,5 | 0 | por defecto | solo HDMI probado |
 | Sueño/despertar | 1 | 0 | xnvgpm=1 | cabeza apagada/encendida con el aviso de NVGRM |
 | Cola de bloques VRAM por clase y borrado por CE | 1 | 0 | por defecto | adaptador: PMA del RM + borrado por CE al liberar (norma adaptador-primero) |
