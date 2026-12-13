@@ -4617,14 +4617,14 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
      * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
      * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
     /* and NVIDIA's GL names the surface's extent with its image allocations and its texture's sparse VA (64x64) */
-    int dims=((kind==4&&(in->type==1||in->type==2))||(kind==1&&(gl_image_profile(in)||gl_depth_profile(in)))||(kind==3&&gl_sparse_va_profile(in)))&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    int dims=((kind==4&&(in->type==1||in->type==2))||(kind==1&&gl_phys_profile(in))||(kind==3&&gl_sparse_va_profile(in)))&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
     /* Every refusal names its check (NVG_HEAP_EXTRA_REFUSED): sparse2-extra (2026-12-04) had a 512x512 RGBA8 sparse
      * image refused with 95 here while the sparse probe's passed, and the line did not say which check it was. */
 #define NVG_EXTRA_REFUSE(rc_,why_) do{fprintf(stderr,"NVG_HEAP_EXTRA_REFUSED rc=%d kind=%d reason=%s vaspace=0x%x va_guest=0x%x va_native=%s legacy_native=%s va_base=0x%llx va_limit=0x%llx\n",\
         (rc_),kind,(why_),arg->vaspace,r->va_guest,r->va_native?"yes":"no",r->legacy_native?"yes":"no",(unsigned long long)r->va_base,(unsigned long long)r->va_limit);return (rc_);}while(0)
     const int notifier=kind==1&&cuda_notifier_profile(in);
-    const int gl_depth=kind==1&&(gl_depth_profile(in)||gl_app_profile(in));
-    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_depth)NVG_EXTRA_REFUSE(95,"type_attr");
+    const int gl_typed=kind==1&&gl_phys_profile(in);
+    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_typed)NVG_EXTRA_REFUSE(95,"type_attr");
     if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||in->offset||in->limit)NVG_EXTRA_REFUSE(95,"field");
     if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
     if(sparse&&!in->range_end&&!gl_sparse_va_profile(in))NVG_EXTRA_REFUSE(22,"no_range_end");   /* GL asks for no range */
@@ -4635,7 +4635,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if(!r->legacy_native)NVG_EXTRA_REFUSE(95,"no_legacy_virtual");
         if(arg->vaspace!=r->va_guest)NVG_EXTRA_REFUSE(95,"other_vaspace");
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
-    }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in)&&!gl_app_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
+    }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in)&&!gl_phys_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
     if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"profile_owner");   /* those profiles only for the client's own memory */
     if(notifier&&(!r->device_native||in->owner!=r->device_guest))NVG_EXTRA_REFUSE(95,"notifier_device");   /* and the notifier only for its own Device */
 #undef NVG_EXTRA_REFUSE
@@ -4655,7 +4655,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         uint32_t obj=q.data.alloc.memory;
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
-            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&(gl_image_profile(in)||gl_depth_profile(in)||gl_app_profile(in)),.gl_va=kind==2&&gl_import_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
+            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&gl_phys_profile(in),.gl_va=kind==2&&gl_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
             if(k>=r->heaps_hw)r->heaps_hw=k+1;
             /* Linux reference event 179 maps the third (0x1400d) arena
              * and updates the address at event 180. Native RM/IOKit decide
@@ -5663,7 +5663,7 @@ static int engine_unmap(struct object *o,struct discovery_root *r,struct discove
     fprintf(stderr,"NVG_ENGINE_UNMAP_NATIVE class=0x%x rc=%d status=0x%x\n",e->cls,rc,q.status);
     return rc;
 }
-/* NVIDIA's GL (probe GL-E1, make_current) maps the image it just allocated (gl_image_profile) with NVOS46 into the
+/* NVIDIA's GL (probe GL-E1, make_current) maps the image it just allocated (gl_phys_profile) with NVOS46 into the
  * legacy virtual object that spans the whole VA space, not into a virtual heap allocation of its own. Admitted only as
  * observed: that exact heap profile, the whole allocation (0x10000 bytes), no offset, flags, flags2, page kind or
  * fixed address. RM chooses the GPU VA. */
@@ -5732,7 +5732,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * for already mapped, owned memory with default or explicit 4 KiB page policy.
      * No P2P, fixed address or encryption overrides. */
     /* GL-E2: NVIDIA's GL maps the surface it imported (SURF_VRAM + dup) into the VA it reserved for it
-     * (gl_import_va_profile) with the length it asked for (0x4000, the surface's bytes), which RM had rounded up to
+     * (gl_va_profile) with the length it asked for (0x4000, the surface's bytes), which RM had rounded up to
      * the 64 KiB page. Only that: imported memory, that reservation, exactly its length, no flags. */
     const int gl_import=virt->gl_va&&phys->imported&&arg->length==virt->gl_va&&!arg->flags&&!arg->flags2;
     if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
