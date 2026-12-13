@@ -62,6 +62,7 @@ struct nvgfb_mode {
     NvU32  refresh_mhz;          /* NVKMS RRx1k: refresh rate in millihertz */
     NvU8   preferred;            /* EDID preferred (NVKMS getDisplayMode preferredMode) */
     NvU8   native;               /* the mode NVGFramebuffer starts with */
+    NvU8   scaled;               /* DSR: width x height is rendered and the head scales it to kmode (nvgfb_add_dsr) */
 };
 
 struct nvgfb_display {
@@ -97,6 +98,7 @@ struct nvgfb_caps {
     NvU32 has_vidmem;
     NvU64 primary_formats;
     NvU32 primary_comp_modes;
+    NvU16 primary_rr;            /* NvKmsRRParamsToCapBit mask the primary layer accepts (validRRTransforms) */
     NvU64 vtfb_base, vtfb_size;  /* firmware console framebuffer as NVKMS sees it (GOP) */
     NvU8  generic_page_kind;
     NvBool contiguous_mappings;
@@ -212,6 +214,11 @@ struct nvgfb_dev {
     /* system sleep (nvgfb_sleep / nvgfb_wake) */
     NvU8   asleep;               /* no commit reaches NVKMS while set */
     NvU8   wake_lit;             /* the head was lit when the sleep began: light it again at wake */
+    /* presentation transforms (nvgfb_set_rotation, nvgfb_set_hdr), applied to every commit by nvgfb_apply */
+    NvU8   rot;                  /* enum NvKmsRotation of the primary layer */
+    NvU8   hdr_on;               /* HDR10: ST 2084 infoframe and BT.2100 colorimetry on every modeset */
+    struct NvKmsHDRStaticMetadata hdr_md;
+    NvU32  dsr_pct[4], dsr_n;    /* DSR factors every enumeration adds over each display's native mode (0: none) */
     /* KAPI request/answer buffers (tens of KB): never on a kernel stack. One set per device; the work loop
      * serialises every user of them. */
     union {
@@ -307,6 +314,9 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi);
 /* The scanout buffer's size for a display: the largest width and height among its modes. Every mode scans out of
  * the same buffer (top-left rectangle, same pitch), so WindowServer's BAR1 range does not move on a mode change. */
 void nvgfb_scanout_dims(const struct nvgfb_display *p, NvU32 *w, NvU32 *h);
+/* the same with the rotation applied (90/270 swap the sides): the shared buffer's real size */
+struct nvgfb_dev;
+void nvgfb_scanout_dims_rot(const struct nvgfb_dev *d, const struct nvgfb_display *p, NvU32 *w, NvU32 *h);
 /* 1 when nvgfb_light(d, di, mi) would free and reallocate the scanout buffer (new display size, or none yet) */
 int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi);
 /* Flip the primary layer to buffer bi. NVGFB_ERR_FLIP_BUSY if a flip is pending. */
@@ -330,6 +340,19 @@ enum nvgfb_status nvgfb_flip_cancel(struct nvgfb_dev *d);
 void nvgfb_sem_deferred(struct nvgfb_dev *d, NvU32 sem_index);
 static inline int nvgfb_flip_pending(const struct nvgfb_dev *d) { return d->flip.queued != NVGFB_NO_INDEX; }
 enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on);
+/* Rotation of the primary layer (enum NvKmsRotation). Refused (NVGFB_ERR_UNSUPPORTED) when the layer's
+ * validRRTransforms lacks it. 90 and 270 swap the scanout's sides (nvgfb_src_dims); the caller re-lights the mode. */
+enum nvgfb_status nvgfb_set_rotation(struct nvgfb_dev *d, NvU32 rot);
+/* HDR10 output: md != NULL turns the ST 2084 infoframe (with md) and BT.2100 colorimetry on, NULL back to SDR.
+ * Taken by the next modeset (the caller re-lights the mode). */
+enum nvgfb_status nvgfb_set_hdr(struct nvgfb_dev *d, const struct NvKmsHDRStaticMetadata *md);
+/* The scanout size of mode m as the compositor draws it: its width x height, sides swapped at 90/270. */
+void nvgfb_src_dims(const struct nvgfb_dev *d, const struct nvgfb_mode *m, NvU32 *w, NvU32 *h);
+/* DSR: adds rendered-larger modes over the native timing (factors in percent, e.g. 150 and 200), each scaled down
+ * by the head to the panel. Only sizes within max_w x max_h (0: no limit). Returns how many were added. NVKMS
+ * still validates each one when it is lit. */
+NvU32 nvgfb_add_dsr(struct nvgfb_display *p, const NvU32 *pct, NvU32 n, NvU32 max_w, NvU32 max_h);
+
 /* System sleep, before the RM's standby: the flip in flight is given up (its producer told), the head goes dark,
  * whether it was lit is kept, and every later commit is refused (NVGFB_ERR_ASLEEP) until nvgfb_wake. */
 enum nvgfb_status nvgfb_sleep(struct nvgfb_dev *d);
