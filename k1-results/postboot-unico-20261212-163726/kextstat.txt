@@ -1,0 +1,5 @@
+   88    1 0xffffff80043ce000 0x11b1000  0x11b1000  com.theformidable.xnu-nvg.NVGRM (620.70.06) 39A95089-FF05-378F-A16D-67CDBE190C17 <18 9 7 6 3 1>
+  104    0 0xffffff800557f000 0x1a7000   0x1a7000   com.theformidable.xnu-nvg.NVGDisplay (620.70.06) 92075C37-D02D-33DF-B8E0-46FD0E2B572C <88 7 6 3>
+  105    0 0xffffff8005726000 0x26000    0x26000    com.theformidable.xnu-nvg.NVGAControl (0.3.0) 99EC0810-9C02-3322-8423-CE0CE0FFDCAE <18 9 7 6 3 1>
+  122    0 0xffffff7f971cb000 0x175f4    0x175f4    com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11) D3D1074C-EC2C-3136-A99E-FEF7D15D1A2E <121 9 7 6 3 1>
+  132    1 0xffffff7f97177000 0x3aff4    0x3aff4    com.theformidable.xnu-nvg.NVGAccelerator (0.6.32) C7D485FE-1B34-3A59-B927-4D6940B45F85 <131 129 121 81 18 9 7 6 3 1>
