@@ -8,6 +8,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvxnu_bar1_auto.h"
 
 #define CFG_MAX 0x1000u
 
@@ -398,6 +399,7 @@ static struct {
     void  *bridge;
     NvU32  fw_ctrl, fw_lo[6], fw_hi[6], fw_b24, fw_b28, fw_b2c;
     NvBool undone;
+    NvU64  win_end;  /* the bridge window's last byte after the placement */
 } bar1_placed;
 
 static NvU32 cfg32(void *h, NvU32 off)
@@ -552,6 +554,7 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
     }
     bar1_placed.old_size = pi->bar[1].size;
     bar1_placed.new_phys = base;
+    bar1_placed.win_end = end;
     pi->bar[1].phys = base;
     pi->bar[1].size = size;
     /* D-K35: the device's IODeviceMemory list is what IOKit readers (framebuffers, nvxnu_kpi_pci_info itself) take as
@@ -561,6 +564,53 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
             nv_printf(NV_DBG_ERRORS, "NVRM: BAR%u moved, but its IODeviceMemory entry could not be updated\n", i);
     nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placed: %llu MiB at 0x%llx\n", size >> 20, base);
     return 1;
+}
+
+/* No xnvgbar1=<base>: the place is the highest free, size-aligned slot of the host bridge's largest 64-bit window
+ * (nvxnu_bar1_auto.h). BAR1 is sized as nvxnu_pci_place_bar1 will size it, followed by the other prefetchable BARs.
+ * Nothing written when no window or no free slot is found. */
+static int bar1_busy(void *ctx, uint64_t base, uint64_t len)
+{
+    return nvxnu_kpi_pci_mem_in_use(ctx, base, len);
+}
+
+unsigned long long nvxnu_pci_bar1_auto_base(void *dev, const struct nvxnu_pci_info *pi, const unsigned char *crs,
+                                            unsigned int len, unsigned int cpu_phys_bits)
+{
+    struct nvxnu_win ws[16], w;
+    NvU32 ctrl_off, sizes, cur, k, t, i, n;
+    NvU64 size, next;
+    uint64_t base = 0;
+
+    if (dev == NULL || pi == NULL || !rebar_entry(dev, 1, &ctrl_off, &sizes, &cur))
+        return 0;
+    for (t = 0, k = 0; k <= BAR1_MAX_LOG2_MB; k++)
+        if (sizes & (1u << k))
+            t = k;
+    size = (NvU64)1 << (20 + t);
+    if (!(sizes & (1u << t)) || size <= pi->bar[1].size)
+        return 0;  /* nothing larger to give it: where the firmware put it is where it stays */
+    for (next = size, i = 0; i < 6; i++) {
+        const struct nvxnu_pci_bar *b = &pi->bar[i];
+
+        if (i == 1 || b->size == 0 || (b->flags & NVXNU_BAR_IO) || !(b->flags & NVXNU_BAR_PREFETCH))
+            continue;
+        next = ((next + b->size - 1) & ~(b->size - 1)) + b->size;
+    }
+    n = nvxnu_crs_mem_windows(crs, len, ws, 16);
+    if (!nvxnu_bar1_pick_window(ws, n, cpu_phys_bits, &w)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: no 64-bit window in the host bridge's _CRS (%u windows); "
+                  "BAR1 left alone (xnvgbar1=<base> names one)\n", n);
+        return 0;
+    }
+    if (!nvxnu_bar1_pick_slot(&w, size, next, bar1_busy, dev, &base)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: no free %llu MiB slot in 0x%llx-0x%llx; BAR1 left alone\n",
+                  next >> 20, w.min, w.max);
+        return 0;
+    }
+    nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: host bridge window 0x%llx-0x%llx, slot 0x%llx (auto)\n", w.min,
+              w.max, base);
+    return base;
 }
 
 /* After a function level reset the BAR sizes may be back at their defaults, and the restored configuration holds the
@@ -580,6 +630,45 @@ static void bar1_reapply(void *h)
             put32(h, 0x14u + 4u * i, bar1_placed.regs_hi[i]);
         }
     (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd);
+}
+
+/* After system sleep: IOPCIFamily put back the config space it shadowed, but not the Resizable BAR size (extended
+ * space) and maybe not the bridge window this layer made. Whatever differs from the placement is written again
+ * (size first, then the BARs, then the window, as at placement). 1 something was put back, 0 nothing differed or
+ * nothing was placed. */
+int nvxnu_pci_bar1_after_wake(void *h)
+{
+    NvU32 i, w;
+    NvU64 end;
+    NvBool differ = NV_FALSE;
+    void *br;
+
+    if (h == NULL || bar1_placed.dev == NULL || bar1_placed.dev != h || bar1_placed.undone)
+        return 0;
+    if (((cfg32(h, bar1_placed.ctrl_off) ^ bar1_placed.ctrl) & 0x3f00u) != 0)
+        differ = NV_TRUE;
+    for (i = 0; i < 6; i++)
+        if (bar1_placed.moved[i] && (cfg32(h, 0x10u + 4u * i) != bar1_placed.regs[i] ||
+                                     cfg32(h, 0x14u + 4u * i) != bar1_placed.regs_hi[i]))
+            differ = NV_TRUE;
+    if (differ)
+        bar1_reapply(h);
+    br = bar1_placed.bridge;
+    if (br != NULL) {
+        end = bar1_placed.win_end;
+        w = (NvU32)((bar1_placed.new_phys >> 16) & 0xfff0u) | ((NvU32)end & 0xfff00000u);
+        if ((cfg32(br, 0x24) & 0xfff0fff0u) != (w & 0xfff0fff0u) || cfg32(br, 0x28) != (NvU32)(bar1_placed.new_phys >> 32) ||
+            cfg32(br, 0x2c) != (NvU32)(end >> 32)) {
+            put32(br, 0x24, 0x0000fff0u);
+            put32(br, 0x28, (NvU32)(bar1_placed.new_phys >> 32));
+            put32(br, 0x2c, (NvU32)(end >> 32));
+            put32(br, 0x24, w);
+            differ = NV_TRUE;
+        }
+    }
+    if (differ)
+        nv_printf(NV_DBG_ERRORS, "NVRM: wake: the BAR1 placement was put back\n");
+    return differ ? 1 : 0;
 }
 
 /* D-K42, as the reference driver's NVRM at systemWillShutdown (nvrm_shutdown_plan.h) and NVIDIA's nv_pci_shutdown (bus mastering

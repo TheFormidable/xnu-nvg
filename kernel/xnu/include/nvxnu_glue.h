@@ -40,6 +40,13 @@ void  nvxnu_device_remove(void *device);  /* waits for its last close */
  * for clients, which are still open when the system goes down. Never undone; the device is not used afterwards. */
 void  nvxnu_device_shutdown(void *os_device, void *device);
 
+/* System sleep (XnuNvgRM::setPowerState): RM standby with every VRAM allocation kept, and the wake. 0, or a
+ * negative NVXNU_E* value (the GPU is then lost until a restart). RMT escapes wait from suspend to resume. */
+int   nvxnu_device_suspend(void *device);
+int   nvxnu_device_resume(void *device);
+void  nvxnu_pm_enter(void);  /* around each RMT escape */
+void  nvxnu_pm_leave(void);
+
 /* An RMT connection opens and closes its device; the control device is NULL. 0 or a negative NVXNU_E* value. */
 int   nvxnu_device_open(void *device);
 void  nvxnu_device_close(void *device);

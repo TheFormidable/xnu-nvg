@@ -163,6 +163,7 @@ bool XnuNvgRM::start(IOService *provider)
             setProperty("xnvg-pcie-narrow", (unsigned long long)nvxnu_pcie_link_narrow(&l), 32);
         }
     }
+    aspmApply();
     setProperty("xnvg-state", "starting");
     workerDone = IOLockAlloc();
     if (workerDone == nullptr)
@@ -177,6 +178,7 @@ bool XnuNvgRM::start(IOService *provider)
     return true;  /* the boot goes on; the worker publishes the service when the RM has the GPU */
 
 fail:
+    aspmUndo();
     dropHoldCap();
     if (workerDone != nullptr) {
         IOLockFree(workerDone);
@@ -187,6 +189,131 @@ fail:
     pci = nullptr;
     IOService::stop(provider);
     return false;
+}
+
+/* ASPM L1 (nvgaspm=1; off by default, as in the reference driver, where it is also asked for by a boot-arg). The
+ * plan is nvxnu_aspm_plan (capabilities of both ends, L1 exit latency against what the card accepts). As the PCIe
+ * base specification asks (5.4.1.3, ASPM "should be enabled in the upstream component first, and disabled in the
+ * downstream component first"), the upstream port is written first, then every function of the card (the GPU and its
+ * HDMI audio share the link and must agree). Undone in reverse order at stop and at shutdown. */
+void XnuNvgRM::aspmApply()
+{
+    int on = 0;
+    if (!PE_parse_boot_argn("nvgaspm", &on, sizeof on) || on != 1) {
+        setProperty("xnvg-aspm", "as the firmware set it (nvgaspm=1 asks for L1)");
+        return;
+    }
+    IOPCIDevice *up = OSDynamicCast(IOPCIDevice, (IOService *)nvxnu_kpi_pci_upstream_bridge(pci));
+    UInt8 upCap = 0, epCap = 0;
+    struct nvxnu_aspm_end ep = {}, upe = {};
+    uint32_t epCtl = 0, upCtl = 0;
+
+    if (up != nullptr && up->findPCICapability(0x10, &upCap) != 0 && upCap != 0) {
+        upe.present = 1;
+        upe.devcap = up->configRead32((IOByteCount)(upCap + 0x04));
+        upe.lnkcap = up->configRead32((IOByteCount)(upCap + 0x0c));
+        upe.lnkctl = up->configRead16((IOByteCount)(upCap + 0x10));
+    }
+    if (pci->findPCICapability(0x10, &epCap) != 0 && epCap != 0) {
+        ep.present = 1;
+        ep.devcap = pci->configRead32((IOByteCount)(epCap + 0x04));
+        ep.lnkcap = pci->configRead32((IOByteCount)(epCap + 0x0c));
+        ep.lnkctl = pci->configRead16((IOByteCount)(epCap + 0x10));
+    }
+    enum nvxnu_aspm_why why = nvxnu_aspm_plan(&ep, &upe, &epCtl, &upCtl);
+    if (why != NVXNU_ASPM_ENABLE) {
+        IOLog("XnuNvgRM: ASPM L1 not changed: %s\n", nvxnu_aspm_why_text(why));
+        setProperty("xnvg-aspm", nvxnu_aspm_why_text(why));
+        return;
+    }
+    aspmDev[0] = up; aspmCap[0] = upCap; aspmOld[0] = (UInt16)upe.lnkctl; aspmCount = 1;
+    up->configWrite16((IOByteCount)(upCap + 0x10), (UInt16)upCtl);
+    /* every function of the card: the children of the bridge driver the GPU hangs from */
+    IORegistryEntry *parent = pci->getParentEntry(gIOServicePlane);
+    OSIterator *it = parent != nullptr ? parent->getChildIterator(gIOServicePlane) : nullptr;
+    if (it != nullptr) {
+        while (OSObject *o = it->getNextObject()) {
+            IOPCIDevice *f = OSDynamicCast(IOPCIDevice, o);
+            UInt8 c = 0;
+            if (f == nullptr || f->getBusNumber() != pci->getBusNumber() || f->getDeviceNumber() != pci->getDeviceNumber() ||
+                aspmCount >= kAspmMax || f->findPCICapability(0x10, &c) == 0 || c == 0)
+                continue;
+            UInt16 old = f->configRead16((IOByteCount)(c + 0x10));
+            aspmDev[aspmCount] = f; aspmCap[aspmCount] = c; aspmOld[aspmCount] = old; aspmCount++;
+            f->retain();
+            f->configWrite16((IOByteCount)(c + 0x10), (UInt16)(old | 2u));
+        }
+        it->release();
+    }
+    up->retain();
+    IOLog("XnuNvgRM: ASPM L1 on (upstream port and %u function(s) of the card)\n", aspmCount - 1);
+    setProperty("xnvg-aspm", "L1 on (nvgaspm=1)");
+}
+
+void XnuNvgRM::aspmUndo()
+{
+    while (aspmCount > 0) {  /* the card's functions first, the upstream port (index 0) last */
+        unsigned i = --aspmCount;
+        aspmDev[i]->configWrite16((IOByteCount)(aspmCap[i] + 0x10), aspmOld[i]);
+        aspmDev[i]->release();
+        aspmDev[i] = nullptr;
+    }
+}
+
+/* System sleep, as the reference driver's NVRM and Linux's PCI power hooks: two states, off = RM standby with every
+ * VRAM allocation kept (nvxnu_device_suspend), on = the wake (nvxnu_device_resume). Without this driver in the power
+ * tree the slot loses power under a GPU nobody saved, and the desktop never comes back from sleep. xnvgpm=0 keeps the
+ * driver out of the tree (and the RM's VRAM preservation off). */
+void XnuNvgRM::joinPower()
+{
+    static IOPMPowerState states[2] = {
+        { kIOPMPowerStateVersion1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        { kIOPMPowerStateVersion1, kIOPMPowerOn | kIOPMDeviceUsable, kIOPMPowerOn, kIOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
+    };
+    if (pmJoined || !nvxnu_kpi_pm_enabled()) {
+        setProperty("xnvg-pm", "off (xnvgpm=0)");
+        return;
+    }
+    PMinit();
+    pci->joinPMtree(this);
+    if (registerPowerDriver(this, states, 2) != kIOReturnSuccess) {
+        PMstop();
+        setProperty("xnvg-pm", "refused by the power manager");
+        return;
+    }
+    changePowerStateTo(1);
+    pmJoined = true;
+    setProperty("xnvg-pm", "running");
+    IOLog("XnuNvgRM: power management on: sleep = RM standby (VRAM kept), wake = RM resume\n");
+}
+
+/* Same values in NVGDisplay and NVGFramebuffer: before the standby the framebuffers go dark, after the resume they
+ * light again (argument 1, or 0 when the GPU is lost). */
+#define kNVGMessageGPUWillSleep iokit_vendor_specific_msg(0x4e01)
+#define kNVGMessageGPUDidWake   iokit_vendor_specific_msg(0x4e02)
+
+IOReturn XnuNvgRM::setPowerState(unsigned long ordinal, IOService *)
+{
+    if (device == nullptr || stopping)
+        return kIOPMAckImplied;
+    if (ordinal == 0 && !asleep) {
+        asleep = true;
+        setProperty("xnvg-pm", "suspending");
+        messageClients(kNVGMessageGPUWillSleep, nullptr);
+        int rc = nvxnu_device_suspend(device);
+        setProperty("xnvg-pm", rc == 0 ? "suspended" : "suspended (standby failed)");
+    } else if (ordinal != 0 && asleep) {
+        asleep = false;
+        {   /* the CPUs come back with the firmware's page attribute table: entry 6 to WC again (nvgpatwc=1) */
+            unsigned long long found = 0, now = 0;
+            int changed = 0;
+            (void)nvxnu_kpi_pat(&found, &now, &changed);
+        }
+        int rc = nvxnu_device_resume(device);
+        setProperty("xnvg-pm", rc == 0 ? "running" : "lost (resume failed)");
+        messageClients(kNVGMessageGPUDidWake, (void *)(uintptr_t)(rc == 0 ? 1 : 0));
+    }
+    return kIOPMAckImplied;
 }
 
 /* D-K43, as the reference driver's NVRM boot hold: the service stays busy from start until the worker ends, so WindowServer's
@@ -279,6 +406,7 @@ void XnuNvgRM::worker(void *arg)
     self->device = dev;
     IOLockUnlock(self->workerDone);
     self->setProperty("xnvg-state", "ready");
+    self->joinPower();
     self->registerService();  /* the RMT user client is reached through this service */
     nvxnu_uvm_publish(self);  /* K-UVM: /dev/nvidia-uvm, only if the UVM backend starts (absent before U2) */
 out:
@@ -299,6 +427,10 @@ void XnuNvgRM::stop(IOService *provider)
             IOLockSleep(workerDone, (void *)&workerRunning, THREAD_UNINT);
         IOLockUnlock(workerDone);
     }
+    if (pmJoined) {
+        PMstop();
+        pmJoined = false;
+    }
     nvxnu_uvm_withdraw(this);  /* K-UVM: UVM lets go of the GPU before the RM removes it */
     if (device != nullptr) {
         nvxnu_device_remove(device);  /* waits for the last RMT connection to close */
@@ -306,6 +438,7 @@ void XnuNvgRM::stop(IOService *provider)
     }
     if (k1_service == this)
         k1_service = nullptr;
+    aspmUndo();
     if (pci != nullptr) {
         pci->close(this);
         pci = nullptr;
@@ -340,6 +473,7 @@ void XnuNvgRM::systemWillShutdown(IOOptionBits specifier)
         }
         IOLog("XnuNvgRM: shutdown (%s)%s\n", specifier == kIOMessageSystemWillRestart ? "restart" : "power off",
               idle ? "" : ": the probe worker is still running, going on");
+        aspmUndo();  /* the firmware finds the link as it left it */
         nvxnu_device_shutdown(pci, idle ? device : nullptr);
     }
     IOService::systemWillShutdown(specifier);
