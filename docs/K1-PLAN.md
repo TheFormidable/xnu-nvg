@@ -51,7 +51,7 @@ Boot-args:
 | `nvgaspm=1` | ASPM L1 en puerto y GPU | `ioreg -l | grep xnvg-aspm`; 0 Xid en 10 min | quitarlo |
 | `xnvgpm=1` | suspensión con VRAM retenida + NVGFB deja dormir | `pmset sleepnow`, despertar: escritorio vuelve, `xnvg-pm`, log "suspend: N MiB" | quitarlo (vuelve a impedir el sueño) |
 | `nvgfbhdr=1` | HDR10 emitido si el monitor anuncia PQ | MP242L es SDR: debe seguir en SDR (rechazo limpio) | quitarlo |
-| `nvgfbxform=1` | rotación en Pantallas | girar 90°, volver a 0° | quitarlo |
+| `nvgfbxform=1` | rotación en Pantallas (la compone WindowServer; el log dice `validateDetailedTiming ... OK` y `rotated timing`) | girar 90°, volver a 0° | quitarlo |
 | `nvgfbdsr=1` | modos 1,5x y 2x | elegir 2880x1620, comprobar escalado | quitarlo |
 
 **Datos que faltan para cerrar la paridad (13-dic):** spindump en el cuelgue de detach/apagado (`sudo spindump -notarget 10`);

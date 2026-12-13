@@ -29,3 +29,6 @@ $CC $SAN -o "$O/test_gc" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_gc.o"
 # HDR capability of the sink from its EDID (nvgfb_hdr), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/src/nvgfb_hdr.c" "$X/host/test_hdr.c" -o "$O/test_hdr"
 "$O/test_hdr" | tee "$O/test_hdr.txt"
+# rotated detailed timings WindowServer composites (nvgfb_dtrot.h), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/host/test_dtrot.c" -o "$O/test_dtrot"
+"$O/test_dtrot" | tee "$O/test_dtrot.txt"
