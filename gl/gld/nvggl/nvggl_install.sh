@@ -10,6 +10,9 @@
 #        processes (/System/Library, /usr, ...) excepted. "-NAME": NAME keeps Apple's GL; "NAME [present] [DYLIB]":
 #        NAME gets NVIDIA's GL even if it is a system process, from DYLIB if named (a dev build); "*off": nobody.
 #        No LINE: no overrides.
+#   sudo gl/gld/nvggl/nvggl_install.sh boot on|off   publish NVGGL at every boot (a LaunchDaemon that runs
+#        nvggl_publish nvgl once NVGAccelerator is up; install turns it on, uninstall off). Without it a reboot leaves
+#        every app on Apple's GL until someone runs nvggl_publish nvgl.
 #        gl/gld/nvggl/nvggl_install.sh status
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +25,9 @@ APPS=$X.apps                                   # nvggl.c: optional overrides, on
 NV=/Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib       # the NVIDIA takeover (nvggl_nvidia.c)
 FAC=/Library/GPUBundles/Library/GPUBundles/libnvg_vulkan.dylib   # NGI (in libnvggl_nv) opens the facade next to itself
 BK="/Library/Application Support/xnu-nvg/nvggl-backups"
+PUB="/Library/Application Support/xnu-nvg/nvggl_publish"
+LBL=com.theformidable.xnu-nvg.nvggl-publish
+PL=/Library/LaunchDaemons/$LBL.plist
 root() { [ "$(id -u)" = 0 ] || { echo "NVGGL_INSTALL NOT_ROOT: sudo"; exit 1; }; }
 save() {   # move the installed bundle (and the loader-path copy) to a new backup folder
   [ -e "$T" ] || [ -e "$X" ] || return 0
@@ -29,6 +35,29 @@ save() {   # move the installed bundle (and the loader-path copy) to a new backu
   [ -e "$T" ] && mv "$T" "$b/"
   [ -e "$X" ] && mv "$X" "$b/NVGGL.loader-path"
   echo "saved in $b"
+}
+boot_on() {   # $1: the nvggl_publish to install
+  [ -x "$1" ] || { echo "NVGGL_BOOT FAIL $1 missing (build_nvggl_macos.sh)"; return 1; }
+  mkdir -p "$(dirname "$PUB")"; cp "$1" "$PUB"; codesign -s - --force "$PUB" > /dev/null; chown root:wheel "$PUB"; chmod 755 "$PUB"
+  cat > "$PL" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$LBL</string>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string>
+    <string>i=0; while [ \$i -lt 90 ]; do "$PUB" nvgl &amp;&amp; exit 0; i=\$((i+1)); sleep 2; done; exit 1</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/var/log/xnu-nvg-nvggl-publish.log</string>
+  <key>StandardErrorPath</key><string>/var/log/xnu-nvg-nvggl-publish.log</string>
+</dict></plist>
+PLIST
+  chown root:wheel "$PL"; chmod 644 "$PL"; plutil -lint "$PL" > /dev/null || { echo "NVGGL_BOOT FAIL plist"; return 1; }
+  launchctl bootout system/$LBL 2> /dev/null || true
+  launchctl bootstrap system "$PL" && echo "NVGGL_BOOT on: NVGGL published at every boot ($PL)"
+}
+boot_off() {
+  launchctl bootout system/$LBL 2> /dev/null || true
+  rm -f "$PL" "$PUB"; echo "NVGGL_BOOT off: a reboot leaves Apple's GL"
 }
 case ${1:-status} in
 install)
@@ -47,19 +76,24 @@ install)
   ln -sfn /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib "$FAC"
   D=$(dirname "$S")/libnvggl_nv.dylib
   [ -f "$D" ] && { cp "$D" "$NV"; codesign -s - --force "$NV" > /dev/null; chown root:wheel "$NV"; chmod 755 "$NV"; }
-  echo "NVGGL_INSTALL PASS $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16)); publish: sudo nvga_ctl publish nvgl"
+  echo "NVGGL_INSTALL PASS $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16))"
+  boot_on "$(dirname "$S")/nvggl_publish" || echo "NVGGL_BOOT not set: sudo $0 boot on"
   ;;
+boot)
+  root
+  case ${2:-} in on) boot_on "$H/build/nvggl_publish" ;; off) boot_off ;; *) echo "usage: $0 boot on|off"; exit 2 ;; esac ;;
 apps)
   root; shift
   if [ $# -eq 0 ] || [ -z "$*" ]; then rm -f "$APPS"; echo "NVGGL_APPS no overrides (NVIDIA's GL for every app, system processes excepted)"
   else printf '%s\n' "$@" > "$APPS"; chown root:wheel "$APPS"; chmod 644 "$APPS"; echo "NVGGL_APPS $(tr '\n' ';' < "$APPS")"; fi ;;
 uninstall)
-  root; rm -f "$APPS" "$FAC" "$NV"; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
+  root; boot_off; rm -f "$APPS" "$FAC" "$NV"; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
 status)
   if [ -e "$APPS" ]; then echo "NVIDIA GL: every app, overrides: $(tr '\n' ';' < "$APPS")"; else echo "NVIDIA GL: every app (no overrides)"; fi
   [ -e "$X" ] && echo "loader path: $X ($(shasum -a 256 "$X" | cut -c1-16))"
   if [ -e "$T" ]; then echo "installed: $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16))"; else echo "not installed"; fi
+  if [ -e "$PL" ]; then echo "at boot: NVGGL published ($PL)"; else echo "at boot: Apple's GL (boot off)"; fi
   ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | grep -E '"(nvga-gl|IOGLBundleName)"' || echo "NVGAccelerator: absent"
   ls "$BK" 2>/dev/null | tail -3 | sed 's/^/backup: /' || true ;;
-*) echo "usage: $0 install [BUNDLE] | apps [\"-NAME\" | \"NAME [present] [DYLIB]\" | \"*off\" ...] | uninstall | status"; exit 2 ;;
+*) echo "usage: $0 install [BUNDLE] | apps [\"-NAME\" | \"NAME [present] [DYLIB]\" | \"*off\" ...] | boot on|off | uninstall | status"; exit 2 ;;
 esac
