@@ -54,6 +54,10 @@ Boot-args:
 | `nvgfbxform=1` | rotación en Pantallas | girar 90°, volver a 0° | quitarlo |
 | `nvgfbdsr=1` | modos 1,5x y 2x | elegir 2880x1620, comprobar escalado | quitarlo |
 
+**Datos que faltan para cerrar la paridad (13-dic):** spindump en el cuelgue de detach/apagado (`sudo spindump -notarget 10`);
+con `NVG_PAGEABLE=1` el log `NVG_HEAP32_*_REFUSED` (reserva de VA del desalojo de residencia); oráculos pb53/pb54 de ICB por
+GPU (metal/core/README-icb.md "Phase 2", aún sin escribir).
+
 `nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1` (`NVG_TEXEL_BUFFER` va por defecto desde el K1 del 12-dic; `=0` lo apaga), `NVG_S3_DUMP_REFUSED=<dir>`.
 
 **A4. Apagado limpio**: menú Apple → Reiniciar; arrancar K1 desde el USB (F12).
