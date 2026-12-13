@@ -258,6 +258,29 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     if (r) { if (error) *error = pipe_error(label, @"%s (%d)", why, r); return nil; }
     return p;
 }
+/* A diagnostic for a GPU fault in a process that takes no environment (ControlCenter's Xid 69, K1 12-dic): the render
+ * pipelines listed in kSkipList, one "<process> <label>" a line, are made as usual and their draws left out, so relaunching
+ * the process with one label listed after another says which draw faults. Read at every pipeline creation; no file, no effect. */
+static const char kSkipList[] = "/tmp/nvgmetal-skip-pipelines";
+static BOOL skip_listed(NSString *label)
+{
+    if (!label.length) return NO;
+    FILE *f = fopen(kSkipList, "r");
+    if (!f) return NO;
+    char line[512];
+    const char *prog = getprogname(), *lab = label.UTF8String;
+    BOOL hit = NO;
+    while (!hit && fgets(line, sizeof line, f)) {
+        char *nl = strchr(line, '\n'); if (nl) *nl = 0;
+        char *sp = strchr(line, ' ');
+        if (!sp) continue;
+        *sp = 0;
+        hit = !strcmp(line, prog) && !strcmp(sp + 1, lab);
+    }
+    fclose(f);
+    return hit;
+}
+
 /* K1 24H241 18:03: CoreAnimation got nil for one pipeline and WindowServer died, a 40 s watchdog and a hard reboot
  * after it. In the compositor a pipeline that cannot be built is now one that draws nothing: a layer is missing on
  * screen and the session lives. Every one is logged. NVG_PIPELINE_PLACEHOLDER=0 gives nil as Metal would. */
@@ -274,6 +297,10 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
                   d.vertexFunction.name.UTF8String, d.fragmentFunction.name.UTF8String,
                   e.localizedDescription.UTF8String ?: "no reason");
         return p;
+    }
+    if (p && skip_listed(d.label)) {
+        p->_skip = YES;
+        NVGMTLLog("pipeline %s: its draws are left out (listed in %s, a diagnostic)", (d.label ?: @"").UTF8String, kSkipList);
     }
     if (error) *error = e;
     return p;
