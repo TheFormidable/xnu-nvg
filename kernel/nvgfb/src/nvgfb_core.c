@@ -87,7 +87,11 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
     unsigned i;
 
     if (!d) return NVGFB_ERR_ARGS;
+    NvU32 dsr_pct[4], dsr_n = d->dsr_n <= 4 ? d->dsr_n : 0;   /* DSR factors are a setting the caller makes before open */
+    for (i = 0; i < 4; i++) dsr_pct[i] = d->dsr_pct[i];
     z(d, sizeof *d);
+    for (i = 0; i < 4; i++) d->dsr_pct[i] = dsr_pct[i];
+    d->dsr_n = dsr_n;
     d->active_disp = NVGFB_NO_INDEX; d->mode = NVGFB_NO_INDEX; d->flip.queued = NVGFB_NO_INDEX;
     s = nvgfb_check_table(k);
     if (s != NVGFB_OK) return fail(d, s, "check_table");
@@ -111,6 +115,7 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
     d->caps.has_vidmem = ri->caps.hasVideoMemory;
     d->caps.primary_formats = ri->supportedSurfaceMemoryFormats[NVKMS_KAPI_LAYER_PRIMARY_IDX];
     d->caps.primary_comp_modes = ri->caps.layer[NVKMS_KAPI_LAYER_PRIMARY_IDX].validCompositionModes;
+    d->caps.primary_rr = ri->caps.layer[NVKMS_KAPI_LAYER_PRIMARY_IDX].validRRTransforms;
     d->caps.vtfb_base = ri->vtFbBaseAddress; d->caps.vtfb_size = ri->vtFbSize;
     d->caps.generic_page_kind = ri->caps.genericPageKind;
     d->caps.contiguous_mappings = ri->caps.contiguousPhysicalMappings;
@@ -351,6 +356,7 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
                 p->physical_index = 0xff;
             }
             if (read_modes(d, p) != NVGFB_OK) p->nmodes = 0;
+            else if (d->dsr_n) (void)nvgfb_add_dsr(p, d->dsr_pct, d->dsr_n, d->caps.max_w, d->caps.max_h);
         } else {
             p->nmodes = 0; p->native = NVGFB_NO_INDEX;
         }
@@ -588,6 +594,14 @@ static void primary_layer(struct NvKmsKapiLayerConfig *l, struct NvKmsKapiSurfac
     l->outputTf = NVKMS_OUTPUT_TF_NONE;
 }
 
+/* The layer covers the whole visible timing: a DSR mode's larger source is scaled down by the head to it. */
+static void primary_dst(struct NvKmsKapiLayerConfig *l, const struct NvKmsKapiDisplayMode *mode)
+{
+    if (!mode || !mode->timings.hVisible || !mode->timings.vVisible) return;
+    l->dstWidth = (NvU16)mode->timings.hVisible;
+    l->dstHeight = (NvU16)mode->timings.vVisible;
+}
+
 void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
                          const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
                          NvU32 src_w, NvU32 src_h, NvBool active)
@@ -620,6 +634,7 @@ void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head
     h->cursorRequestedConfig.flags.dstXYChanged = NV_TRUE;
     pl = &h->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
     primary_layer(&pl->config, surf, src_w, src_h, NV_FALSE);
+    primary_dst(&pl->config, mode);
 }
 
 void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
@@ -641,6 +656,7 @@ void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, N
     hm->olutFpNormScale = NVKMS_OLUT_FP_NORM_SCALE_DEFAULT;
     pl = &cfg->headRequestedConfig[head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
     primary_layer(&pl->config, surf, src_w, src_h, tearing);
+    primary_dst(&pl->config, mode);
     pl->flags.surfaceChanged = NV_TRUE;
 }
 
@@ -660,6 +676,31 @@ void nvgfb_build_head_off(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 hea
     h->flags.activeChanged = NV_TRUE;
 }
 
+/* Rotation on every commit that carries a primary surface (the sides of the source swap at 90/270); HDR on every
+ * modeset (a head whose mode changes). */
+static void xform_decorate(const struct nvgfb_dev *d, struct NvKmsKapiRequestedModeSetConfig *cfg)
+{
+    NvU32 h;
+    for (h = 0; h < NVKMS_KAPI_MAX_HEADS; h++) {
+        struct NvKmsKapiHeadRequestedConfig *hc = &cfg->headRequestedConfig[h];
+        struct NvKmsKapiLayerConfig *l = &hc->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
+        if (!(cfg->headsMask & (1u << h))) continue;
+        if (l->surface) {
+            l->rrParams.rotation = (enum NvKmsRotation)d->rot;
+            if (d->rot == NVKMS_ROTATION_90 || d->rot == NVKMS_ROTATION_270) {
+                NvU16 t = l->srcWidth; l->srcWidth = l->srcHeight; l->srcHeight = t;
+            }
+        }
+        if (hc->flags.modeChanged) {
+            hc->modeSetConfig.hdrInfoFrame.enabled = d->hdr_on ? NV_TRUE : NV_FALSE;
+            hc->modeSetConfig.hdrInfoFrame.eotf = d->hdr_on ? NVKMS_INFOFRAME_EOTF_ST2084 : NVKMS_INFOFRAME_EOTF_SDR_GAMMA;
+            if (d->hdr_on) cp(&hc->modeSetConfig.hdrInfoFrame.staticMetadata, &d->hdr_md, sizeof d->hdr_md);
+            hc->modeSetConfig.colorimetry = d->hdr_on ? NVKMS_OUTPUT_COLORIMETRY_BT2100 : NVKMS_OUTPUT_COLORIMETRY_DEFAULT;
+            hc->flags.hdrInfoFrameChanged = NV_TRUE; hc->flags.colorimetryChanged = NV_TRUE;
+        }
+    }
+}
+
 enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequestedModeSetConfig *cfg,
                               enum NvKmsFlipResult *flip_result)
 {
@@ -667,6 +708,7 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
     if (!d || !cfg || !d->k || !d->dev || !d->k->applyModeSetConfig)
         return NVGFB_ERR_ARGS;
     if (d->asleep) return fail(d, NVGFB_ERR_ASLEEP, "apply: asleep");
+    if (cfg == &d->cfg) xform_decorate(d, &d->cfg);
     struct NvKmsKapiModeSetReplyConfig *reply = &d->reply;
     z(reply, sizeof *reply);
     if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_FALSE)) {
@@ -701,11 +743,21 @@ void nvgfb_scanout_dims(const struct nvgfb_display *p, NvU32 *w, NvU32 *h)
     if (h) *h = mh;
 }
 
+/* The shared scanout holds the largest mode, sides swapped at 90/270. */
+void nvgfb_scanout_dims_rot(const struct nvgfb_dev *d, const struct nvgfb_display *p, NvU32 *w, NvU32 *h)
+{
+    NvU32 sw, sh;
+    nvgfb_scanout_dims(p, &sw, &sh);
+    if (d->rot == NVKMS_ROTATION_90 || d->rot == NVKMS_ROTATION_270) { NvU32 t = sw; sw = sh; sh = t; }
+    if (w) *w = sw;
+    if (h) *h = sh;
+}
+
 int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
     NvU32 w, h;
     if (!d || di >= d->ndisplays || mi >= d->disp[di].nmodes) return 1;
-    nvgfb_scanout_dims(&d->disp[di], &w, &h);
+    nvgfb_scanout_dims_rot(d, &d->disp[di], &w, &h);
     return !d->buf[0].surf || d->buf[0].width != w || d->buf[0].height != h;
 }
 
@@ -735,7 +787,7 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     struct nvgfb_buffer *next = &d->buf[0];
     if (replace) {
         NvU32 sw, sh;
-        nvgfb_scanout_dims(p, &sw, &sh);
+        nvgfb_scanout_dims_rot(d, p, &sw, &sh);
         s = nvgfb_buffer_alloc(d, &candidate, sw, sh, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
         if (s != NVGFB_OK) return s;
         next = &candidate;
@@ -771,7 +823,9 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
     if (d->mode == NVGFB_NO_INDEX || d->mode >= d->disp[d->active_disp].nmodes) return NVGFB_ERR_ARGS;
     {   /* the buffer may be larger than the mode (sized for the largest one): scan out the mode's rectangle */
         const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
-        if (b->width < m->width || b->height < m->height) return fail(d, NVGFB_ERR_SIZE, "flip: buffer smaller than mode");
+        NvU32 sw, sh;
+        nvgfb_src_dims(d, m, &sw, &sh);
+        if (b->width < sw || b->height < sh) return fail(d, NVGFB_ERR_SIZE, "flip: buffer smaller than mode");
         nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &m->kmode, b->surf, m->width, m->height, tearing);
     }
     d->flip.waited_vblanks = 0; d->flip.ev_seen = 0; d->flip.cancelled = 0;
@@ -957,7 +1011,9 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
         return fail(d, NVGFB_ERR_SIZE, "flip_ext: size/pitch");
     {   /* 1:1 on the primary layer: the surface must be the mode's size */
         const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
-        if (w != m->width || h != m->height) return fail(d, NVGFB_ERR_SIZE, "flip_ext: not the mode's size");
+        NvU32 ew, eh;
+        nvgfb_src_dims(d, m, &ew, &eh);   /* what the compositor draws: sides swapped at 90/270 */
+        if (w != ew || h != eh) return fail(d, NVGFB_ERR_SIZE, "flip_ext: not the mode's size");
     }
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "flip_ext: pending");
     if (ss && (!d->k->tryInitDisplaySemaphore || !d->k->signalDisplaySemaphore || !d->k->cancelDisplaySemaphore ||
@@ -978,8 +1034,10 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
     z(&d->ext, sizeof d->ext);
     d->ext.surf = surf; d->ext.done = done; d->ext.ctx = ctx;
     cfg = &d->cfg;
+    /* in the mode's orientation: nvgfb_apply swaps the sides at 90/270 (w x h already are the swapped ones) */
     nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &d->disp[d->active_disp].modes[d->mode].kmode,
-                     surf, w, h, tearing);
+                     surf, d->disp[d->active_disp].modes[d->mode].width, d->disp[d->active_disp].modes[d->mode].height,
+                     tearing);
     l = &cfg->headRequestedConfig[d->head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
 
     if (ss) {
@@ -1233,4 +1291,59 @@ void nvgfb_pattern(void *dst, NvU32 pitch, NvU32 w, NvU32 h)
         NvU32 *row = (NvU32 *)(void *)((NvU8 *)dst + (NvU64)y * pitch);
         for (x = 0; x < w; x++) row[x] = nvgfb_pattern_pixel(x, y, w, h);
     }
+}
+
+/* ---- presentation transforms: rotation, DSR, HDR10 ---------------------------------------------------------- */
+
+enum nvgfb_status nvgfb_set_rotation(struct nvgfb_dev *d, NvU32 rot)
+{
+    struct NvKmsRRParams rr;
+    if (!d || rot > NVKMS_ROTATION_270) return NVGFB_ERR_ARGS;
+    z(&rr, sizeof rr);
+    rr.rotation = (enum NvKmsRotation)rot;
+    if (rot != NVKMS_ROTATION_0 && !(d->caps.primary_rr & (1u << NvKmsRRParamsToCapBit(&rr))))
+        return fail(d, NVGFB_ERR_UNSUPPORTED, "rotation: not offered by the primary layer");
+    d->rot = (NvU8)rot;
+    return NVGFB_OK;
+}
+
+enum nvgfb_status nvgfb_set_hdr(struct nvgfb_dev *d, const struct NvKmsHDRStaticMetadata *md)
+{
+    if (!d) return NVGFB_ERR_ARGS;
+    if (md) { cp(&d->hdr_md, md, sizeof *md); d->hdr_on = 1; }
+    else { z(&d->hdr_md, sizeof d->hdr_md); d->hdr_on = 0; }
+    return NVGFB_OK;
+}
+
+void nvgfb_src_dims(const struct nvgfb_dev *d, const struct nvgfb_mode *m, NvU32 *w, NvU32 *h)
+{
+    NvU32 sw = m ? m->width : 0, sh = m ? m->height : 0;
+    if (d && (d->rot == NVKMS_ROTATION_90 || d->rot == NVKMS_ROTATION_270)) { NvU32 t = sw; sw = sh; sh = t; }
+    if (w) *w = sw;
+    if (h) *h = sh;
+}
+
+NvU32 nvgfb_add_dsr(struct nvgfb_display *p, const NvU32 *pct, NvU32 n, NvU32 max_w, NvU32 max_h)
+{
+    NvU32 i, j, added = 0;
+    const struct nvgfb_mode *nat;
+    if (!p || !pct || p->native >= p->nmodes) return 0;
+    nat = &p->modes[p->native];
+    for (i = 0; i < n && p->nmodes < NVGFB_MAX_MODES; i++) {
+        const NvU32 w = (nat->width * pct[i] / 100u) & ~7u, hh = (nat->height * pct[i] / 100u) & ~1u;
+        int dup = 0;
+        if (pct[i] <= 100u || (max_w && w > max_w) || (max_h && hh > max_h) || w > 0xffffu || hh > 0xffffu) continue;
+        for (j = 0; j < p->nmodes; j++)
+            if (p->modes[j].width == w && p->modes[j].height == hh && p->modes[j].refresh_mhz == nat->refresh_mhz) dup = 1;
+        if (dup) continue;
+        cp(&p->modes[p->nmodes], nat, sizeof *nat);
+        p->modes[p->nmodes].width = w;
+        p->modes[p->nmodes].height = hh;
+        p->modes[p->nmodes].preferred = 0;
+        p->modes[p->nmodes].native = 0;
+        p->modes[p->nmodes].scaled = 1;
+        p->nmodes++;
+        added++;
+    }
+    return added;
 }

@@ -37,6 +37,10 @@
 #define kIORedGammaScaleAttribute_NVGFB   kIOFBRedGammaScaleAttribute
 #define kIOGreenGammaScaleAttribute_NVGFB kIOFBGreenGammaScaleAttribute
 #define kIOBlueGammaScaleAttribute_NVGFB  kIOFBBlueGammaScaleAttribute
+/* IOGraphicsTypesPrivate.h (not in the SDK): the transform IOFramebuffer stores under "IOFBTransform" */
+enum { kNVGFBRotateFlags = 0xf, kNVGFBRotate90 = 0x3, kNVGFBRotate180 = 0x6, kNVGFBRotate270 = 0x5 };
+#define kNVGFBTransformKey "IOFBTransform"
+
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
 
 static bool nvgfbArgIs1(const char *name)
@@ -128,6 +132,9 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fCurVis = false, fCurSent = false;
     bool fNoGamma = true, fNoCursor = true;         /* gamma: boot-arg nvgfbgamma=1; cursor: on unless nvgfbcursor=0 */
     bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
+    bool fXformArg = false;                         /* boot-arg nvgfbxform=1: rotation from IOFBTransform (kIOScaleCanRotate) */
+    bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
+    static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
     UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
     static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
     static void curFire(thread_call_param_t p, thread_call_param_t);
@@ -355,6 +362,9 @@ bool NVGFramebuffer::start(IOService *provider)
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
     if (!fD) return false;
+    if (nvgfbArgIs1("nvgfbdsr")) {   /* DSR: 1.5x and 2x of each display's native timing, scaled down by the head */
+        fD->dsr_pct[0] = 150; fD->dsr_pct[1] = 200; fD->dsr_n = 2;
+    }
     fPending = (struct nvgfb_display *)IOMallocZero(sizeof *fPending * NVGFB_MAX_DISPLAYS);
     fConnLock = IOLockAlloc();
     if (!fPending || !fConnLock) return false;
@@ -379,6 +389,8 @@ bool NVGFramebuffer::start(IOService *provider)
     int cursorArg = 1;
     fNoCursor = PE_parse_boot_argn("nvgfbcursor", &cursorArg, sizeof cursorArg) && cursorArg == 0;
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
+    fXformArg = nvgfbArgIs1("nvgfbxform");
+    fHdrArg = nvgfbArgIs1("nvgfbhdr");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
@@ -490,6 +502,12 @@ void NVGFramebuffer::publishAudio()
             break;
         }
         setProperty("nvg-hdr", hdr);
+    }
+    if (fXformArg && fD->caps.primary_rr > 1) {   /* the layer rotates: IOGraphics offers rotation in Displays */
+        IODisplayScalerInformation si = {};
+        si.scalerFeatures = kIOScaleCanRotate;
+        si.maxHorizontalPixels = fD->caps.max_w; si.maxVerticalPixels = fD->caps.max_h;
+        setProperty(kIOFBScalerInfoKey, &si, sizeof si);
     }
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);
@@ -1375,7 +1393,7 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     const struct nvgfb_mode *m = &activeDisplay()->modes[mi];
     bzero(pi, sizeof *pi);
     NvU32 sw = 0;
-    nvgfb_scanout_dims(activeDisplay(), &sw, nullptr);
+    nvgfb_scanout_dims_rot(fD, activeDisplay(), &sw, nullptr);
     pi->bytesPerRow = nvgfb_pitch(sw, 4, fD->caps.pitch_align);   /* the shared scanout buffer's pitch (largest mode) */
     pi->bitsPerPixel = 32;
     pi->pixelType = kIORGBDirectPixels;
@@ -1383,8 +1401,10 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     pi->bitsPerComponent = 8;
     pi->componentMasks[0] = 0x00ff0000; pi->componentMasks[1] = 0x0000ff00; pi->componentMasks[2] = 0x000000ff;
     strlcpy(pi->pixelFormat, IO32BitDirectPixels, sizeof pi->pixelFormat);
-    pi->activeWidth = m->width;
-    pi->activeHeight = m->height;
+    NvU32 aw = 0, ah = 0;
+    nvgfb_src_dims(fD, m, &aw, &ah);   /* the size WindowServer draws: sides swapped at 90/270 */
+    pi->activeWidth = aw;
+    pi->activeHeight = ah;
     return kIOReturnSuccess;
     });
 }
@@ -1426,7 +1446,18 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
     NvU32 mi = fb->modeIndex((IODisplayModeID)(uintptr_t)mode);
     if (mi == NVGFB_NO_INDEX) return kIOReturnBadArgument;
     if (!nvgfb_hp_can_flip(&fb->fHP)) return kIOReturnNotReady;
-    if (fb->fLit && mi == fb->fD->mode) return kIOReturnSuccess;
+    bool rotChanged = false;
+    if (fb->fXformArg) {   /* IOGraphics stores the user's rotation in IOFBTransform before it sets the mode again */
+        OSNumber *t = OSDynamicCast(OSNumber, fb->getProperty(kNVGFBTransformKey));
+        UInt64 x = t ? t->unsigned64BitValue() & kNVGFBRotateFlags : 0;
+        NvU32 rot = x == kNVGFBRotate90 ? NVKMS_ROTATION_90 : x == kNVGFBRotate180 ? NVKMS_ROTATION_180 :
+                    x == kNVGFBRotate270 ? NVKMS_ROTATION_270 : NVKMS_ROTATION_0;
+        if (rot != fb->fD->rot) {
+            if (nvgfb_set_rotation(fb->fD, rot) != NVGFB_OK) FBLOG("rotation %u refused by the layer", (unsigned)rot);
+            else rotChanged = true;
+        }
+    }
+    if (fb->fLit && mi == fb->fD->mode && !rotChanged) return kIOReturnSuccess;
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
     return fb->lightMode(fb->fD->active_disp, mi);
 }
@@ -1687,6 +1718,30 @@ IOReturn NVGFramebuffer::gVrr(OSObject *o, void *on, void *, void *, void *)
     return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnUnsupported;
 }
 
+IOReturn NVGFramebuffer::gHdr(OSObject *o, void *md, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    const struct nvgfb_display *p = fb->activeDisplay();
+    if (!p || fb->fD->mode == NVGFB_NO_INDEX) return kIOReturnNotReady;
+    if (md) {
+        struct nvgfb_hdr_caps hc = {};
+        if (!nvgfb_hdr_parse(p->edid, p->edid_len, &hc) || !nvgfb_hdr_pick(&hc, "pq")) return kIOReturnUnsupported;   /* sink without ST 2084 */
+        const IOFBHDRMetaDataV1 *v = &((const IOFBHDRMetaData *)md)->v1;
+        struct NvKmsHDRStaticMetadata m = {};
+        m.displayPrimaries[0].x = v->displayPrimary_X0; m.displayPrimaries[0].y = v->displayPrimary_Y0;
+        m.displayPrimaries[1].x = v->displayPrimary_X1; m.displayPrimaries[1].y = v->displayPrimary_Y1;
+        m.displayPrimaries[2].x = v->displayPrimary_X2; m.displayPrimaries[2].y = v->displayPrimary_Y2;
+        m.whitePoint.x = v->displayPrimary_X; m.whitePoint.y = v->displayPrimary_Y;
+        m.maxDisplayMasteringLuminance = v->desiredLuminance_Max;
+        m.minDisplayMasteringLuminance = v->desiredLuminance_Min;
+        m.maxCLL = v->desiredLightLevel_Max;
+        m.maxFALL = v->desiredLightLevel_Avg;
+        if (nvgfb_set_hdr(fb->fD, &m) != NVGFB_OK) return kIOReturnError;
+    } else if (nvgfb_set_hdr(fb->fD, NULL) != NVGFB_OK) return kIOReturnError;
+    FBLOG("HDR %s", md ? "on (ST 2084, BT.2100)" : "off");
+    return fb->fLit ? fb->lightMode(fb->fD->active_disp, fb->fD->mode) : kIOReturnSuccess;
+}
+
 IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
 {
     if (a == kIORedGammaScaleAttribute_NVGFB || a == kIOGreenGammaScaleAttribute_NVGFB || a == kIOBlueGammaScaleAttribute_NVGFB) {
@@ -1696,6 +1751,10 @@ IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
     if (a == kIOFBVariableRefreshRate) {
         if (!fVrrArg || !fGate || fStopping) return kIOReturnUnsupported;
         return fGate->runAction(gVrr, (void *)(uintptr_t)(v ? 1 : 0));
+    }
+    if (a == kIOFBHDRMetaDataAttribute) {   /* v: IOFBHDRMetaData (CTA-861.3 units, the same as NVKMS); 0 back to SDR */
+        if (!fHdrArg || !fGate || fStopping) return kIOReturnUnsupported;
+        return fGate->runAction(gHdr, (void *)v);
     }
     if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 2 only) */
         FBLOG("power state %lu", (unsigned long)v);
