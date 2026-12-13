@@ -56,6 +56,7 @@ const char *nvgfb_status_name(enum nvgfb_status s)
     case NVGFB_ERR_SEMAPHORE: return "display semaphore unavailable";
     case NVGFB_ERR_SURFACE_BUSY: return "surface on screen or pending";
     case NVGFB_ERR_UNSUPPORTED: return "unsupported by the display layer";
+    case NVGFB_ERR_ASLEEP: return "GPU asleep (system sleep)";
     }
     return "?";
 }
@@ -665,6 +666,7 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
     if (flip_result) *flip_result = NV_KMS_FLIP_RESULT_INVALID_PARAMS;
     if (!d || !cfg || !d->k || !d->dev || !d->k->applyModeSetConfig)
         return NVGFB_ERR_ARGS;
+    if (d->asleep) return fail(d, NVGFB_ERR_ASLEEP, "apply: asleep");
     struct NvKmsKapiModeSetReplyConfig *reply = &d->reply;
     z(reply, sizeof *reply);
     if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_FALSE)) {
@@ -836,6 +838,46 @@ enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on)
         if (on && external) { d->flip.front = 0; d->ext_front = 0; }
     }
     return s;
+}
+
+/* ---- system sleep -------------------------------------------------------------------------------------------- */
+
+enum nvgfb_status nvgfb_sleep(struct nvgfb_dev *d)
+{
+    enum nvgfb_status s = NVGFB_OK;
+    if (!d) return NVGFB_ERR_ARGS;
+    if (d->asleep) return NVGFB_OK;
+    nvgfb_flip_abandon(d);                    /* a flip that will never latch: its producer learns now */
+    d->wake_lit = d->head_on && d->active_disp < d->ndisplays ? 1 : 0;
+    if (d->wake_lit) s = nvgfb_head_power(d, NV_FALSE);
+    d->head_on = 0;                           /* whatever the commit said: the RM takes the display down next */
+    d->asleep = 1;
+    return s;
+}
+
+enum nvgfb_status nvgfb_wake(struct nvgfb_dev *d)
+{
+    struct nvgfb_display *p;
+    struct nvgfb_mode *m;
+    enum nvgfb_status s;
+    if (!d) return NVGFB_ERR_ARGS;
+    if (!d->asleep) return NVGFB_OK;
+    d->asleep = 0;
+    if (!d->wake_lit) return NVGFB_OK;
+    d->wake_lit = 0;
+    if (d->active_disp >= d->ndisplays) return NVGFB_ERR_ARGS;
+    p = &d->disp[d->active_disp];
+    if (!p->connected || d->mode >= p->nmodes || d->head >= d->caps.num_heads || !d->buf[0].surf)
+        return fail(d, NVGFB_ERR_NO_DISPLAY, "wake: the display or its mode is gone");
+    m = &p->modes[d->mode];
+    nvgfb_build_modeset(&d->cfg, d->head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);
+    nvgfb_gc_decorate(d, &d->cfg.headRequestedConfig[d->head]);
+    s = nvgfb_apply(d, &d->cfg, 0);
+    if (s != NVGFB_OK) return s;
+    nvgfb_gc_modeset_done(d);
+    d->head_on = 1;
+    d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX; d->ext_front = 0;
+    return NVGFB_OK;
 }
 
 /* ---- F3: external surfaces --------------------------------------------------------------------------------- */

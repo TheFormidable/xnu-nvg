@@ -287,6 +287,11 @@ void XnuNvgRM::joinPower()
     IOLog("XnuNvgRM: power management on: sleep = RM standby (VRAM kept), wake = RM resume\n");
 }
 
+/* Same values in NVGDisplay and NVGFramebuffer: before the standby the framebuffers go dark, after the resume they
+ * light again (argument 1, or 0 when the GPU is lost). */
+#define kNVGMessageGPUWillSleep iokit_vendor_specific_msg(0x4e01)
+#define kNVGMessageGPUDidWake   iokit_vendor_specific_msg(0x4e02)
+
 IOReturn XnuNvgRM::setPowerState(unsigned long ordinal, IOService *)
 {
     if (device == nullptr || stopping)
@@ -294,6 +299,7 @@ IOReturn XnuNvgRM::setPowerState(unsigned long ordinal, IOService *)
     if (ordinal == 0 && !asleep) {
         asleep = true;
         setProperty("xnvg-pm", "suspending");
+        messageClients(kNVGMessageGPUWillSleep, nullptr);
         int rc = nvxnu_device_suspend(device);
         setProperty("xnvg-pm", rc == 0 ? "suspended" : "suspended (standby failed)");
     } else if (ordinal != 0 && asleep) {
@@ -305,6 +311,7 @@ IOReturn XnuNvgRM::setPowerState(unsigned long ordinal, IOService *)
         }
         int rc = nvxnu_device_resume(device);
         setProperty("xnvg-pm", rc == 0 ? "running" : "lost (resume failed)");
+        messageClients(kNVGMessageGPUDidWake, (void *)(uintptr_t)(rc == 0 ? 1 : 0));
     }
     return kIOPMAckImplied;
 }

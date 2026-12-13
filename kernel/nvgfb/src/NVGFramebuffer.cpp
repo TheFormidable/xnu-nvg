@@ -188,6 +188,7 @@ private:
     static IOReturn gFlipDone(OSObject *o, void *, void *, void *, void *);
     static IOReturn gSetMode(OSObject *o, void *mode, void *, void *, void *);
     static IOReturn gPower(OSObject *o, void *st, void *, void *, void *);
+    static IOReturn gSysSleep(OSObject *o, void *wake, void *ok, void *, void *);
     static IOReturn gEdid(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gDiag(OSObject *o, void *, void *, void *, void *);
     static void diagFire(thread_call_param_t p, thread_call_param_t);
@@ -237,6 +238,7 @@ public:
     IODeviceMemory *getVRAMRange() override;
     IOItemCount getConnectionCount() override { return 1; }
     IOReturn getAttribute(IOSelect a, uintptr_t *v) override;
+    IOReturn message(UInt32 type, IOService *provider, void *argument) override;
     IOReturn setAttribute(IOSelect a, uintptr_t v) override;
     IOReturn setGammaTable(UInt32 ch, UInt32 n, UInt32 w, void *d) override { return applyGamma(ch, n, w, d); }
     IOReturn setGammaTable(UInt32 ch, UInt32 n, UInt32 w, void *d, bool) override { return applyGamma(ch, n, w, d); }
@@ -1475,6 +1477,11 @@ IODeviceMemory *NVGFramebuffer::getVRAMRange() { return getApertureRange(kIOFBSy
  * refused in every state: the K1 RM/GSP has no suspend/resume path yet, so sleeping would lose the GPU. */
 enum { kNVGFBSleep = 0, kNVGFBDoze = 1, kNVGFBWake = 2, kNVGFBPowerStates = 3 };
 
+/* System sleep: XnuNvgRM tells its clients before its RM standby and after its RM resume; NVGDisplay passes it to us
+ * (kernel/display/xnu/kpi/nvgd_service.cpp). Same values in the three kexts. */
+#define kNVGMessageGPUWillSleep iokit_vendor_specific_msg(0x4e01)
+#define kNVGMessageGPUDidWake   iokit_vendor_specific_msg(0x4e02)   /* argument: 1 the GPU is back, 0 lost */
+
 void NVGFramebuffer::initForPM()
 {
     if (fPMInit) return;
@@ -1484,6 +1491,11 @@ void NVGFramebuffer::initForPM()
         { 1, kIOPMPreventSystemSleep, 0, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
         { 1, IOPMDeviceUsable | kIOPMPreventSystemSleep, IOPMPowerOn, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
     };
+    /* With NVGRM's power management (on unless xnvgpm=0) the RM saves the GPU over system sleep and tells us before
+     * and after (message below): sleep is no longer refused. */
+    int pm = 1;
+    if (!(PE_parse_boot_argn("xnvgpm", &pm, sizeof pm) && pm == 0))
+        for (unsigned i = 0; i < kNVGFBPowerStates; i++) st[i].capabilityFlags &= ~kIOPMPreventSystemSleep;
     IOReturn r = registerPowerDriver(this, st, kNVGFBPowerStates);
     FBLOG("power driver: 0x%x", r);
     temporaryPowerClampOn();
@@ -1697,10 +1709,37 @@ IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
     return IOFramebuffer::setAttribute(a, v);
 }
 
+IOReturn NVGFramebuffer::message(UInt32 type, IOService *provider, void *argument)
+{
+    if (type == kNVGMessageGPUWillSleep || type == kNVGMessageGPUDidWake) {
+        if (!fGate || fStopping) return kIOReturnSuccess;
+        return fGate->runAction(gSysSleep, (void *)(uintptr_t)(type == kNVGMessageGPUDidWake), argument);
+    }
+    return IOFramebuffer::message(type, provider, argument);
+}
+
+/* Before the RM's standby the head goes dark and nothing more is committed (nvgfb_sleep); after its resume the mode
+ * is committed again on buffer 0 with gamma and cursor (nvgfb_wake). A GPU lost at wake leaves the head dark. */
+IOReturn NVGFramebuffer::gSysSleep(OSObject *o, void *wake, void *ok, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fD || !fb->fOpened) return kIOReturnSuccess;
+    if (!wake) {
+        enum nvgfb_status s = nvgfb_sleep(fb->fD);
+        FBLOG("system sleep: head dark (%s)", nvgfb_status_name(s));
+        return kIOReturnSuccess;
+    }
+    if (!ok) { FBLOG("system wake: the GPU did not come back; head left dark"); return kIOReturnSuccess; }
+    enum nvgfb_status s = nvgfb_wake(fb->fD);
+    FBLOG("system wake: %s", nvgfb_status_name(s));
+    return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnError;
+}
+
 IOReturn NVGFramebuffer::gPower(OSObject *o, void *st, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
     uintptr_t state = (uintptr_t)st;
+    if (fb->fD && fb->fD->asleep) return kIOReturnSuccess;   /* the GPU sleeps: nvgfb_wake decides the head */
     if (state >= kNVGFBWake) fb->fPMWoken = true;
     else if (!fb->fPMWoken) { FBLOG("power state %lu before first wake: head left on", (unsigned long)state); return kIOReturnSuccess; }
     if (!fb->fLit) return kIOReturnSuccess;

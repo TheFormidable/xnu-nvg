@@ -536,6 +536,34 @@ int main(void)
     CHECK(!F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive && F.last_cfg.headRequestedConfig[0].modeSetConfig.numDisplays == 1);
     CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
 
+    /* system sleep: dark before the RM's standby, nothing committed while asleep, lit again on buffer 0 at wake */
+    {
+        int commits0 = F.commits;
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D));   /* a flip in flight */
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK && D.asleep && D.wake_lit && !D.head_on && !nvgfb_flip_pending(&D));
+        CHECK(!F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive);
+        commits0 = F.commits;
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_ERR_ASLEEP && F.commits == commits0);
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_ERR_ASLEEP && !D.head_on);
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK && F.commits == commits0);                    /* twice: nothing */
+        CHECK(nvgfb_wake(&D) == NVGFB_OK && !D.asleep && D.head_on && D.flip.front == 0 && D.ext_front == NULL);
+        CHECK(F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive && F.commits == commits0 + 1);
+        CHECK(nvgfb_wake(&D) == NVGFB_OK && F.commits == commits0 + 1);                 /* twice: nothing */
+        /* a head that was dark (display sleep) stays dark after the wake */
+        CHECK(nvgfb_head_power(&D, NV_FALSE) == NVGFB_OK && !D.head_on);
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK && !D.wake_lit);
+        commits0 = F.commits;
+        CHECK(nvgfb_wake(&D) == NVGFB_OK && !D.head_on && F.commits == commits0);
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
+        /* the wake commit refused: reported, the device usable again */
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK);
+        F.refuse_commit = 1;
+        CHECK(nvgfb_wake(&D) == NVGFB_ERR_COMMIT && !D.asleep && !D.head_on);
+        F.refuse_commit = 0;
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
+        CHECK(nvgfb_sleep(NULL) == NVGFB_ERR_ARGS && nvgfb_wake(NULL) == NVGFB_ERR_ARGS);
+    }
+
     /* K1-32: a transient disconnect must not erase published modes, even
      * if the direct query reports offline. Failed queries cannot confirm. */
     NvU32 old_mode = D.mode, old_count = D.disp[0].nmodes;

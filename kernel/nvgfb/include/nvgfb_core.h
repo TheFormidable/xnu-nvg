@@ -50,6 +50,7 @@ enum nvgfb_status {
     NVGFB_ERR_SEMAPHORE,        /* no display semaphore free, or the producer's semaphore could not be watched */
     NVGFB_ERR_SURFACE_BUSY,     /* the memory is on screen or in the pending flip */
     NVGFB_ERR_UNSUPPORTED,      /* the display layer does not offer it (bridge build, older NVGDisplay) */
+    NVGFB_ERR_ASLEEP,           /* the GPU is suspended for system sleep (nvgfb_sleep .. nvgfb_wake) */
 };
 
 const char *nvgfb_status_name(enum nvgfb_status s);
@@ -208,6 +209,9 @@ struct nvgfb_dev {
     void  *notif_ctx;
     enum nvgfb_status last;
     const char *last_step;
+    /* system sleep (nvgfb_sleep / nvgfb_wake) */
+    NvU8   asleep;               /* no commit reaches NVKMS while set */
+    NvU8   wake_lit;             /* the head was lit when the sleep began: light it again at wake */
     /* KAPI request/answer buffers (tens of KB): never on a kernel stack. One set per device; the work loop
      * serialises every user of them. */
     union {
@@ -326,6 +330,12 @@ enum nvgfb_status nvgfb_flip_cancel(struct nvgfb_dev *d);
 void nvgfb_sem_deferred(struct nvgfb_dev *d, NvU32 sem_index);
 static inline int nvgfb_flip_pending(const struct nvgfb_dev *d) { return d->flip.queued != NVGFB_NO_INDEX; }
 enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on);
+/* System sleep, before the RM's standby: the flip in flight is given up (its producer told), the head goes dark,
+ * whether it was lit is kept, and every later commit is refused (NVGFB_ERR_ASLEEP) until nvgfb_wake. */
+enum nvgfb_status nvgfb_sleep(struct nvgfb_dev *d);
+/* After the RM's resume and NVKMS's: the mode is committed again on buffer 0 with its gamma and cursor (an external
+ * surface on screen before the sleep is not trusted; the compositor flips its next one). */
+enum nvgfb_status nvgfb_wake(struct nvgfb_dev *d);
 
 /* ---- IOKit detailed timing (the fields of IODetailedTimingInformationV2 this driver fills) ------------------ */
 
