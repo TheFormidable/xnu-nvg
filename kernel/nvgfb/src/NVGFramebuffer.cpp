@@ -31,15 +31,17 @@
 #include "nvgfb_provider.h"
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
+#include "nvgfb_dtrot.h"
+/* IOGraphicsTypesPrivate.h: a detailed timing carries its mode id in its first word (detailedTimingModeID, named
+ * __reservedA[0] in the public header); read by offset so either spelling of the SDK builds */
+static_assert(offsetof(IODetailedTimingInformationV2, horizontalScaledInset) == 12, "IODetailedTimingInformationV2 layout");
+static inline UInt32 dtModeId(const IODetailedTimingInformationV2 &t) { return reinterpret_cast<const UInt32 *>(&t)[0]; }
 #pragma clang diagnostic pop
 
 /* IOGraphics' attribute selectors for the per-channel gamma scale (IOGraphicsTypes.h, IOGRAPHICSTYPES_REV 54) */
 #define kIORedGammaScaleAttribute_NVGFB   kIOFBRedGammaScaleAttribute
 #define kIOGreenGammaScaleAttribute_NVGFB kIOFBGreenGammaScaleAttribute
 #define kIOBlueGammaScaleAttribute_NVGFB  kIOFBBlueGammaScaleAttribute
-/* IOGraphicsTypesPrivate.h (not in the SDK): the transform IOFramebuffer stores under "IOFBTransform" */
-enum { kNVGFBRotateFlags = 0xf, kNVGFBRotate90 = 0x3, kNVGFBRotate180 = 0x6, kNVGFBRotate270 = 0x5 };
-#define kNVGFBTransformKey "IOFBTransform"
 
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
 
@@ -108,6 +110,7 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
     unsigned fPixelRejectLogs = 0;
+    unsigned fDtLogs = 0;
     uint64_t fHotplugDeadline = 0;  /* first observation, never renewed by an uncertain probe */
     struct nvgfb_hp fHP = {};       /* gate only */
     IOLock *fConnLock = nullptr;
@@ -132,7 +135,16 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fCurVis = false, fCurSent = false;
     bool fNoGamma = true, fNoCursor = true;         /* gamma: boot-arg nvgfbgamma=1; cursor: on unless nvgfbcursor=0 */
     bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
-    bool fXformArg = false;                         /* boot-arg nvgfbxform=1: rotation from IOFBTransform (kIOScaleCanRotate) */
+    bool fXformArg = false;                         /* boot-arg nvgfbxform=1: rotation composited by WindowServer (nvgfb_dtrot.h) */
+    /* rotated detailed timings CoreDisplay proposed and this driver took (setDetailedTimings). The head scans the
+     * raster mode they are built on, unrotated; WindowServer turns the desktop into it. The base mode is matched again
+     * at each use (nvgfb_dtrot_verdict), so a hotplug that changes the mode list cannot leave a stale index. */
+    enum { kNVGFBMaxDt = 32 };
+    IODetailedTimingInformationV2 fDt[kNVGFBMaxDt];
+    NvU32 fNDt = 0;
+    IODisplayModeID fCurDtId = 0;                   /* the rotated timing on the head, 0: a plain mode */
+    int dtSlot(IODisplayModeID id) const;
+    NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
     bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
     static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
     UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
@@ -222,6 +234,8 @@ private:
     NvU32 modeIndex(IODisplayModeID id) const;
 
 public:
+    IOReturn validateDetailedTiming(void *description, IOByteCount size) override;
+    IOReturn setDetailedTimings(OSArray *array) override;
     bool start(IOService *provider) override;
     void stop(IOService *provider) override;
     void free() override;
@@ -503,8 +517,12 @@ void NVGFramebuffer::publishAudio()
         }
         setProperty("nvg-hdr", hdr);
     }
-    /* no kIOScaleCanRotate: macOS offers 90/180/270 together and the hardware only does 180 (nvgfb_set_rotation);
-     * nvgfbxform=1 still takes a 180 that IOFBTransform asks for */
+    if (fXformArg) {   /* rotation by WindowServer: CoreDisplay proposes rotated timings (validateDetailedTiming) */
+        IODisplayScalerInformation si = {};
+        si.scalerFeatures = kIOScaleCanRotate;
+        si.maxHorizontalPixels = fD->caps.max_w; si.maxVerticalPixels = fD->caps.max_h;
+        setProperty(kIOFBScalerInfoKey, &si, sizeof si);
+    }
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);
     setProperty("nvg-audio", line);
@@ -1326,8 +1344,104 @@ const struct nvgfb_display *NVGFramebuffer::activeDisplay() const
 NvU32 NVGFramebuffer::modeIndex(IODisplayModeID id) const
 {
     const struct nvgfb_display *p = activeDisplay();
-    if (!p || id < 1 || (NvU32)id > p->nmodes) return NVGFB_NO_INDEX;
-    return (NvU32)id - 1;
+    if (!p) return NVGFB_NO_INDEX;
+    if (id >= 1 && (NvU32)id <= p->nmodes) return (NvU32)id - 1;
+    const int s = dtSlot(id);
+    return s < 0 ? NVGFB_NO_INDEX : dtBase(fDt[s], nullptr);
+}
+
+int NVGFramebuffer::dtSlot(IODisplayModeID id) const
+{
+    if (!fXformArg) return -1;
+    for (NvU32 i = 0; i < fNDt; i++) if ((IODisplayModeID)dtModeId(fDt[i]) == id) return (int)i;
+    return -1;
+}
+
+static void dtReq(const IODetailedTimingInformationV2 &t, struct nvgfb_dtrot_req *r)
+{
+    r->pixel_clock = t.pixelClock; r->h_active = t.horizontalActive; r->v_active = t.verticalActive;
+    r->h_scaled = t.horizontalScaled; r->v_scaled = t.verticalScaled; r->scaler_flags = t.scalerFlags;
+    r->h_inset = t.horizontalScaledInset; r->v_inset = t.verticalScaledInset;
+    r->borders = t.horizontalBorderLeft | t.horizontalBorderRight | t.verticalBorderTop | t.verticalBorderBottom;
+}
+
+NvU32 NVGFramebuffer::dtBase(const IODetailedTimingInformationV2 &t, const char **why) const
+{
+    const struct nvgfb_display *p = activeDisplay();
+    if (why) *why = "no display";
+    if (!p) return NVGFB_NO_INDEX;
+    struct nvgfb_dtrot_raster ras[NVGFB_MAX_MODES];
+    NvU32 map[NVGFB_MAX_MODES], n = 0;
+    for (NvU32 i = 0; i < p->nmodes && n < NVGFB_MAX_MODES; i++) {
+        if (p->modes[i].scaled) continue;
+        ras[n].w = p->modes[i].width; ras[n].h = p->modes[i].height; ras[n].pixel_clock = p->modes[i].kmode.timings.pixelClockHz;
+        map[n++] = i;
+    }
+    struct nvgfb_dtrot_req r;
+    dtReq(t, &r);
+    const int k = nvgfb_dtrot_verdict(&r, ras, n, why);
+    return k < 0 ? NVGFB_NO_INDEX : map[k];
+}
+
+/* CoreDisplay asks about each timing it builds; with kIOScaleCanRotate those include the rotated ones. */
+IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount size)
+{
+    IODetailedTimingInformationV2 *t = nullptr;
+    if (size == sizeof(IOFBDisplayModeDescription)) t = &((IOFBDisplayModeDescription *)description)->timingInfo.detailedInfo.v2;
+    else if (size == sizeof(IODetailedTimingInformationV2)) t = (IODetailedTimingInformationV2 *)description;
+    if (!fXformArg || !t) return kIOReturnUnsupported;
+    const char *why = nullptr;
+    NvU32 base = NVGFB_NO_INDEX;
+    readGated([&]() -> IOReturn { base = dtBase(*t, &why); return kIOReturnSuccess; });
+    if (fDtLogs < 24 || base != NVGFB_NO_INDEX) {
+        fDtLogs++;
+        FBLOG("validateDetailedTiming %ux%u desktop %ux%u flags 0x%x pclk %llu -> %s", (unsigned)t->horizontalActive,
+              (unsigned)t->verticalActive, (unsigned)t->horizontalScaled, (unsigned)t->verticalScaled, (unsigned)t->scalerFlags,
+              (unsigned long long)t->pixelClock, base != NVGFB_NO_INDEX ? "OK" : why);
+    }
+    if (base == NVGFB_NO_INDEX) return kIOReturnUnsupportedMode;
+    if (!t->minPixelClock) t->minPixelClock = t->pixelClock;
+    if (!t->maxPixelClock) t->maxPixelClock = t->pixelClock;
+    if (size == sizeof(IOFBDisplayModeDescription)) {
+        IODisplayModeInformation *info = &((IOFBDisplayModeDescription *)description)->info;
+        const UInt64 tot = (UInt64)(t->horizontalActive + t->horizontalBlanking) * (t->verticalActive + t->verticalBlanking);
+        info->nominalWidth = t->horizontalScaled; info->nominalHeight = t->verticalScaled;
+        info->refreshRate = tot ? (IOFixed1616)((t->pixelClock << 16) / tot) : 0;
+        info->maxDepthIndex = 0;
+        info->flags |= kDisplayModeAcceleratorBackedFlag;
+    }
+    return kIOReturnSuccess;
+}
+
+IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
+{
+    if (!fXformArg) return kIOReturnUnsupported;
+    if (!array) {
+        readGated([&]() -> IOReturn { fNDt = 0; return kIOReturnSuccess; });
+        removeProperty(kIOFBDetailedTimingsKey);
+        return kIOReturnSuccess;
+    }
+    NvU32 kept = 0, offered = array->getCount();
+    readGated([&]() -> IOReturn {
+        const struct nvgfb_display *p = activeDisplay();
+        fNDt = 0;
+        for (NvU32 i = 0; i < offered && fNDt < kNVGFBMaxDt; i++) {
+            OSData *od = OSDynamicCast(OSData, array->getObject(i));
+            if (!od || od->getLength() < sizeof(IODetailedTimingInformationV2)) continue;
+            IODetailedTimingInformationV2 t;
+            bcopy(od->getBytesNoCopy(), &t, sizeof t);
+            const IODisplayModeID id = (IODisplayModeID)dtModeId(t);
+            if (p && id >= 1 && (NvU32)id <= p->nmodes) continue;   /* would shadow a plain mode id */
+            if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not rotated, or not ours */
+            fDt[fNDt++] = t;
+        }
+        kept = fNDt;
+        if (fCurDtId && dtSlot(fCurDtId) < 0) fCurDtId = 0;
+        return kIOReturnSuccess;
+    });
+    setProperty(kIOFBDetailedTimingsKey, array);
+    FBLOG("setDetailedTimings: %u timings from macOS, %u rotated kept", (unsigned)offered, (unsigned)kept);
+    return kIOReturnSuccess;
 }
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }
@@ -1345,7 +1459,7 @@ IOItemCount NVGFramebuffer::getDisplayModeCount()
     IOItemCount count = 0;
     readGated([&]() -> IOReturn {
         const struct nvgfb_display *p = activeDisplay();
-        count = p ? p->nmodes : 0; return kIOReturnSuccess;
+        count = p ? p->nmodes + (fXformArg ? fNDt : 0) : 0; return kIOReturnSuccess;
     });
     return count;
 }
@@ -1356,6 +1470,7 @@ IOReturn NVGFramebuffer::getDisplayModes(IODisplayModeID *all)
     const struct nvgfb_display *p = activeDisplay();
     if (!p || !all) return kIOReturnNotReady;
     for (NvU32 i = 0; i < p->nmodes; i++) all[i] = (IODisplayModeID)(i + 1);
+    if (fXformArg) for (NvU32 i = 0; i < fNDt; i++) all[p->nmodes + i] = (IODisplayModeID)dtModeId(fDt[i]);
     return kIOReturnSuccess;
     });
 }
@@ -1375,6 +1490,12 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
                   (m->native ? (kDisplayModeDefaultFlag | kDisplayModeNativeFlag) : 0);   /* native = EDID preferred */
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
+    const int ds = dtSlot(mode);
+    if (ds >= 0) {   /* a rotated timing: WindowServer draws the turned desktop and composites it into the raster */
+        info->nominalWidth = fDt[ds].horizontalScaled;
+        info->nominalHeight = fDt[ds].verticalScaled;
+        info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeAcceleratorBackedFlag;
+    }
     return kIOReturnSuccess;
     });
 }
@@ -1406,6 +1527,13 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     strlcpy(pi->pixelFormat, IO32BitDirectPixels, sizeof pi->pixelFormat);
     NvU32 aw = 0, ah = 0;
     nvgfb_src_dims(fD, m, &aw, &ah);   /* the size WindowServer draws: sides swapped at 90/270 */
+    {   /* a rotated timing (mode 0 = current): the turned desktop */
+        const int ds = dtSlot(mode ? mode : fCurDtId);
+        if (ds >= 0 && (mode || fCurDtId)) {
+            nvgfb_dtrot_desktop(m->width, m->height, fDt[ds].scalerFlags, &aw, &ah);
+            pi->bytesPerRow = nvgfb_pitch(aw, 4, fD->caps.pitch_align);
+        }
+    }
     pi->activeWidth = aw;
     pi->activeHeight = ah;
     return kIOReturnSuccess;
@@ -1418,7 +1546,7 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
     /* the last mode set, also while a hotplug relights it: CoreDisplay otherwise asks for mode 0 */
     const struct nvgfb_display *p = activeDisplay();
     if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) { logNotReady("getCurrentDisplayMode"); return kIOReturnNotReady; }
-    if (mode) *mode = (IODisplayModeID)(fD->mode + 1);
+    if (mode) *mode = fCurDtId && dtSlot(fCurDtId) >= 0 && modeIndex(fCurDtId) == fD->mode ? fCurDtId : (IODisplayModeID)(fD->mode + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
     });
@@ -1449,20 +1577,18 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
     NvU32 mi = fb->modeIndex((IODisplayModeID)(uintptr_t)mode);
     if (mi == NVGFB_NO_INDEX) return kIOReturnBadArgument;
     if (!nvgfb_hp_can_flip(&fb->fHP)) return kIOReturnNotReady;
+    /* the head never turns the frame: a rotated timing (nvgfb_dtrot.h) is composited by WindowServer into the raster
+     * of its base mode, so the mode set is that plain mode */
     bool rotChanged = false;
-    if (fb->fXformArg) {   /* IOGraphics stores the user's rotation in IOFBTransform before it sets the mode again */
-        OSNumber *t = OSDynamicCast(OSNumber, fb->getProperty(kNVGFBTransformKey));
-        UInt64 x = t ? t->unsigned64BitValue() & kNVGFBRotateFlags : 0;
-        NvU32 rot = x == kNVGFBRotate90 ? NVKMS_ROTATION_90 : x == kNVGFBRotate180 ? NVKMS_ROTATION_180 :
-                    x == kNVGFBRotate270 ? NVKMS_ROTATION_270 : NVKMS_ROTATION_0;
-        if (rot != fb->fD->rot) {
-            if (nvgfb_set_rotation(fb->fD, rot) != NVGFB_OK) FBLOG("rotation %u refused by the layer", (unsigned)rot);
-            else rotChanged = true;
-        }
-    }
-    if (fb->fLit && mi == fb->fD->mode && !rotChanged) return kIOReturnSuccess;
+    if (fb->fD->rot != NVKMS_ROTATION_0 && nvgfb_set_rotation(fb->fD, NVKMS_ROTATION_0) == NVGFB_OK) rotChanged = true;
+    const IODisplayModeID want = (IODisplayModeID)(uintptr_t)mode;
+    const IODisplayModeID dtId = fb->dtSlot(want) >= 0 ? want : 0;
+    if (fb->fLit && mi == fb->fD->mode && !rotChanged) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
-    return fb->lightMode(fb->fD->active_disp, mi);
+    const IOReturn r = fb->lightMode(fb->fD->active_disp, mi);
+    if (r == kIOReturnSuccess) fb->fCurDtId = dtId;
+    if (dtId) FBLOG("rotated timing 0x%x on raster mode %u -> 0x%x", (unsigned)dtId, (unsigned)mi, (unsigned)r);
+    return r;
 }
 
 IOReturn NVGFramebuffer::getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation *info)
@@ -1484,6 +1610,8 @@ IOReturn NVGFramebuffer::getTimingInfoForDisplayMode(IODisplayModeID mode, IOTim
     v->horizontalSyncConfig = dt.h_sync_positive ? kIOSyncPositivePolarity : 0;
     v->verticalSyncConfig = dt.v_sync_positive ? kIOSyncPositivePolarity : 0;
     v->numLinks = 1;
+    const int ds = dtSlot(mode);
+    if (ds >= 0) *v = fDt[ds];   /* a rotated timing answers with itself: same raster, its desktop and flags */
     return kIOReturnSuccess;
     });
 }
