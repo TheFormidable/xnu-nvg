@@ -38,7 +38,18 @@ static inline int gl_app_profile(const struct nvg_heap_alloc *a){
     if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
        a->size>NVG_WORKER_HEAP_MAX-65536||a->width||a->height)return 0;
     return a->flags==0xc00du&&a->attr2==4&&!a->alignment&&
-           ((a->type==2&&a->attr==0x22004u)||(a->type==1&&a->attr==0xa2004u));
+           ((a->type==2&&(a->attr==0x22004u||a->attr==0xa2022004u))||(a->type==1&&a->attr==0xa2004u));
+}
+/* NVIDIA's GL compatibility profile with textures (legacy GL 2.1 app like Chess, K1 12-dic 23:58): besides the TEXTURE
+ * 0xa2022004 above, the VA it reserves for them, memory 0 (RM names it), flags 0xa0000, no alignment, type 0, owner
+ * the root, range exactly 0x4000000..0xdfffffffff, whole 64 KiB pages, and only these two attr words:
+ *   attr 0x11821004 attr2 0x100006 (2 MiB observed, huge-page form: whole 2 MiB);
+ *   attr 0x11021004 attr2 6 (0x10000..0x160000 observed). */
+static inline int gl_tex_va_profile(const struct nvg_heap_alloc *a){
+    if(a->memory||a->type||a->flags!=0xa0000u||a->alignment||a->range_begin!=0x4000000u||
+       a->range_end!=UINT64_C(0xdfffffffff)||!a->size||(a->size&65535u)||a->size>NVG_WORKER_HEAP_MAX-65536||
+       a->width||a->height)return 0;
+    return (a->attr==0x11821004u&&a->attr2==0x100006u&&!(a->size&0x1fffffu))||(a->attr==0x11021004u&&a->attr2==6);
 }
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
@@ -213,7 +224,7 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
          * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
          * OS descriptor's pages with the coherency it records for them. */
         if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
-        if(gl_import_va_profile(a))return 2;
+        if(gl_import_va_profile(a)||gl_tex_va_profile(a))return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
