@@ -1274,8 +1274,11 @@ IOReturn NVGFramebuffer::gDiag(OSObject *o, void *, void *, void *, void *)
 
 bool NVGFramebuffer::publishAperture()
 {
-    if (fD->flip.front >= NVGFB_NUM_BUFFERS) return false;
-    struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
+    /* The aperture is always a home buffer: while WindowServer flips its own surfaces (front == NVGFB_EXT_BUF) that is
+     * buf[0], as nvgfb_head_power wakes on (K1 13-dic: a refused DSR mode could not put the aperture back, lit 0, black) */
+    const NvU32 bi = fD->flip.front == NVGFB_EXT_BUF ? 0 : fD->flip.front;
+    if (bi >= NVGFB_NUM_BUFFERS) return false;
+    struct nvgfb_buffer *b = &fD->buf[bi];
     if (!b->mem || !b->size || !nvgfb_scanout_span(b->pitch, b->width, b->height, b->size, b->size)) return false;
     NvU64 phys = 0;
     NvU64 len = 0;
