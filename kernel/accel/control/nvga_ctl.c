@@ -292,15 +292,15 @@ static int plane_pick(const char *how)
         printf("FAIL  NVGAccelerator no está\n");
         return 1;
     }
-    int v = (int) n;
-    CFNumberRef num = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &v);
+    long long v = n;
+    CFNumberRef num = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &v);
     const void *k[1] = { CFSTR("plane-pick") }, *vs[1] = { num };
     CFDictionaryRef d = CFDictionaryCreate(kCFAllocatorDefault, k, vs, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     kern_return_t kr = IORegistryEntrySetCFProperty(s, CFSTR("nvga-present"), d);
     CFRelease(d);
     CFRelease(num);
     IOObjectRelease(s);
-    printf("%s  plane-pick %d: 0x%x%s\n", kr == KERN_SUCCESS ? "PASS" : "FAIL", v, kr, kr == kIOReturnNotPrivileged ? " (hace falta root)" : "");
+    printf("%s  plane-pick %lld: 0x%x%s\n", kr == KERN_SUCCESS ? "PASS" : "FAIL", v, kr, kr == kIOReturnNotPrivileged ? " (hace falta root)" : "");
     return kr == KERN_SUCCESS ? 0 : 1;
 }
 
