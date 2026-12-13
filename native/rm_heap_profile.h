@@ -55,12 +55,25 @@ static inline int gl_app_profile(const struct nvg_heap_alloc *a){
  * 0xa2022004 above, the VA it reserves for them, memory 0 (RM names it), flags 0xa0000, no alignment, type 0, owner
  * the root, range exactly 0x4000000..0xdfffffffff, whole 64 KiB pages, and only these two attr words:
  *   attr 0x11821004 attr2 0x100006 (2 MiB observed, huge-page form: whole 2 MiB);
- *   attr 0x11021004 attr2 6 (0x10000..0x160000 observed). */
+ *   attr 0x11021004 attr2 6 (0x10000..0x160000 observed);
+ * and, from the format sweep, the 8/16/32-bit pitch forms 0x1182000N/0x100005 (whole 2 MiB) and 0x1102000N/5, and
+ * 0x9821004/0x100006 (whole 2 MiB) for 2048x2048. The sysmem retries seen only after a refusal are not admitted. */
 static inline int gl_tex_va_profile(const struct nvg_heap_alloc *a){
     if(a->memory||a->type||a->flags!=0xa0000u||a->alignment||a->range_begin!=0x4000000u||
        a->range_end!=UINT64_C(0xdfffffffff)||!a->size||(a->size&65535u)||a->size>NVG_WORKER_HEAP_MAX-65536||
        a->width||a->height)return 0;
-    return (a->attr==0x11821004u&&a->attr2==0x100006u&&!(a->size&0x1fffffu))||(a->attr==0x11021004u&&a->attr2==6);
+    const int huge=!(a->size&0x1fffffu);
+    switch(a->attr){
+    /* block-linear 32-bit (RGB/RGBA up to 1024) */
+    case 0x11821004u: return a->attr2==0x100006u&&huge;
+    case 0x11021004u: return a->attr2==6;
+    /* pitch-linear 8, 16 and 32-bit (L/A/I, LA, RGB 2x2: the format sweep, 13-dic) */
+    case 0x11820001u: case 0x11820002u: case 0x11820004u: return a->attr2==0x100005u&&huge;
+    case 0x11020001u: case 0x11020002u: case 0x11020004u: return a->attr2==5;
+    /* noncontiguous big-page block-linear (RGB/RGBA 2048, 0x1600000 observed) */
+    case 0x9821004u: return a->attr2==0x100006u&&huge;
+    default: return 0;
+    }
 }
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
