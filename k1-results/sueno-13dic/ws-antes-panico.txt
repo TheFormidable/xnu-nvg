@@ -1,0 +1,80 @@
+2026-12-13 12:31:26.847 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-13 12:31:26.847 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+2026-12-13 12:31:26.847 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:88BACFB2-F21B-48A1-913C-4F4685B8F9A8 name:UniversalControlServiceFilter UniversalControlServiceFilter for service:0x100001d5c
+2026-12-13 12:31:26.848 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x6000028af480] activating connection: mach=true listener=false peer=false name=com.apple.hidpreferenceshelper
+2026-12-13 12:31:26.849 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x6000028af480] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:31:26.862 Df WindowServer[159:3c81] [com.apple.iohid:default] Service added: IOHIDService name:AppleUserHIDEventDriver id:0x100001d48 primaryUsagePage:0x1 primaryUsage:0x6 transport:USB locationID:-2145386496 reportInterval:1000 batchInterval:0 events:0 mask:0x0
+2026-12-13 12:31:26.862 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x600002882a30] activating connection: mach=true listener=false peer=false name=com.apple.hidpreferenceshelper
+2026-12-13 12:31:26.862 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x600002882a30] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:31:26.877 Df WindowServer[159:3c81] [com.apple.iohid:default] Service added: IOHIDService name:AppleUserHIDEventDriver id:0x100001d4f primaryUsagePage:0x1 primaryUsage:0x6 transport:USB locationID:-2145386496 reportInterval:1000 batchInterval:0 events:0 mask:0x0
+2026-12-13 12:31:26.878 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDTrackpadScrollAcceleration value:20480 apply:no client:(null)
+2026-12-13 12:31:26.879 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDPointerAcceleration value:45056 apply:no client:(null)
+2026-12-13 12:31:26.880 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDMouseScrollAcceleration value:20480 apply:no client:(null)
+2026-12-13 12:31:26.881 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDUseLinearScalingMouseAcceleration value:0 apply:no client:(null)
+2026-12-13 12:31:26.882 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDTrackpadAcceleration value:45056 apply:no client:(null)
+2026-12-13 12:31:26.883 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDMouseAcceleration value:45056 apply:no client:(null)
+2026-12-13 12:31:26.888 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Acceleration key:HIDScrollAcceleration value:20480 apply:no client:(null)
+2026-12-13 12:31:26.891 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Pointer acceleration (enabled) HIDMouseAcceleration:45056 HIDMouseAcceleration:(null) HIDPointerAcceleration:(null) 45056
+2026-12-13 12:31:26.891 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974812] Scroll acceleration (enabled) HIDMouseScrollAcceleration:20480 HIDMouseScrollAcceleration:(null) HIDScrollAcceleration:(null) 20480
+2026-12-13 12:31:26.893 Df WindowServer[159:3c81] [com.apple.iohid:default] Service added: IOHIDService name:AppleUserHIDEventDriver id:0x100001d5c primaryUsagePage:0x1 primaryUsage:0x2 transport:USB locationID:-2145386496 reportInterval:1000 batchInterval:0 events:0 mask:0x0
+2026-12-13 12:31:26.895 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:0AA4B7C2-01E4-494C-9E10-765F21D5F012 name:com.apple.iokit.hid.IOHIDNXEventTranslatorServiceFilter  for service:0x100001d96
+2026-12-13 12:31:26.895 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:D1AAD95D-D4F9-4B3F-8841-E742F557DEC5 name:com.apple.iokit.hid.IOHIDKeyboardFilter  for service:0x100001d96
+2026-12-13 12:31:26.895 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:834AF555-E303-456D-9AC4-B18A1A80EDD6 name:com.apple.iokit.hid.IOHIDEventProcessorFilter  for service:0x100001d96
+2026-12-13 12:31:26.895 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-13 12:31:26.895 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+2026-12-13 12:31:26.895 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:4A36A49D-B17A-4FE1-B7F9-D7975EFB0C9A name:UniversalControlServiceFilter UniversalControlServiceFilter for service:0x100001d96
+2026-12-13 12:31:26.896 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:16785784-7190-4721-BBF9-D9D3E9D968DF name:com.apple.iokit.hid.IOHIDNXEventTranslatorServiceFilter  for service:0x100001d8f
+2026-12-13 12:31:26.896 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:708C9786-75A2-490E-A244-66CB53892936 name:com.apple.iokit.hid.IOHIDKeyboardFilter  for service:0x100001d8f
+2026-12-13 12:31:26.896 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:25DC0F35-C255-4E4D-8BFD-A6A38C0FC8E6 name:com.apple.iokit.hid.IOHIDEventProcessorFilter  for service:0x100001d8f
+2026-12-13 12:31:26.896 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-13 12:31:26.896 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+2026-12-13 12:31:26.896 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:C0759045-3BE0-41F3-9446-96934F0A64AF name:UniversalControlServiceFilter UniversalControlServiceFilter for service:0x100001d8f
+2026-12-13 12:31:26.897 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:A14624CB-5C03-4BC2-8329-1E77C1A7594E name:com.apple.iokit.hid.IOHIDPointerScrollFilter  for service:0x100001d86
+2026-12-13 12:31:26.897 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:A6A968D5-883A-48CA-B96E-162CD23AEA5E name:com.apple.iokit.hid.IOHIDEventProcessorFilter  for service:0x100001d86
+2026-12-13 12:31:26.897 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-13 12:31:26.897 E  WindowServer[159:3c81] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+2026-12-13 12:31:26.897 Df WindowServer[159:3c81] [com.apple.iohid:default] Add filter:IOHIDServiceFilter uuid:7B867ADA-D508-4105-A81A-FC1E3108E5D0 name:UniversalControlServiceFilter UniversalControlServiceFilter for service:0x100001d86
+2026-12-13 12:31:26.898 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x600002892d00] activating connection: mach=true listener=false peer=false name=com.apple.hidpreferenceshelper
+2026-12-13 12:31:26.898 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x600002892d00] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:31:26.911 Df WindowServer[159:3c81] [com.apple.iohid:default] Service added: IOHIDService name:AppleUserHIDEventDriver id:0x100001d96 primaryUsagePage:0x1 primaryUsage:0x6 transport:USB locationID:-2146435072 reportInterval:1000 batchInterval:0 events:0 mask:0x0
+2026-12-13 12:31:26.911 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x600002882850] activating connection: mach=true listener=false peer=false name=com.apple.hidpreferenceshelper
+2026-12-13 12:31:26.912 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x600002882850] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:31:26.924 Df WindowServer[159:3c81] [com.apple.iohid:default] Service added: IOHIDService name:AppleUserHIDEventDriver id:0x100001d8f primaryUsagePage:0x1 primaryUsage:0x6 transport:USB locationID:-2146435072 reportInterval:1000 batchInterval:0 events:0 mask:0x0
+2026-12-13 12:31:26.926 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDTrackpadScrollAcceleration value:20480 apply:no client:(null)
+2026-12-13 12:31:26.926 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDPointerAcceleration value:45056 apply:no client:(null)
+2026-12-13 12:31:26.927 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDMouseScrollAcceleration value:20480 apply:no client:(null)
+2026-12-13 12:31:26.928 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDUseLinearScalingMouseAcceleration value:0 apply:no client:(null)
+2026-12-13 12:31:26.929 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDTrackpadAcceleration value:45056 apply:no client:(null)
+2026-12-13 12:31:26.929 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDMouseAcceleration value:45056 apply:no client:(null)
+2026-12-13 12:31:26.934 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Acceleration key:HIDScrollAcceleration value:20480 apply:no client:(null)
+2026-12-13 12:31:26.936 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Pointer acceleration (enabled) HIDMouseAcceleration:45056 HIDMouseAcceleration:(null) HIDPointerAcceleration:(null) 45056
+2026-12-13 12:31:26.937 Df WindowServer[159:3c81] [com.apple.iohid:default] [4294974854] Scroll acceleration (enabled) HIDMouseScrollAcceleration:20480 HIDMouseScrollAcceleration:(null) HIDScrollAcceleration:(null) 20480
+2026-12-13 12:31:26.939 Df WindowServer[159:3c81] [com.apple.iohid:default] Service added: IOHIDService name:AppleUserHIDEventDriver id:0x100001d86 primaryUsagePage:0x1 primaryUsage:0x2 transport:USB locationID:-2146435072 reportInterval:1000 batchInterval:0 events:0 mask:0x0
+2026-12-13 12:31:27.687 Df WindowServer[159:42ee] [com.apple.iohid:default] [4294974792] wake CapsLockState: 0
+2026-12-13 12:31:27.687 Df WindowServer[159:42ee] [com.apple.iohid:default] [4294974799] wake CapsLockState: 0
+2026-12-13 12:31:27.687 Df WindowServer[159:42ee] [com.apple.iohid:default] [4294974870] wake CapsLockState: 0
+2026-12-13 12:31:27.687 Df WindowServer[159:42ee] [com.apple.iohid:default] [4294974863] wake CapsLockState: 0
+2026-12-13 12:31:27.687 Df WindowServer[159:42ee] [com.apple.CoreRCPlugin:default] CoreRCDisplayPowerNotification in IOPM callback
+2026-12-13 12:31:31.078 Df WindowServer[159:42ea] [com.apple.iohid:default] Connection added: IOHIDEventSystemConnection uuid:4B9B8665-8E58-4024-9A57-AF5621CA36A6 pid:2537 process:systemsettingsagent type:Passive entitlements:0x0 caller:systemsettingsagent: systemsettingsagent + 31449 attributes:(null) state:0x0 events:0 mask:0x0 dropped:0 dropStatus:0 droppedMask:0x0 lastDroppedTime:NONE
+2026-12-13 12:31:31.080 Df WindowServer[159:42ea] [com.apple.iohid:default] Connection removed: IOHIDEventSystemConnection uuid:4B9B8665-8E58-4024-9A57-AF5621CA36A6 pid:2537 process:systemsettingsagent type:Passive entitlements:0x0 caller:systemsettingsagent: systemsettingsagent + 31449 attributes:(null) state:0x1 events:0 mask:0x0 dropped:0 dropStatus:0 droppedMask:0x0 lastDroppedTime:NONE
+2026-12-13 12:31:33.091 Df WindowServer[159:3c81] [com.apple.iohid:default] Connection added: IOHIDEventSystemConnection uuid:B9277114-FA7F-467F-95B0-340564524BAC pid:2537 process:systemsettingsagent type:Passive entitlements:0x0 caller:systemsettingsagent: systemsettingsagent + 31449 attributes:(null) state:0x0 events:0 mask:0x0 dropped:0 dropStatus:0 droppedMask:0x0 lastDroppedTime:NONE
+2026-12-13 12:31:33.093 Df WindowServer[159:42ee] [com.apple.iohid:default] Connection removed: IOHIDEventSystemConnection uuid:B9277114-FA7F-467F-95B0-340564524BAC pid:2537 process:systemsettingsagent type:Passive entitlements:0x0 caller:systemsettingsagent: systemsettingsagent + 31449 attributes:(null) state:0x1 events:0 mask:0x0 dropped:0 dropStatus:0 droppedMask:0x0 lastDroppedTime:NONE
+2026-12-13 12:31:33.727 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x7fb27cb17d70] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 12:31:33.727 E  WindowServer[159:3c81] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-13 12:31:33.727 E  WindowServer[159:3c81] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-13 12:31:33.727 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x7fb27cb17d70] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:31:33.727 Df WindowServer[159:3c81] [com.apple.RemoteHID:default] btSessionEventHandler session:0x6000033d2820 event:2 result:0
+2026-12-13 12:31:34.727 Df WindowServer[159:3c81] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-13 12:31:34.727 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x7fb27f9f74c0] activating connection: mach=true listener=false peer=false name=com.apple.server.bluetooth.general.xpc
+2026-12-13 12:31:34.728 Df WindowServer[159:3c81] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600003320f60 event:0 result:0
+2026-12-13 12:31:36.259 Df WindowServer[159:82c] [com.apple.coreanimation:Render] timed out fence 682899800647
+2026-12-13 12:31:36.496 Df WindowServer[159:82c] [com.apple.coreanimation:Render] timed out fence 682899800649
+2026-12-13 12:31:43.642 A  WindowServer[159:3c81] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-13 12:32:05.178 Df WindowServer[159:42fa] [com.apple.xpc:connection] [0x7fb27f9f74c0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 12:32:05.178 E  WindowServer[159:42fa] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-13 12:32:05.178 E  WindowServer[159:42fa] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-13 12:32:05.178 Df WindowServer[159:42fa] [com.apple.xpc:connection] [0x7fb27f9f74c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:32:05.178 Df WindowServer[159:42fa] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600003320f60 event:2 result:0
+2026-12-13 12:32:06.201 Df WindowServer[159:42fa] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-13 12:32:06.201 Df WindowServer[159:42fa] [com.apple.xpc:connection] [0x7fb27cbcae10] activating connection: mach=true listener=false peer=false name=com.apple.server.bluetooth.general.xpc
+2026-12-13 12:32:06.201 Df WindowServer[159:42fa] [com.apple.RemoteHID:default] btSessionEventHandler session:0x6000033d2820 event:0 result:0
