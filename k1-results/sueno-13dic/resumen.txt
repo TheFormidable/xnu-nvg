@@ -1,0 +1,164 @@
+sueño 12:30:44 (pmset relative wake 45), despertar 12:31:27 (RTC/USB), WS sin checkin -> crash inducido 12:32:12 y 12:32:52, pánico watchdog 12:37:58
+
+== driver
+2026-12-13 12:30:14.498 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: power state 1
+2026-12-13 12:30:40.911 Df kernel[0:21f] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-13 12:30:40.978 Df kernel[0:21f] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:30:40.978 Df kernel[0:21f] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:30:40.978 Df kernel[0:21f] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 33226752
+2026-12-13 12:30:40.990 Df kernel[0:21f] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:30:41.006 Df kernel[0:21f] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:30:41.506 Df kernel[0:21f] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 974
+2026-12-13 12:30:41.507 Df kernel[0:21f] (NVGFramebuffer) NVGFB: probe +500 ms: vblanks +30, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:30:44.137 Df kernel[0:1d7] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-13 12:31:01.203 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: power state 0
+2026-12-13 12:31:01.269 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-13 12:31:01.269 Df kernel[0:4226] (NVGFramebuffer) NVGFB: system sleep: head dark (ok)
+2026-12-13 12:31:03.427 Df kernel[0:4226] [  537.407189]: NVRM: sleep: user channels stopped 0x0, rm_power_management(STANDBY) 0x0, 1219 MiB of VRAM saved
+2026-12-13 12:31:25.007 Df kernel[0:400e] [  558.982652]: NVRM: wake: the BAR1 placement was put back
+2026-12-13 12:31:26.223 Df kernel[0:424a] [  560.203545]: NVRM: wake: rm_power_management(RESUME) 0x0, user channels restarted 0x0
+2026-12-13 12:31:26.223 Df kernel[0:424a] (NVGFramebuffer) NVGFB: system wake: ok
+2026-12-13 12:31:26.224 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: power state 2
+2026-12-13 12:31:26.252 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: DPMS on: ok
+2026-12-13 12:31:26.820 Df kernel[0:4388] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1
+2026-12-13 12:31:27.741 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x8, displays 7
+2026-12-13 12:31:27.741 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: state 1 retry 0 delay 2000 ms (zero: event only)
+2026-12-13 12:31:29.001 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-13 12:31:29.034 Df kernel[0:421b] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:31:29.034 Df kernel[0:421b] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:31:29.034 Df kernel[0:421b] (NVGFramebuffer) NVGFB: same scanout buffer: aperture and contents kept
+2026-12-13 12:31:29.050 Df kernel[0:421b] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:31:29.050 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: recovered, relight 0
+2026-12-13 12:31:29.550 Df kernel[0:421b] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 974
+2026-12-13 12:31:29.550 Df kernel[0:421b] (NVGFramebuffer) NVGFB: probe +500 ms: vblanks +30, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.050970]: NVRM-xnu: STUB nv_acpi_is_battery_present
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.054296]: NVRM-xnu: STUB os_is_vgx_hyper
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.054322]: NVRM-xnu: STUB os_is_nvswitch_present
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.104901]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-13 12:37:58.105 Df kernel[0:2f7] [    2.105343]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-13 12:37:58.107 Df kernel[0:2f7] [    2.107629]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-13 12:37:58.107 Df kernel[0:2f7] [    2.107674]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-13 12:37:58.607 Df kernel[0:2dd] [    2.607826]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-13 12:37:58.607 Df kernel[0:2dd] [    2.607948]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-13 12:37:58.607 Df kernel[0:2dd] [    2.607970]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-13 12:37:58.613 Df kernel[0:44a] [    2.613814]: NVRM: GPU start waits for the firmware volume (/Library/Application Support/xnu-nvg/firmware/620.70.06/ not readable yet)
+2026-12-13 12:37:59.114 Df kernel[0:222] [    3.114497]: NVRM: firmware volume wait ended after 500 ms
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266529]: NVRM-xnu: STUB os_get_acpi_rsdp_from_uefi
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266568]: NVRM-xnu: STUB nv_acpi_methods_init
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266570]: NVRM-xnu: STUB nv_acpi_dsm_method
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266573]: NVRM-xnu: STUB nv_acpi_dod_method
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266691]: NVRM-xnu: STUB os_flush_cpu_cache_all
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.279381]: NVRM-xnu: STUB os_get_grid_csp_support
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.279382]: NVRM-xnu: STUB os_is_grid_supported
+2026-12-13 12:37:58.945 Df kernel[0:45f] NVRM-xnu: STUB os_cgroup_implementation
+2026-12-13 12:37:58.959 Df kernel[0:473] NVRM-xnu: STUB nv_acpi_ddc_method
+2026-12-13 12:38:00.684 Df kernel[0:74b] (NVGFramebuffer) NVGFB: storage: device 300080 bytes, display scratch 280064 bytes
+2026-12-13 12:38:00.684 Df kernel[0:74b] (NVGFramebuffer) NVGFB: boot-arg nvgfb=1 (wait 0, pattern 0)
+2026-12-13 12:38:00.685 Df kernel[0:74b] (NVGFramebuffer) NVGFB: flip witnesses: FLIP_OCCURRED events + completion notifier (NVGDisplay)
+2026-12-13 12:38:00.685 Df kernel[0:74b] (NVGFramebuffer) NVGFB: device: heads 4 connectors 7 pitch 256 max 65535x65535 vidmem 1 primary formats 0x9ffffefff vtfb 0x7c00000000+8847360
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 handle 0x100 connected 1 connector 1 type 6 signal 2 phys 3 heads 0xf edid 256 B modes 27 native 0
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 1: 1920x1080 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+ EDID-preferred native(default)
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 2: 1920x1080 @ 99.650 Hz, clock 228000 kHz, htotal 2080 vtotal 1100, flags hs+ vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 3: 1920x1080 @ 84.905 Hz, clock 198500 kHz, htotal 2080 vtotal 1124, flags hs+ vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 4: 1920x1080 @ 59.940 Hz, clock 148350 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 5: 1920x1080 @ 50.000 Hz, clock 148500 kHz, htotal 2640 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 6: 1680x1050 @ 59.954 Hz, clock 146250 kHz, htotal 2240 vtotal 1089, flags hs- vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 7: 1280x1024 @ 75.025 Hz, clock 135000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 8: 1280x1024 @ 60.020 Hz, clock 108000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 9: 1440x900 @ 59.887 Hz, clock 106500 kHz, htotal 1904 vtotal 934, flags hs- vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 10: 1280x960 @ 60.000 Hz, clock 108000 kHz, htotal 1800 vtotal 1000, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 11: 1280x720 @ 60.000 Hz, clock 74250 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 12: 1280x720 @ 59.940 Hz, clock 74180 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 13: 1280x720 @ 50.000 Hz, clock 74250 kHz, htotal 1980 vtotal 750, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 14: 1024x768 @ 75.029 Hz, clock 78750 kHz, htotal 1312 vtotal 800, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 15: 1024x768 @ 70.069 Hz, clock 75000 kHz, htotal 1328 vtotal 806, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 16: 1024x768 @ 60.004 Hz, clock 65000 kHz, htotal 1344 vtotal 806, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 17: 800x600 @ 75.000 Hz, clock 49500 kHz, htotal 1056 vtotal 625, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 18: 800x600 @ 72.188 Hz, clock 50000 kHz, htotal 1040 vtotal 666, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 19: 800x600 @ 60.317 Hz, clock 40000 kHz, htotal 1056 vtotal 628, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 20: 800x600 @ 56.250 Hz, clock 36000 kHz, htotal 1024 vtotal 625, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 21: 720x576 @ 50.000 Hz, clock 27000 kHz, htotal 864 vtotal 625, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 22: 720x480 @ 59.940 Hz, clock 27000 kHz, htotal 858 vtotal 525, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 23: 640x480 @ 75.000 Hz, clock 31500 kHz, htotal 840 vtotal 500, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 24: 640x480 @ 72.000 Hz, clock 31500 kHz, htotal 832 vtotal 520, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 25: 640x480 @ 59.940 Hz, clock 25170 kHz, htotal 800 vtotal 525, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 26: 2880x1620 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 27: 3840x2160 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 1 handle 0x200 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 2 handle 0x400 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 3 handle 0x800 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 4 handle 0x1000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 5 handle 0x2000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 6 handle 0x4000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: audio: connector 1 HDMI connected 1 changes 0x9 (ok)
+2026-12-13 12:38:00.759 Df kernel[0:74b] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:38:00.759 Df kernel[0:74b] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:38:00.759 Df kernel[0:74b] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 33226752
+2026-12-13 12:38:00.765 Df kernel[0:74b] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:38:00.774 Df kernel[0:74b] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:38:00.774 Df kernel[0:74b] (NVGFramebuffer) NVGFB: nvgfbearly: GPU opened before registering: 0x0, lit 1
+2026-12-13 12:38:00.774 Df kernel[0:74b] (NVGFramebuffer) NVGFB: started on NVGDisplayDevice (gpu 0x100)
+2026-12-13 12:38:00.804 Df kernel[0:745] (NVGFramebuffer) NVGFB: K1 boot: holding VGA's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)
+2026-12-13 12:38:00.844 Df kernel[0:792] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1
+2026-12-13 12:38:00.844 Df kernel[0:78f] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1
+2026-12-13 12:38:01.026 E  kernel[0:3d1] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-13 12:38:02.028 E  kernel[0:7f6] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-13 12:38:02.534 Df kernel[0:332] (NVGFramebuffer) NVGFB: power driver: 0x0
+2026-12-13 12:38:02.534 Df kernel[0:332] (NVGFramebuffer) NVGFB: enable: GPU already open, lit 1
+2026-12-13 12:38:02.535 Df kernel[0:760] (NVGFramebuffer) NVGFB: power state 2
+2026-12-13 12:38:03.850 Df kernel[0:332] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-13 12:38:03.860 Df kernel[0:332] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-13 12:38:03.908 Df kernel[0:332] (NVGFramebuffer) NVGFB: cursor image 32x32 hot 4,4: ok
+2026-12-13 12:38:07.417 Df kernel[0:332] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 84.905 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:38:07.417 Df kernel[0:332] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:38:07.417 Df kernel[0:332] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 33226752
+2026-12-13 12:38:07.423 Df kernel[0:332] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:38:07.427 Df kernel[0:332] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:38:07.927 Df kernel[0:1fb] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 118
+2026-12-13 12:38:07.927 Df kernel[0:1fb] (NVGFramebuffer) NVGFB: probe +500 ms: no stable local scanout
+
+== WindowServer hilo principal (spin 12:32:15), sin símbolos
+  Thread 0x32d    DispatchQueue "com.apple.main-thread"(1)    Thread name "ws_main_thread"    12 samples (1-12)    priority 79 (base 79)
+  <IO tier 0>
+  12  ??? (dyld + 25904) [0x7ff8181fd530] 1-12
+    12  ??? (WindowServer + 1745) [0x100c636d1] 1-12
+      12  ??? (SkyLight + 3974752) [0x7ff81e5dd660] 1-12
+        12  ??? (SkyLight + 3975171) [0x7ff81e5dd803] 1-12
+          12  ??? (SkyLight + 3972620) [0x7ff81e5dce0c] 1-12
+            12  ??? (SkyLight + 3973326) [0x7ff81e5dd0ce] 1-12
+              12  ??? (CoreDisplay + 676516) [0x7ff81a7c02a4] 1-12
+                12  ??? (CoreDisplay + 679222) [0x7ff81a7c0d36] 1-12
+                  12  ??? (CoreDisplay + 123493) [0x7ff81a739265] 1-12
+                    12  ??? (IOKit + 10654) [0x7ff81bf8599e] 1-12
+                      12  ??? (IOKit + 11181) [0x7ff81bf85bad] 1-12
+                        12  ??? (libsystem_kernel.dylib + 2890) [0x7ff818560b4a] 1-12
+                         *12  ??? (kernel + 519638) [0xffffff8000366dd6] 1-12
+                           *12  ??? (kernel + 2307460) [0xffffff800051b584] 1-12
+                             *12  ??? (kernel + 890794) [0xffffff80003c17aa] 1-12
+                               *12  ??? (kernel + 889111) [0xffffff80003c1117] 1-12
+                                 *12  ??? (kernel + 811164) [0xffffff80003ae09c] 1-12
+                                   *12  ??? (kernel + 2111484) [0xffffff80004eb7fc] 1-12
+                                     *12  ??? (kernel + 8735485) [0xffffff8000b3cafd] 1-12
+                                       *12  ??? (kernel + 8734617) [0xffffff8000b3c799] 1-12
+                                         *12  ??? (IOGraphicsFamily + 151523) [0xffffff7f95cb7fe3] 1-12
+                                           *12  ??? (IOGraphicsFamily + 107432) [0xffffff7f95cad3a8] 1-12
+                                             *12  ??? (IOGraphicsFamily + 56852) [0xffffff7f95ca0e14] 1-12
+                                               *12  ??? (IOGraphicsFamily + 147139) [0xffffff7f95cb6ec3] 1-12
+                                                 *12  ??? (IOGraphicsFamily + 41106) [0xffffff7f95c9d092] 1-12
+
+== WS últimas líneas
+2026-12-13 12:31:33.727 Df WindowServer[159:3c81] [com.apple.RemoteHID:default] btSessionEventHandler session:0x6000033d2820 event:2 result:0
+2026-12-13 12:31:34.727 Df WindowServer[159:3c81] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-13 12:31:34.727 Df WindowServer[159:3c81] [com.apple.xpc:connection] [0x7fb27f9f74c0] activating connection: mach=true listener=false peer=false name=com.apple.server.bluetooth.general.xpc
+2026-12-13 12:31:34.728 Df WindowServer[159:3c81] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600003320f60 event:0 result:0
+2026-12-13 12:31:36.259 Df WindowServer[159:82c] [com.apple.coreanimation:Render] timed out fence 682899800647
+2026-12-13 12:31:36.496 Df WindowServer[159:82c] [com.apple.coreanimation:Render] timed out fence 682899800649
+2026-12-13 12:31:43.642 A  WindowServer[159:3c81] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-13 12:32:05.178 Df WindowServer[159:42fa] [com.apple.xpc:connection] [0x7fb27f9f74c0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 12:32:05.178 E  WindowServer[159:42fa] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sess
+2026-12-13 12:32:05.178 E  WindowServer[159:42fa] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> session
+2026-12-13 12:32:05.178 Df WindowServer[159:42fa] [com.apple.xpc:connection] [0x7fb27f9f74c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 12:32:05.178 Df WindowServer[159:42fa] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600003320f60 event:2 result:0
+2026-12-13 12:32:06.201 Df WindowServer[159:42fa] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-13 12:32:06.201 Df WindowServer[159:42fa] [com.apple.xpc:connection] [0x7fb27cbcae10] activating connection: mach=true listener=false peer=false name=com.apple.server.bluetooth.general.xpc
+2026-12-13 12:32:06.201 Df WindowServer[159:42fa] [com.apple.RemoteHID:default] btSessionEventHandler session:0x6000033d2820 event:0 result:0
