@@ -11,6 +11,7 @@
 #include "nvg_shader.h"
 #include "builtin/nvg_no_fragment_air.h"
 #import "NVGMTLArguments.h"
+#import "NVGMTLGL.h"
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLTextures.h"
 #import "NVGMTLPipelineCache.h"
@@ -288,7 +289,8 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
                                               NSError **error)
 {
     NSError *e = nil;
-    NVGMTLRenderPipelineState *p = make_render_exact(device, d, options, &e);
+    MTLRenderPipelineDescriptor *gd = NVGMTLGLRewriteDescriptor(device, d, &e);   /* Apple's GL functions, lowered */
+    NVGMTLRenderPipelineState *p = gd ? make_render_exact(device, gd, options, &e) : nil;
     const char *env = getenv("NVG_PIPELINE_PLACEHOLDER");
     if (!p && !strcmp(getprogname(), "WindowServer") && !(env && env[0] == '0') && d.vertexFunction && d.fragmentFunction) {
         p = [NVGMTLRenderPipelineState new];
@@ -333,6 +335,11 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
 - (NSArray<MTLArgument *> *)vertexArguments { return _va; }
 - (NSArray<MTLArgument *> *)fragmentArguments { return _fa; }
 - (NSArray<MTLArgument *> *)tileArguments { return nil; }
+/* Apple's GL renderer (NVGMTLGL.m): the GL plugin's return data of each stage, and two values it reads */
+- (NSData *)vertexPluginReturnData { return NVGMTLGLVertexReturnData(self); }
+- (NSData *)fragmentPluginReturnData { return NVGMTLGLFragmentReturnData(self); }
+- (uint64_t)usageFlags { return 0; }
+- (NSDictionary *)performanceStatistics { return @{}; }
 @end
 
 /* The pipeline's reflection, built from both functions' AIR (air2nvvm --reflect): bindings and the same arguments as
@@ -360,10 +367,23 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
                                                        MTLRenderPipelineReflection **reflection, NSError **error)
 {
     if (reflection) *reflection = nil;
-    id<MTLRenderPipelineState> p = make_render(device, d, options, error);
-    if (!p || !reflection || !(options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo))) return p;
-    NVGMTLRenderReflection *r = render_reflection(d, error);
-    if (!r) return nil;   /* the pipeline object is released: refused as a whole */
+    MTLRenderPipelineDescriptor *gd = NVGMTLGLRewriteDescriptor(device, d, error);
+    if (!gd) return nil;
+    id<MTLRenderPipelineState> p = make_render(device, gd, options, error);
+    /* Apple's GL renderer reads its plugin's return data from the reflection, whatever options it passed */
+    const BOOL gl = NVGMTLGLHasReturnData(gd);
+    if (!p || !reflection || (!gl && !(options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo)))) return p;
+    NSError *re = nil;
+    NVGMTLRenderReflection *r = render_reflection(gd, &re);
+    if (!r && gl) {
+        /* the renderer looks its uniforms up in the return data, not in the bindings: the pipeline stands, said once */
+        static int said;
+        if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+            NVGMTLLog("GL: pipeline reflection without bindings (%s)", re.localizedDescription.UTF8String ?: "no reason");
+        r = [[NVGMTLRenderReflection alloc] initWithVertexBindings:@[] fragmentBindings:@[] vertexArguments:@[] fragmentArguments:@[]];
+    }
+    if (!r) { if (error) *error = re; return nil; }   /* the pipeline object is released: refused as a whole */
+    if (gl) NVGMTLGLTagReflection(r, gd);
     *reflection = r;
     return p;
 }
@@ -525,10 +545,15 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
     if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
     if ([d getSamplePositions:NULL count:0]) return @"programmable sample positions are not supported";
-    for (NSUInteger i = 0; i < 4; i++)
-        if (d.sampleBufferAttachments[i].sampleBuffer) return @"counter sample buffers on a render pass are not supported yet";
+    /* counter sample buffers: sampled around the pass (NVGMTLSampleRenderPass, NVGMTLSync.m) */
     return nil;
 }
+static BOOL pass_has_samples(MTLRenderPassDescriptor *d)
+{
+    for (NSUInteger i = 0; i < 4; i++) if (d.sampleBufferAttachments[i].sampleBuffer) return YES;
+    return NO;
+}
+void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d, BOOL atEnd);
 
 @implementation NVGMTLCommandBuffer (Render)
 - (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d
@@ -540,8 +565,11 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
         [self failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"render pass: %@", bad)];
         return nil;
     }
+    const BOOL samples = pass_has_samples(d);
+    if (samples) NVGMTLSampleRenderPass(self, d, NO);   /* before the encoder opens: outside the pass */
     NVGMTLRenderCommandEncoder *e = [[NVGMTLRenderCommandEncoder alloc] initWithCommandBuffer:self];
     if (![self beginEncoder:e]) return nil;
+    if (samples) [e nvgSampleAtEnd:[d copy]];
     char why[256];
     if (nvg_render_begin(self.cmd, &p, why, sizeof why)) {
         [self endEncoder:e];
@@ -562,6 +590,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     id _pipeline;   /* the bound pipeline, held so that setting it again costs nothing (Core Animation does per draw) */
     BOOL _skip;     /* it is a placeholder: no draw reaches the core */
     id _dss;        /* the bound depth-stencil state, likewise */
+    MTLRenderPassDescriptor *_samplePass;   /* the pass's counter sample attachments, sampled again at its end */
 }
 @synthesize label = _label;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb
@@ -571,6 +600,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     return self;
 }
 - (struct nvg_cmd *)core { return _c; }
+- (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d { _samplePass = d; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
 - (id<MTLDevice>)device { return _cb.device; }
 - (void)refuse:(NSString *)what
@@ -797,5 +827,6 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 {
     nvg_render_end(_c);
     [_cb endEncoder:self];
+    if (_samplePass) { NVGMTLSampleRenderPass(_cb, _samplePass, YES); _samplePass = nil; }   /* after the pass */
 }
 @end
