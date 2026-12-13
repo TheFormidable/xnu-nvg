@@ -1,0 +1,39 @@
+/* Host test of nvgfb_dtrot.h: which rotated detailed timings NVGFramebuffer takes. */
+#include <stdio.h>
+#include "nvgfb_dtrot.h"
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+int main(void)
+{
+    const struct nvgfb_dtrot_raster ras[3] = { { 1920, 1080, 148500000ull }, { 1920, 1080, 210000000ull }, { 1280, 720, 74250000ull } };
+    struct nvgfb_dtrot_req r = { 148500000ull, 1920, 1080, 1080, 1920, NVGFB_SCALE_SWAP_AXES | NVGFB_SCALE_INVERT_X, 0, 0, 0 };
+    const char *why = 0;
+    uint32_t w = 0, h = 0;
+
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0 && !why);                 /* 90: turned desktop */
+    r.pixel_clock = 210100000ull;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 1);                          /* within 0.5 % of the second */
+    r.pixel_clock = 220000000ull;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0 && why);                    /* no such raster */
+    r.pixel_clock = 148500000ull;
+    r.scaler_flags = NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y; r.h_scaled = 1920; r.v_scaled = 1080;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0);                          /* 180 keeps the sides */
+    r.h_scaled = 1600; r.v_scaled = 900;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* scaled: head scaler */
+    r.scaler_flags = 0; r.h_scaled = 2880; r.v_scaled = 1620;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* HiDPI/DSR: refused */
+    r.scaler_flags = NVGFB_SCALE_SWAP_AXES; r.h_scaled = r.v_scaled = 0;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* rotation needs the size */
+    r.h_scaled = 1080; r.v_scaled = 1920; r.borders = 2;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);
+    r.borders = 0; r.scaler_flags = 0x100;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);
+    nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_SWAP_AXES, &w, &h);
+    CHECK(w == 1080 && h == 1920);
+    nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y, &w, &h);
+    CHECK(w == 1920 && h == 1080);
+    printf("test_dtrot: %d/%d\n", checks - fails, checks);
+    return fails != 0;
+}
