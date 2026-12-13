@@ -1,0 +1,24 @@
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+  |   "IOFBTransform" = 0x0
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+[12:27:02] rotación 90
+rot 90: probe 0x0, rotation now 90
+rot mode 1080x1920 (pixels 1080x1920) 84.88 Hz
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x3
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+[12:27:08] rotación 0
+rot 0: probe 0x0, rotation now 0
+rot mode 1920x1080 (pixels 1920x1080) 84.88 Hz
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+[12:27:14] DSR 8 s
+current 1920x1080 (pixels 1920x1080) 84.88 Hz
+modes: 27
+dsr to 2880x1620 (pixels 2880x1620) 60.00 Hz
+dsr set: 0
+dsr now 1920x1080 (pixels 1920x1080) 84.88 Hz
+dsr NOT APPLIED (the driver refused the mode)
+dsr back: 0
+[12:27:27] sueño: despertar programado en 45 s (pide la contraseña)
