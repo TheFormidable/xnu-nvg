@@ -8,72 +8,44 @@
 #include <stddef.h>
 #include "rm_root.h"
 
-/* NVIDIA's own GL (EGL/eglcore, probe GL-E1). Only the exact combination observed on K1 is admitted:
- *   flags 0xc000 = MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED (never mapped by the CPU);
- *   attr 0x22004 = DEPTH_32|COMPR_ANY|FORMAT_BLOCK_LINEAR, VIDMEM, default page size; attr2 4 = GPU_CACHEABLE;
- *   type 0 = IMAGE, no alignment (64x64, 0x4000 bytes asked). RM places and sizes it.
- * Two owner tags carry it: eglcore's 0x474c0463 (the pbuffer surface) and 0x474c0000, the Vulkan ICD's tag too
- * (the FBO's renderbuffer). Neither tag opens anything else here. */
-static inline int gl_image_profile(const struct nvg_heap_alloc *a){
+/* NVIDIA's own GL (EGL/eglcore through NVGGL), for any app: general rules by NVOS32 field (nvos.h 620.70.06), not a
+ * list of observed words. Isaac 13-dic: a fix must hold for every app with the same need, not only the one that showed
+ * it. Every word seen on K1 (the probes, Chess and the format sweep of 12-13 dic) is an instance of these rules
+ * (test_heap_profile.c keeps them all), and RM still places, sizes, compresses and refuses.
+ *
+ * attr: DEPTH 8..128 bits; COMPR_COVG default; AA_SAMPLES 1..16 (no virtual modes); ZCULL none/required/any; COMPR any
+ * mode; never ALLOCATE_FROM_RESERVED_HEAP; FORMAT pitch/swizzled/block-linear; Z_TYPE and ZS_PACKING any; PAGE_SIZE
+ * any; LOCATION VIDMEM or PCI; PHYSICALITY any; COHERENCY uncached, cached, write-combine or write-back. */
+static inline int gl_attr_ok(uint32_t attr){
+    const uint32_t depth=attr&7u,covg=(attr>>3)&1u,aa=(attr>>4)&15u,zcull=(attr>>10)&3u,reserved=(attr>>14)&1u,
+                   format=(attr>>16)&3u,location=(attr>>25)&3u,coherency=attr>>29;
+    if(attr&0x300u)return 0;                                   /* bits 9:8 are no field */
+    return depth>=1&&depth<=6&&!covg&&aa<=6&&zcull<=2&&!reserved&&format<=2&&location<=1&&
+           (coherency<=2||coherency==5);
+}
+/* attr2: ZBC default/prefer-no/prefer; GPU_CACHEABLE default/yes/no; PAGE_SIZE_HUGE default or 2 MiB; nothing else
+ * (no P2P, 32-bit pointer, NUMA, scanout, ISO, protection, EGM, subheap or RM-internal bits). */
+static inline int gl_attr2_ok(uint32_t attr2){
+    return (attr2&~0x30000fu)==0&&(attr2&3u)<=2&&((attr2>>2)&3u)<=2&&((attr2>>20)&3u)<=1;
+}
+/* The memory NVIDIA's GL allocates (images, depth/stencil, textures, renderbuffers): one of its two owner tags (eglcore's
+ * 0x474c0463 and 0x474c0000, the Vulkan ICD's too), a provided name, IMAGE/DEPTH/TEXTURE, MEMORY_HANDLE_PROVIDED|
+ * MAP_NOT_REQUIRED (never mapped by the CPU), alone or with the ICD's placement bits 0xd; no alignment, no range
+ * (0 or the full-range sentinel), the surface extent named in full or not at all, under the heap ceiling. */
+static inline int gl_phys_profile(const struct nvg_heap_alloc *a){
     if((a->owner!=0x474c0463u&&a->owner!=0x474c0000u)||!a->memory||a->range_begin||
-       (a->range_end&&a->range_end!=UINT64_MAX)||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
-    return a->type==0&&a->flags==0xc000u&&a->attr==0x22004u&&a->attr2==4&&!a->alignment;
+       (a->range_end&&a->range_end!=UINT64_MAX)||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536||a->alignment)return 0;
+    if(!!a->width!=!!a->height||a->width>32768||a->height>32768)return 0;
+    return a->type<=2&&(a->flags==0xc000u||a->flags==0xc00du)&&gl_attr_ok(a->attr)&&gl_attr2_ok(a->attr2);
 }
-/* NVIDIA's GL depth/stencil renderbuffer (E4b-1, gld_spy_probe on K1, 12-dic, 256x256 GL_DEPTH24_STENCIL8): type 1 =
- * DEPTH with the surface extent, the Vulkan ICD's tag 0x474c0000, flags 0xc000 as above, attr2 4, no alignment, and
- * exactly the two attr words eglcore asked for: 0x222004 (the image attrs with ZCULL) and 0x2222004 (the same with
- * the compression bit). RM places, sizes and compresses it; nothing else of type 1 is opened by this. */
-static inline int gl_depth_profile(const struct nvg_heap_alloc *a){
-    if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
-       a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
-    return a->type==1&&a->flags==0xc000u&&(a->attr==0x222004u||a->attr==0x2222004u)&&a->attr2==4&&!a->alignment&&
-           a->width&&a->height;
-}
-/* NVIDIA's GL inside a real app (Chess.app on K1, 12-dic 18:44): two more exact combinations, owner 0x474c0000, flags
- * 0xc00d (the ICD's 0x400d with MAP_NOT_REQUIRED), attr2 4, no alignment, no extent, no range:
- *   type 2 (TEXTURE) attr 0x22004 (the image attrs), 0x200000/0x100000/0x15c00 observed;
- *   type 1 (DEPTH)   attr 0xa2004, 0x4a6000 observed.
- * RM places and sizes them; nothing else of these types is opened by this. */
-/* The TEXTURE attr words NVIDIA's GL asked for on K1 (12-13 dic, Chess and the format sweep of the compatibility
- * profile: gluBuild2DMipmaps of L/A/I, LA, RGB 2x2 and 2048, RGBA), each with the sysmem form it retries with when
- * the first is refused: 8-bit 0x20001/0xa2020001, 16-bit 0x20002/0xa2020002, 32-bit 0x20004/0xa2020004,
- * block-linear 32-bit 0x22004/0xa2022004, big-page block-linear 0x8022004/0xaa022004. Nothing else. */
-static inline int gl_texture_attr(uint32_t attr){
-    switch(attr){
-    case 0x20001u: case 0xa2020001u: case 0x20002u: case 0xa2020002u: case 0x20004u: case 0xa2020004u:
-    case 0x22004u: case 0xa2022004u: case 0x8022004u: case 0xaa022004u: return 1;
-    default: return 0;
-    }
-}
-static inline int gl_app_profile(const struct nvg_heap_alloc *a){
-    if(a->owner!=0x474c0000u||!a->memory||a->range_begin||(a->range_end&&a->range_end!=UINT64_MAX)||!a->size||
-       a->size>NVG_WORKER_HEAP_MAX-65536||a->width||a->height)return 0;
-    return a->flags==0xc00du&&a->attr2==4&&!a->alignment&&
-           ((a->type==2&&gl_texture_attr(a->attr))||(a->type==1&&a->attr==0xa2004u));
-}
-/* NVIDIA's GL compatibility profile with textures (legacy GL 2.1 app like Chess, K1 12-dic 23:58): besides the TEXTURE
- * 0xa2022004 above, the VA it reserves for them, memory 0 (RM names it), flags 0xa0000, no alignment, type 0, owner
- * the root, range exactly 0x4000000..0xdfffffffff, whole 64 KiB pages, and only these two attr words:
- *   attr 0x11821004 attr2 0x100006 (2 MiB observed, huge-page form: whole 2 MiB);
- *   attr 0x11021004 attr2 6 (0x10000..0x160000 observed);
- * and, from the format sweep, the 8/16/32-bit pitch forms 0x1182000N/0x100005 (whole 2 MiB) and 0x1102000N/5, and
- * 0x9821004/0x100006 (whole 2 MiB) for 2048x2048. The sysmem retries seen only after a refusal are not admitted. */
-static inline int gl_tex_va_profile(const struct nvg_heap_alloc *a){
-    if(a->memory||a->type||a->flags!=0xa0000u||a->alignment||a->range_begin!=0x4000000u||
-       a->range_end!=UINT64_C(0xdfffffffff)||!a->size||(a->size&65535u)||a->size>NVG_WORKER_HEAP_MAX-65536||
-       a->width||a->height)return 0;
-    const int huge=!(a->size&0x1fffffu);
-    switch(a->attr){
-    /* block-linear 32-bit (RGB/RGBA up to 1024) */
-    case 0x11821004u: return a->attr2==0x100006u&&huge;
-    case 0x11021004u: return a->attr2==6;
-    /* pitch-linear 8, 16 and 32-bit (L/A/I, LA, RGB 2x2: the format sweep, 13-dic) */
-    case 0x11820001u: case 0x11820002u: case 0x11820004u: return a->attr2==0x100005u&&huge;
-    case 0x11020001u: case 0x11020002u: case 0x11020004u: return a->attr2==5;
-    /* noncontiguous big-page block-linear (RGB/RGBA 2048, 0x1600000 observed) */
-    case 0x9821004u: return a->attr2==0x100006u&&huge;
-    default: return 0;
-    }
+/* The VA it reserves for that memory and for memory it imports: VIRTUAL|USE_BEGIN_END-less (flags 0xa0000), RM names
+ * it (memory 0), type 0, no alignment and no extent, the same attr/attr2 rules, whole 4 KiB pages (whole 2 MiB with
+ * PAGE_SIZE_HUGE_2MB, which then needs PAGE_SIZE HUGE). Any range is checked against the owned VASPACE in vfd.c. */
+static inline int gl_va_profile(const struct nvg_heap_alloc *a){
+    if(a->memory||a->type||a->flags!=0xa0000u||a->alignment||a->width||a->height||!a->size||(a->size&4095u)||
+       a->size>NVG_WORKER_HEAP_MAX-65536||!gl_attr_ok(a->attr)||!gl_attr2_ok(a->attr2))return 0;
+    if((a->attr2>>20)&3u)return ((a->attr>>23)&3u)==3&&!(a->size&0x1fffffu);
+    return 1;
 }
 /* Exact allocation combinations present in the successful Linux reference.
  * A provided handle is a name in the owned RM client, not a physical address.
@@ -204,13 +176,6 @@ static inline int cuda_notifier_profile(const struct nvg_heap_alloc *a){
     return a->type==13&&a->flags==0xc001u&&a->attr==0x3a000000u&&!a->attr2&&!a->alignment&&a->memory&&
            a->size&&!(a->size&4095u)&&a->size<=65536&&!a->range_begin&&!a->range_end;
 }
-/* NVIDIA's GL (GL-E2, glImportMemoryFdEXT of a 64x64 IOSurface): the VA it reserves for the imported memory.
- * attr 0x1022004 = its images' 0x22004 (gl_image_profile) with PAGE_SIZE_BIG, the 64 KiB page RM reports for that
- * memory (GET_MEM_PAGE_SIZE); attr2 4, RM picks the handle; 16 KiB (the surface's bytes) observed. */
-static inline int gl_import_va_profile(const struct nvg_heap_alloc *a){
-    return !a->memory&&a->flags==0xa0000u&&!a->alignment&&a->attr==0x1022004u&&a->attr2==4&&!a->type&&
-           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536;
-}
 /* GL-E2, the sparse VA NVIDIA's GL reserves to bind imported memory to an object of its own, 64 KiB observed for a
  * 64x64 surface. A VA reservation only (SPARSE|VIRTUAL), attr2 4, type 0, 64 KiB aligned, owner 0x474c0000:
  *  - glTexStorageMem2DEXT: flags 0x408c100, attr 0x1022004, no range;
@@ -223,7 +188,7 @@ static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX;
 }
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
-    if(icd_heap_profile(a)||gl_image_profile(a)||gl_depth_profile(a)||gl_app_profile(a))return 1;
+    if(icd_heap_profile(a)||gl_phys_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     if(gl_sparse_va_profile(a))return 3;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
@@ -237,6 +202,7 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
      * FORMAT_BLOCK_LINEAR|PAGE_SIZE_BIG. Still a VA reservation only. */
     if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&typed_sparse_attr(a->type,a->attr)&&a->attr2==4&&
        a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 4;
+    if(gl_va_profile(a))return 2;
     if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
@@ -248,7 +214,6 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
          * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
          * OS descriptor's pages with the coherency it records for them. */
         if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
-        if(gl_import_va_profile(a)||gl_tex_va_profile(a))return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */

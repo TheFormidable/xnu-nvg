@@ -1,0 +1,530 @@
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d0007f class=0x0 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x204 size=4 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x301 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d00080 class=0x0 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00080 cmd=0x288 size=3076 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x201 size=128 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x202 size=40 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x205 size=32 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d0007f native_object=0xcaf00000
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d0007f native_object=0xcaf00000 va_size=0x10000000000
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xc1d0007f object=0xbeef0003 class=0x80 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x202 size=40 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x201 size=128 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x202 size=40 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x205 size=32 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:32.586 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x102 size=108 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #1: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade: the 1 calls before (a refusal):
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:37:32.587 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade: the 8 calls before (a refusal):
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc01c4634 ok
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0202 class=0x70 status=0x0
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x80110 attr=0x16000000 size=0x10000 free=0x0
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x275 size=268 status=0x0
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef0032 class=0x2081 status=0x0
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d0007f object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d0007f object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-12 16:37:32.588 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #5: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade: the 5 calls before (a refusal):
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc020462a rc=-1 errno=95
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20803d07 size=1 status=0x0
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x201 size=128 status=0x0
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0x205 size=32 status=0x0
+2026-12-12 16:37:32.589 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x395c0000
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d0007f cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:37:32.643 Df gld_spy_probe[1015:1fec] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/gld_spy_probe/6a44d2dd8fb67178b370cca2ca59976f714c082efa74d091aabe64b1643ca93a: 0 KiB
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/gld_spy_probe/recipes.nvgrc: 0
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: ICB               YES
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+2026-12-12 16:37:32.776 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 15367 (registry id 0x100000403) for gld_spy_probe: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-12 16:37:32.778 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: device asked for -originalObject, which NVGMetal does not offer
+2026-12-12 16:37:32.778 Df gld_spy_probe[1015:1fee] (NVGMetal) NVGMetal: video: H.264/HEVC decoder registered in gld_spy_probe: 0
+2026-12-12 16:37:32.782 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: device asked for -gpuCoreCount, which NVGMetal does not offer
+2026-12-12 16:37:32.782 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: singleFPConfig: 0, no float behaviour validated on the GPU yet
+2026-12-12 16:37:32.883 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: IOSurface texture usage 0x17 (as asked), pixel format 81, 256x256, storage 1
+2026-12-12 16:37:32.884 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: presentation: IOSurface 72 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:32.885 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:32.893 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: SPI-STUB -[NVGMTLSurfaceTexture swizzleKey] (call #1, zero-returned, NOT IMPLEMENTED)
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: device asked for -streamReference, which NVGMetal does not offer
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.895 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.896 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.908 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: presentation: IOSurface 73 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:32.909 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: SPI-STUB -[NVGMTLSurfaceTexture swizzleKey] (call #2, zero-returned, NOT IMPLEMENTED)
+2026-12-12 16:37:32.934 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: SPI-STUB -[NVGMTLSurfaceTexture swizzleKey] (call #3, zero-returned, NOT IMPLEMENTED)
+2026-12-12 16:37:32.937 Df gld_spy_probe[1015:1fec] (NVGMetal) NVGMetal: presentation: IOSurface 16 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d00084 class=0x0 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x204 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0x0 object=0xc1d00085 class=0x0 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00085 cmd=0x288 size=3076 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x201 size=128 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x202 size=40 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x205 size=32 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00084 native_object=0xcaf00000
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d00084 native_object=0xcaf00000 va_size=0x10000000000
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xc1d00084 object=0xbeef0003 class=0x80 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x202 size=40 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x201 size=128 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x202 size=40 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x205 size=32 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x0,0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x102 size=108 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #1: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade: the 1 calls before (a refusal):
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:37:37.681 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade: the 8 calls before (a refusal):
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc01c4634 ok
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0202 class=0x70 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x80110 attr=0x16000000 size=0x10000 free=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x275 size=268 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef0032 class=0x2081 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d00084 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d00084 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #5: NVG_IOCTL fd=10 request=0xc020462a rc=-1 guest_errno=95
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade: the 5 calls before (a refusal):
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc020462a rc=-1 errno=95
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20803d07 size=1 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x201 size=128 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0x205 size=32 status=0x0
+2026-12-12 16:37:37.683 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade: the 96 calls before (a refusal):
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=22 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=23 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=24 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=25 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=26 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=27 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=28 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=29 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=1 index=30 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=2
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=2 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=1 valid=1 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=2 valid=1 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=3 valid=1 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=4 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=5 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=6 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=7 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=8 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=9 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=10 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=11 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=12 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=13 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=14 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ZBC_ENTRY_NATIVE type=3 index=15 valid=0 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x39300000
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xc1d00084 cmd=0xd01 size=12 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-12 16:37:37.732 Df gld_spy_probe[1077:20e3] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/gld_spy_probe/6a44d2dd8fb67178b370cca2ca59976f714c082efa74d091aabe64b1643ca93a: 0 KiB
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/gld_spy_probe/recipes.nvgrc: 0
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: FAMILY_COMMON1    NO: FAMILY_COMMON1: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: FAMILY_COMMON2    NO: FAMILY_COMMON2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: ICB               YES
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: ICB_GPU           NO: ICB_GPU: pending: not validated on the GPU (test nvgmetal_icb:gpu)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: FAMILY_COMMON3    NO: FAMILY_COMMON3: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: FAMILY_MAC2       NO: FAMILY_MAC2: pending: not validated on the GPU (test metaltest:tests)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: ARGBUF_TIER2      NO: ARGBUF_TIER2: pending: not validated on the GPU (test metaltest:argument_buffer_texture_sampler)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: SAMPLES_2         NO: SAMPLES_2: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: SAMPLES_4         NO: SAMPLES_4: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: SAMPLES_8         NO: SAMPLES_8: pending: not validated on the GPU (test metaltest:msaa)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: BC                NO: BC: pending: not validated on the GPU (test metaltest:formats)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: caps: maxBufferLength   1610612733 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 1610612733)
+2026-12-12 16:37:37.879 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 11271 (registry id 0x100000403) for gld_spy_probe: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-12 16:37:37.880 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: device asked for -originalObject, which NVGMetal does not offer
+2026-12-12 16:37:37.880 Df gld_spy_probe[1077:20e6] (NVGMetal) NVGMetal: video: H.264/HEVC decoder registered in gld_spy_probe: 0
+2026-12-12 16:37:37.881 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: device asked for -gpuCoreCount, which NVGMetal does not offer
+2026-12-12 16:37:37.881 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: singleFPConfig: 0, no float behaviour validated on the GPU yet
+2026-12-12 16:37:37.979 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: IOSurface texture usage 0x17 (as asked), pixel format 81, 256x256, storage 1
+2026-12-12 16:37:37.980 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: presentation: IOSurface 69 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:37.981 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: presentation: IOSurface 11 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:37.989 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: SPI-STUB -[NVGMTLSurfaceTexture swizzleKey] (call #1, zero-returned, NOT IMPLEMENTED)
+2026-12-12 16:37:37.989 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: device asked for -streamReference, which NVGMetal does not offer
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.990 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.998 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: presentation: IOSurface 76 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: render pipeline com.apple.metal.gl: a function of another device
+2026-12-12 16:37:37.999 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: SPI-STUB -[NVGMTLSurfaceTexture swizzleKey] (call #2, zero-returned, NOT IMPLEMENTED)
+2026-12-12 16:37:38.024 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: SPI-STUB -[NVGMTLSurfaceTexture swizzleKey] (call #3, zero-returned, NOT IMPLEMENTED)
+2026-12-12 16:37:38.027 Df gld_spy_probe[1077:20e3] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 imported: alloc 262144 vs granted 262144 (NVGA says 262144), 1024 bytes a row

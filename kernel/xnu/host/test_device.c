@@ -123,6 +123,11 @@ NvBool NV_API_CALL rm_init_adapter(nvidia_stack_t *sp, nv_state_t *nv)
 }
 void NV_API_CALL rm_disable_adapter(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("disable_adapter"); }
 void NV_API_CALL rm_shutdown_adapter(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("shutdown_adapter"); }
+static NV_STATUS pm_status = NV_OK;
+NV_STATUS NV_API_CALL rm_power_management(nvidia_stack_t *sp, nv_state_t *nv, nv_pm_action_t a)
+{ (void)sp; (void)nv; rec(a == NV_PM_ACTION_STANDBY ? "pm:standby" : a == NV_PM_ACTION_RESUME ? "pm:resume" : "pm:?"); return pm_status; }
+NV_STATUS NV_API_CALL rm_stop_user_channels(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("stop_channels"); return NV_OK; }
+NV_STATUS NV_API_CALL rm_restart_user_channels(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("restart_channels"); return NV_OK; }
 void NV_API_CALL rm_request_dnotifier_state(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("dnotifier"); }
 NvBool NV_API_CALL rm_is_device_sequestered(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("sequestered"); return NV_FALSE; }
 void NV_API_CALL rm_i2c_remove_adapters(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("i2c_remove"); }
@@ -286,6 +291,37 @@ void nvxnu_test_device(int *pass, int *fail)
     T_CHECK(g->usage_count == 0 && (g->nv.flags & NV_FLAG_INITIALIZED), "last close keeps a probe-started GPU");
     T_CHECK(nvxnu_device_open(NULL) == 0, "control device opens without a start");
     nvxnu_device_close(NULL);
+
+    /* system sleep (nvidia_suspend/nvidia_resume with every VRAM allocation kept): NVKMS, user channels, RM standby,
+     * interrupt off; on wake the GPU must answer, then RM resume, channels, NVKMS */
+    g->nv.preserve_vidmem_allocations = NV_TRUE;
+    dev_token = 0x10de;  /* the fixture's handle doubles as config space: vendor at 0 */
+    reset();
+    T_CHECK(nvxnu_device_suspend(d) == 0, "suspend");
+    T_TRACE("stop_channels pm:standby ");
+    T_CHECK((g->nv.flags & NV_FLAG_SUSPENDED) && nvxnu_host_irq_live == 1, "suspended");
+    reset();
+    T_CHECK(nvxnu_device_suspend(d) == 0, "a second suspend does nothing");
+    T_TRACE("");
+    reset();
+    T_CHECK(nvxnu_device_resume(d) == 0, "resume");
+    T_TRACE("pm:resume restart_channels ");
+    T_CHECK(!(g->nv.flags & NV_FLAG_SUSPENDED), "running again");
+    reset();
+    T_CHECK(nvxnu_device_resume(d) == 0, "a resume without a suspend does nothing");
+    T_TRACE("");
+    /* a GPU that does not answer after the wake is lost: no RM resume, still suspended, the RMT gate open */
+    reset();
+    (void)nvxnu_device_suspend(d);
+    dev_token = -1;
+    T_CHECK(nvxnu_device_resume(d) != 0, "lost GPU");
+    dev_token = 0;
+    T_TRACE("stop_channels pm:standby ");
+    T_CHECK(g->nv.flags & NV_FLAG_SUSPENDED, "lost stays suspended");
+    nvxnu_pm_enter();  /* would block for ever if the gate stayed closed */
+    nvxnu_pm_leave();
+    g->nv.flags &= ~NV_FLAG_SUSPENDED;
+    g->nv.preserve_vidmem_allocations = NV_FALSE;
 
     /* remove (nv_pci_remove_helper) */
     reset();

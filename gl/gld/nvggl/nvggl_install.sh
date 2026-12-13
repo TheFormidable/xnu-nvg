@@ -6,8 +6,10 @@
 # after it is published.
 #   sudo gl/gld/nvggl/nvggl_install.sh install [BUNDLE]   default: gl/gld/nvggl/build/NVGGL.bundle
 #   sudo gl/gld/nvggl/nvggl_install.sh uninstall
-#   sudo gl/gld/nvggl/nvggl_install.sh apps ["NAME [present] [DYLIB]" ...]   processes NVIDIA's GL takes (E4b-1),
-#        with the installed libnvggl_nv.dylib or DYLIB (a dev build: rebuilt without root); none: off
+#   sudo gl/gld/nvggl/nvggl_install.sh apps [LINE ...]   overrides only: NVIDIA's GL already serves every app, system
+#        processes (/System/Library, /usr, ...) excepted. "-NAME": NAME keeps Apple's GL; "NAME [present] [DYLIB]":
+#        NAME gets NVIDIA's GL even if it is a system process, from DYLIB if named (a dev build); "*off": nobody.
+#        No LINE: no overrides.
 #        gl/gld/nvggl/nvggl_install.sh status
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
@@ -16,7 +18,7 @@ T=/Library/GPUBundles/NVGGL.bundle
 # publishes (../../../Library/GPUBundles/NVGGL) the second <name> resolves from Contents/MacOS, i.e. to
 # /Library/GPUBundles/Library/GPUBundles/NVGGL. The executable is also put there, signed on its own.
 X=/Library/GPUBundles/Library/GPUBundles/NVGGL
-APPS=$X.apps                                   # nvggl.c: "<process name> [present] [dylib]" per line
+APPS=$X.apps                                   # nvggl.c: optional overrides, one per line
 NV=/Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib       # the NVIDIA takeover (nvggl_nvidia.c)
 FAC=/Library/GPUBundles/Library/GPUBundles/libnvg_vulkan.dylib   # NGI (in libnvggl_nv) opens the facade next to itself
 BK="/Library/Application Support/xnu-nvg/nvggl-backups"
@@ -49,15 +51,15 @@ install)
   ;;
 apps)
   root; shift
-  if [ $# -eq 0 ] || [ -z "$*" ]; then rm -f "$APPS"; echo "NVGGL_APPS none (Apple's GL everywhere)"
+  if [ $# -eq 0 ] || [ -z "$*" ]; then rm -f "$APPS"; echo "NVGGL_APPS no overrides (NVIDIA's GL for every app, system processes excepted)"
   else printf '%s\n' "$@" > "$APPS"; chown root:wheel "$APPS"; chmod 644 "$APPS"; echo "NVGGL_APPS $(tr '\n' ';' < "$APPS")"; fi ;;
 uninstall)
   root; rm -f "$APPS" "$FAC" "$NV"; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
 status)
-  [ -e "$APPS" ] && echo "NVIDIA GL for: $(tr '\n' ';' < "$APPS")"
+  if [ -e "$APPS" ]; then echo "NVIDIA GL: every app, overrides: $(tr '\n' ';' < "$APPS")"; else echo "NVIDIA GL: every app (no overrides)"; fi
   [ -e "$X" ] && echo "loader path: $X ($(shasum -a 256 "$X" | cut -c1-16))"
   if [ -e "$T" ]; then echo "installed: $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16))"; else echo "not installed"; fi
   ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | grep -E '"(nvga-gl|IOGLBundleName)"' || echo "NVGAccelerator: absent"
   ls "$BK" 2>/dev/null | tail -3 | sed 's/^/backup: /' || true ;;
-*) echo "usage: $0 install [BUNDLE] | apps [\"NAME [present] [DYLIB]\" ...] | uninstall | status"; exit 2 ;;
+*) echo "usage: $0 install [BUNDLE] | apps [\"-NAME\" | \"NAME [present] [DYLIB]\" | \"*off\" ...] | uninstall | status"; exit 2 ;;
 esac

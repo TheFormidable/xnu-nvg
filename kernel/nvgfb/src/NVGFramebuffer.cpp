@@ -31,12 +31,18 @@
 #include "nvgfb_provider.h"
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
+#include "nvgfb_dtrot.h"
+/* IOGraphicsTypesPrivate.h: a detailed timing carries its mode id in its first word (detailedTimingModeID, named
+ * __reservedA[0] in the public header); read by offset so either spelling of the SDK builds */
+static_assert(offsetof(IODetailedTimingInformationV2, horizontalScaledInset) == 12, "IODetailedTimingInformationV2 layout");
+static inline UInt32 dtModeId(const IODetailedTimingInformationV2 &t) { return reinterpret_cast<const UInt32 *>(&t)[0]; }
 #pragma clang diagnostic pop
 
 /* IOGraphics' attribute selectors for the per-channel gamma scale (IOGraphicsTypes.h, IOGRAPHICSTYPES_REV 54) */
 #define kIORedGammaScaleAttribute_NVGFB   kIOFBRedGammaScaleAttribute
 #define kIOGreenGammaScaleAttribute_NVGFB kIOFBGreenGammaScaleAttribute
 #define kIOBlueGammaScaleAttribute_NVGFB  kIOFBBlueGammaScaleAttribute
+
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
 
 static bool nvgfbArgIs1(const char *name)
@@ -104,12 +110,15 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
     unsigned fPixelRejectLogs = 0;
+    unsigned fDtLogs = 0;
     uint64_t fHotplugDeadline = 0;  /* first observation, never renewed by an uncertain probe */
     struct nvgfb_hp fHP = {};       /* gate only */
     IOLock *fConnLock = nullptr;
     bool fConnOwed = false;
     unsigned fNotReadyLogs = 0;                     /* K1 boot 23: answers with no display, logged a few times */
     void logNotReady(const char *who);
+    unsigned long fPowerState = 2;   /* last kIOPowerAttribute value (IOFramebuffer starts usable) */
+    bool fSysSlept = false;         /* handleEvent(WillSleep) sent: the next leave of state 0 owes DidWake */
     bool fPMWoken = false;   /* IOFramebuffer has reached wake (2) once: doze before that is boot, not display sleep */
     bool fWait = false;                        /* nvgfb&2: no framebuffer (and no GPU open) until debug.nvgfb_open=1 */
     volatile bool fOpenWanted = false;
@@ -128,6 +137,18 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fCurVis = false, fCurSent = false;
     bool fNoGamma = true, fNoCursor = true;         /* gamma: boot-arg nvgfbgamma=1; cursor: on unless nvgfbcursor=0 */
     bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
+    bool fXformArg = false;                         /* boot-arg nvgfbxform=1: rotation composited by WindowServer (nvgfb_dtrot.h) */
+    /* rotated detailed timings CoreDisplay proposed and this driver took (setDetailedTimings). The head scans the
+     * raster mode they are built on, unrotated; WindowServer turns the desktop into it. The base mode is matched again
+     * at each use (nvgfb_dtrot_verdict), so a hotplug that changes the mode list cannot leave a stale index. */
+    enum { kNVGFBMaxDt = 32 };
+    IODetailedTimingInformationV2 fDt[kNVGFBMaxDt];
+    NvU32 fNDt = 0;
+    IODisplayModeID fCurDtId = 0;                   /* the rotated timing on the head, 0: a plain mode */
+    int dtSlot(IODisplayModeID id) const;
+    NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
+    bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
+    static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
     UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
     static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
     static void curFire(thread_call_param_t p, thread_call_param_t);
@@ -188,6 +209,7 @@ private:
     static IOReturn gFlipDone(OSObject *o, void *, void *, void *, void *);
     static IOReturn gSetMode(OSObject *o, void *mode, void *, void *, void *);
     static IOReturn gPower(OSObject *o, void *st, void *, void *, void *);
+    static IOReturn gSysSleep(OSObject *o, void *wake, void *ok, void *, void *);
     static IOReturn gEdid(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gDiag(OSObject *o, void *, void *, void *, void *);
     static void diagFire(thread_call_param_t p, thread_call_param_t);
@@ -214,6 +236,8 @@ private:
     NvU32 modeIndex(IODisplayModeID id) const;
 
 public:
+    IOReturn validateDetailedTiming(void *description, IOByteCount size) override;
+    IOReturn setDetailedTimings(OSArray *array) override;
     bool start(IOService *provider) override;
     void stop(IOService *provider) override;
     void free() override;
@@ -237,6 +261,7 @@ public:
     IODeviceMemory *getVRAMRange() override;
     IOItemCount getConnectionCount() override { return 1; }
     IOReturn getAttribute(IOSelect a, uintptr_t *v) override;
+    IOReturn message(UInt32 type, IOService *provider, void *argument) override;
     IOReturn setAttribute(IOSelect a, uintptr_t v) override;
     IOReturn setGammaTable(UInt32 ch, UInt32 n, UInt32 w, void *d) override { return applyGamma(ch, n, w, d); }
     IOReturn setGammaTable(UInt32 ch, UInt32 n, UInt32 w, void *d, bool) override { return applyGamma(ch, n, w, d); }
@@ -353,6 +378,9 @@ bool NVGFramebuffer::start(IOService *provider)
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
     if (!fD) return false;
+    /* DSR (nvgfb_add_dsr) is not offered: NVKMS refused both 1.5x and 2x at validation (K1 13-dic, RTX 5050); the
+     * window's downscale through KAPI is not enough, real DSR scales in the head's viewport, which KAPI does not expose */
+    if (nvgfbArgIs1("nvgfbdsr")) FBLOG("nvgfbdsr=1 ignored: NVKMS refuses the scaled modes through KAPI");
     fPending = (struct nvgfb_display *)IOMallocZero(sizeof *fPending * NVGFB_MAX_DISPLAYS);
     fConnLock = IOLockAlloc();
     if (!fPending || !fConnLock) return false;
@@ -377,6 +405,8 @@ bool NVGFramebuffer::start(IOService *provider)
     int cursorArg = 1;
     fNoCursor = PE_parse_boot_argn("nvgfbcursor", &cursorArg, sizeof cursorArg) && cursorArg == 0;
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
+    fXformArg = nvgfbArgIs1("nvgfbxform");
+    fHdrArg = nvgfbArgIs1("nvgfbhdr");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
@@ -488,6 +518,12 @@ void NVGFramebuffer::publishAudio()
             break;
         }
         setProperty("nvg-hdr", hdr);
+    }
+    if (fXformArg) {   /* rotation by WindowServer: CoreDisplay proposes rotated timings (validateDetailedTiming) */
+        IODisplayScalerInformation si = {};
+        si.scalerFeatures = kIOScaleCanRotate;
+        si.maxHorizontalPixels = fD->caps.max_w; si.maxVerticalPixels = fD->caps.max_h;
+        setProperty(kIOFBScalerInfoKey, &si, sizeof si);
     }
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);
@@ -1126,14 +1162,18 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     if (s != NVGFB_OK) {
         if (quieted) console_quiet_undo(this);
         FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step);
-        /* The core retained the former allocation on failure. Re-establish
-         * the home aperture when possible; do not claim an external scanout
-         * is a CPU aperture. */
-        if (wasLit && hadAperture && fD->head_on &&
-            (fAperture || (fD->flip.front == 0 && publishAperture()))) {
-            fLit = true;
+        /* The core retained the former allocation and the head kept its configuration on failure: put back exactly
+         * what was there. The aperture is always the home buffer's BAR1 range (also while WindowServer flips its own
+         * surfaces), so it is republished whatever the front is; and the vblank goes back in any case while the head
+         * is on, or WindowServer waits for vblanks that never come (K1 13-dic: a refused DSR mode left the screen black
+         * until a hotplug relit it). */
+        if (wasLit && fD->head_on) {
             vblankRegister();
-            setProperty("NVGFBScanoutReady", kOSBooleanTrue);
+            if (!hadAperture || fAperture || publishAperture()) {
+                fLit = true;
+                setProperty("NVGFBScanoutReady", kOSBooleanTrue);
+            }
+            FBLOG("light refused: former mode %u kept (lit %d, aperture %d)", fD->mode, fLit, fAperture != nullptr);
         }
         return kIOReturnError;
     }
@@ -1250,8 +1290,11 @@ IOReturn NVGFramebuffer::gDiag(OSObject *o, void *, void *, void *, void *)
 
 bool NVGFramebuffer::publishAperture()
 {
-    if (fD->flip.front >= NVGFB_NUM_BUFFERS) return false;
-    struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
+    /* The aperture is always a home buffer: while WindowServer flips its own surfaces (front == NVGFB_EXT_BUF) that is
+     * buf[0], as nvgfb_head_power wakes on (K1 13-dic: a refused DSR mode could not put the aperture back, lit 0, black) */
+    const NvU32 bi = fD->flip.front == NVGFB_EXT_BUF ? 0 : fD->flip.front;
+    if (bi >= NVGFB_NUM_BUFFERS) return false;
+    struct nvgfb_buffer *b = &fD->buf[bi];
     if (!b->mem || !b->size || !nvgfb_scanout_span(b->pitch, b->width, b->height, b->size, b->size)) return false;
     NvU64 phys = 0;
     NvU64 len = 0;
@@ -1303,8 +1346,104 @@ const struct nvgfb_display *NVGFramebuffer::activeDisplay() const
 NvU32 NVGFramebuffer::modeIndex(IODisplayModeID id) const
 {
     const struct nvgfb_display *p = activeDisplay();
-    if (!p || id < 1 || (NvU32)id > p->nmodes) return NVGFB_NO_INDEX;
-    return (NvU32)id - 1;
+    if (!p) return NVGFB_NO_INDEX;
+    if (id >= 1 && (NvU32)id <= p->nmodes) return (NvU32)id - 1;
+    const int s = dtSlot(id);
+    return s < 0 ? NVGFB_NO_INDEX : dtBase(fDt[s], nullptr);
+}
+
+int NVGFramebuffer::dtSlot(IODisplayModeID id) const
+{
+    if (!fXformArg) return -1;
+    for (NvU32 i = 0; i < fNDt; i++) if ((IODisplayModeID)dtModeId(fDt[i]) == id) return (int)i;
+    return -1;
+}
+
+static void dtReq(const IODetailedTimingInformationV2 &t, struct nvgfb_dtrot_req *r)
+{
+    r->pixel_clock = t.pixelClock; r->h_active = t.horizontalActive; r->v_active = t.verticalActive;
+    r->h_scaled = t.horizontalScaled; r->v_scaled = t.verticalScaled; r->scaler_flags = t.scalerFlags;
+    r->h_inset = t.horizontalScaledInset; r->v_inset = t.verticalScaledInset;
+    r->borders = t.horizontalBorderLeft | t.horizontalBorderRight | t.verticalBorderTop | t.verticalBorderBottom;
+}
+
+NvU32 NVGFramebuffer::dtBase(const IODetailedTimingInformationV2 &t, const char **why) const
+{
+    const struct nvgfb_display *p = activeDisplay();
+    if (why) *why = "no display";
+    if (!p) return NVGFB_NO_INDEX;
+    struct nvgfb_dtrot_raster ras[NVGFB_MAX_MODES];
+    NvU32 map[NVGFB_MAX_MODES], n = 0;
+    for (NvU32 i = 0; i < p->nmodes && n < NVGFB_MAX_MODES; i++) {
+        if (p->modes[i].scaled) continue;
+        ras[n].w = p->modes[i].width; ras[n].h = p->modes[i].height; ras[n].pixel_clock = p->modes[i].kmode.timings.pixelClockHz;
+        map[n++] = i;
+    }
+    struct nvgfb_dtrot_req r;
+    dtReq(t, &r);
+    const int k = nvgfb_dtrot_verdict(&r, ras, n, why);
+    return k < 0 ? NVGFB_NO_INDEX : map[k];
+}
+
+/* CoreDisplay asks about each timing it builds; with kIOScaleCanRotate those include the rotated ones. */
+IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount size)
+{
+    IODetailedTimingInformationV2 *t = nullptr;
+    if (size == sizeof(IOFBDisplayModeDescription)) t = &((IOFBDisplayModeDescription *)description)->timingInfo.detailedInfo.v2;
+    else if (size == sizeof(IODetailedTimingInformationV2)) t = (IODetailedTimingInformationV2 *)description;
+    if (!fXformArg || !t) return kIOReturnUnsupported;
+    const char *why = nullptr;
+    NvU32 base = NVGFB_NO_INDEX;
+    readGated([&]() -> IOReturn { base = dtBase(*t, &why); return kIOReturnSuccess; });
+    if (fDtLogs < 24 || base != NVGFB_NO_INDEX) {
+        fDtLogs++;
+        FBLOG("validateDetailedTiming %ux%u desktop %ux%u flags 0x%x pclk %llu -> %s", (unsigned)t->horizontalActive,
+              (unsigned)t->verticalActive, (unsigned)t->horizontalScaled, (unsigned)t->verticalScaled, (unsigned)t->scalerFlags,
+              (unsigned long long)t->pixelClock, base != NVGFB_NO_INDEX ? "OK" : why);
+    }
+    if (base == NVGFB_NO_INDEX) return kIOReturnUnsupportedMode;
+    if (!t->minPixelClock) t->minPixelClock = t->pixelClock;
+    if (!t->maxPixelClock) t->maxPixelClock = t->pixelClock;
+    if (size == sizeof(IOFBDisplayModeDescription)) {
+        IODisplayModeInformation *info = &((IOFBDisplayModeDescription *)description)->info;
+        const UInt64 tot = (UInt64)(t->horizontalActive + t->horizontalBlanking) * (t->verticalActive + t->verticalBlanking);
+        info->nominalWidth = t->horizontalScaled; info->nominalHeight = t->verticalScaled;
+        info->refreshRate = tot ? (IOFixed1616)((t->pixelClock << 16) / tot) : 0;
+        info->maxDepthIndex = 0;
+        info->flags |= kDisplayModeAcceleratorBackedFlag;
+    }
+    return kIOReturnSuccess;
+}
+
+IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
+{
+    if (!fXformArg) return kIOReturnUnsupported;
+    if (!array) {
+        readGated([&]() -> IOReturn { fNDt = 0; return kIOReturnSuccess; });
+        removeProperty(kIOFBDetailedTimingsKey);
+        return kIOReturnSuccess;
+    }
+    NvU32 kept = 0, offered = array->getCount();
+    readGated([&]() -> IOReturn {
+        const struct nvgfb_display *p = activeDisplay();
+        fNDt = 0;
+        for (NvU32 i = 0; i < offered && fNDt < kNVGFBMaxDt; i++) {
+            OSData *od = OSDynamicCast(OSData, array->getObject(i));
+            if (!od || od->getLength() < sizeof(IODetailedTimingInformationV2)) continue;
+            IODetailedTimingInformationV2 t;
+            bcopy(od->getBytesNoCopy(), &t, sizeof t);
+            const IODisplayModeID id = (IODisplayModeID)dtModeId(t);
+            if (p && id >= 1 && (NvU32)id <= p->nmodes) continue;   /* would shadow a plain mode id */
+            if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not rotated, or not ours */
+            fDt[fNDt++] = t;
+        }
+        kept = fNDt;
+        if (fCurDtId && dtSlot(fCurDtId) < 0) fCurDtId = 0;
+        return kIOReturnSuccess;
+    });
+    setProperty(kIOFBDetailedTimingsKey, array);
+    FBLOG("setDetailedTimings: %u timings from macOS, %u rotated kept", (unsigned)offered, (unsigned)kept);
+    return kIOReturnSuccess;
 }
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }
@@ -1322,7 +1461,7 @@ IOItemCount NVGFramebuffer::getDisplayModeCount()
     IOItemCount count = 0;
     readGated([&]() -> IOReturn {
         const struct nvgfb_display *p = activeDisplay();
-        count = p ? p->nmodes : 0; return kIOReturnSuccess;
+        count = p ? p->nmodes + (fXformArg ? fNDt : 0) : 0; return kIOReturnSuccess;
     });
     return count;
 }
@@ -1333,6 +1472,7 @@ IOReturn NVGFramebuffer::getDisplayModes(IODisplayModeID *all)
     const struct nvgfb_display *p = activeDisplay();
     if (!p || !all) return kIOReturnNotReady;
     for (NvU32 i = 0; i < p->nmodes; i++) all[i] = (IODisplayModeID)(i + 1);
+    if (fXformArg) for (NvU32 i = 0; i < fNDt; i++) all[p->nmodes + i] = (IODisplayModeID)dtModeId(fDt[i]);
     return kIOReturnSuccess;
     });
 }
@@ -1352,6 +1492,12 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
                   (m->native ? (kDisplayModeDefaultFlag | kDisplayModeNativeFlag) : 0);   /* native = EDID preferred */
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
+    const int ds = dtSlot(mode);
+    if (ds >= 0) {   /* a rotated timing: WindowServer draws the turned desktop and composites it into the raster */
+        info->nominalWidth = fDt[ds].horizontalScaled;
+        info->nominalHeight = fDt[ds].verticalScaled;
+        info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeAcceleratorBackedFlag;
+    }
     return kIOReturnSuccess;
     });
 }
@@ -1373,7 +1519,7 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     const struct nvgfb_mode *m = &activeDisplay()->modes[mi];
     bzero(pi, sizeof *pi);
     NvU32 sw = 0;
-    nvgfb_scanout_dims(activeDisplay(), &sw, nullptr);
+    nvgfb_scanout_dims_rot(fD, activeDisplay(), &sw, nullptr);
     pi->bytesPerRow = nvgfb_pitch(sw, 4, fD->caps.pitch_align);   /* the shared scanout buffer's pitch (largest mode) */
     pi->bitsPerPixel = 32;
     pi->pixelType = kIORGBDirectPixels;
@@ -1381,8 +1527,17 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     pi->bitsPerComponent = 8;
     pi->componentMasks[0] = 0x00ff0000; pi->componentMasks[1] = 0x0000ff00; pi->componentMasks[2] = 0x000000ff;
     strlcpy(pi->pixelFormat, IO32BitDirectPixels, sizeof pi->pixelFormat);
-    pi->activeWidth = m->width;
-    pi->activeHeight = m->height;
+    NvU32 aw = 0, ah = 0;
+    nvgfb_src_dims(fD, m, &aw, &ah);   /* the size WindowServer draws: sides swapped at 90/270 */
+    {   /* a rotated timing (mode 0 = current): the turned desktop */
+        const int ds = dtSlot(mode ? mode : fCurDtId);
+        if (ds >= 0 && (mode || fCurDtId)) {
+            nvgfb_dtrot_desktop(m->width, m->height, fDt[ds].scalerFlags, &aw, &ah);
+            pi->bytesPerRow = nvgfb_pitch(aw, 4, fD->caps.pitch_align);
+        }
+    }
+    pi->activeWidth = aw;
+    pi->activeHeight = ah;
     return kIOReturnSuccess;
     });
 }
@@ -1393,7 +1548,7 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
     /* the last mode set, also while a hotplug relights it: CoreDisplay otherwise asks for mode 0 */
     const struct nvgfb_display *p = activeDisplay();
     if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) { logNotReady("getCurrentDisplayMode"); return kIOReturnNotReady; }
-    if (mode) *mode = (IODisplayModeID)(fD->mode + 1);
+    if (mode) *mode = fCurDtId && dtSlot(fCurDtId) >= 0 && modeIndex(fCurDtId) == fD->mode ? fCurDtId : (IODisplayModeID)(fD->mode + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
     });
@@ -1424,9 +1579,18 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
     NvU32 mi = fb->modeIndex((IODisplayModeID)(uintptr_t)mode);
     if (mi == NVGFB_NO_INDEX) return kIOReturnBadArgument;
     if (!nvgfb_hp_can_flip(&fb->fHP)) return kIOReturnNotReady;
-    if (fb->fLit && mi == fb->fD->mode) return kIOReturnSuccess;
+    /* the head never turns the frame: a rotated timing (nvgfb_dtrot.h) is composited by WindowServer into the raster
+     * of its base mode, so the mode set is that plain mode */
+    bool rotChanged = false;
+    if (fb->fD->rot != NVKMS_ROTATION_0 && nvgfb_set_rotation(fb->fD, NVKMS_ROTATION_0) == NVGFB_OK) rotChanged = true;
+    const IODisplayModeID want = (IODisplayModeID)(uintptr_t)mode;
+    const IODisplayModeID dtId = fb->dtSlot(want) >= 0 ? want : 0;
+    if (fb->fLit && mi == fb->fD->mode && !rotChanged) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
-    return fb->lightMode(fb->fD->active_disp, mi);
+    const IOReturn r = fb->lightMode(fb->fD->active_disp, mi);
+    if (r == kIOReturnSuccess) fb->fCurDtId = dtId;
+    if (dtId) FBLOG("rotated timing 0x%x on raster mode %u -> 0x%x", (unsigned)dtId, (unsigned)mi, (unsigned)r);
+    return r;
 }
 
 IOReturn NVGFramebuffer::getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation *info)
@@ -1448,6 +1612,8 @@ IOReturn NVGFramebuffer::getTimingInfoForDisplayMode(IODisplayModeID mode, IOTim
     v->horizontalSyncConfig = dt.h_sync_positive ? kIOSyncPositivePolarity : 0;
     v->verticalSyncConfig = dt.v_sync_positive ? kIOSyncPositivePolarity : 0;
     v->numLinks = 1;
+    const int ds = dtSlot(mode);
+    if (ds >= 0) *v = fDt[ds];   /* a rotated timing answers with itself: same raster, its desktop and flags */
     return kIOReturnSuccess;
     });
 }
@@ -1475,6 +1641,11 @@ IODeviceMemory *NVGFramebuffer::getVRAMRange() { return getApertureRange(kIOFBSy
  * refused in every state: the K1 RM/GSP has no suspend/resume path yet, so sleeping would lose the GPU. */
 enum { kNVGFBSleep = 0, kNVGFBDoze = 1, kNVGFBWake = 2, kNVGFBPowerStates = 3 };
 
+/* System sleep: XnuNvgRM tells its clients before its RM standby and after its RM resume; NVGDisplay passes it to us
+ * (kernel/display/xnu/kpi/nvgd_service.cpp). Same values in the three kexts. */
+#define kNVGMessageGPUWillSleep iokit_vendor_specific_msg(0x4e01)
+#define kNVGMessageGPUDidWake   iokit_vendor_specific_msg(0x4e02)   /* argument: 1 the GPU is back, 0 lost */
+
 void NVGFramebuffer::initForPM()
 {
     if (fPMInit) return;
@@ -1484,6 +1655,11 @@ void NVGFramebuffer::initForPM()
         { 1, kIOPMPreventSystemSleep, 0, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
         { 1, IOPMDeviceUsable | kIOPMPreventSystemSleep, IOPMPowerOn, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
     };
+    /* With NVGRM's power management (opt-in xnvgpm=1 until a K1 validates it) the RM saves the GPU over system sleep
+     * and tells us before and after (message below): sleep is no longer refused. */
+    int pm = 0;
+    if (PE_parse_boot_argn("xnvgpm", &pm, sizeof pm) && pm == 1)
+        for (unsigned i = 0; i < kNVGFBPowerStates; i++) st[i].capabilityFlags &= ~kIOPMPreventSystemSleep;
     IOReturn r = registerPowerDriver(this, st, kNVGFBPowerStates);
     FBLOG("power driver: 0x%x", r);
     temporaryPowerClampOn();
@@ -1675,6 +1851,30 @@ IOReturn NVGFramebuffer::gVrr(OSObject *o, void *on, void *, void *, void *)
     return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnUnsupported;
 }
 
+IOReturn NVGFramebuffer::gHdr(OSObject *o, void *md, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    const struct nvgfb_display *p = fb->activeDisplay();
+    if (!p || fb->fD->mode == NVGFB_NO_INDEX) return kIOReturnNotReady;
+    if (md) {
+        struct nvgfb_hdr_caps hc = {};
+        if (!nvgfb_hdr_parse(p->edid, p->edid_len, &hc) || !nvgfb_hdr_pick(&hc, "pq")) return kIOReturnUnsupported;   /* sink without ST 2084 */
+        const IOFBHDRMetaDataV1 *v = &((const IOFBHDRMetaData *)md)->v1;
+        struct NvKmsHDRStaticMetadata m = {};
+        m.displayPrimaries[0].x = v->displayPrimary_X0; m.displayPrimaries[0].y = v->displayPrimary_Y0;
+        m.displayPrimaries[1].x = v->displayPrimary_X1; m.displayPrimaries[1].y = v->displayPrimary_Y1;
+        m.displayPrimaries[2].x = v->displayPrimary_X2; m.displayPrimaries[2].y = v->displayPrimary_Y2;
+        m.whitePoint.x = v->displayPrimary_X; m.whitePoint.y = v->displayPrimary_Y;
+        m.maxDisplayMasteringLuminance = v->desiredLuminance_Max;
+        m.minDisplayMasteringLuminance = v->desiredLuminance_Min;
+        m.maxCLL = v->desiredLightLevel_Max;
+        m.maxFALL = v->desiredLightLevel_Avg;
+        if (nvgfb_set_hdr(fb->fD, &m) != NVGFB_OK) return kIOReturnError;
+    } else if (nvgfb_set_hdr(fb->fD, NULL) != NVGFB_OK) return kIOReturnError;
+    FBLOG("HDR %s", md ? "on (ST 2084, BT.2100)" : "off");
+    return fb->fLit ? fb->lightMode(fb->fD->active_disp, fb->fD->mode) : kIOReturnSuccess;
+}
+
 IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
 {
     if (a == kIORedGammaScaleAttribute_NVGFB || a == kIOGreenGammaScaleAttribute_NVGFB || a == kIOBlueGammaScaleAttribute_NVGFB) {
@@ -1685,6 +1885,10 @@ IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
         if (!fVrrArg || !fGate || fStopping) return kIOReturnUnsupported;
         return fGate->runAction(gVrr, (void *)(uintptr_t)(v ? 1 : 0));
     }
+    if (a == kIOFBHDRMetaDataAttribute) {   /* v: IOFBHDRMetaData (CTA-861.3 units, the same as NVKMS); 0 back to SDR */
+        if (!fHdrArg || !fGate || fStopping) return kIOReturnUnsupported;
+        return fGate->runAction(gHdr, (void *)v);
+    }
     if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 2 only) */
         FBLOG("power state %lu", (unsigned long)v);
         if (!fGate) return kIOReturnNotReady;
@@ -1692,15 +1896,60 @@ IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
          * K1 boot 13: displaysleepnow sent 1 and caffeinate -u sent 2, with no other state in between.
          * initForPM asks for doze from enableController and the head is lit right after, so a 1 can arrive before
          * the first 2: only a doze after wake turns the head off, never the boot console or the login screen. */
-        return fGate->runAction(gPower, (void *)v);
+        /* IOFramebuffer's wake work is the driver's to start, as IONDRVFramebuffer::ndrvSetPowerState does: at system
+         * sleep (state 0) handleEvent(WillSleep, true), and on leaving 0 handleEvent(DidWake, true), which sets
+         * pagingState and wakes WindowServer. Without it WindowServer slept in _extEntry on fServerConnect for good
+         * after the first system sleep (K1 13-dic: spin in IOGraphics under IOConnectCall, watchdog panic 128 s after
+         * wake). DidWake only after a WillSleep: at start pagingState is set by the family itself. */
+        const unsigned long was = fPowerState;
+        fPowerState = v;
+        IOIndex post = 0;
+        if (was == kNVGFBWake && v < kNVGFBWake) { handleEvent(kIOFBNotifyWillPowerOff); post = kIOFBNotifyDidPowerOff; }
+        else if (v == kNVGFBWake && was < kNVGFBWake) { handleEvent(kIOFBNotifyWillPowerOn); post = kIOFBNotifyDidPowerOn; }
+        if (v == kNVGFBSleep && was != kNVGFBSleep) { handleEvent(kIOFBNotifyWillSleep, (void *)true); fSysSlept = true; }
+        const IOReturn r = fGate->runAction(gPower, (void *)v);
+        if (was == kNVGFBSleep && v != kNVGFBSleep && fSysSlept) {
+            fSysSlept = false;
+            const IOReturn w = handleEvent(kIOFBNotifyDidWake, (void *)true);
+            FBLOG("system wake: family wake work (DidWake) 0x%x, paging %d", w, (int)pagingState);
+        }
+        if (post) handleEvent(post);
+        return r;
     }
     return IOFramebuffer::setAttribute(a, v);
+}
+
+IOReturn NVGFramebuffer::message(UInt32 type, IOService *provider, void *argument)
+{
+    if (type == kNVGMessageGPUWillSleep || type == kNVGMessageGPUDidWake) {
+        if (!fGate || fStopping) return kIOReturnSuccess;
+        return fGate->runAction(gSysSleep, (void *)(uintptr_t)(type == kNVGMessageGPUDidWake), argument);
+    }
+    return IOFramebuffer::message(type, provider, argument);
+}
+
+/* Before the RM's standby the head goes dark and nothing more is committed (nvgfb_sleep); after its resume the mode
+ * is committed again on buffer 0 with gamma and cursor (nvgfb_wake). A GPU lost at wake leaves the head dark. */
+IOReturn NVGFramebuffer::gSysSleep(OSObject *o, void *wake, void *ok, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fD || !fb->fOpened) return kIOReturnSuccess;
+    if (!wake) {
+        enum nvgfb_status s = nvgfb_sleep(fb->fD);
+        FBLOG("system sleep: head dark (%s)", nvgfb_status_name(s));
+        return kIOReturnSuccess;
+    }
+    if (!ok) { FBLOG("system wake: the GPU did not come back; head left dark"); return kIOReturnSuccess; }
+    enum nvgfb_status s = nvgfb_wake(fb->fD);
+    FBLOG("system wake: %s", nvgfb_status_name(s));
+    return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnError;
 }
 
 IOReturn NVGFramebuffer::gPower(OSObject *o, void *st, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
     uintptr_t state = (uintptr_t)st;
+    if (fb->fD && fb->fD->asleep) return kIOReturnSuccess;   /* the GPU sleeps: nvgfb_wake decides the head */
     if (state >= kNVGFBWake) fb->fPMWoken = true;
     else if (!fb->fPMWoken) { FBLOG("power state %lu before first wake: head left on", (unsigned long)state); return kIOReturnSuccess; }
     if (!fb->fLit) return kIOReturnSuccess;

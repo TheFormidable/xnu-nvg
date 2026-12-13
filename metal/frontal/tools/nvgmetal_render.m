@@ -155,7 +155,7 @@ static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderP
                                  { MTLCompareFunctionLess, YES, 0.25f, { 0, 0, 1 } } }, B, 0.25f },
     };
     const int n = side * side;
-    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) @autoreleasepool {   /* a queue gives 64 live command buffers */
         const struct zcase *z = &cases[i];
         NSString *name = side == 64 && !bgra ? @(z->name) : [NSString stringWithFormat:@"%s@%d%s", z->name, side, bgra ? "bgra" : ""];
         unsigned want = bgra ? (z->want_rgb & 0x00ff00) | (z->want_rgb >> 16 & 0xff) | (z->want_rgb & 0xff) << 16 : z->want_rgb;

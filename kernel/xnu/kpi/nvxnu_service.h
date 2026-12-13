@@ -29,6 +29,7 @@ public:
     void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
     bool serializeProperties(OSSerialize *s) const override;  /* K-UVM §10: refreshes xnvg-log on every read */
     void systemWillShutdown(IOOptionBits specifier) override;  /* D-K42 */
+    IOReturn setPowerState(unsigned long ordinal, IOService *device) override;  /* system sleep: RM standby/resume */
 
 private:
     static void worker(void *arg);  /* module start + device probe, off the boot path */
@@ -36,6 +37,9 @@ private:
     void releaseBoot(const char *why);
     void dropHoldCap();
     static void holdCapFired(thread_call_param_t p0, thread_call_param_t p1);
+    void aspmApply();                 /* nvgaspm=1: L1 on both ends of the link (nvxnu_pcie.h) */
+    void aspmUndo();                  /* the firmware's Link Control back, card first */
+    void joinPower();                 /* once the GPU is probed */
 
     IOPCIDevice   *pci = nullptr;
     void          *device = nullptr;
@@ -45,6 +49,14 @@ private:
     bool           shutdownDone = false;
     thread_call_t  holdCap = nullptr;
     volatile UInt32 holding = 0;
+    /* ASPM: the functions whose Link Control was changed, with their offsets and old values; upstream port first */
+    enum { kAspmMax = 9 };
+    IOPCIDevice   *aspmDev[kAspmMax] = {};
+    UInt8          aspmCap[kAspmMax] = {};
+    UInt16         aspmOld[kAspmMax] = {};
+    unsigned       aspmCount = 0;
+    bool           pmJoined = false;   /* in the power tree under the PCI device (xnvgpm=0 keeps it out) */
+    bool           asleep = false;
 };
 
 /* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)

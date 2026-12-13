@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-12 16:32:55.338 Df log[7000:67f1] [com.apple.log:] log run noninteractively, parent: 6976 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-12 16:32:53' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVGMetal: presentation" OR (process == "kernel" AND eventMessage CONTAINS "NVRM")'

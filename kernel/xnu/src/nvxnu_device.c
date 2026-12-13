@@ -47,6 +47,9 @@ NvBool nv_non_ats_device_present;
  * nv_kmem_cache_alloc_stack never reads it and every stack is NULL, as in the rest of this layer. */
 void *nvidia_stack_t_cache;
 
+void nvxnu_modeset_suspend(NvU32 gpu_id);
+void nvxnu_modeset_resume(NvU32 gpu_id);
+NvU64 nvxnu_tmpf_written(void);
 static void devices_take(void) { (void)os_acquire_semaphore(devices_lock); }
 static void devices_drop(void) { (void)os_release_semaphore(devices_lock); }
 
@@ -234,12 +237,23 @@ static void trigger_flr_if_requested(nvxnu_gpu_t *g)
  * has the same window (request_firmware before the root file system) and loads such modules from the initramfs. Here,
  * during the first minutes of the boot only, an open waits until the firmware file can be found, outside every RM
  * lock, then starts the adapter as usual. After that window, or once the file is there, nothing waits. */
-/* K1 (D-K32): with xnvgbar1=<base>, BAR1 is resized and placed before anything maps it (nvxnu_pci_place_bar1). */
+/* K1 (D-K32): BAR1 is resized and placed before anything maps it (nvxnu_pci_place_bar1), at xnvgbar1=<base>, or,
+ * with no xnvgbar1, at the slot the host bridge's _CRS offers (nvxnu_bar1_auto.h); xnvgbar1=0 leaves it alone. */
 static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
 {
     unsigned long long base = nvxnu_kpi_k1_bar1_base();
     int rc, quiet;
 
+    if (base == 0 && nvxnu_kpi_k1_bar1_auto()) {
+        static unsigned char crs[4096];
+        int len = nvxnu_kpi_host_crs(os_device, crs, sizeof crs);
+
+        if (len > 0)
+            base = nvxnu_pci_bar1_auto_base(os_device, pi, crs, (unsigned int)len, nvxnu_kpi_cpu_phys_bits());
+        else
+            nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: the host bridge's _CRS could not be read; BAR1 left alone\n");
+        nvxnu_kpi_crumb("bar1-auto", (long long)base);
+    }
     if (base == 0)
         return;
     /* D-K41: no console access through BAR1 while it moves; given back when nothing moved */
@@ -753,6 +767,130 @@ void nvxnu_device_shutdown(void *os_device, void *device)
     nv_printf(NV_DBG_ERRORS, "NVRM: shutdown: %s\n", rc == 1 ? "BAR1, the other moved BARs and the bridge window put back as "
               "the firmware left them; bus mastering off" : "bus mastering off (the BAR layout was not changed)");
     nvxnu_kpi_crumb("shutdown", rc);
+}
+
+/* --- system sleep (XnuNvgRM::setPowerState) ----------------------------------------------------------------------
+ * As Linux's nvidia_suspend/nvidia_resume and nv_power_management, with the procfs path's channel preemption
+ * (nv_preempt_user_channels / nv_restore_user_channels), because every VRAM allocation is preserved
+ * (NVreg_PreserveVideoMemoryAllocations, nvxnu_registry.c): NVKMS first, user channels stopped, RM STANDBY (it copies
+ * VRAM into its temporary file and unloads the GSP-RM); on wake the BAR layout this layer made goes back (IOPCIFamily
+ * restores the config space it shadowed, not the Resizable BAR size nor the bridge window), the GPU must answer, RM
+ * RESUME, user channels restarted, NVKMS resumed. macOS does not freeze processes for sleep as Linux does, so RMT
+ * escapes are held at a gate from just before the suspend until the resume (nvxnu_pm_enter/leave around each one). */
+static volatile NvU32 pm_closed, pm_inflight;
+
+void nvxnu_pm_enter(void)
+{
+    for (;;) {
+        __atomic_add_fetch(&pm_inflight, 1, __ATOMIC_SEQ_CST);
+        if (!__atomic_load_n(&pm_closed, __ATOMIC_SEQ_CST))
+            return;
+        __atomic_sub_fetch(&pm_inflight, 1, __ATOMIC_SEQ_CST);
+        while (__atomic_load_n(&pm_closed, __ATOMIC_SEQ_CST))
+            nvxnu_kpi_sleep_ms(10);
+    }
+}
+
+void nvxnu_pm_leave(void)
+{
+    __atomic_sub_fetch(&pm_inflight, 1, __ATOMIC_SEQ_CST);
+}
+
+/* Close the gate and wait at most ms for the escapes inside to leave; how many are still inside. */
+static NvU32 pm_close(unsigned int ms)
+{
+    NvU32 n;
+
+    __atomic_store_n(&pm_closed, 1, __ATOMIC_SEQ_CST);
+    while ((n = __atomic_load_n(&pm_inflight, __ATOMIC_SEQ_CST)) != 0 && ms >= 10) {
+        nvxnu_kpi_sleep_ms(10);
+        ms -= 10;
+    }
+    return n;
+}
+
+static void pm_open(void)
+{
+    __atomic_store_n(&pm_closed, 0, __ATOMIC_SEQ_CST);
+}
+
+int nvxnu_device_suspend(void *device)
+{
+    nvxnu_gpu_t *g = device;
+    nv_state_t *nv;
+    NV_STATUS st, cst = NV_OK;
+    NvU64 saved0;
+    NvU32 busy;
+
+    if (g == NULL)
+        return -NVXNU_EINVAL;
+    nv = &g->nv;
+    busy = pm_close(10000);
+    if (busy != 0)
+        nv_printf(NV_DBG_ERRORS, "NVRM: sleep: %u RMT escape(s) still running after 10 s; suspending anyway\n", busy);
+    (void)os_acquire_semaphore(g->ldata_lock);
+    if (!(nv->flags & (NV_FLAG_INITIALIZED | NV_FLAG_PERSISTENT_SW_STATE)) || (nv->flags & NV_FLAG_SUSPENDED)) {
+        (void)os_release_semaphore(g->ldata_lock);
+        nv_printf(NV_DBG_ERRORS, "NVRM: sleep: the GPU is not started; nothing to save\n");
+        return 0;  /* the gate stays closed until the resume, as for a started GPU */
+    }
+    nvxnu_kpi_crumb("pm-suspend", g->minor);
+    nvxnu_modeset_suspend(nv->gpu_id);
+    if (nv->preserve_vidmem_allocations)
+        cst = rm_stop_user_channels(NULL, nv);
+    saved0 = nvxnu_tmpf_written();
+    st = rm_power_management(NULL, nv, NV_PM_ACTION_STANDBY);
+    if (g->irq != NULL)
+        nvxnu_kpi_irq_disable(g->irq);
+    nv->flags |= NV_FLAG_SUSPENDED;
+    (void)os_release_semaphore(g->ldata_lock);
+    nv_printf(NV_DBG_ERRORS, "NVRM: sleep: user channels stopped 0x%x, rm_power_management(STANDBY) 0x%x, %llu MiB of "
+              "VRAM saved%s\n", cst, st, (nvxnu_tmpf_written() - saved0) >> 20,
+              st == NV_OK ? "" : " (resume is still tried, as on Linux)");
+    nvxnu_kpi_crumb("pm-suspended", (long long)st);
+    return st == NV_OK ? 0 : -NVXNU_EIO;
+}
+
+int nvxnu_device_resume(void *device)
+{
+    nvxnu_gpu_t *g = device;
+    nv_state_t *nv;
+    NV_STATUS st = NV_ERR_GPU_IS_LOST, cst = NV_OK;
+    NvU32 vendor = 0xffffffffu;
+
+    if (g == NULL) {
+        pm_open();
+        return -NVXNU_EINVAL;
+    }
+    nv = &g->nv;
+    (void)os_acquire_semaphore(g->ldata_lock);
+    if (!(nv->flags & NV_FLAG_SUSPENDED)) {
+        (void)os_release_semaphore(g->ldata_lock);
+        pm_open();
+        return 0;
+    }
+    nvxnu_kpi_crumb("pm-resume", g->minor);
+    (void)nvxnu_pci_bar1_after_wake(g->os_device);
+    (void)nvxnu_kpi_pci_cfg_read(g->os_device, 0, 4, &vendor);
+    if ((vendor & 0xffffu) == 0x10de) {
+        if (g->irq != NULL)
+            nvxnu_kpi_irq_enable(g->irq);
+        st = rm_power_management(NULL, nv, NV_PM_ACTION_RESUME);
+    } else {
+        nv_printf(NV_DBG_ERRORS, "NVRM: wake: the GPU does not answer (0x%x)\n", vendor);
+    }
+    if (st == NV_OK) {
+        if (nv->preserve_vidmem_allocations)
+            cst = rm_restart_user_channels(NULL, nv);
+        nvxnu_modeset_resume(nv->gpu_id);
+        nv->flags &= ~NV_FLAG_SUSPENDED;
+    }
+    (void)os_release_semaphore(g->ldata_lock);
+    pm_open();  /* also when lost: the escapes then fail in the RM instead of waiting for ever */
+    nv_printf(NV_DBG_ERRORS, "NVRM: wake: rm_power_management(RESUME) 0x%x, user channels restarted 0x%x%s\n", st, cst,
+              st == NV_OK ? "" : " - GPU LOST until a restart");
+    nvxnu_kpi_crumb("pm-resumed", (long long)st);
+    return st == NV_OK ? 0 : -NVXNU_EIO;
 }
 
 void nvxnu_device_remove(void *device)

@@ -1,0 +1,45 @@
+======================================================================
+WindowServer [159]: 64-bit    Footprint: 8752 MB (4096 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+5415 MB        0 B          0 B        848    MALLOC_SMALL
+2391 MB        0 B       844 KB       2416    MALLOC_TINY
+ 427 MB        0 B        15 MB          6    MALLOC_NANO
+ 203 MB        0 B          0 B         87    IOKit
+ 171 MB      16 KB          0 B        241    untagged (VM_ALLOCATE)
+  50 MB        0 B        61 MB         12    MALLOC_MEDIUM
+  49 MB        0 B      1040 KB         56    IOSurface
+  18 MB        0 B          0 B        195    CoreAnimation
+  12 MB        0 B          0 B          2    MALLOC_LARGE
+9012 KB        0 B          0 B        446    __DATA
+6140 KB        0 B          0 B         14    Owned physical footprint (unmapped)
+ 612 KB     4096 B          0 B        467    __DATA_CONST
+ 564 KB        0 B        16 KB         34    stack
+ 528 KB        0 B          0 B         48    MALLOC metadata
+ 317 KB        0 B          0 B        132    __DATA_DIRTY
+ 212 KB        0 B          0 B         33    ColorSync
+  79 KB        0 B          0 B        820    unused dyld shared cache area
+  36 KB        0 B          0 B          1    Activity Tracing
+  28 KB        0 B          0 B          3    IOAccelerator
+  12 KB      12 MB          0 B          9    mapped file
+ 8192 B        0 B          0 B          1    dyld private memory
+ 8192 B        0 B          0 B          1    os_alloc_once
+ 8192 B        0 B          0 B          2    CoreGraphics
+ 4096 B        0 B          0 B          3    CG backing stores
+ 4096 B        0 B          0 B          1    Mach message
+   16 B        0 B          0 B          2    __TPRO_CONST
+    0 B      19 MB          0 B        478    __TEXT
+    0 B    2840 KB          0 B         32    __LINKEDIT
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          2    __SLSERVER
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B         22    CG framebuffers
+    ---        ---          ---        ---    ---
+8752 MB      34 MB        78 MB       6418    TOTAL
+
+Auxiliary data:
+    phys_footprint: 8946 MB
+    phys_footprint_peak: 8946 MB
+

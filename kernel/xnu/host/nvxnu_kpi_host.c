@@ -614,6 +614,23 @@ int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned 
     return n;
 }
 unsigned long long nvxnu_kpi_k1_bar1_base(void) { return nvxnu_host_bar1_base; }
+int nvxnu_host_pm = 0;
+int nvxnu_kpi_pm_enabled(void) { return nvxnu_host_pm; }
+void *nvxnu_kpi_pageable_alloc(unsigned long long size) { return size == 0 ? NULL : malloc((size_t)size); }
+void nvxnu_kpi_pageable_free(void *p, unsigned long long size) { (void)size; free(p); }
+/* the auto placement: off unless a test turns it on and hands a _CRS */
+int nvxnu_host_bar1_auto;
+unsigned char nvxnu_host_crs[256];
+int nvxnu_host_crs_len = -1;
+int nvxnu_kpi_k1_bar1_auto(void) { return nvxnu_host_bar1_auto; }
+int nvxnu_kpi_host_crs(void *os_device, unsigned char *buf, unsigned int cap)
+{
+    (void)os_device;
+    if (nvxnu_host_crs_len < 0 || (unsigned int)nvxnu_host_crs_len > cap)
+        return -1;
+    memcpy(buf, nvxnu_host_crs, (size_t)nvxnu_host_crs_len);
+    return nvxnu_host_crs_len;
+}
 unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
 int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size)
 {

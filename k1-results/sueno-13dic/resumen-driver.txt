@@ -1,0 +1,629 @@
+2026-12-13 12:28:40.148 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 1 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:28:40.149 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 12 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:28:41.161 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 16 plane 0 imported: alloc 3072 vs granted 4096 (NVGA says 4096), 128 bytes a row
+2026-12-13 12:28:41.161 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 9 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:28:45.800 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 3 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:28:50.361 Df kernel[0:1c4] (apfs) tx_flush:1362: disk1 xid 87464 tx stats: # 500 owait 13 1770us finish 508 bar2 498 f 55 enter 24 fq 29 334 195us close 0us prep 102us flush 399us
+2026-12-13 12:29:17.472 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 4 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:29:44.478 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 4 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:29:50.362 Df kernel[0:1c4] (apfs) tx_flush:1362: disk1 xid 87484 tx stats: # 520 owait 13 1770us finish 528 bar2 518 f 63 enter 31 fq 38 62 298us close 0us prep 107us flush 405us
+2026-12-13 12:30:13.630 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 18 plane 0 imported: alloc 878080 vs granted 880640 (NVGA says 880640), 2560 bytes a row
+2026-12-13 12:30:13.862 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 17 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:30:13.864 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 37 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:30:13.867 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:30:13.871 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 37 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:30:13.892 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 51 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 7680 bytes a row
+2026-12-13 12:30:13.892 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 6 plane 0 BGRA8Unorm 134x337: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 134x337 out with rows of 640 bytes at offset 0, not the 576 bytes a row the memory has (alloc 215680)
+2026-12-13 12:30:14.498 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: power state 1
+2026-12-13 12:30:14.506 Df kernel[0:3601] (AppleCredentialManager) ACMTRM-A: resumeSegment: segDeviceLockState_Locked: count=13 totalDuration=40265 startTime=1797183014.
+2026-12-13 12:30:14.785 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 52 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:30:14.787 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 60 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:30:14.790 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 62 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:30:15.378 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 73 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 7680 bytes a row
+2026-12-13 12:30:40.911 Df kernel[0:21f] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-13 12:30:40.978 Df kernel[0:21f] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:30:40.978 Df kernel[0:21f] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:30:40.978 Df kernel[0:21f] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 33226752
+2026-12-13 12:30:40.990 Df kernel[0:21f] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:30:41.006 Df kernel[0:21f] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:30:41.506 Df kernel[0:21f] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 974
+2026-12-13 12:30:41.507 Df kernel[0:21f] (NVGFramebuffer) NVGFB: probe +500 ms: vblanks +30, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:30:43.907 Df kernel[0:21f] (IOAudioFamily) + IOAudioDevice[<private>]::protectedSetPowerState(0, <private>)
+2026-12-13 12:30:44.137 Df kernel[0:1d7] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-13 12:30:44.920 Df kernel[0:21f] (IOAudioFamily) - IOAudioDevice[<private>]::protectedSetPowerState(0, <private>) returns 0x0
+2026-12-13 12:30:44.922 Df powerd[103:4078] [com.apple.powerd:sleepWake] chooseStandbyDelay(): lowBattery = false, battery powered = false, capacity=0, lowBatteryThreshold=0; chosen delay=0
+2026-12-13 12:30:44.922 E  powerd[103:4078] [com.apple.powerd:sleepWake] Failed to get standbydelay. rc=0xe00002bc
+2026-12-13 12:30:45.555 Df kernel[0:1c4] (apfs) tx_flush:1362: disk1 xid 87504 tx stats: # 540 owait 13 1770us finish 548 bar2 538 f 72 enter 40 fq 127 335 769us close 0us prep 107us flush 426us
+2026-12-13 12:30:56.397 Df powerd[103:419e] [com.apple.powerd:sleepWake] Adaptive standby wake request after 73332.602584 secs
+2026-12-13 12:30:56.399 Df kernel[0:78] PMRD: phase 0, standby 0 delay 0 timer 0, poweroff 0 delay 0 timer 0, hibernate 0x0
+2026-12-13 12:30:56.399 Df kernel[0:78] PMRD: sleep factors 0x2a0ad6, LidOpen, ACPower, StandbyNoDelay, StandbyDisabled, USBExternalDevice, ExternalMediaMounted, RTCAlarmScheduled, AutoPowerOffDisabled, ExternalDisplay, LocalUserActivity
+2026-12-13 12:30:56.399 Df kernel[0:78] PMRD: Standby delay is not set
+2026-12-13 12:30:56.399 Df kernel[0:78] PMRD: phase 1, standby 0 delay 0 timer 0, poweroff 0 delay 0 timer 0, hibernate 0x0
+2026-12-13 12:30:56.399 Df kernel[0:78] PMRD: sleep factors 0x2a0ad6, LidOpen, ACPower, StandbyNoDelay, StandbyDisabled, USBExternalDevice, ExternalMediaMounted, RTCAlarmScheduled, AutoPowerOffDisabled, ExternalDisplay, LocalUserActivity
+2026-12-13 12:31:01.203 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: power state 0
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::251:freezing queue
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::251:freezing queue
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:01.203 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::251:freezing queue
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::251:freezing queue
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:01.204 Df kernel[0:421b] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:01.269 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-13 12:31:01.269 Df kernel[0:4226] (NVGFramebuffer) NVGFB: system sleep: head dark (ok)
+2026-12-13 12:31:03.427 Df kernel[0:4226] [  537.407189]: NVRM: sleep: user channels stopped 0x0, rm_power_management(STANDBY) 0x0, 1219 MiB of VRAM saved
+2026-12-13 12:31:03.432 Df kernel[0:78] PMRD: phase 2, standby 0 delay 0 timer 0, poweroff 0 delay 0 timer 0, hibernate 0x0
+2026-12-13 12:31:03.432 Df kernel[0:78] PMRD: sleep factors 0x2a0ad6, LidOpen, ACPower, StandbyNoDelay, StandbyDisabled, USBExternalDevice, ExternalMediaMounted, RTCAlarmScheduled, AutoPowerOffDisabled, ExternalDisplay, LocalUserActivity
+2026-12-13 12:31:04.164 Df kernel[0:78] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-13 12:31:25.007 Df kernel[0:400e] [  558.982652]: NVRM: wake: the BAR1 placement was put back
+2026-12-13 12:31:25.013 Df kernel[0:4219] (IOUSBHostFamily) PTXH@00000000: AppleUSBHostController::setPowerStateGated: going to state 2 failed with 0xe00002e9
+2026-12-13 12:31:25.015 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:25.015 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:25.015 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:25.015 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:25.015 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:25.015 Df kernel[0:4219] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:26.091 Df kernel[0:4333] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:26.091 Df kernel[0:4333] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:31:26.091 Df kernel[0:4333] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:26.091 Df kernel[0:4333] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::260:Scheduling callout thread
+2026-12-13 12:31:26.091 Df kernel[0:4333] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:26.091 Df kernel[0:4333] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::274:
+2026-12-13 12:31:26.132 Df kernel[0:432f] (AppleUSBXHCI) HS04@00800000: AppleUSB20XHCIPort::resume: timeout waiting for U0
+2026-12-13 12:31:26.173 Df kernel[0:432f] (AppleUSBXHCI) HS04@00800000: AppleUSB20XHCIPort::resume: timeout waiting for U0
+2026-12-13 12:31:26.173 Df kernel[0:432f] (AppleUSBXHCI) HS04@00800000: AppleUSB20XHCIPort::resume: unexpected link state (PORTSC 0x0e000e63)
+2026-12-13 12:31:26.173 Df kernel[0:432f] (IOAudioFamily) + IOAudioDevice[<private>]::protectedSetPowerState(1, <private>)
+2026-12-13 12:31:26.223 Df kernel[0:424a] [  560.203545]: NVRM: wake: rm_power_management(RESUME) 0x0, user channels restarted 0x0
+2026-12-13 12:31:26.223 Df kernel[0:424a] (NVGFramebuffer) NVGFB: system wake: ok
+2026-12-13 12:31:26.224 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: power state 2
+2026-12-13 12:31:26.231 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 74 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:31:26.233 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 1 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:31:26.235 Df WindowServer[159:32d] (NVGMetal) NVGMetal: presentation: IOSurface 9 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:31:26.235 Df kernel[0:421b] (IOUSBHostFamily) PTXH@00000000: AppleUSBHostController::setPowerStateGated: going to state 1 returned 0xe00002e9
+2026-12-13 12:31:26.247 Df kernel[0:3600] (AppleCredentialManager) ACMTRM-A: resumeSegment: segDeviceLockState_Unlocked: count=13 totalDuration=40757 startTime=1797183086.
+2026-12-13 12:31:26.252 Df kernel[0:6bc] (NVGFramebuffer) NVGFB: DPMS on: ok
+2026-12-13 12:31:26.820 Df kernel[0:4388] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1
+2026-12-13 12:31:27.678 Df kernel[0:432f] (IOAudioFamily) - IOAudioDevice[<private>]::protectedSetPowerState(1, <private>) returns 0x0
+2026-12-13 12:31:27.687 Df kernel[0:3600] (AppleCredentialManager) ACMTRM-A: incrementCounter: cntPolicyResumed=1.
+2026-12-13 12:31:27.741 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x8, displays 7
+2026-12-13 12:31:27.741 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: state 1 retry 0 delay 2000 ms (zero: event only)
+2026-12-13 12:31:29.001 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-13 12:31:29.034 Df kernel[0:421b] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:31:29.034 Df kernel[0:421b] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:31:29.034 Df kernel[0:421b] (NVGFramebuffer) NVGFB: same scanout buffer: aperture and contents kept
+2026-12-13 12:31:29.050 Df kernel[0:421b] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:31:29.050 Df kernel[0:421b] (NVGFramebuffer) NVGFB: hotplug: recovered, relight 0
+2026-12-13 12:31:29.550 Df kernel[0:421b] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 974
+2026-12-13 12:31:29.550 Df kernel[0:421b] (NVGFramebuffer) NVGFB: probe +500 ms: vblanks +30, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:31:36.893 Df kernel[0:1c4] (apfs) tx_flush:1362: disk1 xid 87524 tx stats: # 560 owait 13 1770us finish 568 bar2 558 f 73 enter 110 fq 138 158 893us close 0us prep 304us flush 525us
+2026-12-13 12:32:52.854 Df kernel[0:1c4] (apfs) tx_flush:1362: disk1 xid 87544 tx stats: # 580 owait 13 1770us finish 588 bar2 578 f 79 enter 1140 fq 47 76 506us close 0us prep 275us flush 525us
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47004f 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47004f 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470070 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470070 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47007a 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47007a 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470072 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470072 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470075 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470075 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47002a 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47002a 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470068 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470068 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47001b 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47001b 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47001c 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47001c 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47006a 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47006a 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470056 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470056 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470071 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470071 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470022 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470022 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470023 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470023 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47006b 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47006b 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470026 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470026 0x33
+2026-12-13 12:32:52.885 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470027 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470027 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470079 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470079 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470059 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470059 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470074 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470074 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005a 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005a 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470041 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470041 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005b 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005b 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470044 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470044 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005c 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005c 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470046 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470046 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005d 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005d 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005e 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47005e 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470073 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e470073 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47004a 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47004a 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47004b 0x33
+2026-12-13 12:32:52.886 Df kernel[0:82c] (NVGAccelerator) NVGA: revoke failed 0x4e47004b 0x33
+2026-12-13 12:37:56.999 Df kernel[0:a5] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-13 12:37:57.203 Df kernel[0:2f2] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:37:57.203 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:37:57.203 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-13 12:37:57.203 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-13 12:37:57.204 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:37:57.204 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-13 12:37:57.204 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-13 12:37:57.204 Df kernel[0:78] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-13 12:37:57.226 Df kernel[0:41d] (apfs) nx_mount:1630: disk1s2 checkpoint search: largest xid 87560, best xid 87560 @ 4
+2026-12-13 12:37:57.226 Df kernel[0:41d] (apfs) nx_mount:1632: disk1s2 reloading after unclean unmount, checkpoint xid 87560, superblock xid 86964
+2026-12-13 12:37:57.234 Df kernel[0:41d] (apfs) nx_mount:1630: disk2 checkpoint search: largest xid 87560, best xid 87560 @ 4
+2026-12-13 12:37:57.234 Df kernel[0:41d] (apfs) nx_mount:1632: disk2 reloading after unclean unmount, checkpoint xid 87560, superblock xid 86964
+2026-12-13 12:37:57.235 Df kernel[0:41d] (apfs) apfs_vfsop_mount:2763: disk2s4 Rooting from snapshot with xid 238.
+2026-12-13 12:37:57.235 Df kernel[0:41d] (apfs) handle_snapshot_mount:1156: disk2s4 mounting snapshot w/snap_xid 238 and sblock oid 0x1fe9a0
+2026-12-13 12:37:57.235 Df kernel[0:41d] (apfs) is_root_hash_authentication_required_osx:387: disk2s4 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-13 12:37:57.236 Df kernel[0:406] (apfs) nx_volume_group_update:793: disk2s4 Set volume (role 0x1) to 58d xid ee
+2026-12-13 12:37:57.237 Df kernel[0:406] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-13 12:37:57.258 Df kernel[0:3a6] (apfs) nx_mount:1630: os.dmg checkpoint search: largest xid 23, best xid 23 @ 9
+2026-12-13 12:37:57.280 Df kernel[0:78] (apfs) is_root_hash_authentication_required_osx:387: os.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-13 12:37:57.283 Df kernel[0:3a6] (apfs) nx_mount:1630: app.dmg checkpoint search: largest xid 38, best xid 38 @ 7
+2026-12-13 12:37:57.285 Df kernel[0:3a6] (apfs) is_root_hash_authentication_required_osx:387: app.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-13 12:37:57.289 Df kernel[0:78] (apfs) nx_mount:1630: os.clone.dmg checkpoint search: largest xid 23, best xid 23 @ 9
+2026-12-13 12:37:57.289 Df kernel[0:78] (apfs) is_root_hash_authentication_required_osx:387: os.clone.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.050970]: NVRM-xnu: STUB nv_acpi_is_battery_present
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.054296]: NVRM-xnu: STUB os_is_vgx_hyper
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.054322]: NVRM-xnu: STUB os_is_nvswitch_present
+2026-12-13 12:37:58.104 Df kernel[0:2f7] [    2.104901]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-13 12:37:58.105 Df kernel[0:2f7] [    2.105343]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-13 12:37:58.107 Df kernel[0:2f7] [    2.107629]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-13 12:37:58.107 Df kernel[0:2f7] [    2.107674]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-13 12:37:58.607 Df kernel[0:2dd] [    2.607826]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-13 12:37:58.607 Df kernel[0:2dd] [    2.607948]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-13 12:37:58.607 Df kernel[0:2dd] [    2.607970]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-13 12:37:58.613 Df kernel[0:44a] [    2.613814]: NVRM: GPU start waits for the firmware volume (/Library/Application Support/xnu-nvg/firmware/620.70.06/ not readable yet)
+2026-12-13 12:37:58.741 Df kernel[0:2f1] (apfs) nx_volume_group_update:793: disk2s1 Set volume (role 0x40) to 402 xid 0
+2026-12-13 12:37:59.114 Df kernel[0:222] [    3.114497]: NVRM: firmware volume wait ended after 500 ms
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266529]: NVRM-xnu: STUB os_get_acpi_rsdp_from_uefi
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266568]: NVRM-xnu: STUB nv_acpi_methods_init
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266570]: NVRM-xnu: STUB nv_acpi_dsm_method
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266573]: NVRM-xnu: STUB nv_acpi_dod_method
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.266691]: NVRM-xnu: STUB os_flush_cpu_cache_all
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.279381]: NVRM-xnu: STUB os_get_grid_csp_support
+2026-12-13 12:37:59.291 Df kernel[0:41d] [    3.279382]: NVRM-xnu: STUB os_is_grid_supported
+2026-12-13 12:37:58.671 Df kernel[0:205] (AppleCredentialManager) ACMTRM-A: resumeSegment: segDeviceLockState_Locked: count=14 totalDuration=40337 startTime=1797183478.
+2026-12-13 12:37:58.945 Df kernel[0:45f] NVRM-xnu: STUB os_cgroup_implementation
+2026-12-13 12:37:58.959 Df kernel[0:473] NVRM-xnu: STUB nv_acpi_ddc_method
+2026-12-13 12:37:59.710 Df kernel[0:637] (apfs) nx_mount:1630: disk4 checkpoint search: largest xid 31, best xid 31 @ 1
+2026-12-13 12:37:59.722 Df kernel[0:49a] (apfs) nx_mount:1630: disk5 checkpoint search: largest xid 31, best xid 31 @ 1
+2026-12-13 12:37:59.723 Df kernel[0:49a] (apfs) is_root_hash_authentication_required_osx:387: disk5s1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-13 12:37:59.723 Df kernel[0:49a] (apfs) is_root_hash_authentication_required_osx:387: disk5s1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-13 12:38:00.684 Df kernel[0:74b] (NVGFramebuffer) NVGFB: storage: device 300080 bytes, display scratch 280064 bytes
+2026-12-13 12:38:00.684 Df kernel[0:74b] (NVGFramebuffer) NVGFB: boot-arg nvgfb=1 (wait 0, pattern 0)
+2026-12-13 12:38:00.685 Df kernel[0:74b] (NVGFramebuffer) NVGFB: flip witnesses: FLIP_OCCURRED events + completion notifier (NVGDisplay)
+2026-12-13 12:38:00.685 Df kernel[0:74b] (NVGFramebuffer) NVGFB: device: heads 4 connectors 7 pitch 256 max 65535x65535 vidmem 1 primary formats 0x9ffffefff vtfb 0x7c00000000+8847360
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 handle 0x100 connected 1 connector 1 type 6 signal 2 phys 3 heads 0xf edid 256 B modes 27 native 0
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 1: 1920x1080 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+ EDID-preferred native(default)
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 2: 1920x1080 @ 99.650 Hz, clock 228000 kHz, htotal 2080 vtotal 1100, flags hs+ vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 3: 1920x1080 @ 84.905 Hz, clock 198500 kHz, htotal 2080 vtotal 1124, flags hs+ vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 4: 1920x1080 @ 59.940 Hz, clock 148350 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 5: 1920x1080 @ 50.000 Hz, clock 148500 kHz, htotal 2640 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 6: 1680x1050 @ 59.954 Hz, clock 146250 kHz, htotal 2240 vtotal 1089, flags hs- vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 7: 1280x1024 @ 75.025 Hz, clock 135000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 8: 1280x1024 @ 60.020 Hz, clock 108000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 9: 1440x900 @ 59.887 Hz, clock 106500 kHz, htotal 1904 vtotal 934, flags hs- vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 10: 1280x960 @ 60.000 Hz, clock 108000 kHz, htotal 1800 vtotal 1000, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 11: 1280x720 @ 60.000 Hz, clock 74250 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 12: 1280x720 @ 59.940 Hz, clock 74180 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 13: 1280x720 @ 50.000 Hz, clock 74250 kHz, htotal 1980 vtotal 750, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 14: 1024x768 @ 75.029 Hz, clock 78750 kHz, htotal 1312 vtotal 800, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 15: 1024x768 @ 70.069 Hz, clock 75000 kHz, htotal 1328 vtotal 806, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 16: 1024x768 @ 60.004 Hz, clock 65000 kHz, htotal 1344 vtotal 806, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 17: 800x600 @ 75.000 Hz, clock 49500 kHz, htotal 1056 vtotal 625, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 18: 800x600 @ 72.188 Hz, clock 50000 kHz, htotal 1040 vtotal 666, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 19: 800x600 @ 60.317 Hz, clock 40000 kHz, htotal 1056 vtotal 628, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 20: 800x600 @ 56.250 Hz, clock 36000 kHz, htotal 1024 vtotal 625, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 21: 720x576 @ 50.000 Hz, clock 27000 kHz, htotal 864 vtotal 625, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 22: 720x480 @ 59.940 Hz, clock 27000 kHz, htotal 858 vtotal 525, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 23: 640x480 @ 75.000 Hz, clock 31500 kHz, htotal 840 vtotal 500, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 24: 640x480 @ 72.000 Hz, clock 31500 kHz, htotal 832 vtotal 520, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 25: 640x480 @ 59.940 Hz, clock 25170 kHz, htotal 800 vtotal 525, flags hs- vs-
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 26: 2880x1620 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 0 mode id 27: 3840x2160 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 1 handle 0x200 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 2 handle 0x400 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 3 handle 0x800 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 4 handle 0x1000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 5 handle 0x2000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: dpy 6 handle 0x4000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-13 12:38:00.743 Df kernel[0:74b] (NVGFramebuffer) NVGFB: audio: connector 1 HDMI connected 1 changes 0x9 (ok)
+2026-12-13 12:38:00.759 Df kernel[0:74b] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:38:00.759 Df kernel[0:74b] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:38:00.759 Df kernel[0:74b] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 33226752
+2026-12-13 12:38:00.765 Df kernel[0:74b] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:38:00.774 Df kernel[0:74b] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:38:00.774 Df kernel[0:74b] (NVGFramebuffer) NVGFB: nvgfbearly: GPU opened before registering: 0x0, lit 1
+2026-12-13 12:38:00.774 Df kernel[0:74b] (NVGFramebuffer) NVGFB: started on NVGDisplayDevice (gpu 0x100)
+2026-12-13 12:38:00.804 Df kernel[0:745] (NVGAccelerator) NVGA: layout de la familia: ok: 27 classes, 0 vtables; macOS 24H241 (Darwin 24.6.0)
+2026-12-13 12:38:00.804 Df kernel[0:745] (NVGAccelerator) NVGA: vtables de la familia: differ: IOGraphicsAccelerator2 0/350, IOAccelResource2 0/79, IOAccelVidMemory 0/69, IOAccelSysMemory 0/66, IOAccelMemoryMap 0/57, IOAccelTask 0/51, IOAccelEventMachineFast2 0/95, IOAccelLegacyDisplayMachine 0/298, IOAccelLegacyDisplayPipe 0/318, IOAccelLegacySurface 0/334, IOAccelGLContext2 0/373, IOAccel2DContext2 0/368, IOAccelCLContext2 0/366, IOAccelVideoContext2 0/366, IOAccelDevice2 0/309, IOAccelSharedUserClient2 0/308, IOAccelCommandQueue 0/337 (virtual functions: this macOS/the driver); shorter: reported only, not a reason to refuse
+2026-12-13 12:38:00.804 Df kernel[0:745] (NVGFramebuffer) NVGFB: K1 boot: holding VGA's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)
+2026-12-13 12:38:00.806 Df kernel[0:745] (NVGAccelerator) NVGA: gpusel: primary=0x100000428(only) 0x100000428:primary,screen,integrated
+2026-12-13 12:38:00.806 Df kernel[0:745] (NVGAccelerator) NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM 620.70.06; Metal sin armar
+2026-12-13 12:38:00.806 Df kernel[0:745] (NVGAccelerator) NVGA: 0.6.9 boot hold: WindowServer espera al armado (tope 75 s)
+2026-12-13 12:38:00.806 Df kernel[0:745] (NVGAccelerator) NVGA: 0.6.4 nvgadesk: armando pantalla y Metal desde el kernel
+2026-12-13 12:38:00.806 Df kernel[0:745] (NVGAccelerator) NVGA: A8 fbreg: framebuffer NVGNVDAFramebuffer publicado, cabeza 0: guardado; cabezas publicadas 0x1
+2026-12-13 12:38:00.806 Df kernel[0:745] (NVGAccelerator) NVGA: A8 fbreg: esperando la publicación de NVGFramebuffer (máquina de pantalla sí, campos de la familia conocidos)
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: K1 nvgadesk: scanout ready after 0 ms; register display before Metal
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: A5: pantalla armada (tabla de NVGFramebuffer: sí) por kernel_task (pid 0)
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: A8 fbreg: framebuffer sin abrir; el cambio de modo espera a que lo abran
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: A8 fbreg: nivel 3: done, cuenta 0 -> 1, cabezas publicadas 0x1 con pipe 0x1, armado (cambio de modo entregado)
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: 0.6.4 nvgadesk: pantalla armada desde el kernel (0), tabla de NVGFramebuffer: sí
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: 0.6.4 nvgadesk: Metal armado desde el kernel (antes de WindowServer)
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: AGDC up on VGA (calls so far 2)
+2026-12-13 12:38:00.806 Df kernel[0:1fb] (NVGAccelerator) NVGA: 0.6.9 boot hold liberado (display and Metal armed); WindowServer puede arrancar
+2026-12-13 12:38:00.806 Df kernel[0:773] (NVGAccelerator) NVGA: AGDC command 0x3 (0 bytes in) unsupported
+2026-12-13 12:38:00.806 Df kernel[0:788] (NVGAccelerator) NVGA: AGDC command 0x941 (48 bytes in) unsupported
+2026-12-13 12:38:00.844 Df kernel[0:792] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1
+2026-12-13 12:38:00.844 Df kernel[0:78f] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1
+2026-12-13 12:38:01.026 E  kernel[0:3d1] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-13 12:38:02.028 E  kernel[0:7f6] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-13 12:38:02.149 Df kernel[0:825] (apfs) handle_revert_to_snapshot:8039: disk2s4 On next mount, volume will revert to snapshot 'com.apple.os.update-MSUPrepareUpdate' w/snap xid 3630
+2026-12-13 12:38:02.157 Df kernel[0:825] (apfs) authapfs_seal_restore:567: disk2s4 broken in xid: 3202, fsroot tree xid: 3623
+2026-12-13 12:38:02.163 Df kernel[0:836] (apfs) revert_to_snapshot:1610: disk2s4 Reverting to snapshot w/xid 3630 and old sblock oid 1989009.
+2026-12-13 12:38:02.530 Df kernel[0:836] (apfs) revert_to_snapshot:1710: disk2s4 DONE reverting to snapshot w/xid 3630
+gpu 0x5e4e       agdc 0x100000461     /NVGADeviceControl
+gpu 0x5e4e      accel 0x100000428     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003f9     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-13 12:38:02.534 Df kernel[0:332] (NVGFramebuffer) NVGFB: power driver: 0x0
+2026-12-13 12:38:02.534 Df kernel[0:332] (NVGFramebuffer) NVGFB: enable: GPU already open, lit 1
+2026-12-13 12:38:02.535 Df kernel[0:760] (NVGFramebuffer) NVGFB: power state 2
+2026-12-13 12:38:02.550 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2026-12-13 12:38:02.550 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x925 (12 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.551 Df kernel[0:332] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-13 12:38:02.947 Df kernel[0:7dd] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:02.947 Df kernel[0:7dd] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:02.969 Df kernel[0:7dd] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:02.969 Df kernel[0:7dd] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:02.971 Df kernel[0:7dd] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:02.971 Df kernel[0:7dd] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:02.977 Df kernel[0:7dd] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:02.977 Df kernel[0:7dd] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:02.982 Df kernel[0:7dd] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:02.982 Df kernel[0:7dd] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:03.287 Df kernel[0:7dd] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:03.287 Df kernel[0:7dd] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:03.799 Df kernel[0:332] (NVGAccelerator) NVGA: NVGA2DContext::blitCopy: sin implementar en A3m; se rechaza
+2026-12-13 12:38:03.850 Df kernel[0:332] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-13 12:38:03.860 Df kernel[0:332] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-13 12:38:03.908 Df kernel[0:332] (NVGFramebuffer) NVGFB: cursor image 32x32 hot 4,4: ok
+2026-12-13 12:38:03.928 Df kernel[0:332] (NVGAccelerator) NVGA: RM open 0x100 0xc1d00016
+2026-12-13 12:38:03.928 Df kernel[0:332] (NVGAccelerator) NVGA: A5: pantalla lista (sin armar)
+2026-12-13 12:38:03.928 Df kernel[0:332] (NVGAccelerator) NVGA: A4: RM abierto (0x0), gpu 0x100, cliente 0xc1d00016
+2026-12-13 12:38:03.928 Df kernel[0:332] (NVGAccelerator) NVGA: compositor (WindowServer, pid 159): registered
+2026-12-13 12:38:03.928 Df kernel[0:332] (NVGAccelerator) NVGA: compositor (WindowServer, pid 159): registered
+2026-12-13 12:38:03.931 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 1 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:03.954 Df WindowServer[159:332] (NVGMetal) NVGMetal: -[NVGMTLTexture setResponsibleProcess:122]: memory stays charged to this process (NVGA has no transfer); logged once
+2026-12-13 12:38:03.981 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 2 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:04.045 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 3 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:04.112 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 4 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:04.123 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 5 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:04.566 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 4 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 3 waits 0 done 3 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 0
+2026-12-13 12:38:05.447 Df kernel[0:1fb] (NVGAccelerator) NVGA: A8 fbreg: nivel 3: done, cuenta 1 -> 1, cabezas publicadas 0x1 con pipe 0x1, cambio de modo entregado otra vez
+2026-12-13 12:38:05.447 Df kernel[0:1fb] (NVGAccelerator) NVGA: A8 fbreg: cambio de modo aplazado, entregado (0)
+2026-12-13 12:38:05.447 Df kernel[0:207] (NVGAccelerator) NVGA: present: txn 4 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 4 waits 0 done 4 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 0
+2026-12-13 12:38:05.467 Df kernel[0:608] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:05.467 Df kernel[0:608] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:05.474 Df kernel[0:5fb] (IOAudioFamily) + IOAudioEngine[<private>]::resumeAudioEngine()
+2026-12-13 12:38:05.474 Df kernel[0:5fb] (IOAudioFamily) - IOAudioEngine[<private>]::resumeAudioEngine() returns 0x0
+2026-12-13 12:38:05.957 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 6 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:06.007 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 7 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:06.052 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 33 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 33 waits 0 done 33 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 0
+2026-12-13 12:38:06.471 Df kernel[0:915] (AppleGraphicsDeviceControl) AGDCC: Unauthorized client 'PerfPowerServices' blocked (IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVGADeviceControl)
+2026-12-13 12:38:04.653 Df kernel[0:207] (NVGAccelerator) NVGA: present: txn 45 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 45 waits 0 done 45 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-13 12:38:05.154 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 60 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 60 waits 0 done 59 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-13 12:38:05.654 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 90 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 90 waits 0 done 89 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-13 12:38:05.716 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 10 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 7680 bytes a row
+2026-12-13 12:38:05.776 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 2 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:06.078 Df kernel[0:332] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-13 12:38:07.417 Df kernel[0:332] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 84.905 Hz, pitch 15360, 33226752 bytes
+2026-12-13 12:38:07.417 Df kernel[0:332] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 3840x2160 buffer, pitch 15360), flip pending 0 (query 0)
+2026-12-13 12:38:07.417 Df kernel[0:332] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 33226752
+2026-12-13 12:38:07.423 Df kernel[0:332] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-13 12:38:07.427 Df kernel[0:332] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-13 12:38:07.428 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 101 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 101 waits 0 done 100 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 2
+2026-12-13 12:38:07.572 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 11 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:07.927 Df kernel[0:1fb] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 118
+2026-12-13 12:38:07.927 Df kernel[0:1fb] (NVGFramebuffer) NVGFB: probe +500 ms: no stable local scanout
+2026-12-13 12:38:07.928 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 119 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 118 waits 0 done 118 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 2
+2026-12-13 12:38:08.445 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 137 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 136 waits 0 done 136 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 2
+2026-12-13 12:38:08.948 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 156 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 155 waits 0 done 155 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 2
+2026-12-13 12:38:09.467 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 173 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 172 waits 0 done 172 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 2
+2026-12-13 12:38:10.315 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 178 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 177 waits 0 done 177 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 2
+2026-12-13 12:38:10.821 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 187 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 186 waits 0 done 186 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 2
+2026-12-13 12:38:10.950 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 12 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:11.003 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 2 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:11.177 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 10 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:11.471 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 193 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 192 waits 0 done 192 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 13 failed 0 plain 2
+2026-12-13 12:38:12.004 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 196 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 195 waits 0 done 195 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 13 failed 0 plain 2
+2026-12-13 12:38:12.506 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 205 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 204 waits 0 done 204 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 13 failed 0 plain 2
+2026-12-13 12:38:12.589 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 7680 bytes a row
+2026-12-13 12:38:12.614 Df kernel[0:205] (AppleCredentialManager) ACMTRM-A: resumeSegment: segDeviceLockState_Unlocked: count=14 totalDuration=41149 startTime=1797183494.
+2026-12-13 12:38:13.005 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 3 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:13.041 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 222 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 221 waits 0 done 221 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 15 failed 0 plain 2
+2026-12-13 12:38:13.054 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 6 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:13.142 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87580 tx stats: # 20 owait 2 2573us finish 19 bar2 20 f 2 enter 412 fq 50 86 208us close 46us prep 468us flush 658us
+2026-12-13 12:38:13.466 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 15 plane 0 imported: alloc 254976 vs granted 258048 (NVGA says 258048), 1024 bytes a row
+2026-12-13 12:38:13.499 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 14 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 3840 bytes a row
+2026-12-13 12:38:13.503 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 14 plane 1 imported: alloc 4147200 vs granted 4149248 (NVGA says 4147200), 3840 bytes a row
+2026-12-13 12:38:13.511 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 7 plane 0 RGBA8Unorm 38x32: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear RGBA8Unorm 38x32 out with rows of 256 bytes at offset 0, not the 160 bytes a row the memory has (alloc 8192)
+2026-12-13 12:38:13.628 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 234 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 234 waits 0 done 234 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 16 failed 0 plain 5
+2026-12-13 12:38:13.634 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 11 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 7680 bytes a row
+2026-12-13 12:38:14.209 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87600 tx stats: # 40 owait 5 5031us finish 39 bar2 40 f 2 enter 16 fq 42 192 643us close 1us prep 124us flush 471us
+2026-12-13 12:38:14.228 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87620 tx stats: # 60 owait 5 5031us finish 59 bar2 60 f 2 enter 1 fq 9 11 29us close 0us prep 59us flush 411us
+2026-12-13 12:38:14.432 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87640 tx stats: # 80 owait 5 5031us finish 79 bar2 80 f 2 enter 39 fq 9 11 68us close 0us prep 206us flush 419us
+2026-12-13 12:38:14.449 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 16 plane 0 imported: alloc 332800 vs granted 335872 (NVGA says 335872), 1664 bytes a row
+2026-12-13 12:38:14.617 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 236 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 236 waits 0 done 236 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 17 failed 0 plain 6
+2026-12-13 12:38:15.118 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 238 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 238 waits 0 done 238 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 17 failed 0 plain 6
+2026-12-13 12:38:15.168 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87660 tx stats: # 100 owait 5 5031us finish 99 bar2 100 f 2 enter 269 fq 21 31 542us close 0us prep 796us flush 937us
+2026-12-13 12:38:15.434 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 17 plane 0 BGRA8Unorm 161x161: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 161x161 out with rows of 768 bytes at offset 0, not the 704 bytes a row the memory has (alloc 123648)
+2026-12-13 12:38:15.497 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 18 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8355840), 7680 bytes a row
+2026-12-13 12:38:15.625 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 250 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 250 waits 0 done 250 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 6
+2026-12-13 12:38:16.619 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 264 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 264 waits 0 done 264 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 6
+2026-12-13 12:38:17.121 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 265 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 265 waits 0 done 265 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 6
+2026-12-13 12:38:17.762 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 268 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 268 waits 0 done 268 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 6
+2026-12-13 12:38:18.313 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 270 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 269 waits 0 done 269 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 6
+2026-12-13 12:38:18.324 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 RGBA16Float 36x40: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear RGBA16Float 36x40 out with rows of 384 bytes at offset 0, not the 288 bytes a row the memory has (alloc 15360)
+2026-12-13 12:38:18.471 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87680 tx stats: # 120 owait 6 4232us finish 119 bar2 120 f 2 enter 131 fq 59 73 262us close 0us prep 326us flush 612us
+2026-12-13 12:38:18.971 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 272 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 272 waits 0 done 272 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 6
+2026-12-13 12:38:19.418 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 20 plane 0 RGBA16Float 38x32: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 20 plane 0 (38x32, 304 bytes a row, 8 per element) for RGBA16Float 38x32: row pitch is not 32-byte aligned
+2026-12-13 12:38:19.929 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 275 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 275 waits 0 done 275 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 7
+2026-12-13 12:38:20.431 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 22 plane 0 BGRA8Unorm 1000x800: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1000x800 out with rows of 4096 bytes at offset 0, not the 4032 bytes a row the memory has (alloc 3276800)
+2026-12-13 12:38:22.363 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 22 plane 0 BGRA8Unorm 1000x800: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1000x800 out with rows of 4096 bytes at offset 0, not the 4032 bytes a row the memory has (alloc 3276800)
+2026-12-13 12:38:22.364 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 276 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 275 waits 0 done 275 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 8
+2026-12-13 12:38:23.000 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 315 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 314 waits 0 done 314 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 8
+2026-12-13 12:38:23.616 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 317 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 317 waits 0 done 317 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 8
+2026-12-13 12:38:23.646 Df kernel[0:953] (NVGAccelerator) NVGA: revoke failed 0x4e470008 0x33
+2026-12-13 12:38:23.646 Df kernel[0:953] (NVGAccelerator) NVGA: revoke failed 0x4e470008 0x33
+2026-12-13 12:38:23.646 Df kernel[0:953] (NVGAccelerator) NVGA: revoke failed 0x4e470009 0x33
+2026-12-13 12:38:23.646 Df kernel[0:953] (NVGAccelerator) NVGA: revoke failed 0x4e470009 0x33
+2026-12-13 12:38:23.694 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 5 plane 0 RGBA8Unorm 38x32: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear RGBA8Unorm 38x32 out with rows of 256 bytes at offset 0, not the 160 bytes a row the memory has (alloc 8192)
+2026-12-13 12:38:24.117 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 321 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 321 waits 0 done 321 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 8
+2026-12-13 12:38:25.096 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 9 plane 0 RGBA8Unorm 38x32: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear RGBA8Unorm 38x32 out with rows of 256 bytes at offset 0, not the 160 bytes a row the memory has (alloc 8192)
+2026-12-13 12:38:25.497 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 325 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 324 waits 0 done 324 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 18 failed 0 plain 8
+2026-12-13 12:38:25.949 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 imported: alloc 8294400 vs granted 8294400 (NVGA says 8294400), 7680 bytes a row
+2026-12-13 12:38:26.001 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 326 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 325 waits 0 done 325 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 8
+2026-12-13 12:38:26.523 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 339 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 338 waits 0 done 338 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 8
+2026-12-13 12:38:26.560 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87700 tx stats: # 140 owait 7 3722us finish 139 bar2 140 f 3 enter 128 fq 91 725 863us close 0us prep 430us flush 615us
+2026-12-13 12:38:26.913 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:26.916 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 19 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:26.920 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 20 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:26.923 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 23 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:26.942 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 19 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:27.018 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 24 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:27.019 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 25 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:27.021 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 26 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:27.026 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 346 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 346 waits 0 done 346 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 13
+2026-12-13 12:38:27.028 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 25 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:27.299 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 28 plane 0 RGBA16Float 38x32: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 28 plane 0 (38x32, 304 bytes a row, 8 per element) for RGBA16Float 38x32: row pitch is not 32-byte aligned
+2026-12-13 12:38:27.532 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 388 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 388 waits 0 done 388 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 13
+2026-12-13 12:38:27.908 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 5 plane 0 imported: alloc 17280000 vs granted 17281024 (NVGA says 18416064), 8000 bytes a row
+2026-12-13 12:38:27.908 Df kernel[0:332] (NVGAccelerator) NVGA: cache: bind at grant/export refused: sin implementar en A3m; se rechaza
+2026-12-13 12:38:27.908 Df kernel[0:332] (NVGAccelerator) NVGA: cache: bind of surface 5 plane 1 refused: 0x80000008
+2026-12-13 12:38:27.908 Df kernel[0:332] (NVGAccelerator) NVGA: cache: the device cache's resource is not bound to this plane: sin implementar en A3m; se rechaza
+2026-12-13 12:38:27.909 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 5 plane 1 RG16Unorm 1920x1080: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 5 plane 1: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 8640000 vs granted 0, asked 8642560)
+2026-12-13 12:38:27.922 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 16 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:27.978 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 10 plane 0 imported: alloc 3072 vs granted 4096 (NVGA says 4096), 128 bytes a row
+2026-12-13 12:38:27.982 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 11 plane 0 imported: alloc 3072 vs granted 4096 (NVGA says 4096), 128 bytes a row
+2026-12-13 12:38:27.989 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 14 plane 0 imported: alloc 15360 vs granted 16384 (NVGA says 16384), 640 bytes a row
+2026-12-13 12:38:28.042 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 395 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 394 waits 0 done 394 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 18
+2026-12-13 12:38:28.169 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 32 plane 0 BGRA8Unorm 134x337: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 134x337 out with rows of 640 bytes at offset 0, not the 576 bytes a row the memory has (alloc 215680)
+2026-12-13 12:38:28.552 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 395 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 395 waits 0 done 395 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 21
+2026-12-13 12:38:29.107 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 45 plane 0 BGRA8Unorm 40x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 40x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:29.236 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 405 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 405 waits 0 done 405 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 23
+2026-12-13 12:38:29.738 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 406 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 406 waits 0 done 405 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 24
+2026-12-13 12:38:29.834 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 19 plane 0 imported: alloc 3072 vs granted 4096 (NVGA says 4096), 128 bytes a row
+2026-12-13 12:38:30.410 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 416 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 415 waits 0 done 415 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 25
+2026-12-13 12:38:30.941 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 418 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 418 waits 0 done 418 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 25
+2026-12-13 12:38:31.033 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87720 tx stats: # 160 owait 8 4001us finish 159 bar2 160 f 8 enter 597 fq 35 49 256us close 0us prep 486us flush 585us
+2026-12-13 12:38:33.011 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 46 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:33.319 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 419 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 418 waits 0 done 418 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 26
+2026-12-13 12:38:34.251 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 430 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 430 waits 0 done 430 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 26
+2026-12-13 12:38:34.517 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87740 tx stats: # 180 owait 8 4001us finish 179 bar2 180 f 21 enter 25 fq 70 96 411us close 0us prep 193us flush 436us
+2026-12-13 12:38:35.075 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 431 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 430 waits 0 done 430 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 26
+2026-12-13 12:38:35.382 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 27 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:35.385 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 48 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:35.386 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:35.391 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 48 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:35.392 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 45 plane 0 BGRA8Unorm 40x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 40x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:35.414 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:35.426 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 50 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:35.427 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 51 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:35.428 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 52 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:35.437 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:35.438 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 51 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:35.531 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 53 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:35.576 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 442 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 442 waits 0 done 442 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 30
+2026-12-13 12:38:35.637 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 55 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:35.684 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 54 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:35.696 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 56 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:35.708 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 57 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:36.014 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 59 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:36.026 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 61 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:36.049 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 63 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:36.083 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 463 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 463 waits 0 done 463 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 30
+2026-12-13 12:38:36.085 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 62 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:36.108 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 58 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:36.589 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 494 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 494 waits 0 done 494 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 30
+2026-12-13 12:38:37.145 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 77 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:37.146 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 78 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:37.147 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 79 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:37.157 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 78 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:37.159 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 507 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 506 waits 0 done 506 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 32
+2026-12-13 12:38:37.661 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 520 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 520 waits 0 done 520 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 32
+2026-12-13 12:38:37.916 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87760 tx stats: # 200 owait 8 4001us finish 199 bar2 200 f 30 enter 186 fq 76 88 340us close 0us prep 702us flush 656us
+2026-12-13 12:38:38.168 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 524 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 523 waits 0 done 523 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 32
+2026-12-13 12:38:38.668 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 565 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 565 waits 0 done 565 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 32
+2026-12-13 12:38:38.892 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:38.894 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:38.898 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 24 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:38.913 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:39.169 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 598 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 598 waits 0 done 598 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:39.689 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 623 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 622 waits 0 done 622 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:40.195 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 644 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 643 waits 0 done 643 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:40.714 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 658 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 657 waits 0 done 657 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:41.214 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 673 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 672 waits 0 done 672 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:41.715 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 692 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 691 waits 0 done 691 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:42.172 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87780 tx stats: # 220 owait 8 4001us finish 219 bar2 220 f 32 enter 18 fq 46 78 290us close 0us prep 119us flush 402us
+2026-12-13 12:38:42.219 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 710 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 710 waits 0 done 710 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 34
+2026-12-13 12:38:42.320 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87800 tx stats: # 240 owait 8 4001us finish 239 bar2 240 f 33 enter 5 fq 18 22 57us close 0us prep 81us flush 375us
+2026-12-13 12:38:42.720 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 736 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 735 waits 0 done 735 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 35
+2026-12-13 12:38:42.765 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87820 tx stats: # 260 owait 8 4001us finish 259 bar2 260 f 34 enter 66 fq 28 44 219us close 0us prep 124us flush 412us
+2026-12-13 12:38:43.220 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 752 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 752 waits 0 done 752 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 35
+2026-12-13 12:38:43.721 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 780 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 779 waits 0 done 779 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 35
+2026-12-13 12:38:43.948 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87840 tx stats: # 280 owait 8 4001us finish 279 bar2 280 f 34 enter 24 fq 25 79 279us close 0us prep 188us flush 432us
+2026-12-13 12:38:44.221 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 795 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 795 waits 0 done 795 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 35
+2026-12-13 12:38:44.722 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 810 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 809 waits 0 done 809 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 35
+2026-12-13 12:38:45.222 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 825 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 825 waits 0 done 825 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 35
+2026-12-13 12:38:45.548 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 26 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:45.550 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 27 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:45.553 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 28 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:45.555 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 27 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:45.565 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 32 plane 0 BGRA8Unorm 134x337: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 134x337 out with rows of 640 bytes at offset 0, not the 576 bytes a row the memory has (alloc 215680)
+2026-12-13 12:38:45.565 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 22 plane 0 BGRA8Unorm 1000x800: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1000x800 out with rows of 4096 bytes at offset 0, not the 4032 bytes a row the memory has (alloc 3276800)
+2026-12-13 12:38:45.729 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 849 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 849 waits 0 done 849 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 37
+2026-12-13 12:38:46.235 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 892 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 892 waits 0 done 892 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 37
+2026-12-13 12:38:46.933 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 927 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 926 waits 0 done 926 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 37
+2026-12-13 12:38:47.364 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 48 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:47.365 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:47.367 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 50 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:47.370 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:47.386 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 51 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:38:47.387 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 52 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:47.388 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 53 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:38:47.392 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 52 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:38:47.433 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 956 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 956 waits 0 done 955 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:47.943 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 998 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 998 waits 0 done 998 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:48.867 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1025 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1025 waits 0 done 1025 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:49.240 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:52.599 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1026 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1025 waits 0 done 1025 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:52.614 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 63 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:52.620 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 58 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:53.163 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1039 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1038 waits 0 done 1038 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:53.731 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1040 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1040 waits 0 done 1040 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:54.232 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1041 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1041 waits 0 done 1040 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:54.785 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1067 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1066 waits 0 done 1066 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:55.293 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1067 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1067 waits 0 done 1067 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:55.400 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 22 plane 0 BGRA8Unorm 1000x800: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1000x800 out with rows of 4096 bytes at offset 0, not the 4032 bytes a row the memory has (alloc 3276800)
+2026-12-13 12:38:55.412 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 RGBA16Float 38x32: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 49 plane 0 (38x32, 304 bytes a row, 8 per element) for RGBA16Float 38x32: row pitch is not 32-byte aligned
+2026-12-13 12:38:55.470 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 61 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:55.981 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1070 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1070 waits 0 done 1070 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:57.580 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:38:57.584 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1071 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1070 waits 0 done 1070 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 41
+2026-12-13 12:38:58.086 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1109 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1108 waits 0 done 1108 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:38:58.590 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1125 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1125 waits 0 done 1125 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:38:58.629 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87860 tx stats: # 300 owait 8 4001us finish 311 bar2 300 f 39 enter 19 fq 16 38 97us close 0us prep 85us flush 384us
+2026-12-13 12:38:59.097 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1158 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1158 waits 0 done 1158 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:38:59.640 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1195 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1194 waits 0 done 1194 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:39:00.097 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 57 plane 0 BGRA8Unorm 105x105: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 105x105 out with rows of 512 bytes at offset 0, not the 448 bytes a row the memory has (alloc 53760)
+2026-12-13 12:39:00.149 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1200 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1199 waits 0 done 1199 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:39:00.737 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 22 plane 0 BGRA8Unorm 1000x800: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1000x800 out with rows of 4096 bytes at offset 0, not the 4032 bytes a row the memory has (alloc 3276800)
+2026-12-13 12:39:00.740 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1205 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1204 waits 0 done 1204 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:39:01.240 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1216 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1216 waits 0 done 1216 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:39:01.348 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 63 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:01.359 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 58 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:01.797 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1229 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1228 waits 0 done 1228 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:39:01.878 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 62 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:02.298 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1246 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1246 waits 0 done 1245 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 43
+2026-12-13 12:39:02.306 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 27 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:39:02.307 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:39:02.309 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 24 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:39:02.314 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:39:02.602 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 26 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:39:02.603 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 28 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:39:02.605 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 48 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:39:02.609 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 28 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:39:02.971 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1270 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1269 waits 0 done 1269 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:03.517 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1284 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1283 waits 0 done 1283 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:04.108 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1288 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1287 waits 0 done 1287 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:04.609 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1305 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1305 waits 0 done 1305 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:05.141 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1313 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1312 waits 0 done 1312 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:05.645 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1322 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1322 waits 0 done 1322 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:06.146 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1344 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1343 waits 0 done 1343 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:06.648 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1368 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1367 waits 0 done 1367 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:07.148 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1394 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1394 waits 0 done 1393 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:07.649 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1418 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1417 waits 0 done 1417 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:08.154 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1434 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1434 waits 0 done 1434 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:08.654 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1450 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1449 waits 0 done 1449 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:09.155 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1466 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1466 waits 0 done 1466 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:09.656 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1482 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1481 waits 0 done 1481 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:10.156 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1505 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1505 waits 0 done 1505 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:10.657 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1527 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1526 waits 0 done 1526 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:11.157 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1558 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1558 waits 0 done 1558 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:11.677 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1580 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1579 waits 0 done 1579 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:12.184 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1603 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1602 waits 0 done 1602 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:12.688 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1620 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1620 waits 0 done 1620 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:13.189 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1636 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1635 waits 0 done 1635 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:13.689 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1651 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1651 waits 0 done 1651 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:14.210 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1677 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1676 waits 0 done 1676 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:14.716 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1692 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1691 waits 0 done 1691 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:15.216 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1707 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1707 waits 0 done 1706 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:15.717 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1722 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1721 waits 0 done 1721 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:15.736 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87880 tx stats: # 320 owait 8 4001us finish 331 bar2 320 f 39 enter 14 fq 26 31 81us close 0us prep 128us flush 513us
+2026-12-13 12:39:16.218 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1738 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1737 waits 0 done 1737 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:16.718 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1759 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1758 waits 0 done 1758 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:17.223 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1781 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1781 waits 0 done 1781 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:17.723 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1798 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1797 waits 0 done 1797 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:18.224 Df kernel[0:787] (NVGAccelerator) NVGA: present: txn 1828 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1828 waits 0 done 1828 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:18.725 Df kernel[0:205] (NVGAccelerator) NVGA: present: txn 1868 base 0 refused 1 (0x0) nosurf 0 full 0 | flips 1867 waits 0 done 1867 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 19 failed 0 plain 47
+2026-12-13 12:39:19.508 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87900 tx stats: # 340 owait 8 4001us finish 351 bar2 340 f 39 enter 10 fq 23 28 105us close 0us prep 140us flush 497us
+2026-12-13 12:39:20.278 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87920 tx stats: # 360 owait 8 4001us finish 371 bar2 360 f 39 enter 16 fq 262 573 1609us close 0us prep 88us flush 430us
+2026-12-13 12:39:25.388 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87940 tx stats: # 380 owait 8 4001us finish 391 bar2 380 f 39 enter 30 fq 105 124 701us close 0us prep 123us flush 956us
+2026-12-13 12:39:38.674 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 8 plane 0 imported: alloc 790272 vs granted 790528 (NVGA says 790528), 2304 bytes a row
+2026-12-13 12:39:38.822 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 27 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-13 12:39:38.824 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:39:38.826 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 51 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-13 12:39:38.828 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 24 plane 0 imported: alloc 878080 vs granted 880640 (NVGA says 880640), 2560 bytes a row
+2026-12-13 12:39:38.831 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 49 plane 0 BGRA8Unorm 44x24: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 44x24 out with rows of 256 bytes at offset 0, not the 192 bytes a row the memory has (alloc 6144)
+2026-12-13 12:39:39.906 Df kernel[0:22e] (apfs) tx_flush:1362: disk2 xid 87960 tx stats: # 400 owait 8 4001us finish 411 bar2 400 f 48 enter 30 fq 25 31 88us close 0us prep 107us flush 422us
+2026-12-13 12:39:40.096 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 52 plane 0 BGRA8Unorm 585x371: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 585x371 out with rows of 2432 bytes at offset 0, not the 2368 bytes a row the memory has (alloc 902272)
+2026-12-13 12:39:40.238 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 52 plane 0 BGRA8Unorm 585x371: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 585x371 out with rows of 2432 bytes at offset 0, not the 2368 bytes a row the memory has (alloc 902272)
+2026-12-13 12:39:41.239 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 13 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:41.310 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 58 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:46.105 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 62 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:47.105 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 58 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)
+2026-12-13 12:39:48.094 Df WindowServer[159:332] (NVGMetal) NVGMetal: presentation: IOSurface 61 plane 0 BGRA8Unorm 1445x736: by the CPU route (a private image the CPU keeps in step); NVGA's routes: the driver lays a linear BGRA8Unorm 1445x736 out with rows of 5888 bytes at offset 0, not the 5824 bytes a row the memory has (alloc 4333568)

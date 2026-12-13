@@ -1,0 +1,77 @@
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+installed /Library/GPUBundles/NVGMetal.bundle frontal 499522ba26ee88ee, normal
+  frontal /Users/ike/xnu-nvg-work/wt-abchess/out/NVGMetal.bundle
+  frontal_sha256 9741b0d0d3990202fd0ae53acb0e40e3d09b78a3f016f88276b3d8b1ee4dfb13
+  20261210T155106Z absent frontal none
+  20261210T170109Z bundle frontal 36de800ee1fa738c
+  20261210T171146Z bundle frontal b85acc6547dca4cc
+  20261210T172822Z bundle frontal b85acc6547dca4cc
+  20261210T183453Z bundle frontal 36de800ee1fa738c
+  20261210T184300Z bundle frontal b85acc6547dca4cc
+  20261210T185600Z bundle frontal 7f74c6a089e1f4a0
+  20261210T195756Z bundle frontal 7985c4e252e9c39e
+  20261210T202741Z bundle frontal 132f06f055f6d1b4
+  20261210T204259Z bundle frontal 8dc84886c99363f6
+  20261210T205706Z bundle frontal 257f11877123574a
+  20261210T205837Z bundle frontal 2a2fc398894aa57c
+  20261210T210131Z bundle frontal 2a2fc398894aa57c
+  20261210T212340Z bundle frontal 839c42e0f575b1a2
+  20261210T214630Z bundle frontal ef1c17395826ad22
+  20261210T223825Z bundle frontal cd24aa43811ae088
+  20261210T230221Z bundle frontal 5cd97c949a718776
+  20261210T232638Z bundle frontal 81e662ce3c3f602b
+  20261210T234505Z bundle frontal 4cca8febae3863d1
+  20261210T235532Z bundle frontal 7f0c5823868d47d1
+  20261211T000958Z bundle frontal 679978606f37da3e
+  20261211T183009Z bundle frontal e933f61fe0407ab1
+  20261211T194450Z bundle frontal 183816496b95e2f6
+  20261211T204542Z bundle frontal 082ba8c9bab9a1ea
+  20261211T213152Z bundle frontal b7b4e3df08627f79
+  20261211T213450Z bundle frontal 7d3ab1b4ba67bf5c
+  20261211T214751Z bundle frontal 011f92de2ccf89a4
+  20261211T223328Z bundle frontal 3bb08c1f1fa781d6
+  20261212T024658Z bundle frontal 85ece66cf5d19578
+  20261212T030026Z bundle frontal 7bfad252c95b8651
+  20261212T083416Z bundle frontal 7bfad252c95b8651
+  20261212T085555Z bundle frontal 2e6a197222fcb01a
+  20261212T094931Z bundle frontal cc1fc052f9654a61
+  20261212T100743Z bundle frontal 0878e4d716f33de9
+  20261212T174632Z bundle frontal 965c5f89d3db1ab1
+  20261212T181447Z bundle frontal 533addd106f5d9a0
+  20261212T181542Z bundle frontal c7c9cc5978bbe51b
+  20261212T182019Z bundle frontal c7c9cc5978bbe51b
+  20261212T184240Z bundle frontal 1f513071c5eaf506
+  20261212T194739Z bundle frontal d8d34f648ad79f7c
+  20261212T195307Z bundle frontal 4ec42d68403ec9c5
+  20261212T213242Z bundle frontal b91e3598d8df0283
+  20261212T230806Z bundle frontal 63dbb9f7c84ae75e
+  20261212T232451Z bundle frontal 7fbf3a672b35d6ad
+  20261212T235532Z bundle frontal 13d44bd55aadf41b
+  20261213T000219Z bundle frontal fbf9e169d16cbb93
+  20261213T001053Z bundle frontal 89b0255e56bc55e2
+  20261213T001742Z bundle frontal 9eac74c9b56e7ce8
+tests rc=0 PASS 41 FAIL 0 UNSUPPORTED 7 | AIR a NIR
+micro rc=0 PASS 12 FAIL 0 UNSUPPORTED 0 | AIR a NIR
+scene rc=0 PASS 1 FAIL 0 UNSUPPORTED 0 | AIR a NIR:
+micro.log:PASS        micro_cb_roundtrip                               386.3 ms  commit to completion handler: empty 66.7 us, one dispatch 70.9 us (p50 of 2000)
+micro.log:PASS        micro_bandwidth                                 1268.6 ms  256 MB: upload 6.7 GB/s, readback 6.6, VRAM copy 295.0 (read+write), fill 311.1, compute copy 301.7
+micro.log:PASS        micro_texture_upload                             239.2 ms  4096x4096 RGBA8: replaceRegion 6.37 GB/s (CPU time), buffer-to-texture blit 6.68 GB/s (GPU time)
+scene.log:RESULT 182.15 FPS (p50 5.455 ms, p99 6.618 ms, 1% low 147.0 FPS)
+WindowServer 159 -> 159
+== k1_collect Sun Dec 13 11:51:47 -05 2026 · últimos 45 min · /Users/ike/xnu-nvg-work/k1/collect-20261213-115147
+boot-args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1 nvgfbgamma=1
+boot: { sec = 1797180535, usec = 393587 } Sun Dec 13 11:48:55 2026
+kexts xnu-nvg cargados: 4
+-- NVG-RMP
+-- NVG-FBR
+-- NVG-ACC
+-- contadores del log (últimos 45 min)
+-- informes de caída/pánico desde el arranque: 0
+-- CPU ahora
+WindowServer CPU: 1.2 %
+apfs unclean: 2
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261213-115147.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261213-115147/summary.txt)
+results: /Users/ike/xnu-nvg/k1-results/todo-20261213-115055
