@@ -2,7 +2,8 @@
 """Porcentaje de paridad de NVG-RMP, NVG-FBR, NVG-ACC y NVG-MTL frente a la referencia (docs/PARIDAD-REFERENCIA.md).
 Método fijo y repetible: cada kext tiene la lista de funciones que la referencia ofrece (las que aplican a este equipo:
 Ryzen sin VT-d, sobremesa, un monitor SDR, Sequoia 24H241). Cada función lleva dos notas:
-  código: 1 hecho y activo, 0.5 hecho pero opt-in / sin enganchar / parcial, 0 no hay
+  código: 1 hecho (activo, u opt-in porque la norma no enciende nada sin K1: el 5.º campo dice el interruptor),
+          0.5 parcial / sin enganchar, 0 no hay
   GPU:    1 validado en un K1 (con dónde), 0.5 validado en parte, 0 sin probar en la tarjeta
 % código = suma código / n; % GPU = suma GPU / n. Actualizar la tabla y ejecutar:  python3 tools/paridad_pct.py > docs/PARIDAD-PORCENTAJE.md"""
 import datetime
@@ -12,11 +13,11 @@ A = {
   ('Eventos, fences y notificaciones del RM (equivalente propio)', 1, 1, 'WS compone, sync 37/37'),
   ('BAR1: mapeos y write-combining por PAT', 1, 1, 'K1 12-dic 10:05: 6,3 GB/s, por defecto (#216)'),
   ('Enlace PCIe / ReBAR (xnvg-pcie)', 1, 0, 'solo lectura, sin leer en K1'),
-  ('ASPM L1', 0.5, 0, 'plan hecho, sin enganchar'),
+  ('ASPM L1', 1, 0, 'L1 en puerto y GPU, deshecho al parar/apagar', 'nvgaspm=1'),
   ('Reset y recuperación de fallos de canal', 1, 0, 'harness host; sin provocar en K1'),
-  ('Suspend/resume con VRAM retenida', 0, 0, 'sin código'),
-  ('Detach y apagado limpios', 0.5, 0, 'cuelga en detach de XnuNvgRM'),
-  ('Política de BAR1 grande arranque/apagado', 0, 0, 'hueco'),
+  ('Suspend/resume con VRAM retenida', 1, 0, 'STANDBY/RESUME del RM, VRAM en archivo temporal paginable, compuerta RMT', 'xnvgpm=1'),
+  ('Detach y apagado limpios', 0.5, 0, 'apagado deshace BAR1/PAT/ASPM; detach cuelga sin datos (falta spindump en el cuelgue)'),
+  ('Política de BAR1 grande arranque/apagado', 1, 0, 'ventana por _CRS sin xnvgbar1 (calcula 0x7c00000000 en el fixture); xnvgbar1 manda'),
   ('Telemetría, NVML y energía (DVFS/boost)', 1, 0.5, 'DVFS ok; boost/NVML bajo carga sin medir'),
  ],
  'NVG-FBR': [
@@ -27,13 +28,13 @@ A = {
   ('Gamma (LUT)', 1, 0, 'nvgfbgamma=1, B5 sin pasar'),
   ('VRR', 1, 0, 'monitor sin VRR: no validable aquí'),
   ('HDR: leer capacidad', 1, 0, 'nvg-hdr sin leer en K1'),
-  ('HDR: emitir', 0, 0, 'falta superficie PQ'),
+  ('HDR: emitir', 1, 0, 'infoframe ST 2084 + BT.2100 desde kIOFBHDRMetaDataAttribute', 'nvgfbhdr=1'),
   ('DPMS', 1, 0, 'sin validar en tarjeta'),
   ('Hotplug', 1, 0.5, 'solo un monitor'),
-  ('Rotación, DSR, surround', 0, 0, 'sin código'),
+  ('Rotación y DSR', 1, 0, 'rrParams del plano + IOFBTransform; DSR 1,5x/2x escalado por la cabeza', 'nvgfbxform=1 / nvgfbdsr=1'),
   ('Multi-head', 0.5, 0, 'solo HDMI probado'),
-  ('Sueño/despertar', 0, 0, 'sin código'),
-  ('Cola de bloques VRAM por clase y borrado por CE', 0, 0, 'hueco'),
+  ('Sueño/despertar', 1, 0, 'cabeza apagada/encendida con el aviso de NVGRM', 'xnvgpm=1'),
+  ('Cola de bloques VRAM por clase y borrado por CE', 1, 0, 'adaptador: PMA del RM + borrado por CE al liberar (norma adaptador-primero)'),
   ('Audio HDMI/DP (publicación de puertos/ELD)', 1, 0, 'PR #167, host'),
  ],
  'NVG-ACC': [
@@ -43,11 +44,11 @@ A = {
   ('Publicación a WS / ruta AGDC', 1, 1, '881/881 cuadros'),
   ('PerformanceStatistics y ritmo de telemetría', 1, 0.5, 'activo; spec 08 sin pruebas'),
   ('Captura / screen sharing', 1, 0, 'sin medir con OBS/Zoom'),
-  ('RMT / pixconv / shapeSurface', 0.5, 0, 'PR #100 borrador'),
-  ('Desalojo de residencia', 0.5, 0, 'paginación del driver opt-in'),
+  ('RMT / pixconv / shapeSurface', 1, 1, 'nvgRmNewClient en NVGRM; K1 21.º (NotificationCenter con dispositivo)'),
+  ('Desalojo de residencia', 0.5, 0, 'adaptador: memoria paginable del driver; falta la reserva de VA que diga el K1', 'NVG_PAGEABLE=1'),
   ('Selección de GPU / multi-GPU', 1, 0, 'gpusel host; una sola GPU'),
   ('Estabilidad en uso largo (0 Xid)', 1, 0.5, 'Xid 69 de ControlCenter abierto'),
-  ('nv12 plano 1 (vídeo sin copia)', 0, 0, 'pendiente'),
+  ('Superficies multiplano (nv12 plano 1)', 1, 0, 'page-off de todos los planos (0.6.31); arreglo sin K1'),
  ],
  'NVG-MTL': [
   ('Compute', 1, 1, 'MetalTest 41/0'),
@@ -56,8 +57,8 @@ A = {
   ('Sincronización y eventos', 1, 1, 'sync 37/37'),
   ('Presentación / WindowServer', 1, 1, 'escritorio acelerado'),
   ('Argument buffers', 1, 1, 'args PASS'),
-  ('Indirect command buffers', 0.5, 0, 'fase 1 CPU'),
-  ('Constantes de función (struct/array no)', 0.75, 0.5, 'escalares/vectores'),
+  ('Indirect command buffers', 0.5, 0, 'codificados por CPU completos; codificación por GPU y rango leído por GPU = fase 2'),
+  ('Constantes de función', 1, 0.5, 'escalares/vectores; struct/array no existen en Metal (rechazo correcto)'),
   ('Teselación', 1, 1, 'por defecto en apps, K1 12-dic'),
   ('Texel buffers', 1, 1, 'texture_buffer_offsets PASS'),
   ('Atómicos de threadgroup', 1, 0.5, 'pb49 medido; MetalTest'),
@@ -65,25 +66,27 @@ A = {
   ('Caché de pipelines y archivos binarios', 1, 1, '#218'),
   ('Gestión de VRAM (working set, paginación del driver)', 1, 0.5, 'paginación opt-in'),
   ('Shaders de WindowServer 24H241 (258 funciones)', 1, None, 'ws_gpu'),
-  ('MetalFX / DLSS', 0.5, 0, 'no prioridad'),
-  ('Ray tracing', 0.5, 0, 'en pausa'),
-  ('Juego Metal real', 0.5, 0, 'no ejecutado'),
+  ('MetalFX / DLSS', 0.5, 0, 'no prioridad (Isaac)'),
+  ('Ray tracing', 0.5, 0, 'en pausa (Isaac)'),
+  ('Juego Metal real', 1, 0, 'solo hardware: falta ejecutarlo'),
  ],
 }
-# Metal 4 no cuenta: MTL4* solo existe en macOS 26 (docs/PENDIENTES.md 3.2). RTD3 (portátiles), DMA/IOMMU (Ryzen sin VT-d),
+# Surround no cuenta (un monitor, una GPU). Metal 4 no cuenta: MTL4* solo existe en macOS 26 (docs/PENDIENTES.md 3.2). RTD3 (portátiles), DMA/IOMMU (Ryzen sin VT-d),
 # DDC/retroiluminación (la KAPI de NVKMS no las expone), fence_table/evwait de la referencia (contrato con NVK) y CUDA
 # (la referencia no lo ofrece) tampoco.
 import sys
 WS = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0   # nota GPU de los shaders de WS (ws_gpu: funciones OK / 258)
 print('# Porcentaje de paridad por kext (%s)\n' % datetime.date.today().isoformat())
-print('Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1 activo, 0,5 opt-in/parcial. GPU: 1 validado en K1.\n')
-print('| Kext | Funciones | % código | % validado en GPU |\n|---|---|---|---|')
+print('Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1 hecho (activo u opt-in hasta su K1), 0,5 parcial. GPU: 1 validado en K1.\n')
+print('| Kext | Funciones | % código | % activo por defecto | % validado en GPU |\n|---|---|---|---|---|')
 rows = []
 for k, items in A.items():
     c = sum(i[1] for i in items); g = sum((WS if i[2] is None else i[2]) for i in items); n = len(items)
-    print('| %s | %d | %d %% | %d %% |' % (k, n, round(100 * c / n), round(100 * g / n)))
+    on = sum(i[1] for i in items if len(i) < 5)
+    print('| %s | %d | %d %% | %d %% | %d %% |' % (k, n, round(100 * c / n), round(100 * on / n), round(100 * g / n)))
 for k, items in A.items():
-    print('\n## %s\n\n| Función | Código | GPU | Nota |\n|---|---|---|---|' % k)
-    for name, c, g, note in items:
+    print('\n## %s\n\n| Función | Código | GPU | Interruptor | Nota |\n|---|---|---|---|---|' % k)
+    for it in items:
+        name, c, g, note = it[:4]; sw = it[4] if len(it) > 4 else 'por defecto'
         g = WS if g is None else g
-        print('| %s | %s | %s | %s |' % (name, ('%g' % c).replace('.', ','), ('%g' % round(g, 2)).replace('.', ','), note))
+        print('| %s | %s | %s | %s | %s |' % (name, ('%g' % c).replace('.', ','), ('%g' % round(g, 2)).replace('.', ','), sw, note))
