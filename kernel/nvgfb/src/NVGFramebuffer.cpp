@@ -1146,14 +1146,18 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     if (s != NVGFB_OK) {
         if (quieted) console_quiet_undo(this);
         FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step);
-        /* The core retained the former allocation on failure. Re-establish
-         * the home aperture when possible; do not claim an external scanout
-         * is a CPU aperture. */
-        if (wasLit && hadAperture && fD->head_on &&
-            (fAperture || (fD->flip.front == 0 && publishAperture()))) {
-            fLit = true;
+        /* The core retained the former allocation and the head kept its configuration on failure: put back exactly
+         * what was there. The aperture is always the home buffer's BAR1 range (also while WindowServer flips its own
+         * surfaces), so it is republished whatever the front is; and the vblank goes back in any case while the head
+         * is on, or WindowServer waits for vblanks that never come (K1 13-dic: a refused DSR mode left the screen black
+         * until a hotplug relit it). */
+        if (wasLit && fD->head_on) {
             vblankRegister();
-            setProperty("NVGFBScanoutReady", kOSBooleanTrue);
+            if (!hadAperture || fAperture || publishAperture()) {
+                fLit = true;
+                setProperty("NVGFBScanoutReady", kOSBooleanTrue);
+            }
+            FBLOG("light refused: former mode %u kept (lit %d, aperture %d)", fD->mode, fLit, fAperture != nullptr);
         }
         return kIOReturnError;
     }

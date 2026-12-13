@@ -1,7 +1,7 @@
 /* tools/k1disp: the K1's display tests without hands (tools/k1_13dic.sh). No sudo.
  *   k1disp rot DEG   rotate NVGFramebuffer to 0/90/180/270 the way System Settings does (IOServiceRequestProbe with
  *                    kIOFBSetTransform: IOFramebuffer stores IOFBTransform and sets the mode again)
- *   k1disp dsr SECS  switch the main display to its largest mode above the current one (NVGFB's DSR modes), hold SECS, put
+ *   k1disp dsr SECS  switch the main display to its SMALLEST mode above the current one (1.5x before 2x) (NVGFB's DSR modes), hold SECS, put
  *                    the old mode back; prints both modes
  *   k1disp now       print the main display's mode
  * Build: clang -O1 -framework IOKit -framework CoreGraphics -framework CoreFoundation k1disp.c -o k1disp */
@@ -45,7 +45,7 @@ int main(int argc, char **argv) {
     size_t cw = CGDisplayModeGetPixelWidth(cur);
     for (CFIndex i = 0; all && i < CFArrayGetCount(all); i++) {
         CGDisplayModeRef m = (CGDisplayModeRef)CFArrayGetValueAtIndex(all, i);
-        if (CGDisplayModeGetPixelWidth(m) > cw && (!best || CGDisplayModeGetPixelWidth(m) > CGDisplayModeGetPixelWidth(best))) best = m;
+        if (CGDisplayModeGetPixelWidth(m) > cw && (!best || CGDisplayModeGetPixelWidth(m) < CGDisplayModeGetPixelWidth(best))) best = m;
     }
     printf("modes: %ld\n", all ? (long)CFArrayGetCount(all) : 0L);
     if (!best) { printf("dsr: no mode above the current one (DSR modes not offered)\n"); return 1; }
@@ -54,8 +54,10 @@ int main(int argc, char **argv) {
     printf("dsr set: %d\n", e);
     sleep((unsigned)atoi(argv[2]));
     CGDisplayModeRef now = CGDisplayCopyDisplayMode(d);
+    int changed = now && CGDisplayModeGetPixelWidth(now) == CGDisplayModeGetPixelWidth(best);
     if (now) { show("dsr now", now); CGDisplayModeRelease(now); }
+    printf("dsr %s\n", changed ? "APPLIED" : "NOT APPLIED (the driver refused the mode)");
     CGError e2 = CGDisplaySetDisplayMode(d, cur, NULL);
     printf("dsr back: %d\n", e2);
-    return e || e2;
+    return (e || e2 || !changed) ? 1 : 0;
 }
