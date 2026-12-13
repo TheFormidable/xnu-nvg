@@ -279,6 +279,31 @@ static int metal(const char *how)
     return ok ? 0 : 1;
 }
 
+/* 0.6.34: {"nvga-present": {"plane-pick": n}}: which IOSurface of a display transaction goes on screen (0 the first, 1 the last) */
+static int plane_pick(const char *how)
+{
+    const long n = strtol(how, NULL, 10);
+    if ((n != 0 && n != 1) || (how[0] != '0' && how[0] != '1')) {
+        fprintf(stderr, "usage: nvga_ctl plane-pick 0|1\n");
+        return 2;
+    }
+    io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+    if (!s) {
+        printf("FAIL  NVGAccelerator no está\n");
+        return 1;
+    }
+    int v = (int) n;
+    CFNumberRef num = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &v);
+    const void *k[1] = { CFSTR("plane-pick") }, *vs[1] = { num };
+    CFDictionaryRef d = CFDictionaryCreate(kCFAllocatorDefault, k, vs, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    kern_return_t kr = IORegistryEntrySetCFProperty(s, CFSTR("nvga-present"), d);
+    CFRelease(d);
+    CFRelease(num);
+    IOObjectRelease(s);
+    printf("%s  plane-pick %d: 0x%x%s\n", kr == KERN_SUCCESS ? "PASS" : "FAIL", v, kr, kr == kIOReturnNotPrivileged ? " (hace falta root)" : "");
+    return kr == KERN_SUCCESS ? 0 : 1;
+}
+
 /* ---- surf (A4) ---- */
 
 static uint32_t pat(uint64_t i, uint32_t seed) { uint32_t x = (uint32_t) (i * 0x9e3779b1u) ^ seed; return x ^ (x >> 15); }
@@ -692,6 +717,8 @@ int main(int argc, char **argv)
         return nvga_ctl_ce(argc, argv);
     if (argc > 2 && !strcmp(argv[1], "metal"))
         return metal(argv[2]);
+    if (argc > 2 && !strcmp(argv[1], "plane-pick"))
+        return plane_pick(argv[2]);
     if (argc > 1 && !strcmp(argv[1], "surf"))
         return surf();
     if (argc > 1 && !strcmp(argv[1], "hold"))
@@ -704,7 +731,7 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "flip"))
         return flip(argc - 2, argv + 2);   /* A5 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl all [--only ..] [--skip ..] [--ce MiB,..] [--frames N] [--idle S] [--max S] [--log DIR] | caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|applegl|nvgl]\n");
+        fprintf(stderr, "usage: nvga_ctl all [--only ..] [--skip ..] [--ce MiB,..] [--frames N] [--idle S] [--max S] [--log DIR] | caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | plane-pick 0|1 | publish [nvgmetal|applegl|nvgl]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
