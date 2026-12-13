@@ -3,7 +3,7 @@
 # Cada borrado lleva "lease": si la rama avanzó desde que se revisó, git NO la borra.
 # Uso: sh tools/limpiar_ramas.sh        (lista y pregunta)   |   sh tools/limpiar_ramas.sh -y
 [ -f "$0" ] && { cd "$(dirname "$0")/.." || exit 1; }   # también vale: git show FETCH_HEAD:tools/limpiar_ramas.sh | sh -s -- -y
-[ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 26; read -r r; [ "$r" = s ] || exit 0; }
+[ "${1:-}" = "-y" ] || { printf 'Borrar %s ramas de origin? [s/N] ' 30; read -r r; [ "$r" = s ] || exit 0; }
 ok=0; skip=0; gone=0
 del() {
     cur=$(git ls-remote origin "refs/heads/$1" 2>/dev/null | cut -f1)
@@ -37,4 +37,8 @@ del claude/s3-dump-fresh-refused ceee0e89b2895c29068ed4ee823d789fab12bc14
 del claude/ws-gpu-paridad 565e3df49fe9d109bc8dcd9963da9d8e3a928e1a
 del claude/ws-gpu-zero 3b59040bff482e0c3117c80912d3642728f8f3d7
 del claude/xid-linear-zeta 95f264eec4fcd66613d1f24fb1015b5b9ad6e8d4
+del claude/air2nvvm-gpu e713936cc9b97ce8423e6711c63bd8c15d6e7b40
+del claude/project-thread-4tylgc 619b0cca828bbabe5ae23d415f1aad301a1d1d71
+del claude/project-thread-9sbiho a70ff33c2c6913424f70633b712a41c766b261bb
+del claude/skip-pipelines 94eb7616ca1b3dab52b68a344d012e590c834042
 echo "hecho: $ok borradas, $skip saltadas, $gone ya inexistentes"
