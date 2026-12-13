@@ -1,0 +1,1 @@
+pendiente 0-10: 2.02315 MB/min; 3-10: 0.486979 cpu medio 12.7182
