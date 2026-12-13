@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // NVGGL E4b-0: an ordinary accelerated OpenGL app (NSOpenGLView, 4.1 core, no software fallback) whose renderer
-// bundle is whatever NVGAccelerator publishes in IOGLBundleName. It draws an orange triangle on blue for 120 frames,
+// bundle is whatever NVGAccelerator publishes in IOGLBundleName. It draws an orange triangle on blue for 120 frames (resized to 384x320 half way),
 // reads the back buffer before each flush, and says which renderer drew and whether NVGGL.bundle is mapped in it.
 // With NVGGL published (sudo nvga_ctl publish nvgl), the GLD calls it causes are in the unified log (nvggl.c).
 //   gl/gld/nvggl/build/gld_spy_probe
@@ -130,6 +130,12 @@ int main(int argc, char **argv)
             NSEvent *ev;
             while ((ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES]))
                 [NSApp sendEvent:ev];
+            if (f == frames / 2) {   /* a window resize half way, as an app's reshape handles it */
+                [w setContentSize:NSMakeSize(384, 320)];
+                [ctx update];
+                glViewport(0, 0, 384, 320);
+                printf("GLD_SPY_PROBE resize at frame %d to 384x320\n", f);
+            }
             [ctx update];
             glGetIntegerv(GL_VIEWPORT, vp);
             glClearColor(0.0f, 0.2f, 0.8f, 1.0f);
@@ -142,7 +148,7 @@ int main(int argc, char **argv)
             if (f == 0)
                 printf("GLD_SPY_PROBE frame 0 cgl %p glerror 0x%x viewport %d,%d,%d,%d\n", (void *) CGLGetCurrentContext(),
                        glGetError(), vp[0], vp[1], vp[2], vp[3]);
-            if (f == 0 || f == frames - 1)
+            if (f == 0 || f == frames / 2 || f == frames - 1)
                 printf("GLD_SPY_PROBE frame %d centre %u,%u,%u,%u corner %u,%u,%u,%u\n", f, c[0], c[1], c[2], c[3], k[0], k[1],
                        k[2], k[3]);
             good += c[0] == 255 && c[1] >= 126 && c[1] <= 129 && c[2] == 0 && k[0] == 0 && k[2] >= 203 && k[2] <= 205;
