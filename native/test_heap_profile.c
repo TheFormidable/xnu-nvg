@@ -118,6 +118,17 @@ int main(void)
         CHECK(gl_tex_va_profile(&v) == 0);
         v.memory = 0; v.alignment = 65536;
         CHECK(gl_tex_va_profile(&v) == 0);
+        v.alignment = 0;
+        static const struct { uint32_t attr, attr2; uint64_t size; int ok; } fv[] = {
+            { 0x11820001u, 0x100005u, 0x600000, 1 }, { 0x11020001u, 5, 0x60000, 1 }, { 0x11820002u, 0x100005u, 0x200000, 1 },
+            { 0x11020002u, 5, 0xb0000, 1 }, { 0x11820004u, 0x100005u, 0x200000, 1 }, { 0x11020004u, 5, 0x10000, 1 },
+            { 0x9821004u, 0x100006u, 0x1600000, 1 }, { 0x11820001u, 0x100005u, 0x110000, 0 }, { 0x11020001u, 6, 0x10000, 0 },
+            { 0xaa820001u, 5, 0x100000, 0 }, { 0x9821004u, 0x100005u, 0x1600000, 0 },
+        };
+        for (unsigned i = 0; i < sizeof fv / sizeof fv[0]; i++) {
+            v.attr = fv[i].attr; v.attr2 = fv[i].attr2; v.size = fv[i].size;
+            CHECK(gl_tex_va_profile(&v) == fv[i].ok);
+        }
     }
     a.attr = 0x22004u; a.type = 1;
     CHECK(heap_extra_profile(&a) == 0);
