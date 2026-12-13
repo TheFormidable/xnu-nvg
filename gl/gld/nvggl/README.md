@@ -9,8 +9,9 @@ trick as NVGMetal's `MetalPluginName`).
   of each entry point are logged with their arguments. For the setup entries, the log also shows the return value and
   which words behind each pointer changed. That tells us which argument of `gldPopulateContextDispatch` /
   `gldUpdateDispatch` is the 975-word dispatch table and what `gldAttachDrawable` / `gldPresentFramebufferData` carry.
-- **E4b-1 (in progress):** `libnvggl_nv.dylib` (`nvggl_nvidia.c`), which the bundle dlopens only in the processes
-  `NVGGL.apps` names, fills the CGL context's table with NVIDIA's GL (`nvggl_fill_dispatch` + `nvg_egl_resolve`, as in
+- **E4b-1:** `libnvggl_nv.dylib` (`nvggl_nvidia.c`), which the bundle dlopens in every app (system processes, i.e.
+  executables under /System/Library, /usr, /bin, /sbin, /Library/Apple, keep Apple's GL; `NVGGL.apps` only holds
+  overrides: `-NAME`, `NAME [present] [DYLIB]`, `*off`), opens NVIDIA's runtime at the first drawable and fills the CGL context's table with NVIDIA's GL (`nvggl_fill_dispatch` + `nvg_egl_resolve`, as in
   E3a). Framebuffer 0 is an NVIDIA FBO of the drawable's size; `present` copies it into Apple's drawable at each flush
   (CPU copy for now; the IOSurface path of E4a next). K1 so far: the probe reports "NVIDIA GeForce RTX 5050/PCIe/SSE2".
 
