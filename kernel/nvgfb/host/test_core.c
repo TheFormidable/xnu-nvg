@@ -49,6 +49,7 @@ static NvBool f_res(struct NvKmsKapiDevice *d, struct NvKmsKapiDeviceResourcesIn
     ri->supportedSurfaceMemoryFormats[NVKMS_KAPI_LAYER_PRIMARY_IDX] =
         (1ull << NvKmsSurfaceMemoryFormatX8R8G8B8) | (1ull << NvKmsSurfaceMemoryFormatA8R8G8B8);
     ri->caps.layer[0].validCompositionModes = 1u << NVKMS_COMPOSITION_BLENDING_MODE_OPAQUE;
+    ri->caps.layer[0].validRRTransforms = 0x7;   /* 0, 90 and 180 degrees; not 270 */
     ri->vtFbBaseAddress = 0xe0000000ull; ri->vtFbSize = 8u << 20;
     ri->caps.numDisplaySemaphores = 4;
     return NV_TRUE;
@@ -535,6 +536,92 @@ int main(void)
     CHECK(nvgfb_head_power(&D, NV_FALSE) == NVGFB_OK && !D.head_on);
     CHECK(!F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive && F.last_cfg.headRequestedConfig[0].modeSetConfig.numDisplays == 1);
     CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
+
+    /* system sleep: dark before the RM's standby, nothing committed while asleep, lit again on buffer 0 at wake */
+    {
+        int commits0 = F.commits;
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D));   /* a flip in flight */
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK && D.asleep && D.wake_lit && !D.head_on && !nvgfb_flip_pending(&D));
+        CHECK(!F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive);
+        commits0 = F.commits;
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_ERR_ASLEEP && F.commits == commits0);
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_ERR_ASLEEP && !D.head_on);
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK && F.commits == commits0);                    /* twice: nothing */
+        CHECK(nvgfb_wake(&D) == NVGFB_OK && !D.asleep && D.head_on && D.flip.front == 0 && D.ext_front == NULL);
+        CHECK(F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive && F.commits == commits0 + 1);
+        CHECK(nvgfb_wake(&D) == NVGFB_OK && F.commits == commits0 + 1);                 /* twice: nothing */
+        /* a head that was dark (display sleep) stays dark after the wake */
+        CHECK(nvgfb_head_power(&D, NV_FALSE) == NVGFB_OK && !D.head_on);
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK && !D.wake_lit);
+        commits0 = F.commits;
+        CHECK(nvgfb_wake(&D) == NVGFB_OK && !D.head_on && F.commits == commits0);
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
+        /* the wake commit refused: reported, the device usable again */
+        CHECK(nvgfb_sleep(&D) == NVGFB_OK);
+        F.refuse_commit = 1;
+        CHECK(nvgfb_wake(&D) == NVGFB_ERR_COMMIT && !D.asleep && !D.head_on);
+        F.refuse_commit = 0;
+        CHECK(nvgfb_head_power(&D, NV_TRUE) == NVGFB_OK && D.head_on);
+        CHECK(nvgfb_sleep(NULL) == NVGFB_ERR_ARGS && nvgfb_wake(NULL) == NVGFB_ERR_ARGS);
+    }
+
+    /* rotation, DSR and HDR10: decorations every commit carries */
+    {
+        const struct NvKmsKapiHeadRequestedConfig *hc = &F.last_cfg.headRequestedConfig[0];
+        const struct NvKmsKapiLayerConfig *pl = &hc->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
+        const NvU32 di = D.active_disp, mi = D.mode;
+        const struct nvgfb_mode *m = &D.disp[di].modes[mi];
+        NvU32 sw, sh, pct[3] = { 150, 200, 90 }, n0 = D.disp[di].nmodes;
+
+        CHECK(D.caps.primary_rr == 0x7);
+        CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_270) == NVGFB_ERR_UNSUPPORTED && D.rot == 0);
+        CHECK(nvgfb_set_rotation(&D, 7) == NVGFB_ERR_ARGS);
+        CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_90) == NVGFB_OK && D.rot == NVKMS_ROTATION_90);
+        nvgfb_src_dims(&D, m, &sw, &sh);
+        CHECK(sw == m->height && sh == m->width);
+        CHECK(nvgfb_light_reallocates(&D, di, mi));                        /* the scanout's sides swap */
+        CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK && D.buf[0].width >= m->height && D.buf[0].height >= m->width);
+        CHECK(pl->rrParams.rotation == NVKMS_ROTATION_90 && pl->srcWidth == m->height && pl->srcHeight == m->width);
+        CHECK(pl->dstWidth == m->kmode.timings.hVisible && pl->dstHeight == m->kmode.timings.vVisible);
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && pl->rrParams.rotation == NVKMS_ROTATION_90 &&
+              pl->srcWidth == m->height);                                   /* flips carry it too */
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 1) == 1);
+        CHECK(nvgfb_set_rotation(&D, NVKMS_ROTATION_0) == NVGFB_OK && nvgfb_light(&D, di, mi) == NVGFB_OK);
+        CHECK(pl->rrParams.rotation == NVKMS_ROTATION_0 && pl->srcWidth == m->width);
+
+        /* HDR10: the infoframe and BT.2100 on the next modeset, SDR again after */
+        struct NvKmsHDRStaticMetadata md;
+        memset(&md, 0, sizeof md);
+        md.maxDisplayMasteringLuminance = 1000; md.maxCLL = 1000; md.maxFALL = 400;
+        CHECK(nvgfb_set_hdr(&D, &md) == NVGFB_OK && D.hdr_on);
+        D.mode = NVGFB_NO_INDEX;   /* force a full modeset */
+        CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK);
+        CHECK(hc->modeSetConfig.hdrInfoFrame.enabled && hc->modeSetConfig.hdrInfoFrame.eotf == NVKMS_INFOFRAME_EOTF_ST2084);
+        CHECK(hc->modeSetConfig.hdrInfoFrame.staticMetadata.maxCLL == 1000 &&
+              hc->modeSetConfig.colorimetry == NVKMS_OUTPUT_COLORIMETRY_BT2100 && hc->flags.hdrInfoFrameChanged);
+        CHECK(nvgfb_set_hdr(&D, NULL) == NVGFB_OK && !D.hdr_on && nvgfb_light(&D, di, mi) == NVGFB_OK);
+        CHECK(!hc->modeSetConfig.hdrInfoFrame.enabled && hc->modeSetConfig.colorimetry == NVKMS_OUTPUT_COLORIMETRY_DEFAULT);
+
+        /* DSR: 1.5x and 2x of the native timing, rendered larger and scaled down by the head */
+        CHECK(nvgfb_add_dsr(&D.disp[di], pct, 3, 32768, 32768) == 2 && D.disp[di].nmodes == n0 + 2);
+        CHECK(nvgfb_add_dsr(&D.disp[di], pct, 3, 32768, 32768) == 0);       /* no duplicates */
+        {
+            const NvU32 nat = D.disp[di].native, big = n0 + 1;
+            const struct nvgfb_mode *b2 = &D.disp[di].modes[big];
+            CHECK(b2->scaled && !b2->native && b2->width == (D.disp[di].modes[nat].width * 2 & ~7u));
+            CHECK(memcmp(&b2->kmode, &D.disp[di].modes[nat].kmode, sizeof b2->kmode) == 0);
+            CHECK(nvgfb_light(&D, di, big) == NVGFB_OK && D.buf[0].width >= b2->width);
+            CHECK(pl->srcWidth == b2->width && pl->dstWidth == b2->kmode.timings.hVisible && pl->srcWidth > pl->dstWidth);
+            CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK);
+        }
+        /* with factors set, every enumeration adds them: a re-enumeration finds the same list */
+        D.dsr_pct[0] = 150; D.dsr_pct[1] = 200; D.dsr_n = 2;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0 && D.disp[di].nmodes == n0 + 2);
+        D.dsr_n = 0;
+        D.disp[di].nmodes = n0;
+        memset(&D.disp[di].modes[n0], 0, 2 * sizeof D.disp[di].modes[0]);
+        CHECK(nvgfb_add_dsr(NULL, pct, 3, 0, 0) == 0);
+    }
 
     /* K1-32: a transient disconnect must not erase published modes, even
      * if the direct query reports offline. Failed queries cannot confirm. */

@@ -740,6 +740,24 @@ unsigned long long nvxnu_kpi_k1_bar1_base(void)
     return base;
 }
 
+int nvxnu_kpi_pm_enabled(void)
+{
+    int on = 0;
+
+    /* opt-in until a K1 validates a sleep/wake cycle: without it the framebuffer keeps refusing system sleep */
+    if (nvxnu_kpi_k1_level() < 1)
+        return 0;
+    return PE_parse_boot_argn("xnvgpm", &on, sizeof(on)) && on == 1;
+}
+
+/* No xnvgbar1 at all on a K1 boot: the place comes from the host bridge's _CRS (nvxnu_bar1_auto.h). */
+int nvxnu_kpi_k1_bar1_auto(void)
+{
+    unsigned long long base = 0;
+
+    return nvxnu_kpi_k1_level() >= 1 && !PE_parse_boot_argn("xnvgbar1", &base, sizeof(base));
+}
+
 unsigned int nvxnu_kpi_cpu_phys_bits(void)
 {
     unsigned int a = 0x80000000u, b, c, d;

@@ -229,6 +229,17 @@ int   nvxnu_kpi_pat(unsigned long long *found, unsigned long long *now, int *cha
 int   nvxnu_kpi_k1_flr_on_failure(void);
 /* D-K32: xnvgbar1=<base> (K1 boots only): where BAR1 is placed after its resize; 0 when not given. */
 unsigned long long nvxnu_kpi_k1_bar1_base(void);
+/* 1 when BAR1's place is to be found from the host bridge's _CRS: a K1 boot (xnvg>=1) with no xnvgbar1 at all
+ * (xnvgbar1=0 turns placement off). */
+int   nvxnu_kpi_k1_bar1_auto(void);
+/* The _CRS resource template of the ACPI host bridge above os_device, copied to buf (at most cap bytes): its length,
+ * or -1 when there is no ACPI node or the method fails. */
+int   nvxnu_kpi_host_crs(void *os_device, unsigned char *buf, unsigned int cap);
+/* System sleep (XnuNvgRM::setPowerState, RM standby/resume): on for K1 boots unless xnvgpm=0. */
+int   nvxnu_kpi_pm_enabled(void);
+/* Pageable kernel memory for the RM's temporary file (VRAM saved over sleep); NULL when out of memory. */
+void *nvxnu_kpi_pageable_alloc(unsigned long long size);
+void  nvxnu_kpi_pageable_free(void *p, unsigned long long size);
 /* The CPU's physical address width (CPUID 0x80000008), 0 when unknown. */
 unsigned int nvxnu_kpi_cpu_phys_bits(void);
 /* One step reached: logged, kept as the service's "xnvg-crumb" property and, with xnvgcrumb=1, written to NVRAM

@@ -414,7 +414,7 @@ static void log_ioctl_failure(const nvxnu_file_t *f, NvU32 cmd, NvU32 size, cons
               f != NULL ? (int)f->pid : -1, cmd, size, why);
 }
 
-int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
+static int rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
 {
     nvxnu_file_t *f = conn;
     nvxnu_gpu_t *g;
@@ -698,4 +698,15 @@ void nvxnu_rmt_map_put(struct nvxnu_map *m)
     if (m->ranges != NULL)
         os_free_mem(m->ranges);
     os_free_mem(m);
+}
+
+/* System sleep: an escape waits while the GPU is being suspended or is asleep (nvxnu_device.c, nvxnu_pm_enter). */
+int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
+{
+    int rc;
+
+    nvxnu_pm_enter();
+    rc = rmt_ioctl(conn, cmd, arg, size);
+    nvxnu_pm_leave();
+    return rc;
 }
