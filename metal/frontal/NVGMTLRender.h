@@ -19,5 +19,6 @@ struct nvg_render_pipeline;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
 - (struct nvg_cmd *)core;
 - (NVGMTLCommandBuffer *)nvgCommandBuffer;
+- (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d;   /* counter samples of the pass, taken again after it ends */
 @end
 #endif

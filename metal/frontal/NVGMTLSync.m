@@ -229,6 +229,29 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
     return ((NVGMTLCounterSampleBuffer *)sb).core;
 }
 
+/* A render pass's sampleBufferAttachments (Unity names one on every pass, Angry Birds K1 12-dic: refusing the pass left
+ * the game black). The samples are real GPU timestamps taken outside the pass: the start indices (vertex and fragment)
+ * before it begins, after the work before it (barrier), and the end indices once it has ended. Stage boundaries inside
+ * a pass are not sampled one by one (supportsCounterSampling: StageBoundary stays NO): each pair brackets the whole
+ * pass, which contains both stages. MTLCounterDontSample skips its index. */
+void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d, BOOL atEnd)
+{
+    for (NSUInteger i = 0; i < 4; i++) {
+        MTLRenderPassSampleBufferAttachmentDescriptor *a = d.sampleBufferAttachments[i];
+        id<MTLCounterSampleBuffer> sb = a.sampleBuffer;
+        if (!sb) continue;
+        const NSUInteger idx[2] = { atEnd ? a.endOfVertexSampleIndex : a.startOfVertexSampleIndex,
+                                    atEnd ? a.endOfFragmentSampleIndex : a.startOfFragmentSampleIndex };
+        struct nvg_counter_buffer *b = NULL;
+        for (int k = 0; k < 2; k++) {
+            if (idx[k] == MTLCounterDontSample) continue;
+            if (!b && !(b = sample_core(cb, sb))) return;
+            [cb keep:sb];
+            nvg_cmd_sample_counter(cb.cmd, b, (uint32_t)MIN(idx[k], (NSUInteger)UINT32_MAX), 1);
+        }
+    }
+}
+
 /* ==== device ======================================================================================================== */
 @implementation NVGMTLDevice (Sync)
 - (id<MTLFence>)newFence { return [[NVGMTLFence alloc] initWithDevice:self]; }

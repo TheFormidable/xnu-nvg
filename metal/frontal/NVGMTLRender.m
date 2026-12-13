@@ -518,10 +518,15 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
     if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
     if ([d getSamplePositions:NULL count:0]) return @"programmable sample positions are not supported";
-    for (NSUInteger i = 0; i < 4; i++)
-        if (d.sampleBufferAttachments[i].sampleBuffer) return @"counter sample buffers on a render pass are not supported yet";
+    /* counter sample buffers: sampled around the pass (NVGMTLSampleRenderPass, NVGMTLSync.m) */
     return nil;
 }
+static BOOL pass_has_samples(MTLRenderPassDescriptor *d)
+{
+    for (NSUInteger i = 0; i < 4; i++) if (d.sampleBufferAttachments[i].sampleBuffer) return YES;
+    return NO;
+}
+void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d, BOOL atEnd);
 
 @implementation NVGMTLCommandBuffer (Render)
 - (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d
@@ -533,8 +538,11 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
         [self failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"render pass: %@", bad)];
         return nil;
     }
+    const BOOL samples = pass_has_samples(d);
+    if (samples) NVGMTLSampleRenderPass(self, d, NO);   /* before the encoder opens: outside the pass */
     NVGMTLRenderCommandEncoder *e = [[NVGMTLRenderCommandEncoder alloc] initWithCommandBuffer:self];
     if (![self beginEncoder:e]) return nil;
+    if (samples) [e nvgSampleAtEnd:[d copy]];
     char why[256];
     if (nvg_render_begin(self.cmd, &p, why, sizeof why)) {
         [self endEncoder:e];
@@ -555,6 +563,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     id _pipeline;   /* the bound pipeline, held so that setting it again costs nothing (Core Animation does per draw) */
     BOOL _skip;     /* it is a placeholder: no draw reaches the core */
     id _dss;        /* the bound depth-stencil state, likewise */
+    MTLRenderPassDescriptor *_samplePass;   /* the pass's counter sample attachments, sampled again at its end */
 }
 @synthesize label = _label;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb
@@ -564,6 +573,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     return self;
 }
 - (struct nvg_cmd *)core { return _c; }
+- (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d { _samplePass = d; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
 - (id<MTLDevice>)device { return _cb.device; }
 - (void)refuse:(NSString *)what
@@ -790,5 +800,6 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 {
     nvg_render_end(_c);
     [_cb endEncoder:self];
+    if (_samplePass) { NVGMTLSampleRenderPass(_cb, _samplePass, YES); _samplePass = nil; }   /* after the pass */
 }
 @end
