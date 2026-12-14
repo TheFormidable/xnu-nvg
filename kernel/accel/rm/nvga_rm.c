@@ -511,8 +511,8 @@ static uint64_t be_now(void *ctx)
 static void be_log(void *ctx, const char *what, uint32_t surface, uint32_t plane, uint64_t a, uint64_t b)
 {
     struct nvga_rm *rm = ctx;
-    (void) b;
     nvga_lg(rm, what, ((uint64_t) surface << 32) | plane, a);
+    if (b) nvga_lg(rm, "  ... b", ((uint64_t) surface << 32) | plane, b);   /* 0.6.36: b was dropped */
 }
 
 /* ---- open / close ---- */

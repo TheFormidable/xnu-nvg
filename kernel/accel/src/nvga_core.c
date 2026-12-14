@@ -214,6 +214,7 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
         p->rm_memory = h; p->vram_bytes = got; g->vram_used += got;
         if (++g->next_block == 0) ++g->next_block;
         p->block = g->next_block;
+        p->writes = 0; p->unwritten_flips = 0;
     }
     if (!(p->valid & NVGA_VALID_VRAM)) {
         if (!(p->valid & NVGA_VALID_SYS)) return NVGA_ST_INVALID;
@@ -357,6 +358,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
             h = &p->holds[k];
             if (++g->next_hold == 0) ++g->next_hold;
             h->id = g->next_hold; h->writer = writer; h->task = task; h->t_open = now(g);
+            p->writes++;
             r->hold = h->id; r->status = NVGA_ST_OK;
             return;
         }
@@ -541,6 +543,7 @@ void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     if (!p || !p->rm_memory) return;
     p->valid = NVGA_VALID_VRAM;   /* the kext's copy engine (or BAR1) wrote it: the system-memory copy is stale */
     g->stats.kernel_writes++;
+    p->writes++;
 }
 
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write)
@@ -554,7 +557,7 @@ uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int wri
     uint32_t st = pageoff(g, p, 0);
     if (st) return st;
     p->cpu_locks++;
-    if (write) p->cpu_write++;
+    if (write) { p->cpu_write++; p->writes++; }
     return NVGA_ST_OK;
 }
 
@@ -626,8 +629,16 @@ uint32_t nvga_present_submit(struct nvga *g, uint32_t head, uint32_t surface, ui
 /* 0.6.34 (full-screen black, K1 13-dic): what a head scans out, when the plane changes and every 64th flip.
  * a = rm_memory << 32 | block; b = valid | grants << 8 | holds << 16 | compositor_owned << 24 | waited << 25 |
  * cpu_locks << 32 | (owner_task != first_writer) << 40 | desc.layout << 48 */
-static void diag_flip(struct nvga *g, uint32_t head, const struct nvga_plane *p, int waited)
+static void diag_flip(struct nvga *g, uint32_t head, struct nvga_plane *p, int waited)
 {
+    /* 0.6.36: a plane on screen that nothing wrote since it got its video memory shows whatever was there before
+     * (an old frame); said at 1, 2, 4, ... flips of such a plane: a = flips so far, b = valid | sys_cookie != 0 << 8 */
+    if (!p->writes) {
+        const uint32_t n = ++p->unwritten_flips;
+        if (!(n & (n - 1)))
+            lg(g, "diag: head scans a plane nothing wrote since it got its video memory (flips, valid)", p, n,
+               (uint64_t) (p->valid & 0xff) | (uint64_t) (p->sys_cookie != 0) << 8);
+    }
     const int changed = g->diag_surface[head] != p->surface || g->diag_plane[head] != p->plane;
     if (!changed && (g->heads[head].stats.flipped & 63)) return;
     g->diag_surface[head] = p->surface; g->diag_plane[head] = p->plane;

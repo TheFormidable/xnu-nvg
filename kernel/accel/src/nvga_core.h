@@ -130,6 +130,9 @@ struct nvga_plane {
      * created the IOSurface (an app renders its drawable before presenting it; WindowServer its own buffers). */
     uint64_t first_writer;
     uint32_t compositor_owned;
+    /* 0.6.36 (Angry Birds, K1 14-dic: old frames when WindowServer swaps its buffers): writes NVGA heard of since the
+     * plane got its video memory (GPU holds, CPU write locks, the kext's own writes), and flips made without any */
+    uint32_t writes, unwritten_flips;
 };
 
 enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED = 2 };
