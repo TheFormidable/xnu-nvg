@@ -411,11 +411,20 @@ static int buf_create(nvg_vdec *d, buf *b, size_t size, VkBufferUsageFlags usage
     return 0;
 }
 
+/* The queue is shared by every decoder of the process (QuickTime runs several sessions at once): vkQueueWaitIdle needs the
+ * same external synchronization as vkQueueSubmit. */
+static void queue_idle(nvg_video *v)
+{
+    pthread_mutex_lock(&v->qmu);
+    v->vk.QueueWaitIdle(v->queue);
+    pthread_mutex_unlock(&v->qmu);
+}
+
 static void session_teardown(nvg_vdec *d)
 {
     nvg_video *v = d->v;
     if (!v->dev || v->lost) return;     /* lost: leaked on purpose, the GPU may still use them */
-    v->vk.QueueWaitIdle(v->queue);
+    queue_idle(v);
     if (d->params) v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL);
     if (d->session) v->vk.DestroyVideoSessionKHR(v->dev, d->session, NULL);
     for (uint32_t i = 0; i < d->nsess_mem; i++) v->vk.FreeMemory(v->dev, d->sess_mem[i], NULL);
@@ -700,7 +709,7 @@ static int rebuild_params(nvg_vdec *d, char *why, size_t wl)
         free(pps);
     }
     if (r) { say(why, wl, "vkCreateVideoSessionParametersKHR: %d", r); return NVG_VIDEO_E_DEVICE; }
-    if (d->params && !v->lost) { v->vk.QueueWaitIdle(v->queue); v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL); }
+    if (d->params && !v->lost) { queue_idle(v); v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL); }
     d->params = np; d->params_dirty = 0;
     return 0;
 }
