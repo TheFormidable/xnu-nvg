@@ -132,6 +132,7 @@ static void bridge_fire(void *ctx, int status)
     }
     b.event.signaledValue = b.value;
 }
+static void bridge_remember(NVGMTLCommandBuffer *cb, NVGMTLBridgeSignal *b);   /* below, with NVGMTLBridgeCommit */
 static void bridge_signal(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t value)
 {
     char why[160];
