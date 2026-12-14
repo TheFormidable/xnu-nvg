@@ -1,0 +1,76 @@
+== r0 260 260 4
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 260 stencil 260 samples 4: ok (166.8 ms)
+NVGMETAL_MSL PASS
+== r0 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 1: ok (141.7 ms)
+NVGMETAL_MSL PASS
+== r0 0 0 4
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 4: ok (6.8 ms)
+NVGMETAL_MSL PASS
+== r0 252 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 252 stencil 0 samples 1: ok (120.2 ms)
+NVGMETAL_MSL PASS
+== r1 250 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 250 stencil 0 samples 1: ok (120.2 ms)
+NVGMETAL_MSL PASS
+== r1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 0 stencil 0 samples 1: ok (7.0 ms)
+NVGMETAL_MSL PASS
+== r1 252 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 252 stencil 0 samples 1: ok (6.8 ms)
+NVGMETAL_MSL PASS
+== r2 250 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 250 stencil 0 samples 1: ok (148.7 ms)
+NVGMETAL_MSL PASS
+== r2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (135.9 ms)
+NVGMETAL_MSL PASS
+== r2+tf2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (124.8 ms)
+NVGMETAL_MSL PASS
+== tv2+r2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (122.1 ms)
+NVGMETAL_MSL PASS
+== tv2+tf2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (114.6 ms)
+NVGMETAL_MSL PASS
+== r1+tf1 0 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf1.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + tf_main: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (147.6 ms)
+NVGMETAL_MSL FAIL
+== tv1+r1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 0 stencil 0 samples 1: ok (124.7 ms)
+NVGMETAL_MSL PASS
+== tv1+tf1 0 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf1.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : tv_main + tf_main: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (132.4 ms)
+NVGMETAL_MSL FAIL
+== tv3+tf3 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv3.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf3.frag.metal color 80 depth 0 stencil 0 samples 1: ok (129.3 ms)
+NVGMETAL_MSL PASS
+== tv4+tf4 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv4.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf4.frag.metal color 80 depth 0 stencil 0 samples 1: ok (128.2 ms)
+NVGMETAL_MSL PASS
+== tv5+tf5 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv5.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf5.frag.metal color 80 depth 0 stencil 0 samples 1: ok (129.2 ms)
+NVGMETAL_MSL PASS
+cold-12568-0.s0.blob
+cold-12568-0.s0.key
+cold-12568-0.s1.blob
+cold-12568-0.s1.key
+cold-12568-0.twin.spv
+cold-12581-0.s0.blob
+cold-12581-0.s0.key
+cold-12581-0.s1.blob
+cold-12581-0.s1.key
+cold-12581-0.twin.spv
+fresh-12568-1.s0.blob
+fresh-12568-1.s0.key
+fresh-12568-1.s1.blob
+fresh-12568-1.s1.key
+fresh-12568-1.twin.spv
+fresh-12581-1.s0.blob
+fresh-12581-1.s0.key
+fresh-12581-1.s1.blob
+fresh-12581-1.s1.key
+fresh-12581-1.twin.spv
