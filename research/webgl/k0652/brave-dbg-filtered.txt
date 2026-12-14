@@ -1,0 +1,20 @@
+installed NVGMetal frontal_sha256 8b2025504e314751 (wt-diario build/nvgmetal-0652, tree contains 9107a6c)
+NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 13827 (registry id 0x1000003f2) for Brave Browser Helper (Aperitif): 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 123139 (registry id 0x1000003f2) for Brave Browser: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+NVGMetal: main0: air2nvvm: [intrinsic] AIR intrinsic not supported yet: air.get_num_samples.i32
+NVGMetal: render pipeline : main0: air2nvvm: [intrinsic] AIR intrinsic not supported yet: air.get_num_samples.i32
+NVGMetal: render pipeline : main0: air2nvvm: [intrinsic] AIR intrinsic not supported yet: air.get_num_samples.i32
+[1346:12412:1214/172009.870103:WARNING:ui/gl/angle_platform_impl.cc:39] Debug.cpp:181 (insertMessage): GL error: HIGH: Error: 0x00000502, in ../../third_party/angle/src/libANGLE/renderer/metal/mtl_pipeline_cache.mm, CreateRenderPipelineState:123. Internal error. Metal error: render pipeline : main0: air2nvvm: [intrinsic] AIR intrinsic not supported yet: air.get_num_samples.i32
+[1346:12412:1214/172009.870141:ERROR:gpu/command_buffer/service/gl_utils.cc:427] [.WebGL-0x124005e0e00] GL_INVALID_OPERATION: Error: 0x00000502, in ../../third_party/angle/src/libANGLE/renderer/metal/mtl_pipeline_cache.mm, CreateRenderPipelineState:123. Internal error. Metal error: render pipeline : main0: air2nvvm: [intrinsic] AIR intrinsic not supported yet: air.get_num_samples.i32
+[1346:12412:1214/172009.870211:ERROR:gpu/command_buffer/service/gl_utils.cc:427] [.WebGL-0x124005e0e00] GL_CONTEXT_LOST_KHR: glFlush: Context has been lost.
+[1346:12412:1214/172009.870254:ERROR:gpu/command_buffer/service/gl_utils.cc:427] [.WebGL-0x124005e0e00] GL_CONTEXT_LOST_KHR: glDebugMessageCallbackKHR: Context has been lost.
+[1346:12412:1214/172009.870266:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1610]   GLES2DecoderPassthroughImpl: Context reset detected after MakeCurrent.
+[1346:12412:1214/172009.870355:ERROR:components/viz/service/gl/exit_code.cc:13] Restarting GPU process due to unrecoverable error. Context was lost.
+[1339:12335:1214/172009.880120:INFO:CONSOLE:0] "[.WebGL-0x124005e0e00] GL_INVALID_OPERATION: Error: 0x00000502, in ../../third_party/angle/src/libANGLE/renderer/metal/mtl_pipeline_cache.mm, CreateRenderPipelineState:123. Internal error. Metal error: render pipeline : main0: air2nvvm: [intrinsic] AIR intrinsic not supported yet: air.get_num_samples.i32", source: https://cznull.github.io/vsbm (0)
+[1339:12335:1214/172009.880187:INFO:CONSOLE:0] "[.WebGL-0x124005e0e00] GL_CONTEXT_LOST_KHR: glFlush: Context has been lost.", source: https://cznull.github.io/vsbm (0)
+[1339:12335:1214/172009.880279:INFO:CONSOLE:0] "[.WebGL-0x124005e0e00] GL_CONTEXT_LOST_KHR: glDebugMessageCallbackKHR: Context has been lost.", source: https://cznull.github.io/vsbm (0)
+[1339:12335:1214/172009.976216:ERROR:content/browser/gpu/gpu_process_host.cc:1036] GPU process exited unexpectedly: exit_code=8704
+[1339:12335:1214/172009.976248:WARNING:content/browser/gpu/gpu_process_host.cc:1495] The GPU process has crashed 1 time(s)
+[1339:12335:1214/172009.985796:INFO:CONSOLE:0] "WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost", source: https://cznull.github.io/vsbm (0)
+NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 13571 (registry id 0x1000003f2) for Brave Browser Helper (Aperitif): 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+[1339:12335:1214/172010.834724:WARNING:content/browser/gpu/gpu_process_host.cc:1058] Reinitialized the GPU process after a crash. The reported initialization time was 809 ms
