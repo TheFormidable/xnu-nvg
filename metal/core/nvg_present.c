@@ -182,9 +182,12 @@ int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surf
         r = p->plane >= 2 ? NVG_SURFACE_RULE_INDEX : nvg_surface_texture_rule(&g, 0, desc->width, desc->height, bytes);
     } else {
         r = nvg_surface_plane_valid(&g, 0);
-        /* another format of the plane's bytes (see nvg_surface_texture_rule): no wider in bytes than the plane */
-        if (!r && (uint64_t)desc->width * bytes > (uint64_t)g.width[0] * g.bytes_per_element[0])
-            r = bytes != g.bytes_per_element[0] ? NVG_SURFACE_RULE_FORMAT : NVG_SURFACE_RULE_SIZE;
+        /* another format of the plane's bytes (see nvg_surface_texture_rule): exactly the plane's row, a whole number of
+         * texels in its pitch; the plane's own format may also be narrower */
+        if (!r && bytes != g.bytes_per_element[0] &&
+            ((uint64_t)desc->width * bytes != (uint64_t)g.width[0] * g.bytes_per_element[0] || g.row_bytes[0] % bytes))
+            r = NVG_SURFACE_RULE_FORMAT;
+        if (!r && bytes == g.bytes_per_element[0] && desc->width > g.width[0]) r = NVG_SURFACE_RULE_SIZE;
         if (!r && desc->height > g.height[0]) r = NVG_SURFACE_RULE_SIZE;
     }
     if (r) {
@@ -1370,8 +1373,12 @@ static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct 
     if (nvg_present_format(desc->pixel_format, &vk, &bpe, &bw, &bh, &name) || !vk || bw != 1 || bh != 1 || !bpe) {
         nvg_say(why, why_len, "pixel format %u has no plain texel to copy by rows", desc->pixel_format); return -1;
     }
-    /* a texel of another size reads the plane's rows as Metal does (another format of the same bytes); the row fit
-     * below is what bounds it */
+    /* a texel of another size reads the plane's rows as Metal does (another format of the same bytes): exactly the plane's
+     * row, a whole number of texels in its pitch */
+    if (p->bytes_per_element && p->bytes_per_element != bpe &&
+        ((uint64_t)desc->width * bpe != (uint64_t)p->width * p->bytes_per_element || p->bytes_per_row % bpe)) {
+        nvg_say(why, why_len, "%s has %u bytes a texel, the plane %u", name, bpe, p->bytes_per_element); return -1;
+    }
     if (!desc->width || !desc->height || (uint64_t)desc->width * bpe > p->bytes_per_row || desc->height > p->height ||
         (p->alloc && p->offset + (uint64_t)p->bytes_per_row * desc->height > p->alloc)) {
         nvg_say(why, why_len, "%s %ux%u does not fit the plane (%u bytes a row x %u)", name, desc->width, desc->height,

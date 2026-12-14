@@ -88,7 +88,14 @@ static void rules(void)
     struct nvg_surface_plane p0 = nv12(6, 0), p1 = nv12(6, 1);
     CHECK(nvg_present_check(&y, &p0, why, sizeof why) == 0);
     CHECK(nvg_present_check(&c, &p1, why, sizeof why) == 0);
-    CHECK(nvg_present_check(&y, &p1, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
+    /* another texel over exactly the plane's bytes a row, as Metal allows (Unity reads the 420v luma plane as RGBA8 a
+     * quarter as wide, K1 14-dic) */
+    struct nvg_texture_desc yq = tdesc(BGRA8, 32, 64), cr = tdesc(R8, 64, 32), cr8 = tdesc(R8, 128, 32), yq_short = tdesc(BGRA8, 32, 32);
+    CHECK(nvg_present_check(&yq, &p0, why, sizeof why) == 0);
+    CHECK(nvg_present_check(&cr8, &p1, why, sizeof why) == 0);                /* the RG8 chroma plane read as R8 */
+    CHECK(nvg_present_check(&y, &p1, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
+    CHECK(nvg_present_check(&cr, &p1, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
+    CHECK(nvg_present_check(&yq_short, &p0, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_texture_desc ysmall = tdesc(R8, 64, 64);
     CHECK(nvg_present_check(&ysmall, &p0, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_surface_plane over = p1; over.offset = 128ull * 32;
@@ -106,6 +113,9 @@ static void rules(void)
     struct nvg_texture_desc l10r = tdesc(BGR10A2, 1920, 1080);
     CHECK(nvg_present_check(&l10r, &p, why, sizeof why) == 0);
     CHECK(nvg_present_check(&l10r, &rgha, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
+    struct nvg_texture_desc r8q = tdesc(R8, 7680, 1080), r8short = tdesc(R8, 4000, 1080);
+    CHECK(nvg_present_check(&r8q, &p, why, sizeof why) == 0);                 /* one plane: BGRA8 read as R8 four times as wide */
+    CHECK(nvg_present_check(&r8short, &p, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_surface_plane l008 = one_plane(11, 100, 50, 128, 1), c08 = one_plane(12, 100, 50, 224, 2);
     struct nvg_texture_desc r8 = tdesc(R8, 100, 50), rg8 = tdesc(RG8, 100, 50);
     CHECK(nvg_present_check(&r8, &l008, why, sizeof why) == 0);
@@ -1054,6 +1064,11 @@ static void cpu_route_tests(void)
     CHECK(nvg_present_texture_create(d, &big, &pl, &bad_st, why, sizeof why) == -1 && !bad_st && strstr(why, "does not fit"));
     struct nvg_texture_desc f16 = tdesc(RGBA16F, W, H);
     CHECK(nvg_present_texture_create(d, &f16, &pl, &bad_st, why, sizeof why) == -1 && !bad_st && strstr(why, "bytes a texel"));
+    /* the plane's bytes a row read as another texel (R8 four times as wide): the CPU route holds it too */
+    struct nvg_texture_desc r8w = tdesc(R8, W * 4, H);
+    struct nvg_surface_texture *r8_st = NULL;
+    CHECK(nvg_present_texture_create(d, &r8w, &pl, &r8_st, why, sizeof why) == 0 && r8_st);
+    if (r8_st) nvg_present_texture_destroy(d, r8_st);
 
     /* 6. the cache is bounded: more idle images than NVG_PRESENT_P3_KEEP_MAX lose the oldest; after NVG_PRESENT_P3_KEEP_NS
      *    the rest go at the next texture */

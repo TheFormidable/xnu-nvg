@@ -17,6 +17,8 @@ int main(void)
     assert(nvg_surface_texture_rule(&g, 1, 16, 4, 1) == NVG_SURFACE_RULE_FORMAT);
     assert(nvg_surface_texture_rule(&g, 0, 8, 4, 4) == NVG_SURFACE_RULE_OK);      /* RGBA8 view of 8-bit luma */
     assert(nvg_surface_texture_rule(&g, 0, 8, 3, 4) == NVG_SURFACE_RULE_SIZE);
+    assert(nvg_surface_texture_rule(&g, 1, 32, 4, 1) == NVG_SURFACE_RULE_OK);      /* R8 view of the RG8 chroma plane */
+    assert(nvg_surface_texture_rule(&g, 0, 9, 4, 4) == NVG_SURFACE_RULE_FORMAT);   /* not exactly the plane's row */
     g.offset[1] = 64;
     assert(nvg_surface_texture_rule(&g, 0, 32, 4, 1) == NVG_SURFACE_RULE_OVERLAP);
     g.offset[1] = 256; g.row_bytes[0] = 31;
