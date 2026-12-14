@@ -549,7 +549,11 @@ void NVGFramebuffer::publishAudio()
     }
     if (fXformArg) {   /* rotation by WindowServer: CoreDisplay proposes rotated timings (validateDetailedTiming) */
         IODisplayScalerInformation si = {};
-        si.scalerFeatures = kIOScaleCanRotate;
+        /* a turned desktop (1080x1920 on a 1920x1080 raster) is smaller on one axis and larger on the other: CoreDisplay
+         * only builds it when the scaler claims both up- and down-sampling besides rotation, as the reference publishes
+         * (K1 14-dic: every timing it proposed had flags 0x0). Scaled desktops without rotation stay refused in
+         * validateDetailedTiming (nvgfb_dtrot_verdict), so the head scaler is never used. */
+        si.scalerFeatures = kIOScaleCanUpSamplePixels | kIOScaleCanDownSamplePixels | kIOScaleCanRotate;
         const NvU32 mx = fD->caps.max_w > fD->caps.max_h ? fD->caps.max_w : fD->caps.max_h;   /* a turned raster fits too */
         si.maxHorizontalPixels = mx; si.maxVerticalPixels = mx;
         setProperty(kIOFBScalerInfoKey, &si, sizeof si);
@@ -1518,13 +1522,13 @@ void NVGFramebuffer::rotFire(thread_call_param_t p, thread_call_param_t)
     NVGFramebuffer *me = (NVGFramebuffer *)p;
     if (!me->fStopping) {
         if (me->publishRotatedSizes()) {
-            /* CoreDisplay built the mode list before the sizes were there. A probe is not enough (K1 14-dic: "changed
-             * 0x0", no new list): send a connection change, as the reference does on the first frame of a rotated
-             * head, once per rotation; then look once more after 1 s in case the rebuild replaced the attributes. */
+            /* CoreDisplay built the mode list before the sizes were there: ask it to look again, once per rotation,
+             * then look once more after 1 s in case WindowServer replaced the attributes. Not a connection change:
+             * K1 14-dic (0642) WindowServer stopped presenting (black) after one, until the rotation was undone. */
             if (!me->fRotProbed && me->fRotSizesOurs) {
                 me->fRotProbed = true;
-                FBLOG("rotation 0x%x: sizes in place after %u tries, connection change sent", (unsigned)me->fXform, me->fRotTries);
-                me->notifyConnection(true);
+                const IOReturn r = me->requestProbe(kIOFBUserRequestProbe);
+                FBLOG("rotation 0x%x: sizes in place after %u tries, probe 0x%x", (unsigned)me->fXform, me->fRotTries, r);
                 me->fRotTries = 0;
                 uint64_t dl; clock_interval_to_deadline(1000, kMillisecondScale, &dl);
                 me->retain(); if (thread_call_enter_delayed(me->fRotCall, dl)) me->release();
