@@ -1,0 +1,48 @@
+# Caída Minecraft 26.4 17:36:27 (java pid 7205), MoltenVK sobre NVGMetal
+## latest.log (errores)
+[17:36:19] [Download-1/ERROR]: Failed to fetch Realms feature flags
+[17:36:22] [Worker-Main-1/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>.
+[17:36:22] [Worker-Main-8/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>.
+[17:36:22] [Worker-Main-6/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>.
+[17:36:22] [Worker-Main-9/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>.
+[17:36:22] [Worker-Main-11/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>.
+[17:36:22] [Worker-Main-10/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>.
+[17:36:26] [Worker-Main-2/ERROR]: VK_ERROR_INITIALIZATION_FAILED: Render pipeline compile failed (Error code 3):
+render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<int>.
+[17:36:26] [Render thread/ERROR]: Unreported exception thrown!
+java.util.concurrent.CompletionException: java.lang.IllegalStateException: VK_ERROR_INITIALIZATION_FAILED: Can't compile pipeline minecraft:pipeline/terrain_solid_improved_fog_multi_draw
+Caused by: java.lang.IllegalStateException: VK_ERROR_INITIALIZATION_FAILED: Can't compile pipeline minecraft:pipeline/terrain_solid_improved_fog_multi_draw
+## NVGMetal (java) rechazos (log show)
+2026-12-14 17:36:18.285 Df java[7205:ba79] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d0029f object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-14 17:36:18.285 Df java[7205:ba79] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d0029f object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-14 17:36:18.285 Df java[7205:ba79] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-14 17:36:18.338 Df java[7205:ba79] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-14 17:36:20.406 Df java[7205:ba79] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #8: NVG_CONTROL_REFUSED client=0xc1d0029f object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-14 17:36:20.407 Df java[7205:ba79] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #10: NVG_CONTROL_REFUSED client=0xc1d0029f object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-14 17:36:22.320 Df java[7205:beb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.320 Df java[7205:beb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.320 Df java[7205:beb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.321 Df java[7205:beb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.321 Df java[7205:beb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.321 Df java[7205:beb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.508 Df java[7205:beb2] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.508 Df java[7205:beb2] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.508 Df java[7205:beb2] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.684 Df java[7205:bf15] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.684 Df java[7205:bf15] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.684 Df java[7205:bf15] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.686 Df java[7205:bf15] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.686 Df java[7205:bf15] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.686 Df java[7205:bf15] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.862 Df java[7205:baac] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.862 Df java[7205:baac] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:22.862 Df java[7205:baac] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<uint>
+2026-12-14 17:36:26.316 Df java[7205:bf92] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: main0: air2nvvm: [resource] texture type texturebuffer_1d<int>
+2026-12-14 17:36:26.316 Df java[7205:bf92] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<int>
+2026-12-14 17:36:26.316 Df java[7205:bf92] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : main0: air2nvvm: [resource] texture type texturebuffer_1d<int>
