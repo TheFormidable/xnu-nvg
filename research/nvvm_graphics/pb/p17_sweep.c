@@ -10,7 +10,7 @@
  * NNN-<model>-cNNN and keeps the driver from reusing an earlier compile. Dynamic rendering: no render pass objects.
  * tools/state_sweep.py joins the two. Included by test_pipeline_binary.c. */
 
-enum { SW_F = 1, SW_U, SW_R, SW_D, SW_K, SW_Z, SW_N, SW_A, SW_B, SW_C, SW_E, SW_G, SW_H };   /* fragment shader: swf, swu, swr, swd, swk, swz, swn, swa, swb, swc, swe, swg, swh; 0 none (rasterizer discard) */
+enum { SW_F = 1, SW_U, SW_R, SW_D, SW_K, SW_Z, SW_N, SW_A, SW_B, SW_C, SW_E, SW_G, SW_H, SW_I, SW_J };   /* fragment shader: swf, swu, swr, swd, swk, swz, swn, swa, swb, swc, swe, swg, swh, swi, swj (both behind sv2.vert); 0 none (rasterizer discard) */
 struct sw_cfg {
     const char *what;
     int fs;
@@ -81,6 +81,9 @@ static const struct sw_cfg sw_cfgs[] = {
     { "1 RGBA8 (swe: FragCoord.z, o2)", SW_E, 1, { RGBA8 }, { F4 } },
     { "1 RGBA8 (swg: FragCoord.z, flat o0)", SW_G, 1, { RGBA8 }, { F4 } },
     { "1 RGBA8 (swh: FragCoord.z alone)", SW_H, 1, { RGBA8 }, { F4 } },
+    /* pb32d: Graphite's interface (flat uint, noperspective vec4, vec2, float, float) behind sv2.vert */
+    { "1 RGBA8 (sv2+swi: five varyings, FragCoord.xy)", SW_I, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 (sv2+swj: k, c, FragCoord.xy)", SW_J, 1, { RGBA8 }, { F4 } },
 };
 
 /* a copy of the module with every "main" (OpEntryPoint and OpName: the words 'main', 0) renamed */
@@ -100,15 +103,17 @@ static int p17(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa) {
         { swr_spv, sizeof swr_spv }, { swd_spv, sizeof swd_spv }, { swk_spv, sizeof swk_spv },
         { swz_spv, sizeof swz_spv }, { swn_spv, sizeof swn_spv },
         { swa_spv, sizeof swa_spv }, { swb_spv, sizeof swb_spv }, { swc_spv, sizeof swc_spv }, { swe_spv, sizeof swe_spv },
-        { swg_spv, sizeof swg_spv }, { swh_spv, sizeof swh_spv } };
+        { swg_spv, sizeof swg_spv }, { swh_spv, sizeof swh_spv },
+        { swi_spv, sizeof swi_spv }, { swj_spv, sizeof swj_spv } };
     int bad = 0; unsigned n = sizeof sw_cfgs / sizeof *sw_cfgs;
     for (unsigned k = 0; k < n; k++) {
         const struct sw_cfg *f = &sw_cfgs[k];
         char name[5]; snprintf(name, sizeof name, "c%03u", k);
         printf("P17 cfg %03u %s\n", k, f->what); fflush(stdout);
-        uint32_t *vw = sw_renamed(sw_spv, sizeof sw_spv, name), *fw = f->fs ? sw_renamed(fsrc[f->fs].p, fsrc[f->fs].n, name) : NULL;
+        const uint32_t *vsrc = f->fs >= SW_I ? sv2_spv : sw_spv; size_t vbytes = f->fs >= SW_I ? sizeof sv2_spv : sizeof sw_spv;
+        uint32_t *vw = sw_renamed(vsrc, vbytes, name), *fw = f->fs ? sw_renamed(fsrc[f->fs].p, fsrc[f->fs].n, name) : NULL;
         if (!vw || (f->fs && !fw)) FAIL("P17 memory");
-        VkShaderModuleCreateInfo vci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof sw_spv, vw };
+        VkShaderModuleCreateInfo vci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, vbytes, vw };
         VkShaderModuleCreateInfo fci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, f->fs ? fsrc[f->fs].n : 0, fw };
         VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
         if (CreateShaderModule(dev, &vci, NULL, &vs) || (f->fs && CreateShaderModule(dev, &fci, NULL, &fs))) FAIL("P17 %03u modules", k);
