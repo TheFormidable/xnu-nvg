@@ -531,6 +531,9 @@ static TexInfo parseTexType(const std::string &tn) {
       {"texture1d", "1d"}, {"texture1d_array", "1darray"}, {"texture2d", "2d"}, {"texture2d_array", "2darray"},
       {"texture3d", "3d"}, {"texturecube", "cube"}, {"texturecube_array", "cubearray"}, {"texture2d_ms", "2dms"},
       {"texture2d_ms_array", "2dmsarray"}, {"texture_buffer", "buffer"}};
+  // texture buffers are spelled texture_buffer<T> in Metal source, but the runtime compiler of macOS 15 names the
+  // argument texturebuffer_1d<T> (MoltenVK's texel buffers, Minecraft 26.4 terrain, K1 14-dic): the same resource
+  if (base == "texturebuffer_1d" || base == "texture_buffer_1d" || base == "texturebuffer") base = "texture_buffer";
   auto it = dims.find(base);
   if (it == dims.end()) fail("resource", "texture type " + tn);
   t.dim = it->second;
@@ -964,29 +967,36 @@ struct Lower {
         if (offset) {
           // NVIDIA's own lowering of textureGatherOffset (CPU oracle, 2026-12-04: a constant and a run-time offset
           // alike): llvm.nvvm.tex.gather.offset.<ty>(mode, h, 0, u, v, w, layer, ox, oy, oz, component)
-          if (ref) fail("intrinsic", "compare gather with an offset");
+          // with a reference (textureGatherOffset of a shadow sampler, CPU oracle 14-dic): gather.compare.offset
+          // (mode, h, 0, u, v, w, layer, ox, oy, oz, component 0, ref)
+          Value *rf = ref ? a.back() : nullptr;
+          if (ref) { a.pop_back(); ty.pop_back(); }
           a.pop_back(); ty.pop_back();
           for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
-          a.push_back(B.getInt32(gatherComp)); ty.push_back(I32);
+          a.push_back(B.getInt32(ref ? 0 : gatherComp)); ty.push_back(I32);
           fn = "llvm.nvvm.tex.gather.offset." + sfx;
+          if (ref) { a.push_back(rf); ty.push_back(F32); fn = "llvm.nvvm.tex.gather.compare.offset." + sfx; }
         }
         r = B.CreateCall(X.decl(fn, rt, ty), a);
       } else if (grad) {
         std::vector<Value *> a = {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, li};
         std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32};
         for (Value *d : {ddx, ddy}) for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? fcomp(d, c) : UndefValue::get(F32)); ty.push_back(F32); }
-        if (offset || ref) fail("intrinsic", "gradient sample with an offset or a reference");
-        r = B.CreateCall(X.decl("llvm.nvvm.tex.fetch.grad." + sfx, rt, ty), a);
+        // NVIDIA's lowering of textureGrad{,Offset} on plain and shadow samplers (CPU oracle 14-dic): offsets after the
+        // gradients, the reference last: tex.fetch[.compare].grad[.offset]
+        if (offset) for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
+        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); }
+        r = B.CreateCall(X.decl(std::string("llvm.nvvm.tex.fetch.") + (ref ? "compare." : "") + "grad" + (offset ? ".offset." : ".") + sfx, rt, ty), a);
       } else {
         std::vector<Value *> a = {B.getInt32(mode), h, B.getInt64(0), u, v, w, li, lf};
         std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32, F32};
         std::string fn = "llvm.nvvm.tex.fetch." + sfx;
         if (offset) {
-          if (ref) fail("intrinsic", "compare sample with an offset");
           for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
           fn = "llvm.nvvm.tex.fetch.offset." + sfx;
         }
-        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = "llvm.nvvm.tex.fetch.compare." + sfx; }
+        // the reference goes last, after the offsets when there are some (CPU oracle 14-dic: tex.fetch.compare.offset)
+        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = std::string("llvm.nvvm.tex.fetch.compare.") + (offset ? "offset." : "") + sfx; }
         r = B.CreateCall(X.decl(fn, rt, ty), a);
       }
       return texResult(ci, r);
@@ -1133,8 +1143,16 @@ struct Lower {
       if (quad) b = B.CreateAnd(B.CreateLShr(b, B.CreateAnd(X.sreg(12), B.getInt32(~3u))), B.getInt32(0xf));
       return B.CreateZExt(b, ci->getType());
     }
-    if (op == "all") return quad ? fail("intrinsic", "quad_all"), nullptr : vote(0, arg(0));
-    if (op == "any") return quad ? fail("intrinsic", "quad_any"), nullptr : vote(1, arg(0));
+    if ((op == "all" || op == "any") && quad) {
+      // the lanes of this thread's quad in the warp ballot: any = some active lane of the quad has it, all = every
+      // active lane of the quad has it (the active ones are the quad's lanes of ballot(true))
+      auto q = [&](Value *p) { return B.CreateAnd(B.CreateLShr(ballot(p), B.CreateAnd(X.sreg(12), B.getInt32(~3u))), B.getInt32(0xf)); };
+      Value *p = B.CreateICmpNE(B.CreateZExt(arg(0), X.i32()), B.getInt32(0));
+      Value *r = op == "any" ? B.CreateICmpNE(q(p), B.getInt32(0)) : B.CreateICmpEQ(q(p), q(B.getTrue()));
+      return B.CreateZExtOrTrunc(r, ci->getType());
+    }
+    if (op == "all") return vote(0, arg(0));
+    if (op == "any") return vote(1, arg(0));
     if (op == "is_first") {
       Value *first = B.CreateBinaryIntrinsic(Intrinsic::cttz, ballot(B.getTrue()), B.getTrue());
       return B.CreateICmpEQ(X.sreg(12), first);

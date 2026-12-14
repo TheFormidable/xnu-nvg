@@ -169,6 +169,16 @@ static void refusals(struct nvg_device *d)
     CHECK(refused(d, desc2(NVG_TEX_CUBE, RGBA8, 16, 8, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "square"));
     CHECK(refused(d, desc2(NVG_TEX_2D, 9999, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "MTLPixelFormat"));
     CHECK(refused(d, desc2(NVG_TEX_2D, RGBA8_SRGB, 16, 16, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE), "STORAGE"));
+    {   /* Apple's XR on the GPU only: a Private one is made, a Shared one refuses CPU access */
+        char why[256];
+        struct nvg_texture *xr = NULL;
+        struct nvg_texture_desc xd = desc2(NVG_TEX_2D, 552 /* BGRA10_XR */, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_SHARED);
+        CHECK(nvg_texture_create(d, &xd, &xr, why, sizeof why) == 0 && xr);
+        uint8_t px[16 * 8] = { 0 };
+        const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { 16, 1, 1 };
+        CHECK(nvg_texture_replace(d, xr, 0, 0, o, sz, px, sizeof px, 0, why, sizeof why) != 0 && strstr(why, "XR"));
+        nvg_texture_destroy(d, xr);
+    }
     CHECK(refused(d, desc2(NVG_TEX_2D, 31 /* RG8Unorm_sRGB */, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "Apple"));
     struct nvg_texture_desc ms = desc2(NVG_TEX_2D_MS, RGBA8, 32, 32, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE);
     ms.sample_count = 4;
