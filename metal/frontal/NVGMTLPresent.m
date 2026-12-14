@@ -281,6 +281,80 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 /* out of the commit hook's list while the surface (its seed) is still alive; NVGMTLBuffer's dealloc then destroys it */
 - (void)dealloc { nvg_present_buffer_forget(_dev.core, _st); _st = NULL; if (_surface) CFRelease(_surface); }
 @end
+/* A texture over a buffer whose rows the driver cannot alias (row pitch other than its 128 B, or an offset its image memory
+ * cannot take): a private image kept in step with the buffer by GPU copies at each command buffer that uses it
+ * (nvg_present_buffer_view_create). K1 0648: 159 such refusals in WindowServer (pitch 32/64/192/1984, offset 1968), which
+ * the reference driver's driver aliases. CPU access goes to the buffer's bytes, as Metal's alias does. */
+@interface NVGMTLBufferViewTexture : NVGMTLTexture
+@end
+@implementation NVGMTLBufferViewTexture {
+    NVGMTLDevice *_vdev;
+    struct nvg_buffer_view *_v;
+    uint8_t *_bytes;                 /* the buffer's contents at the texture's offset (NULL: a Private buffer) */
+    NSUInteger _bpr, _bpe;
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device view:(struct nvg_buffer_view *)v descriptor:(MTLTextureDescriptor *)d
+                         bytes:(uint8_t *)bytes bytesPerRow:(NSUInteger)bpr texel:(NSUInteger)bpe
+{
+    if (!(self = [super initWithDevice:device texture:nvg_present_buffer_view_texture(v) descriptor:d])) return nil;
+    _vdev = device; _v = v; _bytes = bytes; _bpr = bpr; _bpe = bpe;
+    return self;
+}
+- (void)destroyCore { nvg_present_buffer_view_destroy(_vdev.core, _v); _v = NULL; }
+- (void)dealloc { [self destroyCore]; }
+static BOOL view_region(MTLRegion r, NSUInteger level, NSUInteger slice, id<MTLTexture> t)
+{
+    return !level && !slice && r.origin.z == 0 && r.size.depth == 1 && r.origin.x + r.size.width <= t.width &&
+           r.origin.y + r.size.height <= t.height;
+}
+- (void)replaceRegion:(MTLRegion)region mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice withBytes:(const void *)bytes
+          bytesPerRow:(NSUInteger)bpr bytesPerImage:(NSUInteger)bpi
+{
+    if (!_bytes || !view_region(region, level, slice, self)) {
+        [super replaceRegion:region mipmapLevel:level slice:slice withBytes:bytes bytesPerRow:bpr bytesPerImage:bpi]; return;
+    }
+    for (NSUInteger y = 0; y < region.size.height; y++)
+        memcpy(_bytes + (region.origin.y + y) * _bpr + region.origin.x * _bpe, (const uint8_t *)bytes + y * bpr, region.size.width * _bpe);
+}
+- (void)getBytes:(void *)bytes bytesPerRow:(NSUInteger)bpr bytesPerImage:(NSUInteger)bpi fromRegion:(MTLRegion)region
+     mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice
+{
+    if (!_bytes || !view_region(region, level, slice, self)) {
+        [super getBytes:bytes bytesPerRow:bpr bytesPerImage:bpi fromRegion:region mipmapLevel:level slice:slice]; return;
+    }
+    for (NSUInteger y = 0; y < region.size.height; y++)
+        memcpy((uint8_t *)bytes + y * bpr, _bytes + (region.origin.y + y) * _bpr + region.origin.x * _bpe, region.size.width * _bpe);
+}
+@end
+int nvg_present_format(uint32_t mtl, uint32_t *vk, uint32_t *bytes, uint32_t *block_w, uint32_t *block_h, const char **name);
+id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d,
+                                const struct nvg_texture_desc *td, NSUInteger offset, NSUInteger bpr, const char *refusal)
+{
+    NVGMTLDevice *device = (NVGMTLDevice *)buffer.device;
+    char why[320];
+    if (attach(device, why, sizeof why)) { NVGMTLLog("buffer texture copy route: %s", why); return nil; }
+    uint32_t vk = 0, bpe = 0, bw = 0, bh = 0; const char *name = NULL;
+    if (nvg_present_format(td->pixel_format, &vk, &bpe, &bw, &bh, &name) || !bpe) return nil;
+    struct nvg_buffer_view *v = NULL;
+    if (offset > UINT64_MAX || bpr > UINT32_MAX ||
+        nvg_present_buffer_view_create(device.core, td, core, offset, (uint32_t)bpr, &v, why, sizeof why) || !v) {
+        NVGMTLLog("buffer texture (format %lu, %lux%lu, offset %lu, bytesPerRow %lu): no alias (%s) and no copy route: %s",
+                  (unsigned long)d.pixelFormat, (unsigned long)d.width, (unsigned long)d.height, (unsigned long)offset,
+                  (unsigned long)bpr, refusal, why);
+        return nil;
+    }
+    uint8_t *bytes = buffer.contents ? (uint8_t *)buffer.contents + offset : NULL;
+    NVGMTLBufferViewTexture *t = [[NVGMTLBufferViewTexture alloc] initWithDevice:device view:v descriptor:d bytes:bytes
+                                                                       bytesPerRow:bpr texel:bpe];
+    if (!t) { nvg_present_buffer_view_destroy(device.core, v); return nil; }
+    static _Atomic int said;
+    if (!atomic_fetch_add(&said, 1))
+        NVGMTLLog("buffer texture by the copy route (first: format %lu, %lux%lu, offset %lu, bytesPerRow %lu; alias refused: %s)",
+                  (unsigned long)d.pixelFormat, (unsigned long)d.width, (unsigned long)d.height, (unsigned long)offset,
+                  (unsigned long)bpr, refusal);
+    return t;
+}
+
 #endif
 
 @implementation NVGMTLDevice (Present)

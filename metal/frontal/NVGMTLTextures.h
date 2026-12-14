@@ -55,4 +55,9 @@ id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core,
  * samplers are made once per function and live as long as it (each pipeline keeps its functions). stage: NVG_LAYOUT_*. */
 BOOL NVGMTLAttachStaticSamplers(id pipeline, int stage, NVGMTLDevice *device, NVGMTLFunction *function, NSError **error);
 void NVGMTLBindStaticSamplers(struct nvg_cmd *c, int stage, id pipeline);
+/* a texture over a buffer by the copy route, when the alias is refused (refusal: why); nil with the reason logged
+ * (NVGMTLPresent.m) */
+struct nvg_texture_desc;
+id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d,
+                                const struct nvg_texture_desc *td, NSUInteger offset, NSUInteger bpr, const char *refusal);
 #endif

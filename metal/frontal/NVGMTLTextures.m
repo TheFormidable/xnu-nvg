@@ -572,6 +572,9 @@ static id<MTLTexture> texture_on_buffer(id<MTLBuffer> buffer, struct nvg_buffer 
     struct nvg_texture *t = NULL;
     char why[256];
     if (nvg_texture_create_on_buffer_ex(device.core, &td, core, offset, bpr, handle_types, &t, why, sizeof why)) {
+        /* rows or offset the driver cannot alias: a private image kept in step with the buffer (NVGMTLPresent.m) */
+        id<MTLTexture> v = hidden ? nil : NVGMTLBufferView(buffer, core, d, &td, offset, bpr, why);
+        if (v) { [(NVGMTLTexture *)v nvgSetBuffer:buffer offset:offset bytesPerRow:bpr]; return v; }
         NVGMTLLog("%s (format %lu, %lux%lu, offset %lu, bytesPerRow %lu) refused: %s", what, (unsigned long)d.pixelFormat,
                   (unsigned long)d.width, (unsigned long)d.height, (unsigned long)offset, (unsigned long)bpr, why);
         return nil;
