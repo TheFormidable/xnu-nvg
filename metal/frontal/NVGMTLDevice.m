@@ -418,7 +418,7 @@ static void nvg_name_missing_selectors(void)
 /* supportsFamily, maxBufferLength and the other capability answers: package P6, NVGMTLCaps.m (nvg_caps) */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
-- (id<MTLCommandQueue>)newCommandQueue { return [self newCommandQueueWithMaxCommandBufferCount:64]; }
+- (id<MTLCommandQueue>)newCommandQueue { return [self newCommandQueueWithMaxCommandBufferCount:0]; } /* default policy: 64 normally, 3 for opt-in WindowServer low latency */
 - (id<MTLCommandQueue>)newCommandQueueWithMaxCommandBufferCount:(NSUInteger)n
 {
     return [[NVGMTLCommandQueue alloc] initWithDevice:self maxCommandBufferCount:n];
