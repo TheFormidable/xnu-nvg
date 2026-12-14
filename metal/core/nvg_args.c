@@ -288,14 +288,19 @@ static uint32_t heap_put(struct nvg_device *d, int kind, VkImageView v0, VkImage
     VkDescriptorImageInfo ii[2] = { { VK_NULL_HANDLE, v0, VK_IMAGE_LAYOUT_GENERAL }, { VK_NULL_HANDLE, v1, VK_IMAGE_LAYOUT_GENERAL } };
     VkDescriptorImageInfo si = { smp, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
     VkBufferView tv[2] = { t0, t1 };
-    VkWriteDescriptorSet w[2];
     uint32_t nw = 0;
-    if (kind == 0) {
+    /* audit 14-dic: a texture index is one index in bindings 0, 2, 3 and 4. What this resource does not fill gets the
+     * placeholders of index 0, never what the index's last owner left there (a view since destroyed): a shader that
+     * reads a handle through another binding than its kind's reads a valid empty descriptor. */
+    VkWriteDescriptorSet w[4];
+    if (kind == 0) { if (!v0) v0 = a->ph_view; if (!v1) v1 = a->ph_view; t0 = t1 = a->ph_texels; }
+    else if (kind == 1) { if (!t0) t0 = a->ph_texels; if (!t1) t1 = a->ph_texels; v0 = v1 = a->ph_view; }
+    ii[0].imageView = v0; ii[1].imageView = v1; tv[0] = t0; tv[1] = t1;
+    if (kind != 2) {
         if (v0) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLED, i, 1,
                                                   VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ii[0], NULL, NULL };
         if (v1) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE, i, 1,
                                                   VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii[1], NULL, NULL };
-    } else if (kind == 1) {
         if (t0) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_UNIFORM_TEXELS, i, 1,
                                                   VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, NULL, NULL, &tv[0] };
         if (t1) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE_TEXELS, i, 1,
@@ -350,7 +355,30 @@ static void heap_reuse(struct nvg_device *d, void *arg)
     if (!a) return;
     pthread_mutex_lock(&a->mu);
     struct space *s = (v & REL_SAMPLER) ? &a->smp : &a->tex;
-    if (!space_give(s, v & ~REL_SAMPLER)) s->live--;   /* no memory: the index is lost, never handed out twice */
+    /* audit 14-dic: the freed index points at the placeholders again (its views are destroyed after this): a stale
+     * handle an argument buffer still holds reads an empty descriptor, not a destroyed view */
+    const uint32_t idx = v & ~REL_SAMPLER;
+    if (a->set && idx) {
+        VkDescriptorImageInfo ii = { VK_NULL_HANDLE, a->ph_view, VK_IMAGE_LAYOUT_GENERAL };
+        VkDescriptorImageInfo si = { a->ph_sampler, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
+        VkWriteDescriptorSet w[4];
+        uint32_t nw = 0;
+        if (v & REL_SAMPLER) {
+            if (a->ph_sampler) w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLERS, idx, 1,
+                                                                 VK_DESCRIPTOR_TYPE_SAMPLER, &si, NULL, NULL };
+        } else if (a->ph_view && a->ph_texels) {
+            w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLED, idx, 1,
+                                              VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ii, NULL, NULL };
+            w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE, idx, 1,
+                                              VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii, NULL, NULL };
+            w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_UNIFORM_TEXELS, idx, 1,
+                                              VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, NULL, NULL, &a->ph_texels };
+            w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE_TEXELS, idx, 1,
+                                              VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &a->ph_texels };
+        }
+        if (nw) d->vk.UpdateDescriptorSets(d->dev, nw, w, 0, NULL);
+    }
+    if (!space_give(s, idx)) s->live--;   /* no memory: the index is lost, never handed out twice */
     pthread_mutex_unlock(&a->mu);
 }
 void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index)
