@@ -81,7 +81,23 @@ int main(int argc, char **argv) {
             VkDevice dev = VK_NULL_HANDLE;
             r = vkCreateDevice(pds[0], &dci, NULL, &dev);
             printf("EXT_PROBE %s -> %d\n", e, r); fflush(stdout);
-            if (r == VK_SUCCESS && dev) { dd = (PFN_vkDestroyDevice)vkGetDeviceProcAddr(dev, "vkDestroyDevice"); if (dd) dd(dev, NULL); }
+            if (r == VK_SUCCESS && dev) {
+                if (!strcmp(e, "VK_NV_low_latency2")) {
+                    static const char *const commands[] = {
+                        "vkGetLatencyTimingsNV", "vkLatencySleepNV", "vkQueueNotifyOutOfBandNV",
+                        "vkSetLatencyMarkerNV", "vkSetLatencySleepModeNV"
+                    };
+                    int missing = 0;
+                    for (size_t k = 0; k < sizeof commands / sizeof commands[0]; k++) {
+                        PFN_vkVoidFunction fn = vkGetDeviceProcAddr(dev, commands[k]);
+                        printf("LOW_LATENCY2_ENTRY %s %s\\n", commands[k], fn ? "RESOLVED" : "MISSING");
+                        if (!fn) missing++;
+                    }
+                    if (missing) { dd = (PFN_vkDestroyDevice)vkGetDeviceProcAddr(dev, "vkDestroyDevice"); if (dd) dd(dev, NULL); return 2; }
+                }
+                dd = (PFN_vkDestroyDevice)vkGetDeviceProcAddr(dev, "vkDestroyDevice");
+                if (dd) dd(dev, NULL);
+            }
         }
     }
     int passed = 0;
