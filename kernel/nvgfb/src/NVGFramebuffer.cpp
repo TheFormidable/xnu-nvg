@@ -1655,10 +1655,11 @@ void NVGFramebuffer::initForPM()
         { 1, kIOPMPreventSystemSleep, 0, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
         { 1, IOPMDeviceUsable | kIOPMPreventSystemSleep, IOPMPowerOn, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
     };
-    /* With NVGRM's power management (opt-in xnvgpm=1 until a K1 validates it) the RM saves the GPU over system sleep
-     * and tells us before and after (message below): sleep is no longer refused. */
-    int pm = 0;
-    if (PE_parse_boot_argn("xnvgpm", &pm, sizeof pm) && pm == 1)
+    /* With NVGRM's power management (on by default since the K1 of 13-dic; xnvgpm=0 turns it off) the RM saves the GPU
+     * over system sleep and tells us before and after (message below): sleep is no longer refused. */
+    int pm = 1;
+    PE_parse_boot_argn("xnvgpm", &pm, sizeof pm);
+    if (pm != 0)
         for (unsigned i = 0; i < kNVGFBPowerStates; i++) st[i].capabilityFlags &= ~kIOPMPreventSystemSleep;
     IOReturn r = registerPowerDriver(this, st, kNVGFBPowerStates);
     FBLOG("power driver: 0x%x", r);
