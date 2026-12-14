@@ -18,7 +18,9 @@ mt() { # name, env...
   n=$1; shift
   [ -x "$M/build/MetalTest" ] || { echo "$n: no MetalTest in $M/build" >> "$S"; return; }
   t=$(date '+%Y-%m-%d %H:%M:%S')
-  ( cd "$M" && env "$@" perl -e 'alarm 900; exec @ARGV' ./build/MetalTest --libs "$M/build" --tests-only --driver-log --output "$D/$n.json" ) > "$D/$n.log" 2>&1
+  # MetalFX aborts the whole process (K1 diario 13-dic: rc=134 after 19 PASS), as k1_todo.sh leaves it out
+  only=$("$M/build/MetalTest" --list-tests 2>/dev/null | awk '$1=="tests" && $2 !~ /metalfx/{print $2}' | tr '\n' ',' | sed 's/,$//')
+  ( cd "$M" && env "$@" perl -e 'alarm 900; exec @ARGV' ./build/MetalTest --libs "$M/build" --tests-only --driver-log --only "$only" --output "$D/$n.json" ) > "$D/$n.log" 2>&1
   echo "$n rc=$? PASS $(grep -c '^PASS ' "$D/$n.log") FAIL $(grep -c '^FAIL ' "$D/$n.log") Xid $(xid "$t")" >> "$S"
   grep '^FAIL ' "$D/$n.log" | cut -c1-160 >> "$S"
   grep -h "framebuffer fetch\|NVG_HEAP32_" "$D/$n.log" | sort | uniq -c | head -5 >> "$S"

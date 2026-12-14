@@ -22,6 +22,17 @@ Hecho en la nube: sueño por defecto (`xnvgpm=0` apaga; validado K1 13-dic), `to
 Falta (todo K1, por `k1_diario.sh`): #274 (fetch sin copias, pageable, pool atómico), #271 vídeo, #270 GL en todas las apps, Launchpad, Xid 69, uso largo 0 Xid, BAR1 automático, ASPM, HDR (rechazo limpio), rotación a ojo, spindump del apagado, 4 cuelgues Xid 109 de ws_gpu.
 Pitch 128 B (mayor cuello de P3): la capa Vulkan ya da el pitch explícito (`VK_EXT_image_drm_format_modifier`) y aun así el driver pide filas de 128 B, así que la salida es que IOSurface reparta 128 B. `iosa` dice si IOSurface conserva un pitch de 128 B pedido y de dónde saca su alineación; con eso se decide el adaptador. Angry Birds a pantalla completa: hilo propio. 620.85.02: existe, no ahora.
 
+## K1 diario 13-dic 21:35 (hora de Bogotá; resultados en la rama local k1-diario del Mac, `k1-results/diario-20261213-213538`)
+
+- **OK en la tarjeta:** MetalTest 41/0 (micro 12/0, escena PASS); WindowServer el mismo pid todo el arranque (0 caídas); Launchpad ×3 y Centro de Control ×3 con 0 Xid; Hz 85→60→85 sin negro; rotación 90/0; **sueño por defecto** (despierta, WS responde, sin Xid); **BAR1 automático** (`_CRS` → 0x7c00000000, 8 GiB): ya no hace falta `xnvgbar1`; fetch sin copias (`NVG_FETCH_LOCAL=1`) y `NVG_PAGEABLE=1` con los mismos resultados que la base (19/0 antes de MetalFX).
+- **GL de NVIDIA (#270):** Ajedrez lo sirve NVIDIA (916/975 entradas, ~1,6 ms/cuadro). 276 `NVG_VM_MMAP_REFUSED` de 0x2000 B prot=7 (páginas de código del GL): ahora se dan como `MAP_JIT` (`native/fd_vm_bridge.c`, `NVG_VM_EXEC=0` las vuelve a negar). `MAP_32BIT` sigue negado (el driver reintenta sin él).
+- **Vídeo (#271):** QuickTime decodifica por Apple (VTDecoderXPCService no carga el decodificador NVG; el registro es por proceso). Probar con Angry Birds (AVAssetReader en proceso).
+- **Pitch 128 B:** IOSurface conserva un pitch de 128 B pedido, pero la alineación por defecto (64) la da el kernel de Apple (IOSurface.kext, tabla de límites de IOSurfaceRootUserClient), no un plist ni el framework. No se puede cambiar sin tocar Apple: falta saber si el driver admite 64 B con modificador DRM explícito (sonda ws-req).
+- **ws_gpu:** `CoreImage fbs_slice_trilinear` cuelga la GPU (Xid 109 CTX SWITCH TIMEOUT), igual que el 12-dic. Los 2 Xid del arranque son de ahí.
+- **MetalTest rc=134:** abortaba MetalFX (`computeFunction must not be nil`); `k1_rendimiento.sh` ya lo excluye como `k1_todo.sh`.
+- ASPM: el puerto superior no admite L1. PCIe x8 8 GT/s (la tarjeta admite x16 32): revisar ranura/BIOS. El MP242L anuncia HDR10 en el EDID (nvgfbhdr=1 podría emitirlo).
+- Memory corpses de openAndSavePanelService y DockHelper (límite de memoria) justo tras un mmap de 0xdbf00 con MAP_32BIT negado: por mirar.
+
 ## 0. Problemas vivos hoy (los trabaja el hilo "Integrar trabajo de ChatGPT en main")
 
 | # | Problema | Estado | Prio | K1 |
