@@ -1,0 +1,843 @@
+2026-12-14 17:15:05 [info] Starting app {
+2026-12-14 17:15:06 [info] Native crash upload starts on
+2026-12-14 17:15:06 [info] [growthbook] next refresh due within 60 min
+2026-12-14 17:15:06 [info] [CCD] Initialized with version 2.1.345
+2026-12-14 17:15:06 [info] [managedConfig] configuration at launch { type: 'none', remote: false, managedKeys: [] }
+2026-12-14 17:15:06 [info] [launch-code-check] helper launched
+2026-12-14 17:15:07 [info] [file-dialogs] guard on
+2026-12-14 17:15:07 [info] [text-lookup] hooked true
+2026-12-14 17:15:07 [info] [updater] App is installed, enabling initial check and auto-updates
+2026-12-14 17:15:07 [info] [updater] Update URL: https://api.anthropic.com
+2026-12-14 17:15:07 [info] [bootPreconnect] proxy for https://claude.ai resolved in 353 ms (direct)
+2026-12-14 17:15:07 [info] [nav-restore] Detected a page saved at quit
+2026-12-14 17:15:07 [info] [stealth-relaunch] Loaded navigation history (1 entries, active=0)
+2026-12-14 17:15:07 [info] [a11y] accessibility support disabled at startup features=none
+2026-12-14 17:15:07 [info] [quit-cleanup] previous quit: {
+2026-12-14 17:15:07 [info] [CCD-autoupdate] Poll loop started (flag-gated)
+2026-12-14 17:15:07 [info] [compliance] coworkHipaaRestricted at app-ready: unrestricted
+2026-12-14 17:15:07 [info] [account] Account details not yet available, waiting for IPC...
+2026-12-14 17:15:07 [info] [appOriginWorkers] the clear ended in time: true, after a wait of 0 ms
+2026-12-14 17:15:07 [info] [EventLogging] Flushing is on: not a CI run
+2026-12-14 17:15:07 [info] [hybrid] boot: no hold { reason: 'resolver is source' }
+2026-12-14 17:15:07 [info] [startup-sign-in] state: {
+2026-12-14 17:15:07 [info] [Chrome Extension MCP] Native host sync complete
+2026-12-14 17:15:07 [info] [Chrome Extension MCP] Watching Chrome for extension changes
+2026-12-14 17:15:08 [info] [startup-perf] main window created 2598 ms after launch, state { visible: false, minimized: false, maximized: false, focused: false } (times in these main window and shell page lines count from when Node started in the app's main process, not from the click that launched t
+2026-12-14 17:15:08 [info] [browser-live-preview] initialized (passive tap)
+2026-12-14 17:15:08 [info] [cu-live-preview] initialized
+2026-12-14 17:15:08 [info] [SessionMedia] claude-media:// protocol registered
+2026-12-14 17:15:08 [info] [Simulator] claude-simulator:// protocol registered
+2026-12-14 17:15:08 [info] [cu-side-panel] initialized
+2026-12-14 17:15:08 [info] [cu-esc] initialized
+2026-12-14 17:15:08 [info] [cu-app-indicator] initialized
+2026-12-14 17:15:08 [info] [cu-glow] initialized
+2026-12-14 17:15:08 [info] Opening the kept web build from disk (first)
+2026-12-14 17:15:08 [info] claude.ai account details provided
+2026-12-14 17:15:08 [info] [bootPreconnect] asset warm-up ok after 1000 ms
+2026-12-14 17:15:08 [info] [CCD] Resolved 6 login-shell env vars
+2026-12-14 17:15:08 [info] [growthbook] loaded 992 features (992 changed)
+2026-12-14 17:15:08 [info] [plan-usage] config: poll requires tray open within 86400000ms
+2026-12-14 17:15:08 [info] [EventLogging] Flush interval now 300000ms
+2026-12-14 17:15:08 [info] [EventLogging] Telemetry credential mode now bearer
+2026-12-14 17:15:08 [info] [rc-serve] island loaded
+2026-12-14 17:15:08 [info] [chicago] GrowthBook chicago_config: raw={"appScopedEnabled":true,"batchOnly":true,"clipboardPasteMultiline":true,"coordinateMode":"pixels","dispatchCuGrantTtlMs":1800000,"enabled":true,"hideBeforeAction":true,"mouseAnimation":true,"nativeMouseVariant":true,"pixelValidatio
+2026-12-14 17:15:08 [info] [claude-in-chrome] registering once a signed-in account's flags land
+2026-12-14 17:15:08 [info] [growthbook] loaded 989 features from disk cache (age: 1234521 ms)
+2026-12-14 17:15:08 [info] mainView backgroundThrottling disabled (visible popouts: 0, cu lock: free, boot: in progress, display capture: off, stay hidden: false)
+2026-12-14 17:15:08 [info] Kept launch: the server's answer was stays (stays, refused or none), 521 ms after the page opened
+2026-12-14 17:15:08 [info] Config file written
+2026-12-14 17:15:08 [info] Kept launch claim taken
+2026-12-14 17:15:08 [info] [sessionTextPolicy] zero data retention check: none of 1 organization(s) has it
+2026-12-14 17:15:09 [info] [startup-perf] {
+2026-12-14 17:15:09 [info] Starting periodic extension update checks (interval: 21600000ms)
+2026-12-14 17:15:09 [info] Starting blocklist update checks. Initial check will be triggered on first ConnectToServer.
+2026-12-14 17:15:09 [info] [claude-swift] computer_use.node required in 6ms, init 1ms (at 3938ms uptime; first requested at rE (/Applications/Claude.app/Contents/Resources/app.asar/.vite/build/index.chunk-7rAXeZx9.js:7:1864609))
+2026-12-14 17:15:09 [info] [WarmLifecycle:cowork] Initialized (arm=always)
+2026-12-14 17:15:09 [info] [cu-notifications] listeners registered
+2026-12-14 17:15:09 [info] [startup-warm] local-agent-mode island loaded { start_ms: 3991, end_ms: 4153 }
+2026-12-14 17:15:09 [info] LocalAgentModeSessions.getDefaultWorkspaceFolders: 0 folders
+2026-12-14 17:15:10 [info] [oauth-v2] loaded token cache with 4 entries
+2026-12-14 17:15:10 [info] [agentSdk] sdk loaded in 27ms (at 4543ms uptime; first requested at Sii (/Applications/Claude.app/Contents/Resources/app.asar/.vite/build/index.chunk-7rAXeZx9.js:7:2515077))
+2026-12-14 17:15:10 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile
+2026-12-14 17:15:10 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:10 [info] [remoteManagedSettings] the signed-in plan (max) has no server-managed settings; not asking
+2026-12-14 17:15:10 [info] [my-access] out-of-band refetch requested
+2026-12-14 17:15:10 [info] [wake-scheduler] registered claim id=scheduled-tasks
+2026-12-14 17:15:10 [info] [buddy] starting bridge
+2026-12-14 17:15:10 [info] Loaded https://claude.ai (web commit b96f2a0600b1c557df73292d07ab07b9393a7c21, desktop commit f254c3e77c997354f53c20415f7be138de1bcb8e)
+2026-12-14 17:15:10 [info] [growthbook] refreshing for account change
+2026-12-14 17:15:10 [info] claude.ai account details provided
+2026-12-14 17:15:10 [info] claude.ai account active and logged in
+2026-12-14 17:15:10 [info] [account] Account details received via IPC { source: 'ipc_within_grace' }
+2026-12-14 17:15:10 [info] [sessions-bridge] identity reevaluate: <none> → e3814dda-7e58-4ad8-9e13-02c703180342:c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:15:10 [info] [RemotePluginManager] Starting periodic sync (interval: 1200000ms)
+2026-12-14 17:15:10 [info] [RemotePluginManager] Starting remote plugins sync
+2026-12-14 17:15:10 [info] [LocalAgentModeSessionManager] Initialization succeeded — accountId=c45255c8-ef10-47c2-99f5-2445d1fe6056, orgId=e3814dda-7e58-4ad8-9e13-02c703180342, existingSessions=0
+2026-12-14 17:15:10 [info] [outbound-ccr] started
+2026-12-14 17:15:10 [info] [WarmLifecycle:cowork] Destroyed
+2026-12-14 17:15:10 [info] [ScheduledTasks] Reset
+2026-12-14 17:15:10 [info] [RemotePluginManager] Starting periodic sync (interval: 1200000ms)
+2026-12-14 17:15:10 [info] [RemotePluginManager] Sync already in progress, waiting...
+2026-12-14 17:15:10 [info] Sentry egress opened: verdict decided for the active org
+2026-12-14 17:15:10 [info] Loaded 0 persisted sessions from /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:10 [info] [folder-upload] guard on
+2026-12-14 17:15:10 [info] [low-memory] turned macOS's pause off (installed apps open: 0)
+2026-12-14 17:15:10 [info] [page-menus] guard on
+2026-12-14 17:15:10 [info] [page-menus] print guard on
+2026-12-14 17:15:10 [info] [covered-check] fix that keeps a window in front of the focused one drawing: on
+2026-12-14 17:15:10 [info] [startup-perf] input ready {
+2026-12-14 17:15:10 [info] [claude-swift] swift_addon.node required in 25ms, init 3ms (at 4983ms uptime; first requested at gSa (/Applications/Claude.app/Contents/Resources/app.asar/.vite/build/index.chunk-7rAXeZx9.js:7:3505068))
+2026-12-14 17:15:10 [info] [supportedFeatures] macOS VM-support probe: hardware_unsupported in 41 ms
+2026-12-14 17:15:10 [info] NotificationService initialized with UNUserNotificationCenter (macOS)
+2026-12-14 17:15:10 [info] [cliPluginBridge] registered
+2026-12-14 17:15:10 [info] [startup-perf] sidebar painted {
+2026-12-14 17:15:10 [info] LocalAgentModeSessions.getSessionMissReason: sessionId=local_load_probe, reason=loading
+2026-12-14 17:15:10 [info] [WarmLifecycle:session] Initialized (arm=when-hidden)
+2026-12-14 17:15:10 [info] [WarmLifecycle:preview] Initialized (arm=when-hidden)
+2026-12-14 17:15:10 [info] [transcript-read] local-session reads run in the main process
+2026-12-14 17:15:10 [info] LocalSessions.setCustomGroups: groups=0, assignments=0, dropped (identity mismatch)
+2026-12-14 17:15:10 [info] LocalSessions.setCustomGroups: groups=0, assignments=0, dropped (identity mismatch)
+2026-12-14 17:15:10 [info] [LocalSessionManager] Initialization succeeded — accountId=c45255c8-ef10-47c2-99f5-2445d1fe6056, orgId=e3814dda-7e58-4ad8-9e13-02c703180342, existingSessions=0
+2026-12-14 17:15:10 [info] [CCDScheduledTasks] Reset
+2026-12-14 17:15:10 [info] [buddy] bridge started
+2026-12-14 17:15:10 [info] [Spaces] Loaded 0 spaces for c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:10 [info] [LocalAgentModeSessionManager] Scheduled tasks service initialized
+2026-12-14 17:15:10 [info] [SkillsPlugin] Starting periodic sync (interval: 1200000ms)
+2026-12-14 17:15:10 [info] [SkillsPlugin] Starting skills sync
+2026-12-14 17:15:10 [info] [LocalAgentModeSessionManager] Initialization succeeded — accountId=c45255c8-ef10-47c2-99f5-2445d1fe6056, orgId=e3814dda-7e58-4ad8-9e13-02c703180342, existingSessions=0
+2026-12-14 17:15:10 [info] Loaded 0 persisted sessions from /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:10 [warn] [ScheduledTasks] Already initialized
+2026-12-14 17:15:10 [info] [LocalAgentModeSessionManager] Scheduled tasks service initialized
+2026-12-14 17:15:10 [info] [ScheduledTasks] Initialized { accountId: 'c45255c8-ef10-47c2-99f5-2445d1fe6056', orgId: 'e3814dda-7e58-4ad8-9e13-02c703180342' }
+2026-12-14 17:15:10 [info] Loaded 32 persisted sessions from /Users/ike/Library/Application Support/Claude/claude-code-sessions/c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:10 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:10 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:10 [info] [claude-ai-import:sibling] deferred: organization setting not loaded for this account and organization yet
+2026-12-14 17:15:10 [info] [CCD] Claude Code's own plugin auto-updates are left to its settings in local Code sessions
+2026-12-14 17:15:10 [info] [git] worker forked
+2026-12-14 17:15:10 [info] [rc-serve] started (details in remote-control.log)
+2026-12-14 17:15:10 [info] [CCDScheduledTasks] Initialized { accountId: 'c45255c8-ef10-47c2-99f5-2445d1fe6056', orgId: 'e3814dda-7e58-4ad8-9e13-02c703180342' }
+2026-12-14 17:15:10 [info] [growthbook] loaded 992 features (0 changed)
+2026-12-14 17:15:10 [info] [growthbook] next refresh due within 60 min
+2026-12-14 17:15:10 [info] [claude-in-chrome] MCP server registered
+2026-12-14 17:15:10 [info] [LimitAutoResumeEngine] the page sends the continue this run (kill switch absent)
+2026-12-14 17:15:10 [info] Trying to load oauth token cache
+2026-12-14 17:15:10 [info] [oauth] token cache location: /Users/ike/Library/Application Support/Claude/config.json
+2026-12-14 17:15:10 [info] [oauth] loaded token cache from disk with 3 entries: [
+2026-12-14 17:15:10 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:15:11 [info] [claude-ai-import:sibling] not enabled for this organization
+2026-12-14 17:15:11 [info] [growthbook] refreshing for account change
+2026-12-14 17:15:11 [info] MCP Server connection requested for: claude-in-chrome
+2026-12-14 17:15:11 [info] Running initial blocklist check triggered by ConnectToServer
+2026-12-14 17:15:11 [info] Organization allowlist enabled: false
+2026-12-14 17:15:11 [info] Updated allowlist enabled state for org e3814dda-7e58-4ad8-9e13-02c703180342: false
+2026-12-14 17:15:11 [info] Checking 0 extensions via can_install API using stored metadata
+2026-12-14 17:15:11 [info] can_install check completed: 0 extensions checked: [ [length]: 0 ]
+2026-12-14 17:15:11 [info] [PluginsFetcher] fetchAutoInstalledPlugins: 0 plugins
+2026-12-14 17:15:11 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:15:11 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, computer_resolve_access, computer_request
+2026-12-14 17:15:11 [info] [RemotePluginManager] Delta: 0 to download, 0 to remove
+2026-12-14 17:15:11 [info] [device-registry] keyless row-PK replay: 1 from disk
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [remote-tools-device] close
+2026-12-14 17:15:11 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:15:11 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:15:11 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, Claude_Browser__preview_start, Claude_Bro
+2026-12-14 17:15:11 [info] [device-registry] keyless row-PK replay: 0 from disk
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [Coder] coder CLI not found on augmented PATH; disabling discovery for this process
+2026-12-14 17:15:11 [info] [growthbook] loaded 992 features (0 changed)
+2026-12-14 17:15:11 [info] [remote-tools-device] close
+2026-12-14 17:15:11 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:15:11 [info] [growthbook] next refresh due within 60 min
+2026-12-14 17:15:11 [warn] [device-registry] hardware key read failed (other) after 182 ms; no resume from sleep seen, app up 6 s: [Error: hardwareKey: SecKeyCreateRandomKey failed: No se ha podido completar la operación. (Error de OSStatus -4: Failed to generate keypair)] {
+2026-12-14 17:15:11 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:11 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:11 [info] Organization allowlist enabled: false
+2026-12-14 17:15:11 [info] Updated allowlist enabled state for org e3814dda-7e58-4ad8-9e13-02c703180342: false
+2026-12-14 17:15:11 [info] Checking 0 extensions via can_install API using stored metadata
+2026-12-14 17:15:11 [info] can_install check completed: 0 extensions checked: [ [length]: 0 ]
+2026-12-14 17:15:11 [info] [PluginsFetcher] fetchAccountEnabledPlugins: 0 plugins
+2026-12-14 17:15:11 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:15:11 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:11 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:11 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, computer_resolve_access, computer_request
+2026-12-14 17:15:11 [info] [device-registry] keyless row-PK replay: 0 from disk
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [remote-tools-device] close
+2026-12-14 17:15:11 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:15:11 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [warn] [device-registry] enclave key unavailable — refusing to resolve row-PK
+2026-12-14 17:15:11 [info] [RemotePluginManager] Sync complete: 0 downloaded, 0 removed, 0 orphans cleaned
+2026-12-14 17:15:11 [info] [CCDScheduledTasks] Renderer acknowledges dispatches; cron slots are consumed on ack
+2026-12-14 17:15:11 [info] [CCDScheduledTasks] Renderer listener ready
+2026-12-14 17:15:11 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:15:11 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, computer_resolve_access, computer_request
+2026-12-14 17:15:11 [info] [device-registry] keyless row-PK replay: 0 from disk
+2026-12-14 17:15:11 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:15:11 [info] [SkillsPlugin] Found 15 enabled skills
+2026-12-14 17:15:11 [info] [SkillsPlugin] Delta: 2 to download, 0 to remove
+2026-12-14 17:15:11 [info] [ScheduledTasks] Renderer acknowledges dispatches; cron slots are consumed on ack
+2026-12-14 17:15:11 [info] [ScheduledTasks] Renderer listener ready
+2026-12-14 17:15:11 [info] [remote-tools-device] socket open
+2026-12-14 17:15:11 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|a473d7bb-17ac-43a7-abc0-a1343d7c2805:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:profile
+2026-12-14 17:15:11 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:11 [warn] [device-registry] enclave key unavailable — refusing to resolve row-PK
+2026-12-14 17:15:11 [info] [remote-devices-stream] the device's stream is open
+2026-12-14 17:15:11 [info] [remote-tool-host] the device can serve again after a gap: sessions that will be sent the device's tools again: 0
+2026-12-14 17:15:11 [warn] [device-registry] enclave key unavailable — refusing to resolve row-PK
+2026-12-14 17:15:11 [info] [remote-tools-device] connect frame sent: device_id keyless (row_pk_enclave)
+2026-12-14 17:15:12 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:12 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:12 [info] [remote-tools-device] authenticated
+2026-12-14 17:15:12 [info] [sessions-api] POST /v1/environments/bridge (reconnect=env_01LtJSbEP8986pcYjHvPHegi) max_sessions=32
+2026-12-14 17:15:12 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:12 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:12 [info] [SkillsPlugin] Sync complete: 2 downloaded, 0 failed, 0 removed, 0 kept until a later sync, 0 orphans cleaned
+2026-12-14 17:15:12 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:12 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:12 [info] [sessions-api] POST /v1/environments/bridge (reconnect=env_01HXA6LdyiYzcQPBnGmG6YP3) max_sessions=32
+2026-12-14 17:15:12 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:12 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:12 [info] [sessions-api] Registered environment: env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:15:12 [info] [sessions-api] Reconnecting session cse_01RF5DBDhjwASJuqEcoRAowZ to environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:15:12 [info] [sessions-api] Reconnecting session cse_01RF5DBGW72rYXMZt2r4a3rB to environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:15:12 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:12 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:12 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:12 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:13 [info] [sessions-api] Registered environment: env_01HXA6LdyiYzcQPBnGmG6YP3
+2026-12-14 17:15:13 [info] mainView backgroundThrottling restored (visible popouts: 0, cu lock: free, boot: done, display capture: off, stay hidden: false)
+2026-12-14 17:15:13 [info] [sessions-api] Reconnecting session cse_01RF5DBDrMMXqRgd6N4RzuDa to environment env_01HXA6LdyiYzcQPBnGmG6YP3
+2026-12-14 17:15:13 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:13 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:13 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:15:13 [info] [sessions-api] Poll received work: id=cse_01RF5DBGW72rYXMZt2r4a3rB type=session sessionId=cse_01RF5DBGW72rYXMZt2r4a3rB
+2026-12-14 17:15:13 [info] [keep-awake] started (id=0, claims=remote-control:session)
+2026-12-14 17:15:13 [info] [sessions-api] Acknowledging work cse_01RF5DBGW72rYXMZt2r4a3rB for environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:15:14 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:14 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:14 [info] [sessions-api] Poll received work: id=cse_01RF5DBDrMMXqRgd6N4RzuDa type=session sessionId=cse_01RF5DBDrMMXqRgd6N4RzuDa
+2026-12-14 17:15:14 [info] [sessions-api] Acknowledging work cse_01RF5DBDrMMXqRgd6N4RzuDa for environment env_01HXA6LdyiYzcQPBnGmG6YP3
+2026-12-14 17:15:14 [info] [sessions-api] Poll received work: id=cse_01RF5DBDhjwASJuqEcoRAowZ type=session sessionId=cse_01RF5DBDhjwASJuqEcoRAowZ
+2026-12-14 17:15:14 [info] [sessions-api] Acknowledging work cse_01RF5DBDhjwASJuqEcoRAowZ for environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:15:14 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:14 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:14 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:14 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:14 [info] [CCD] Warming session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:15:14 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile
+2026-12-14 17:15:14 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:14 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:14 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:14 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:14 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:14 [info] [CCD] Warming session local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:15:14 [info] [remoteManagedSettings] fetched (0 keys)
+2026-12-14 17:15:15 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:15 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:15 [info] [CCD] Warming session local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:15:15 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:15:15 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:15:15 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:15:15 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:15:15 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:15:15 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:15:15 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:15:15 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:15:15 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:15:15 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:15:15 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:15:15 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:15:15 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 5 ms)
+2026-12-14 17:15:15 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 7 ms)
+2026-12-14 17:15:15 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 6 ms)
+2026-12-14 17:15:15 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:15:15 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:15:15 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:15:15 [info] Enabling remote control for session local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:15:15 [info] [CCD] Session local_269529d9-1dd3-4e4d-825e-726f6c970a29 warmed successfully in 700ms
+2026-12-14 17:15:15 [info] Enabling remote control for session local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:15:15 [info] [CCD] Session local_682e8aef-41a3-4d50-a056-bcc97c68f55e warmed successfully in 366ms
+2026-12-14 17:15:15 [info] Enabling remote control for session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:15:15 [info] [CCD] Session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e warmed successfully in 1067ms
+2026-12-14 17:15:15 [info] osEntryPoints: quick actions written
+2026-12-14 17:15:16 [info] [CCD] Claude Code reports provider firstParty for local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:15:16 [info] [CCD] learned CLI process group 644
+2026-12-14 17:15:16 [info] [CCD] Claude Code reports provider firstParty for local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:15:16 [info] [CCD] learned CLI process group 646
+2026-12-14 17:15:17 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:15:17 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBDhjwASJuqEcoRAowZ"
+2026-12-14 17:15:17 [info] [LocalSessionManager] Remote Control attach for local_682e8aef-41a3-4d50-a056-bcc97c68f55e → attached (expected cse_01RF5DBDhjwASJuqEcoRAowZ, cli reported "session_01RF5DBDhjwASJuqEcoRAowZ")
+2026-12-14 17:15:17 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:17 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:17 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:15:17 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBGW72rYXMZt2r4a3rB"
+2026-12-14 17:15:17 [info] [LocalSessionManager] Remote Control attach for local_a3df4aac-9a63-4671-afc9-04f3cb05c19e → attached (expected cse_01RF5DBGW72rYXMZt2r4a3rB, cli reported "session_01RF5DBGW72rYXMZt2r4a3rB")
+2026-12-14 17:15:17 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:17 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:17 [info] Updated session local_682e8aef-41a3-4d50-a056-bcc97c68f55e: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:15:17 [info] Updated session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:15:17 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:15:17 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:15:18 [info] [CCD] Claude Code reports provider firstParty for local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:15:18 [info] [CCD] learned CLI process group 642
+2026-12-14 17:15:19 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:15:19 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBDrMMXqRgd6N4RzuDa"
+2026-12-14 17:15:19 [info] [LocalSessionManager] Remote Control attach for local_269529d9-1dd3-4e4d-825e-726f6c970a29 → attached (expected cse_01RF5DBDrMMXqRgd6N4RzuDa, cli reported "session_01RF5DBDrMMXqRgd6N4RzuDa")
+2026-12-14 17:15:19 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:15:19 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:15:20 [info] Updated session local_269529d9-1dd3-4e4d-825e-726f6c970a29: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:15:20 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:15:21 [info] [mapped-script-text] {
+2026-12-14 17:15:40 [info] [updater] Contents swap off for this person; installs go by whole_bundle (write to the folder that holds the app: allowed; to Contents: allowed; installs keep failing: false)
+2026-12-14 17:15:40 [info] [updater] Update URL: https://api.anthropic.com (channel: production)
+2026-12-14 17:15:40 [info] [updater] Checking for updates
+2026-12-14 17:15:40 [info] beforeQuit: handler fired, going down
+2026-12-14 17:15:40 [info] beforeQuit: vetoed by before-quit interceptor
+2026-12-14 17:15:40 [info] [low-data-mode] {
+2026-12-14 17:15:42 [info] beforeQuit: handler fired, going down
+2026-12-14 17:15:42 [info] beforeQuit: handler is not yet run, preventing quit and cleaning things up
+2026-12-14 17:15:42 [info] Starting onQuitCleanup, hiding windows
+2026-12-14 17:15:42 [info] [popout-restore] Saving 0 popout(s) for next launch
+2026-12-14 17:15:42 [info] Running onQuitCleanup: everyday-token-held-revoke
+2026-12-14 17:15:42 [info] Running onQuitCleanup: flushEventQueue
+2026-12-14 17:15:42 [info] Running onQuitCleanup: chrome-import-site-records
+2026-12-14 17:15:42 [info] Running onQuitCleanup: artifact-popup-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: plan-usage-history
+2026-12-14 17:15:42 [info] Running onQuitCleanup: plan-usage-tray-open
+2026-12-14 17:15:42 [info] Running onQuitCleanup: finishJumpListClear
+2026-12-14 17:15:42 [info] Running onQuitCleanup: staged-downloads
+2026-12-14 17:15:42 [info] Running onQuitCleanup: preview-saved-addresses
+2026-12-14 17:15:42 [info] Running onQuitCleanup: preview-saved-tabs
+2026-12-14 17:15:42 [info] Running onQuitCleanup: preview-static-partition-wipe
+2026-12-14 17:15:42 [info] Running onQuitCleanup: preview-hidden-park-helper
+2026-12-14 17:15:42 [info] Running onQuitCleanup: remote-browser-switch-save-off
+2026-12-14 17:15:42 [info] Running onQuitCleanup: placed-server-chats-save-off
+2026-12-14 17:15:42 [info] Running onQuitCleanup: preview-cleanup
+2026-12-14 17:15:42 [info] [Launch] Updating active servers store { count: 0, servers: '[]' }
+2026-12-14 17:15:42 [info] Running onQuitCleanup: mcp-shutdown
+2026-12-14 17:15:42 [info] Running onQuitCleanup: quick-entry-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: sentry-egress-signed-out-forget
+2026-12-14 17:15:42 [info] Running onQuitCleanup: flushOtlpEventExporter
+2026-12-14 17:15:42 [info] Running onQuitCleanup: close-to-second-starts
+2026-12-14 17:15:42 [info] Running onQuitCleanup: flush-web-storage
+2026-12-14 17:15:42 [info] Running onQuitCleanup: persist-session-popouts
+2026-12-14 17:15:42 [info] [popout-restore] Saving 0 popout(s) for next launch
+2026-12-14 17:15:42 [info] Running onQuitCleanup: save-page-for-next-launch
+2026-12-14 17:15:42 [info] Running onQuitCleanup: forget-reopen-after-update
+2026-12-14 17:15:42 [info] Running onQuitCleanup: webcontentsview-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: hushed-heron-stop
+2026-12-14 17:15:42 [info] Running onQuitCleanup: mellow-quay-stop
+2026-12-14 17:15:42 [info] Running onQuitCleanup: prototype-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: remote-server-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: remote-tools-device-cleanup
+2026-12-14 17:15:42 [info] [remote-tools-device] close
+2026-12-14 17:15:42 [info] Running onQuitCleanup: direct-mcp-host-shutdown
+2026-12-14 17:15:42 [info] Running onQuitCleanup: code-tab-token-log-out-revoke
+2026-12-14 17:15:42 [info] Running onQuitCleanup: settle-launch-record
+2026-12-14 17:15:42 [info] Running onQuitCleanup: persisted-hints
+2026-12-14 17:15:42 [info] Running onQuitCleanup: flushPendingStallRows
+2026-12-14 17:15:42 [info] Running onQuitCleanup: run-marks
+2026-12-14 17:15:42 [info] Running onQuitCleanup: drop-early-shell-look
+2026-12-14 17:15:42 [info] Running onQuitCleanup: buddy-tokens-today
+2026-12-14 17:15:42 [info] Running onQuitCleanup: marl-sorrel-owed-revokes
+2026-12-14 17:15:42 [info] Running onQuitCleanup: persist-main-window-state
+2026-12-14 17:15:42 [info] Running onQuitCleanup: claudeAiImportRemoteZips
+2026-12-14 17:15:42 [info] Running onQuitCleanup: startup-window-log
+2026-12-14 17:15:42 [info] Running onQuitCleanup: popout-window-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: tell-pages-app-quitting
+2026-12-14 17:15:42 [info] Running onQuitCleanup: typed-artifact-views
+2026-12-14 17:15:42 [info] Running onQuitCleanup: remote-control-serve
+2026-12-14 17:15:42 [info] Stopping session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:15:42 [info] Stopping session local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:15:42 [info] Stopping session local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:15:42 [info] [keep-awake] stopped (id=0): last claim remote-control:session released
+2026-12-14 17:15:42 [info] Running onQuitCleanup: pty-host-shutdown
+2026-12-14 17:15:42 [info] Running onQuitCleanup: cliTempRootsPersist
+2026-12-14 17:15:42 [info] Running onQuitCleanup: cowork-deletion-outbox-batch
+2026-12-14 17:15:42 [info] Running onQuitCleanup: cowork-connector-token
+2026-12-14 17:15:42 [info] Running onQuitCleanup: local-mcp-server-cleanup
+2026-12-14 17:15:42 [info] [LocalMcpServerManager] Closing all (0 servers)
+2026-12-14 17:15:42 [info] Running onQuitCleanup: coworkTaskViewStamps
+2026-12-14 17:15:42 [info] Running onQuitCleanup: session-health-tracking
+2026-12-14 17:15:42 [info] Running onQuitCleanup: lam-session-stop-all
+2026-12-14 17:15:42 [info] Running onQuitCleanup: watch-record-stop-capture
+2026-12-14 17:15:42 [info] Running onQuitCleanup: plugin-mcp-server-cleanup
+2026-12-14 17:15:42 [info] [LocalMcpServerManager] Closing all (0 servers)
+2026-12-14 17:15:42 [info] Running onQuitCleanup: gitCallCounts
+2026-12-14 17:15:42 [info] Running onQuitCleanup: code-mode-word-save-off
+2026-12-14 17:15:42 [info] Running onQuitCleanup: quiet-orchard-approvals-save-off
+2026-12-14 17:15:42 [info] Running onQuitCleanup: post-update-check
+2026-12-14 17:15:42 [info] Running onQuitCleanup: lowDataModeTelemetry
+2026-12-14 17:15:42 [info] Running onQuitCleanup: ssh-host-tool-grants-save-off
+2026-12-14 17:15:42 [info] Running onQuitCleanup: task-backlog-withdrawals
+2026-12-14 17:15:42 [info] Running onQuitCleanup: local-session-stop-all
+2026-12-14 17:15:42 [info] Running onQuitCleanup: local-session-pty-cleanup
+2026-12-14 17:15:42 [info] Running onQuitCleanup: local-session-flush
+2026-12-14 17:15:42 [info] Running onQuitCleanup: local-session-delete-notes
+2026-12-14 17:15:42 [info] Running onQuitCleanup: remote-file-downloads
+2026-12-14 17:15:42 [info] Running onQuitCleanup: pane-form-requests
+2026-12-14 17:15:42 [info] Running onQuitCleanup: chrome-form-requests
+2026-12-14 17:15:42 [info] Running onQuitCleanup: placed-servers-allowed-save-off
+2026-12-14 17:15:42 [info] Running onQuitCleanup: sim-sidecar
+2026-12-14 17:15:42 [info] Running onQuitCleanup: android-install
+2026-12-14 17:15:42 [info] Running onQuitCleanup: android-cli-create
+2026-12-14 17:15:42 [info] Running onQuitCleanup: ios-runtime-download
+2026-12-14 17:15:42 [info] Running onQuitCleanup: sim-recordings
+2026-12-14 17:15:42 [info] Running onQuitCleanup: sim-emulators-before-update
+2026-12-14 17:15:42 [info] Running onQuitCleanup: sim-debugger-waits
+2026-12-14 17:15:42 [info] Running onQuitCleanup: sim-end-attachments
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: artifact-popup-cleanup (22ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: plan-usage-tray-open (22ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: preview-saved-addresses (22ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: preview-saved-tabs (22ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: preview-static-partition-wipe (22ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: preview-hidden-park-helper (22ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: remote-browser-switch-save-off (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: placed-server-chats-save-off (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: quick-entry-cleanup (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: sentry-egress-signed-out-forget (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: flushOtlpEventExporter (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: close-to-second-starts (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: save-page-for-next-launch (21ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: forget-reopen-after-update (20ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: remote-tools-device-cleanup (20ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: settle-launch-record (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: persisted-hints (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: run-marks (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: drop-early-shell-look (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: buddy-tokens-today (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: marl-sorrel-owed-revokes (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: persist-main-window-state (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: popout-window-cleanup (19ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: tell-pages-app-quitting (17ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: pty-host-shutdown (6ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: watch-record-stop-capture (5ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: gitCallCounts (5ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: code-mode-word-save-off (5ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: quiet-orchard-approvals-save-off (5ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: lowDataModeTelemetry (5ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: ssh-host-tool-grants-save-off (5ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: local-session-pty-cleanup (4ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: local-session-delete-notes (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: placed-servers-allowed-save-off (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: sim-sidecar (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: android-install (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: android-cli-create (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: ios-runtime-download (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: sim-emulators-before-update (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: sim-end-attachments (3ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: chrome-import-site-records (24ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: plan-usage-history (24ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: finishJumpListClear (24ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: staged-downloads (24ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: cliTempRootsPersist (6ms)
+2026-12-14 17:15:42 [info] [LocalMcpServerManager] Closing all (0 servers)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: mcp-shutdown (26ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: hushed-heron-stop (25ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: cowork-deletion-outbox-batch (9ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: coworkTaskViewStamps (9ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: plugin-mcp-server-cleanup (8ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: flushPendingStallRows (25ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: task-backlog-withdrawals (10ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: remote-file-downloads (9ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: webcontentsview-cleanup (29ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: direct-mcp-host-shutdown (27ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: local-mcp-server-cleanup (13ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: session-health-tracking (13ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: sim-debugger-waits (10ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: preview-cleanup (31ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: mellow-quay-stop (30ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: code-tab-token-log-out-revoke (29ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: cowork-connector-token (13ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: post-update-check (13ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: pane-form-requests (11ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: chrome-form-requests (11ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: persist-session-popouts (31ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: everyday-token-held-revoke (33ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: prototype-cleanup (30ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: typed-artifact-views (27ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: local-session-flush (12ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: remote-server-cleanup (31ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: lam-session-stop-all (14ms)
+2026-12-14 17:15:42 [info] [CCD] quit: went over 0 SSH session record(s) in 0ms (0 waiting-input snapshot(s) queued), stopped 0 local session(s) in 12ms, flush: records 1ms, waiting input 0ms
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: local-session-stop-all (14ms)
+2026-12-14 17:15:42 [info] [startup-perf] shell page (the main window's own page, under the claude.ai view) timeline, read at 36735 ms after launch because the app was quitting (its windows were hidden just before); times are ms after launch, null means not recorded: {"visibility":"visible from 2710
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: startup-window-log (49ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: claudeAiImportRemoteZips (50ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: sim-recordings (46ms)
+2026-12-14 17:15:42 [info] [sessions-api] Stopping work cse_01RF5DBGW72rYXMZt2r4a3rB force=false
+2026-12-14 17:15:42 [info] [sessions-api] Stopping work cse_01RF5DBDrMMXqRgd6N4RzuDa force=false
+2026-12-14 17:15:42 [info] [sessions-api] Stopping work cse_01RF5DBDhjwASJuqEcoRAowZ force=false
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: flush-web-storage (250ms)
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: flushEventQueue (255ms)
+2026-12-14 17:15:42 [info] [sessions-api] Environment env_01HXA6LdyiYzcQPBnGmG6YP3 marked offline
+2026-12-14 17:15:42 [info] [sessions-api] Environment env_01LtJSbEP8986pcYjHvPHegi marked offline
+2026-12-14 17:15:42 [info] Successfully run onQuitCleanup: remote-control-serve (429ms)
+2026-12-14 17:15:42 [info] onQuitCleanup handlers done: 436ms across 79 handlers; slowest remote-control-serve 429ms
+2026-12-14 17:15:42 [info] Successully ran all onQuitCleanup handlers, marking readyForQuit
+2026-12-14 17:15:42 [info] beforeQuit: handler fired, going down
+2026-12-14 17:15:42 [info] beforeQuit: handler is ready for quit, so quitting
+2026-12-14 17:15:42 [info] [startup-perf] main window close requested (the app may hide it instead) 37118 ms after launch
+2026-12-14 17:15:42 [info] [startup-perf] main window closed 37120 ms after launch
+2026-12-14 17:15:42 [info] willQuit: handler fired, going down
+2026-12-14 17:15:42 [info] willQuit: handler is ready for quit, so quitting
+2026-12-14 17:15:42 [info] [git] worker exited (0); will refork on next request
+2026-12-14 17:16:37 [info] Starting app {
+2026-12-14 17:16:37 [info] Native crash upload starts on
+2026-12-14 17:16:37 [info] [growthbook] next refresh due within 60 min
+2026-12-14 17:16:37 [info] [CCD] Initialized with version 2.1.345
+2026-12-14 17:16:37 [info] [managedConfig] configuration at launch { type: 'none', remote: false, managedKeys: [] }
+2026-12-14 17:16:37 [info] [launch-code-check] helper launched
+2026-12-14 17:16:38 [info] [file-dialogs] guard on
+2026-12-14 17:16:38 [info] [text-lookup] hooked true
+2026-12-14 17:16:38 [info] [updater] App is installed, enabling initial check and auto-updates
+2026-12-14 17:16:38 [info] [updater] Update URL: https://api.anthropic.com
+2026-12-14 17:16:38 [info] [bootPreconnect] proxy for https://claude.ai resolved in 222 ms (direct)
+2026-12-14 17:16:38 [info] [a11y] accessibility support disabled at startup features=none
+2026-12-14 17:16:38 [info] [quit-cleanup] previous quit: {
+2026-12-14 17:16:38 [info] [CCD-autoupdate] Poll loop started (flag-gated)
+2026-12-14 17:16:38 [info] [compliance] coworkHipaaRestricted at app-ready: unrestricted
+2026-12-14 17:16:38 [info] [account] Account details not yet available, waiting for IPC...
+2026-12-14 17:16:38 [info] [appOriginWorkers] the clear ended in time: true, after a wait of 0 ms
+2026-12-14 17:16:38 [info] [EventLogging] Flushing is on: not a CI run
+2026-12-14 17:16:38 [info] [hybrid] boot: no hold { reason: 'resolver is source' }
+2026-12-14 17:16:38 [info] [startup-sign-in] state: {
+2026-12-14 17:16:40 [info] [startup-perf] main window created 4175 ms after launch, state { visible: true, minimized: false, maximized: false, focused: false } (times in these main window and shell page lines count from when Node started in the app's main process, not from the click that launched th
+2026-12-14 17:16:40 [info] [browser-live-preview] initialized (passive tap)
+2026-12-14 17:16:40 [info] [cu-live-preview] initialized
+2026-12-14 17:16:40 [info] [SessionMedia] claude-media:// protocol registered
+2026-12-14 17:16:40 [info] [Simulator] claude-simulator:// protocol registered
+2026-12-14 17:16:40 [info] [cu-side-panel] initialized
+2026-12-14 17:16:40 [info] [cu-esc] initialized
+2026-12-14 17:16:40 [info] [cu-app-indicator] initialized
+2026-12-14 17:16:40 [info] [cu-glow] initialized
+2026-12-14 17:16:40 [info] claude.ai account details provided
+2026-12-14 17:16:40 [warn] [event-loop-stall] main process blocked for 1626ms (task login_item:get_settings=17ms, wait:off, total 1, cumulative 1626ms, rss 408MB)
+2026-12-14 17:16:40 [info] [bootPreconnect] asset warm-up ok after 2286 ms
+2026-12-14 17:16:40 [info] [CCD] Resolved 6 login-shell env vars
+2026-12-14 17:16:40 [info] [startup-perf] main window focused 4490 ms after launch
+2026-12-14 17:16:40 [info] [Chrome Extension MCP] Native host sync complete
+2026-12-14 17:16:40 [info] [Chrome Extension MCP] Watching Chrome for extension changes
+2026-12-14 17:16:40 [info] [startup-perf] main window shown 4761 ms after launch
+2026-12-14 17:16:40 [info] [growthbook] loaded 992 features (992 changed)
+2026-12-14 17:16:40 [info] [plan-usage] config: poll requires tray open within 86400000ms
+2026-12-14 17:16:40 [info] [EventLogging] Flush interval now 300000ms
+2026-12-14 17:16:40 [info] [EventLogging] Telemetry credential mode now bearer
+2026-12-14 17:16:40 [info] [rc-serve] island loaded
+2026-12-14 17:16:41 [info] [chicago] GrowthBook chicago_config: raw={"appScopedEnabled":true,"batchOnly":true,"clipboardPasteMultiline":true,"coordinateMode":"pixels","dispatchCuGrantTtlMs":1800000,"enabled":true,"hideBeforeAction":true,"mouseAnimation":true,"nativeMouseVariant":true,"pixelValidatio
+2026-12-14 17:16:41 [info] [claude-in-chrome] registering once a signed-in account's flags land
+2026-12-14 17:16:41 [info] mainView backgroundThrottling disabled (visible popouts: 0, cu lock: free, boot: in progress, display capture: off, stay hidden: false)
+2026-12-14 17:16:41 [info] [growthbook] loaded 992 features from disk cache (age: 89886 ms)
+2026-12-14 17:16:41 [info] Config file written
+2026-12-14 17:16:41 [info] [WarmLifecycle:cowork] Initialized (arm=always)
+2026-12-14 17:16:41 [info] [cu-notifications] listeners registered
+2026-12-14 17:16:41 [info] [startup-warm] local-agent-mode island loaded { start_ms: 5359, end_ms: 5517 }
+2026-12-14 17:16:41 [info] [sessionTextPolicy] zero data retention check: none of 1 organization(s) has it
+2026-12-14 17:16:41 [info] [startup-perf] {
+2026-12-14 17:16:42 [info] Starting periodic extension update checks (interval: 21600000ms)
+2026-12-14 17:16:42 [info] Starting blocklist update checks. Initial check will be triggered on first ConnectToServer.
+2026-12-14 17:16:42 [info] LocalAgentModeSessions.getDefaultWorkspaceFolders: 0 folders
+2026-12-14 17:16:42 [info] [claude-swift] computer_use.node required in 8ms, init 1ms (at 6449ms uptime; first requested at rE (/Applications/Claude.app/Contents/Resources/app.asar/.vite/build/index.chunk-7rAXeZx9.js:7:1864609))
+2026-12-14 17:16:42 [info] [oauth-v2] loaded token cache with 4 entries
+2026-12-14 17:16:42 [info] [agentSdk] sdk loaded in 37ms (at 6782ms uptime; first requested at Sii (/Applications/Claude.app/Contents/Resources/app.asar/.vite/build/index.chunk-7rAXeZx9.js:7:2515077))
+2026-12-14 17:16:42 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile
+2026-12-14 17:16:42 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:42 [info] [remoteManagedSettings] the signed-in plan (max) has no server-managed settings; not asking
+2026-12-14 17:16:42 [info] [my-access] out-of-band refetch requested
+2026-12-14 17:16:42 [info] Loaded https://claude.ai (web commit b96f2a0600b1c557df73292d07ab07b9393a7c21, desktop commit f254c3e77c997354f53c20415f7be138de1bcb8e)
+2026-12-14 17:16:42 [info] [growthbook] refreshing for account change
+2026-12-14 17:16:42 [info] claude.ai account details provided
+2026-12-14 17:16:42 [info] claude.ai account active and logged in
+2026-12-14 17:16:42 [info] [account] Account details received via IPC { source: 'ipc_within_grace' }
+2026-12-14 17:16:42 [info] [sessions-bridge] identity reevaluate: <none> → e3814dda-7e58-4ad8-9e13-02c703180342:c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:16:42 [info] [RemotePluginManager] Starting periodic sync (interval: 1200000ms)
+2026-12-14 17:16:42 [info] [RemotePluginManager] Starting remote plugins sync
+2026-12-14 17:16:42 [info] [LocalAgentModeSessionManager] Initialization succeeded — accountId=c45255c8-ef10-47c2-99f5-2445d1fe6056, orgId=e3814dda-7e58-4ad8-9e13-02c703180342, existingSessions=0
+2026-12-14 17:16:42 [info] [outbound-ccr] started
+2026-12-14 17:16:42 [info] [WarmLifecycle:cowork] Destroyed
+2026-12-14 17:16:43 [info] [ScheduledTasks] Reset
+2026-12-14 17:16:43 [info] [RemotePluginManager] Starting periodic sync (interval: 1200000ms)
+2026-12-14 17:16:43 [info] [RemotePluginManager] Sync already in progress, waiting...
+2026-12-14 17:16:43 [info] Sentry egress opened: verdict decided for the active org
+2026-12-14 17:16:43 [info] [wake-scheduler] registered claim id=scheduled-tasks
+2026-12-14 17:16:43 [info] [buddy] starting bridge
+2026-12-14 17:16:43 [info] [startup-perf] sidebar painted {
+2026-12-14 17:16:43 [info] Loaded 0 persisted sessions from /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [info] LocalAgentModeSessions.getSessionMissReason: sessionId=local_load_probe, reason=loading
+2026-12-14 17:16:43 [info] [Spaces] Loaded 0 spaces for c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [info] [WarmLifecycle:session] Initialized (arm=when-hidden)
+2026-12-14 17:16:43 [info] [WarmLifecycle:preview] Initialized (arm=when-hidden)
+2026-12-14 17:16:43 [info] [transcript-read] local-session reads run in the main process
+2026-12-14 17:16:43 [info] LocalSessions.setCustomGroups: groups=0, assignments=0, dropped (identity mismatch)
+2026-12-14 17:16:43 [info] LocalSessions.setCustomGroups: groups=0, assignments=0, dropped (identity mismatch)
+2026-12-14 17:16:43 [info] [LocalSessionManager] Initialization succeeded — accountId=c45255c8-ef10-47c2-99f5-2445d1fe6056, orgId=e3814dda-7e58-4ad8-9e13-02c703180342, existingSessions=0
+2026-12-14 17:16:43 [info] [CCDScheduledTasks] Reset
+2026-12-14 17:16:43 [info] [buddy] bridge started
+2026-12-14 17:16:43 [info] [LocalAgentModeSessionManager] Scheduled tasks service initialized
+2026-12-14 17:16:43 [info] [SkillsPlugin] Starting periodic sync (interval: 1200000ms)
+2026-12-14 17:16:43 [info] [SkillsPlugin] Starting skills sync
+2026-12-14 17:16:43 [info] [LocalAgentModeSessionManager] Initialization succeeded — accountId=c45255c8-ef10-47c2-99f5-2445d1fe6056, orgId=e3814dda-7e58-4ad8-9e13-02c703180342, existingSessions=0
+2026-12-14 17:16:43 [info] Loaded 0 persisted sessions from /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [warn] [ScheduledTasks] Already initialized
+2026-12-14 17:16:43 [info] [LocalAgentModeSessionManager] Scheduled tasks service initialized
+2026-12-14 17:16:43 [info] [ScheduledTasks] Initialized { accountId: 'c45255c8-ef10-47c2-99f5-2445d1fe6056', orgId: 'e3814dda-7e58-4ad8-9e13-02c703180342' }
+2026-12-14 17:16:43 [info] [growthbook] loaded 992 features (0 changed)
+2026-12-14 17:16:43 [info] [growthbook] next refresh due within 60 min
+2026-12-14 17:16:43 [info] [claude-in-chrome] MCP server registered
+2026-12-14 17:16:43 [info] [LimitAutoResumeEngine] the page sends the continue this run (kill switch absent)
+2026-12-14 17:16:43 [info] Trying to load oauth token cache
+2026-12-14 17:16:43 [info] [oauth] token cache location: /Users/ike/Library/Application Support/Claude/config.json
+2026-12-14 17:16:43 [info] [oauth] loaded token cache from disk with 3 entries: [
+2026-12-14 17:16:43 [info] Loaded 32 persisted sessions from /Users/ike/Library/Application Support/Claude/claude-code-sessions/c45255c8-ef10-47c2-99f5-2445d1fe6056/e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:43 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [info] [claude-ai-import:sibling] deferred: organization setting not loaded for this account and organization yet
+2026-12-14 17:16:43 [info] [CCD] Claude Code's own plugin auto-updates are left to its settings in local Code sessions
+2026-12-14 17:16:43 [info] [git] worker forked
+2026-12-14 17:16:43 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:16:43 [info] [claude-ai-import:sibling] not enabled for this organization
+2026-12-14 17:16:43 [info] Organization allowlist enabled: false
+2026-12-14 17:16:43 [info] Updated allowlist enabled state for org e3814dda-7e58-4ad8-9e13-02c703180342: false
+2026-12-14 17:16:43 [info] Checking 0 extensions via can_install API using stored metadata
+2026-12-14 17:16:43 [info] can_install check completed: 0 extensions checked: [ [length]: 0 ]
+2026-12-14 17:16:43 [info] [rc-serve] started (details in remote-control.log)
+2026-12-14 17:16:43 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:43 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [info] [CCDScheduledTasks] Initialized { accountId: 'c45255c8-ef10-47c2-99f5-2445d1fe6056', orgId: 'e3814dda-7e58-4ad8-9e13-02c703180342' }
+2026-12-14 17:16:43 [info] MCP Server connection requested for: claude-in-chrome
+2026-12-14 17:16:43 [info] Running initial blocklist check triggered by ConnectToServer
+2026-12-14 17:16:43 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:43 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:43 [info] [Coder] coder CLI not found on augmented PATH; disabling discovery for this process
+2026-12-14 17:16:43 [info] [PluginsFetcher] fetchAutoInstalledPlugins: 0 plugins
+2026-12-14 17:16:43 [info] [RemotePluginManager] Delta: 0 to download, 0 to remove
+2026-12-14 17:16:43 [info] Organization allowlist enabled: false
+2026-12-14 17:16:43 [info] Updated allowlist enabled state for org e3814dda-7e58-4ad8-9e13-02c703180342: false
+2026-12-14 17:16:43 [info] Checking 0 extensions via can_install API using stored metadata
+2026-12-14 17:16:43 [info] can_install check completed: 0 extensions checked: [ [length]: 0 ]
+2026-12-14 17:16:43 [info] [folder-upload] guard on
+2026-12-14 17:16:43 [info] [low-memory] turned macOS's pause off (installed apps open: 0)
+2026-12-14 17:16:43 [info] [page-menus] guard on
+2026-12-14 17:16:43 [info] [page-menus] print guard on
+2026-12-14 17:16:43 [info] [covered-check] fix that keeps a window in front of the focused one drawing: on
+2026-12-14 17:16:43 [info] [startup-perf] input ready {
+2026-12-14 17:16:43 [info] [claude-swift] swift_addon.node required in 28ms, init 3ms (at 7875ms uptime; first requested at gSa (/Applications/Claude.app/Contents/Resources/app.asar/.vite/build/index.chunk-7rAXeZx9.js:7:3505068))
+2026-12-14 17:16:43 [info] [supportedFeatures] macOS VM-support probe: hardware_unsupported in 42 ms
+2026-12-14 17:16:43 [info] NotificationService initialized with UNUserNotificationCenter (macOS)
+2026-12-14 17:16:43 [info] [cliPluginBridge] registered
+2026-12-14 17:16:44 [info] [growthbook] refreshing for account change
+2026-12-14 17:16:44 [info] [PluginsFetcher] fetchAccountEnabledPlugins: 0 plugins
+2026-12-14 17:16:44 [info] [SkillsPlugin] Found 15 enabled skills
+2026-12-14 17:16:44 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:16:44 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, computer_resolve_access, computer_request
+2026-12-14 17:16:44 [info] [device-registry] keyless row-PK replay: 1 from disk
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [remote-tools-device] close
+2026-12-14 17:16:44 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:16:44 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [RemotePluginManager] Sync complete: 0 downloaded, 0 removed, 0 orphans cleaned
+2026-12-14 17:16:44 [info] [SkillsPlugin] Delta: 0 to download, 0 to remove
+2026-12-14 17:16:44 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:16:44 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, Claude_Browser__preview_start, Claude_Bro
+2026-12-14 17:16:44 [info] [device-registry] keyless row-PK replay: 0 from disk
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [SkillsPlugin] Sync complete: 0 downloaded, 0 failed, 0 removed, 0 kept until a later sync, 0 orphans cleaned
+2026-12-14 17:16:44 [info] [growthbook] loaded 992 features (0 changed)
+2026-12-14 17:16:44 [info] [remote-tools-device] close
+2026-12-14 17:16:44 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:16:44 [info] [growthbook] next refresh due within 60 min
+2026-12-14 17:16:44 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:16:44 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, computer_resolve_access, computer_request
+2026-12-14 17:16:44 [info] [device-registry] keyless row-PK replay: 0 from disk
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [remote-tools-device] close
+2026-12-14 17:16:44 [info] [remote-tools-device] init: shrimp=on
+2026-12-14 17:16:44 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:16:44 [info] [localMcpBridge] no stdio servers connected — announcing an empty local-MCP group
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting DO bridge with: get_device_info, device_list_dir, device_stage_files, device_commit_files, list_artifacts, create_artifact, update_artifact, list_legacy_live_artifacts, device_request_folder_access, computer_resolve_access, computer_request
+2026-12-14 17:16:44 [info] [device-registry] keyless row-PK replay: 0 from disk
+2026-12-14 17:16:44 [info] [remote-tools-device] connecting wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [info] [bridge-ws] using net.WebSocket transport for wss://bridge.claudeusercontent.com
+2026-12-14 17:16:44 [warn] [device-registry] hardware key read failed (other) after 15 ms; no resume from sleep seen, app up 8 s: [Error: hardwareKey: SecKeyCreateRandomKey failed: No se ha podido completar la operación. (Error de OSStatus -4: Failed to generate keypair)] {
+2026-12-14 17:16:44 [warn] [device-registry] enclave key unavailable — refusing to resolve row-PK
+2026-12-14 17:16:44 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:44 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:44 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:44 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:44 [warn] [device-registry] enclave key unavailable — refusing to resolve row-PK
+2026-12-14 17:16:44 [info] [remote-tools-device] socket open
+2026-12-14 17:16:44 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|a473d7bb-17ac-43a7-abc0-a1343d7c2805:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:profile
+2026-12-14 17:16:44 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:44 [info] [sessions-api] POST /v1/environments/bridge (reconnect=env_01LtJSbEP8986pcYjHvPHegi) max_sessions=32
+2026-12-14 17:16:44 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:44 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:44 [info] [remote-devices-stream] the device's stream is open
+2026-12-14 17:16:44 [info] [remote-tool-host] the device can serve again after a gap: sessions that will be sent the device's tools again: 0
+2026-12-14 17:16:45 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:45 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:45 [warn] [device-registry] enclave key unavailable — refusing to resolve row-PK
+2026-12-14 17:16:45 [info] [remote-tools-device] connect frame sent: device_id keyless (row_pk_enclave)
+2026-12-14 17:16:45 [info] [sessions-api] POST /v1/environments/bridge (reconnect=env_01HXA6LdyiYzcQPBnGmG6YP3) max_sessions=32
+2026-12-14 17:16:45 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:45 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:45 [info] [remote-tools-device] authenticated
+2026-12-14 17:16:45 [info] [ScheduledTasks] Renderer acknowledges dispatches; cron slots are consumed on ack
+2026-12-14 17:16:45 [info] [ScheduledTasks] Renderer listener ready
+2026-12-14 17:16:45 [info] [CCDScheduledTasks] Renderer acknowledges dispatches; cron slots are consumed on ack
+2026-12-14 17:16:45 [info] [CCDScheduledTasks] Renderer listener ready
+2026-12-14 17:16:45 [info] [sessions-api] Registered environment: env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:16:45 [info] [sessions-api] Reconnecting session cse_01RF5DBGW72rYXMZt2r4a3rB to environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:16:45 [info] [sessions-api] Reconnecting session cse_01RF5DBDhjwASJuqEcoRAowZ to environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:16:45 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:45 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:45 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:45 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:45 [info] [sessions-api] Registered environment: env_01HXA6LdyiYzcQPBnGmG6YP3
+2026-12-14 17:16:45 [info] mainView backgroundThrottling restored (visible popouts: 0, cu lock: free, boot: done, display capture: off, stay hidden: false)
+2026-12-14 17:16:46 [info] [sessions-api] Reconnecting session cse_01RF5DBDrMMXqRgd6N4RzuDa to environment env_01HXA6LdyiYzcQPBnGmG6YP3
+2026-12-14 17:16:46 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:46 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:46 [info] [LocalPluginsReader] Found 0 enabled local plugins (0 installed)
+2026-12-14 17:16:46 [info] [sessions-api] Poll received work: id=cse_01RF5DBDhjwASJuqEcoRAowZ type=session sessionId=cse_01RF5DBDhjwASJuqEcoRAowZ
+2026-12-14 17:16:46 [info] [keep-awake] started (id=0, claims=remote-control:session)
+2026-12-14 17:16:46 [info] [sessions-api] Acknowledging work cse_01RF5DBDhjwASJuqEcoRAowZ for environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:16:46 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:46 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:47 [info] [sessions-api] Poll received work: id=cse_01RF5DBGW72rYXMZt2r4a3rB type=session sessionId=cse_01RF5DBGW72rYXMZt2r4a3rB
+2026-12-14 17:16:47 [info] [sessions-api] Acknowledging work cse_01RF5DBGW72rYXMZt2r4a3rB for environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:16:47 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:47 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:47 [info] [CCD] Warming session local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:16:47 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile
+2026-12-14 17:16:47 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:47 [info] [sessions-api] Poll received work: id=cse_01RF5DBDrMMXqRgd6N4RzuDa type=session sessionId=cse_01RF5DBDrMMXqRgd6N4RzuDa
+2026-12-14 17:16:47 [info] [sessions-api] Acknowledging work cse_01RF5DBDrMMXqRgd6N4RzuDa for environment env_01HXA6LdyiYzcQPBnGmG6YP3
+2026-12-14 17:16:47 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:47 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:47 [info] [remoteManagedSettings] fetched (0 keys)
+2026-12-14 17:16:47 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:47 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:48 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:48 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:48 [info] [CCD] Warming session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:16:48 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:48 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:48 [info] [CCD] Warming session local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:16:48 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:16:48 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:16:48 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:16:48 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:16:48 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:16:48 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:16:48 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:16:48 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:16:48 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:16:48 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:16:48 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:16:48 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:16:48 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 7 ms)
+2026-12-14 17:16:48 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 10 ms)
+2026-12-14 17:16:48 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 9 ms)
+2026-12-14 17:16:48 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:16:48 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:16:48 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:16:48 [info] Enabling remote control for session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:16:48 [info] [CCD] Session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e warmed successfully in 702ms
+2026-12-14 17:16:48 [info] Enabling remote control for session local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:16:48 [info] [CCD] Session local_269529d9-1dd3-4e4d-825e-726f6c970a29 warmed successfully in 466ms
+2026-12-14 17:16:48 [info] Enabling remote control for session local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:16:48 [info] [CCD] Session local_682e8aef-41a3-4d50-a056-bcc97c68f55e warmed successfully in 1443ms
+2026-12-14 17:16:49 [info] osEntryPoints: quick actions written
+2026-12-14 17:16:50 [info] [CCD] Claude Code reports provider firstParty for local_a3df4aac-9a63-4671-afc9-04f3cb05c19e
+2026-12-14 17:16:50 [info] [CCD] Claude Code reports provider firstParty for local_682e8aef-41a3-4d50-a056-bcc97c68f55e
+2026-12-14 17:16:50 [info] [CCD] learned CLI process group 673
+2026-12-14 17:16:50 [info] [CCD] learned CLI process group 679
+2026-12-14 17:16:50 [info] Media permission probe {
+2026-12-14 17:16:50 [info] Media permission probe {
+2026-12-14 17:16:50 [info] Config file written
+2026-12-14 17:16:50 [info] Config file written
+2026-12-14 17:16:50 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:16:50 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBDhjwASJuqEcoRAowZ"
+2026-12-14 17:16:50 [info] [LocalSessionManager] Remote Control attach for local_682e8aef-41a3-4d50-a056-bcc97c68f55e → attached (expected cse_01RF5DBDhjwASJuqEcoRAowZ, cli reported "session_01RF5DBDhjwASJuqEcoRAowZ")
+2026-12-14 17:16:50 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:50 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:50 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:16:50 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBGW72rYXMZt2r4a3rB"
+2026-12-14 17:16:50 [info] [LocalSessionManager] Remote Control attach for local_a3df4aac-9a63-4671-afc9-04f3cb05c19e → attached (expected cse_01RF5DBGW72rYXMZt2r4a3rB, cli reported "session_01RF5DBGW72rYXMZt2r4a3rB")
+2026-12-14 17:16:50 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:50 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:51 [info] Updated session local_682e8aef-41a3-4d50-a056-bcc97c68f55e: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:16:51 [info] Updated session local_a3df4aac-9a63-4671-afc9-04f3cb05c19e: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:16:51 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:16:51 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:16:51 [info] [CCD] Claude Code reports provider firstParty for local_269529d9-1dd3-4e4d-825e-726f6c970a29
+2026-12-14 17:16:51 [info] [CCD] learned CLI process group 675
+2026-12-14 17:16:52 [info] [mapped-script-text] {
+2026-12-14 17:16:53 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:16:53 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBDrMMXqRgd6N4RzuDa"
+2026-12-14 17:16:53 [info] [LocalSessionManager] Remote Control attach for local_269529d9-1dd3-4e4d-825e-726f6c970a29 → attached (expected cse_01RF5DBDrMMXqRgd6N4RzuDa, cli reported "session_01RF5DBDrMMXqRgd6N4RzuDa")
+2026-12-14 17:16:53 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:16:53 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:16:53 [info] Updated session local_269529d9-1dd3-4e4d-825e-726f6c970a29: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:16:53 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:16:58 [info] [system-certificates] worker forked
+2026-12-14 17:16:58 [info] System CA prewarm finished in 174ms
+2026-12-14 17:16:59 [info] GPU process gone: { type: 'GPU', reason: 'crashed', exitCode: 11, serviceName: 'GPU' }
+2026-12-14 17:17:00 [error] Sentry caught: {
+2026-12-14 17:17:13 [info] [updater] Contents swap off for this person; installs go by whole_bundle (write to the folder that holds the app: allowed; to Contents: allowed; installs keep failing: false)
+2026-12-14 17:17:13 [info] [updater] Update URL: https://api.anthropic.com (channel: production)
+2026-12-14 17:17:13 [info] [updater] Checking for updates
+2026-12-14 17:17:14 [info] [low-data-mode] {
+2026-12-14 17:17:23 [info] [keep-awake] stopped (id=0): last claim remote-control:session released
+2026-12-14 17:17:36 [info] [startup-perf] main window: stopped logging window events 60000 ms after launch (events logged: 2)
+2026-12-14 17:17:36 [info] [startup-perf] shell page (the main window's own page, under the claude.ai view) timeline, read at 60001 ms after launch because a minute had passed; times are ms after launch, null means not recorded: {"visibility":"visible from 4217 ms","painted_ms":4768,"presented_ms":5
+2026-12-14 17:17:41 [warn] [event-loop-stall] main process blocked for 564ms (task metrics:getAppMetrics=0ms, wait:off, total 2, cumulative 2190ms, rss 672MB)
+2026-12-14 17:17:44 [info] [shell-page] the main window's own page lost its process { reason: 'killed', exitCode: 15 }
+2026-12-14 17:17:44 [info] [keep-awake] started (id=1, claims=remote_tools)
+2026-12-14 17:17:44 [info] [remote-tools-device] keep-awake held (pss=0)
+2026-12-14 17:17:44 [info] [remote-tools-device] served get_device_info
+2026-12-14 17:18:08 [info] [sessions-api] Poll received work: id=cse_01RF5DBJ6YzpQYVZAzXkE83Y type=session sessionId=cse_01RF5DBJ6YzpQYVZAzXkE83Y
+2026-12-14 17:18:08 [info] [sessions-api] Acknowledging work cse_01RF5DBJ6YzpQYVZAzXkE83Y for environment env_01LtJSbEP8986pcYjHvPHegi
+2026-12-14 17:18:09 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:18:09 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:18:09 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:18:09 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:18:09 [info] Starting local session local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3 in /Users/ike/xnu-nvg-work
+2026-12-14 17:18:09 [info] [mcp] Left out connector 6f616b42-0ed8-571e-823f-ee4aca6b7ce9, the backend's copy of "visualize": this app serves its own to the session
+2026-12-14 17:18:09 [info] [CCD] Using skills plugin at: /Users/ike/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/e3814dda-7e58-4ad8-9e13-02c703180342/c45255c8-ef10-47c2-99f5-2445d1fe6056
+2026-12-14 17:18:09 [info] [CCD] Passing 1 plugin(s) to SDK (skills: 1, desktop-managed: 0, local: 0)
+2026-12-14 17:18:09 [info] Using Claude Code binary at: /Users/ike/Library/Application Support/Claude/claude-code/2.1.345/f7373d06f680/claude.app/Contents/MacOS/claude
+2026-12-14 17:18:09 [info] [CCD] Starting it from claude-code-fixed/a/claude.app/Contents/MacOS/claude (fixed-path checks took 3 ms)
+2026-12-14 17:18:09 [info] [CCD] session spawn on required_version:2.1.345:f7373d06f680815009006a00aac832c0237bec79ea98492a57bbd21dd8989168: 1 plugin(s) go to Claude Code over stdin (initialize request, --await-initialize)
+2026-12-14 17:18:09 [info] [permissionMode] spawn local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3 mode=none provisional=false source=unknown autoState=unknown requested=default effective=default mdmAutoOff=false
+2026-12-14 17:18:09 [info] Enabling remote control for session local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3
+2026-12-14 17:18:09 [info] [keep-awake] code session hold taken (turn, battery=false)
+2026-12-14 17:18:09 [info] [CCD] Claude Code reports provider firstParty for local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3
+2026-12-14 17:18:09 [info] [CCD] learned CLI process group 938
+2026-12-14 17:18:10 [info] [remote-control] bridge_state: "ready"
+2026-12-14 17:18:10 [info] Remote control enabled: "https://claude.ai/code/session_01RF5DBJ6YzpQYVZAzXkE83Y"
+2026-12-14 17:18:10 [info] [LocalSessionManager] Remote Control attach for local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3 → attached (expected cse_01RF5DBJ6YzpQYVZAzXkE83Y, cli reported "session_01RF5DBJ6YzpQYVZAzXkE83Y")
+2026-12-14 17:18:10 [info] [oauth-v2] lookup orgId=e3814dda-7e58-4ad8-9e13-02c703180342 cacheKey=acct:c45255c8-ef10-47c2-99f5-2445d1fe6056|9d1c250a-e61b-44d9-88ed-5944d1962f5e:e3814dda-7e58-4ad8-9e13-02c703180342:https://api.anthropic.com:user:inference user:file_upload user:profile user:sessions:cl
+2026-12-14 17:18:10 [info] [oauth-v2] using cached token for orgId=e3814dda-7e58-4ad8-9e13-02c703180342
+2026-12-14 17:18:10 [info] Updated session local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3: { title: '<redacted>', titleSource: 'auto' }
+2026-12-14 17:18:10 [info] [remote-control] bridge_state: "connected"
+2026-12-14 17:18:11 [info] [CCD] Session local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3: the folder Claude Code reports and the one it was started in are spelled: the same
+2026-12-14 17:18:11 [info] Mapping internal session local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3 to CLI session 2ba9f50d-48ae-4b14-9e0f-07b636d75ae5
+2026-12-14 17:18:11 [info] Mapping internal session local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3 to CLI session 2ba9f50d-48ae-4b14-9e0f-07b636d75ae5
+2026-12-14 17:18:13 [warn] [event-loop-stall] main process blocked for 1275ms (task os_entry_points:model=1ms, wait:off, total 3, cumulative 3465ms, rss 685MB)
+2026-12-14 17:18:14 [info] [CCD start-timing] local_9ecfc0c7-1315-4805-9a5f-a6c1fd6adcf3 preflight=10ms worktree=4ms mcp=26ms query=19ms first_assistant=3300ms later_inits=1 | ccd_overhead=59ms total_to_init=undefinedms total_to_assistant=undefinedms cache_hit=false worktree=false mcp_count=19 onlin
+2026-12-14 17:18:19 [warn] [event-loop-stall] main process blocked for 501ms (task ccd:message:user=0ms, wait:off, total 4, cumulative 3966ms, rss 687MB)

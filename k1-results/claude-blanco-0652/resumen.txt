@@ -1,0 +1,13 @@
+Blanco de la ventana de Claude, 14-dic ~17:17 local, NVGMetal 0652 (solo lectura)
+
+- 17:15:42 la app Claude (pid 485) se cerró de forma ordenada (beforeQuit/onQuitCleanup); 17:16:33 arrancó de nuevo (pid 390).
+- Proceso GPU viejo: Claude Helper pid 556 (arranca 17:16:37). Muere 17:16:59.346: kernel "AMFI: Denying core dump for pid 556".
+- main.log 17:16:59: GPU process gone { type: 'GPU', reason: 'crashed', exitCode: 11 } -> SIGSEGV, NO es el watchdog de Chromium (ese da SIGTRAP/kill tras ~10 s de bloqueo).
+- Proceso GPU nuevo: pid 780 (17:16:59.829, --type=gpu-process --gpu-recent-crash-count=1). 17:17:51 el kernel avisa: 877 despertares/s.
+- 17:17:00 Sentry caught 'Unknown / No message' (sin pila).
+- 17:17:41 main bloqueado 564 ms; 17:17:44 "the main window's own page lost its process { reason: 'killed', exitCode: 15 }" (renderer de la página shell, SIGTERM).
+- NVGMetal: el helper GPU 556 no emitió NINGUNA línea NVGMetal en el log (ni 780). Las de Claude son del proceso principal 390:
+  17:16:39.78 NVG_VM_MMAP_REFUSED (x2), 17:16:40.11 pipeline cache/recipes com.anthropic.claudefordesktop,
+  17:16:49.377 "pipeline recipes: 8 of 8 ready in 9259 ms (0 refused)" -> última línea NVGMetal antes de la muerte, 9,97 s antes.
+- Sin informe en DiagnosticReports ni minidump en Crashpad para 17:1x.
+Conclusión: crash real (segfault) del proceso GPU de Electron, no watchdog. Sin pila; para atribuirlo a NVGMetal hace falta que el helper GPU registre (subsistema com.theformidable.xnu-nvg.metal no aparece en pid 556) o capturar el .ips/minidump.
