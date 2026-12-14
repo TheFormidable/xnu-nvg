@@ -78,3 +78,24 @@ Frame Warp es una fase separada. Requiere datos recientes de cámara/movimiento 
 - Prueba física futura: presentar una carga constante a 60/120/144 Hz y comparar OFF/ON, GPU queue depth, CPU/GPU timing, vblank, frames perdidos y latencia externa de entrada a fotón.
 
 **Regla:** host tests validan la aritmética y el contrato; no prueban reducción real de latencia en el escritorio ni Reflex/Frame Warp completo.
+
+## Contrato de integración Vulkan: no duplicar la implementación propietaria
+
+La fachada `native/inproc/nvg_icd.c` delega `vk_icdGetInstanceProcAddr` al GIPA del ICD NVIDIA cargado en el cierre vendor. Por ello, las cinco funciones de `VK_NV_low_latency2` deben llegar al driver propietario sin un segundo scheduler NVG ni un shim que invente resultados. La responsabilidad de NVG es comprobar que la extensión se anuncia, que `vkCreateDevice` acepta la habilitación y que `vkGetDeviceProcAddr` devuelve direcciones pertenecientes al cierre NVIDIA.
+
+La sonda `native/inproc/test_inproc_icd.c` ahora registra la revisión anunciada y, cuando se solicita `NVG_TEST_EXTS=VK_NV_low_latency2`, exige revisión 3 o superior. Revisión 3 es necesaria si se quiere atribuir explícitamente submissions a un `presentID` mediante `VkLatencySubmissionPresentIdNV`. Además de resolver las cinco entradas, la sonda verifica su procedencia con `nvg_backend_owner_v1`; una dirección ausente o fuera del cierre vendor falla la prueba. Esto sigue siendo una prueba de despacho/ABI, no una prueba de comportamiento real en un swapchain.
+
+### Orden correcto de la ruta de aplicación
+
+1. Al crear el swapchain, encadenar `VkSwapchainLatencyCreateInfoNV` y respetar las capacidades/valores máximos que anuncie `VkLatencySurfaceCapabilitiesNV`. No asumir que el driver acepta un número arbitrario de frames de latencia.
+2. Activar o desactivar el modo con `vkSetLatencySleepModeNV` por swapchain. No activar globalmente ni asumir que una solicitud fue aceptada sin revisar el resultado.
+3. Antes de muestrear entrada y antes del trabajo CPU del frame, llamar `vkLatencySleepNV`; la función devuelve inmediatamente y la aplicación espera el semáforo que entrega en `VkLatencySleepInfoNV::signalSemaphore`. No sustituirlo por `usleep`, un sleep dentro de `vkQueueSubmit` ni un bloqueo del hilo de presentación.
+4. Marcar input, simulación, inicio/fin de render-submit y presentación con `vkSetLatencyMarkerNV`, usando un `presentID` coherente por frame.
+5. Consultar `vkGetLatencyTimingsNV` con el patrón de consulta de capacidad y lectura del array; validar los timestamps devueltos antes de calcular latencias. No mezclar los tiempos del driver con el reloj host de NVGMetal sin calibración.
+6. Para trabajos fuera de banda, usar `vkQueueNotifyOutOfBandNV` con el tipo de cola correcto; no etiquetar trabajo ordinario como out-of-band.
+
+`vkLatencySleepNV` no bloquea por sí misma: la sincronización del host ocurre al esperar el semáforo indicado. Esto es esencial para no diseñar una falsa implementación que duerma en el hilo de envío del driver. La revisión 3 añade atribución explícita de submissions a un `presentID`; si el dispositivo anuncia una revisión inferior, no se debe usar ese mecanismo.
+
+### Límite actual de esta rama
+
+NVG ya reenvía los entry points al ICD NVIDIA. No se ha escrito un sustituto del algoritmo privado de Reflex ni se debe hacerlo sin especificación. El paso pendiente es una prueba de integración con swapchain real que active el modo, espere el semáforo, marque frames y consulte reportes; requiere el dispositivo y la sesión macOS de pruebas. La rama prepara una sonda más estricta para que esa prueba no confunda «símbolo resuelto» con «función operativa».
