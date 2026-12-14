@@ -32,6 +32,8 @@
 #   s2  meshPrim + fragPrim (meshobj.air, Apple's compiler, unmodified): mesh + fragment, primitive id and a per-primitive word
 #   s3  a3Vert + a3Frag (payload/a3.ll, pb25's pair): vertex + fragment with two varyings linked by name
 #   s4  s1 again in a new process: its keys from the file, no donation
+#   s5  a5Vert + a5Frag (payload/a5.ll, pb53): s3 with the interface of Brave's refused fragments (flat uint at location 0,
+#       noperspective at 1, gl_FragCoord.xyzw read)
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, s3keys.bin, c1|g1|c2|g2/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -68,7 +70,7 @@ KC=; if [ $CACHE = 1 ]; then KC=$D/s3keys.bin; [ -n "$KF" ] && cp "$KF" "$KC"; f
   for f in m1 m2 $GIN-0 $GIN-1; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
   [ $MESH = 1 ] && [ $TASK = 0 ] && [ $SHADER = 0 ] && for f in ms-0 ms-1 ms2-0 ms2-1; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
   [ $MESH = 1 ] && [ $TASK = 0 ] && [ $SHADER = 0 ] && for f in ms-1 ms2-1; do echo "glvc $f $(shasum -a256 "$BL/$f.glvc" | cut -c1-64)"; done
-  [ $SHADER = 1 ] && for f in air2nvvm/fixtures/metal-src/meshobj.air air2nvvm/fixtures/metal-src/meshobj_chk.ll pb/payload/a3.ll; do
+  [ $SHADER = 1 ] && for f in air2nvvm/fixtures/metal-src/meshobj.air air2nvvm/fixtures/metal-src/meshobj_chk.ll pb/payload/a3.ll pb/payload/a5.ll; do
     echo "air $f $(shasum -a256 "$X/research/nvvm_graphics/$f" | cut -c1-64)"; done
   [ $SHADER = 1 ] && echo "libair2nvvm $(shasum -a256 "$X/build/libair2nvvm.a" | cut -c1-64)"
   [ $TASK = 1 ] && for f in tk-0 tk-1 tk-2 tc-0 tc-1 tc-2; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
@@ -98,6 +100,7 @@ if [ $SHADER = 1 ]; then
   run_s s2 air2nvvm/fixtures/metal-src/meshobj.air meshPrim,fragPrim NVG_PB_MESH_SET=prim
   run_s s3 pb/payload/a3.ll a3Vert,a3Frag NVG_PB_GFX_SET=3
   run_s s4 air2nvvm/fixtures/metal-src/meshobj_chk.ll objectChk,meshPayloadChk,fragPos NVG_PB_MESH_SET=task
+  run_s s5 pb/payload/a5.ll a5Vert,a5Frag NVG_PB_GFX_SET=3
 elif [ $TASK = 1 ]; then
   run_t t1 tk && run_t t2 tc
 elif [ $MESH = 1 ]; then
