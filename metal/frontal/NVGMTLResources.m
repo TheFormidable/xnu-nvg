@@ -210,6 +210,20 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     }
     return [_apple respondsToSelector:s] ? _apple : nil;
 }
+/* Apple's function object for this one (its library's twin), for Apple's own stitcher and linker (stitched libraries,
+ * NVGMTLPipelineCache.m). nil when Apple cannot make it, or when this function carries constant values (fc): the twin
+ * would be the unspecialised function. */
+- (id)appleTwin
+{
+    if (!_library || _fc.length) return nil;
+    @synchronized (self) {
+        if (!_apple) {
+            id lib = _library.appleLibrary;
+            _apple = [lib respondsToSelector:@selector(newFunctionWithName:)] ? [lib newFunctionWithName:_name] : nil;
+        }
+        return _apple;
+    }
+}
 - (NSDictionary *)visibleReflection
 {
     @synchronized (self) {
