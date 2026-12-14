@@ -1,6 +1,6 @@
 # 14. Baja latencia del escritorio (NVGLatency)
 
-**Estado:** núcleo de medición integrado en NVGMetal; pacing y Frame Warp aún no implementados.  
+**Estado:** telemetría integrada en NVGMetal; el controlador de pacing aún no está conectado y Frame Warp no está implementado.  
 **Objetivo:** reducir la cola CPU→GPU→display en NVGMetal y, después, ofrecer la misma política a Vulkan.
 
 ## Lo que ya existe y debemos reutilizar
@@ -29,19 +29,19 @@ El caller decide si puede dormir antes de muestrear entrada. Un deadline calcula
 
 ## Integración implementada en NVGMetal (telemetría, no pacing todavía)
 
-La rama `chatgpt/reflex2-desktop` conecta el núcleo de medición a la ruta real de command buffers:
+La rama `chatgpt/reflex2-desktop` conecta telemetría (no control de pacing) a la ruta real de command buffers:
 
 - `NVGMTLCommandBuffer.beginEncoder:` captura el inicio de grabación en el reloj host compartido (`nvg_host_ns`, mach absolute time convertido a ns en macOS).
 - `presentDrawable`, `presentDrawable:atTime:` y `presentDrawable:afterMinimumDuration:` asocian el drawable con su deadline absoluto cuando existe.
 - `nvg_sync_kernel_times` entrega los timestamps host de submission; `nvg_sync_gpu_times` convierte los ticks GPU mediante la calibración ya existente. Cuando el drawable soporta `addPresentedHandler:`, un contexto pequeño conserva el command buffer y toma `presentedTime` al presentarse realmente; si no, se usa la lectura disponible al completar el command buffer.
 - Solo se contabilizan command buffers asociados a un drawable; los buffers auxiliares sin presentación no se cuentan como frames. Las muestras se agregan por `MTLCommandQueue` bajo `os_unfair_lock`; se emite un resumen cada 120 drawables registrados. No se añade un hilo ni una cola de submission.
-- El motor sigue desactivado para pacing. La telemetría no duerme, no retiene el submit thread y no altera la política de presentación.
+- El motor sigue desactivado para pacing: `nvg_latency_plan_frame` no tiene callers en el camino de presentación y sus recomendaciones no afectan a la ejecución. La telemetría no duerme, no retiene el submit thread y no altera la política de presentación.
 
-### Límite opt-in de frames en vuelo para WindowServer
+### Profundidad de cola de WindowServer
 
-`NVG_LOW_LATENCY=desktop` (o `1`) activa un límite de **3 command buffers vivos** únicamente en las colas creadas por `newCommandQueue` dentro de WindowServer. El método explícito `newCommandQueueWithMaxCommandBufferCount:` conserva el límite solicitado por la aplicación. Sin la variable, el comportamiento por defecto sigue siendo 64.
+No se aplica un límite especial de tres command buffers a WindowServer. El antiguo experimento `NVG_LOW_LATENCY=desktop|1` se ha retirado: reducir `maxCommandBufferCount` no equivale a pacing y puede bloquear la creación de command buffers si el compositor necesita trabajo posterior para liberar dependencias o completar callbacks. Se conserva el límite explícito solicitado por Metal y el valor predeterminado existente (64).
 
-El límite reutiliza el back-pressure ya implementado en `nvg_cb_create`: cuando hay tres command buffers vivos, la creación del siguiente espera a que uno se retire. No añade sleeps propios ni cambia el orden Metal. Es una primera política de frames-in-flight, no una garantía de menor latencia: debe medirse en WindowServer y puede reducir throughput si el compositor necesita más trabajo concurrente. Permanece desactivada por defecto.
+No se reintroducirá un límite global o específico del compositor hasta contar con un modelo de dependencias, una estrategia de backpressure no bloqueante y pruebas de estrés que cubran callbacks, superficies diferidas, múltiples colas y recuperación tras errores.
 
 Los tiempos GPU no calibrados se omiten, no se estiman. Si `presentedTime` no está disponible o aún es cero en el callback de presentación (o en el fallback de finalización), la muestra conserva CPU/GPU pero no inventa un tiempo de scanout. Las muestras agregadas por MTLCommandQueue son útiles para el queue del compositor, pero no constituyen por sí solas input-to-photon.
 
@@ -52,7 +52,7 @@ Los tiempos GPU no calibrados se omiten, no se estiman. Si `presentedTime` no es
 - Asociar mediciones por drawable/swapchain, no una política global que mezcle aplicaciones.
 - Recoger el tiempo CPU entre inicio de trabajo y commit, GPU start/end desde los query pools, scheduled handler y `presentedTime` real cuando CoreAnimation lo proporcione.
 - Cruzar el tiempo de presentación con los flips/vblank de NVGFramebuffer; no asumir que `scheduled` equivale a `displayed`.
-- Introducir pacing solo en un camino que conozca el siguiente deadline y pueda demostrar que no bloquea dependencias ni callbacks.
+- Introducir pacing solo en un punto anterior al muestreo de entrada que conozca un deadline real y pueda esperar sin bloquear el hilo de submission, callbacks ni dependencias de otras colas.
 - Mantener OFF por defecto hasta pruebas físicas y comparación de latencia P50/P95/P99, FPS y frames perdidos.
 
 ### B. Vulkan
