@@ -1,6 +1,6 @@
-# K1: instalar, arrancar, probar y volver atrás (estado 14-dic-2026, tanda 0645)
+# K1: instalar, arrancar, probar y volver atrás (estado 14-dic-2026, tanda 0650)
 
-**Próximo arranque: seguir el orden de [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md)** (compilar todo, `tools/k1_todo.sh`, claims, apps, HDMI/rotación, `ws_gpu` con oráculo, `k1_collect.sh`). Último: tanda 0645 (14-dic 14:16, MetalTest 41/0, escena 163,66 FPS; `k1-results/todo-20261214-142246`).
+**Próximo arranque: seguir el orden de [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md)** (compilar todo, `tools/k1_todo.sh`, claims, apps, HDMI/rotación, `ws_gpu` con oráculo, `k1_collect.sh`). Último: tanda 0650 (14-dic noche: manzana de arranque y barra de QuickTime OK; siguen el parpadeo de vídeo de Angry Birds y VSBM en Brave; ver README §1). Antes, 0645: MetalTest 41/0, escena 163,66 FPS (`k1-results/todo-20261214-142246`). Si un NVGRM nuevo deja negro al arrancar (como la 0647), volver atrás y no usar `nvgbootshot=1`.
 
 Guía única del arranque físico. Objetivo: comprobar **todos** los pendientes de [PENDIENTES.md](PENDIENTES.md) en **un solo reinicio**.
 Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del Mac; los de instalación (sudo) y prueba los lanza Isaac. Todo es copiar y pegar.

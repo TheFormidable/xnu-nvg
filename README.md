@@ -31,6 +31,13 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 - Vista Previa ya no cae y el stitcher de CoreImage usa nuestras funciones; la imagen final sale gris porque los kernels Lanczos traen una sección NVuc 60 en cómputo que S3 aún no admite. VTDecoderXPCService registra NVGVideo (T12); QuickTime pide otro formato de pool y aún no usa el nuestro.
 - Plan de la tanda única "driver funcional": [docs/TANDA-FUNCIONAL.md](docs/TANDA-FUNCIONAL.md) (T1–T13 y orden del próximo arranque); causas de los fallos visuales: [docs/AUDITORIA-VISUAL.md](docs/AUDITORIA-VISUAL.md).
 
+**K1 14-dic noche (tandas 0646-0650, `k1-results/k1-0646-1502`, `k1-0648-1643`, `ab-20261214-k1-14p`, `ab-20261214-k1-0650`, `qt-gris-1516`):**
+- Validado a ojo por Isaac: **pantalla de carga de Apple** (el primer scan-out muestra la manzana del firmware en vez de negro, bf2eb13a) y **barra de QuickTime sin gris** (NVGVideo `FinishDelayedFrames` sin vaciar referencias, 561ab640; avplay 0 DIFF).
+- Vista Previa: los kernels Lanczos de CoreImage se crean (sección NVuc 60 de memoria compartida admitida, 7ea4ad66) y dan la misma imagen que el software (max diff 1); sondas cigris, tgmem 4/40/48 KiB y blit BC3 a mips pequeños PASS.
+- Texturas sobre buffer con filas o desplazamiento que el driver no alía: ruta de copia (8f3cd555); sonda buftex PASS en la 0650.
+- La 0647 no arrancó (negro, sin pánico): la copia de la imagen de arranque queda opt-in (`nvgbootshot=1`, 44d9ba08) y la consola GOP se mapea como física (8fc59f34).
+- **Sigue fallando:** parpadeo del vídeo al entrar en Angry Birds; WebGL VSBM en Brave (arreglado el `--fc` de ANGLE que air2nvvm rechazaba, 43da2a4a, pero sigue fallando; detalle en [docs/WEBGL.md](docs/WEBGL.md)). **Safari descartado**: su sandbox no deja mapear código de /Library/GPUBundles.
+
 **Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 de la prueba ws_gpu (`fbs_slice_trilinear` de CoreImage) era de la prueba: leía rangos de bucle de una textura Private sin inicializar; ws_gpu ya rellena todas las texturas (no es del driver ni del escritorio). PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
 
