@@ -15,4 +15,5 @@ one r2 250 0 1; one r2 0 0 1
 # bisection: each stage of a refused pipeline with a trivial one of the same interface (VERT+FRAG)
 one r2+tf2 0 0 1; one tv2+r2 0 0 1; one tv2+tf2 0 0 1
 one r1+tf1 0 0 1; one tv1+r1 0 0 1; one tv1+tf1 0 0 1
+one tv3+tf3 0 0 1; one tv4+tf4 0 0 1; one tv5+tf5 0 0 1
 ls "$D/dump" | head -40
