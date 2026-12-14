@@ -104,6 +104,7 @@ typedef struct {
     uint32_t pf, w, h;                                  /* the pool's current attributes */
     CVPixelBufferPoolRef own_pool;                      /* made from the client's destination attributes, when they fit */
     CFDictionaryRef colour;                             /* the format description's colour, attached to every picture */
+    int full;                                           /* full-range samples (the format description says so): 420f/xf20 */
 } NVGDecoder;
 
 static NVGDecoder *st(NVGObjectRef d) { return CMBaseObjectGetDerivedStorage(VTVideoDecoderGetCMBaseObject(d)); }
@@ -138,6 +139,12 @@ static int set_pool(NVGDecoder *s, uint32_t pf, uint32_t w, uint32_t h)
 {
     CFDictionaryRef dst = VTDecoderSessionGetDestinationPixelBufferAttributes(s->session);
     if (dst && CFGetTypeID(dst) != CFDictionaryGetTypeID()) dst = NULL;
+    if (dst) {                                          /* what the client asked for, once per pool (matching it avoids a transfer) */
+        CFStringRef ds = CFCopyDescription(dst); char t[1536] = "?";
+        if (ds) { CFStringGetCString(ds, t, sizeof t, kCFStringEncodingUTF8); CFRelease(ds); }
+        for (char *c = t; *c; c++) if (*c == '\n') *c = ' ';
+        os_log(lg(), "destination attributes: %{public}s", t);
+    }
     const int takes = dst_takes(dst, pf);
     CFMutableDictionaryRef a = takes ? CFDictionaryCreateMutableCopy(NULL, 0, dst)
                                      : CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -186,6 +193,9 @@ static CFDictionaryRef copy_colour(CMFormatDescriptionRef fd)
 static int acquire(void *ctx, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b)
 {
     NVGDecoder *s = ctx;
+    /* the same bytes; only the range the client reads them with differs */
+    if (s->full) pf = pf == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                    : pf == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : pf;
     if ((pf != s->pf || w != s->w || h != s->h) && set_pool(s, pf, w, h)) return -1;
     CVPixelBufferPoolRef pool = s->own_pool ? s->own_pool : VTDecoderSessionGetPixelBufferPool(s->session);
     CVPixelBufferRef pb = NULL;
@@ -249,6 +259,8 @@ static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoForm
     s->extradata = copy_extradata(fd, s->codec);
     if (s->colour) CFRelease(s->colour);
     s->colour = copy_colour(fd);
+    CFTypeRef fr = CMFormatDescriptionGetExtension(fd, kCMFormatDescriptionExtension_FullRangeVideo);
+    s->full = fr && CFGetTypeID(fr) == CFBooleanGetTypeID() && CFBooleanGetValue(fr);
     if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* avcC/hvcC (length-prefixed samples), av1C, vpcC */
     if (s->codec == 'av01' || s->codec == 'vp09') return start_frame_codec(s);
     nvg_vt_ops ops = { s, acquire, deliver };
