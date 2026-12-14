@@ -1,0 +1,9 @@
+K1 rendimiento Sun Dec 13 21:37:32 -05 2026  fb71e030 Merge remote-tracking branch 'origin/claude/nvga-fullscreen-diag' into k1-diario
+ws_gpu base:  708 RUN -    1 RUN FAIL  205 RUN OK  Xid 1 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261213-213732)
+ws_gpu fetchlocal:  708 RUN -    1 RUN FAIL  205 RUN OK  Xid 1 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261213-213853)
+   2 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+base rc=134 PASS 19 FAIL 0 Xid 0
+fetchlocal rc=134 PASS 19 FAIL 0 Xid 0
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+pageable rc=134 PASS 19 FAIL 0 Xid 0
+/Users/ike/xnu-nvg-work/wt-diario/k1-results/rendimiento-20261213-213732

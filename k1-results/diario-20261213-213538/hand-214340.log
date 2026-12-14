@@ -1,0 +1,150 @@
+2026-12-13 21:43:17.032 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #18: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.032 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #20: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.032 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #22: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.032 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #24: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.033 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #26: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.033 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #28: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.033 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #30: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.033 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #32: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.033 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #34: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.033 Df WindowServer[159:32e] (libnvg_abi.dylib) NVGMetal facade #36: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xbeef0004 cmd=0x2080110b size=536 errno=95
+2026-12-13 21:43:17.851 Df heard[619:45e3] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-13 21:43:19.507 Df iconservicesagent[427:4664] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 427 (NVGGL`nvggl_mapped)
+2026-12-13 21:43:19.509 Df iconservicesagent[427:4664] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 427, NVGGL`nvggl_load)
+2026-12-13 21:43:19.510 Df iconservicesagent[427:4664] [com.theformidable.xnu-nvg.gl:nvggl]    a2 NVGGL`gldTerminateLibrary: 0xe3e900000074bb41  | 0x75bb41fffff8  | 0xbb41fffff8d8e900  | 0xfff8cde9000
+2026-12-13 21:43:19.737 Df runningboardd[167:45ca] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-937 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-939 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-937 0>
+)}>
+2026-12-13 21:43:20.276 Df QuickTime Player[2250:4671] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000f2 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:43:20.276 Df QuickTime Player[2250:4671] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000f2 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_o
+2026-12-13 21:43:20.277 Df QuickTime Player[2250:4671] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:43:20.321 Df QuickTime Player[2250:4671] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:43:20.321 Df QuickTime Player[2250:4671] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:43:20.511 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-954 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-951 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-952 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-952 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:23.558 Df nsurlsessiond[193:467d] [com.apple.network:connection] [C4 1C9384BD-BED6-4125-84CC-CD3D384BCB75 Hostname#18949cf4:443 tcp, bundle id: com.apple.mobileassetd.client.QuickTime
+	[C4.1.1 DDF35880-D694-4560-8F0C-9A6D524AE86A 192.168.40.125:49232<->IPv4#75eeae2f:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 1.945s, DNS @0.000s took 0.024s, TCP @0.025s took 0.034s, TLS 1.3 took 0.044s
+	bytes in/out: 7075/971, packets in/out: 2/3, rtt: 0.035s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 3/2/0/0
+2026-12-13 21:43:23.558 Df nsurlsessiond[193:467d] [com.apple.network:connection] [C5 2741C2CB-5FDC-486C-B108-A292E86E9204 Hostname#f13d7ae9:80 tcp, bundle id: com.apple.mobileassetd.client.QuickTime 
+	[C5.1.1 7FB0AD0C-428F-4299-96A6-CB276A50CCCB 192.168.40.125:49233<->IPv4#08dba379:80]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 1.793s, DNS @0.000s took 0.098s, TCP @0.098s took 0.027s
+	bytes in/out: 2050/434, packets in/out: 1/1, rtt: 0.027s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:43:28.005 Df runningboardd[167:4648] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-954 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-952 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-952 0>
+)}>
+2026-12-13 21:43:28.089 Df Safari[2253:4719] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 2253 (NVGGL`nvggl_mapped)
+2026-12-13 21:43:28.091 Df Safari[2253:4719] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for Safari, present
+2026-12-13 21:43:28.091 Df Safari[2253:4719] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 2253, NVGGL`nvggl_load)
+2026-12-13 21:43:28.657 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000f7 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:43:28.657 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000f7 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:43:28.657 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:43:28.707 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:43:28.707 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:43:29.463 Df runningboardd[167:4648] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-966 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-967 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-969 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-967 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:29.494 Df runningboardd[167:4648] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-977 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:29.605 Df com.apple.geod[466:482d] [com.apple.network:connection] [C5 FE9E5C9E-3B1A-48C2-8E82-71D93783A751 Hostname#23744b88:443 quic-connection, url hash: 3be9562b, definite, attribu
+	[C5.1.1.1 362E5F52-7D2F-45BB-963E-35FE990D8EE3 192.168.40.125:49234<->IPv4#c65c051f:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 0.098s, DNS @0.001s took 0.015s, TCP @0.016s took 0.026s, TLS 1.3 took 0.030s
+	bytes in/out: 6357/950, packets in/out: 5/5, rtt: 0.025s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 5/3/0/0
+2026-12-13 21:43:29.665 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-982 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-983 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:29.691 Df runningboardd[167:45ca] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-982 0>
+)}>
+2026-12-13 21:43:31.693 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-990 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-989 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:31.757 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-989 0>
+)}>
+2026-12-13 21:43:31.844 Df runningboardd[167:4648] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-993 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-992 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:31.878 Df runningboardd[167:464b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-992 0>
+)}>
+2026-12-13 21:43:32.335 Df ReportCrash[550:3ac3] post-exception thread qos drop 21 -> 17
+2026-12-13 21:43:32.335 Df ReportCrash[550:3ac3] PID 2269 exceeded the memory high watermark; Invoking ReportMemoryException with corpse.
+2026-12-13 21:43:32.508 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000fc object=0xbeef0032 cmd=0x20810107 size=2 
+2026-12-13 21:43:32.508 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000fc object=0xbeef0032 cmd=0x20810107 si
+2026-12-13 21:43:32.508 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:43:32.551 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:43:32.551 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:43:33.493 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-995 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-995 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:33.495 Df runningboardd[167:45ca] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-997 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:33.600 Df runningboardd[167:464b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-967 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-969 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-967 0>
+)}>
+2026-12-13 21:43:35.043 Df runningboardd[167:45ca] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-977 0>
+)}>
+2026-12-13 21:43:36.037 Df runningboardd[167:455f] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-76 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:36.618 Df ReportCrash[550:48b5] post-exception thread qos drop 21 -> 17
+2026-12-13 21:43:36.618 Df ReportCrash[550:48b5] PID 2273 exceeded the memory high watermark; Invoking ReportMemoryException with corpse.
+2026-12-13 21:43:36.833 Df DockHelper[2273:48eb] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 2273 (NVGGL`nvggl_mapped)
+2026-12-13 21:43:36.834 Df DockHelper[2273:48eb] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 2273, NVGGL`nvggl_load)
+2026-12-13 21:43:36.835 Df DockHelper[2273:48eb] [com.theformidable.xnu-nvg.gl:nvggl]    a2 NVGGL`gldTerminateLibrary: 0xe3e900000074bb41  | 0x75bb41fffff8  | 0xbb41fffff8d8e900  | 0xfff8cde900000076
+2026-12-13 21:43:38.295 Df runningboardd[167:455f] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1009 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1009 0>
+)} lost:{(
+)}>
+2026-12-13 21:43:38.297 Df runningboardd[167:4648] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1011 0>
+)} lost:{(
+)}>
