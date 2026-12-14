@@ -161,7 +161,7 @@ static void refusals(struct nvg_device *d)
     const struct nvg_device_caps *k = nvg_device_caps(d);
     /* the optional features: refused without them, made with them (lavapipe has them all) */
     if (!k->texture_bc) CHECK(refused(d, desc2(NVG_TEX_2D, BC1, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "textureCompressionBC"));
-    CHECK(refused(d, desc2(NVG_TEX_2D, A8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE), "A8Unorm"));
+    if (!nvg_texfmt_a8_native(NULL)) CHECK(refused(d, desc2(NVG_TEX_2D, A8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE), "A8Unorm"));
     if (!k->image_cube_array) CHECK(refused(d, desc2(NVG_TEX_CUBE_ARRAY, RGBA8, 16, 16, 1, 1, 2, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "imageCubeArray"));
     CHECK(refused(d, desc2(NVG_TEX_BUFFER, RGBA8, 16, 1, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "TextureBuffer"));
     CHECK(refused(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, 3), "Memoryless"));
@@ -174,9 +174,15 @@ static void refusals(struct nvg_device *d)
     ms.sample_count = 4;
     if (!k->storage_multisample) CHECK(refused(d, ms, "shaderStorageImageMultisample"));
     else { struct nvg_texture *m = mk(d, ms); if (m) { CHECK(nvg_texture_storage_view(m) != VK_NULL_HANDLE); nvg_texture_destroy(d, m); } }
-    /* A8Unorm: R8 under a (0, 0, 0, R) swizzle: sampled view made, no storage view */
+    /* A8Unorm: VK_FORMAT_A8_UNORM_KHR when the device has it as a render target (then also a render target here),
+     * else R8 under a (0, 0, 0, R) swizzle: sampled view made, no storage view */
     struct nvg_texture *a8 = mk(d, desc2(NVG_TEX_2D, A8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
-    if (a8) { CHECK(a8->format == VK_FORMAT_R8_UNORM && a8->view && !nvg_texture_storage_view(a8)); nvg_texture_destroy(d, a8); }
+    if (nvg_texfmt_a8_native(NULL)) {
+        if (a8) { CHECK(a8->format == (VkFormat)1000470001 && a8->view); nvg_texture_destroy(d, a8); }
+        struct nvg_texture *a8rt = mk(d, desc2(NVG_TEX_2D, A8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE));
+        CHECK(a8rt != NULL);
+        if (a8rt) nvg_texture_destroy(d, a8rt);
+    } else if (a8) { CHECK(a8->format == VK_FORMAT_R8_UNORM && a8->view && !nvg_texture_storage_view(a8)); nvg_texture_destroy(d, a8); }
 }
 
 /* the optional features, when the device has them: BC (bytes copied as they are) and cube arrays */

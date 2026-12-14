@@ -27,6 +27,8 @@ struct nvg_texfmt {
 };
 /* 0, or -1 for a value that is no MTLPixelFormat NVGMetal knows */
 int nvg_texfmt_get(uint32_t mtl_pixel_format, struct nvg_texfmt *out);
+/* A8Unorm on VK_FORMAT_A8_UNORM_KHR (render target, shader write) when the device has it (nvg_device.c) */
+int nvg_texfmt_a8_native(uint32_t *features);
 
 /* The F0 verdict on a texture descriptor (nvg_check_texture), with A8Unorm's rule: sampled and copied as R8_UNORM with
  * a (0, 0, 0, R) swizzle; written by a shader or rendered to, it would need the shader to put alpha in R, which nothing

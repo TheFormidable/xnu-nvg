@@ -29,6 +29,12 @@ static uint32_t srgb_pair(const struct nvg_format *f)
     return 0;
 }
 
+/* audit 14-dic: the device has VK_FORMAT_A8_UNORM_KHR as a render target (nvg_device.c, VK_KHR_maintenance5). One GPU per
+ * process: the last device made decides. */
+/* defined by nvg_device.c; a build of the formats alone (host tests) has none: R8 + swizzle */
+int nvg_texfmt_a8_native(uint32_t *features) __attribute__((weak));
+static int a8_on(uint32_t *features) { return nvg_texfmt_a8_native ? nvg_texfmt_a8_native(features) : 0; }
+
 int nvg_texfmt_get(uint32_t mtl, struct nvg_texfmt *out)
 {
     const struct nvg_format *f = nvg_format_lookup(mtl);
@@ -43,7 +49,9 @@ int nvg_texfmt_get(uint32_t mtl, struct nvg_texfmt *out)
     if (f->flags & NVG_FMT_SRGB) out->flags |= NVG_TEXFMT_SRGB;
     if (f->cls == NVG_FMT_BC) out->flags |= NVG_TEXFMT_COMPRESSED;
     if (is_integer(f->name) || (f->flags & NVG_FMT_STENCIL_VIEW) || f->mtl == 253 /* Stencil8 */) out->flags |= NVG_TEXFMT_INTEGER;
-    if (mtl == 1) {                    /* A8Unorm: R8_UNORM's row, read through a swizzle */
+    if (mtl == 1 && a8_on(&out->features)) {
+        out->vk = 1000470001;          /* VK_FORMAT_A8_UNORM_KHR: alpha in alpha, rendered and written as Metal does */
+    } else if (mtl == 1) {             /* A8Unorm: R8_UNORM's row, read through a swizzle */
         const struct nvg_format *r8 = nvg_format_lookup(10);
         out->flags |= NVG_TEXFMT_A8;
         out->vk = r8 ? r8->vk : 0;
@@ -58,7 +66,7 @@ int nvg_texfmt_check(const struct nvg_texfmt_query *q, const char **why)
     struct nvg_texture_desc d = { q->type, q->pixel_format, q->storage, q->usage, q->width, q->height, q->depth, q->mipmaps,
                                   q->array_length, q->samples, 0, 0 };
     if (q->pixel_format == 1) {        /* A8Unorm: R8Unorm's rules, then its own */
-        if (q->usage & (NVG_MTL_USAGE_SHADER_WRITE | NVG_MTL_USAGE_SHADER_ATOMIC | NVG_MTL_USAGE_RENDER_TARGET)) {
+        if (!a8_on(NULL) && q->usage & (NVG_MTL_USAGE_SHADER_WRITE | NVG_MTL_USAGE_SHADER_ATOMIC | NVG_MTL_USAGE_RENDER_TARGET)) {
             *why = "A8Unorm is stored as R8 and read through a (0, 0, 0, R) swizzle; a shader write or a render target "
                    "would need the shader to put alpha in R, which NVGMetal does not do";
             return NVG_TEXFMT_UNSUPPORTED;
