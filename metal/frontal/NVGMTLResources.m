@@ -5,6 +5,7 @@
 #import "NVGMTLTextures.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
+#include <string.h>
 #include <pthread.h>
 #include "nvg_binding_abi.h"
 #include "nvg_s3_pipeline.h"
@@ -71,7 +72,27 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
 @end
 
 /* ==== functions ===================================================================================================== */
+/* Apple's reflection: selectors of MTLFunction / MTLLibrary that only describe the code (no GPU object comes back), which
+ * NVGMetal does not compute itself, are answered by Apple's own object for the same container. Before, the zero stub
+ * returned nil, and CoreImage's +[CIColorKernel kernelWithString:] crashed in CIKernelReflection::consolidate on the
+ * empty argument list (Preview, ImageKit's _clampImageAlphaTo01, K1 2026-12-14). */
+@interface NVGMTLFunction ()
+- (void)setLibrary:(NVGMTLLibrary *)library;
+@end
+static BOOL apple_reflection(SEL s, BOOL library)
+{
+    static const char *const fn[] = { "arguments", "returnType", "functionInputs", "functionConstants" };
+    static const char *const lib[] = { "externFunctionNames" };
+    const char *n = sel_getName(s);
+    const char *const *t = library ? lib : fn;
+    size_t k = library ? sizeof lib / sizeof *lib : sizeof fn / sizeof *fn;
+    for (size_t i = 0; i < k; i++) if (!strcmp(n, t[i])) return YES;
+    return NO;
+}
+
 @implementation NVGMTLFunction {
+    NVGMTLLibrary *_library;   /* Apple's reflection (apple_reflection) */
+    id _apple;
     NVGMTLDevice *_device;
     NSString *_name, *_label, *_fc;
     MTLFunctionType _type;
@@ -84,6 +105,19 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
     if (!(self = [super init])) return nil;
     _device = device; _name = name; _type = type; _air = air; _fc = fc;
     return self;
+}
+- (void)setLibrary:(NVGMTLLibrary *)library { _library = library; }
+- (id)forwardingTargetForSelector:(SEL)s
+{
+    if (!apple_reflection(s, NO) || !_library) return nil;
+    @synchronized (self) {
+        if (!_apple) {
+            id lib = _library.appleLibrary;
+            _apple = [lib respondsToSelector:@selector(newFunctionWithName:)] ? [lib newFunctionWithName:_name] : nil;
+            if (!_apple) NVGMTLLog("function %s: Apple's library has no reflection of it", _name.UTF8String);
+        }
+    }
+    return [_apple respondsToSelector:s] ? _apple : nil;
 }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)name { return _name; }
@@ -115,8 +149,23 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
     struct nvg_mtlb _m;
     NSString *_label;
     NSArray<NSString *> *_names;
+    id _appleLibrary;
 }
 @synthesize label = _label;
+- (void)setAppleLibrary:(id)a { @synchronized (self) { _appleLibrary = a; } }
+- (id)appleLibrary
+{
+    @synchronized (self) {
+        if (!_appleLibrary) _appleLibrary = [_device appleLibraryWithData:_data] ?: [NSNull null];
+        return _appleLibrary == [NSNull null] ? nil : _appleLibrary;
+    }
+}
+- (id)forwardingTargetForSelector:(SEL)s
+{
+    if (!apple_reflection(s, YES)) return nil;
+    id a = self.appleLibrary;
+    return [a respondsToSelector:s] ? a : nil;
+}
 - (instancetype)initWithDevice:(NVGMTLDevice *)device data:(NSData *)data error:(NSError **)error
 { if (error) *error = nil;
     if (!(self = [super init])) return nil;
@@ -152,7 +201,9 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
         return nil;
     }
     NSData *air = [_data subdataWithRange:NSMakeRange((NSUInteger)(f->air - (const uint8_t *)_data.bytes), f->air_size)];
-    return [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
+    NVGMTLFunction *fn = [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
+    [fn setLibrary:self];
+    return fn;
 }
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name { return [self functionNamed:name fc:nil]; }
 

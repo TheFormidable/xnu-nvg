@@ -465,6 +465,16 @@ static uint32_t storage_of(MTLResourceOptions o)
 }
 
 /* ---- libraries ----------------------------------------------------------------------------------------------------- */
+- (id)appleLibraryWithData:(NSData *)data
+{
+    NSData *keep = data;
+    dispatch_data_t d = dispatch_data_create(data.bytes, data.length, NULL, ^{ (void)keep; });
+    struct objc_super sup = { self, [MTLIOAccelDevice class] };
+    NSError *e = nil;
+    id lib = ((id (*)(struct objc_super *, SEL, id, NSError **))objc_msgSendSuper)(&sup, @selector(newLibraryWithData:error:), d, &e);
+    if (!lib) NVGMTLLog("Apple's library for reflection: %s", e ? e.localizedDescription.UTF8String : "nil");
+    return lib;
+}
 - (id<MTLLibrary>)newLibraryWithData:(dispatch_data_t)data error:(NSError **)error
 { if (error) *error = nil;
     NSData *bytes = [NSData dataWithData:(NSData *)data];
@@ -506,7 +516,9 @@ static uint32_t storage_of(MTLResourceOptions o)
         if (error) *error = NVGMTLError(2, @"libraryDataContents is not data");
         return nil;
     }
-    return [[NVGMTLLibrary alloc] initWithDevice:self data:container error:error];
+    NVGMTLLibrary *lib = [[NVGMTLLibrary alloc] initWithDevice:self data:container error:error];
+    lib.appleLibrary = apple;   /* its reflection (CoreImage's CIKL kernels read arguments / returnType) */
+    return lib;
 }
 - (void)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options completionHandler:(MTLNewLibraryCompletionHandler)handler
 {
