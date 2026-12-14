@@ -17,11 +17,14 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 - **OpenGL de NVIDIA** en apps (#270): Ajedrez servido por el GL propietario (916/975 entradas, ~1,6 ms por cuadro).
 - Fetch `[[color(n)]]` sin copias (`NVG_FETCH_LOCAL=1`) y paginación del driver (`NVG_PAGEABLE=1`): mismos resultados que la ruta por defecto; siguen opt-in hasta una medida de rendimiento.
 
-**Hecho después, pendiente de validar en la GPU:**
-- NVGA 0.6.35: tabla de planos de 512 y devolución de planos sueltos (Angry Birds a pantalla completa parpadeaba y salía negro).
-- S3: `0xc0a` = FSET con registro uniforme (WindowServer componía en negro las apps a pantalla completa) y `0x998` = SULD.P.2D.IGN. Barrido: 302/302 funciones de los metallibs de 24H241 y 24 shaders de Angry Birds sin opcodes desconocidos; MetalTest 81/81 en compilación.
-- Páginas `MAP_JIT` para el código del GL de NVIDIA (#280; su error de condición dejaba a WindowServer sin ICD, corregido en 2b37e88 con prueba de host).
-- Vídeo por el decodificador NVG (#271): QuickTime sigue usando el de Apple; falta probar con una app que decodifique en su propio proceso.
+**Validado en la tarjeta el 14-dic (tanda 0638: NVGA 0.6.38, NVGFB 0.1.11, NVGMetal da5cbb7b; `k1-results/ab-20261214-k1-14l`):**
+- **Angry Birds Reloaded (Metal, Unity) jugable a pantalla completa**: se ve (antes negro), vídeo de Apple Arcade sin parpadeo, estrellas al ganar; 45/45 pipelines, 0 rechazos, 0 Xid, 0 command buffers fallidos en WindowServer. Confirmado a ojo por Isaac.
+- Causas arregladas (todas generales, no por app): opcode S3 `0xc0a` (FSET con registro uniforme) que dejaba en placeholder el pipeline de composición de WindowServer; tabla de planos de NVGA dinámica (0.6.37, crece al doble, sin tope fijo como la referencia); `setBytes` de 0 bytes legal; textura en otro formato sobre un plano de IOSurface con los mismos bytes por fila (vídeo de Unity); `exp2/log2` en vertex como MUFU (estrellas); NVGA 0.6.38 vuelve a subir a VRAM una IOSurface escrita por CPU sin page-off (seed movido: el vídeo mostraba cuadros de hace 6 del pool; también el primer segundo gris de QuickTime); un plano de scan-out recién dado espera su primera escritura (0.6.36).
+- Vídeo por el decodificador NVG dentro del proceso (Angry Birds: H.264/HEVC por NVGVideo); QuickTime sube las superficies sin huecos.
+
+**Hecho después, pendiente de validar (tanda 0639: NVGFB f7979ff0 + NVGMetal con 90fdf146/499a9635):**
+- Rotación: NVGFB publica los tamaños girados y acepta las timings sin girar de sus rásteres (CoreDisplay no pedía las giradas). En el K1 de la 0638 la imagen girada aún no salía bien.
+- Vista Previa: caía en CoreImage (`CIKernelReflection::consolidate` y luego `CI::MetalKernel`) por reflexión que NVGMetal no daba (`arguments`, `returnType`, `bitCodeHash`).
 
 **Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 restante sale de un shader de CoreImage (`fbs_slice_trilinear`) en la prueba ws_gpu, no del escritorio. PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
