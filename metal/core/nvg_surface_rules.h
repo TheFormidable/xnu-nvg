@@ -59,7 +59,14 @@ static inline int nvg_surface_texture_rule(const struct nvg_surface_geometry *g,
         uint64_t a1 = g->offset[1], e1 = a1 + nvg_surface_plane_bytes(g, 1);
         if (a0 < e1 && a1 < e0) return NVG_SURFACE_RULE_OVERLAP;
     }
-    if (bytes_per_pixel != g->bytes_per_element[plane]) return NVG_SURFACE_RULE_FORMAT;
+    if (bytes_per_pixel != g->bytes_per_element[plane]) {
+        /* Metal lets a texture view a plane in another format of the same row bytes (Unity's video decode reads an
+         * 8-bit luma plane 1920 wide as RGBA8 480 wide, K1 14-dic): the same bytes a row and the same height */
+        if ((uint64_t)width * bytes_per_pixel != (uint64_t)g->width[plane] * g->bytes_per_element[plane])
+            return NVG_SURFACE_RULE_FORMAT;
+        if (height != g->height[plane]) return NVG_SURFACE_RULE_SIZE;
+        return NVG_SURFACE_RULE_OK;
+    }
     if (width != g->width[plane] || height != g->height[plane]) return NVG_SURFACE_RULE_SIZE;
     return NVG_SURFACE_RULE_OK;
 }
