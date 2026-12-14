@@ -27,6 +27,18 @@ No se debe crear otro hilo de submission ni otra cola GPU. La política nueva de
 
 El caller decide si puede dormir antes de muestrear entrada. Un deadline calculado solo a partir de FPS no es evidencia de VBlank.
 
+## Integración implementada en NVGMetal (telemetría, no pacing todavía)
+
+La rama `chatgpt/reflex2-desktop` conecta el núcleo de medición a la ruta real de command buffers:
+
+- `NVGMTLCommandBuffer.beginEncoder:` captura el inicio de grabación en el reloj host compartido (`nvg_host_ns`, mach absolute time convertido a ns en macOS).
+- `presentDrawable`, `presentDrawable:atTime:` y `presentDrawable:afterMinimumDuration:` asocian el drawable con su deadline absoluto cuando existe.
+- Al completarse el command buffer, `nvg_sync_kernel_times` entrega los timestamps host de submission; `nvg_sync_gpu_times` convierte los ticks GPU mediante la calibración ya existente; `MTLDrawable.presentedTime` se consulta dinámicamente cuando el SDK/objeto lo ofrece.
+- Las muestras se agregan por `MTLCommandQueue` bajo `os_unfair_lock`; solo se emite un resumen de telemetría cada 120 command buffers completados. No se añade un hilo ni una cola de submission.
+- El motor sigue desactivado para pacing. La telemetría no duerme, no retiene el submit thread y no altera la política de presentación.
+
+Los tiempos GPU no calibrados se omiten, no se estiman. Si `presentedTime` no está disponible o aún es cero al completarse el command buffer, la muestra conserva CPU/GPU pero no inventa un tiempo de scanout. Las muestras agregadas por MTLCommandQueue son útiles para el queue del compositor, pero no constituyen por sí solas input-to-photon.
+
 ## Integración por etapas
 
 ### A. NVGMetal / escritorio
