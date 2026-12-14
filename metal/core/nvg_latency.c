@@ -26,7 +26,6 @@ int nvg_latency_configure(struct nvg_latency_controller *c, int enabled,
                           uint64_t safety_margin_ns)
 {
     if (!c) return -1;
-    if (min_interval_us > UINT64_MAX / 1000u) return -1;
     c->enabled = enabled != 0;
     c->frame_period_ns = frame_period_ns;
     c->min_interval_ns = (uint64_t)min_interval_us * 1000u;
