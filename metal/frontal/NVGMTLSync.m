@@ -121,6 +121,51 @@ static MTLSharedEventListener *bridge_listener(void)
 @end
 @implementation NVGMTLBridgeSignal
 @end
+/* A bridged signal only raises the event. Signals that NVGMTLBridgeCommit moved after a command buffer's copies out
+ * (P3) can land after a later command buffer's own signal on the same event (its work had no copies out and completed at
+ * the GPU's point): setting the value as is moved the event back (N+1, then N), and WindowServer, which reads the newest
+ * frame by the value, showed an older one again: progress bars that went back (boot Apple logo, QuickTime, K1 14-dic). */
+static void bridge_set(id<MTLSharedEvent> ev, uint64_t v)
+{
+    @synchronized (ev) { if (ev.signaledValue < v) ev.signaledValue = v; }
+}
+/* Per event: how many signals wait for copies out, and the highest later signal held behind them. A later command
+ * buffer's signal must not wake WindowServer before an earlier one's pixels are in the IOSurface (Metal orders the
+ * signals of a queue): it is held until the deferred ones before it have fired. */
+@interface NVGMTLBridgeOrder : NSObject { @public unsigned pending; uint64_t held; }
+@end
+@implementation NVGMTLBridgeOrder
+@end
+static char order_key;
+static NVGMTLBridgeOrder *bridge_order(id<MTLSharedEvent> ev)
+{
+    @synchronized (ev) {
+        NVGMTLBridgeOrder *o = objc_getAssociatedObject(ev, &order_key);
+        if (!o) { o = [NVGMTLBridgeOrder new]; objc_setAssociatedObject(ev, &order_key, o, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        return o;
+    }
+}
+/* a signal at the GPU's point: held when deferred ones are pending on the event */
+static void bridge_now(id<MTLSharedEvent> ev, uint64_t v)
+{
+    NVGMTLBridgeOrder *o = bridge_order(ev);
+    @synchronized (o) {
+        if (o->pending) { if (v > o->held) o->held = v; return; }
+    }
+    bridge_set(ev, v);
+}
+/* a deferred signal after its copies out: then whatever was held, once none is pending */
+static void bridge_deferred_done(id<MTLSharedEvent> ev, uint64_t v)
+{
+    NVGMTLBridgeOrder *o = bridge_order(ev);
+    uint64_t held = 0;
+    @synchronized (o) {
+        if (o->pending) o->pending--;
+        if (!o->pending) { held = o->held; o->held = 0; }
+    }
+    bridge_set(ev, v);
+    if (held) bridge_set(ev, held);
+}
 static void bridge_fire(void *ctx, int status)
 {
     NVGMTLBridgeSignal *b = (__bridge_transfer NVGMTLBridgeSignal *)ctx;
@@ -130,7 +175,7 @@ static void bridge_fire(void *ctx, int status)
                   (unsigned long long)b.value);
         return;
     }
-    b.event.signaledValue = b.value;
+    bridge_now(b.event, b.value);
 }
 static void bridge_remember(NVGMTLCommandBuffer *cb, NVGMTLBridgeSignal *b);   /* below, with NVGMTLBridgeCommit */
 static void bridge_signal(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t value)
@@ -165,7 +210,7 @@ static void bridge_remember(NVGMTLCommandBuffer *cb, NVGMTLBridgeSignal *b)
 static void bridge_after(void *ctx)
 {
     NVGMTLBridgeSignal *b = (__bridge_transfer NVGMTLBridgeSignal *)ctx;
-    b.event.signaledValue = b.value;
+    bridge_deferred_done(b.event, b.value);
 }
 /* After the commit hooks, before submission: when the command buffer writes IOSurface planes by the CPU route (P3), the
  * pixels reach the plane's pages only after the GPU, on the completion thread. Another process (WindowServer) that waits
@@ -180,9 +225,14 @@ void NVGMTLBridgeCommit(NVGMTLCommandBuffer *cb, struct nvg_cmd *c)
     if (!c || !nvg_present_cpu_outs(c)) return;
     for (NVGMTLBridgeSignal *b in l) {
         atomic_store(&b->deferred, 1);
+        NVGMTLBridgeOrder *o = bridge_order(b.event);
+        @synchronized (o) { o->pending++; }
         void *ctx = (__bridge_retained void *)b;
         if (nvg_present_after_out(c, bridge_after, ctx)) {   /* no memory: the signal stays at the GPU's point */
             (void)(__bridge_transfer NVGMTLBridgeSignal *)ctx;
+            uint64_t held = 0;
+            @synchronized (o) { if (o->pending) o->pending--; if (!o->pending) { held = o->held; o->held = 0; } }
+            if (held) bridge_set(b.event, held);
             atomic_store(&b->deferred, 0);
         }
     }
