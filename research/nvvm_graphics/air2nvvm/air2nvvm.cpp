@@ -292,7 +292,7 @@ struct Ctx {
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
-  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false;
+  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false;
   unsigned sharedBytes = 0;
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
   // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
@@ -2668,7 +2668,7 @@ static unsigned usedComponents(Value *v, unsigned n, int depth = 0, bool element
 // excludes and then whatever only fed them, and the vertex stage's dead outputs follow the inputs still read (pb32 c002:
 // a red-green mask leaves the z and w of every varying dead), so the twin is computed the same way
 static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn, uint32_t outputMask,
-                                air2nvvm_info *info = nullptr) {
+                                air2nvvm_info *info = nullptr, bool dualSource = false) {
   std::unique_ptr<Module> c = CloneModule(M);
   for (Function &f : *c) {
     if (!f.getName().starts_with("llvm.nvvm.write.render.target.comp.")) continue;
@@ -2711,6 +2711,16 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
       else fail("legalization", "fragment twin: attribute read (" + Twine(kind) + ", " + Twine(slot) + ") of no known input");
     }
   }
+  // what the fragment does besides its colour outputs, after the optimizer (dead writes gone): the donation's twin does it
+  // too (native/inproc/nvg_s3_twin.h NVG_S3_TWIN_WRITES_DEPTH 32, _WRITES_SAMPLE_MASK 64, _DISCARDS 128)
+  for (Function &f : *c) {
+    StringRef nm = f.getName();
+    if (f.use_empty()) continue;
+    if (nm == "llvm.nvvm.write.frag.depth") builtins |= 32;
+    else if (nm == "llvm.nvvm.write.coverage") builtins |= 64;
+    else if (nm == "llvm.nvvm.discard.fragment") builtins |= 128;
+  }
+  if (dualSource) builtins |= 256;   // NVG_S3_TWIN_DUAL_SOURCE: the twin writes color(0) index(1) too
   (void)entry;
   std::string j; raw_string_ostream js(j);
   js << "{\"inputs\":[";
@@ -3889,6 +3899,7 @@ static int run(int argc, const char *const *argv, Io *io) {
           // target 1 (the driver's own NVuc of MetalTest's dualFrag writes RT0 and RT1, output mask 0xff)
           if (index > 1 || (index == 1 && rt != 0)) fail("metadata", "render target " + std::to_string(rt) + " index " + std::to_string(index) + ": only color(0) index(1) exists");
           rt += index;
+          if (index == 1) X.dualSource = true;   // color(0) index(1): dual-source blending
           // NVIDIA's per-component render-target write: comp.f32 for float targets, comp.i32 for integer ones
           bool fl = v->getType()->getScalarType()->isFloatTy();
           auto f = X.decl(fl ? "llvm.nvvm.write.render.target.comp.f32" : "llvm.nvvm.write.render.target.comp.i32", B.getVoidTy(),
@@ -4234,7 +4245,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       js << "]";
       if (io) for (auto &n : X.linkOrder) io->links += (io->links.empty() ? "" : ",") + n + "=" + std::to_string(X.link[n]);
     }
-    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask, io ? &io->info : nullptr);
+    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask, io ? &io->info : nullptr, X.dualSource);
     if (X.stage == "vertex" && !X.patch.empty()) {
       js << ",\"patch_inputs\":" << patchReads(M, X.patchInSize, io ? &io->info : nullptr);
       if (io) { io->info.patch_kind = X.patch == "quad" ? 2 : 1; io->info.patch_control_points = X.patchCP; }
