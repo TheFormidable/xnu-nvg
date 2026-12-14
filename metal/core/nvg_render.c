@@ -1295,11 +1295,12 @@ int nvg_render_set_bytes(struct nvg_cmd *c, uint32_t stage, uint32_t i, const vo
     struct rcmd *x = enc(c, "setBytes");
     int s = x ? stage_index(c, stage) : -1;
     if (s < 0) return -1;
-    if (i >= NVG_ADDRESS_TABLE_ENTRIES || !len || len > MAX_BYTES_ARG) { nvg_cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES || len > MAX_BYTES_ARG) { nvg_cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
+    /* 0 bytes is legal in Metal (WindowServer sends it while rotated, K1 14-dic): a zeroed 16-byte slot, never a failed CB */
     void *cpu; VkBuffer vb; uint64_t off; VkDeviceAddress va;
-    int r = nvg_cmd_upload(c, (uint32_t)len, 16, &cpu, &vb, &off, &va);
+    int r = nvg_cmd_upload(c, len ? (uint32_t)len : 16u, 16, &cpu, &vb, &off, &va);
     if (r) { nvg_cmd_fail(c, r, "upload memory for setBytes: %d", r); return -1; }
-    memcpy(cpu, data, len);
+    if (len) memcpy(cpu, data, len); else memset(cpu, 0, 16);
     struct stage *st = &x->s[s];
     st->buf[i] = NULL; st->off[i] = 0; st->addr[i] = va;
     st->bytes_buf[i] = vb; st->bytes_off[i] = off;

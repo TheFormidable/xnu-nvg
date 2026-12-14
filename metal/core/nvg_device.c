@@ -1630,11 +1630,12 @@ void nvg_compute_set_offset(struct nvg_cmd *c, uint32_t i, uint64_t offset)
 }
 int nvg_compute_set_bytes(struct nvg_cmd *c, uint32_t i, const void *data, size_t len)
 {
-    if (i >= NVG_ADDRESS_TABLE_ENTRIES || len > MAX_BYTES_ARG || !len) { nvg_cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES || len > MAX_BYTES_ARG) { nvg_cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
+    /* 0 bytes is legal in Metal (WindowServer sends it while rotated, K1 14-dic): a zeroed 16-byte slot, never a failed CB */
     struct chunk *k; uint32_t off;
-    int r = upload(c, (uint32_t)len, 16, &k, &off);
+    int r = upload(c, len ? (uint32_t)len : 16u, 16, &k, &off);
     if (r) { nvg_cmd_fail(c, r, "upload memory for setBytes: %d", r); return -1; }
-    memcpy(k->map + off, data, len);
+    if (len) memcpy(k->map + off, data, len); else memset(k->map + off, 0, 16);
     c->buf[i] = NULL; c->off[i] = 0;
     c->addr[i] = k->address + off;
     return 0;
