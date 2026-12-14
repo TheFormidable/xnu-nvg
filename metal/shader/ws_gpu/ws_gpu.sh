@@ -15,6 +15,8 @@ ws0=$(pgrep -x WindowServer | head -1); t0=$(date '+%Y-%m-%d %H:%M:%S')
 # A command buffer over 2 s (a hang: the driver resets the channel with Xid 109) ends the process (exit 5); the run goes on at
 # the next job, and stops for good after MAXHANG hangs (default 6).
 MAXHANG=${MAXHANG:-6}; hangs=0
+# WS_GPU_DUMP=1: pixel oracle, outputs of each job to $D/dump (compare two runs with tools/ws_gpu_diff.py A/dump B/dump).
+[ "${WS_GPU_DUMP:-}" = 1 ] && { mkdir -p "$D/dump"; export WS_GPU_DUMP="$D/dump"; }
 first=${WS_GPU_FIRST:-0}; total=$(wc -l < "$H/jobs.tsv"); tries=0
 while [ "$first" -lt "$total" ] && [ "$tries" -lt 200 ]; do
   perl -e 'alarm 1800; exec @ARGV' "$D/ws_gpu" "$H/jobs.tsv" "$D/out.tsv" "$MODE" "$first" QuartzCore="$QC" SkyLight="$SL" CoreImage="$CI" 2>> "$D/stderr.log"
