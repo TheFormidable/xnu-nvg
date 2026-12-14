@@ -22,6 +22,18 @@ COPY=$COPY_DIR/NVGMetal.bundle
 LINK_DIR=$PB/Incoming/OS/Library/GPUBundles
 LINK=$LINK_DIR/NVGMetal.bundle
 MARK=$COPY_DIR/.nvgmetal-safari
+PBVOL=$ROOT/System/Volumes/Preboot
+REMOUNTED=
+# Preboot is mounted read-only (K1 14-dic: "Read-only file system"): it is not the sealed volume, so it is mounted
+# writable for the change and read-only again after it
+writable() {
+  [ "$ROOT" ] && return 0
+  touch "$PB/.nvg-w" 2>/dev/null && { rm -f "$PB/.nvg-w"; return 0; }
+  mount -uw "$PBVOL" 2>/dev/null && REMOUNTED=1 && touch "$PB/.nvg-w" 2>/dev/null && { rm -f "$PB/.nvg-w"; return 0; }
+  return 1
+}
+readonly_again() { [ "$REMOUNTED" ] && mount -ur "$PBVOL" 2>/dev/null; return 0; }
+trap readonly_again EXIT
 sha() { shasum -a 256 "$1/Contents/MacOS/NVGMetal" 2>/dev/null | cut -c1-16; }
 
 case ${1:-status} in
@@ -34,7 +46,7 @@ install)
   [ -f "$SRC/Contents/MacOS/NVGMetal" ] || { echo "NVGMETAL_SAFARI FAIL $SRC not installed; nothing changed"; exit 1; }
   [ -d "$PB/OS/usr/lib" ] && [ -d "$PB/Incoming/OS" ] || { echo "NVGMETAL_SAFARI FAIL no OS cryptex in Preboot; nothing changed"; exit 1; }
   if [ -e "$LINK" ] && ! [ -L "$LINK" ]; then echo "NVGMETAL_SAFARI FAIL $LINK exists and is not ours; nothing changed"; exit 1; fi
-  mkdir -p "$COPY_DIR" || { echo "NVGMETAL_SAFARI FAIL Preboot refuses writes (Filesystem Protections on?); nothing changed"; exit 1; }
+  writable && mkdir -p "$COPY_DIR" || { echo "NVGMETAL_SAFARI FAIL Preboot refuses writes even after mount -uw (Filesystem Protections on?); nothing changed"; exit 1; }
   rm -rf "$COPY.new"
   ditto "$SRC" "$COPY.new" || { rm -rf "$COPY.new"; echo "NVGMETAL_SAFARI FAIL copy"; exit 1; }
   [ "$ROOT" ] || { chown -R root:wheel "$COPY.new"; chmod -R go-w,a+rX "$COPY.new"; }
@@ -44,6 +56,7 @@ install)
   echo "NVGMETAL_SAFARI PASS $LINK -> $COPY ($(sha "$COPY")); quit Safari and open it again; undo: sudo $0 remove" ;;
 remove)
   [ -f "$MARK" ] || { echo "NVGMETAL_SAFARI none installed"; exit 0; }
+  writable || { echo "NVGMETAL_SAFARI FAIL Preboot refuses writes; nothing changed"; exit 1; }
   [ -L "$LINK" ] && rm -f "$LINK"
   rmdir "$LINK_DIR" "$PB/Incoming/OS/Library" 2>/dev/null
   rm -rf "$COPY"; rm -f "$MARK"; rmdir "$COPY_DIR" 2>/dev/null
