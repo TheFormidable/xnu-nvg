@@ -171,3 +171,21 @@ Todas estaban contenidas en claude/nvga-24H241 (o solo eran merges de PR / conte
 | stage147-uvm-bridge | 6afcd1d89f654d5a0968048230e30ece72958205 |
 | stage148-uvm-hw | f74f38f9a6e5a9d814f959c3fddff5ff3c634b6e |
 | stage149-uvm-abi2 | 1ca269524f676a9ae738da620e5a567cf33e3777 |
+
+## 5.ª limpieza (2026-12-14, tools/limpiar_ramas.sh)
+
+| rama | SHA |
+|---|---|
+| claude/auditoria-diario | f321b9ea2228d41fe5f76386e621e763918a243a |
+| claude/docs-k1-diario | 9962c15ab8cf1eb4fada4e0af75898f1ec69d1f9 |
+| claude/gl-general | 53dd26016e00ccdb0d3fc7f808bf0ee38d7c58a1 |
+| claude/juegos-ab-chess | fa93af30e761754fda72ba8e4cde07e57dad9585 |
+| claude/k1-13dic-rt-hdr | c066ac8804119bf6f86f12823a748e1670c132ca |
+| claude/k1-diario-arreglos | 415cd2b10135f9fa81205ce52011aa25c8408ad1 |
+| claude/nvga-scanout-tabla | 4afdc5765c2e6ac7a25e735dfe004a85b0445352 |
+| claude/rendimiento-linux | 9bbf7112f385f603a973f69a8119841843c55734 |
+| claude/nvgmetal-cb-fail-log | fd1f6edce83e6ef2950b8ba8549098ce72bf705d |
+| claude/vt-session-fallback | dc62f99f9dae610e5917437a3c2a42a6e49ed569 |
+| claude/nvgrm-kmap-keep | f18a3032593a652654f681f8b9131fa51794f376 |
+| claude/s3-dump-all | 36a259344e3ff831501783be20a4282937547a8c |
+| claude/project-thread-8dpa5s | c0d67d95de5e8b1ed350808b0064deae6ab1937b |
