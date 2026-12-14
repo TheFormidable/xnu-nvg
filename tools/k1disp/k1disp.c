@@ -4,6 +4,8 @@
  *   k1disp dsr SECS  switch the main display to its SMALLEST mode above the current one (1.5x before 2x) (NVGFB's DSR modes), hold SECS, put
  *                    the old mode back; prints both modes
  *   k1disp now       print the main display's mode
+ *   k1disp list      print every mode (duplicate low-res included)
+ *   k1disp mode W H HZ  set the main display to W x H (1x) at the refresh closest to HZ, permanently
  * Build: clang -O1 -framework IOKit -framework CoreGraphics -framework CoreFoundation k1disp.c -o k1disp */
 #include <CoreGraphics/CoreGraphics.h>
 #include <IOKit/IOKitLib.h>
@@ -11,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <math.h>
 
 static void show(const char *what, CGDisplayModeRef m) {
     printf("%s %zux%zu (pixels %zux%zu) %.2f Hz\n", what, CGDisplayModeGetWidth(m), CGDisplayModeGetHeight(m),
@@ -37,10 +40,33 @@ int main(int argc, char **argv) {
     if (!cur) { printf("no current mode\n"); return 3; }
     show("current", cur);
     if (!strcmp(argv[1], "now")) return 0;
-    if (strcmp(argv[1], "dsr") || argc < 3) return 2;
     const void *k[] = { kCGDisplayShowDuplicateLowResolutionModes }; const void *v[] = { kCFBooleanTrue };
     CFDictionaryRef opt = CFDictionaryCreate(NULL, k, v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     CFArrayRef all = CGDisplayCopyAllDisplayModes(d, opt);
+    if (!strcmp(argv[1], "list")) {
+        for (CFIndex i = 0; all && i < CFArrayGetCount(all); i++) show("mode", (CGDisplayModeRef)CFArrayGetValueAtIndex(all, i));
+        return 0;
+    }
+    if (!strcmp(argv[1], "mode") && argc > 4) {   /* mode W H HZ: closest refresh at W x H pixels, 1x, set permanently */
+        size_t w = (size_t)atoi(argv[2]), h = (size_t)atoi(argv[3]); double hz = atof(argv[4]);
+        CGDisplayModeRef pick = NULL;
+        for (CFIndex i = 0; all && i < CFArrayGetCount(all); i++) {
+            CGDisplayModeRef m = (CGDisplayModeRef)CFArrayGetValueAtIndex(all, i);
+            if (CGDisplayModeGetPixelWidth(m) != w || CGDisplayModeGetPixelHeight(m) != h || CGDisplayModeGetWidth(m) != w) continue;
+            if (!pick || fabs(CGDisplayModeGetRefreshRate(m) - hz) < fabs(CGDisplayModeGetRefreshRate(pick) - hz)) pick = m;
+        }
+        if (!pick) { printf("mode: no %zux%zu mode\n", w, h); return 1; }
+        show("mode to", pick);
+        CGDisplayConfigRef cfg; CGError e = CGBeginDisplayConfiguration(&cfg);
+        if (!e) e = CGConfigureDisplayWithDisplayMode(cfg, d, pick, NULL);
+        if (!e) e = CGCompleteDisplayConfiguration(cfg, kCGConfigurePermanently);
+        sleep(2);
+        CGDisplayModeRef now = CGDisplayCopyDisplayMode(d);
+        if (now) { show("mode now", now); CGDisplayModeRelease(now); }
+        printf("mode set: %d\n", e);
+        return e ? 1 : 0;
+    }
+    if (strcmp(argv[1], "dsr") || argc < 3) return 2;
     CGDisplayModeRef best = NULL;
     size_t cw = CGDisplayModeGetPixelWidth(cur);
     for (CFIndex i = 0; all && i < CFArrayGetCount(all); i++) {
