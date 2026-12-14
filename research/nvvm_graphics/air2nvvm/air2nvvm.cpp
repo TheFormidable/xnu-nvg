@@ -3907,6 +3907,20 @@ static int run(int argc, const char *const *argv, Io *io) {
         again = true;
       }
     }
+    // a resource passed through a struct (CoreImage's stitched kernels: airstitcher._ci_sampler_builder packs the
+    // texture and sampler into a Sampler_h that the next function unpacks): each extractvalue of a value an insertvalue
+    // chain built is that value, so the texture lowering below finds its argument
+    for (bool again = true; again;) {
+      again = false;
+      for (Instruction &I : make_early_inc_range(instructions(entry)))
+        if (auto *ev = dyn_cast<ExtractValueInst>(&I))
+          if (Value *v = FindInsertedValue(ev->getAggregateOperand(), ev->getIndices()); v && v != ev && v->getType() == ev->getType()) {
+            ev->replaceAllUsesWith(v); ev->eraseFromParent(); again = true;
+          }
+      // and the struct values left without users
+      for (Instruction &I : make_early_inc_range(instructions(entry)))
+        if ((isa<InsertValueInst>(I) || isa<ExtractValueInst>(I)) && I.use_empty()) { I.eraseFromParent(); again = true; }
+    }
     // the AIR functions are inlined: drop every other body (their uses of globals and placeholders go with them)
     for (Function &F : M) if (&F != entry && !F.isDeclaration()) F.dropAllReferences();
     for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration() && F.use_empty()) F.eraseFromParent();
