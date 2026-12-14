@@ -14,6 +14,13 @@
 @interface NVGMTLCommandQueue (NVGLatency)
 - (void)nvgRecordLatencySample:(const struct nvg_latency_sample *)sample;
 @end
+#import <objc/message.h>
+#include "nvg_latency.h"
+#include "nvg_sync.h"
+
+@interface NVGMTLCommandQueue (NVGLatency)
+- (void)nvgRecordLatencySample:(const struct nvg_latency_sample *)sample;
+@end
 
 @implementation NVGMTLComputeCommandEncoder {
     NVGMTLCommandBuffer *_cb;
@@ -175,6 +182,9 @@
     uint64_t _latencyCPUStartNS;
     uint64_t _latencyPresentTargetNS;
     id<MTLDrawable> _latencyDrawable;
+    uint64_t _latencyCPUStartNS;
+    uint64_t _latencyPresentTargetNS;
+    id<MTLDrawable> _latencyDrawable;
     /* guards _committed and the handler arrays. Never @synchronized(self): an app may hold the command buffer's own
      * monitor while it waits for it (Unity: @synchronized(cb) { addCompletedHandler; commit; waitUntilCompleted }),
      * and the submit and completion threads take this lock, so the wait never ended (Angry Birds, black window). */
@@ -276,12 +286,53 @@ static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
     if (sample.cpu_submit_ns || sample.gpu_end_ns || sample.present_actual_ns)
         [_queue nvgRecordLatencySample:&sample];
 }
+
+static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
+{
+    if (!(seconds > 0.0) || seconds > 1.0e10) return 0;
+    return (uint64_t)(seconds * 1000000000.0);
+}
+
+- (void)nvgSetPresentationTarget:(CFTimeInterval)target drawable:(id<MTLDrawable>)drawable
+{
+    _latencyPresentTargetNS = nvg_latency_seconds_ns(target);
+    _latencyDrawable = drawable;
+}
+
+- (void)nvgRecordLatency
+{
+    if (!_latencyCPUStartNS) return;
+    struct nvg_latency_sample sample = { 0 };
+    sample.cpu_begin_ns = _latencyCPUStartNS;
+
+    double submit_start = 0.0, submit_end = 0.0;
+    nvg_sync_kernel_times(_cb, &submit_start, &submit_end);
+    sample.cpu_submit_ns = nvg_latency_seconds_ns(submit_end);
+
+    double gpu_start = 0.0, gpu_end = 0.0;
+    if (nvg_sync_gpu_times(_device.core, _cb, &gpu_start, &gpu_end) == 0) {
+        sample.gpu_begin_ns = nvg_latency_seconds_ns(gpu_start);
+        sample.gpu_end_ns = nvg_latency_seconds_ns(gpu_end);
+    }
+
+    sample.present_target_ns = _latencyPresentTargetNS;
+    if (_latencyDrawable) {
+        SEL presentedTime = sel_registerName("presentedTime");
+        if ([(id)_latencyDrawable respondsToSelector:presentedTime]) {
+            CFTimeInterval actual = ((CFTimeInterval (*)(id, SEL))objc_msgSend)(_latencyDrawable, presentedTime);
+            sample.present_actual_ns = nvg_latency_seconds_ns(actual);
+        }
+    }
+    if (sample.cpu_submit_ns || sample.gpu_end_ns || sample.present_actual_ns)
+        [_queue nvgRecordLatencySample:&sample];
+}
 - (BOOL)beginEncoder:(id)encoder
 {
     if (_committed || _encoder) {
         NVGMTLLog("an encoder was asked for while %s", _committed ? "the command buffer is committed" : "another encoder is open");
         return NO;
     }
+    if (!_latencyCPUStartNS) _latencyCPUStartNS = nvg_host_ns();
     if (!_latencyCPUStartNS) _latencyCPUStartNS = nvg_host_ns();
     _encoder = encoder;
     if (self.errorOptions & MTLCommandBufferErrorOptionEncoderExecutionStatus) {
@@ -377,6 +428,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge_transfer NVGMTLCommandBuffer *)ctx;   /* the reference commit took */
+    [me nvgRecordLatency];
     [me nvgRecordLatency];
     dispatch_queue_t q = [me->_queue nvgCompletionQueue];
     NSArray *hs = take_handlers(me, me->_completed);
