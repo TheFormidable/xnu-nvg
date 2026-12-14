@@ -10,7 +10,7 @@
  * NNN-<model>-cNNN and keeps the driver from reusing an earlier compile. Dynamic rendering: no render pass objects.
  * tools/state_sweep.py joins the two. Included by test_pipeline_binary.c. */
 
-enum { SW_F = 1, SW_U, SW_R, SW_D, SW_K };   /* fragment shader: swf, swu, swr, swd, swk; 0 none (rasterizer discard) */
+enum { SW_F = 1, SW_U, SW_R, SW_D, SW_K, SW_Z, SW_N };   /* fragment shader: swf, swu, swr, swd, swk, swz, swn; 0 none (rasterizer discard) */
 struct sw_cfg {
     const char *what;
     int fs;
@@ -62,6 +62,18 @@ static const struct sw_cfg sw_cfgs[] = {
       VK_SAMPLE_COUNT_4_BIT, 0, 1 },
     { "1 RGBA8_UINT logic op XOR (swu)", SW_U, 1, { VK_FORMAT_R8G8B8A8_UINT }, { F4 }, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 1 },
+    /* pb32b (appended: earlier numbers unchanged): gl_FragCoord.z/w and noperspective with depth (WebGL refusals) */
+    { "1 RGBA8 + D16 write (swf)", SW_F, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D16_UNORM, 1, 1 },
+    { "1 RGBA8 4x + D32S8 write+stencil (swf)", SW_F, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, 1, 1, 0, 0, VK_SAMPLE_COUNT_4_BIT },
+    { "1 RGBA8 (swz: FragCoord.zw, o1)", SW_Z, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 + D16 write (swz)", SW_Z, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D16_UNORM, 1, 1 },
+    { "1 RGBA8 4x + D32S8 write+stencil (swz)", SW_Z, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, 1, 1, 0, 0, VK_SAMPLE_COUNT_4_BIT },
+    { "1 RGBA8 4x (swz)", SW_Z, 1, { RGBA8 }, { F4 }, 0, 0, 0, 0, 0, 0, 0, VK_SAMPLE_COUNT_4_BIT },
+    { "1 RGBA8 (swn: FragCoord.xyzw, noperspective o1)", SW_N, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 + D16 write (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D16_UNORM, 1, 1 },
+    { "1 RGBA8 + D16 test only (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D16_UNORM, 0, 1 },
+    { "1 RGBA8 4x + D32S8 write+stencil (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, 1, 1, 0, 0, VK_SAMPLE_COUNT_4_BIT },
+    { "1 RGBA8 4x (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, 0, 0, 0, 0, 0, 0, VK_SAMPLE_COUNT_4_BIT },
 };
 
 /* a copy of the module with every "main" (OpEntryPoint and OpName: the words 'main', 0) renamed */
@@ -78,7 +90,8 @@ static int p17(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa) {
     VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
     VkPipelineLayout pl; if (CreatePipelineLayout(dev, &plci, NULL, &pl)) FAIL("P17 pipeline layout");
     static const struct { const uint32_t *p; size_t n; } fsrc[] = { { NULL, 0 }, { swf_spv, sizeof swf_spv }, { swu_spv, sizeof swu_spv },
-        { swr_spv, sizeof swr_spv }, { swd_spv, sizeof swd_spv }, { swk_spv, sizeof swk_spv } };
+        { swr_spv, sizeof swr_spv }, { swd_spv, sizeof swd_spv }, { swk_spv, sizeof swk_spv },
+        { swz_spv, sizeof swz_spv }, { swn_spv, sizeof swn_spv } };
     int bad = 0; unsigned n = sizeof sw_cfgs / sizeof *sw_cfgs;
     for (unsigned k = 0; k < n; k++) {
         const struct sw_cfg *f = &sw_cfgs[k];
