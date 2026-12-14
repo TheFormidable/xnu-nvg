@@ -1,0 +1,37 @@
+Destello blanco de la ventana de Claude, 14-dic ~16:57:45 local, NVGMetal 0650
+(solo lectura de logs; sin sudo, sin instalar ni reiniciar)
+
+1) /tmp/blanco.txt: 14712 lineas (16:56-17:00, WindowServer + Claude* + "NVG").
+
+2) Causa del destello: se cayo el proceso GPU de Claude (Electron).
+   - Claude Helper pid 577 (--type=gpu-process, arrancado 16:54) compila shaders
+     Metal hasta 16:57:36.346; a 16:57:45.429 el kernel registra
+     "AMFI: Denying core dump for pid 577 (Claude Helper)" = muerte por senal
+     (caida), y a 16:57:45.735 todos sus XPC se invalidan.
+   - Chromium relanza el GPU: pid 923 --type=gpu-process arranca 16:57:45;
+     vuelve a compilar shaders a 16:57:59. Ese relanzamiento es el blanco.
+   - Sin informe .ips de Claude en DiagnosticReports (el ultimo es del 12-dic),
+     porque AMFI denego el core/reporte. WindowServer no se cayo.
+   - Ni 577 ni 923 dejan lineas de NVGMetal (el proceso GPU de Claude no
+     registra nada de nuestro bundle en el log).
+   - pid 922 (utility de red, 16:57:44) salio normal; no es el GPU.
+
+   Lineas NVGMetal/NVGA alrededor (todo de WindowServer y kernel, normales):
+   - NVGA "head scans a new plane" y "A4: ... plano viejo retirado" en masa.
+   - WindowServer: presentation imported alloc == granted (sin desajustes).
+   - 10 "newTextureWithDescriptor:offset:bytesPerRow: refused" en WindowServer
+     (16:57:49 y 16:58:05-07, filas de 64 B vs 128 B del driver lineal),
+     todos DESPUES de la caida; coinciden con el arranque de Brave.
+   - Sin Xid, sin reset de canal, sin errores de NVGA en el intervalo.
+
+3) DiagnosticReports 16-17h del 14-dic: ninguno de Claude ni de WindowServer
+   (solo ditto .diag 16:50, glff 16:04, iconservicesagent 16:41).
+
+4) Bundle instalado: NVGMetal sha256 fa7fb73b9d95b1cb..., identico al de
+   wt-diario/build/nvgmetal-0650 (todos los dylibs coinciden).
+   wt-diario HEAD 97b77488 (16:50, sonda buftex.m) -> incluye 8f3cd55.
+
+Conclusion: caida del proceso GPU de Claude a 16:57:45 sin rastro de NVGMetal
+ni de NVGA en ese instante; no se puede atribuir a nuestro bundle con estos
+logs. Siguiente paso posible: ver chrome://gpu del lado de Claude o lanzar
+Claude con --enable-logging para capturar el motivo si se repite.
