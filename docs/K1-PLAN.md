@@ -1,4 +1,4 @@
-# K1: instalar, arrancar, probar y volver atrás (estado 12-dic-2026)
+# K1: instalar, arrancar, probar y volver atrás (estado 14-dic-2026)
 
 Guía única del arranque físico. Objetivo: comprobar **todos** los pendientes de [PENDIENTES.md](PENDIENTES.md) en **un solo reinicio**.
 Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del Mac; los de instalación (sudo) y prueba los lanza Isaac. Todo es copiar y pegar.
@@ -81,7 +81,9 @@ cd $W && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && 
 && kernel/k1/k1_usb.sh status "$V"
 ```
 
-En K1: `/Users/ike/xnu-nvg-work/wt-diario/tools/k1_diario.sh`. Vuelta atrás de NVGMetal: `sudo "/Library/Application Support/xnu-nvg/nvgmetal-backups/20261214T023007Z/restore.sh"`; NVGA: `sudo "/Library/Application Support/xnu-nvg-backup-20261213-212939.iJTF/restore.sh"`; NVGFB: copia en `/Library/Application Support/xnu-nvg/aux-backup-20261213-212942`. `~/xnu-nvg` del Mac tiene un merge a medias (conflictos en `metal/video/gpu/vthw.m` y `metal/video/vtplugin/NVGVideoDecoder.c`): limpiarlo tras el K1.
+En K1: `/Users/ike/xnu-nvg-work/wt-diario/tools/k1_diario.sh`.
+
+**Resultado (13-dic 21:35):** todo OK salvo lo que se lista en PENDIENTES "K1 diario". `xnvgbar1` ya no hace falta (BAR1 automático validado) y el sueño va por defecto. Siguiente K1: misma secuencia con NVGA 0.6.35 + NVGMetal de `claude/nvga-24H241` (FSET/SULD, `MAP_JIT` corregido) y Angry Birds a pantalla completa como prueba extra. Vuelta atrás de NVGMetal: `sudo "/Library/Application Support/xnu-nvg/nvgmetal-backups/20261214T023007Z/restore.sh"`; NVGA: `sudo "/Library/Application Support/xnu-nvg-backup-20261213-212939.iJTF/restore.sh"`; NVGFB: copia en `/Library/Application Support/xnu-nvg/aux-backup-20261213-212942`. `~/xnu-nvg` del Mac tiene un merge a medias (conflictos en `metal/video/gpu/vthw.m` y `metal/video/vtplugin/NVGVideoDecoder.c`): limpiarlo tras el K1.
 
 ## Fase B · En K1 (~10 min con el escritorio puesto)
 

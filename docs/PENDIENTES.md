@@ -12,9 +12,8 @@ Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA
 
 ## Dónde estamos
 
-K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan3`): **escritorio acelerado en pantalla**, WindowServer ~3 % CPU
-(881/881 cuadros en el hito del 11-dic), cursor por hardware por defecto, cambio de Hz sin cuelgue, apps que se refrescan. Sigue la sensación de poca aceleración
-(cuello de botella sin medir; BAR1 con PAT en UC- y enlace PCIe x8 medidos el 11-dic). Lo que sigue roto o sin probar está abajo.
+Último K1 completo: K1 diario del 13-dic 21:35 (ver la sección siguiente y README §1). Validado: escritorio acelerado estable, MetalTest 41/0, 0 Xid en uso normal, Hz, rotación, sueño por defecto, BAR1 automático, GL de NVIDIA en Ajedrez.
+Después (sin validar en GPU): NVGA 0.6.35 (planos), S3 `0xc0a` FSET y `0x998` SULD (barrido 302+24 sin desconocidos), `MAP_JIT` del GL con su corrección 2b37e88. Lo que sigue roto o sin probar está abajo.
 
 ## Auditoría 14-dic (uso diario)
 
