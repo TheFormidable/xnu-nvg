@@ -30,3 +30,24 @@ un driver funcional. Este documento es el reparto; el detalle de cada punto sigu
 4. Launchpad, Centro de Control, Vista Previa, Angry Birds, HDMI fuera/dentro, rotación (`tools/k1_rot.sh 20`).
 5. `WS_GPU_DUMP=1 metal/shader/ws_gpu/ws_gpu.sh run` (y lo mismo en el arranque normal cuando toque) → `tools/ws_gpu_diff.py`.
 6. `tools/k1_collect.sh` y subir resultados.
+
+## Cierre de Metal sobre Vulkan propietario (14-dic 22:30Z)
+
+Isaac no instala más hasta tener Metal completo sobre el Vulkan propietario (y GL propietario en todo el sistema, hilo
+OpenGL). Lo que falta, con su estado y dueño. "K1" = se valida en el próximo arranque, todo junto.
+
+| # | Qué | Estado | Dueño |
+|---|---|---|---|
+| C1 | Parpadeo global (todas las ventanas, vídeo de Angry Birds, barra de QuickTime) | Causa: la generación de NVGA se movía al abrir el hold, antes de la escritura. 450aed5 (NVGMetal solo con ready=1) + NVGA 0.6.40 (gen al terminar). Instalado en 0652: falta que Isaac confirme | Auditoría |
+| C2 | App de Claude en blanco 1 s (proceso GPU de Electron, SIGSEGV) desde la 0650 | Sospecha: 8f3cd55 mandaba texture buffers a la ruta de copia sin VkImage → 5077b9a (solo 2D color). Interruptores: `NVG_BUFFER_VIEW=0`, `NVG_CRASH_LOG=1` en `/Users/Shared/xnu-nvg/env.txt` | Auditoría |
+| C3 | Familias Mac2/Common1-3, BC, MSAA, ARGBUF Tier2 en NO (ANGLE exige Mac2) | Common3 ya no exige ICB por GPU (4cdb187). `k1_todo.sh` las prueba con `NVGMETAL_PROBE_CLAIMS`; si pasan, encender en `nvgmetal-caps.json` | Auditoría (K1) |
+| C4 | Brave/VSBM falla, Firefox sí | Depende de C3 (Mac2) y del gemelo WebGL | WebGL |
+| C5 | Pipelines S3 rechazados (claves frescas con depth+stencil, sin NVuc) | Volcado `NVG_S3_DUMP_REFUSED` | Angry Birds |
+| C6 | Metal 3 (malla): la referencia lo anuncia; nosotros no activamos `VK_EXT_mesh_shader` | Pendiente: habilitar la extensión propietaria y probar `metaltest:mesh` | Auditoría |
+| C7 | ICB codificados por GPU (fase 2, diseño PR #256) | Rechazado con motivo donde se usa; la referencia lo tiene opt-in | Auditoría (después de C1-C6) |
+| C8 | MetalFX aborta (`computeFunction must not be nil`) | Excluido de las pruebas; sin causa | Auditoría |
+| C9 | Texturas sobre buffer con pitch no alineado en WS | 8f3cd55 + 5077b9a (ruta de copia); validar que desaparecen los 159 rechazos | Auditoría (K1) |
+| C10 | Rechazos honestos restantes (XR, ASTC/ETC/PVRTC, varios viewports, depth/stencil separados, memoryless) | Ver `xnu-nvg-rechazos`/PENDIENTES; XR por RGBA16F como la referencia es candidato | Auditoría |
+| C11 | `presentedTime` = 0 | Sin implementar | Auditoría |
+| C12 | HDMI desconectado/reconectado sin imagen, rotación, detach | Ver T8-T11 | ACC/MTL/FBR/RMP |
+| C13 | GL propietario en todo el sistema | Fuera de Metal | OpenGL |
