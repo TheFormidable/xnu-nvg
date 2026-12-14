@@ -31,7 +31,7 @@
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb; RA=$X/research/nvvm_graphics
-T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; [ "${3:-}" = --shared ] && { SW=1; MODE=shared; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --icb ] && HM=icb; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
+T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; [ "${3:-}" = --graphite ] && { SW=1; MODE=graphite; }; [ "${3:-}" = --shared ] && { SW=1; MODE=shared; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --icb ] && HM=icb; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-oracle-run.sh: $D exists"; exit 2; }
 bash "$P/build_oracle_macos.sh" || exit 2

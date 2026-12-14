@@ -558,6 +558,19 @@ int main(int argc, char **argv) {
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;
     }
+    if (argc > 2 && !strcmp(argv[2], "graphite")) {
+        /* pb55: Brave's Graphite interface (flat uint, noperspective vec4, vec2, float, float; oracle/render/sv2.vert +
+         * swi.frag), refused cold from NVGMetal's blobs although their NVuc is the driver's own byte for byte
+         * (research/webgl/msl bisect2, pb32d): the driver's export, for its state words; swj (two varyings) is taken */
+#define G(n, fs, d, s, m) bad |= render_variant(gl, n, rd_sv2_vert, sizeof rd_sv2_vert, fs, sizeof fs, d, s, m, VK_FORMAT_B8G8R8A8_UNORM, 0, ALL)
+        G("g_five", rd_swi_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        G("g_two", rd_swj_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        G("g_five_d16", rd_swi_frag, VK_FORMAT_D16_UNORM, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+#undef G
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "local")) {
 #define L(n, vs, fs) bad |= render_variant(gl, n, vs, sizeof vs, fs, sizeof fs, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, \
                                            VK_SAMPLE_COUNT_1_BIT, VK_FORMAT_R8G8B8A8_UNORM, 0, ALL)
