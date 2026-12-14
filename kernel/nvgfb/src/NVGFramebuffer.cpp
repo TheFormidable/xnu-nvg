@@ -1922,9 +1922,11 @@ IOReturn NVGFramebuffer::applyGamma(UInt32 channels, UInt32 count, UInt32 width,
     if (fNoGamma) return kIOReturnSuccess;
     if (!data || (channels != 1 && channels != 3) || count < 2 || count > 4096 || width < 1 || width > 16) return kIOReturnBadArgument;
     if (!fGate || fStopping) return kIOReturnSuccess;
-    /* a client that blanks the table during a reconnect would turn the screen black: keep the previous LUT */
-    if (nvgfb_gamma_all_zero(channels, count, width, data) && fGc && fGc->gamma_on) {
-        FBLOG("gamma: all-black table ignored (previous LUT kept)");
+    /* macOS sends an all-black table when a display is added again and never follows it with the normal one: the
+     * picture never comes back (K1 14-dic: HDMI replugged, the first table of the boot was that one, so the guard that
+     * needed an earlier table let it through). Never commit one: the previous LUT, or none (identity), stays. */
+    if (nvgfb_gamma_all_zero(channels, count, width, data)) {
+        FBLOG("gamma: all-black table ignored (%s kept)", fGc && fGc->gamma_on ? "previous LUT" : "identity");
         return kIOReturnSuccess;
     }
     struct nvgfb_gamma_args a = { channels, count, width, data, false, kIOReturnSuccess };
