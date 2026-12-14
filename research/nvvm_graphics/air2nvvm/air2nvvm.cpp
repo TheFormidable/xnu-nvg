@@ -2647,6 +2647,14 @@ static unsigned usedComponents(Value *v, unsigned n, int depth = 0, bool element
       m |= usedComponents(u, n, depth + 1, true);
       continue;
     }
+    if (auto *ie = dyn_cast<InsertElementInst>(u); ie && elementwise && depth < 12 && ie->getOperand(0) == v) {
+      // float4(v.xy, a, b): the lane written over is not read from v (tf1, research/webgl/msl fix)
+      if (ie->use_empty()) continue;
+      unsigned sub = usedComponents(ie, n, depth + 1, true);
+      if (auto *ci = dyn_cast<ConstantInt>(ie->getOperand(2))) sub &= ~(1u << ci->getZExtValue());
+      m |= sub;
+      continue;
+    }
     if (auto *ee = dyn_cast<ExtractElementInst>(u)) {
       if (ee->use_empty()) continue;
       if (auto *ci = dyn_cast<ConstantInt>(ee->getIndexOperand())) m |= 1u << ci->getZExtValue(); else return all;
