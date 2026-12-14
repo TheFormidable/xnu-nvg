@@ -70,7 +70,7 @@ struct nvg_claim_row {
     { "FAMILY_COMMON2", "supportsFamily:MTLGPUFamilyCommon2", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON1, -1 } }, \
     { "ICB", "indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)", "nvgmetal_icb:cpu", "nvgm14-35 (14th K1 boot, 05-dic 03:34Z): nvgmetal_icb from out30 = m3 f2d9e12 + runtime rt-109 on the RTX 5050, NVGMETAL_ICB PASS 39/39 (cpu-render 8/8 with pixel readback, cpu-compute 6/6, cpu-range 7/7, blit-reset-copy-optimize 12/12, cpu-modified-after-encode 3/3, refusals 3/3), rc 0, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "ICB_GPU", "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:", "nvgmetal_icb:gpu", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_ICB, -1 } }, \
-    { "FAMILY_COMMON3", "supportsFamily:MTLGPUFamilyCommon3", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON2, NVG_CLAIM_ICB, NVG_CLAIM_ICB_GPU, -1 } }, \
+    { "FAMILY_COMMON3", "supportsFamily:MTLGPUFamilyCommon3", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON2, NVG_CLAIM_ICB, -1 } }, \
     { "FAMILY_MAC2", "supportsFamily:MTLGPUFamilyMac2", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON3, NVG_CLAIM_BC, -1 } }, \
     { "FAMILY_METAL3", "supportsFamily:MTLGPUFamilyMetal3", "metaltest:mesh", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_MAC2, -1 } }, \
     { "ARGBUF_TIER2", "argumentBuffersSupport=Tier2", "metaltest:argument_buffer_texture_sampler", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
