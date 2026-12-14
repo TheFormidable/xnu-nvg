@@ -171,7 +171,8 @@ static void nvg_latency_record_drawable(NVGMTLCommandQueue *queue, NVGMTLDevice 
                                         struct nvg_cb *cb, uint64_t cpu_begin_ns,
                                         uint64_t target_ns, id<MTLDrawable> drawable)
 {
-    if (!cpu_begin_ns) return;
+    /* A command buffer is not a frame unless Metal associated it with a drawable. */
+    if (!cpu_begin_ns || !drawable) return;
     struct nvg_latency_sample sample = { 0 };
     sample.cpu_begin_ns = cpu_begin_ns;
 
