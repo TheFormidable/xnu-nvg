@@ -16,6 +16,10 @@
  * CGL context (NVGGL_THUNK_ENTER), as libGL itself dispatches through CGLGetCurrentContext.
  * "present": when the app swaps (the table's swap_APPLE slot, see w_swap) NVIDIA's frame goes into Apple's back
  * buffer through an IOSurface (E4c; a CPU copy when that is refused) and Apple's blit.
+ * System-wide (GL-S): an app's offscreen context (no drawable: Firefox's GPU process, any CGL pbuffer-less renderer) is
+ * NVIDIA's too, with no framebuffer 0 until a drawable is attached; contexts of system frameworks stay Apple's (see
+ * apps_offscreen_context). Every NVIDIA context shares objects with the process's first one (CGL share groups), and
+ * CGLTexImageIOSurface2D is rebound in the app's images so IOSurface textures work in NVIDIA's contexts (nv_iost).
  */
 #define GL_SILENCE_DEPRECATION 1
 #include <OpenGL/OpenGL.h>
@@ -24,6 +28,11 @@
 #include <OpenGL/CGLIOSurface.h>
 #include <IOSurface/IOSurface.h>
 #include <mach/mach_time.h>
+#include <mach/mach.h>
+#include <mach-o/dyld.h>
+#include <mach-o/loader.h>
+#include <mach-o/nlist.h>
+#include <execinfo.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -46,11 +55,14 @@ static void w_swap(GLIContext ctx);
 #include "nvggl_dispatch.inc"
 
 #define EXPORT __attribute__((visibility("default")))
-#define NVGGL_MAX_CTX 8
+#define NVGGL_MAX_CTX 64
 #define SLOTS (sizeof(GLIFunctionDispatch) / sizeof(void *))
 
 struct nv_ctx {
     CGLContextObj cgl;
+    GLIContext rend;                    /* GLEngine's context when taken: another one at the same CGL address is new */
+    int offscreen;                      /* taken without a drawable (CGL offscreen: Firefox, glff); fbo 0 until one */
+    GLuint cfbo;                        /* read framebuffer for IOSurface texture copies (FBOs are per context) */
     EGLContext ctx;
     EGLSurface pb;
     int w, h, aw, ah, presents, cfg, failed, depth, draw_default, read_default;
@@ -77,6 +89,7 @@ static __thread int t_busy;             /* Apple's GL called from here can come 
 static __thread struct nv_ctx *t_cur;
 static int g_state;                     /* 0 untried, 1 on, -1 off for this process */
 static int g_present, g_hooks;
+static EGLContext g_share;              /* every NVIDIA context of the process shares objects with the first one */
 static nvg_egl *g_e;
 static nvg_surface_entry g_se = { { NVG_STRUCT_SURFACE_ENTRY, sizeof g_se }, 0, 0, 0, 0, 0 };
 static int g_have_se;
@@ -113,6 +126,12 @@ static GLenum (*gl_check_fb)(GLenum);
 static GLenum (*gl_get_error)(void);
 static void (*gl_viewport)(GLint, GLint, GLsizei, GLsizei);
 static void (*gl_scissor)(GLint, GLint, GLsizei, GLsizei);
+static void (*gl_bind_texture)(GLenum, GLuint);
+static void (*gl_delete_textures)(GLsizei, const GLuint *);
+static void (*gl_tex_image2d)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
+static void (*gl_tex_sub_image2d)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *);
+static void (*gl_fb_tex2d)(GLenum, GLenum, GLenum, GLuint, GLint);
+static void (*gl_flush)(void);
 /* drawable size: private, long-stable CGL / CoreGraphics entry points; looked up, never required */
 typedef struct { double x, y, w, h; } nv_rect;
 static CGLError (*p_cgl_get_surface)(CGLContextObj, int *, int *, int *);
@@ -149,7 +168,9 @@ static int nv_open(void)
     NVP(gl_gen_fb, "glGenFramebuffers") NVP(gl_gen_rb, "glGenRenderbuffers") NVP(gl_bind_rb, "glBindRenderbuffer")
     NVP(gl_rb_storage, "glRenderbufferStorage") NVP(gl_fb_rb, "glFramebufferRenderbuffer")
     NVP(gl_check_fb, "glCheckFramebufferStatus") NVP(gl_get_error, "glGetError") NVP(gl_viewport, "glViewport")
-    NVP(gl_scissor, "glScissor")
+    NVP(gl_scissor, "glScissor") NVP(gl_bind_texture, "glBindTexture") NVP(gl_delete_textures, "glDeleteTextures")
+    NVP(gl_tex_image2d, "glTexImage2D") NVP(gl_tex_sub_image2d, "glTexSubImage2D") NVP(gl_fb_tex2d, "glFramebufferTexture2D")
+    NVP(gl_flush, "glFlush")
     *(void **) &gl_create_mem = (void *) nvg_egl_resolve("glCreateMemoryObjectsEXT");
     *(void **) &gl_delete_mem = (void *) nvg_egl_resolve("glDeleteMemoryObjectsEXT");
     *(void **) &gl_import_fd = (void *) nvg_egl_resolve("glImportMemoryFdEXT");
@@ -264,9 +285,13 @@ static int make_context(struct nv_ctx *c, int legacy)
     const EGLint *const tries[2] = { legacy ? vcompat : v41, legacy ? NULL : v33 };
     for (int k = 0; k < 2 && tries[k]; k++) {
         EGLSurface pb = p_create_pb(g_dpy, g_cfg[1], sa);
-        EGLContext x = pb ? p_create_ctx(g_dpy, g_cfg[1], NULL, tries[k]) : NULL;
+        EGLContext x = pb && g_share ? p_create_ctx(g_dpy, g_cfg[1], g_share, tries[k]) : NULL;
+        if (pb && !x)   /* first context, or a profile that cannot share with the first: its own objects */
+            x = p_create_ctx(g_dpy, g_cfg[1], NULL, tries[k]);
         if (x && nvg_egl_make_current(g_e, g_dpy, pb, pb, x)) {
             c->ctx = x, c->pb = pb, c->cfg = k;
+            if (!g_share)
+                g_share = x;
             t_cgl = c->cgl, t_cur = c;
             return 1;
         }
@@ -393,11 +418,458 @@ static void w_get_integerv(GLIContext ctx, GLenum pname, GLint *v)
         v[0] = GL_BACK;
 }
 
+/* ---- IOSurface textures (CGLTexImageIOSurface2D) in NVIDIA's contexts ----
+ * Firefox's WebGL, Chromium-style compositors and most offscreen GL hand frames around as IOSurfaces bound to rectangle
+ * or 2D textures. NVIDIA's GL samples and renders only optimally tiled images (GL-E2), so such a texture is an NVIDIA
+ * texture of the surface's size plus a pixel buffer over the surface's video memory (vram_fd -> glImportMemoryFdEXT ->
+ * glBufferStorageMemEXT, as the present does): the surface's pixels are copied in when it is defined and whenever
+ * someone else changed it (its seed moved) before a bind, and copied out (then marked dirty for the kernel) at every
+ * glFlush, glFinish and swap of a context that may have rendered into it (it was attached to a framebuffer). */
+struct nv_iost {
+    GLuint tex, mem, pbo;
+    IOSurfaceRef surf;
+    uint32_t id, plane, block, seed;
+    GLenum target, fmt, type;
+    int w, h, bpp, attached;
+    size_t row;
+    uint64_t bytes;
+};
+#define NVGGL_MAX_IOST 256
+static struct nv_iost g_iost[NVGGL_MAX_IOST];
+static int g_niost;
+static CGLError (*p_cgl_tex_iosurface)(CGLContextObj, GLenum, GLenum, GLsizei, GLsizei, GLenum, GLenum, IOSurfaceRef, GLuint);
+
+static struct nv_iost *iost_find(GLuint tex)
+{
+    for (int i = 0; i < g_niost; i++)
+        if (g_iost[i].tex == tex && g_iost[i].surf)
+            return &g_iost[i];
+    return NULL;
+}
+static void iost_drop(struct nv_iost *t)
+{
+    if (t->pbo)
+        gl_delete_buffers(1, &t->pbo);
+    if (t->mem)
+        gl_delete_mem(1, &t->mem);
+    if (t->surf)
+        CFRelease(t->surf);
+    memset(t, 0, sizeof *t);
+}
+/* the sized format NVIDIA stores, and bytes per pixel of the surface, for the (internal, format, type) CGL got */
+static GLenum iost_sized(GLenum internal, GLenum format, GLenum type, int *bpp)
+{
+    if (format == GL_BGRA && (type == GL_UNSIGNED_INT_8_8_8_8_REV || type == GL_UNSIGNED_BYTE) &&
+        (internal == GL_RGBA || internal == GL_RGBA8 || internal == GL_RGB || internal == GL_RGB8 || internal == GL_SRGB8_ALPHA8))
+        return *bpp = 4, internal == GL_SRGB8_ALPHA8 ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+    if (format == GL_RGBA && type == GL_UNSIGNED_BYTE && (internal == GL_RGBA || internal == GL_RGBA8))
+        return *bpp = 4, GL_RGBA8;
+    if (format == GL_BGRA && type == GL_UNSIGNED_INT_2_10_10_10_REV && (internal == GL_RGB10_A2 || internal == GL_RGBA))
+        return *bpp = 4, GL_RGB10_A2;
+    if (format == GL_RGBA && type == GL_HALF_FLOAT && (internal == GL_RGBA16F || internal == GL_RGBA))
+        return *bpp = 8, GL_RGBA16F;
+    if (format == GL_RGBA && type == GL_FLOAT && (internal == GL_RGBA32F || internal == GL_RGBA))
+        return *bpp = 16, GL_RGBA32F;
+    if (format == GL_RED && type == GL_UNSIGNED_BYTE && (internal == GL_R8 || internal == GL_RED))
+        return *bpp = 1, GL_R8;
+    if (format == GL_RG && type == GL_UNSIGNED_BYTE && (internal == GL_RG8 || internal == GL_RG))
+        return *bpp = 2, GL_RG8;
+    if (format == GL_RED && type == GL_UNSIGNED_SHORT && (internal == GL_R16 || internal == GL_RED))
+        return *bpp = 2, GL_R16;
+    if (format == GL_RG && type == GL_UNSIGNED_SHORT && (internal == GL_RG16 || internal == GL_RG))
+        return *bpp = 4, GL_RG16;
+    return 0;
+}
+static GLenum binding_of(GLenum target)
+{
+    return target == GL_TEXTURE_RECTANGLE ? GL_TEXTURE_BINDING_RECTANGLE : GL_TEXTURE_BINDING_2D;
+}
+/* surface -> texture (bound to t->target); NVIDIA's context current */
+static int iost_copy_in(struct nv_iost *t)
+{
+    uint32_t st = UINT32_MAX;
+    if (g_se.refresh(t->id, t->plane, t->bytes, &st, &t->block) || st)
+        return 0;
+    GLint ub = 0, rl = 0, al = 0;
+    gl_get_integerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &ub);
+    gl_get_integerv(GL_UNPACK_ROW_LENGTH, &rl);
+    gl_get_integerv(GL_UNPACK_ALIGNMENT, &al);
+    gl_bind_buffer(GL_PIXEL_UNPACK_BUFFER, t->pbo);
+    gl_pixel_storei(GL_UNPACK_ROW_LENGTH, (GLint) (t->row / (size_t) t->bpp));
+    gl_pixel_storei(GL_UNPACK_ALIGNMENT, 1);
+    gl_tex_sub_image2d(t->target, 0, 0, 0, t->w, t->h, t->fmt, t->type, NULL);
+    gl_pixel_storei(GL_UNPACK_ALIGNMENT, al);
+    gl_pixel_storei(GL_UNPACK_ROW_LENGTH, rl);
+    gl_bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint) ub);
+    t->seed = IOSurfaceGetSeed(t->surf);
+    return 1;
+}
+/* texture -> surface for every attached IOSurface texture (c's context current), then one glFinish and the kernel's
+ * dirty marks; returns how many were written */
+static int iost_copy_out(struct nv_ctx *c, const char *why)
+{
+    int n = 0, any = 0;
+    for (int i = 0; i < g_niost; i++)
+        any |= g_iost[i].surf && g_iost[i].attached;
+    if (!any)
+        return 0;
+    GLint rf = 0, pb = 0, rl = 0, al = 0;
+    gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
+    gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pb);
+    gl_get_integerv(GL_PACK_ROW_LENGTH, &rl);
+    gl_get_integerv(GL_PACK_ALIGNMENT, &al);
+    if (!c->cfbo)
+        gl_gen_fb(1, &c->cfbo);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, c->cfbo);
+    gl_pixel_storei(GL_PACK_ALIGNMENT, 1);
+    for (int i = 0; i < g_niost; i++) {
+        struct nv_iost *t = &g_iost[i];
+        if (!t->surf || !t->attached)
+            continue;
+        if (IOSurfaceGetSeed(t->surf) != t->seed) {   /* someone else wrote it since: theirs wins, read it in */
+            GLint bound = 0;
+            gl_get_integerv(binding_of(t->target), &bound);
+            gl_bind_texture(t->target, t->tex);
+            iost_copy_in(t);
+            gl_bind_texture(t->target, (GLuint) bound);
+            continue;
+        }
+        gl_fb_tex2d(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, t->target, t->tex, 0);
+        if (gl_check_fb(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+            continue;
+        gl_bind_buffer(GL_PIXEL_PACK_BUFFER, t->pbo);
+        gl_pixel_storei(GL_PACK_ROW_LENGTH, (GLint) (t->row / (size_t) t->bpp));
+        gl_read_pixels(0, 0, t->w, t->h, t->fmt, t->type, NULL);
+        t->attached = 2;   /* written now: marked dirty after the finish */
+        n++;
+    }
+    gl_fb_tex2d(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    gl_pixel_storei(GL_PACK_ROW_LENGTH, rl);
+    gl_pixel_storei(GL_PACK_ALIGNMENT, al);
+    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint) pb);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
+    if (!n)
+        return 0;
+    gl_finish();
+    GLenum e = gl_get_error();
+    static int logged;
+    for (int i = 0; i < g_niost; i++) {
+        struct nv_iost *t = &g_iost[i];
+        if (t->attached != 2)
+            continue;
+        uint32_t st = UINT32_MAX;
+        int r = g_se.dirty(t->id, t->plane, t->block, &st);
+        t->attached = 1;
+        t->seed = IOSurfaceGetSeed(t->surf);
+        if ((r || st || e) && logged++ < 8)
+            LOG("NVGGL NVIDIA IOSurface %u out at %s: error 0x%x, kernel %d/%u", t->id, why, e, r, st);
+    }
+    return n;
+}
+/* CGLTexImageIOSurface2D, rebound in the app's images (iost_rebind): Apple's for Apple's contexts */
+static CGLError w_tex_iosurface(CGLContextObj ctx, GLenum target, GLenum internal, GLsizei w, GLsizei h, GLenum format,
+                                GLenum type, IOSurfaceRef surf, GLuint plane)
+{
+    struct nv_ctx *c = NULL;
+    if (!t_busy) {
+        pthread_mutex_lock(&g_lock);
+        c = ctx ? find(ctx) : NULL;
+        if (c && (c->failed || c->rend != ctx->rend))
+            c = NULL;
+        pthread_mutex_unlock(&g_lock);
+    }
+    if (!c)
+        return p_cgl_tex_iosurface ? p_cgl_tex_iosurface(ctx, target, internal, w, h, format, type, surf, plane) : kCGLBadContext;
+    static int logged;
+    int bpp = 0;
+    GLenum sized = iost_sized(internal, format, type, &bpp);
+    const char *why = NULL;
+    CGLError ret = kCGLNoError;
+    t_busy = 1;
+    pthread_mutex_lock(&g_lock);
+    if (!g_have_se)
+        why = "no surface entry", ret = kCGLBadState;
+    else if (!surf || w <= 0 || h <= 0 || (target != GL_TEXTURE_RECTANGLE && target != GL_TEXTURE_2D))
+        why = "target or size", ret = kCGLBadValue;
+    else if (!sized)
+        why = "format", ret = kCGLBadValue;
+    else if (t_cur != c && !current(c))
+        why = "make current", ret = kCGLBadContext;
+    GLint tex = 0;
+    if (!why) {
+        gl_get_integerv(binding_of(target), &tex);
+        if (!tex)
+            why = "no texture bound", ret = kCGLBadState;
+    }
+    struct nv_iost *t = NULL;
+    int fd = -1;
+    if (!why) {
+        if ((t = iost_find((GLuint) tex)))
+            iost_drop(t);
+        else {
+            for (int i = 0; i < g_niost && !t; i++)
+                if (!g_iost[i].surf)
+                    t = &g_iost[i];
+            if (!t && g_niost < NVGGL_MAX_IOST)
+                t = &g_iost[g_niost++];
+        }
+        if (!t)
+            why = "too many IOSurface textures", ret = kCGLBadAlloc;
+    }
+    if (!why) {
+        memset(t, 0, sizeof *t);
+        t->tex = (GLuint) tex, t->target = target, t->fmt = format, t->type = type, t->w = w, t->h = h, t->bpp = bpp;
+        t->plane = plane, t->id = IOSurfaceGetID(surf);
+        t->row = IOSurfaceGetPlaneCount(surf) ? IOSurfaceGetBytesPerRowOfPlane(surf, plane) : IOSurfaceGetBytesPerRow(surf);
+        t->bytes = ((uint64_t) t->row * (uint64_t) h + 4095) & ~(uint64_t) 4095;
+        if (!t->row || t->row % (size_t) bpp || t->row / (size_t) bpp < (size_t) w)
+            why = "row pitch", ret = kCGLBadValue;
+        else if ((fd = g_se.vram_fd(t->id, plane, t->bytes)) < 0)
+            why = "vram_fd", ret = kCGLBadAlloc;
+    }
+    if (!why) {
+        while (gl_get_error())
+            ;
+        gl_create_mem(1, &t->mem);
+        gl_import_fd(t->mem, t->bytes, 0x9586 /* HANDLE_TYPE_OPAQUE_FD */, fd);   /* GL owns fd from here */
+        GLint prev = 0;
+        gl_get_integerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &prev);
+        gl_gen_buffers(1, &t->pbo);
+        gl_bind_buffer(GL_PIXEL_UNPACK_BUFFER, t->pbo);
+        gl_buffer_storage_mem(GL_PIXEL_UNPACK_BUFFER, (ptrdiff_t) t->bytes, t->mem, 0);
+        gl_bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint) prev);
+        gl_tex_image2d(target, 0, (GLint) sized, w, h, 0, format, type, NULL);
+        GLenum e = gl_get_error();
+        if (e)
+            why = "import or storage", ret = kCGLBadAlloc;
+        else {
+            t->surf = (IOSurfaceRef) CFRetain(surf);
+            if (!iost_copy_in(t))
+                why = "refresh", ret = kCGLBadAlloc;
+        }
+        if (why)
+            iost_drop(t);
+    }
+    if (logged++ < 8 || why)
+        LOG("NVGGL NVIDIA IOSurface %u plane %u -> texture %d (0x%x) %dx%d fmt 0x%x/0x%x/0x%x: %s", surf ? IOSurfaceGetID(surf) : 0,
+            plane, (int) tex, target, w, h, internal, format, type, why ? why : "ok");
+    pthread_mutex_unlock(&g_lock);
+    t_busy = 0;
+    return ret;
+}
+static void w_bind_texture(GLIContext ctx, GLenum target, GLuint tex)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_bind_texture(target, tex);
+    if (!g_niost || !tex)
+        return;
+    pthread_mutex_lock(&g_lock);
+    struct nv_iost *t = iost_find(tex);
+    if (t && t->target == target && IOSurfaceGetSeed(t->surf) != t->seed)
+        iost_copy_in(t);   /* someone else wrote the surface since we last read or wrote it */
+    pthread_mutex_unlock(&g_lock);
+}
+static void w_delete_textures(GLIContext ctx, GLsizei n, const GLuint *texs)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    pthread_mutex_lock(&g_lock);
+    for (GLsizei i = 0; g_niost && texs && i < n; i++) {
+        struct nv_iost *t = iost_find(texs[i]);
+        if (t)
+            iost_drop(t);
+    }
+    pthread_mutex_unlock(&g_lock);
+    gl_delete_textures(n, texs);
+}
+static void w_fb_tex2d(GLIContext ctx, GLenum target, GLenum att, GLenum textarget, GLuint tex, GLint level)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_fb_tex2d(target, att, textarget, tex, level);
+    struct nv_iost *t = g_niost && tex ? iost_find(tex) : NULL;
+    if (t)
+        t->attached = 1;
+}
+static void w_flush(GLIContext ctx)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    if (t_cur && g_niost) {
+        pthread_mutex_lock(&g_lock);
+        iost_copy_out(t_cur, "glFlush");
+        pthread_mutex_unlock(&g_lock);
+    }
+    gl_flush();
+}
+static void w_finish(GLIContext ctx)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    if (t_cur && g_niost) {
+        pthread_mutex_lock(&g_lock);
+        iost_copy_out(t_cur, "glFinish");
+        pthread_mutex_unlock(&g_lock);
+    }
+    gl_finish();
+}
+
+/* Point the app's imports of CGLTexImageIOSurface2D at w_tex_iosurface: the symbol pointers (__got, __la_symbol_ptr)
+ * of every image outside the shared cache, now and as images load. The shared cache's own (AppKit, WebKit) keep
+ * Apple's: their contexts are Apple's. */
+static void rebind_image(const struct mach_header *mh, intptr_t slide)
+{
+    const struct mach_header_64 *h = (const struct mach_header_64 *) mh;
+    Dl_info self;
+    if (h->magic != MH_MAGIC_64 || (h->flags & 0x80000000u /* MH_DYLIB_IN_CACHE */) ||
+        (dladdr((const void *) rebind_image, &self) && self.dli_fbase == (const void *) mh))
+        return;   /* the shared cache's images, and ours (our Apple-side calls stay Apple's) */
+    const struct segment_command_64 *linkedit = NULL;
+    const struct symtab_command *st = NULL;
+    const struct dysymtab_command *dst = NULL;
+    const struct load_command *lc = (const struct load_command *) (h + 1);
+    for (uint32_t i = 0; i < h->ncmds; i++, lc = (const struct load_command *) ((const char *) lc + lc->cmdsize)) {
+        if (lc->cmd == LC_SEGMENT_64 && !strcmp(((const struct segment_command_64 *) lc)->segname, "__LINKEDIT"))
+            linkedit = (const struct segment_command_64 *) lc;
+        else if (lc->cmd == LC_SYMTAB)
+            st = (const struct symtab_command *) lc;
+        else if (lc->cmd == LC_DYSYMTAB)
+            dst = (const struct dysymtab_command *) lc;
+    }
+    if (!linkedit || !st || !dst || !dst->nindirectsyms)
+        return;
+    const uintptr_t base = (uintptr_t) slide + linkedit->vmaddr - linkedit->fileoff;
+    const struct nlist_64 *syms = (const struct nlist_64 *) (base + st->symoff);
+    const char *strs = (const char *) (base + st->stroff);
+    const uint32_t *ind = (const uint32_t *) (base + dst->indirectsymoff);
+    lc = (const struct load_command *) (h + 1);
+    for (uint32_t i = 0; i < h->ncmds; i++, lc = (const struct load_command *) ((const char *) lc + lc->cmdsize)) {
+        if (lc->cmd != LC_SEGMENT_64)
+            continue;
+        const struct segment_command_64 *seg = (const struct segment_command_64 *) lc;
+        if (strncmp(seg->segname, "__DATA", 6) && strcmp(seg->segname, "__AUTH_CONST"))
+            continue;
+        const struct section_64 *sec = (const struct section_64 *) (seg + 1);
+        for (uint32_t k = 0; k < seg->nsects; k++, sec++) {
+            const uint32_t type = sec->flags & SECTION_TYPE;
+            if (type != S_LAZY_SYMBOL_POINTERS && type != S_NON_LAZY_SYMBOL_POINTERS)
+                continue;
+            void **slots = (void **) ((uintptr_t) slide + sec->addr);
+            for (uint64_t j = 0; j < sec->size / sizeof(void *); j++) {
+                const uint32_t si = ind[sec->reserved1 + j];
+                if (si & (INDIRECT_SYMBOL_ABS | INDIRECT_SYMBOL_LOCAL) || si >= st->nsyms)
+                    continue;
+                if (strcmp(strs + syms[si].n_un.n_strx, "_CGLTexImageIOSurface2D") || slots[j] == (void *) w_tex_iosurface)
+                    continue;
+                vm_address_t pg = (vm_address_t) &slots[j] & ~(vm_address_t) (vm_page_size - 1);
+                if (vm_protect(mach_task_self(), pg, vm_page_size, 0, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY))
+                    continue;
+                slots[j] = (void *) w_tex_iosurface;
+                if (!strcmp(seg->segname, "__DATA_CONST") || !strcmp(seg->segname, "__AUTH_CONST"))
+                    vm_protect(mach_task_self(), pg, vm_page_size, 0, VM_PROT_READ);
+                Dl_info di;
+                LOG("NVGGL NVIDIA CGLTexImageIOSurface2D of %s now NVIDIA's for NVIDIA's contexts",
+                    dladdr(mh, &di) && di.dli_fname ? di.dli_fname : "?");
+            }
+        }
+    }
+}
+static void iost_rebind(void)
+{
+    *(void **) &p_cgl_tex_iosurface = dlsym(RTLD_DEFAULT, "CGLTexImageIOSurface2D");
+    if (p_cgl_tex_iosurface)
+        _dyld_register_func_for_add_image(rebind_image);   /* runs for every image already loaded too */
+}
+
+/* A context first seen without a drawable (gldUpdateDispatch) is the app's offscreen context, NVIDIA's, when the code
+ * that made it current is the app's own: the first frame below CGL/GLEngine (and at most a few AppKit/objc frames, as
+ * -[NSOpenGLContext makeCurrentContext], which Firefox uses) lies in an image outside the shared cache (the app, its
+ * frameworks: libxul, Qt, SDL). A system framework's context (AppKit's layer surface, which composites a layer-backed
+ * NSOpenGLView at flush; CoreImage, WebKit, AVFoundation) stays Apple's. The first decisions are logged with stacks. */
+static int in_cache(const void *base)
+{
+    return base && ((const struct mach_header_64 *) base)->magic == MH_MAGIC_64 &&
+           (((const struct mach_header_64 *) base)->flags & 0x80000000u);
+}
+static int gl_image(const char *f)
+{
+    static const char *const gl[] = { "/OpenGL.framework/", "/GLEngine", "/libGL.dylib", "/libGLU.dylib", "/libGLImage.dylib",
+                                      "/AppleMetalOpenGLRenderer", "NVGGL", "libnvggl_nv", "/libdyld.dylib",
+                                      "/libsystem_", "/libdispatch.dylib" };
+    for (size_t i = 0; i < sizeof gl / sizeof gl[0]; i++)
+        if (strstr(f, gl[i]))
+            return 1;
+    return 0;
+}
+static int apps_offscreen_context(int log)
+{
+    void *fr[48];
+    int n = backtrace(fr, 48), app = 0, passed = 0, decided = 0;
+    const char *by = "no caller";
+    char line[1000];
+    size_t o = 0;
+    line[0] = 0;
+    for (int i = 1; i < n; i++) {
+        Dl_info di;
+        if (!dladdr(fr[i], &di) || !di.dli_fname)
+            continue;
+        const char *img = strrchr(di.dli_fname, '/');
+        img = img ? img + 1 : di.dli_fname;
+        if (log && o < sizeof line - 96)
+            o += (size_t) snprintf(line + o, sizeof line - o, " | %s`%s+%ld%s", img, di.dli_sname ? di.dli_sname : "",
+                                   (long) ((const char *) fr[i] - (const char *) (di.dli_saddr ? di.dli_saddr : di.dli_fbase)),
+                                   in_cache(di.dli_fbase) ? "" : "*");
+        if (decided || gl_image(di.dli_fname))
+            continue;
+        if (!in_cache(di.dli_fbase))
+            app = 1, decided = 1, by = di.dli_fname;
+        else if ((strstr(di.dli_fname, "/AppKit.framework/") || strstr(di.dli_fname, "/libobjc")) && passed < 4)
+            passed++;
+        else
+            decided = 1, by = di.dli_fname;
+    }
+    if (log)
+        LOG("NVGGL NVIDIA context without drawable is %s (%s); stack (* = outside the shared cache)%s",
+            app ? "the app's: NVIDIA's" : "a system framework's: Apple's", by, line);
+    return app;
+}
+
+/* Apple's contexts decided once (by GLEngine context: a CGL address can be reused) */
+#define NVGGL_MAX_APPLE 64
+static struct { CGLContextObj cgl; GLIContext rend; } g_apple[NVGGL_MAX_APPLE];
+static int g_napple, g_decisions;
+static int known_apple(CGLContextObj cgl)
+{
+    for (int i = 0; i < g_napple; i++)
+        if (g_apple[i].cgl == cgl)
+            return g_apple[i].rend == cgl->rend ? 1 : (g_apple[i] = g_apple[--g_napple], 0);
+    return 0;
+}
+static void remember_apple(CGLContextObj cgl)
+{
+    if (g_napple < NVGGL_MAX_APPLE)
+        g_apple[g_napple].cgl = cgl, g_apple[g_napple].rend = cgl->rend, g_napple++;
+}
+
+/* a CGL context we had was destroyed and its address reused: let NVIDIA's go (its table is gone with the old one) */
+static void drop_ctx(struct nv_ctx *c)
+{
+    LOG("NVGGL NVIDIA %p: GLEngine context %p replaced by %p, NVIDIA's context released", (void *) c->cgl, (void *) c->rend,
+        (void *) c->cgl->rend);
+    if (t_cur == c)
+        nvg_egl_make_current(g_e, g_dpy, NULL, NULL, NULL), t_cur = NULL, t_cgl = NULL;
+    if (c->ctx && c->ctx != g_share)   /* the share root keeps the process's shared objects alive */
+        p_destroy_ctx(g_dpy, c->ctx);
+    if (c->pb)
+        p_destroy_surface(g_dpy, c->pb);
+    if (c->surf)
+        CFRelease(c->surf);
+    free(c->px);
+    memset(c, 0, sizeof *c);
+}
+
 /* ---- called by the NVGGL renderer bundle (nvggl.c) ---- */
 
 EXPORT void nvggl_nv_init(void (*log)(const char *fmt, ...), int present)
 {
     g_log = log, g_present = present;
+    iost_rebind();
 }
 
 /* after Apple's gldAttachDrawable / gldUpdateDispatch: take or refresh the current CGL context's GL table */
@@ -407,17 +879,24 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         return;
     t_busy = 1;
     pthread_mutex_lock(&g_lock);
-    /* NVIDIA's runtime opens only when an app attaches a drawable (a context we would take): an app that loads the
-     * renderer for AppKit's own contexts alone never starts it */
-    if (!g_state && strcmp(why_called, "gldAttachDrawable")) {
+    /* NVIDIA's runtime opens only for a context we would take (a drawable attached, or an app's offscreen context):
+     * an app that loads the renderer for system frameworks' contexts alone never starts it */
+    const int attach = !strcmp(why_called, "gldAttachDrawable");
+    CGLContextObj cgl = g_state >= 0 ? CGLGetCurrentContext() : NULL;
+    struct nv_ctx *c = cgl ? find(cgl) : NULL;
+    if (c && c->rend != cgl->rend)
+        drop_ctx(c), c = NULL;
+    if (!c && cgl && !attach && (known_apple(cgl) || !apps_offscreen_context(g_decisions++ < 8))) {
+        if (!known_apple(cgl))
+            remember_apple(cgl);
         pthread_mutex_unlock(&g_lock);
         t_busy = 0;
         return;
     }
     if (!g_state)
         g_state = nv_open() ? 1 : -1;
-    CGLContextObj cgl = g_state > 0 ? CGLGetCurrentContext() : NULL;
-    struct nv_ctx *c = cgl ? find(cgl) : NULL;
+    if (g_state < 0)
+        cgl = NULL, c = NULL;
     if (g_hooks++ < 16)
         LOG("NVGGL NVIDIA hook %s on thread %u: current CGL %p rend %p, %s", why_called,
             (unsigned) pthread_mach_thread_np(pthread_self()), (void *) cgl, cgl ? (void *) cgl->rend : NULL,
@@ -427,13 +906,6 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
     if (!cgl || (c && c->failed))
         goto out;
     if (!c) {
-        /* only a context the app attaches a drawable to: a context first seen at gldUpdateDispatch was, on K1, the
-         * layer-backed NSOpenGLView's own (AppKit composites the app's surface with it at flush): Apple's */
-        if (strcmp(why_called, "gldAttachDrawable")) {
-            if (g_hooks <= 16)
-                LOG("NVGGL NVIDIA left %p to Apple: first seen at %s, no drawable attached", (void *) cgl, why_called);
-            goto out;
-        }
         if (!guard(&cgl->disp, why, sizeof why)) {
             LOG("NVGGL NVIDIA REFUSED %s: dispatch layout (%s)", why_called, why);
             goto out;
@@ -444,7 +916,9 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         }
         memset(c, 0, sizeof *c);
         c->cgl = cgl;
+        c->rend = cgl->rend;
         c->apple = cgl->disp;
+        c->offscreen = !attach;
         drawable_size(c, &w, &h, from, sizeof from);
         if (w <= 0 || h <= 0)
             w = h = 64, snprintf(from, sizeof from, "no drawable yet");
@@ -453,7 +927,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         const int legacy = av && av[0] && av[0] < '3';
         LOG("NVGGL NVIDIA %p: Apple's context is \"%s\", NVIDIA's %s profile", (void *) cgl, av ? av : "",
             legacy ? "compatibility" : "core");
-        if (!make_context(c, legacy) || !size_fbo(c, w, h, from)) {
+        if (!make_context(c, legacy) || (!c->offscreen && !size_fbo(c, w, h, from))) {
             LOG("NVGGL NVIDIA FAIL %p %dx%d: stays Apple's", (void *) cgl, w, h);
             c->failed = 1;
             goto out;
@@ -465,15 +939,20 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         cgl->disp.read_buffer = w_read_buffer;
         cgl->disp.draw_buffers_ARB = w_draw_buffers;
         cgl->disp.get_integerv = w_get_integerv;
+        cgl->disp.bind_texture = w_bind_texture;
+        cgl->disp.delete_textures = w_delete_textures;
+        cgl->disp.framebuffer_texture2D_EXT = w_fb_tex2d;
+        cgl->disp.flush = w_flush;
+        cgl->disp.finish = w_finish;
         if (cgl->disp.swap_APPLE)
             cgl->disp.swap_APPLE = w_swap;
         c->ours = cgl->disp;
         for (size_t i = 0; i < SLOTS; i++)
             c->mine[i] = ((void **) &c->ours)[i] != ((void **) &c->apple)[i];
         const char *ren = (const char *) glGetString(GL_RENDERER), *ver = (const char *) glGetString(GL_VERSION);
-        LOG("NVGGL NVIDIA took %p at %s: %d of %d GL entries, %dx%d%s, renderer \"%s\" version \"%s\" (%s)", (void *) cgl,
-            why_called, n, NVGGL_MEMBERS, c->w, c->h, c->depth ? " with depth/stencil" : "", ren ? ren : "", ver ? ver : "",
-            why);
+        LOG("NVGGL NVIDIA took %p at %s: %d of %d GL entries, %s %dx%d%s, renderer \"%s\" version \"%s\" (%s)",
+            (void *) cgl, why_called, n, NVGGL_MEMBERS, c->offscreen ? "offscreen, framebuffer 0 at attach;" : "framebuffer 0",
+            c->w, c->h, c->depth ? " with depth/stencil" : "", ren ? ren : "", ver ? ver : "", why);
         goto out;
     }
     /* known context: GLEngine may have rewritten slots (Apple's new values kept, ours put back); size followed */
@@ -494,9 +973,15 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         LOG("NVGGL NVIDIA FAIL make current %p (egl 0x%x)", (void *) cgl, (unsigned) p_get_error());
         goto out;
     }
-    drawable_size(c, &w, &h, from, sizeof from);
-    if (w > 0 && h > 0)
-        size_fbo(c, w, h, from);
+    if (attach && c->offscreen) {   /* an offscreen context that now has a drawable: framebuffer 0 from here on */
+        c->offscreen = 0;
+        LOG("NVGGL NVIDIA %p: drawable attached, framebuffer 0 is ours now", (void *) cgl);
+    }
+    if (!c->offscreen) {
+        drawable_size(c, &w, &h, from, sizeof from);
+        if (w > 0 && h > 0)
+            size_fbo(c, w, h, from);
+    }
 out:
     pthread_mutex_unlock(&g_lock);
     t_busy = 0;
@@ -739,7 +1224,9 @@ static void w_swap(GLIContext ctx)
                 c = &g_ctx[i];
         if (c) {
             apple_swap = c->apple.swap_APPLE;
-            if (g_present)
+            if (g_niost && (t_cur == c || current(c)))
+                iost_copy_out(c, "swap");
+            if (g_present && !c->offscreen)
                 present_locked(c, "swap");
         }
         pthread_mutex_unlock(&g_lock);
