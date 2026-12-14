@@ -12,6 +12,17 @@ int main(void)
     struct nvg_latency_plan p;
     nvg_latency_init(&c);
     CHECK(!c.enabled && !c.frames, "init is disabled and empty");
+
+    struct nvg_latency_controller uncalibrated;
+    nvg_latency_init(&uncalibrated);
+    CHECK(nvg_latency_configure(&uncalibrated, 1, 0, 0, 0) == 0, "configure without a measured refresh period");
+    struct nvg_latency_sample unknown_period = {
+        .cpu_begin_ns = 10, .cpu_submit_ns = 20,
+        .present_target_ns = 30, .present_actual_ns = 50
+    };
+    CHECK(nvg_latency_record(&uncalibrated, &unknown_period) == 0 &&
+          uncalibrated.missed_deadlines == 0,
+          "do not invent missed deadlines without a measured frame period");
     CHECK(nvg_latency_plan_frame(&c, 80, 100, &p) == 0 && p.sleep_ns == 0,
           "disabled mode never stalls a caller");
 
