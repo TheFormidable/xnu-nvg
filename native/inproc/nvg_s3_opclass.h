@@ -26,7 +26,9 @@
  * 2026-12-12 (K1 nvgmetal_rt, air.intersect -> nv_rq_*): 0x3d0 0x3d1 0x3d2 0x3d3 0x9d4 come only from ray query traversal
  * (NVIDIA's own GLSL rayQuery compile, rq_committed.comp, has the same words; 620.70.06 sm_120) and nvdisasm 13.5 stops at
  * them (it names nothing from 0x3d0 on). The hardware traversal reads the acceleration structure in global memory, so
- * they take class 1 (global load). 0x348 WARPSYNC named by nvdisasm 13.5 in the same programs. */
+ * they take class 1 (global load). 0x348 WARPSYNC named by nvdisasm 13.5 in the same programs.
+ * 2026-12-14 sweep (all 24H241 system metallibs, the Mac's app caches, MetalTest): only 0x998 SULD.P.2D.IGN (surface load,
+ * class 3; 0x60ff000000047998 0x000fc000001e0f04) was missing. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -226,6 +228,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x98c, 0 },   /* ATOMS */
     { 0x98e, 2 },   /* REDG */
     { 0x992, 0 },   /* MEMBAR */
+    { 0x998, 3 },   /* SULD (register-pair form: SULD.P.2D.IGN R4, [R0], R4; MetalTest rogFrag) */
     { 0x99c, 4 },   /* SUST */
     { 0x9a6, 2 },   /* REDG */
     { 0x9a8, 2 },   /* ATOMG */
