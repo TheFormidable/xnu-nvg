@@ -1518,11 +1518,16 @@ void NVGFramebuffer::rotFire(thread_call_param_t p, thread_call_param_t)
     NVGFramebuffer *me = (NVGFramebuffer *)p;
     if (!me->fStopping) {
         if (me->publishRotatedSizes()) {
-            /* CoreDisplay built the mode list before the sizes were there: ask it to look again, once per change */
+            /* CoreDisplay built the mode list before the sizes were there. A probe is not enough (K1 14-dic: "changed
+             * 0x0", no new list): send a connection change, as the reference does on the first frame of a rotated
+             * head, once per rotation; then look once more after 1 s in case the rebuild replaced the attributes. */
             if (!me->fRotProbed && me->fRotSizesOurs) {
                 me->fRotProbed = true;
-                const IOReturn r = me->requestProbe(kIOFBUserRequestProbe);
-                FBLOG("rotation 0x%x: probe requested after %u tries (0x%x)", (unsigned)me->fXform, me->fRotTries, r);
+                FBLOG("rotation 0x%x: sizes in place after %u tries, connection change sent", (unsigned)me->fXform, me->fRotTries);
+                me->notifyConnection(true);
+                me->fRotTries = 0;
+                uint64_t dl; clock_interval_to_deadline(1000, kMillisecondScale, &dl);
+                me->retain(); if (thread_call_enter_delayed(me->fRotCall, dl)) me->release();
             }
         } else if (++me->fRotTries < 40) {
             uint64_t dl; clock_interval_to_deadline(250, kMillisecondScale, &dl);
