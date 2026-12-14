@@ -1187,8 +1187,9 @@ static void vis_sum_done(void *ctx, struct nvg_cb *cb)
 /* The pass's results go to the visibility buffer once its last segment ended (on the primary, outside rendering). An
  * offset with one query gets it copied in place; an offset with several gets each copied to a staging buffer and their
  * sum written by the CPU when the command buffer completes, before the app's completion handlers and before
- * waitUntilCompleted returns. A Private buffer (no CPU view) gets the sums from a kernel dispatched after the encoder
- * ends (struct vis_gpu); a device whose frontal registered no such kernel refuses it with the reason. */
+ * waitUntilCompleted returns, when the device has no nvg_vis_sum kernel. With it (the frontal registers it), every
+ * buffer gets the sums from that kernel dispatched after the encoder ends (struct vis_gpu), so a blit or a pass later
+ * in the same command buffer reads them, as in Metal; a Private buffer without it is refused with the reason. */
 static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
 {
     struct nvg_cmd *c = x->c;
@@ -1212,7 +1213,9 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
         }
         sum = calloc(1, sizeof *sum + ngroups * sizeof sum->g[0]);
         if (!sum) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation"); return; }
-        if (!x->vis_buffer->contents) {
+        /* the kernel whenever the device has it: Metal's sums are in the buffer when the pass ends, so a blit or a draw
+         * later in the same command buffer reads them; the CPU sum at completion is only the fallback without it */
+        if (c->d->vis_sum_kernel) {
             if (!(gpu = calloc(1, sizeof *gpu))) { free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation"); return; }
             gpu->d = c->d; gpu->vis_dst = x->vis_buffer;
             if (nvg_buffer_create(c->d, nextra * 8, NVG_STORAGE_PRIVATE, &gpu->scratch) ||
