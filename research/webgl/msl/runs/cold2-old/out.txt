@@ -1,0 +1,67 @@
+== r0 260 260 4
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 260 stencil 260 samples 4: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 4 topology 3 colors 1 format 44 depth 130 stencil 130 dynamic 17 st (1000297000) (159.2 ms)
+NVGMETAL_MSL FAIL
+== r0 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (145.1 ms)
+NVGMETAL_MSL FAIL
+== r0 0 0 4
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 4: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 4 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (124.6 ms)
+NVGMETAL_MSL FAIL
+== r0 252 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 252 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 126 stencil 0 dynamic 17 stag (1000297000) (122.3 ms)
+NVGMETAL_MSL FAIL
+== r1 250 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 250 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 124 stencil 0 dynamic 17 stag (1000297000) (122.1 ms)
+NVGMETAL_MSL FAIL
+== r1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (120.9 ms)
+NVGMETAL_MSL FAIL
+== r1 252 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 252 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 126 stencil 0 dynamic 17 stag (1000297000) (121.3 ms)
+NVGMETAL_MSL FAIL
+== r2 250 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 250 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 124 stencil 0 dynamic 17 stag (1000297000) (152.4 ms)
+NVGMETAL_MSL FAIL
+== r2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (137.0 ms)
+NVGMETAL_MSL FAIL
+fresh-10671-0.s0.blob
+fresh-10671-0.s0.key
+fresh-10671-0.s1.blob
+fresh-10671-0.s1.key
+fresh-10671-0.twin.spv
+fresh-10674-0.s0.blob
+fresh-10674-0.s0.key
+fresh-10674-0.s1.blob
+fresh-10674-0.s1.key
+fresh-10674-0.twin.spv
+fresh-10681-0.s0.blob
+fresh-10681-0.s0.key
+fresh-10681-0.s1.blob
+fresh-10681-0.s1.key
+fresh-10681-0.twin.spv
+fresh-10684-0.s0.blob
+fresh-10684-0.s0.key
+fresh-10684-0.s1.blob
+fresh-10684-0.s1.key
+fresh-10684-0.twin.spv
+fresh-10687-0.s0.blob
+fresh-10687-0.s0.key
+fresh-10687-0.s1.blob
+fresh-10687-0.s1.key
+fresh-10687-0.twin.spv
+fresh-10690-0.s0.blob
+fresh-10690-0.s0.key
+fresh-10690-0.s1.blob
+fresh-10690-0.s1.key
+fresh-10690-0.twin.spv
+fresh-10693-0.s0.blob
+fresh-10693-0.s0.key
+fresh-10693-0.s1.blob
+fresh-10693-0.s1.key
+fresh-10693-0.twin.spv
+fresh-10698-0.s0.blob
+fresh-10698-0.s0.key
+fresh-10698-0.s1.blob
+fresh-10698-0.s1.key
+fresh-10698-0.twin.spv
