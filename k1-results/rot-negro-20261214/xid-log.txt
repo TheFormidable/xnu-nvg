@@ -1,0 +1,4 @@
+Wall Clock adjustment detected - results might be strange while using --end
+Timestamp               Ty Process[PID:TID]
+2026-12-14 13:01:02.428 Df log[2398:3532] [com.apple.log:] log run noninteractively, parent: 2284 (zsh), args: '/usr/bin/log' 'show' '--start' '2026-12-14 12:58:00' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "Xid"'
+2026-12-14 13:24:46.660 Df log[1051:2d92] [com.apple.log:] log run noninteractively, parent: 1040 (zsh), args: '/usr/bin/log' 'show' '--last' '45m' '--predicate' 'eventMessage CONTAINS "Xid"' '--style' 'compact'
