@@ -135,6 +135,10 @@ static uint32_t be_share(void *ctx, uint32_t rm_memory, uint32_t client, int gra
     o.params.share.sharePolicy.action = RS_SHARE_ACTION_FLAG_COMPOSE | (grant ? 0 : RS_SHARE_ACTION_FLAG_REVOKE);
     RS_ACCESS_MASK_ADD(&o.params.share.sharePolicy.accessMask, RS_ACCESS_DUP_OBJECT);
     nvga_call(rm, &o);
+    /* a revoke for a client that already went away (its process exited first) finds no share policy target: the RM
+     * dropped the right with the client, nothing is left to take back (K1 14-dic: "revoke failed 0x33" at app exit) */
+    if (!grant && o.params.share.status == NV_ERR_INVALID_OBJECT_HANDLE)
+        o.params.share.status = NV_OK;
     rm->last_status = o.params.share.status;
     if (o.params.share.status != NV_OK)
         nvga_lg(rm, grant ? "share failed" : "revoke failed", rm_memory, o.params.share.status);
