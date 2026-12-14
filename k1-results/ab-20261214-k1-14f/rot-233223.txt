@@ -1,0 +1,7 @@
+rot 90: probe 0x0, rotation now 90
+rot mode 1080x1920 (pixels 1080x1920) 84.88 Hz
+  |   "IOFBTransform" = 0x3
+rot 0: probe 0x0, rotation now 0
+rot mode 1920x1080 (pixels 1920x1080) 84.88 Hz
+2026-12-13 23:32:24.584 Df kernel[0:32f] (NVGFramebuffer) NVGFB: rotation 0x3: no display nub for the turned sizes
+2026-12-13 23:32:50.679 Df kernel[0:32f] (NVGFramebuffer) NVGFB: rotation 0x0: no display nub for the turned sizes

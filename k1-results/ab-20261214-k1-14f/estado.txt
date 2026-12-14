@@ -1,0 +1,9 @@
+Sun Dec 13 23:42:48 -05 2026
+{ sec = 1797223184, usec = 471232 } Sun Dec 13 23:39:44 2026
+com.theformidable.xnu-nvg.NVGRM (620.70.06) 4DE99D1F-4245-3FD0-A938-3AC4DE264FDF
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11) 1C0EEE8D-E31B-3F5C-9D3E-C6866BEB8163
+com.theformidable.xnu-nvg.NVGAccelerator (0.6.36) A6FA746E-37A1-3668-87B7-E87AAB006053
+59d170411bc9b69e /Library/Extensions/NVGAccelerator.kext/Contents/MacOS/NVGAccelerator
+914c508b23fd7b31 /Library/Extensions/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer
+8cb484286137a6ba /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+WS 159 Sun Dec 13 23:39:45 2026    
