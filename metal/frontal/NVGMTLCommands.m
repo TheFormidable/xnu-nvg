@@ -532,13 +532,12 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     _device = device;
     _latencyLock = OS_UNFAIR_LOCK_INIT;
     nvg_latency_init(&_latency);
+    /* Preserve Metal's established default. Queue-depth throttling is not a pacing
+     * policy: on WindowServer it can block compositor work behind dependencies
+     * that only become runnable after later submissions. Keep the caller's
+     * explicit limit, or the existing default, until a nonblocking presentation
+     * controller has a verified deadline and dependency model. */
     NSUInteger maxInFlight = n ? n : 64;
-    /* Opt-in desktop pacing: cap only WindowServer's implicit queue depth. Explicit app requests remain untouched. */
-    const char *lowLatency = getenv("NVG_LOW_LATENCY");
-    if (!n && NVGMTLIsCompositor() && lowLatency && (!strcmp(lowLatency, "1") || !strcmp(lowLatency, "desktop"))) {
-        maxInFlight = 3;
-        NVGMTLLog("desktop low-latency mode enabled: implicit maxCommandBufferCount=3");
-    }
     _maxCommandBufferCount = maxInFlight;
     VkResult r;
     if (!(_cq = nvg_cq_create(nvg_device_queue(device.core), (uint32_t)MIN(maxInFlight, (NSUInteger)UINT32_MAX), &r))) {
