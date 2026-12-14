@@ -10,6 +10,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
 | [PENDIENTES.md](PENDIENTES.md) | inventario único de lo que falta, por componente y prioridad |
 | [AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md) | auditoría 14-dic de fallos visuales frente a la referencia: 12 hallazgos y orden de arreglo |
+| [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) | tanda única "driver funcional" (14-dic): reparto por hilo, referencia frente a K1 0642, orden del próximo arranque |
 | [PARIDAD-REFERENCIA.md](PARIDAD-REFERENCIA.md) | comparación funcional con el driver de referencia, por familias |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) | qué se integró de cada rama y qué se descartó |
