@@ -1,0 +1,5 @@
+#version 450
+// pb32c (P17): reads gl_FragCoord.w and o1
+layout(location = 1) in vec4 o1;
+layout(location = 0) out vec4 c0;
+void main() { c0 = o1 + gl_FragCoord.w; }
