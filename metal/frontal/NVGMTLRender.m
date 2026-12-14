@@ -144,13 +144,13 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
 }
 
 @implementation NVGMTLRenderPipelineState {
+@public   /* make_mesh (outside the @implementation) fills them in, as make_render does */
     NVGMTLDevice *_device;
     NSString *_label;
     id<MTLFunction> _vertex, _fragment;   /* their AIR stays alive while variants may be built */
     struct render_src _src;
     struct nvg_render_pipeline *_p;
     BOOL _icb;
-@public
     BOOL _skip;   /* a placeholder of a pipeline that could not be built (compositor only): its draws are left out */
 }
 @synthesize label = _label;
