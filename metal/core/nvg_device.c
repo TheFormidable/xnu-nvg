@@ -271,6 +271,16 @@ static int has_ext(const VkExtensionProperties *e, uint32_t n, const char *name)
     return 0;
 }
 
+/* audit 14-dic: A8Unorm on VK_FORMAT_A8_UNORM_KHR (render target, shader write) when the device has it. One GPU per
+ * process: the last device made decides. Read by nvg_texture_fmt.c and nvg_render_fmt.c (weak references). */
+static _Atomic int a8_native;
+static _Atomic uint32_t a8_feats;
+int nvg_texfmt_a8_native(uint32_t *features);
+int nvg_texfmt_a8_native(uint32_t *features)
+{
+    if (features && atomic_load(&a8_native)) *features = atomic_load(&a8_feats);
+    return atomic_load(&a8_native);
+}
 #define IPA(name) (d->vk.name = (PFN_vk##name)info->gipa(d->instance, "vk" #name))
 #define DPA(name) (d->vk.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 #define QPA(name) (d->qf.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
@@ -372,6 +382,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const int texel_env = !(tb_env && tb_env[0] == '0');
     const int probe_mut = ((info->flags & NVG_DEV_PROBE) || texel_env) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
     /* ICB by GPU, phase 2 (README-icb.md): only the oracle (NVG_DEV_PROBE) turns VK_EXT_device_generated_commands on, to measure it (pb54) */
+    const char *a8_env = getenv("NVG_A8_NATIVE");   /* A8Unorm on VK_FORMAT_A8_UNORM_KHR (see the feature query) */
+    const int want_a8 = !(a8_env && a8_env[0] == '0') && has_ext(ext, ne, "VK_KHR_maintenance5");
     const int probe_dgc = (info->flags & NVG_DEV_PROBE) && has_ext(ext, ne, "VK_EXT_device_generated_commands") &&
                           has_ext(ext, ne, "VK_KHR_maintenance5");
     /* framebuffer fetch ([[color(n)]]) without copies (docs/ADAPTADORES.md): the attachment itself is read in a feedback loop
@@ -407,7 +419,11 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT and ...Maintenance5FeaturesKHR, spelled out so older headers build them too */
     struct { VkStructureType sType; void *pNext; VkBool32 dgc, dynamic_layout; } fdgc = { (VkStructureType)1000572000, NULL, 0, 0 };
     struct { VkStructureType sType; void *pNext; VkBool32 m5; } fm5 = { (VkStructureType)1000470000, NULL, 0 };
+    /* A8Unorm as a render target and shader-written (audit 14-dic: CoreAnimation's text and badge masks): the driver's
+     * VK_FORMAT_A8_UNORM_KHR (VK_KHR_maintenance5) with color attachment and blending; NVG_A8_NATIVE=0 keeps the
+     * sampled-only R8 + swizzle of before */
     if (probe_dgc) { fdgc.pNext = ftail; fm5.pNext = &fdgc; ftail = &fm5; }
+    else if (want_a8) { fm5.pNext = ftail; ftail = &fm5; }
     /* the three feature structs of the fetch without copies, spelled out (local_read is newer than some headers) */
     struct { VkStructureType sType; void *pNext; VkBool32 on; } ffl = { (VkStructureType)1000339000, NULL, 0 },   /* ..._ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT */
         ffd = { (VkStructureType)1000524000, NULL, 0 },   /* ..._ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT */
@@ -542,10 +558,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     struct { VkStructureType sType; void *pNext; VkBool32 dgc, dynamic_layout; } edgc = { (VkStructureType)1000572000, NULL, VK_TRUE,
                                                                                         fdgc.dynamic_layout };
     struct { VkStructureType sType; void *pNext; VkBool32 m5; } em5 = { (VkStructureType)1000470000, NULL, VK_TRUE };
+    const int m5_on = (probe_dgc && fdgc.dgc && fm5.m5) || (want_a8 && fm5.m5);
     if (probe_dgc && fdgc.dgc && fm5.m5) {
         d->caps.dgc = 1;
         edgc.pNext = e13.pNext; em5.pNext = &edgc; e13.pNext = &em5;
         want[nw++] = "VK_EXT_device_generated_commands";
+        want[nw++] = "VK_KHR_maintenance5";
+    } else if (m5_on) {
+        em5.pNext = e13.pNext; e13.pNext = &em5;
         want[nw++] = "VK_KHR_maintenance5";
     }
     struct { VkStructureType sType; void *pNext; VkBool32 on; } efl = { (VkStructureType)1000339000, NULL, VK_TRUE },
@@ -612,6 +632,20 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
+    {   /* A8Unorm natively once VK_KHR_maintenance5 is on (queried after: the format is the extension's) */
+        int on = 0; uint32_t feats = 0;
+        PFN_vkGetPhysicalDeviceFormatProperties gfp = m5_on && want_a8
+            ? (PFN_vkGetPhysicalDeviceFormatProperties)info->gipa(d->instance, "vkGetPhysicalDeviceFormatProperties") : NULL;
+        if (gfp) {
+            VkFormatProperties fp = { 0 };
+            gfp(d->phys, (VkFormat)1000470001 /* VK_FORMAT_A8_UNORM_KHR */, &fp);
+            const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
+                                              VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+                                              VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+            if ((fp.optimalTilingFeatures & need) == need) { on = 1; feats = (uint32_t)fp.optimalTilingFeatures; }
+        }
+        atomic_store(&a8_feats, feats); atomic_store(&a8_native, on);
+    }
     DPA(DestroyDevice); DPA(DeviceWaitIdle); DPA(GetDeviceQueue); DPA(AllocateMemory); DPA(FreeMemory); DPA(MapMemory);
     DPA(CreateBuffer); DPA(DestroyBuffer); DPA(GetBufferMemoryRequirements); DPA(GetDeviceBufferMemoryRequirements); DPA(BindBufferMemory); DPA(GetBufferDeviceAddress);
     DPA(CreateDescriptorSetLayout); DPA(DestroyDescriptorSetLayout); DPA(CreatePipelineLayout); DPA(DestroyPipelineLayout);
