@@ -59,6 +59,7 @@ extern void *CMBaseObjectGetDerivedStorage(NVGObjectRef);
 extern OSStatus VTDecoderSessionEmitDecodedFrame(NVGSessionRef, NVGFrameRef, OSStatus, VTDecodeInfoFlags, CVImageBufferRef);
 extern CVPixelBufferPoolRef VTDecoderSessionGetPixelBufferPool(NVGSessionRef);
 extern OSStatus VTDecoderSessionSetPixelBufferAttributes(NVGSessionRef, CFDictionaryRef);
+extern CFDictionaryRef VTDecoderSessionGetDestinationPixelBufferAttributes(NVGSessionRef);
 
 #define NVG_ERR_VALUE_NOT_AVAILABLE (-12900)            /* kVTPropertyNotSupportedErr: what AppleH264SW answers for an unknown key */
 #define NVG_RUNTIME_DEFAULT "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal"   /* exports nvg_runtime_* (12-dic) */
@@ -101,6 +102,8 @@ typedef struct {
     CMVideoCodecType codec;
     CFDataRef extradata;
     uint32_t pf, w, h;                                  /* the pool's current attributes */
+    CVPixelBufferPoolRef own_pool;                      /* made from the client's destination attributes, when they fit */
+    CFDictionaryRef colour;                             /* the format description's colour, attached to every picture */
 } NVGDecoder;
 
 static NVGDecoder *st(NVGObjectRef d) { return CMBaseObjectGetDerivedStorage(VTVideoDecoderGetCMBaseObject(d)); }
@@ -108,25 +111,83 @@ static NVGDecoder *st_base(NVGObjectRef o) { return CMBaseObjectGetDerivedStorag
 
 static CFNumberRef num(int32_t v) { return CFNumberCreate(NULL, kCFNumberSInt32Type, &v); }
 
+/* Does the client's destination format name pf (a number or an array of them)? */
+static int dst_takes(CFDictionaryRef dst, uint32_t pf)
+{
+    CFTypeRef f = dst ? CFDictionaryGetValue(dst, kCVPixelBufferPixelFormatTypeKey) : NULL;
+    if (!f) return 0;
+    if (CFGetTypeID(f) == CFNumberGetTypeID()) { int32_t v = 0; return CFNumberGetValue(f, kCFNumberSInt32Type, &v) && (uint32_t)v == pf; }
+    if (CFGetTypeID(f) != CFArrayGetTypeID()) return 0;
+    for (CFIndex i = 0; i < CFArrayGetCount(f); i++) {
+        CFTypeRef e = CFArrayGetValueAtIndex(f, i); int32_t v = 0;
+        if (e && CFGetTypeID(e) == CFNumberGetTypeID() && CFNumberGetValue(e, kCFNumberSInt32Type, &v) && (uint32_t)v == pf) return 1;
+    }
+    return 0;
+}
+static int dst_size_is(CFDictionaryRef dst, CFStringRef key, uint32_t want)
+{
+    CFTypeRef n = CFDictionaryGetValue(dst, key); int32_t v = 0;
+    return !n || (CFGetTypeID(n) == CFNumberGetTypeID() && CFNumberGetValue(n, kCFNumberSInt32Type, &v) && (uint32_t)v == want);
+}
+
+/* The pictures are written by the CPU into IOSurface-backed buffers. Whatever the client does not take as they are, VideoToolbox
+ * and MediaToolbox convert or copy again on the GPU, a copy per frame of a surface the CPU has just written (QuickTime, 14-dic:
+ * gray pictures until the pool's surfaces have been seen once). So the buffers follow the client's destination attributes when
+ * the format is ours, are always Metal-compatible, and come from a pool of our own when the client's format and size fit. */
 static int set_pool(NVGDecoder *s, uint32_t pf, uint32_t w, uint32_t h)
 {
-    CFDictionaryRef ios = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionaryRef dst = VTDecoderSessionGetDestinationPixelBufferAttributes(s->session);
+    if (dst && CFGetTypeID(dst) != CFDictionaryGetTypeID()) dst = NULL;
+    const int takes = dst_takes(dst, pf);
+    CFMutableDictionaryRef a = takes ? CFDictionaryCreateMutableCopy(NULL, 0, dst)
+                                     : CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!a) return -1;
     CFNumberRef npf = num((int32_t)pf), nw = num((int32_t)w), nh = num((int32_t)h);
-    const void *k[] = { kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey, kCVPixelBufferHeightKey, kCVPixelBufferIOSurfacePropertiesKey };
-    const void *v[] = { npf, nw, nh, ios };
-    CFDictionaryRef a = CFDictionaryCreate(NULL, k, v, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(a, kCVPixelBufferPixelFormatTypeKey, npf);
+    CFDictionarySetValue(a, kCVPixelBufferWidthKey, nw);
+    CFDictionarySetValue(a, kCVPixelBufferHeightKey, nh);
+    if (!CFDictionaryContainsKey(a, kCVPixelBufferIOSurfacePropertiesKey)) {
+        CFDictionaryRef ios = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        if (ios) { CFDictionarySetValue(a, kCVPixelBufferIOSurfacePropertiesKey, ios); CFRelease(ios); }
+    }
+    CFDictionarySetValue(a, kCVPixelBufferMetalCompatibilityKey, kCFBooleanTrue);
+    CFRelease(npf); CFRelease(nw); CFRelease(nh);
     OSStatus e = VTDecoderSessionSetPixelBufferAttributes(s->session, a);
-    CFRelease(a); CFRelease(ios); CFRelease(npf); CFRelease(nw); CFRelease(nh);
+    if (s->own_pool) { CVPixelBufferPoolRelease(s->own_pool); s->own_pool = NULL; }
+    const char *off = getenv("NVGVIDEO_OWN_POOL");
+    if (!e && takes && dst_size_is(dst, kCVPixelBufferWidthKey, w) && dst_size_is(dst, kCVPixelBufferHeightKey, h) && !(off && off[0] == '0') &&
+        CVPixelBufferPoolCreate(NULL, NULL, a, &s->own_pool) != kCVReturnSuccess)
+        s->own_pool = NULL;
+    os_log(lg(), "pool %ux%u '%c%c%c%c': client format %s, own pool %s", w, h, (char)(pf >> 24), (char)(pf >> 16), (char)(pf >> 8), (char)pf,
+           !dst ? "none" : takes ? "ours" : "other", s->own_pool ? "yes" : "no");
+    CFRelease(a);
     if (e) return -1;
     s->pf = pf; s->w = w; s->h = h;
     return 0;
+}
+
+/* The colour of the stream (primaries, transfer, matrix, HDR metadata), as the format description gives it */
+static CFDictionaryRef copy_colour(CMFormatDescriptionRef fd)
+{
+    const CFStringRef key[] = { kCMFormatDescriptionExtension_ColorPrimaries, kCMFormatDescriptionExtension_TransferFunction,
+                                kCMFormatDescriptionExtension_YCbCrMatrix, kCMFormatDescriptionExtension_MasteringDisplayColorVolume,
+                                kCMFormatDescriptionExtension_ContentLightLevelInfo };
+    const CFStringRef att[] = { kCVImageBufferColorPrimariesKey, kCVImageBufferTransferFunctionKey, kCVImageBufferYCbCrMatrixKey,
+                                kCVImageBufferMasteringDisplayColorVolumeKey, kCVImageBufferContentLightLevelInfoKey };
+    CFMutableDictionaryRef c = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    for (size_t i = 0; c && i < sizeof key / sizeof key[0]; i++) {
+        CFTypeRef v = CMFormatDescriptionGetExtension(fd, key[i]);
+        if (v) CFDictionarySetValue(c, att[i], v);
+    }
+    if (c && !CFDictionaryGetCount(c)) { CFRelease(c); c = NULL; }
+    return c;
 }
 
 static int acquire(void *ctx, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b)
 {
     NVGDecoder *s = ctx;
     if ((pf != s->pf || w != s->w || h != s->h) && set_pool(s, pf, w, h)) return -1;
-    CVPixelBufferPoolRef pool = VTDecoderSessionGetPixelBufferPool(s->session);
+    CVPixelBufferPoolRef pool = s->own_pool ? s->own_pool : VTDecoderSessionGetPixelBufferPool(s->session);
     CVPixelBufferRef pb = NULL;
     if (!pool || CVPixelBufferPoolCreatePixelBuffer(NULL, pool, &pb) || !pb) return -1;
     if (CVPixelBufferLockBaseAddress(pb, 0)) { CFRelease(pb); return -1; }
@@ -140,6 +201,7 @@ static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
     NVGDecoder *s = ctx;
     CVPixelBufferRef pb = b->handle;
     if (pb) CVPixelBufferUnlockBaseAddress(pb, 0);
+    if (pb && !status && s->colour) CVBufferSetAttachments(pb, s->colour, kCVAttachmentMode_ShouldPropagate);
     VTDecoderSessionEmitDecodedFrame(s->session, (NVGFrameRef)(uintptr_t)user, status, 0, status ? NULL : pb);
     if (pb) CFRelease(pb);
 }
@@ -185,6 +247,8 @@ static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoForm
     s->session = session;
     s->codec = CMFormatDescriptionGetMediaSubType(fd);
     s->extradata = copy_extradata(fd, s->codec);
+    if (s->colour) CFRelease(s->colour);
+    s->colour = copy_colour(fd);
     if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* avcC/hvcC (length-prefixed samples), av1C, vpcC */
     if (s->codec == 'av01' || s->codec == 'vp09') return start_frame_codec(s);
     nvg_vt_ops ops = { s, acquire, deliver };
@@ -263,6 +327,8 @@ static void finalize(NVGObjectRef o)
     NVGDecoder *s = st_base(o);
     nvg_vt_destroy(s->vt); s->vt = NULL;
     if (s->extradata) CFRelease(s->extradata);
+    if (s->colour) CFRelease(s->colour);
+    if (s->own_pool) CVPixelBufferPoolRelease(s->own_pool);
 }
 
 static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoDecoder>", kCFStringEncodingUTF8); }
