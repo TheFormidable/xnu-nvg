@@ -34,7 +34,7 @@ La rama `chatgpt/reflex2-desktop` conecta el núcleo de medición a la ruta real
 - `NVGMTLCommandBuffer.beginEncoder:` captura el inicio de grabación en el reloj host compartido (`nvg_host_ns`, mach absolute time convertido a ns en macOS).
 - `presentDrawable`, `presentDrawable:atTime:` y `presentDrawable:afterMinimumDuration:` asocian el drawable con su deadline absoluto cuando existe.
 - `nvg_sync_kernel_times` entrega los timestamps host de submission; `nvg_sync_gpu_times` convierte los ticks GPU mediante la calibración ya existente. Cuando el drawable soporta `addPresentedHandler:`, un contexto pequeño conserva el command buffer y toma `presentedTime` al presentarse realmente; si no, se usa la lectura disponible al completar el command buffer.
-- Las muestras se agregan por `MTLCommandQueue` bajo `os_unfair_lock`; solo se emite un resumen de telemetría cada 120 command buffers completados. No se añade un hilo ni una cola de submission.
+- Solo se contabilizan command buffers asociados a un drawable; los buffers auxiliares sin presentación no se cuentan como frames. Las muestras se agregan por `MTLCommandQueue` bajo `os_unfair_lock`; se emite un resumen cada 120 drawables registrados. No se añade un hilo ni una cola de submission.
 - El motor sigue desactivado para pacing. La telemetría no duerme, no retiene el submit thread y no altera la política de presentación.
 
 ### Límite opt-in de frames en vuelo para WindowServer
