@@ -4,7 +4,7 @@
 #include "nvg_latency.h"
 
 static int checks, fails;
-#define CHECK(x, ...) do { checks++; if (!(x)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\\n"); } } while (0)
+#define CHECK(x, ...) do { checks++; if (!(x)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 int main(void)
 {
@@ -57,6 +57,6 @@ int main(void)
           nvg_latency_plan_frame(&c, 1, 100, &p) == 0 && p.sleep_ns == 0,
           "runtime disable restores no-wait behavior");
 
-    printf("nvg_latency: %d checks, %d failed\\n", checks, fails);
+    printf("nvg_latency: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
