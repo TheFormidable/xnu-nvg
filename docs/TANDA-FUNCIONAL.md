@@ -20,7 +20,7 @@ un driver funcional. Este documento es el reparto; el detalle de cada punto sigu
 | T9 | FBR | Rotación 90 | `kIOScaleCanRotate` + timings | ACC/MTL/FBR/RMP | f84da523, sin validar |
 | T10 | ACC | `present: refused 1`, `revoke failed 0x33`, `flip abandoned` tras el hotplug | — | ACC/MTL/FBR/RMP | Pendiente |
 | T11 | RMP | Cuelgue en detach / apagado | — | ACC/MTL/FBR/RMP | Falta spindump |
-| T12 | Vídeo | VTDecoderXPCService no usa NVGVideo (QuickTime sí, en proceso) | — | VideoToolbox | Pendiente |
+| T12 | Vídeo | VTDecoderXPCService no usa NVGVideo (QuickTime sí, en proceso) | registro al cargar en VTDecoderXPCService (NVGMTLVideo.m, `nvgvtxpc=0` apaga) + buffers según atributos del cliente, compatibles con Metal (55855360) | VideoToolbox | Listo (sin probar en GPU) |
 | T13 | Web | WebGL en navegadores | — | WebGL | Listo para revisión |
 
 ## Orden del próximo arranque (una tanda)
