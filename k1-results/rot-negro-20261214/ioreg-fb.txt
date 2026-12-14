@@ -1,0 +1,98 @@
++-o NVGNVDAFramebuffer  <class NVGNVDAFramebuffer, id 0x1000003dc, registered, matched, active, busy 0 (26 ms), retain 19>
+  | {
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOPMStrictTreeOrder" = Yes
+  |   "IOFBMemorySize" = 8323072
+  |   "IOScreenRestoreState" = <00000000>
+  |   "IOFBUIScale" = <01000000>
+  |   "NVGFBScanoutReady" = No
+  |   "IOFBCurrentPixelCount" = 2337920
+  |   "IOFramebufferOpenGLIndex" = 0
+  |   "nvgfb-flips" = {"poll-dropped"=0,"gamma-commits"=0,"vbl-delivered"=18513,"vbl-state-changes"=18516,"vbl-on"=0,"stale-events"=4162,"by-notifier"=0,"event-only"=4162,"submitted"=4162,"completed"=4163,"events"=4165,"cancels"=0,"producer-callbacks"=0,"notifier"=1,"vbl-registers"=1,"cursor-fails"=0,"vblanks"=18673,"vrr-on"=0,"vbl-dropped"=0,"gamma-fails"=0,"waited-vblanks"=0,"sem-signals"=0,"sem-stale"=0,"nocommits"=1,"cursor-commits"=11458,"pending"=0,"hard-abandons"=0,"by-event"=4162}
+  |   "IODisplayParameters" = "IOFramebufferParameterHandler is not serializable"
+  |   "startup-timing" = <000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000a0ded40b00000000a0ded40b00000000a0ded40b0000000080070000a00000003000000020000000380400002c000000030000000500000000000000000000000000000000000000010000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000>
+  |   "IOAccelTypes" = "IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVGAccelerator"
+  |   "NVGFBHotplugPending" = No
+  |   "NVGFBHotplugState" = 0
+  |   "IOPersonalityPublisher" = "com.theformidable.xnu-nvg.NVGFramebuffer"
+  |   "IOPowerManagement" = {"MaxPowerState"=2,"CurrentPowerState"=2,"CapabilityFlags"=32768,"ChildProxyPowerState"=2,"DriverPowerState"=1}
+  |   "IOFBCurrentPixelClock" = 198500000
+  |   "IOAccelIndex" = 0
+  |   "IOFBConfig" = {"IOFB0Hz"=Yes,"IOFBModes"=({"ID"=18446744073709551360,"DM"=<010000000100000000000000000000000700000000000000000000000000000000000000>,"AID"=550})}
+  |   "IOFBWaitCursorFrames" = 29
+  |   "IOFBWaitCursorPeriod" = 33333333
+  |   "IOFBProbeOptions" = 1024
+  |   "nvg-audio-ports" = 0
+  |   "IOFBTransform" = 0
+  |   "CFBundleIdentifier" = "com.theformidable.xnu-nvg.NVGFramebuffer"
+  |   "nvg-audio" = "0x0:DP:off"
+  |   "IOCFPlugInTypes" = {"ACCF0000-0000-0000-0000-000a2789904e"="IOAccelerator2D.plugin"}
+  |   "IOProviderClass" = "NVGDisplayDevice"
+  |   "IOAccelRevision" = 2
+  |   "IOFBCursorInfo" = (<0100000000010000000100002000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000>)
+  |   "IOFBTimingRange" = <000000000000000000000000000000000000000000000000000000000000000040787d01000000000046c323000000000000000001000000000000000100000017000000f00000001027000040420f0000400000004000000000000000000000010101010101010101010101010100004001000000200000000000000020000000000000002000000100000000200000c800000000200000000000000020000000000000002000000100000000200000000000000000000000000000000000000000000000000000000000000000000001000000a8610000c02709000000000000000000010002000300010000000000>
+  |   "IOClass" = "NVGNVDAFramebuffer"
+  |   "CFBundleIdentifierKernel" = "com.theformidable.xnu-nvg.NVGFramebuffer"
+  |   "IOFBCurrentPixelCountReal" = 2337920
+  |   "IOGeneralInterest" = "IOCommand is not serializable"
+  |   "nvg-hdr" = "none"
+  |   "IOMatchCategory" = "IODefaultMatchCategory"
+  |   "NVGFBHotplugRetries" = 0
+  |   "IOProbeScore" = 1000
+  | }
+  | 
+  +-o AppleMCCSControlModule  <class AppleMCCSControlModule, id 0x100000420, registered, matched, active, busy 0 (2 ms), retain 7>
+  | | {
+  | |   "IOProbeScore" = 0
+  | |   "CFBundleIdentifier" = "com.apple.driver.AppleMCCSControl"
+  | |   "IOMatchCategory" = "AppleMCCSControlFamily"
+  | |   "IOClass" = "AppleMCCSControlModule"
+  | |   "IOPersonalityPublisher" = "com.apple.driver.AppleMCCSControl"
+  | |   "IOKitDebug" = 0
+  | |   "IOProviderClass" = "IOFramebuffer"
+  | |   "CFBundleIdentifierKernel" = "com.apple.driver.AppleMCCSControl"
+  | |   "IOUserClientClass" = "AppleMCCSUserClient"
+  | |   "IOResourceMatch" = "IOKit"
+  | | }
+  | | 
+  | +-o AppleMCCSParameterHandler  <class AppleMCCSParameterHandler, id 0x100000428, registered, matched, active, busy 0 (0 ms), retain 5>
+  |     {
+  |       "IOProbeScore" = 0
+  |       "CFBundleIdentifier" = "com.apple.driver.AppleMCCSControl"
+  |       "IOMatchCategory" = "IODisplayParameters"
+  |       "IOClass" = "AppleMCCSParameterHandler"
+  |       "IOPersonalityPublisher" = "com.apple.driver.AppleMCCSControl"
+  |       "IOKitDebug" = 0
+  |       "AppleMCCSFeatures" = 1
+  |       "IOProviderClass" = "AppleMCCSControlFamily"
+  |       "CFBundleIdentifierKernel" = "com.apple.driver.AppleMCCSControl"
+  |       "IOResourceMatch" = "IOKit"
+  |     }
+  |     
+  +-o AppleUpstreamUserClientDriver  <class AppleUpstreamUserClientDriver, id 0x100000421, registered, matched, active, busy 0 (0 ms), retain 5>
+  |   {
+  |     "IOProbeScore" = 0
+  |     "CFBundleIdentifier" = "com.apple.driver.AppleUpstreamUserClient"
+  |     "IOMatchCategory" = "AppleUpstreamUserClientDriver"
+  |     "IOClass" = "AppleUpstreamUserClientDriver"
+  |     "IOPersonalityPublisher" = "com.apple.driver.AppleUpstreamUserClient"
+  |     "IOProviderClass" = "IOFramebuffer"
+  |     "CFBundleIdentifierKernel" = "com.apple.driver.AppleUpstreamUserClient"
+  |     "IOUserClientClass" = "AppleUpstreamUserClient"
+  |     "IOResourceMatch" = "IOKit"
+  |   }
+  |   
+  +-o IOFramebufferUserClient  <class IOFramebufferUserClient, id 0x10000050c, !registered, !matched, active, busy 0, retain 5>
+  |   {
+  |     "IOUserClientCreator" = "pid 159, WindowServer"
+  |     "IOUserClientDefaultLocking" = Yes
+  |   }
+  |   
+  +-o IOFramebufferSharedUserClient  <class IOFramebufferSharedUserClient, id 0x10000071e, !registered, !matched, active, busy 0, retain 5>
+      {
+        "IOUserClientDefaultLocking" = Yes
+        "IOUserClientSharedInstance" = Yes
+        "IOUserClientCreator" = "pid 164, loginwindow"
+      }
+      
+
