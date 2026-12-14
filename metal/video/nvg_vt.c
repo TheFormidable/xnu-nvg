@@ -97,10 +97,13 @@ int nvg_vt_decode(nvg_vt *s, const uint8_t *sample, size_t n, uint64_t user, cha
     return NVG_VT_OK;
 }
 
+/* VideoToolbox's FinishDelayedFrames: every picture held back goes out, but the stream goes on. AVFoundation calls it after
+ * the preroll picture (QuickTime: the movie opens paused at frame 0) and then sends the P pictures that follow, so the
+ * references stay: emptying the DPB here gave gray pictures until the next IDR (K1 14-dic, avplay --view, frames 1..58). */
 int nvg_vt_finish(nvg_vt *s, char *why, size_t why_len)
 {
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf = 0;
-    int rc = nvg_vdec_flush(s->d, fr, &nf, why, why_len);
+    int rc = nvg_vdec_drain(s->d, fr, &nf, why, why_len);
     if (rc) return status_of(rc);
     emit(s, fr, nf, why, why_len);
     return NVG_VT_OK;

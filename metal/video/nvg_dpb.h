@@ -82,5 +82,8 @@ int nvg_hevc_dpb_end(nvg_dpb *d, const nvg_hevc_sps *sps, const nvg_hevc_slice *
 
 /* End of stream / seek: output everything left in POC order and empty the DPB. */
 int nvg_dpb_flush(nvg_dpb *d, nvg_out *out, int *nout);
+/* Output everything waiting, in POC order, and keep the reference pictures: the stream goes on (VideoToolbox's
+ * FinishDelayedFrames, which a player calls after its preroll picture and then sends the P pictures that follow). */
+int nvg_dpb_drain(nvg_dpb *d, nvg_out *out, int *nout);
 
 #endif

@@ -71,6 +71,13 @@ static int bump(nvg_dpb *d, nvg_out *out, int *nout)
     return best;
 }
 
+int nvg_dpb_drain(nvg_dpb *d, nvg_out *out, int *nout)
+{
+    *nout = 0;
+    while (bump(d, out, nout) >= 0) {}
+    return 0;
+}
+
 int nvg_dpb_flush(nvg_dpb *d, nvg_out *out, int *nout)
 {
     *nout = 0;

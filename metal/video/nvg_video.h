@@ -97,6 +97,8 @@ int nvg_vdec_open_session(nvg_vdec *d, char *why, size_t why_len);
 int nvg_vdec_decode(nvg_vdec *d, const uint8_t *sample, size_t n, int annexb, uint64_t user, nvg_frame *out, int *nout, char *why, size_t why_len);
 /* End of stream or seek: every picture still held back, in display order. */
 int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why_len);
+/* The same pictures out, but the references kept: the stream goes on (nvg_vt_finish). */
+int nvg_vdec_drain(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why_len);
 /* Copies the frame's visible area into dst[0] (luma) and dst[1] (interleaved chroma) with the given strides in bytes. */
 int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], char *why, size_t why_len);
 void nvg_vdec_release(nvg_vdec *d, const nvg_frame *f);

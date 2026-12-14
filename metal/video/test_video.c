@@ -630,6 +630,8 @@ int main(int argc, char **argv)
                 int st = nvg_vt_decode(vs, sample, sn, (uint64_t)pics, why, sizeof why);
                 if (st) { printf("vt decode %d: %d %s\n", pics, st, why); fails++; break; }
                 pics++; unit_begin = after_last_vcl; has_vcl = 0;
+                /* as AVFoundation does when a movie opens paused: the first picture, FinishDelayedFrames, then the rest */
+                if (pics == 1 && i < cnt) CHECK(nvg_vt_finish(vs, why, sizeof why) == 0);
                 if (i == cnt) { CHECK(nvg_vt_finish(vs, why, sizeof why) == 0); total = vt_delivered; nvg_vt_destroy(vs); vs = NULL; CHECK(vt_bad == 0 && vt_order_ok); (void)vt_last_user; }
                 goto vt_next;
             }
