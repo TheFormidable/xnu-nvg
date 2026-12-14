@@ -12,6 +12,7 @@
 #include <IOKit/IOService.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <IOKit/IOKitKeys.h>
+#include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IODeviceTreeSupport.h>
 #include <libkern/OSAtomic.h>
 #include <kern/thread_call.h>
@@ -136,6 +137,7 @@ bool XnuNvgRM::start(IOService *provider)
     pci = d;
     k1_service = this;
     setProperty("xnvg-level", (unsigned long long)nvxnu_kpi_k1_level(), 32);
+    snapshotBootScreen();
     {   /* is a write-combined mapping write-combined here? (nvxnu_pat.h) */
         unsigned long long found = 0, now = 0;
         int changed = 0, ok = nvxnu_kpi_pat(&found, &now, &changed);
@@ -189,6 +191,50 @@ fail:
     pci = nullptr;
     IOService::stop(provider);
     return false;
+}
+
+/* The firmware's console (GOP) picture, read once from this card's window before the RM boots the GPU and the
+ * display engine is reprogrammed. Only a 32-bit console that lies inside one of this function's BARs is read, so
+ * another GPU's console is never touched. nvgbootshot=0 turns it off. */
+void XnuNvgRM::snapshotBootScreen()
+{
+    int on = 1;
+    if (PE_parse_boot_argn("nvgbootshot", &on, sizeof on) && on == 0) return;
+    PE_Video v;
+    bzero(&v, sizeof v);
+    if (getPlatform() == nullptr || getPlatform()->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 ||
+        v.v_depth != 32 || v.v_width == 0 || v.v_height == 0 || v.v_rowBytes < v.v_width * 4) {
+        IOLog("XnuNvgRM: boot screen: no 32-bit console to keep\n");
+        return;
+    }
+    const UInt64 phys = (UInt64)v.v_baseAddr & ~3ull, bytes = (UInt64)v.v_rowBytes * v.v_height;
+    if (bytes > (64ull << 20)) return;
+    bool ours = false;
+    for (IOItemCount i = 0; i < pci->getDeviceMemoryCount() && !ours; i++) {
+        IODeviceMemory *m = pci->getDeviceMemoryWithIndex(i);
+        const UInt64 b = m ? (UInt64)m->getPhysicalAddress() : 0, l = m ? (UInt64)m->getLength() : 0;
+        ours = l && phys >= b && phys + bytes <= b + l;
+    }
+    if (!ours) {
+        IOLog("XnuNvgRM: boot screen: the console is not in this card's windows, not read\n");
+        return;
+    }
+    IOMemoryDescriptor *src = IOMemoryDescriptor::withAddressRange(phys, bytes, kIODirectionIn | kIOMemoryMapperNone, kernel_task);
+    IOMemoryMap *map = src ? src->map(kIOMapInhibitCache) : nullptr;
+    IOBufferMemoryDescriptor *dst = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task, kIODirectionInOut, bytes, page_size);
+    if (map != nullptr && dst != nullptr) {
+        const volatile UInt64 *in = (const volatile UInt64 *)map->getVirtualAddress();
+        UInt64 *out = (UInt64 *)dst->getBytesNoCopy();
+        for (UInt64 i = 0; i < bytes / 8; i++)
+            out[i] = in[i];
+        bootShot = dst;
+        dst = nullptr;
+        bootW = (UInt32)v.v_width; bootH = (UInt32)v.v_height; bootPitch = (UInt32)v.v_rowBytes;
+        IOLog("XnuNvgRM: boot screen: kept %ux%u (pitch %u) for the first scanout\n", bootW, bootH, bootPitch);
+    }
+    if (map) map->release();
+    if (src) src->release();
+    if (dst) dst->release();
 }
 
 /* ASPM L1 (nvgaspm=1; off by default, as in the reference driver, where it is also asked for by a boot-arg). The
@@ -421,6 +467,10 @@ out:
 void XnuNvgRM::stop(IOService *provider)
 {
     stopping = true;
+    if (bootShot != nullptr) {
+        bootShot->release();
+        bootShot = nullptr;
+    }
     if (workerDone != nullptr) {
         IOLockLock(workerDone);
         while (workerRunning)
@@ -485,6 +535,23 @@ void XnuNvgRM::systemWillShutdown(IOOptionBits specifier)
 IOReturn XnuNvgRM::callPlatformFunction(const OSSymbol *functionName, bool waitForFunction, void *param1,
                                         void *param2, void *param3, void *param4)
 {
+    /* NVGFramebuffer's first scanout: param1 void **picture, param2 UInt32 dims[3] (width, height, pitch) */
+    if (functionName != nullptr && functionName->isEqualTo("nvgBootScreen")) {
+        if (param1 == nullptr || param2 == nullptr)
+            return kIOReturnBadArgument;
+        if (bootShot == nullptr)
+            return kIOReturnNotFound;
+        *(void **)param1 = bootShot->getBytesNoCopy();
+        ((UInt32 *)param2)[0] = bootW; ((UInt32 *)param2)[1] = bootH; ((UInt32 *)param2)[2] = bootPitch;
+        return kIOReturnSuccess;
+    }
+    if (functionName != nullptr && functionName->isEqualTo("nvgBootScreenDone")) {
+        if (bootShot != nullptr) {
+            bootShot->release();
+            bootShot = nullptr;
+        }
+        return kIOReturnSuccess;
+    }
     if (functionName != nullptr && functionName->isEqualTo(NVG_RM_PTRS_FUNCTION)) {
         int rc;
 

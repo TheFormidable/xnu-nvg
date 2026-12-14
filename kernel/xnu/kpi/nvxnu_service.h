@@ -8,6 +8,7 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 #include <IOKit/IOService.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IOUserClient.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <kern/thread_call.h>
@@ -57,6 +58,11 @@ private:
     unsigned       aspmCount = 0;
     bool           pmJoined = false;   /* in the power tree under the PCI device (xnvgpm=0 keeps it out) */
     bool           asleep = false;
+    /* the firmware's console picture (the Apple logo), copied before the RM touches the GPU, for NVGFramebuffer to show
+     * on its first scanout instead of black ("nvgBootScreen" / "nvgBootScreenDone") */
+    void snapshotBootScreen();
+    IOBufferMemoryDescriptor *bootShot = nullptr;
+    UInt32         bootW = 0, bootH = 0, bootPitch = 0;
 };
 
 /* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)
