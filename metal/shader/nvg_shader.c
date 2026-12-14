@@ -293,7 +293,7 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         nvg_glvc_pre_raster_state(&r, reads, &gs);
     } else if (stage == AIR2NVVM_OBJECT) nvg_glvc_object_state(&gs);
 
-    const char *a[64]; int n = 0;
+    const char *a[66]; int n = 0;
     char ls[48], om[16];
     if (fn->entry) { a[n++] = "--entry"; a[n++] = fn->entry; }
     if (fn->local[0]) {
@@ -301,6 +301,8 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         a[n++] = "--local-size"; a[n++] = ls;
     }
     if (stage == AIR2NVVM_FRAGMENT) { snprintf(om, sizeof om, "0x%x", gs.fragment_output_mask); a[n++] = "--output-mask"; a[n++] = om; }
+    char sm[16];
+    if (stage == AIR2NVVM_FRAGMENT && rs->samples > 1) { snprintf(sm, sizeof sm, "%u", rs->samples); a[n++] = "--samples"; a[n++] = sm; }
     if (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT || stage == AIR2NVVM_MESH) {
         if (link && *link) { a[n++] = "--link"; a[n++] = link; }
         a[n++] = "--link-auto";

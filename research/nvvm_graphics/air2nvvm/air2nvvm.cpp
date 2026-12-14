@@ -248,6 +248,7 @@ struct Ctx {
   std::map<unsigned, unsigned> tgLen;
   std::map<unsigned, std::string> fcVal;
   unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
+  unsigned samples = 1;        // --samples: the pipeline's rasterSampleCount (get_num_samples() in a fragment)
   std::map<std::string, unsigned> link;
   std::vector<Metadata *> attrProps;
   // a post-tessellation vertex function ([[patch(quad, n)]]): NVIDIA's tessellation evaluation stage
@@ -1829,6 +1830,10 @@ struct Lower {
     else if (n == "air.intersect" || n.starts_with("air.intersect.")) r = intersect(ci, n);
     else if (n.contains("_intersection_query")) { bool gone = false; r = query(ci, n, gone); }
     else if (n == "air.get_null_intersection_function_table") r = Constant::getNullValue(ci->getType());
+    else if (n.starts_with("air.get_num_samples.") && ci->arg_size() == 0 && ci->getType()->isIntegerTy())
+      // the render target's sample count: fixed per pipeline (rasterSampleCount, given by --samples). ANGLE's
+      // alpha-to-coverage emulation reads it on WebGL fragments (VSBM in Brave, K1 0652)
+      r = ConstantInt::get(ci->getType(), X.samples);
     else if (n == "air.wg.barrier" || n == "air.simdgroup.barrier" || n.starts_with("air.mem.barrier") || n == "air.atomic.fence") {
       unsigned flags = 0;
       if (auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(0))) flags = c->getZExtValue();
@@ -3095,7 +3100,7 @@ static int run(int argc, const char *const *argv, Io *io) {
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1;
+    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1, samples = 1;
     std::string glvcPath; glvcw::Opts glvcOpts;
     uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
     for (int i = 1; i < argc; ++i) {
@@ -3119,6 +3124,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
+      else if (a == "--samples") { samples = std::stoul(next()); if (!samples) samples = 1; }
       else if (a == "--output-mask") outputMask = (uint32_t)std::stoul(next(), nullptr, 0);
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
@@ -3163,7 +3169,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     splitList(fcArg, [&](std::string k, std::string v) {
       if (!k.empty() && k.find_first_not_of("0123456789") == std::string::npos) X.fcVal[std::stoul(k)] = v; else fcByName[k] = v;
     });
-    X.amplification = amplification;
+    X.amplification = amplification; X.samples = samples;
     if (!localArg.empty()) { unsigned i = 0; for (StringRef r = localArg; !r.empty() && i < 3; ++i) { auto [a, b] = r.split(','); X.local[i] = std::stoul(a.str()); r = b; } }
 
     // ---- the entry ----
