@@ -188,6 +188,10 @@ void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_textur
  * presentDrawable of a texture whose st->cpu is set, so WindowServer is told about pixels that are in the plane. Call it
  * before the command buffer is committed. 0, or -1 (no memory). */
 int nvg_present_after_out(struct nvg_cmd *c, void (*fn)(void *), void *ctx);
+/* How many route P3 copy-outs cmd's command buffer has (known once the commit hooks ran): when it has any, a signal
+ * another process waits on (an Apple shared event) must go after them too, or the other process reads the plane's
+ * pages before the pixels are in them (audit 14-dic: the shared-event bridge fired at GPU completion). */
+size_t nvg_present_cpu_outs(struct nvg_cmd *c);
 
 /* ---- IOSurface buffers ------------------------------------------------------------------------------------------
  * -newBufferWithIOSurface: (SkyLight's PolyDeviceBlitBuffer::EnsureBuffer, F4): an MTLBuffer on the plane's video

@@ -46,6 +46,8 @@ struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);
 @interface NVGMTLCommandBuffer (Sync)
 - (void)nvgSetErrorOptions:(MTLCommandBufferErrorOption)options;
 @end
+/* package Sync: after the commit hooks, moves the command buffer's shared-event signals after its CPU-route copies out */
+void NVGMTLBridgeCommit(NVGMTLCommandBuffer *cb, struct nvg_cmd *c);
 
 @interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
