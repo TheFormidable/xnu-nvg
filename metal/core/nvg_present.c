@@ -1593,7 +1593,9 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         const int gpu_newer = !ste && ss.status == NVGA_ST_OK && (ss.valid & NVGA_VALID_VRAM) && !(ss.valid & NVGA_VALID_SYS);
         /* audit 14-dic: NVGA's write generation (ABI 1.5) moves with every write it hears of and never goes back, so a
          * write a third party's page-off made look old (both copies valid) is still seen */
-        const int gen_ok = !ste && ss.status == NVGA_ST_OK && ss.gen_valid;
+        static int gen_off = -1;   /* NVG_P3_GEN=0: the seed alone decides (as before ABI 1.5), to compare in a K1 */
+        if (gen_off < 0) { const char *ge = getenv("NVG_P3_GEN"); gen_off = ge && ge[0] == '0'; }
+        const int gen_ok = !gen_off && !ste && ss.status == NVGA_ST_OK && ss.gen_valid;
         /* K1 0648: this process's own copy out in flight (the direct route takes its write lock at commit) moves gen
          * before its pixels are in the pages; reading them in then put an older frame over the image (QuickTime's
          * progress bar went back and forth, Angry Birds' video flickered again): only a seed change counts then */
