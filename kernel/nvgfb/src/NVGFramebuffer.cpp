@@ -249,10 +249,30 @@ public:
      * CoreDisplay must find the turned sizes, or it lays a portrait desktop unturned in the middle of the raster
      * (K1 13-dic: two side bars, desktop upright in the centre) */
     bool setProperty(const OSSymbol *key, OSObject *value) override {
-        const bool r = IOFramebuffer::setProperty(key, value);
         if (fXformArg && key && key->isEqualTo("IOFBTransform")) {
             OSNumber *n = OSDynamicCast(OSNumber, value);
-            const UInt32 t = n ? (UInt32)(n->unsigned64BitValue() & 0xf) : 0;
+            const UInt64 v = n ? n->unsigned64BitValue() : 0;
+            const UInt32 t = (UInt32)((v & 0xf) | ((v >> 4) & 0xf));
+            /* CoreDisplay builds rotated timings (scaled sizes swapped, scaler flags set) only when IOFBTransform holds
+             * the scaler's rotation bits (kIOScaleRotateFlags, 0xf0), as IONDRVFramebuffer publishes them; IOGraphics
+             * stores the user's choice in the low nibble (kIOFBRotateFlags), which CoreDisplay takes as "rotate in
+             * software" (K1 14-dic: every timing it proposed while rotated had flags 0x0 and the desktop came out
+             * upright in the middle). The family keeps its own copy (cursor transform) in the low nibble. */
+            if (v & 0xf) {
+                OSNumber *s = OSNumber::withNumber((v & ~0xffull) | ((UInt64)(v & 0xf) << 4), 64);
+                bool r = s ? IOFramebuffer::setProperty(key, s) : IOFramebuffer::setProperty(key, value);
+                if (s) s->release();
+                xformChanged(t);
+                return r;
+            }
+            const bool r = IOFramebuffer::setProperty(key, value);
+            xformChanged(t);
+            return r;
+        }
+        return IOFramebuffer::setProperty(key, value);
+    }
+    void xformChanged(UInt32 t) {
+        {
             if (t != fXform && fRotCall) {
                 /* stored while IOGraphics handles the connection change, when display0/AppleDisplay are being
                  * replaced (K1 14-dic: "no entry with IODisplayAttributes"): publish once the new display is there */
@@ -261,7 +281,6 @@ public:
                 retain(); if (thread_call_enter_delayed(fRotCall, dl)) release();
             }
         }
-        return r;
     }
     IOReturn validateDetailedTiming(void *description, IOByteCount size) override;
     IOReturn setDetailedTimings(OSArray *array) override;
