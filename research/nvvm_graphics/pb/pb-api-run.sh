@@ -34,6 +34,7 @@
 #   s4  s1 again in a new process: its keys from the file, no donation
 #   s5  a5Vert + a5Frag (payload/a5.ll, pb53): s3 with the interface of Brave's refused fragments (flat uint at location 0,
 #       noperspective at 1, gl_FragCoord.xyzw read)
+#   s6-s9 (pb54) a5 and a3 with a depth attachment (D16 at 1 sample, D32S8 at 4), created only (NVG_PB_DEPTH)
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, s3keys.bin, c1|g1|c2|g2/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -101,6 +102,10 @@ if [ $SHADER = 1 ]; then
   run_s s3 pb/payload/a3.ll a3Vert,a3Frag NVG_PB_GFX_SET=3
   run_s s4 air2nvvm/fixtures/metal-src/meshobj_chk.ll objectChk,meshPayloadChk,fragPos NVG_PB_MESH_SET=task
   run_s s5 pb/payload/a5.ll a5Vert,a5Frag NVG_PB_GFX_SET=3
+  run_s s6 pb/payload/a5.ll a5Vert,a5Frag NVG_PB_GFX_SET=3 NVG_PB_DEPTH=124,1,250
+  run_s s7 pb/payload/a5.ll a5Vert,a5Frag NVG_PB_GFX_SET=3 NVG_PB_DEPTH=130,4,260
+  run_s s8 pb/payload/a3.ll a3Vert,a3Frag NVG_PB_GFX_SET=3 NVG_PB_DEPTH=124,1,250
+  run_s s9 pb/payload/a3.ll a3Vert,a3Frag NVG_PB_GFX_SET=3 NVG_PB_DEPTH=130,4,260
 elif [ $TASK = 1 ]; then
   run_t t1 tk && run_t t2 tc
 elif [ $MESH = 1 ]; then
