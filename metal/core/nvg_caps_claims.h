@@ -37,7 +37,7 @@ enum nvg_claim {
 #define NVG_CLAIM_STATE_RW_TEXTURE_TIER1 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_RW_TEXTURE_TIER2 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_2 NVG_CLAIM_PENDING
-#define NVG_CLAIM_STATE_SAMPLES_4 NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_SAMPLES_4 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_8 NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_ASTC NVG_CLAIM_OFF
 #define NVG_CLAIM_STATE_BC NVG_CLAIM_ON
@@ -77,7 +77,7 @@ struct nvg_claim_row {
     { "RW_TEXTURE_TIER1", "readWriteTextureSupport=Tier1", "nvgmetal_caps:rw1", "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw1 PASS 24/24 (read_write R32Float/R32Uint/R32Sint in a kernel and R32Float in a fragment function, every texel of 32x32 compared), 0 Xid; first seen in nvgm14-32", NVG_CLAIM_ON, 0, { -1 } }, \
     { "RW_TEXTURE_TIER2", "readWriteTextureSupport=Tier2", "nvgmetal_caps:rw2", "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw2 PASS 78/78 (read_write in a kernel of RGBA32/RGBA16/RGBA8, R16 and R8 in float/unorm, uint and sint, every texel of 32x32 compared), 0 Xid", NVG_CLAIM_ON, 0, { NVG_CLAIM_RW_TEXTURE_TIER1, -1 } }, \
     { "SAMPLES_2", "supportsTextureSampleCount:2", "metaltest:msaa", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
-    { "SAMPLES_4", "supportsTextureSampleCount:4", "metaltest:msaa", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
+    { "SAMPLES_4", "supportsTextureSampleCount:4", "metaltest:msaa", "K1 0645 14-dic, k1_todo.sh tests-probe (todo-20261214-142246): raster_msaa pasa de UNSUPPORTED a PASS con el sondeo, RTX 5050", NVG_CLAIM_ON, 0, { -1 } }, \
     { "SAMPLES_8", "supportsTextureSampleCount:8", "metaltest:msaa", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "ASTC", "MTLPixelFormatASTC*", "metaltest:extra:astc", "", NVG_CLAIM_OFF, 1, { -1 } }, \
     { "BC", "MTLPixelFormatBC*", "metaltest:formats", "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050", NVG_CLAIM_ON, 0, { -1 } }, \
