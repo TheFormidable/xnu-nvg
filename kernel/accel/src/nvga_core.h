@@ -226,6 +226,9 @@ uint32_t nvga_kernel_access(struct nvga *g, uint32_t surface, uint32_t plane, in
 uint32_t nvga_kernel_pin(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t rm_memory);
 void     nvga_kernel_unpin(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t rm_memory);
 void     nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
+/* 0.6.38: the IOSurface's seed moved (a CPU write lock) and no page-off came before it: the system memory is the newest
+ * copy, the next grant pages it on. Refused (0) while a GPU write or a scan-out holds the plane. 1 when marked. */
+int      nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
 
 /* Memory pressure: give back the video memory of planes nobody holds (no grant, hold, CPU lock or scanout),
  * paging them off first. Returns the bytes freed. */

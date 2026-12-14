@@ -60,6 +60,7 @@ uint64_t nvga_ios_plane_size(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSur
 uint64_t nvga_ios_plane_w(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSurface13getPlaneWidthEj");
 uint64_t nvga_ios_plane_h(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSurface14getPlaneHeightEj");
 uint64_t nvga_ios_plane_bpr(const OSObject *s, uint32_t j) __asm__("__ZNK9IOSurface19getPlaneBytesPerRowEj");
+uint32_t nvga_ios_unlock_seed(const OSObject *s) __asm__("__ZNK9IOSurface13getUnlockSeedEv");   // 0.6.38
 void nvga_fam_lock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator29lock_busyEv");
 void nvga_fam_unlock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator211unlock_busyEv");
 }
@@ -80,6 +81,8 @@ struct nvga_a4_side {
     NVGAResource *res;            // A4 2b: the IOSurface's device cache resource that owns the plane (nvga_cache.cpp),
                                   // not retained: its free unbinds it first
     bool detached;                 // cache destroyed before safe retirement; prevent rebinding stale backing
+    bool seed_known;               // 0.6.38: the IOSurface's unlock seed at the last grant
+    uint32_t seed;
 };
 
 struct nvga_a4 {
@@ -527,6 +530,7 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     s->side[k].whole_off = off;
     s->side[k].res = nullptr;
     s->side[k].detached = false;
+    s->side[k].seed_known = false;
     return NVGA_ST_OK;
 }
 
@@ -939,8 +943,22 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                 if (st != NVGA_ST_OK) {
                     fail = st;
                 } else {
-                    if (selector == NVGA_SEL_SURF_GRANT)
+                    if (selector == NVGA_SEL_SURF_GRANT) {
+                        // 0.6.38 (Angry Birds' video, K1 14-dic: a pool of 6 surfaces written by the CPU, old frames
+                        // between new ones): a CPU write the family did not page off before is seen by the seed, and
+                        // the system memory goes on again at this grant
+                        const uint32_t seed = nvga_ios_unlock_seed(surf);
+                        if (s->side[k].seed_known && s->side[k].seed != seed && nvga_cpu_wrote(&s->core, id, idx)) {
+                            static uint64_t n_cpu;
+                            const uint64_t n = ++n_cpu;
+                            if (!(n & (n - 1)) || !(n & 1023))
+                                IOLog("NVGA: 0.6.38 superficie %u plano %u: escrita por CPU sin page-off (seed %u -> %u), se vuelve a subir; %llu\n",
+                                      id, idx, s->side[k].seed, seed, (unsigned long long) n);
+                        }
+                        s->side[k].seed = seed;
+                        s->side[k].seed_known = true;
                         nvga_grant(&s->core, task, 1, &r.share);
+                    }
                     else
                         nvga_export(&s->core, task, 1, &r.exp);
                     nvgak::cache_words(accel_, res);
