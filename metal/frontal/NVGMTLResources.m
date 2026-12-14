@@ -6,6 +6,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <string.h>
+#include "air2nvvm_api.h"
 #include <pthread.h>
 #include "nvg_binding_abi.h"
 #include "nvg_s3_pipeline.h"
@@ -81,7 +82,7 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
 @end
 static BOOL apple_reflection(SEL s, BOOL library)
 {
-    static const char *const fn[] = { "arguments", "returnType", "functionInputs", "functionConstants" };
+    static const char *const fn[] = { "functionInputs", "functionConstants" };   /* arguments / returnType: our own (below) */
     static const char *const lib[] = { "externFunctionNames" };
     const char *n = sel_getName(s);
     const char *const *t = library ? lib : fn;
@@ -90,7 +91,94 @@ static BOOL apple_reflection(SEL s, BOOL library)
     return NO;
 }
 
+/* ---- visible / stitchable function reflection ----------------------------------------------------------------------
+ * MTLFunction's private -returnType and -arguments for a [[visible]] / [[stitchable]] function, built from its AIR's
+ * !air.visible entry (air2nvvm_visible_reflection). CoreImage reads them for every CIKL kernel (CIKernelReflection::
+ * reflect, then consolidate with what it parsed from the CIKL): with no arguments it wrote through a NULL vector
+ * (Preview crashed opening any image, K1 14-dic). Apple's own function object from a library NVGMetal's device made has
+ * no reflection either (it is compiled without a backend), so these are ours. The binding type values are the ones
+ * Apple's objects give for these arguments: 18 a value, 29 a struct (CoreImage's coreimage::Destination). */
+static MTLDataType nvg_dtype(NSString *t)
+{
+    static const struct { const char *base; MTLDataType first; } tb[] = {
+        { "float", MTLDataTypeFloat }, { "half", MTLDataTypeHalf }, { "int", MTLDataTypeInt }, { "uint", MTLDataTypeUInt },
+        { "short", MTLDataTypeShort }, { "ushort", MTLDataTypeUShort }, { "char", MTLDataTypeChar }, { "uchar", MTLDataTypeUChar },
+        { "bool", MTLDataTypeBool }, { "long", MTLDataTypeLong }, { "ulong", MTLDataTypeULong } };
+    const char *c = t.UTF8String;
+    for (size_t i = 0; c && i < sizeof tb / sizeof *tb; i++) {
+        size_t n = strlen(tb[i].base);
+        if (strncmp(c, tb[i].base, n)) continue;
+        if (!c[n]) return tb[i].first;
+        if (c[n] >= '2' && c[n] <= '4' && !c[n + 1]) return (MTLDataType)(tb[i].first + (NSUInteger)(c[n] - '1'));
+    }
+    return MTLDataTypeNone;
+}
+@interface NVGMTLVisType : NSObject
+@property (nonatomic) MTLDataType dataType;
+@property (nonatomic, copy) NSString *typeName;      /* structs */
+@property (nonatomic, copy) NSArray *members;        /* structs: NVGMTLVisMember */
+@end
+@interface NVGMTLVisMember : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic) NSUInteger offset, argumentIndex;
+@property (nonatomic) MTLDataType dataType;
+@end
+@implementation NVGMTLVisMember
+- (id)arrayType { return nil; }
+- (id)structType { return nil; }
+- (id)pointerType { return nil; }
+- (id)textureReferenceType { return nil; }
+@end
+@implementation NVGMTLVisType
+- (id)memberByName:(NSString *)n { for (NVGMTLVisMember *m in self.members) if ([m.name isEqualToString:n]) return m; return nil; }
+- (id)elementStructType { return nil; }
+@end
+@interface NVGMTLVisArgument : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic) NSUInteger type, index;
+@property (nonatomic, strong) NVGMTLVisType *dataTypeDescription;
+@end
+@implementation NVGMTLVisArgument
+- (MTLDataType)dataType { return self.dataTypeDescription.dataType; }
+- (MTLBindingAccess)access { return MTLBindingAccessReadOnly; }
+- (BOOL)isUsed { return NO; }
+- (BOOL)isActive { return NO; }
+- (BOOL)isArgument { return NO; }
+- (NSUInteger)arrayLength { return 1; }
+- (NSString *)description { return [NSString stringWithFormat:@"<visible argument %@ type %lu dataType %lu>", self.name, (unsigned long)self.type, (unsigned long)self.dataType]; }
+@end
+static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
+{
+    char *j = air2nvvm_visible_reflection(air.bytes, air.length, name.UTF8String);
+    if (!j) return nil;
+    NSDictionary *d = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytesNoCopy:j length:strlen(j) freeWhenDone:YES] options:0 error:NULL];
+    if (![d isKindOfClass:[NSDictionary class]]) return nil;
+    NVGMTLVisType *ret = [NVGMTLVisType new];
+    ret.dataType = nvg_dtype(d[@"ret"]);
+    NSMutableArray *args = [NSMutableArray array];
+    for (NSDictionary *a in d[@"args"]) {
+        NVGMTLVisArgument *b = [NVGMTLVisArgument new];
+        b.name = a[@"name"]; b.index = args.count;
+        NVGMTLVisType *t = [NVGMTLVisType new];
+        if ([a[@"struct"] intValue]) {
+            b.type = 29; t.dataType = MTLDataTypeStruct; t.typeName = a[@"type_name"];
+            NSMutableArray *ms = [NSMutableArray array];
+            for (NSDictionary *f in a[@"fields"]) {
+                NVGMTLVisMember *m = [NVGMTLVisMember new];
+                m.name = f[@"name"]; m.offset = [f[@"offset"] unsignedIntegerValue]; m.dataType = nvg_dtype(f[@"type"]);
+                m.argumentIndex = ms.count; [ms addObject:m];
+            }
+            t.members = ms;
+        } else { b.type = 18; t.dataType = nvg_dtype(a[@"type"]); }
+        b.dataTypeDescription = t;
+        [args addObject:b];
+    }
+    NVGMTLLog("visible function %s: returns %lu, %lu argument(s)", name.UTF8String, (unsigned long)ret.dataType, (unsigned long)args.count);
+    return @{ @"ret": ret, @"args": args };
+}
+
 @implementation NVGMTLFunction {
+    NSDictionary *_visRefl;   /* nvg_visible_reflection, or NSNull */
     NVGMTLLibrary *_library;   /* Apple's reflection (apple_reflection) */
     id _apple;
     NVGMTLDevice *_device;
@@ -119,6 +207,15 @@ static BOOL apple_reflection(SEL s, BOOL library)
     }
     return [_apple respondsToSelector:s] ? _apple : nil;
 }
+- (NSDictionary *)visibleReflection
+{
+    @synchronized (self) {
+        if (!_visRefl) _visRefl = nvg_visible_reflection(_air, _name) ?: (id)[NSNull null];
+        return _visRefl == (id)[NSNull null] ? nil : _visRefl;
+    }
+}
+- (NSArray *)arguments { return self.visibleReflection[@"args"] ?: @[]; }
+- (id)returnType { return self.visibleReflection[@"ret"]; }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)name { return _name; }
 - (MTLFunctionType)functionType { return _type; }

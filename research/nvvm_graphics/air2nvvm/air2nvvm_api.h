@@ -64,6 +64,15 @@ struct air2nvvm_out {
 int air2nvvm_translate(const void *air, size_t air_len, int argc, const char *const *argv, struct air2nvvm_out *out);
 void air2nvvm_out_free(struct air2nvvm_out *out);
 
+/* The reflection of a visible ([[visible]] / [[stitchable]]) function `name` of the AIR, read from its !air.visible
+ * entry, which is what MTLFunction's private -returnType / -arguments describe (CoreImage's CIKernelReflection reads
+ * them for every CIKL kernel): one JSON object, malloc'd, the caller frees it; NULL when there is no such entry.
+ *   {"ret":"float4","args":[{"name":"s","struct":0,"type":"float4"},
+ *                           {"name":"_dst","struct":1,"type_name":"coreimage::Destination",
+ *                            "fields":[{"name":"c","offset":0,"type":"float2"}]}]}
+ * args come from the stitching arguments when the function has them (their order and names), else from the inputs. */
+char *air2nvvm_visible_reflection(const void *air, size_t air_len, const char *name);
+
 #ifdef __cplusplus
 }
 #endif

@@ -4300,6 +4300,101 @@ extern "C" int air2nvvm_translate(const void *air, size_t air_len, int argc, con
   if (!out->bitcode || !out->reflect || (!io.glvc.empty() && !out->glvc)) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
   return AIR2NVVM_OK;
 }
+// ---- visible function reflection (air2nvvm_visible_reflection) ----
+static std::string mdStr(const Metadata *m) { auto *s = dyn_cast_or_null<MDString>(m); return s ? s->getString().str() : ""; }
+// "air.arg_type_name" style: the string after a tag in a node's operands
+static std::string mdAfter(const MDNode *n, StringRef tag) {
+  for (unsigned i = 0; n && i + 1 < n->getNumOperands(); ++i)
+    if (mdStr(n->getOperand(i)) == tag) return mdStr(n->getOperand(i + 1));
+  return "";
+}
+// an AIR type node (air.float_type / air.integer_type / air.vector_type ...) as Metal names it: float, half2, int4 ...
+static std::string mdTypeName(const MDNode *n) {
+  if (!n || !n->getNumOperands()) return "";
+  std::string k = mdStr(n->getOperand(0));
+  auto num = [&](unsigned i) -> int64_t {
+    if (i >= n->getNumOperands()) return 0;
+    auto *c = mdconst::dyn_extract_or_null<ConstantInt>(n->getOperand(i));
+    return c ? c->getSExtValue() : 0;
+  };
+  if (k == "air.float_type") return num(1) == 2 ? "half" : num(1) == 8 ? "double" : "float";
+  if (k == "air.integer_type" || k == "air.signed_integer_type" || k == "air.unsigned_integer_type") {
+    int64_t sz = num(1); bool u = k == "air.unsigned_integer_type";
+    const char *b = sz == 1 ? "char" : sz == 2 ? "short" : sz == 8 ? "long" : "int";
+    return (u ? "u" : "") + std::string(b);
+  }
+  if (k == "air.bool_type") return "bool";
+  if (k == "air.vector_type" && n->getNumOperands() >= 6) {
+    std::string e = mdTypeName(dyn_cast_or_null<MDNode>(n->getOperand(4)));
+    return e.empty() ? "" : e + std::to_string(num(5));
+  }
+  if (k == "air.struct_type" && n->getNumOperands() >= 5) return mdStr(n->getOperand(4));
+  return "";
+}
+extern "C" char *air2nvvm_visible_reflection(const void *air, size_t air_len, const char *name) {
+  if (!air || !air_len || !name) return nullptr;
+  try {
+    LLVMContext C;
+    Io io; io.data = (const char *)air; io.len = air_len;
+    std::unique_ptr<Module> M = loadModule("air", name, C, &io);
+    NamedMDNode *vis = M->getNamedMetadata("air.visible");
+    Function *F = M->getFunction(name);
+    if (!vis || !F) return nullptr;
+    for (MDNode *e : vis->operands()) {
+      if (!e || e->getNumOperands() < 3 || mdconst::dyn_extract_or_null<Function>(e->getOperand(0)) != F) continue;
+      auto *outs = dyn_cast_or_null<MDNode>(e->getOperand(1)), *ins = dyn_cast_or_null<MDNode>(e->getOperand(2));
+      auto *si = e->getNumOperands() > 3 ? dyn_cast_or_null<MDNode>(e->getOperand(3)) : nullptr;
+      std::string ret;
+      if (outs && outs->getNumOperands()) ret = mdAfter(dyn_cast_or_null<MDNode>(outs->getOperand(0)), "air.arg_type_name");
+      std::vector<std::string> inType, inName;
+      for (unsigned i = 0; ins && i < ins->getNumOperands(); ++i) {
+        auto *a = dyn_cast_or_null<MDNode>(ins->getOperand(i));
+        inType.push_back(mdAfter(a, "air.arg_type_name")); inName.push_back(mdAfter(a, "air.arg_name"));
+      }
+      std::string j = "{\"ret\":\"" + jsonEsc(ret) + "\",\"args\":[";
+      unsigned n = 0;
+      auto value = [&](const std::string &nm, const std::string &ty) {
+        j += std::string(n++ ? "," : "") + "{\"name\":\"" + jsonEsc(nm) + "\",\"struct\":0,\"type\":\"" + jsonEsc(ty) + "\"}";
+      };
+      if (si && mdStr(si->getOperand(0)) == "air.stitching_info") {
+        for (unsigned i = 1; i < si->getNumOperands(); ++i) {
+          auto *sa = dyn_cast_or_null<MDNode>(si->getOperand(i));
+          if (!sa || sa->getNumOperands() < 3 || mdStr(sa->getOperand(0)) != "air.stitching_argument") continue;
+          std::string nm = mdStr(sa->getOperand(2));
+          auto *st = dyn_cast_or_null<MDNode>(sa->getOperand(1));
+          auto *ty = st && st->getNumOperands() > 1 ? dyn_cast_or_null<MDNode>(st->getOperand(1)) : nullptr;
+          if (ty && mdStr(ty->getOperand(0)) == "air.struct_type" && ty->getNumOperands() >= 6) {
+            j += std::string(n++ ? "," : "") + "{\"name\":\"" + jsonEsc(nm) + "\",\"struct\":1,\"type_name\":\"" +
+                 jsonEsc(mdStr(ty->getOperand(4))) + "\",\"fields\":[";
+            auto *fl = dyn_cast_or_null<MDNode>(ty->getOperand(5));
+            unsigned k = 0;
+            for (unsigned f = 0; fl && f < fl->getNumOperands(); ++f) {
+              auto *rf = dyn_cast_or_null<MDNode>(fl->getOperand(f));
+              if (!rf || rf->getNumOperands() < 5 || mdStr(rf->getOperand(0)) != "air.record_field") continue;
+              auto *off = mdconst::dyn_extract_or_null<ConstantInt>(rf->getOperand(1));
+              j += std::string(k++ ? "," : "") + "{\"name\":\"" + jsonEsc(mdStr(rf->getOperand(4))) + "\",\"offset\":" +
+                   std::to_string(off ? off->getZExtValue() : 0) + ",\"type\":\"" +
+                   jsonEsc(mdTypeName(dyn_cast_or_null<MDNode>(rf->getOperand(3)))) + "\"}";
+            }
+            j += "]}";
+          } else {
+            // a value: the input of the same position names its type (the stitching argument's own type node too)
+            unsigned pos = n;
+            value(nm, pos < inType.size() && !inType[pos].empty() ? inType[pos] : mdTypeName(ty));
+          }
+        }
+      } else {
+        for (unsigned i = 0; i < inType.size(); ++i) value(inName[i], inType[i]);
+      }
+      j += "]}";
+      return dupBytes(j);
+    }
+    return nullptr;
+  } catch (Fail &) {
+    return nullptr;
+  }
+}
+
 extern "C" void air2nvvm_out_free(struct air2nvvm_out *out) {
   free(out->bitcode); free(out->glvc); free(out->reflect); free(out->error); free(out->links);
   memset(out, 0, sizeof *out);
