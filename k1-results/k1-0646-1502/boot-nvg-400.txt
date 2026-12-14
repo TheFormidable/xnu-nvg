@@ -1,0 +1,400 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-14 15:00:32.578 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: storage: device 300080 bytes, display scratch 280064 bytes
+2026-12-14 15:00:32.578 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: boot-arg nvgfb=1 (wait 0, pattern 0)
+2026-12-14 15:00:32.579 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: flip witnesses: FLIP_OCCURRED events + completion notifier (NVGDisplay)
+2026-12-14 15:00:32.579 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: device: heads 4 connectors 7 pitch 256 max 65535x65535 vidmem 1 primary formats 0x9ffffefff vtfb 0x7c00000000+8847360
+2026-12-14 15:00:32.611 Df kernel[0:6b1] (NVGAccelerator) NVGA: layout de la familia: ok: 27 classes, 0 vtables; macOS 24H241 (Darwin 24.6.0)
+2026-12-14 15:00:32.611 Df kernel[0:6b1] (NVGAccelerator) NVGA: vtables de la familia: differ: IOGraphicsAccelerator2 0/350, IOAccelResource2 0/79, IOAccelVidMemory 0/69, IOAccelSysMemory 0/66, IOAccelMemoryMap 0/57, IOAccelTask 0/51, IOAccelEventMachineFast2 0/95, IOAccelLegacyDisplayMachine 0/298, IOAccelLegacyDisplayPipe 0/318, IOAccelLegacySurface 0/334, IOAccelGLContext2 0/373, IOAccel2DContext2 0/368, IOAccelCLContext2 0/366, IOAccelVideoContext2 0/366, IOAccelDevice2 0/309, IOAccelSharedUserClient2 0/308, IOAccelCommandQueue 0/337 (virtual functions: this macOS/the driver); shorter: reported only, not a reason to refuse
+2026-12-14 15:00:32.611 Df kernel[0:6b1] (NVGFramebuffer) NVGFB: K1 boot: holding VGA's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)
+2026-12-14 15:00:32.611 Df kernel[0:6b1] (NVGAccelerator) NVGA: gpusel: primary=0x1000003f6(only) 0x1000003f6:primary,screen,integrated
+2026-12-14 15:00:32.613 Df kernel[0:6b1] (NVGAccelerator) NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM 620.70.06; Metal sin armar
+2026-12-14 15:00:32.613 Df kernel[0:6b1] (NVGAccelerator) NVGA: A8 fbreg: esperando la publicación de NVGFramebuffer (máquina de pantalla sí, campos de la familia conocidos)
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 handle 0x100 connected 1 connector 1 type 6 signal 2 phys 3 heads 0xf edid 256 B modes 25 native 0
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 1: 1920x1080 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+ EDID-preferred native(default)
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 2: 1920x1080 @ 99.650 Hz, clock 228000 kHz, htotal 2080 vtotal 1100, flags hs+ vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 3: 1920x1080 @ 84.905 Hz, clock 198500 kHz, htotal 2080 vtotal 1124, flags hs+ vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 4: 1920x1080 @ 59.940 Hz, clock 148350 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 5: 1920x1080 @ 50.000 Hz, clock 148500 kHz, htotal 2640 vtotal 1125, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 6: 1680x1050 @ 59.954 Hz, clock 146250 kHz, htotal 2240 vtotal 1089, flags hs- vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 7: 1280x1024 @ 75.025 Hz, clock 135000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 8: 1280x1024 @ 60.020 Hz, clock 108000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 9: 1440x900 @ 59.887 Hz, clock 106500 kHz, htotal 1904 vtotal 934, flags hs- vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 10: 1280x960 @ 60.000 Hz, clock 108000 kHz, htotal 1800 vtotal 1000, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 11: 1280x720 @ 60.000 Hz, clock 74250 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 12: 1280x720 @ 59.940 Hz, clock 74180 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 13: 1280x720 @ 50.000 Hz, clock 74250 kHz, htotal 1980 vtotal 750, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 14: 1024x768 @ 75.029 Hz, clock 78750 kHz, htotal 1312 vtotal 800, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 15: 1024x768 @ 70.069 Hz, clock 75000 kHz, htotal 1328 vtotal 806, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 16: 1024x768 @ 60.004 Hz, clock 65000 kHz, htotal 1344 vtotal 806, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 17: 800x600 @ 75.000 Hz, clock 49500 kHz, htotal 1056 vtotal 625, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 18: 800x600 @ 72.188 Hz, clock 50000 kHz, htotal 1040 vtotal 666, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 19: 800x600 @ 60.317 Hz, clock 40000 kHz, htotal 1056 vtotal 628, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 20: 800x600 @ 56.250 Hz, clock 36000 kHz, htotal 1024 vtotal 625, flags hs+ vs+
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 21: 720x576 @ 50.000 Hz, clock 27000 kHz, htotal 864 vtotal 625, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 22: 720x480 @ 59.940 Hz, clock 27000 kHz, htotal 858 vtotal 525, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 23: 640x480 @ 75.000 Hz, clock 31500 kHz, htotal 840 vtotal 500, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 24: 640x480 @ 72.000 Hz, clock 31500 kHz, htotal 832 vtotal 520, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 0 mode id 25: 640x480 @ 59.940 Hz, clock 25170 kHz, htotal 800 vtotal 525, flags hs- vs-
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 1 handle 0x200 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 2 handle 0x400 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 3 handle 0x800 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 4 handle 0x1000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 5 handle 0x2000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: dpy 6 handle 0x4000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: audio: connector 1 HDMI connected 1 changes 0x9 (ok)
+2026-12-14 15:00:32.636 Df kernel[0:6b5] (NVGFramebuffer) NVGFramebuffer: kernel console silenced before the first scanout
+2026-12-14 15:00:32.651 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 7680, 8323072 bytes
+2026-12-14 15:00:32.651 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-14 15:00:32.651 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-14 15:00:32.653 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-14 15:00:32.667 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-14 15:00:32.667 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: nvgfbearly: GPU opened before registering: 0x0, lit 1
+2026-12-14 15:00:32.667 Df kernel[0:6b5] (NVGFramebuffer) NVGFB: started on NVGDisplayDevice (gpu 0x100)
+2026-12-14 15:00:32.667 Df kernel[0:6fe] (NVGAccelerator) NVGA: 0.6.9 boot hold: WindowServer espera al armado (tope 75 s)
+2026-12-14 15:00:32.667 Df kernel[0:6fe] (NVGAccelerator) NVGA: 0.6.4 nvgadesk: armando pantalla y Metal desde el kernel
+2026-12-14 15:00:32.667 Df kernel[0:6fe] (NVGAccelerator) NVGA: A8 fbreg: framebuffer NVGNVDAFramebuffer publicado, cabeza 0: guardado; cabezas publicadas 0x1
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: K1 nvgadesk: scanout ready after 0 ms; register display before Metal
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: A5: pantalla armada (tabla de NVGFramebuffer: sí) por kernel_task (pid 0)
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: A8 fbreg: framebuffer sin abrir; el cambio de modo espera a que lo abran
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: A8 fbreg: nivel 3: done, cuenta 0 -> 1, cabezas publicadas 0x1 con pipe 0x1, armado (cambio de modo entregado)
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: 0.6.4 nvgadesk: pantalla armada desde el kernel (0), tabla de NVGFramebuffer: sí
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: 0.6.4 nvgadesk: Metal armado desde el kernel (antes de WindowServer)
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: AGDC up on VGA (calls so far 2)
+2026-12-14 15:00:32.667 Df kernel[0:8d] (NVGAccelerator) NVGA: 0.6.9 boot hold liberado (display and Metal armed); WindowServer puede arrancar
+2026-12-14 15:00:32.667 Df kernel[0:6d2] (NVGAccelerator) NVGA: AGDC command 0x3 (0 bytes in) unsupported
+2026-12-14 15:00:32.684 Df kernel[0:700] (NVGAccelerator) NVGA: AGDC command 0x941 (48 bytes in) unsupported
+2026-12-14 15:00:34.153 Df kernel[0:7cb] (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-14 15:00:34.531 Df kernel[0:337] (NVGFramebuffer) NVGFB: power driver: 0x0
+2026-12-14 15:00:34.531 Df kernel[0:337] (NVGFramebuffer) NVGFB: enable: GPU already open, lit 1
+2026-12-14 15:00:34.531 Df kernel[0:6c7] (NVGFramebuffer) NVGFB: power state 2
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 640x480 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 800x600 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1024x768 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1024x576 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x720 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x960 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x720 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1344x1008 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1344x756 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1440x900 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1680x1050 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1600x900 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> OK
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 640x480 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 800x600 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1024x768 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1024x576 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x720 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x960 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x720 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1344x1008 flags 0x0 pclk 228000000 -> scaled desktop (needs the head scaler)
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 228000000 -> OK
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 198500000 -> OK
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148350000 -> OK
+2026-12-14 15:00:34.537 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 pclk 148500000 -> OK
+2026-12-14 15:00:34.546 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x925 (12 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.547 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:34.548 Df kernel[0:337] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-14 15:00:35.859 Df kernel[0:337] (NVGAccelerator) NVGA: NVGA2DContext::blitCopy: sin implementar en A3m; se rechaza
+2026-12-14 15:00:35.906 Df kernel[0:337] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-14 15:00:35.917 Df kernel[0:337] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-14 15:00:35.987 Df kernel[0:337] (NVGAccelerator) NVGA: RM open 0x100 0xc1d00016
+2026-12-14 15:00:35.987 Df kernel[0:337] (NVGAccelerator) NVGA: A5: pantalla lista (sin armar)
+2026-12-14 15:00:35.987 Df kernel[0:337] (NVGAccelerator) NVGA: A4: RM abierto (0x0), gpu 0x100, cliente 0xc1d00016
+2026-12-14 15:00:35.987 Df kernel[0:337] (NVGAccelerator) NVGA: compositor (WindowServer, pid 159): registered
+2026-12-14 15:00:35.987 Df kernel[0:337] (NVGAccelerator) NVGA: compositor (WindowServer, pid 159): registered
+2026-12-14 15:00:35.994 Df kernel[0:337] (NVGAccelerator) NVGA: ce: ready (engine, stage bytes) 0xd 0x800000
+2026-12-14 15:00:35.994 Df kernel[0:337] (NVGAccelerator) NVGA: ce: classes (host<<16|ce), callback 0xca6fcab5 0x1
+2026-12-14 15:00:36.019 Df kernel[0:337] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 1
+2026-12-14 15:00:36.021 Df kernel[0:337] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x1
+2026-12-14 15:00:36.021 Df kernel[0:337] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1
+2026-12-14 15:00:36.051 Df kernel[0:337] (NVGAccelerator) NVGA: 0.6.38 superficie 2 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 2
+2026-12-14 15:00:36.053 Df kernel[0:337] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x200000000 0x1
+2026-12-14 15:00:36.053 Df kernel[0:337] (NVGAccelerator) NVGA:   ... b 0x200000000 0x2
+2026-12-14 15:00:36.088 Df kernel[0:337] (NVGFramebuffer) NVGFB: cursor image 32x32 hot 4,4: ok
+2026-12-14 15:00:36.088 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e47000f00000002
+2026-12-14 15:00:36.088 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:36.088 Df kernel[0:20f] (NVGFramebuffer) NVGFB: flip_ext #0: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.157 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:36.157 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:36.157 Df kernel[0:20f] (NVGFramebuffer) NVGFB: flip_ext #1: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.188 Df kernel[0:337] (NVGAccelerator) NVGA: 0.6.38 superficie 4 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 4
+2026-12-14 15:00:36.190 Df kernel[0:337] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x400000000 0x1
+2026-12-14 15:00:36.190 Df kernel[0:337] (NVGAccelerator) NVGA:   ... b 0x400000000 0x4
+2026-12-14 15:00:36.207 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:36.207 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:36.208 Df kernel[0:20f] (NVGFramebuffer) NVGFB: flip_ext #2: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.579 Df kernel[0:8d] (NVGAccelerator) NVGA: A8 fbreg: nivel 3: done, cuenta 1 -> 1, cabezas publicadas 0x1 con pipe 0x1, cambio de modo entregado otra vez
+2026-12-14 15:00:36.579 Df kernel[0:8d] (NVGAccelerator) NVGA: A8 fbreg: cambio de modo aplazado, entregado (0)
+2026-12-14 15:00:36.579 Df kernel[0:6ff] (NVGAccelerator) NVGA: present: txn 3 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 3 waits 0 done 3 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 0
+2026-12-14 15:00:36.668 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:36.668 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:36.669 Df kernel[0:20f] (NVGFramebuffer) NVGFB: flip_ext #3: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.684 Df kernel[0:337] (NVGAccelerator) NVGA: 0.6.38 superficie 4 plano 0: escrita por CPU sin page-off (seed 5 -> 6), se vuelve a subir; 8
+2026-12-14 15:00:36.687 Df kernel[0:337] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x400000000 0x2
+2026-12-14 15:00:36.687 Df kernel[0:337] (NVGAccelerator) NVGA:   ... b 0x400000000 0x8
+2026-12-14 15:00:36.691 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:36.691 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:36.691 Df kernel[0:20f] (NVGFramebuffer) NVGFB: flip_ext #4: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.788 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:36.788 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:36.789 Df kernel[0:20f] (NVGFramebuffer) NVGFB: flip_ext #5: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.802 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:36.802 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:36.802 Df kernel[0:6ff] (NVGFramebuffer) NVGFB: flip_ext #6: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.818 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:36.818 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:36.818 Df kernel[0:6ff] (NVGFramebuffer) NVGFB: flip_ext #7: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:36.835 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:36.835 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:36.851 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:36.851 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:36.868 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:36.868 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:36.885 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:36.885 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.705 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.705 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.721 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.721 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.738 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.738 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.755 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.755 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.771 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.771 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.788 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.788 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.805 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.805 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.821 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.821 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.838 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.838 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.854 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.854 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.871 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.871 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.887 Df kernel[0:6ff] (NVGAccelerator) NVGA: present: txn 23 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 23 waits 0 done 23 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 0
+2026-12-14 15:00:37.888 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.888 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.904 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.904 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.921 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.921 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.938 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.938 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.954 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.954 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:37.972 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:37.972 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:37.989 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:37.989 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.005 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.005 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.021 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.021 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.038 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.038 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.054 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.054 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.071 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.071 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.088 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.088 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.104 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.104 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.121 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.121 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.138 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.138 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.154 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.154 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.171 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.171 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.188 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.188 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.204 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.204 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.221 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.221 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.238 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.238 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.255 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.255 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.271 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.271 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.288 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.288 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.304 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x500000000 0x4e47001200000005
+2026-12-14 15:00:38.304 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x500000000 0x1000001000201
+2026-12-14 15:00:38.321 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-14 15:00:38.321 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-14 15:00:38.416 Df kernel[0:20f] (NVGAccelerator) NVGA: perf: RM open 0x100 0xc1d0001c
+2026-12-14 15:00:38.416 Df kernel[0:20f] (NVGAccelerator) NVGA: perf: cliente RM de telemetría abierto (0x0)
+2026-12-14 15:00:38.417 Df kernel[0:20f] (NVGAccelerator) NVGA: perf: la utilización no se publica: bad-ring (RM 0x0); se registra solo el primer fallo seguido
+2026-12-14 15:00:38.417 Df kernel[0:20f] (NVGAccelerator) NVGA: perf: utilización del RM: tracker 24832, count 0 (ring 72)
+2026-12-14 15:00:38.726 Df kernel[0:6ff] (NVGAccelerator) NVGA: present: txn 50 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 50 waits 0 done 50 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-14 15:00:38.765 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:38.765 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:38.780 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:38.780 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.287 Df kernel[0:20f] (NVGAccelerator) NVGA: present: txn 52 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 52 waits 0 done 52 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-14 15:00:39.323 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.323 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.339 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.339 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.354 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.355 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.375 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.375 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.389 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.389 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.405 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.405 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.422 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.422 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.438 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.438 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.454 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.454 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.471 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.471 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.488 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.488 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.504 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.504 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.521 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.521 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.521 Df kernel[0:6ff] (NVGFramebuffer) NVGFB: flip_ext #64: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-14 15:00:39.538 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.538 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.554 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.554 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.571 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.571 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.588 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.588 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.604 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.604 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.621 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.621 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.638 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.638 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.654 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.654 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.671 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.671 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.688 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.688 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.704 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.704 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.721 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.721 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.738 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.738 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.754 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.754 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.771 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.771 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.788 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.788 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.788 Df kernel[0:6ff] (NVGAccelerator) NVGA: present: txn 81 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 81 waits 0 done 80 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-14 15:00:39.805 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.805 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.821 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.821 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.838 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.838 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.854 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.854 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.871 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.871 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.888 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.888 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.904 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.904 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.921 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.921 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.938 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.938 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.954 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.954 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:39.971 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:39.971 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:39.988 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:39.988 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.004 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.004 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.021 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.021 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.038 Df kernel[0:6ff] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.038 Df kernel[0:6ff] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.055 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.055 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.141 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.141 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.607 Df kernel[0:6ff] (NVGAccelerator) NVGA: present: txn 99 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 98 waits 0 done 98 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 8 failed 0 plain 2
+2026-12-14 15:00:40.622 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.622 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.625 Df kernel[0:337] (NVGAccelerator) NVGA: A4: superficie 2 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-14 15:00:40.643 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.643 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.658 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.658 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.673 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.673 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.689 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.689 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.705 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.705 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.722 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.722 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.739 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.739 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.755 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.755 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.772 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.772 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.789 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.789 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.805 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.805 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.822 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.822 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.839 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.839 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.855 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.855 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.872 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.872 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.889 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.889 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.905 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.905 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.922 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.922 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
+2026-12-14 15:00:40.939 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e4700180000000b
+2026-12-14 15:00:40.939 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x200000000 0x1000001000201
+2026-12-14 15:00:40.955 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e47001600000009
+2026-12-14 15:00:40.955 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x900000000 0x1000001000201
+2026-12-14 15:00:40.972 Df kernel[0:20f] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-14 15:00:40.972 Df kernel[0:20f] (NVGAccelerator) NVGA:   ... b 0x800000000 0x1000001000201
