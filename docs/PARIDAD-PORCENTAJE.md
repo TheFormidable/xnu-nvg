@@ -1,11 +1,11 @@
-# Porcentaje de paridad por kext (2026-12-13)
+# Porcentaje de paridad por kext (2026-12-14)
 
 Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1 hecho (activo u opt-in hasta su K1), 0,5 parcial. GPU: 1 validado en K1.
 
 | Kext | Funciones | % código | % activo por defecto | % validado en GPU |
 |---|---|---|---|---|
-| NVG-RMP | 10 | 95 % | 75 % | 35 % |
-| NVG-FBR | 15 | 93 % | 77 % | 30 % |
+| NVG-RMP | 10 | 95 % | 85 % | 45 % |
+| NVG-FBR | 15 | 93 % | 83 % | 37 % |
 | NVG-ACC | 11 | 95 % | 91 % | 55 % |
 | NVG-MTL | 18 | 92 % | 92 % | 69 % |
 
@@ -19,7 +19,7 @@ Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1
 | Enlace PCIe / ReBAR (xnvg-pcie) | 1 | 0 | por defecto | solo lectura, sin leer en K1 |
 | ASPM L1 | 1 | 0 | nvgaspm=1 | L1 en puerto y GPU, deshecho al parar/apagar |
 | Reset y recuperación de fallos de canal | 1 | 0 | por defecto | harness host; sin provocar en K1 |
-| Suspend/resume con VRAM retenida | 1 | 0 | xnvgpm=1 | STANDBY/RESUME del RM, VRAM en archivo temporal paginable, compuerta RMT |
+| Suspend/resume con VRAM retenida | 1 | 1 | por defecto | STANDBY/RESUME del RM, VRAM en archivo temporal paginable, compuerta RMT; K1 13-dic 13:20 (#266), por defecto desde 14-dic (xnvgpm=0 apaga) |
 | Detach y apagado limpios | 0,5 | 0 | por defecto | apagado deshace BAR1/PAT/ASPM; detach cuelga sin datos (falta spindump en el cuelgue) |
 | Política de BAR1 grande arranque/apagado | 1 | 0 | por defecto | ventana por _CRS sin xnvgbar1 (calcula 0x7c00000000 en el fixture); xnvgbar1 manda |
 | Telemetría, NVML y energía (DVFS/boost) | 1 | 0,5 | por defecto | DVFS ok; boost/NVML bajo carga sin medir |
@@ -40,7 +40,7 @@ Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1
 | Hotplug | 1 | 0,5 | por defecto | solo un monitor |
 | Rotación y DSR | 0,5 | 0 | nvgfbxform=1 | rotación 90/180/270 compuesta por WindowServer (detailed timings, como la referencia; el cabezal no gira); DSR: NVKMS rechazó el escalado del cabezal por KAPI |
 | Multi-head | 0,5 | 0 | por defecto | solo HDMI probado |
-| Sueño/despertar | 1 | 0 | xnvgpm=1 | cabeza apagada/encendida con el aviso de NVGRM |
+| Sueño/despertar | 1 | 1 | por defecto | cabeza apagada/encendida con el aviso de NVGRM; K1 13-dic 13:20 (#266), por defecto desde 14-dic |
 | Cola de bloques VRAM por clase y borrado por CE | 1 | 0 | por defecto | adaptador: PMA del RM + borrado por CE al liberar (norma adaptador-primero) |
 | Audio HDMI/DP (publicación de puertos/ELD) | 1 | 0 | por defecto | PR #167, host |
 

@@ -49,7 +49,7 @@ Boot-args:
 |---|---|---|---|
 | quitar `xnvgbar1` | BAR1 colocado por `_CRS` del puente (NVG-RMP) | log `bar1-auto` con base 0x7c00000000 y WS dibujando igual | volver a poner `xnvgbar1=0x7c00000000` |
 | `nvgaspm=1` | ASPM L1 en puerto y GPU | `ioreg -l | grep xnvg-aspm`; 0 Xid en 10 min | quitarlo |
-| `xnvgpm=1` | suspensión con VRAM retenida + NVGFB deja dormir | `pmset sleepnow`, despertar: escritorio vuelve, `xnvg-pm`, log "suspend: N MiB" | quitarlo (vuelve a impedir el sueño) |
+| (por defecto desde 14-dic) | suspensión con VRAM retenida + NVGFB deja dormir (validado K1 13-dic 13:20, #266) | `pmset sleepnow`, despertar: escritorio vuelve, `xnvg-pm`, log "suspend: N MiB" | `xnvgpm=0` (vuelve a impedir el sueño) |
 | `nvgfbhdr=1` | HDR10 emitido si el monitor anuncia PQ | MP242L es SDR: debe seguir en SDR (rechazo limpio) | quitarlo |
 | `nvgfbxform=1` | rotación en Pantallas (la compone WindowServer; el log dice `validateDetailedTiming ... OK` y `rotated timing`) | girar 90°, volver a 0° | quitarlo |
 | `nvgfbdsr=1` | modos 1,5x y 2x | elegir 2880x1620, comprobar escalado | quitarlo |
@@ -63,6 +63,11 @@ GPU (metal/core/README-icb.md "Phase 2"). Todo el K1 en un comando guiado (autom
 `nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1` (`NVG_TEXEL_BUFFER` va por defecto desde el K1 del 12-dic; `=0` lo apaga), `NVG_S3_DUMP_REFUSED=<dir>`.
 
 **A4. Apagado limpio**: menú Apple → Reiniciar; arrancar K1 desde el USB (F12).
+
+## K1 de uso diario (auditoría 14-dic): un solo comando
+
+`/Users/ike/xnu-nvg/tools/k1_diario.sh` (sin sudo salvo la contraseña del sueño, una vez). Encadena: pitch de IOSurface (`tools/iosa`: ¿puede WindowServer recibir filas de 128 B y saltarse la copia P3?), `k1_todo.sh`, `k1_rendimiento.sh` (PR #274), `k1_paridad.sh`, pruebas a mano con Enter (Launchpad ×3, Centro de Control, Ajedrez con el GL de NVIDIA #270, vídeo H.264 #271, tasa 85→60→85; cada ventana se cruza sola con el log), `k1_auto.sh` (rotación + sueño, ahora por defecto) y el recuento de Xid/caídas de WS del arranque. Deja `k1-results/diario-<fecha>/pasos.txt`.
+Boot-args recomendados para ese K1 (prueban a la vez lo opt-in): quitar `xnvgbar1` y añadir `nvgaspm=1 nvgfbhdr=1 nvgfbxform=1`. Si algo falla, vuelta atrás de la tabla "Paridad 13-dic". Antes: instalar NVGMetal con #270 + #271 + #274 (A1/A2). Al apagar, si se cuelga: `sudo spindump -notarget 10` antes de forzar.
 
 ## Fase B · En K1 (~10 min con el escritorio puesto)
 

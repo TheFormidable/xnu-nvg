@@ -16,6 +16,12 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 (881/881 cuadros en el hito del 11-dic), cursor por hardware por defecto, cambio de Hz sin cuelgue, apps que se refrescan. Sigue la sensación de poca aceleración
 (cuello de botella sin medir; BAR1 con PAT en UC- y enlace PCIe x8 medidos el 11-dic). Lo que sigue roto o sin probar está abajo.
 
+## Auditoría 14-dic (uso diario)
+
+Hecho en la nube: sueño por defecto (`xnvgpm=0` apaga; validado K1 13-dic), `tools/k1_diario.sh` = un comando para todo lo que falta en hardware, sonda `tools/iosa` del pitch de IOSurface.
+Falta (todo K1, por `k1_diario.sh`): #274 (fetch sin copias, pageable, pool atómico), #271 vídeo, #270 GL en todas las apps, Launchpad, Xid 69, uso largo 0 Xid, BAR1 automático, ASPM, HDR (rechazo limpio), rotación a ojo, spindump del apagado, 4 cuelgues Xid 109 de ws_gpu.
+Pitch 128 B (mayor cuello de P3): la capa Vulkan ya da el pitch explícito (`VK_EXT_image_drm_format_modifier`) y aun así el driver pide filas de 128 B, así que la salida es que IOSurface reparta 128 B. `iosa` dice si IOSurface conserva un pitch de 128 B pedido y de dónde saca su alineación; con eso se decide el adaptador. Angry Birds a pantalla completa: hilo propio. 620.85.02: existe, no ahora.
+
 ## 0. Problemas vivos hoy (los trabaja el hilo "Integrar trabajo de ChatGPT en main")
 
 | # | Problema | Estado | Prio | K1 |
