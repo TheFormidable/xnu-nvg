@@ -33,7 +33,7 @@ static void nvg_mark_uncertain(int *u,const char *fn,int line){
  * calls that came just before go to the log. */
 void nvg_vfd_note_flush(const char *why);
 void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
-#define MAX 128          /* descriptors (handles) open at once */
+#define HANDLE_MAX 128          /* descriptors (handles) open at once */
 /* Objects outlive their descriptors: a /dev/nvidia0 description stays alive while the guest's mmap through it does,
  * exactly as Linux keeps a VMA after close(). NVIDIA's driver opens one description per mapping and closes it at once,
  * so live mappings, not open files, set how many objects exist. Only control objects carry RM roots (allocated then). */
@@ -150,7 +150,7 @@ struct object {struct discovery_root *roots;   /* empty_roots until the object m
 struct handle {nvg_vfd token;unsigned object;};
 static struct discovery_root empty_roots[DISCOVERY_ROOT_MAX];   /* stays all-zero: read by objects that have no roots */
 static struct object objects[OBJECT_MAX]={[0 ... OBJECT_MAX-1]={.roots=empty_roots}};
-static struct handle handles[MAX];
+static struct handle handles[HANDLE_MAX];
 static struct nvg_vfd_ops ops;
 static void *context;
 static nvg_version_query_fn version_query;
@@ -189,8 +189,8 @@ static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 int nvg_vfd_fork_allowed(void){
     pthread_mutex_lock(&lock);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
 }
-static int slot(void){for(int i=0;i<MAX;i++)if(!handles[i].token)return i;return -1;}
-static int find(nvg_vfd fd){if(fd)for(int i=0;i<MAX;i++)if(handles[i].token==fd)return i;return -1;}
+static int slot(void){for(int i=0;i<HANDLE_MAX;i++)if(!handles[i].token)return i;return -1;}
+static int find(nvg_vfd fd){if(fd)for(int i=0;i<HANDLE_MAX;i++)if(handles[i].token==fd)return i;return -1;}
 static int issue(int i,unsigned j,nvg_vfd *out){
     if(!next)return 24;
     handles[i]=(struct handle){next++,j};objects[j].refs++;
@@ -274,14 +274,14 @@ int nvg_vfd_card(nvg_vfd fd,struct nvg_rm_card *out){
 static void census_full(const char *path){
     static int said;if(said++>=8)return;
     unsigned h=0,obj=0,dev=0,sinks=0,sink_handleless=0,claimed=0,mapped=0,roots=0;
-    for(unsigned a=0;a<MAX;a++)if(handles[a].token)h++;
+    for(unsigned a=0;a<HANDLE_MAX;a++)if(handles[a].token)h++;
     for(unsigned a=0;a<OBJECT_MAX;a++)if(objects[a].refs){
-        obj++;if(objects[a].device)dev++;if(objects[a].map_sink){sinks++;int held=0;for(unsigned x=0;x<MAX;x++)if(handles[x].token&&handles[x].object==a)held=1;if(!held)sink_handleless++;}
+        obj++;if(objects[a].device)dev++;if(objects[a].map_sink){sinks++;int held=0;for(unsigned x=0;x<HANDLE_MAX;x++)if(handles[x].token&&handles[x].object==a)held=1;if(!held)sink_handleless++;}
         for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)if(objects[a].roots[b].handle){roots++;
             for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);if(s->map_target){mapped++;if(s->claimed)claimed++;}}}
     }
     fprintf(stderr,"NVG_VFD_TABLE_FULL path=%s handles=%u/%d objects=%u/%d device_objects=%u map_sinks=%u map_sinks_without_handle=%u roots=%u mappings=%u claimed=%u\n",
-        path,h,MAX,obj,OBJECT_MAX,dev,sinks,sink_handleless,roots,mapped,claimed);
+        path,h,HANDLE_MAX,obj,OBJECT_MAX,dev,sinks,sink_handleless,roots,mapped,claimed);
 }
 int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
     if(!path||!out)return 22;
@@ -1385,7 +1385,7 @@ static int channel_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
 int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_alloc||!card_query||gpu_info||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&root_discovery)rc=16;
     if(!rc)root_discovery=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -1393,7 +1393,7 @@ int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn fn){
 int nvg_vfd_enable_worker_dma(nvg_dma_map_fn bind,nvg_dma_unmap_fn unbind){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!bind||!unbind)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&(dma_map||dma_unmap))rc=16;
     if(!rc){dma_map=bind;dma_unmap=unbind;}
     pthread_mutex_unlock(&lock);return rc;
@@ -1401,7 +1401,7 @@ int nvg_vfd_enable_worker_dma(nvg_dma_map_fn bind,nvg_dma_unmap_fn unbind){
 int nvg_vfd_enable_heap(nvg_heap_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&heap_query)rc=16;
     if(!rc)heap_query=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -1409,7 +1409,7 @@ int nvg_vfd_enable_heap(nvg_heap_fn fn){
 int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&legacy_local_query)rc=16;
     if(!rc)legacy_local_query=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -1417,7 +1417,7 @@ int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn fn){
 int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn start,nvg_pmap_update_fn update,nvg_pmap_end_fn end){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!start||!update||!end)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&pmap_start)rc=16;
     if(!rc){pmap_start=start;pmap_update=update;pmap_end=end;}
     pthread_mutex_unlock(&lock);return rc;
@@ -1425,7 +1425,7 @@ int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn start,nvg_pmap_update_fn upd
 int nvg_vfd_enable_va_dup(nvg_dup_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&va_dup)rc=16;
     if(!rc)va_dup=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -4372,7 +4372,7 @@ static int import_surface(struct object *s,struct object *e,struct nvg_rm_contro
 int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!va_dup||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&surface_share)rc=16;
     if(!rc)surface_share=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -5300,7 +5300,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
 int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!roundtrip||!dma_map||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&zero_memory)rc=16;
     if(!rc)zero_memory=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -5309,7 +5309,7 @@ int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
 int nvg_vfd_enable_notifier_probe(nvg_notifier_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!zero_memory||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&notifier_read)rc=16;
     if(!rc)notifier_read=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -5341,7 +5341,7 @@ int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
 int nvg_vfd_enable_userd_probe(nvg_userd_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!zero_memory||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&userd_read)rc=16;
     if(!rc)userd_read=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -5370,7 +5370,7 @@ int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
 int nvg_vfd_enable_usermode_probe(nvg_usermode_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!zero_memory||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&usermode_map)rc=16;
     if(!rc)usermode_map=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -5400,7 +5400,7 @@ int nvg_vfd_usermode_probe(nvg_vfd fd,struct nvg_map_result *out){
 int nvg_vfd_enable_packet_probe(nvg_packet_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!zero_memory||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&packet_stage)rc=16;
     if(!rc)packet_stage=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -5437,7 +5437,7 @@ int nvg_vfd_packet_probe(nvg_vfd fd,struct nvg_map_result *out){
 int nvg_vfd_enable_submit_probe(nvg_submit_fn fn){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!packet_stage||!usermode_map||!fn)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&submit_one)rc=16;
     if(!rc)submit_one=fn;
     pthread_mutex_unlock(&lock);return rc;
@@ -6008,7 +6008,7 @@ int nvg_vfd_close(nvg_vfd fd){
 int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
-    for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
+    for(int i=0;i<HANDLE_MAX;i++)if(handles[i].token){rc=16;break;}
     if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }
@@ -6022,7 +6022,7 @@ int nvg_vfd_shutdown(void){
 int nvg_vfd_enable_os_events(nvg_os_event_fn fn,nvg_event_wait_fn wait){
     pthread_mutex_lock(&lock);
     int rc=(!ready||!root_discovery||!register_query||!index_query||!fn||!wait)?22:0;
-    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&(os_event||event_wait))rc=16;
     if(!rc){os_event=fn;event_wait=wait;}
     pthread_mutex_unlock(&lock);return rc;
@@ -6107,7 +6107,7 @@ static int64_t event_now_us(void){
     return (int64_t)t.tv_sec*1000000+t.tv_nsec/1000;
 }
 int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents,unsigned n,int timeout_ms,int *count){
-    if(!n||n>MAX||!fds||!events||!revents||!count)return 22;
+    if(!n||n>HANDLE_MAX||!fds||!events||!revents||!count)return 22;
     *count=0;
     int64_t start=event_now_us(),deadline=-1;
     if(start<0)return 5;
@@ -6115,9 +6115,9 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     for(;;){
         pthread_mutex_lock(&lock);
         int rc=0,ready_count=0;unsigned pin=OBJECT_MAX;uintptr_t cookie=0;uint32_t seen=0;
-        /* the objects this call sampled, at most n (<= MAX): per-call scratch, not per-object arrays (32 KiB + 16 KiB
+        /* the objects this call sampled, at most n (<= HANDLE_MAX): per-call scratch, not per-object arrays (32 KiB + 16 KiB
          * zeroed under the lock on every pass of every poll: the bzero K1 12-dic's sample of the completion path showed) */
-        unsigned obj[MAX],nobj=0;uint32_t snapshot[MAX];unsigned char consume[MAX];
+        unsigned obj[HANDLE_MAX],nobj=0;uint32_t snapshot[HANDLE_MAX];unsigned char consume[HANDLE_MAX];
         for(unsigned k=0;k<n;k++){revents[k]=0;}
         for(unsigned k=0;k<n&&!rc;k++){
             revents[k]=0;
@@ -6250,7 +6250,7 @@ int nvg_vfd_census(struct nvg_vfd_census *out){
     if(!out)return 22;
     memset(out,0,sizeof(*out));
     pthread_mutex_lock(&lock);
-    for(int i=0;i<MAX;i++)if(handles[i].token)out->handles++;
+    for(int i=0;i<HANDLE_MAX;i++)if(handles[i].token)out->handles++;
     for(unsigned j=0;j<OBJECT_MAX;j++){
         const struct object *o=&objects[j];
         if(!o->refs)continue;
