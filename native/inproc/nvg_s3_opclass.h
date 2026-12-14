@@ -28,7 +28,9 @@
  * them (it names nothing from 0x3d0 on). The hardware traversal reads the acceleration structure in global memory, so
  * they take class 1 (global load). 0x348 WARPSYNC named by nvdisasm 13.5 in the same programs.
  * 2026-12-14 sweep (all 24H241 system metallibs, the Mac's app caches, MetalTest): only 0x998 SULD.P.2D.IGN (surface load,
- * class 3; 0x60ff000000047998 0x000fc000001e0f04) was missing. */
+ * class 3; 0x60ff000000047998 0x000fc000001e0f04) was missing.
+ * 2026-12-14 (VSBM in Brave, ANGLE's emulated alpha-to-coverage fragment): 0xe19, which nvdisasm 13.5.37 names SHF with a
+ * uniform-register operand (0xff037e19 0x4 0x08011603 0x000fc800 = SHF.R.U32.HI R3, RZ, R3, UR4; run 49410144096). */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -275,6 +277,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xd61, 0 },   /* TEX */
     { 0xd64, 0 },   /* TLD4 */
     { 0xd67, 0 },   /* TLD */
+    { 0xe19, 0 },   /* SHF (uniform-register operand) */
     { 0xe21, 0 },   /* FADD */
     { 0xe23, 0 },   /* FFMA */
     { 0xe24, 0 },   /* IMAD */
