@@ -1,0 +1,41 @@
+NVGMetal facade: the 96 calls before (a refusal):
+NVGMetal facade: the 1 calls before (a refusal):
+NVGMetal facade: the 8 calls before (a refusal):
+NVGMetal facade: the 5 calls before (a refusal):
+NVGMetal facade: the 96 calls before (a refusal):
+NVGMetal facade: the 96 calls before (a refusal):
+NVGMetal facade: the 1 calls before (a refusal):
+NVGMetal facade: the 8 calls before (a refusal):
+NVGMetal facade: the 5 calls before (a refusal):
+NVGMetal facade: the 96 calls before (a refusal):
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+NVGMetal facade: the 96 calls before (a refusal):
+NVGMetal facade: the 4 calls before (a refusal):
+NVGMetal: main0: air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name
+NVGMetal: render pipeline : main0: air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name
+NVGMetal: render pipeline : main0: air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name
+[1666:23127:1214/164447.553479:WARNING:ui/gl/angle_platform_impl.cc:39] Debug.cpp:181 (insertMessage): GL error: HIGH: Error: 0x00000502, in ../../third_party/angle/src/libANGLE/renderer/metal/mtl_pipeline_cache.mm, CreateRenderPipelineState:123. Internal error. Metal error: render pipeline : main0: air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name
+[1666:23127:1214/164447.553518:ERROR:gpu/command_buffer/service/gl_utils.cc:427] [.WebGL-0x114005e0e00] GL_INVALID_OPERATION: Error: 0x00000502, in ../../third_party/angle/src/libANGLE/renderer/metal/mtl_pipeline_cache.mm, CreateRenderPipelineState:123. Internal error. Metal error: render pipeline : main0: air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name
+[1666:23127:1214/164447.553584:ERROR:gpu/command_buffer/service/gl_utils.cc:427] [.WebGL-0x114005e0e00] GL_CONTEXT_LOST_KHR: glFlush: Context has been lost.
+[1666:23127:1214/164447.553914:ERROR:gpu/command_buffer/service/gl_utils.cc:427] [.WebGL-0x114005e0e00] GL_CONTEXT_LOST_KHR: glDebugMessageCallbackKHR: Context has been lost.
+[1666:23127:1214/164447.553938:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1610]   GLES2DecoderPassthroughImpl: Context reset detected after MakeCurrent.
+[1666:23127:1214/164447.554010:ERROR:components/viz/service/gl/exit_code.cc:13] Restarting GPU process due to unrecoverable error. Context was lost.
+[1656:23027:1214/164447.727541:ERROR:content/browser/gpu/gpu_process_host.cc:1036] GPU process exited unexpectedly: exit_code=8704
+[1656:23027:1214/164447.727574:WARNING:content/browser/gpu/gpu_process_host.cc:1495] The GPU process has crashed 1 time(s)
+[1656:23027:1214/164447.737050:INFO:CONSOLE:0] "[.WebGL-0x114005e0e00] GL_INVALID_OPERATION: Error: 0x00000502, in ../../third_party/angle/src/libANGLE/renderer/metal/mtl_pipeline_cache.mm, CreateRenderPipelineState:123. Internal error. Metal error: render pipeline : main0: air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name", source: https://cznull.github.io/vsbm (0)
+[1656:23027:1214/164447.737088:INFO:CONSOLE:0] "[.WebGL-0x114005e0e00] GL_CONTEXT_LOST_KHR: glFlush: Context has been lost.", source: https://cznull.github.io/vsbm (0)
+[1656:23027:1214/164447.737110:INFO:CONSOLE:0] "[.WebGL-0x114005e0e00] GL_CONTEXT_LOST_KHR: glDebugMessageCallbackKHR: Context has been lost.", source: https://cznull.github.io/vsbm (0)
+[1656:23027:1214/164447.737140:INFO:CONSOLE:0] "WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost", source: https://cznull.github.io/vsbm (0)
+NVGMetal facade: the 96 calls before (a refusal):
+NVGMetal facade: the 1 calls before (a refusal):
+NVGMetal facade: the 8 calls before (a refusal):
+NVGMetal facade: the 5 calls before (a refusal):
+NVGMetal facade: the 96 calls before (a refusal):
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+[1656:23027:1214/164448.605868:WARNING:content/browser/gpu/gpu_process_host.cc:1058] Reinitialized the GPU process after a crash. The reported initialization time was 828 ms
+NVGMetal facade: the 96 calls before (a refusal):
+NVGMetal facade: the 4 calls before (a refusal):
