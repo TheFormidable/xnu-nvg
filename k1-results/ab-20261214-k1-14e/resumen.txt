@@ -1,0 +1,10 @@
+K1 14-dic, Angry Birds 23:29:39-23:30:40 (k1-14d). Log de los últimos 10 min en log10.txt (k.txt = desde el arranque 23:28:04); timeline.txt = escaneos por segundo y superficies.
+Sin fallos de flip: present txn = flips (1572 en 23:29:2x), refused 1 (desde 23:28:18, antes del juego), flip-refused 0, not-scanout 0, wrong-size 0, waits 0, scan-allocs 20 failed 0. 0 LIMIT, 0 Xid, 0 placeholder, 0 page-on, 0 fence/timeout, 0 a4_reclaim en el log.
+Escaneo con el juego (~84 flips/s): WindowServer rehízo su juego de búferes 4 veces:
+  23:29:42 8/9 -> 100/101/102 (juego a pantalla completa)
+  23:29:59.85-23:29:59.97 ids 8,9,10,25,26 retirados (id de otra IOSurface) y 23:30:00 -> 25/26/40 (WS importó 25/26/40 1920x1080 por P1, NVGA says 8355840)
+  23:30:10.80 id 8 retirado y -> 7/8/27
+  23:30:40 (quit) -> 25/40/69; 38 "revoke failed" a las 23:30:40.
+Pausas: 23:29:49 solo 10 escaneos y nada hasta 23:29:54 (5 s sin flips: WS no envió nada mientras el juego cargaba; la pantalla se queda con el último cuadro). Bajadas a 39/s en 23:30:07 y 46/s en 23:30:14.
+Tercer búfer intermitente: 101 (23:29:43,:48,:54), 26 (23:30:00-:01), 27 (23:30:10-:13, :24 15, :32 25, :38 11, :39 15). Con 7/8 a 42/s cada uno, 27 aparece a ráfagas: si su contenido no es el último cuadro, es un parpadeo a imagen vieja.
+CPU route en WS: solo superficies pequeñas (44x24, 8x8...) y una 40 de 2032x1220 a las 23:29:41 que se retiró en 23:29:41.339 antes de reusar el id; ninguna superficie escaneada fue por CPU route.
