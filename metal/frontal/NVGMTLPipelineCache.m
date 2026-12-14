@@ -10,6 +10,7 @@
  * compiled. The pipeline itself (S3 keys, VkPipeline) is still made at every creation, from the cached NVuc. */
 #import "NVGMTLPipelineCache.h"
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <dlfcn.h>
 #include <mach-o/loader.h>
 #include <unistd.h>
@@ -437,13 +438,91 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
     });
 }
 
+/* ---- stitched and linked libraries (CoreImage's kernels, K1 14-dic: Preview drew grey) --------------------------------
+ * Stitching and CoreImage's filter linking are front-end work on AIR: Apple's own stitcher (the base class) does it, on
+ * Apple's twins of our functions (same container), and the AIR container it makes is read as any other library, so its
+ * functions go through AIR -> NVVM like every other. As the reference driver does it. */
+static NSArray *apple_functions(NSArray *fns, const char *what, NSError **error)
+{
+    NSMutableArray *out = [NSMutableArray arrayWithCapacity:fns.count];
+    for (id f in fns) {
+        if (![f isKindOfClass:[NVGMTLFunction class]]) { [out addObject:f]; continue; }
+        id a = [(NVGMTLFunction *)f appleTwin];
+        if (!a) {
+            NVGMTLLog("%s: no Apple twin for function %s: refused rather than handing Apple's stitcher a function it cannot read",
+                      what, ((NVGMTLFunction *)f).name.UTF8String);
+            if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"%s: function %@ has no Apple twin", what, ((NVGMTLFunction *)f).name);
+            return nil;
+        }
+        [out addObject:a];
+    }
+    return out;
+}
+- (id<MTLLibrary>)bridgeAppleLibrary:(id)apple what:(const char *)what error:(NSError **)error
+{
+    if (!apple) return nil;
+    if ([apple isKindOfClass:[NVGMTLLibrary class]]) return apple;
+    SEL s = sel_registerName("libraryDataContents");
+    NSData *c = [apple respondsToSelector:s] ? ((id (*)(id, SEL))objc_msgSend)(apple, s) : nil;
+    if (![c isKindOfClass:[NSData class]] || c.length < 4) {
+        if (error) *error = NVGMTLError(2, @"%s: Apple's library (%s) gives no container", what, object_getClassName(apple));
+        return nil;
+    }
+    NVGMTLLibrary *lib = [[NVGMTLLibrary alloc] initWithDevice:self data:c error:error];
+    if (lib) lib.appleLibrary = apple;
+    NVGMTLLog("%s: Apple's %s (%lu B container) -> %s", what, object_getClassName(apple), (unsigned long)c.length, lib ? "ours" : "refused");
+    return lib;
+}
 - (id<MTLLibrary>)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error
 { if (error) *error = nil;
-    (void)d;
-    if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"stitched libraries are not supported (their functions are visible "
-                                    "functions, called through function pointers: supportsFunctionPointers is NO)");
-    return nil;
+    if (![MTLIOAccelDevice instancesRespondToSelector:_cmd]) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"stitched libraries: Metal's base device has no stitcher");
+        return nil;
+    }
+    MTLStitchedLibraryDescriptor *send = d;
+    if (d.functions.count) {
+        NSArray *af = apple_functions(d.functions, "newLibraryWithStitchedDescriptor", error);
+        if (!af) return nil;
+        send = [d copy];
+        send.functions = af;
+    }
+    struct objc_super sup = { self, [MTLIOAccelDevice class] };
+    id apple = ((id (*)(struct objc_super *, SEL, id, NSError **))objc_msgSendSuper)(&sup, _cmd, send, error);
+    if (!apple) { NVGMTLLog("newLibraryWithStitchedDescriptor: Apple's stitcher: %s", error && *error ? (*error).localizedDescription.UTF8String : "nil"); return nil; }
+    return [self bridgeAppleLibrary:apple what:"newLibraryWithStitchedDescriptor" error:error];
 }
+- (id<MTLLibrary>)newLibraryWithDAG:(NSString *)dag functions:(NSArray *)fns error:(NSError **)error
+{ if (error) *error = nil;
+    if (![MTLIOAccelDevice instancesRespondToSelector:_cmd]) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithDAG: Metal's base device has no stitcher");
+        return nil;
+    }
+    NSArray *af = apple_functions(fns, "newLibraryWithDAG", error);
+    if (!af) return nil;
+    struct objc_super sup = { self, [MTLIOAccelDevice class] };
+    id apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, dag, af, error);
+    if (!apple) { NVGMTLLog("newLibraryWithDAG: Apple's stitcher: %s", error && *error ? (*error).localizedDescription.UTF8String : "nil"); return nil; }
+    return [self bridgeAppleLibrary:apple what:"newLibraryWithDAG" error:error];
+}
+- (id)linkCI:(SEL)s functions:(id)fns info:(const void *)info error:(NSError **)error
+{ if (error) *error = nil;
+    if (![MTLIOAccelDevice instancesRespondToSelector:s]) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"%s: Metal's base device has no linker", sel_getName(s));
+        return nil;
+    }
+    id send = fns;
+    if ([fns isKindOfClass:[NSArray class]]) { send = apple_functions(fns, sel_getName(s), error); if (!send) return nil; }
+    struct objc_super sup = { self, [MTLIOAccelDevice class] };
+    id apple = ((id (*)(struct objc_super *, SEL, id, const void *, NSError **))objc_msgSendSuper)(&sup, s, send, info, error);
+    if (!apple) { NVGMTLLog("%s: Apple's linker: %s", sel_getName(s), error && *error ? (*error).localizedDescription.UTF8String : "nil"); return nil; }
+    return [self bridgeAppleLibrary:apple what:sel_getName(s) error:error];
+}
+- (id)newLibraryWithImageFilterFunctionsSPI:(id)fns imageFilterFunctionInfo:(const void *)info error:(NSError **)error
+{ return [self linkCI:_cmd functions:fns info:info error:error]; }
+- (id)newLibraryWithCIFilters:(id)fns imageFilterFunctionInfo:(const void *)info error:(NSError **)error
+{ return [self linkCI:_cmd functions:fns info:info error:error]; }
+- (id<MTLLibrary>)newLibraryWithStitchedDescriptorSPI:(id)d error:(NSError **)error
+{ return [self newLibraryWithStitchedDescriptor:d error:error]; }
 - (void)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d completionHandler:(MTLNewLibraryCompletionHandler)handler
 {
     NSError *e = nil;
