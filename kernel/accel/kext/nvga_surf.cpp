@@ -64,9 +64,12 @@ void nvga_fam_lock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator29lock_busy
 void nvga_fam_unlock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator211unlock_busyEv");
 }
 
-// 0.6.35: 512 (was 256). The table filled when a game opened (K1 14-dic 21:52, 1688 refusals LIMIT in 20 s): every
-// surface WindowServer ever imported kept its slot through WindowServer's grant after the surface was gone.
-#define NVGA_A4_PLANES 512u
+// 0.6.37: the plane table grows on demand, as the reference driver has no fixed table (its video memory lives per
+// resource). It starts at NVGA_A4_PLANES_MIN and doubles when a registration finds it full and reclaiming freed nothing,
+// up to NVGA_A4_PLANES_MAX (kernel memory only, never reached in use). 0.6.33-0.6.35 had 128, 256 and 512 fixed slots,
+// and a game filling them left WindowServer's surfaces on the CPU route (K1 14-dic 21:52).
+#define NVGA_A4_PLANES_MIN 256u
+#define NVGA_A4_PLANES_MAX 16384u
 
 // What NVGA keeps beside each core plane it registered (same index as the core's table).
 struct nvga_a4_side {
@@ -88,12 +91,13 @@ struct nvga_a4 {
     struct nvga_backend be;
     uint32_t (*rm_copy)(void *, uint32_t, uint64_t, uint64_t, int);   // nvga_rm's copy, wrapped by a4_copy
     struct nvga core;
-    struct nvga_plane planes[NVGA_A4_PLANES];
-    struct nvga_a4_side side[NVGA_A4_PLANES];
+    struct nvga_plane *planes;    // cap entries each (0.6.37), the core's table; grown under the family's lock
+    struct nvga_a4_side *side;
+    uint32_t cap;
     IOService *volatile root;     // IOSurfaceRoot, retained
     // A4 2b: IOSurfaces given up under the family's lock, released after it (a4_drain): a last release frees the
     // IOSurface, whose device caches call the family, which takes IOSurface's locks before the family's
-    OSObject *dead[NVGA_A4_PLANES];
+    OSObject **dead;              // cap entries
     uint32_t ndead;
 };
 
@@ -270,6 +274,10 @@ bool nvgak::a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t 
     if (!s)
         return false;
     bzero(s, sizeof(*s));
+    if (!a4_alloc(s, NVGA_A4_PLANES_MIN)) {
+        IOFree(s, sizeof(*s));
+        return false;
+    }
     s->ptrs = *ptrs;
     s->bus = bus, s->slot = slot, s->function = function;
     s->open_status = 0xffffffffu;
@@ -303,7 +311,7 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         s->rm_copy = s->be.copy;
         s->be.copy = a4_copy;
         nvgak::present_attach(a, &s->rm, &s->be);   // A5: scan-out memory and flips (nvga_present.cpp)
-        nvga_init(&s->core, &s->be, s->planes, NVGA_A4_PLANES, NVGA_A4_BUDGET);
+        nvga_init(&s->core, &s->be, s->planes, s->cap, NVGA_A4_BUDGET);
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
           s->rm.gpu_id, s->rm.h_client);
@@ -334,7 +342,7 @@ static IOService *a4_root(struct nvga_a4 *s)
 
 static int plane_slot(struct nvga_a4 *s, uint32_t surface, uint32_t plane)
 {
-    for (uint32_t i = 0; i < NVGA_A4_PLANES; i++)
+    for (uint32_t i = 0; i < s->cap; i++)
         if (s->planes[i].surface == surface && s->planes[i].plane == plane)
             return (int) i;
     return -1;
@@ -430,7 +438,7 @@ static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
     IOMemoryDescriptor *md = surf && id ? nvga_ios_md(surf) : nullptr;
     if (!md)
         return;
-    for (uint32_t k = 0; k < NVGA_A4_PLANES; k++) {
+    for (uint32_t k = 0; k < s->cap; k++) {
         struct nvga_plane *p = &s->planes[k];
         if (p->surface != id || !s->side[k].sys || s->side[k].res || s->side[k].surface || s->side[k].whole == md)
             continue;
@@ -443,6 +451,48 @@ static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
 }
 
 static uint32_t a4_reclaim(struct nvga_a4 *s);
+
+static bool a4_alloc(struct nvga_a4 *s, uint32_t cap)
+{
+    struct nvga_plane *p = (struct nvga_plane *) IOMalloc(sizeof(*p) * cap);
+    struct nvga_a4_side *sd = (struct nvga_a4_side *) IOMalloc(sizeof(*sd) * cap);
+    OSObject **dd = (OSObject **) IOMalloc(sizeof(*dd) * cap);
+    if (!p || !sd || !dd) {
+        if (p) IOFree(p, sizeof(*p) * cap);
+        if (sd) IOFree(sd, sizeof(*sd) * cap);
+        if (dd) IOFree(dd, sizeof(*dd) * cap);
+        return false;
+    }
+    bzero(p, sizeof(*p) * cap); bzero(sd, sizeof(*sd) * cap); bzero(dd, sizeof(*dd) * cap);
+    const uint32_t old = s->cap;
+    if (old) {
+        memcpy(p, s->planes, sizeof(*p) * old);
+        memcpy(sd, s->side, sizeof(*sd) * old);
+        memcpy(dd, s->dead, sizeof(*dd) * s->ndead);
+        IOFree(s->planes, sizeof(*p) * old);
+        IOFree(s->side, sizeof(*sd) * old);
+        IOFree(s->dead, sizeof(*dd) * old);
+    }
+    s->planes = p; s->side = sd; s->dead = dd; s->cap = cap;
+    return true;
+}
+
+// Under the family's lock (0.6.37): doubles the plane table. Planes are named by (surface, plane), never by address,
+// outside one locked call, so moving them is safe; the core is pointed at the new table.
+static bool a4_grow(struct nvga_a4 *s)
+{
+    if (s->cap >= NVGA_A4_PLANES_MAX)
+        return false;
+    const uint32_t old = s->cap, cap = old * 2 > NVGA_A4_PLANES_MAX ? NVGA_A4_PLANES_MAX : old * 2;
+    if (!a4_alloc(s, cap)) {
+        IOLog("NVGA: 0.6.37 A4: sin memoria para crecer la tabla de planos de %u a %u\n", old, cap);
+        return false;
+    }
+    s->core.planes = s->planes; s->core.nplanes = cap;
+    IOLog("NVGA: 0.6.37 A4: tabla de planos de %u a %u\n", old, cap);
+    return true;
+}
+
 static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t plane, task_t task, bool keep)
 {
     a4_drop_stale(s, surf, id);
@@ -460,7 +510,7 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     if (!sub)
         return NVGA_ST_LIMIT;
     uint32_t st = nvga_plane_add(&s->core, id, plane, (uint64_t) (uintptr_t) task, &d, (uint64_t) (uintptr_t) sub);
-    if (st == NVGA_ST_LIMIT && a4_reclaim(s))   // 0.6.35: full of planes only grants keep
+    if (st == NVGA_ST_LIMIT && (a4_reclaim(s) || a4_grow(s)))   // 0.6.35: detached planes back; 0.6.37: else grow
         st = nvga_plane_add(&s->core, id, plane, (uint64_t) (uintptr_t) task, &d, (uint64_t) (uintptr_t) sub);
     int k = st == NVGA_ST_OK ? plane_slot(s, id, plane) : -1;
     if (k < 0) {
@@ -483,7 +533,7 @@ static void a4_defer(struct nvga_a4 *s, OSObject *o)
 {
     if (!o)
         return;
-    if (s->ndead < NVGA_A4_PLANES)
+    if (s->ndead < s->cap)
         s->dead[s->ndead++] = o;
     else
         o->release();   // cannot happen: one per plane slot between two drains; released here rather than leaked
@@ -554,7 +604,7 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force, bool grants_too 
 static uint32_t a4_reclaim(struct nvga_a4 *s)
 {
     uint32_t freed = 0;
-    for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+    for (uint32_t k = 0; k < s->cap; k++)
         if (s->side[k].detached && s->planes[k].surface) {
             a4_sweep(s, k, false, true);
             freed += s->planes[k].surface ? 0 : 1;
@@ -569,7 +619,7 @@ static uint32_t a4_reclaim(struct nvga_a4 *s)
 static uint32_t a4_used(const struct nvga_a4 *s)
 {
     uint32_t n = 0;
-    for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+    for (uint32_t k = 0; k < s->cap; k++)
         n += s->planes[k].surface ? 1 : 0;
     return n;
 }
@@ -581,10 +631,10 @@ void nvgak::a4_reap_detached(NVGAccelerator *a)
     if (!a || !family_lock(a)) return;
     struct nvga_a4 *s = a->a4;
     if (s && s->rm_open) {
-        for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+        for (uint32_t k = 0; k < s->cap; k++)
             if (s->side[k].detached)
                 a4_sweep(s, k, false);
-        if (a4_used(s) > NVGA_A4_PLANES * 3 / 4)
+        if (a4_used(s) > s->cap * 3 / 4)
             a4_reclaim(s);
     }
     family_unlock(a);
@@ -598,7 +648,7 @@ static void a4_task_gone(NVGAccelerator *a, task_t task)
         return;
     if (s->rm_open) {
         nvga_task_gone(&s->core, (uint64_t) (uintptr_t) task);
-        for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+        for (uint32_t k = 0; k < s->cap; k++)
             a4_sweep(s, k, false);
     }
     family_unlock(a);
@@ -612,7 +662,7 @@ void nvgak::a4_stop(NVGAccelerator *a)
         return;
     bool locked = family_lock(a);
     if (s->rm_open) {
-        for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+        for (uint32_t k = 0; k < s->cap; k++)
             a4_sweep(s, k, true);
         nvga_rm_close(&s->rm);
         s->rm_open = false;
@@ -626,6 +676,9 @@ void nvgak::a4_stop(NVGAccelerator *a)
     a->a4 = nullptr;
     if (s->root)
         s->root->release();
+    IOFree(s->planes, sizeof(*s->planes) * s->cap);
+    IOFree(s->side, sizeof(*s->side) * s->cap);
+    IOFree(s->dead, sizeof(*s->dead) * s->cap);
     bzero(s, sizeof(*s));
     IOFree(s, sizeof(*s));
 }
