@@ -1478,6 +1478,18 @@ int nvg_present_after_out(struct nvg_cmd *c, void (*fn)(void *), void *ctx)
     return 0;
 }
 
+/* After this process's own write lock (the copy out): the generation that write left is the image's own, so the next
+ * use does not read the pixels back in (ABI 1.5). A write of someone else in between is lost to this read only if it
+ * came between the unlock and here, and then the seed or the residency still shows it. */
+static void p3_own_gen(struct present_dev *pd, struct nvg_surface_texture *st)
+{
+    struct nvga_surf_state ss = { .surface = st->surface, .plane = st->plane, .status = UINT32_MAX };
+    const int e = pd->k.surf_state ? pd->k.surf_state(pd->k.ctx, &ss) : -1;
+    pthread_mutex_lock(&pd->mu);
+    if (!e && ss.status == NVGA_ST_OK && ss.gen_valid) { st->gen = ss.gen; st->gen_known = 1; } else st->gen_known = 0;
+    pthread_mutex_unlock(&pd->mu);
+}
+
 size_t nvg_present_cpu_outs(struct nvg_cmd *c)
 {
     struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, NULL, NULL);
@@ -1498,6 +1510,7 @@ static void p3_done(void *ctx, struct nvg_cb *cb)
         if (pc->outs[i].locked) {   /* direct: the GPU wrote the pages; the unlock moves the seed to the pixels' own */
             uint32_t after = 0;
             const int e2 = pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 1, &after);
+            p3_own_gen(pd, st);
             pthread_mutex_lock(&pd->mu);
             if (ok && !e2) { st->seed = after; st->synced = 1; } else st->synced = 0;
             pthread_mutex_unlock(&pd->mu);
@@ -1514,6 +1527,7 @@ static void p3_done(void *ctx, struct nvg_cb *cb)
                     memcpy((char *)base + (size_t)y * st->row_bytes, (const char *)b->contents + (size_t)y * tight, tight);
                 uint32_t after = 0;
                 const int e2 = pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 1, &after);
+                p3_own_gen(pd, st);
                 pthread_mutex_lock(&pd->mu);
                 if (!e2) { st->seed = after; st->synced = 1; } else st->synced = 0;   /* seed unknown: copy it back in next */
                 pthread_mutex_unlock(&pd->mu);
@@ -1575,7 +1589,12 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         struct nvga_surf_state ss = { .surface = st->surface, .plane = st->plane, .status = UINT32_MAX };
         const int ste = pd->k.surf_state ? pd->k.surf_state(pd->k.ctx, &ss) : -1;
         const int gpu_newer = !ste && ss.status == NVGA_ST_OK && (ss.valid & NVGA_VALID_VRAM) && !(ss.valid & NVGA_VALID_SYS);
-        j[i].upload = !st->synced || se || now != st->seed || gpu_newer;
+        /* audit 14-dic: NVGA's write generation (ABI 1.5) moves with every write it hears of and never goes back, so a
+         * write a third party's page-off made look old (both copies valid) is still seen */
+        const int gen_ok = !ste && ss.status == NVGA_ST_OK && ss.gen_valid;
+        const int gen_moved = gen_ok && (!st->gen_known || ss.gen != st->gen);
+        j[i].upload = !st->synced || se || now != st->seed || gpu_newer || gen_moved;
+        if (gen_ok) { st->gen = ss.gen; st->gen_known = 1; } else st->gen_known = 0;
         pthread_mutex_unlock(&pd->mu);
         j[i].seed_now = now;
         if (!j[i].upload) continue;

@@ -169,6 +169,14 @@ static void test_dirty_and_cpu(void)
     CHECK(nvga_cpu_unlock(&G, 3, 0) == NVGA_ST_OK && F.copies_on == on + 1);
     s = (struct nvga_surf_state){ .surface = 3 }; nvga_state(&G, &s);
     CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS));
+    /* ABI 1.5: the generation moved with the DIRTY and the write lock, not with the read locks; a page-off between
+     * two reads (both copies valid again) still shows the GPU write a reader missed */
+    CHECK(s.gen_valid == 1 && s.gen == 2);
+    const uint32_t g0 = s.gen;
+    nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);
+    CHECK(nvga_cpu_lock(&G, 3, 0, 0) == NVGA_ST_OK && nvga_cpu_unlock(&G, 3, 0) == NVGA_ST_OK);   /* third party's page-off */
+    s = (struct nvga_surf_state){ .surface = 3 }; nvga_state(&G, &s);
+    CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS) && s.gen == g0 + 1);
 }
 
 static void test_holds(void)

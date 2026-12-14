@@ -327,6 +327,7 @@ void nvga_dirty(struct nvga *g, uint64_t task, int holds_surface, struct nvga_su
     if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
     if (!p->rm_memory || (r->block && r->block != p->block)) { r->status = NVGA_ST_MOVED; g->stats.moved++; return; }
     p->valid = NVGA_VALID_VRAM;   /* the GPU wrote it: the system-memory copy is stale */
+    p->gen++;
     r->status = NVGA_ST_OK;
 }
 
@@ -360,7 +361,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
             h = &p->holds[k];
             if (++g->next_hold == 0) ++g->next_hold;
             h->id = g->next_hold; h->writer = writer; h->task = task; h->t_open = now(g);
-            p->writes++;
+            p->writes++; p->gen++;
             r->hold = h->id; r->status = NVGA_ST_OK;
             return;
         }
@@ -439,6 +440,7 @@ void nvga_state(struct nvga *g, struct nvga_surf_state *s)
         s->surface = surface; s->plane = plane; s->status = NVGA_ST_NO_SURFACE; return;
     }
     s->ready = (uint32_t)(plane_ready(g, p) && !p->cpu_write);
+    s->gen = p->gen; s->gen_valid = 1;
     s->valid = p->valid; s->block = p->block; s->bytes = p->desc.bytes; s->scanout = p->scanout ? 1 : 0;
     s->grants = s->holds_open = s->holds_armed = 0;
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) s->grants++;
@@ -545,7 +547,7 @@ void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     if (!p || !p->rm_memory) return;
     p->valid = NVGA_VALID_VRAM;   /* the kext's copy engine (or BAR1) wrote it: the system-memory copy is stale */
     g->stats.kernel_writes++;
-    p->writes++;
+    p->writes++; p->gen++;
 }
 
 int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
@@ -554,7 +556,7 @@ int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM) || (!(p->valid & NVGA_VALID_SYS) && p->writes)) return 0;
     if (p->scanout || p->kernel_pins || !plane_ready(g, p)) return 0;
     p->valid = NVGA_VALID_SYS;
-    p->writes++;
+    p->writes++; p->gen++;
     return 1;
 }
 
@@ -569,7 +571,7 @@ uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int wri
     uint32_t st = pageoff(g, p, 0);
     if (st) return st;
     p->cpu_locks++;
-    if (write) { p->cpu_write++; p->writes++; }
+    if (write) { p->cpu_write++; p->writes++; p->gen++; }
     return NVGA_ST_OK;
 }
 

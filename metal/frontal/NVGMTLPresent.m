@@ -77,7 +77,21 @@ static int k_vram_fd(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes
     return e > 0 ? e : EIO;
 }
 static void k_vram_close(void *ctx, int fd) { ((struct present_kernel *)ctx)->rt.vram_close(fd); }
-static int k_state(void *ctx, struct nvga_surf_state *s) { return nvga_call(ctx, NVGA_SEL_SURF_STATE, s, sizeof *s); }
+/* ABI 1.5: the 56-byte record carries the plane's write generation; an NVGA before 0.6.39 takes only the 48 bytes of
+ * ABI 1.4 (then gen_valid stays 0 and P3 decides by the seed and the residency, as before) */
+static int k_state(void *ctx, struct nvga_surf_state *s)
+{
+    static _Atomic int v1;
+    if (!atomic_load(&v1)) {
+        struct nvga_surf_state t = *s;
+        if (!nvga_call(ctx, NVGA_SEL_SURF_STATE, &t, sizeof t)) { *s = t; return 0; }
+    }
+    s->gen = 0; s->gen_valid = 0;
+    const int e = nvga_call(ctx, NVGA_SEL_SURF_STATE, s, NVGA_SURF_STATE_V1_SIZE);
+    if (!e && !atomic_exchange(&v1, 1)) NVGMTLLog("presentation: NVGA without the write generation (ABI before 1.5): P3 reads by seed and residency");
+    s->gen = 0; s->gen_valid = 0;
+    return e;
+}
 static int k_dirty(void *ctx, struct nvga_surf_share *r) { return nvga_call(ctx, NVGA_SEL_SURF_DIRTY, r, sizeof *r); }
 static int k_hold(void *ctx, struct nvga_hold_req *r) { return nvga_call(ctx, NVGA_SEL_HOLD, r, sizeof *r); }
 static int k_seed(void *ctx, void *owner, uint32_t *seed) { (void)ctx; *seed = IOSurfaceGetSeed((IOSurfaceRef)owner); return 0; }

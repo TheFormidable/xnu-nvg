@@ -28,7 +28,7 @@
 #include <stdint.h>
 
 #define NVGA_ABI_MAJOR 1u
-#define NVGA_ABI_MINOR 4u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR;
+#define NVGA_ABI_MINOR 5u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR; 5: SURF_STATE gen;
                                4: NVGA_UC_RMT_KIND block */
 
 /* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the reference driver's 'N' 'V'. */
@@ -156,8 +156,15 @@ struct nvga_surf_state {
     uint32_t ready;            /* 1 when no write is outstanding                                            */
     uint32_t scanout;          /* 1 while a display head scans it out                                        */
     uint64_t bytes;
+    /* ABI 1.5 (audit 14-dic, NVGA 0.6.39): a caller that passes the 56-byte record gets the plane's write generation. gen moves at
+     * every write NVGA hears of (DIRTY, a write hold opened, a CPU write lock, the kext's own writes) and never goes
+     * back, so a reader can tell a write it missed even when a page-off made the system copy valid again. A kext
+     * without it refuses the 56-byte record (the caller retries with 48 and has no generation). */
+    uint32_t gen;
+    uint32_t gen_valid;        /* 1: gen is the kext's                                                       */
 };
-_Static_assert(sizeof(struct nvga_surf_state) == 48, "nvga_surf_state");
+#define NVGA_SURF_STATE_V1_SIZE 48u
+_Static_assert(sizeof(struct nvga_surf_state) == 56, "nvga_surf_state");
 
 /* Per display head, since the accelerator started (the telemetry doc 05 §7 asks for). */
 struct nvga_present_stats {

@@ -133,6 +133,8 @@ struct nvga_plane {
     /* 0.6.36 (Angry Birds, K1 14-dic: old frames when WindowServer swaps its buffers): writes NVGA heard of since the
      * plane got its video memory (GPU holds, CPU write locks, the kext's own writes), and flips made without any */
     uint32_t writes, unwritten_flips;
+    /* audit 14-dic: every write NVGA hears of, never reset (writes is reset with new video memory) */
+    uint32_t gen;
 };
 
 enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED = 2 };

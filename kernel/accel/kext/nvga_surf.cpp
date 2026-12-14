@@ -872,14 +872,15 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
     case NVGA_SEL_SURF_EXPORT:
         size = sizeof(r.exp);
         break;
-    case NVGA_SEL_SURF_STATE:
-        size = sizeof(r.state);
+    case NVGA_SEL_SURF_STATE:   // 56 bytes (ABI 1.5, with the generation) or the 48 of earlier callers
+        size = args->structureInputSize == NVGA_SURF_STATE_V1_SIZE ? NVGA_SURF_STATE_V1_SIZE : sizeof(r.state);
         break;
     default:
         return kIOReturnUnsupported;
     }
     if (!sizes(args, size, size))
         return kIOReturnBadArgument;
+    bzero(&r, sizeof(r));
     bcopy(args->structureInput, &r, size);
     id = selector == NVGA_SEL_SURF_EXPORT ? r.exp.surface : selector == NVGA_SEL_SURF_STATE ? r.state.surface : r.share.surface;
     plane = selector == NVGA_SEL_SURF_EXPORT ? r.exp.plane : selector == NVGA_SEL_SURF_STATE ? r.state.plane : r.share.plane;
