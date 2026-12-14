@@ -1,0 +1,4 @@
+23:29:39 open
+23:30:00 shot
+23:30:40 quit
+23:30:55 fin; WindowServer 159
