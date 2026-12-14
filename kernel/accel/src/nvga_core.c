@@ -394,7 +394,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
                 r->status = NVGA_ST_BUSY; return;
             }
         }
-        hold_free(g, h); r->status = NVGA_ST_OK; return;
+        hold_free(g, h); p->gen++; r->status = NVGA_ST_OK; return;   /* the write is over (see plane_ready) */
     default:
         r->status = NVGA_ST_INVALID; return;
     }
@@ -409,7 +409,9 @@ static int plane_ready(struct nvga *g, struct nvga_plane *p)
         if (!h->id) continue;
         if (h->armed) {
             uint64_t v = 0;
-            if (!g->be->sem_read(g->be->ctx, h->sem_ref, &v) && v >= h->value) { hold_free(g, h); continue; }
+            /* the write is done: gen moves again, so a reader that saw it move at the open (and read the pages before the
+             * GPU had written them) reads them again (K1 0648: flicker in every window) */
+            if (!g->be->sem_read(g->be->ctx, h->sem_ref, &v) && v >= h->value) { hold_free(g, h); p->gen++; continue; }
             if (!h->expired && t - h->t_arm > NVGA_HOLD_ARMED_TIMEOUT_NS) {
                 h->expired = 1;
                 lg(g, "hold: GPU value outstanding after deadline; retained", p, h->value, v);
