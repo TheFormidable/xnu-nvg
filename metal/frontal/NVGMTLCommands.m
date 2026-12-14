@@ -304,6 +304,7 @@
  * cycle: the command buffer never deallocated, its queue slot (cq->alive) never came back, and after max_alive (64)
  * buffers nvg_cb_create waited forever (K1 12-dic, scene hang, no Xid). Handlers run from the array's own copy and the
  * array is emptied before they do. */
+static void log_cb_failure(const char *why, NSString *label);
 static NSArray *take_handlers(NVGMTLCommandBuffer *me, NSMutableArray *a)
 {
     os_unfair_lock_lock(&me->_hlock);
@@ -324,12 +325,31 @@ static void on_scheduled(void *ctx, struct nvg_cb *cb)
 }
 static void on_completed(void *ctx, struct nvg_cb *cb)
 {
-    (void)cb;
     NVGMTLCommandBuffer *me = (__bridge_transfer NVGMTLCommandBuffer *)ctx;   /* the reference commit took */
+    if (nvg_cb_status(cb) == NVG_CB_ERROR) log_cb_failure("the GPU or the queue failed it (status Error)", me->_label);
     dispatch_queue_t q = [me->_queue nvgCompletionQueue];
     NSArray *hs = take_handlers(me, me->_completed);
     if (!q) { for (MTLCommandBufferHandler h in hs) h(me); [me->_kept removeAllObjects]; return; }
     dispatch_async(q, ^{ for (MTLCommandBufferHandler h in hs) h(me); [me->_kept removeAllObjects]; });
+}
+
+/* A command buffer that ends in an error was silent: nvg_cmd_fail only kept its text (K1 13-dic, a full-screen game
+ * composed black by WindowServer with no line in its log). Each distinct reason is said once per process (the text
+ * up to its first digit, so sizes and ids do not make new reasons), and the count at 1, 2, 4, ... and every 1024th. */
+static void log_cb_failure(const char *why, NSString *label)
+{
+    static os_unfair_lock lk = OS_UNFAIR_LOCK_INIT;
+    static uint64_t seen[64]; static unsigned nseen; static uint64_t total;
+    uint64_t h = 1469598103934665603ull;
+    for (const char *c = why ? why : ""; *c && !(*c >= '0' && *c <= '9'); c++) h = (h ^ (uint8_t)*c) * 1099511628211ull;
+    os_unfair_lock_lock(&lk);
+    const uint64_t n = ++total;
+    int fresh = 1;
+    for (unsigned i = 0; i < nseen; i++) if (seen[i] == h) { fresh = 0; break; }
+    if (fresh && nseen < 64) seen[nseen++] = h; else if (fresh) fresh = 0;
+    os_unfair_lock_unlock(&lk);
+    if (fresh || !(n & (n - 1)) || !(n % 1024))
+        NVGMTLLog("command buffer %s failed (%llu so far in this process): %s", label.UTF8String ?: "", (unsigned long long)n, why ? why : "?");
 }
 
 - (void)enqueue { if (!_committed) nvg_cb_enqueue(_cb); }
@@ -344,6 +364,8 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     nvg_cmd_commit_hooks(_nvcmd);   /* the packages' last work before submission (a failure is the command buffer's error) */
     if (nvg_cmd_error(_nvcmd) && !_encodeError)
         _encodeError = NVGMTLError(MTLCommandBufferErrorInvalidResource, @"command buffer %@: %s", _label ?: @"", nvg_cmd_error_text(_nvcmd));
+    if (_encodeError)
+        log_cb_failure(nvg_cmd_error(_nvcmd) ? nvg_cmd_error_text(_nvcmd) : _encodeError.localizedDescription.UTF8String, _label);
     nvg_cb_on_scheduled(_cb, on_scheduled, (__bridge void *)self);
     nvg_cb_on_completed(_cb, on_completed, (__bridge_retained void *)self);
     if (nvg_cb_commit(_cb)) {
