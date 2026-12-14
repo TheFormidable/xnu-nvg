@@ -7,6 +7,7 @@
 #import <objc/runtime.h>
 #include <string.h>
 #include "air2nvvm_api.h"
+#include <CommonCrypto/CommonDigest.h>
 #include <pthread.h>
 #include "nvg_binding_abi.h"
 #include "nvg_s3_pipeline.h"
@@ -179,6 +180,8 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
 
 @implementation NVGMTLFunction {
     NSDictionary *_visRefl;   /* nvg_visible_reflection, or NSNull */
+    uint8_t _bitCodeHash[CC_SHA256_DIGEST_LENGTH];
+    BOOL _hashed;
     NVGMTLLibrary *_library;   /* Apple's reflection (apple_reflection) */
     id _apple;
     NVGMTLDevice *_device;
@@ -212,6 +215,23 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     @synchronized (self) {
         if (!_visRefl) _visRefl = nvg_visible_reflection(_air, _name) ?: (id)[NSNull null];
         return _visRefl == (id)[NSNull null] ? nil : _visRefl;
+    }
+}
+/* MTLFunction's private -bitCodeHash: a pointer to the 32-byte SHA-256 of the function's bitcode, which CoreImage
+ * (CI::MetalKernel::MetalKernel) copies as its kernel cache key without a nil check (the zero stub crashed Preview
+ * right after the reflection, K1 14-dic). The AIR this function compiles, with its constant values, decides it. */
+- (const uint8_t *)bitCodeHash
+{
+    @synchronized (self) {
+        if (!_hashed) {
+            CC_SHA256_CTX c;
+            CC_SHA256_Init(&c);
+            CC_SHA256_Update(&c, _air.bytes, (CC_LONG)_air.length);
+            if (_fc.length) { const char *f = _fc.UTF8String; CC_SHA256_Update(&c, f, (CC_LONG)strlen(f)); }
+            CC_SHA256_Final(_bitCodeHash, &c);
+            _hashed = YES;
+        }
+        return _bitCodeHash;
     }
 }
 - (NSArray *)arguments { return self.visibleReflection[@"args"] ?: @[]; }
