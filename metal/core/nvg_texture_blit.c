@@ -32,19 +32,30 @@ static int copy_aspect(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t 
     return 0;
 }
 
-static int region_in(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], const uint32_t s[3])
+/* Metal sizes a block-compressed region in whole blocks, so a region of a level smaller than a block (BC3 mip 2x2 copied
+ * as 4x4) or one that ends in a partial block at the edge is legal and runs past the level by less than a block. Vulkan
+ * wants such an extent cut at the level's edge (VkBufferImageCopy/VkImageCopy: offset+extent equal to the subresource
+ * size), so v gets the size Vulkan is given: s cut at the edge, the same blocks. */
+static int region_in(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], const uint32_t s[3],
+                     uint32_t v[3])
 {
     const struct nvg_texfmt *f = &tpkg(t)->fmt;
     uint32_t sl = t->desc.type == NVG_TEX_3D ? 1 : t->layers;
     uint32_t w = nvg_tex_dim(t->desc.width, mip), h = nvg_tex_dim(t->desc.height, mip);
     uint32_t d = t->desc.type == NVG_TEX_3D ? nvg_tex_dim(t->desc.depth, mip) : 1;
-    if (mip >= t->mips || slice >= sl || o[0] > w || s[0] > w - o[0] || o[1] > h || s[1] > h - o[1] || o[2] > d || s[2] > d - o[2]) {
+    v[0] = s[0]; v[1] = s[1]; v[2] = s[2];
+    if (f->block_w > 1 && mip < t->mips && o[0] < w && o[1] < h) {
+        uint32_t bw = (w + f->block_w - 1) / f->block_w * f->block_w, bh = (h + f->block_h - 1) / f->block_h * f->block_h;
+        if (s[0] > w - o[0] && s[0] <= bw - o[0]) v[0] = w - o[0];
+        if (s[1] > h - o[1] && s[1] <= bh - o[1]) v[1] = h - o[1];
+    }
+    if (mip >= t->mips || slice >= sl || o[0] > w || v[0] > w - o[0] || o[1] > h || v[1] > h - o[1] || o[2] > d || s[2] > d - o[2]) {
         nvg_cmd_fail(c, -1, "blit region (%u,%u,%u)+(%u,%u,%u) at level %u slice %u outside %s %ux%ux%u", o[0], o[1], o[2], s[0], s[1],
                      s[2], mip, slice, f->name, w, h, d);
         return -1;
     }
-    if (f->block_w > 1 && (o[0] % f->block_w || o[1] % f->block_h || ((o[0] + s[0]) % f->block_w && o[0] + s[0] != w) ||
-                           ((o[1] + s[1]) % f->block_h && o[1] + s[1] != h))) {
+    if (f->block_w > 1 && (o[0] % f->block_w || o[1] % f->block_h || ((o[0] + v[0]) % f->block_w && o[0] + v[0] != w) ||
+                           ((o[1] + v[1]) % f->block_h && o[1] + v[1] != h))) {
         nvg_cmd_fail(c, -1, "blit region of %s is not whole blocks", f->name);
         return -1;
     }
@@ -97,10 +108,18 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
         nvg_cmd_fail(c, -1, "copy between %s and %s: texels of different sizes", fs->name, fd->name); return;
     }
     if (src->desc.sample_count != dst->desc.sample_count) { nvg_cmd_fail(c, -1, "copy between different sample counts"); return; }
+    uint32_t ve[3], vd[3];
     if (nvg_tex_aspect(src) != nvg_tex_aspect(dst)) { nvg_cmd_fail(c, -1, "copy between %s and %s: different aspects", fs->name, fd->name); return; }
     if (image_copy_compatible(c, src, dst) ||
-        region_in(c, src, src_slice, src_mip, so, size) || region_in(c, dst, dst_slice, dst_mip, dof, size)) return;
+        region_in(c, src, src_slice, src_mip, so, size, ve) || region_in(c, dst, dst_slice, dst_mip, dof, size, vd)) return;
     if (!size[0] || !size[1] || !size[2]) return;
+    /* Vulkan has one extent for both ends: a partial block cut at the edge of one level only (a full block of a large level
+     * into a level smaller than a block) has none that is legal at both */
+    if (ve[0] != vd[0] || ve[1] != vd[1]) {
+        nvg_cmd_fail(c, -1, "copy of %s: a partial block that ends at the edge of only one of the two levels", fs->name);
+        return;
+    }
+    const uint32_t *ext = ve;
     uint32_t sm = nvg_tex_mip(src, src_mip), sl = nvg_tex_layer(src, src_slice);
     uint32_t dm = nvg_tex_mip(dst, dst_mip), dl = nvg_tex_layer(dst, dst_slice);
     int same = src->image == dst->image && sm == dm && sl == dl;
@@ -120,7 +139,7 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
     }
     VkImageAspectFlags as = nvg_tex_aspect(src);
     VkImageCopy r = { { as, sm, sl, 1 }, { (int32_t)so[0], (int32_t)so[1], (int32_t)so[2] },
-                      { as, dm, dl, 1 }, { (int32_t)dof[0], (int32_t)dof[1], (int32_t)dof[2] }, { size[0], size[1], size[2] } };
+                      { as, dm, dl, 1 }, { (int32_t)dof[0], (int32_t)dof[1], (int32_t)dof[2] }, { ext[0], ext[1], ext[2] } };
     VkImageCopy copies[2] = { r, r };
     uint32_t count = 1;
     if (as == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) {
@@ -181,9 +200,9 @@ static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
     if (c->error || !tdc(c)) return -1;
     if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
     nvg_tex_pin(c, t);   /* the pager keeps its hands off the image until this command buffer is done */
-    VkImageAspectFlags as; uint32_t bpb;
+    VkImageAspectFlags as; uint32_t bpb, v[3];
     if (transfer_usage(c, t, to_texture ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||
-        copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s)) return -1;
+        copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s, v)) return -1;
     const struct nvg_texfmt *f = &tpkg(t)->fmt;
     if (t->desc.sample_count > 1) { nvg_cmd_fail(c, -1, "a buffer copy of a multisample texture"); return -1; }
     uint64_t row = (((uint64_t)s[0] + f->block_w - 1) / f->block_w) * bpb;
@@ -220,7 +239,7 @@ static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
     if (nvg_cmd_point(c, u, 2)) return -1;
     *out = (VkBufferImageCopy){ off, (uint32_t)(bpr / bpb * f->block_w), s[2] > 1 ? (uint32_t)(bpi / bpr * f->block_h) : 0,
                                 { as, nvg_tex_mip(t, mip), nvg_tex_layer(t, slice), 1 }, { (int32_t)o[0], (int32_t)o[1], (int32_t)o[2] },
-                                { s[0], s[1], s[2] } };
+                                { v[0], v[1], v[2] } };
     return 0;
 }
 
