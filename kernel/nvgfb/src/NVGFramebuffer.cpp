@@ -32,6 +32,7 @@
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
 #include "nvgfb_dtrot.h"
+#include <libkern/OSByteOrder.h>
 /* IOGraphicsTypesPrivate.h: a detailed timing carries its mode id in its first word (detailedTimingModeID, named
  * __reservedA[0] in the public header); read by offset so either spelling of the SDK builds */
 static_assert(offsetof(IODetailedTimingInformationV2, horizontalScaledInset) == 12, "IODetailedTimingInformationV2 layout");
@@ -146,6 +147,9 @@ class NVGFramebuffer : public IOFramebuffer {
     NvU32 fNDt = 0;
     IODisplayModeID fCurDtId = 0;                   /* the rotated timing on the head, 0: a plain mode */
     int dtSlot(IODisplayModeID id) const;
+    UInt32 fXform = 0;                              /* IOFBTransform's rotation bits as IOGraphics last stored them */
+    bool fRotSizesOurs = false;                     /* the display's scale-resolutions were put there by us */
+    void publishRotatedSizes();
     NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
     bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
     static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
@@ -236,6 +240,19 @@ private:
     NvU32 modeIndex(IODisplayModeID id) const;
 
 public:
+    using IOFramebuffer::setProperty;
+    /* IOGraphics stores the rotation the user picked in IOFBTransform (setTransform) before it probes again: that is when
+     * CoreDisplay must find the turned sizes, or it lays a portrait desktop unturned in the middle of the raster
+     * (K1 13-dic: two side bars, desktop upright in the centre) */
+    bool setProperty(const OSSymbol *key, OSObject *value) override {
+        const bool r = IOFramebuffer::setProperty(key, value);
+        if (fXformArg && key && key->isEqualTo("IOFBTransform")) {
+            OSNumber *n = OSDynamicCast(OSNumber, value);
+            const UInt32 t = n ? (UInt32)(n->unsigned64BitValue() & 0xf) : 0;
+            if (t != fXform) { fXform = t; publishRotatedSizes(); }
+        }
+        return r;
+    }
     IOReturn validateDetailedTiming(void *description, IOByteCount size) override;
     IOReturn setDetailedTimings(OSArray *array) override;
     bool start(IOService *provider) override;
@@ -1444,6 +1461,53 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
     setProperty(kIOFBDetailedTimingsKey, array);
     FBLOG("setDetailedTimings: %u timings from macOS, %u rotated kept", (unsigned)offered, (unsigned)kept);
     return kIOReturnSuccess;
+}
+
+/* CoreDisplay only builds rotated timings for the desktop sizes the display offers: with the axes swapped, give the
+ * display nub (IODisplayConnect's child) the native raster as a scale resolution, which CoreDisplay turns; take back
+ * only what this driver put there, so a display override's own HiDPI sizes stay. */
+void NVGFramebuffer::publishRotatedSizes()
+{
+    NvU32 w = 0, h = 0;
+    readGated([&]() -> IOReturn {
+        const struct nvgfb_display *p = activeDisplay();
+        if (p && p->native < p->nmodes) { w = p->modes[p->native].width; h = p->modes[p->native].height; }
+        return kIOReturnSuccess;
+    });
+    IORegistryEntry *disp = nullptr;
+    if (OSIterator *it = getChildIterator(gIOServicePlane)) {
+        while (OSObject *o = it->getNextObject()) {
+            IORegistryEntry *e = OSDynamicCast(IORegistryEntry, o);
+            if (e && e->metaCast("IODisplayConnect")) { disp = e->getChildEntry(gIOServicePlane); break; }
+        }
+        it->release();
+    }
+    if (!disp) { FBLOG("rotation 0x%x: no display nub for the turned sizes", (unsigned)fXform); return; }
+    const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
+    OSObject *ao = disp->copyProperty("IODisplayAttributes");
+    OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);
+    if (!attrs) { if (ao) ao->release(); FBLOG("rotation 0x%x: the display has no attributes yet", (unsigned)fXform); return; }
+    const bool have = attrs->getObject("scale-resolutions") != nullptr;
+    if (!want && (!have || !fRotSizesOurs)) { attrs->release(); return; }
+    OSDictionary *d = OSDictionary::withDictionary(attrs);
+    attrs->release();
+    if (!d) return;
+    if (!want) d->removeObject("scale-resolutions");
+    else {
+        /* entry: width, height, flags, 0, mode flags, big endian (the layout of a display override's scale-resolutions) */
+        const UInt32 e[5] = { OSSwapHostToBigInt32(w), OSSwapHostToBigInt32(h), OSSwapHostToBigInt32(0x3), 0,
+                              OSSwapHostToBigInt32(kDisplayModeValidForMirroringFlag) };
+        OSData *od = OSData::withBytes(e, sizeof e);
+        OSArray *a = od ? OSArray::withObjects((const OSObject **)&od, 1) : nullptr;
+        if (od) od->release();
+        if (!a) { d->release(); return; }
+        d->setObject("scale-resolutions", a);
+        a->release();
+    }
+    fRotSizesOurs = want;
+    disp->setProperty("IODisplayAttributes", d);
+    d->release();
+    FBLOG("rotation 0x%x: scale-resolutions %s (%ux%u)", (unsigned)fXform, want ? "offered" : "withdrawn", w, h);
 }
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }
