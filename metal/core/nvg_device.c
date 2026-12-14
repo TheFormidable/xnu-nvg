@@ -14,7 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
-#include <syslog.h>
+#include "../../include/nvg_log.h"
 #endif
 
 /* types shared with the other nvg-core files: nvg_device_internal.h */
@@ -83,7 +83,7 @@ static void size_probe(struct nvg_device *d, uint32_t type, const char *when)
     }
     fprintf(stderr, "nvg: sizes of type %u %s (MiB, p: no device address):%s\n", type, when, line);
 #ifdef __APPLE__
-    syslog(LOG_NOTICE, "NVGMetal: sizes of type %u %s (MiB, p: no device address):%s", type, when, line);
+    nvg_log("NVGMetal: sizes of type %u %s (MiB, p: no device address):%s", type, when, line);
 #endif
 }
 /* K1 24H241 (16:03-16:47): a 63 MiB buffer and a 4K RGBA16F image were refused with no refusal of the facade. Say what
@@ -111,7 +111,7 @@ static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, Vk
     fprintf(stderr, "nvg: vkAllocateMemory of %llu bytes (type %u, heap %u) answered %d;%s\n", (unsigned long long)size, type,
             type < d->mem.memoryTypeCount ? d->mem.memoryTypes[type].heapIndex : 99, r, heaps);
 #ifdef __APPLE__
-    syslog(LOG_NOTICE, "NVGMetal: vkAllocateMemory of %llu bytes (type %u, heap %u) answered %d;%s", (unsigned long long)size, type,
+    nvg_log("NVGMetal: vkAllocateMemory of %llu bytes (type %u, heap %u) answered %d;%s", (unsigned long long)size, type,
            type < d->mem.memoryTypeCount ? d->mem.memoryTypes[type].heapIndex : 99, r, heaps);
 #endif
 }
@@ -920,8 +920,8 @@ static int alloc_retry(struct nvg_device *d, uint32_t type, uint64_t size, uint6
             fprintf(stderr, "nvg: allocation of %llu bytes (type %u) rescued after %ld ms and %d collections\n",
                     (unsigned long long)size, type, ms, tries);
 #ifdef __APPLE__
-            /* in WindowServer stderr goes nowhere: the unified log is where NVGMTLLog writes (syslog) */
-            syslog(LOG_NOTICE, "NVGMetal: allocation of %llu bytes (type %u) rescued after %ld ms and %d collections",
+            /* in WindowServer stderr goes nowhere: the unified log is where NVGMTLLog writes (os_log) */
+            nvg_log("NVGMetal: allocation of %llu bytes (type %u) rescued after %ld ms and %d collections",
                    (unsigned long long)size, type, ms, tries);
 #endif
             return 0;

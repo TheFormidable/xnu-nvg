@@ -12,7 +12,7 @@
 #include <string.h>
 #include <stdatomic.h>
 #ifdef __APPLE__
-#include <syslog.h>
+#include "../include/nvg_log.h"
 #endif
 
 /* whether a key=value field such as " rc=" or " status=0x" holds something other than zero */
@@ -48,9 +48,9 @@ NVG_NOTE_SHARED unsigned nvg_note_head, nvg_note_count, nvg_note_seen;
 static void nvg_note_flush_locked(const char *why)
 {
     if (!nvg_note_count) return;
-    syslog(LOG_NOTICE, "NVGMetal facade: the %u calls before (%s):", nvg_note_count, why);
+    nvg_log("NVGMetal facade: the %u calls before (%s):", nvg_note_count, why);
     unsigned first = (nvg_note_head + NVG_NOTE_RING - nvg_note_count) % NVG_NOTE_RING;
-    for (unsigned i = 0; i < nvg_note_count; i++) syslog(LOG_NOTICE, "NVGMetal facade   %s", nvg_note_ring[(first + i) % NVG_NOTE_RING]);
+    for (unsigned i = 0; i < nvg_note_count; i++) nvg_log("NVGMetal facade   %s", nvg_note_ring[(first + i) % NVG_NOTE_RING]);
     nvg_note_count = 0;
 }
 static void nvg_note_flush(const char *why) __attribute__((unused));
@@ -105,7 +105,7 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
             unsigned k = nvg_note_seen++;
             if (k < 256 || (k % 256) == 0) {
                 nvg_note_flush_locked("a refusal");
-                syslog(LOG_NOTICE, "NVGMetal facade #%u: %s", k + 1, line);
+                nvg_log("NVGMetal facade #%u: %s", k + 1, line);
             }
         } else {
             snprintf(nvg_note_ring[nvg_note_head], NVG_NOTE_LINE, "%s", line);

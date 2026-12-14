@@ -13,7 +13,7 @@
 #import <IOKit/IOKitLib.h>
 #include <dlfcn.h>
 #include <stdarg.h>
-#include <syslog.h>
+#include "../../include/nvg_log.h"
 #include <unistd.h>
 #include "nvg_frontal.h"
 #include "nvg_shader_cache.h"
@@ -22,7 +22,7 @@ void NVGMTLLog(const char *fmt, ...)
 {
     char t[1280];
     va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
-    syslog(LOG_NOTICE, "NVGMetal: %s", t);
+    nvg_log("NVGMetal: %s", t);
 }
 
 NSError *NVGMTLError(NSInteger code, NSString *fmt, ...)

@@ -12,7 +12,7 @@
  *   --runtime PATH the runtime to open (default: the installed bundle's Contents/MacOS/libnvg_vulkan.dylib)
  * Each step prints, before it starts and with stdout unbuffered (an abort inside Metal shows which step it was), how
  * many devices there are and for each its class, registryID, pointer and name, and which entries repeat a device by
- * pointer or by registryID, in the same list or in an earlier step. NVGMetal's own log lines ("NVGMetal: ...", syslog)
+ * pointer or by registryID, in the same list or in an earlier step. NVGMetal's own log lines ("NVGMetal: ...", os_log)
  * also go to stderr: openlog(LOG_PERROR) before any device. Also prints the process's code-signing flags (hardened
  * runtime, library validation: for the ad hoc + runtime variant that stands in for WindowServer) and the accelerator
  * services with a MetalPluginName. Public Metal, IOKit and libc only; nothing is installed or changed. */
@@ -175,8 +175,8 @@ int main(int argc, char **argv)
             else if (!strcmp(argv[i], "--runtime") && i + 1 < argc) rt = argv[++i];
             else { fprintf(stderr, "usage: %s [--copy-first | --runtime-only] [--runtime PATH]\n", argv[0]); return 2; }
         }
-        /* NVGMetal logs through syslog(LOG_NOTICE, "NVGMetal: ..."): LOG_PERROR copies this process's lines to stderr */
-        openlog("nvgmetal_devices", LOG_PID | LOG_PERROR, LOG_USER);
+        /* NVGMetal logs through os_log (include/nvg_log.h): NVG_LOG_STDERR copies this process's lines to stderr */
+        setenv("NVG_LOG_STDERR", "1", 1);
         printf("nvgmetal_devices: pid %d, mode %s\n", getpid(), rt_only ? "runtime-only" : copy_first ? "copy-first" : "default");
         codesign_flags();
         accelerators();
