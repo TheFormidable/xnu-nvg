@@ -24,6 +24,10 @@ int main(void)
     CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* scaled: head scaler */
     r.scaler_flags = 0; r.h_scaled = 2880; r.v_scaled = 1620;
     CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* HiDPI/DSR: refused */
+    r.h_scaled = 0; r.v_scaled = 0;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0);                          /* plain base timing: accepted */
+    r.h_scaled = 1920; r.v_scaled = 1080;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0);                          /* desktop = raster: accepted */
     r.scaler_flags = NVGFB_SCALE_SWAP_AXES; r.h_scaled = r.v_scaled = 0;
     CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* rotation needs the size */
     r.h_scaled = 1080; r.v_scaled = 1920; r.borders = 2;
