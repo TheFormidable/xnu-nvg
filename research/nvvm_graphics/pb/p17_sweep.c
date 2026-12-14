@@ -10,7 +10,7 @@
  * NNN-<model>-cNNN and keeps the driver from reusing an earlier compile. Dynamic rendering: no render pass objects.
  * tools/state_sweep.py joins the two. Included by test_pipeline_binary.c. */
 
-enum { SW_F = 1, SW_U, SW_R, SW_D, SW_K, SW_Z, SW_N };   /* fragment shader: swf, swu, swr, swd, swk, swz, swn; 0 none (rasterizer discard) */
+enum { SW_F = 1, SW_U, SW_R, SW_D, SW_K, SW_Z, SW_N, SW_A, SW_B, SW_C, SW_E, SW_G, SW_H };   /* fragment shader: swf, swu, swr, swd, swk, swz, swn, swa, swb, swc, swe, swg, swh; 0 none (rasterizer discard) */
 struct sw_cfg {
     const char *what;
     int fs;
@@ -74,6 +74,13 @@ static const struct sw_cfg sw_cfgs[] = {
     { "1 RGBA8 + D16 test only (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D16_UNORM, 0, 1 },
     { "1 RGBA8 4x + D32S8 write+stencil (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, 1, 1, 0, 0, VK_SAMPLE_COUNT_4_BIT },
     { "1 RGBA8 4x (swn)", SW_N, 1, { RGBA8 }, { F4 }, 0, 0, 0, 0, 0, 0, 0, VK_SAMPLE_COUNT_4_BIT },
+    /* pb32c: which gl_FragCoord component adds the property of slot 19 (seen with .zw in pb32b) */
+    { "1 RGBA8 (swa: FragCoord.x, o1)", SW_A, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 (swb: FragCoord.z, o1)", SW_B, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 (swc: FragCoord.w, o1)", SW_C, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 (swe: FragCoord.z, o2)", SW_E, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 (swg: FragCoord.z, flat o0)", SW_G, 1, { RGBA8 }, { F4 } },
+    { "1 RGBA8 (swh: FragCoord.z alone)", SW_H, 1, { RGBA8 }, { F4 } },
 };
 
 /* a copy of the module with every "main" (OpEntryPoint and OpName: the words 'main', 0) renamed */
@@ -91,7 +98,9 @@ static int p17(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa) {
     VkPipelineLayout pl; if (CreatePipelineLayout(dev, &plci, NULL, &pl)) FAIL("P17 pipeline layout");
     static const struct { const uint32_t *p; size_t n; } fsrc[] = { { NULL, 0 }, { swf_spv, sizeof swf_spv }, { swu_spv, sizeof swu_spv },
         { swr_spv, sizeof swr_spv }, { swd_spv, sizeof swd_spv }, { swk_spv, sizeof swk_spv },
-        { swz_spv, sizeof swz_spv }, { swn_spv, sizeof swn_spv } };
+        { swz_spv, sizeof swz_spv }, { swn_spv, sizeof swn_spv },
+        { swa_spv, sizeof swa_spv }, { swb_spv, sizeof swb_spv }, { swc_spv, sizeof swc_spv }, { swe_spv, sizeof swe_spv },
+        { swg_spv, sizeof swg_spv }, { swh_spv, sizeof swh_spv } };
     int bad = 0; unsigned n = sizeof sw_cfgs / sizeof *sw_cfgs;
     for (unsigned k = 0; k < n; k++) {
         const struct sw_cfg *f = &sw_cfgs[k];

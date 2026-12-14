@@ -1261,6 +1261,17 @@ int nvg_vdec_decode(nvg_vdec *d, const uint8_t *sample, size_t n, int annexb, ui
     return rc;
 }
 
+int nvg_vdec_drain(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t wl)
+{
+    nvg_out o[NVG_DPB_MAX_OUT]; int no = 0, nf = 0;
+    say(why, wl, "ok");
+    if (!d->have_stream || d->frame_codec) { *nout = 0; return 0; }
+    nvg_dpb_drain(&d->dpb, o, &no);
+    hold_out(d, o, no, out, &nf, NVG_DPB_MAX_OUT);
+    *nout = nf;
+    return 0;
+}
+
 int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t wl)
 {
     nvg_out o[NVG_DPB_MAX_OUT]; int no = 0, nf = 0;
