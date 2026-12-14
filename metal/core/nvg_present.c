@@ -1478,6 +1478,12 @@ int nvg_present_after_out(struct nvg_cmd *c, void (*fn)(void *), void *ctx)
     return 0;
 }
 
+size_t nvg_present_cpu_outs(struct nvg_cmd *c)
+{
+    struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, NULL, NULL);
+    return pc ? pc->nouts : 0;
+}
+
 /* the command buffer has completed: the images it wrote go to the planes' pages, then the work queued after them */
 static void p3_done(void *ctx, struct nvg_cb *cb)
 {

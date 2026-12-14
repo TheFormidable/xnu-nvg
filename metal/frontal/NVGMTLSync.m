@@ -21,6 +21,8 @@
 #import "NVGMTLInternal.h"
 #import <objc/runtime.h>
 #include "nvg_sync.h"
+#include "nvg_present.h"
+#include <stdatomic.h>
 #import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
 #include "nvg_render.h"
@@ -113,7 +115,7 @@ static MTLSharedEventListener *bridge_listener(void)
 }
 
 /* one bridged signal: the Apple event and its value, until the command buffer's work before it completes */
-@interface NVGMTLBridgeSignal : NSObject
+@interface NVGMTLBridgeSignal : NSObject { @public _Atomic int deferred; }
 @property (nonatomic, strong) id<MTLSharedEvent> event;
 @property (nonatomic) uint64_t value;
 @end
@@ -122,6 +124,7 @@ static MTLSharedEventListener *bridge_listener(void)
 static void bridge_fire(void *ctx, int status)
 {
     NVGMTLBridgeSignal *b = (__bridge_transfer NVGMTLBridgeSignal *)ctx;
+    if (atomic_load(&b->deferred)) return;      /* NVGMTLBridgeCommit moved it after the CPU route's copies out */
     if (status) {   /* the device was lost or destroyed before the work ran: the value is not signaled (as in Metal) */
         NVGMTLLog("encodeSignalEvent %llu on a shared event: not signaled, the work before it never completed",
                   (unsigned long long)b.value);
@@ -140,6 +143,7 @@ static void bridge_signal(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64
     if (nvg_cmd_signal_event(cb.cmd, t, 1)) { nvg_event_release(t); return; }   /* failure recorded in the buffer */
     NVGMTLBridgeSignal *b = [NVGMTLBridgeSignal new];
     b.event = ev; b.value = value;
+    bridge_remember(cb, b);
     void *ctx = (__bridge_retained void *)b;
     if (nvg_event_notify(t, 1, bridge_fire, ctx)) {
         (void)(__bridge_transfer NVGMTLBridgeSignal *)ctx;
@@ -147,6 +151,40 @@ static void bridge_signal(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64
                                                                      @"watcher did not take the notification")];
     }
     nvg_event_release(t);                        /* the command buffer and the notification keep their references */
+}
+
+/* The bridged signals of a command buffer, until its commit (NVGMTLBridgeCommit). */
+static char bridge_key;
+static void bridge_remember(NVGMTLCommandBuffer *cb, NVGMTLBridgeSignal *b)
+{
+    NSMutableArray *l = objc_getAssociatedObject(cb, &bridge_key);
+    if (!l) { l = [NSMutableArray new]; objc_setAssociatedObject(cb, &bridge_key, l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    [l addObject:b];
+}
+static void bridge_after(void *ctx)
+{
+    NVGMTLBridgeSignal *b = (__bridge_transfer NVGMTLBridgeSignal *)ctx;
+    b.event.signaledValue = b.value;
+}
+/* After the commit hooks, before submission: when the command buffer writes IOSurface planes by the CPU route (P3), the
+ * pixels reach the plane's pages only after the GPU, on the completion thread. Another process (WindowServer) that waits
+ * on the shared event must not be woken before that, or it reads the old pixels: every bridged signal of this command
+ * buffer then fires after the copies out (nvg_present_after_out), as a drawable of a P3 texture does. Without copies
+ * out the signals stay where they are (at the GPU's point of the signal). */
+void NVGMTLBridgeCommit(NVGMTLCommandBuffer *cb, struct nvg_cmd *c)
+{
+    NSMutableArray *l = objc_getAssociatedObject(cb, &bridge_key);
+    if (!l) return;
+    objc_setAssociatedObject(cb, &bridge_key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!c || !nvg_present_cpu_outs(c)) return;
+    for (NVGMTLBridgeSignal *b in l) {
+        atomic_store(&b->deferred, 1);
+        void *ctx = (__bridge_retained void *)b;
+        if (nvg_present_after_out(c, bridge_after, ctx)) {   /* no memory: the signal stays at the GPU's point */
+            (void)(__bridge_transfer NVGMTLBridgeSignal *)ctx;
+            atomic_store(&b->deferred, 0);
+        }
+    }
 }
 static void bridge_wait(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t value)
 {
