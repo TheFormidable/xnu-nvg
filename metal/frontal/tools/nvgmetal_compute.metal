@@ -47,3 +47,18 @@ kernel void probe_levels(texture2d<uint, access::read_write> t [[texture(0)]], d
         if (g.x < w && g.y < w) out[k * 256 + g.y * 16 + g.x] = t.read(g, l).x + 1u;
     }
 }
+
+// the same through an argument buffer (Tier 2: the texture's gpuResourceID in a device buffer, useResource)
+struct LevelsArgs { texture2d<uint, access::read_write> t; };
+kernel void probe_levels_ab(device const LevelsArgs &a [[buffer(2)]], device const uint *lod [[buffer(0)]],
+                            device uint *out [[buffer(1)]], uint2 g [[thread_position_in_grid]])
+{
+    for (uint k = 0; k < 4; k++) {
+        uint l = lod[0] + k, w = 16u >> l;
+        if (g.x < w && g.y < w) a.t.write(uint4(l << 16 | g.y << 8 | g.x, 0, 0, 0), g, l);
+    }
+    for (uint k = 0; k < 4; k++) {
+        uint l = lod[0] + k, w = 16u >> l;
+        if (g.x < w && g.y < w) out[k * 256 + g.y * 16 + g.x] = a.t.read(g, l).x + 1u;
+    }
+}

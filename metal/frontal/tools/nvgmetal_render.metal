@@ -25,3 +25,16 @@ fragment float4 probe_fragment(probe_out in [[stage_in]], constant float4 &tint 
 {
     return in.color * tint;
 }
+
+// vertex-levels (nvgmetal_render.m): a vertex function reads a read_write texture at the level a buffer gives (the
+// heap's storage images in a vertex stage); the colour carries the texel, the fragment passes it through
+vertex probe_out probe_vertex_levels(uint vid [[vertex_id]], texture2d<uint, access::read_write> t [[texture(0)]],
+                                     constant uint &lod [[buffer(0)]])
+{
+    probe_out o;
+    float2 p = float2((vid << 1) & 2, vid & 2);
+    o.position = float4(p * 2.0 - 1.0, 0.5, 1.0);
+    o.color = float4(float(t.read(uint2(0, 0), lod).x) / 255.0, 0, 0, 1);
+    return o;
+}
+fragment float4 probe_fragment_pass(probe_out in [[stage_in]]) { return in.color; }

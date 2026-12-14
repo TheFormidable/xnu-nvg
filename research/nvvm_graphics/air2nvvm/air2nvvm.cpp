@@ -459,7 +459,7 @@ struct Ctx {
   // value it was loaded from is the heap index, as MetalTest's SPIR-V translator reads it (n7g argumentOracle): a
   // texture's low 17 bits (0 selects 1) in the image heap at set 2 binding 0, a sampler's low 11 bits in the sampler
   // heap at set 2 binding 1. The driver's SASS reads the latter from constant bank 3 (record word 28 = 3).
-  Value *dynHandle(const TexInfo &t) {
+  Value *dynHandle(const TexInfo &t, Value *lod = nullptr) {
     Value *w = B.CreateLoad(i32(), t.dyn->getPointerOperand());
     if (t.dim == "sampler") {
       if (!smpHeap) {
@@ -471,6 +471,7 @@ struct Ctx {
       return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
     }
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
+    if (t.storage) return heapAt(storageHeap(t), lod ? B.CreateAdd(idx, B.CreateZExtOrTrunc(lod, i32())) : idx);
     if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapAt(heapGlobal(t), idx);
   }
@@ -478,11 +479,11 @@ struct Ctx {
   // binding 2) and level k at idx + k (nvg_args_heap_texture_levels); idx is word [slot] of the levels table that
   // entry 31 of the address table points to. The record words of that heap binding are resolved by the measured
   // rules (desc kind 0x30, layout word 19/20 = 0x82000: pb41sto, 14-dic).
-  Value *storageLevelHandle(const TexInfo &t, Value *lod) {
-    if (!heapRaw) fail("resource", "a storage texture at a run-time level needs NVGMetal's heap (--heap-index raw)");
-    if (stage == "vertex" || stage == "mesh" || stage == "object")
-      fail("resource", "a storage texture at a level other than 0 in a " + stage + " function: its heap record words are measured for kernels and fragments only");
-    if (tableN <= kTableEntries) fail("resource", "levels table: the address table was sized before the level access was seen");
+  GlobalVariable *storageHeap(const TexInfo &t) {
+    if (!heapRaw) fail("resource", "the heap's storage images need NVGMetal's heap (--heap-index raw)");
+    // vertex: pb41v (GPU, 14-dic) measured word 42 = 0x82000 there too, the layout's word 15 (rule "layout f")
+    if (stage == "mesh" || stage == "object")
+      fail("resource", "the heap's storage images in a " + stage + " function: no record rules are measured for that stage");
     std::string key = t.dim + t.comp;
     GlobalVariable *&g = sheapG[key];
     if (!g) {
@@ -492,6 +493,12 @@ struct Ctx {
       Res r; r.kind = "imgheap"; r.glob = g->getName().str(); r.set = 2; r.binding = 2; r.slot = t.slot;
       r.dim = t.dim; r.comp = t.comp; res.push_back(r);
     }
+    return g;
+  }
+  Value *storageLevelHandle(const TexInfo &t, Value *lod) {
+    if (t.dyn) return dynHandle(t, lod);   // an argument buffer's texture: its heap index + lod
+    GlobalVariable *g = storageHeap(t);
+    if (tableN <= kTableEntries) fail("resource", "levels table: the address table was sized before the level access was seen");
     ensureTable();
     Value *a = ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(kTableEntries)));
     Value *p = B.CreateIntToPtr(a, PointerType::get(C, 1));
@@ -752,11 +759,29 @@ struct Lower {
     // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
     // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
     // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
-    // here; read / write of one still stop below, never read binding 0 as a storage image.
+    // here; a write or storage read of one goes to the heap's storage images (binding 2), never binding 0.
+    // A write, a storage read or a size query passes no name: the handle's other uses give its type, and any write or
+    // read with a storage access (2 or 3) makes it a storage texture, read from the heap's storage images (binding 2,
+    // the same index: nvg_args_heap_texture puts both views of a texture there).
+    bool storage = false;
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && !sampler && (X.heapRaw || X.reflectOnly)) {
+      SmallVector<Value *, 8> work{ld};
+      for (size_t i = 0; i < work.size(); ++i)
+        for (User *u : work[i]->users()) {
+          if (isa<CastInst>(u)) { work.push_back(u); continue; }
+          auto *c = dyn_cast<CallInst>(u);
+          if (!c || !c->getCalledFunction() || c->getArgOperand(0)->stripPointerCasts() != ld) continue;
+          StringRef nm = c->getCalledFunction()->getName();
+          bool wr = nm.starts_with("air.write_texture_"), rd = nm.starts_with("air.read_texture_");
+          auto *acc = (wr || rd) ? dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)) : nullptr;
+          if (wr || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
+          if (fn.empty() && (wr || rd || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
+        }
+    }
     if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw || X.reflectOnly)) {
       auto it = dyn.find(ld);
       if (it != dyn.end()) return it->second;
-      TexInfo t; t.dyn = ld; t.heap = !sampler;
+      TexInfo t; t.dyn = ld; t.heap = !sampler; t.storage = storage;
       if (sampler) t.dim = "sampler";
       else {
         // air.<op>_<texture_2d|depth_2d|texture_cube_array...>.<v4f32|v4i32|v4u32|f32>
@@ -893,7 +918,6 @@ struct Lower {
       unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr, *texel = arg(at++);
       Value *lod = at + 1 < n ? arg(at) : nullptr;
       bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms");
-      if (levelled && (t.dyn || t.heap)) fail("resource", "write to a mip level other than 0 of an argument buffer's texture");
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
       Value *x2 = spatial(t.dim) > 2 ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
@@ -924,7 +948,6 @@ struct Lower {
       Value *r;
       if (t.storage) {
         bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
-        if (levelled && (t.dyn || t.heap)) fail("resource", "read of an argument buffer's storage texture at a level other than 0");
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
                          {B.getInt64(0x540 | dimCode(t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
