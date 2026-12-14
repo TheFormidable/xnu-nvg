@@ -39,7 +39,11 @@ El caller decide si puede dormir antes de muestrear entrada. Un deadline calcula
 
 ### B. Vulkan
 
-La extensión pública `VK_NV_low_latency2` define un contrato de aplicación: `vkSetLatencySleepModeNV`, `vkLatencySleepNV`, `vkSetLatencyMarkerNV`, `vkGetLatencyTimingsNV` y `vkQueueNotifyOutOfBandNV`. El driver debe comprobar primero si el ICD 620.70.06 ya anuncia la extensión. No publicar una extensión parcial ni interceptar símbolos de forma que contradiga el comportamiento del ICD.
+La extensión pública `VK_NV_low_latency2` define un contrato de aplicación: `vkSetLatencySleepModeNV`, `vkLatencySleepNV`, `vkSetLatencyMarkerNV`, `vkGetLatencyTimingsNV` y `vkQueueNotifyOutOfBandNV`.
+
+**Hallazgo confirmado en los artefactos existentes:** `metal/caps/caps-620.70.06-decoded.json` registra `VK_NV_low_latency2: 3` para la RTX 5050 y el log `s145/smoke1.log` incluye la extensión en la enumeración del ICD. `native/inproc/nvg_icd.c` reenvía `vk_icdGetInstanceProcAddr` directamente al GIPA propietario; por tanto, no debemos crear un shim ni reimplementar las cinco funciones. Falta validar en K1 que `vkCreateDevice` acepte la extensión y que `vkGetDeviceProcAddr` resuelva las cinco entradas en un dispositivo real.
+
+La sonda `native/inproc/test_inproc_icd.c` admite ahora `NVG_TEST_EXTS=VK_NV_low_latency2` y comprueba esas cinco direcciones de función. En el Mac de pruebas, ejecutar el smoke con esa variable y conservar la salida completa. Esto verifica el forwarding y la creación del dispositivo, pero todavía no prueba una aplicación Reflex ni la latencia de presentación.
 
 ### C. Entrada y escritorio global
 
