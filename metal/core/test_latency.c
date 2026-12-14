@@ -83,9 +83,10 @@ int main(void)
           "deadline miss increments only beyond the measured tolerance");
     CHECK(edge.gpu_ewma_ns == 0,
           "missing GPU timestamps do not fabricate GPU duration");
+    boundary.present_target_ns = 0;
     boundary.present_actual_ns = 99;
     CHECK(nvg_latency_record(&edge, &boundary) == -1,
-          "reject presentation timestamps earlier than CPU frame start");
+          "reject early actual presentation even when no target was requested");
     edge.frames = UINT64_MAX;
     edge.samples = UINT32_MAX;
     edge.missed_deadlines = UINT64_MAX;
