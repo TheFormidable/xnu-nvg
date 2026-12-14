@@ -34,6 +34,26 @@ NSError *NVGMTLError(NSInteger code, NSString *fmt, ...)
     return [NSError errorWithDomain:@"NVGMetal" code:code userInfo:@{ NSLocalizedDescriptionKey: s }];
 }
 
+/* WebGL: ANGLE (the GL ES layer of Chrome, Brave, Edge, Electron and WebKit) stops its Metal backend on any NVIDIA GPU
+ * (feature disableMetalOnNvidia, a workaround for Apple's old NVIDIA Metal driver), and Chromium on macOS has no other
+ * working backend: the GPU process exits and WebGL is gone. This device is not that driver, so the workaround is turned
+ * off for every process that loads NVGMetal (no list of apps): ANGLE reads ANGLE_FEATURE_OVERRIDES_DISABLED when its
+ * Metal display initializes, after Metal has loaded this bundle. Overrides the process already had are kept. Nothing is
+ * claimed: ANGLE still checks the device's families and limits itself. NVG_ANGLE_METAL=0 leaves the variable alone. */
+__attribute__((constructor)) static void NVGMTLAngleAllowMetal(void)
+{
+    const char *opt = getenv("NVG_ANGLE_METAL");
+    if (opt && opt[0] == '0') return;
+    static const char key[] = "ANGLE_FEATURE_OVERRIDES_DISABLED", rule[] = "disableMetalOnNvidia";
+    const char *cur = getenv(key);
+    if (cur && strstr(cur, rule)) return;
+    char v[1024];
+    if (cur && *cur) {
+        if ((size_t)snprintf(v, sizeof v, "%s:%s", cur, rule) >= sizeof v) return;   /* never cut the app's own list */
+    } else snprintf(v, sizeof v, "%s", rule);
+    setenv(key, v, 1);
+}
+
 /* the bundle's resources: air2nvvm's GLVC templates and the device templates of NVIDIA's compiler (dp/cgopts) */
 static NSString *resource(NSString *name)
 {
