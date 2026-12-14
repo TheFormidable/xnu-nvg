@@ -8,6 +8,8 @@ cc=(${CC:-cc})
 [[ $(uname -s) == Darwin ]] && cc=(xcrun clang)
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic nvg_s3_blob.c s3_blob_tool.c -o "$out"
 python3 -I test_s3_blob.py "$out"
+# section 60 (shared memory the NVuc declares itself, pb52): accepted, its size read (inproc/test_s3_shared.c)
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic nvg_s3_blob.c test_s3_shared.c -o "$out.sh" && "$out.sh"; rm -f "$out.sh"
 # nvg_s3_twin (S3 graphics keys, pb24): builds and refuses as specified; spirv-val when installed
 tw="${TMPDIR:-/tmp}/nvg_s3_twin.$$"; mkdir -p "$tw.d"
 trap 'rm -rf "$out" "$tw" "$tw.d"' EXIT

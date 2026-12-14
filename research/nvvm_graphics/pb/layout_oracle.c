@@ -57,7 +57,10 @@
  * pb54 = when the device has VK_EXT_device_generated_commands: ip_vf and ip_c again with INDIRECT_BINDABLE (ib_g, ib_c; the
  * exported keys say whether the flag changes them), an indirect execution set of each, and indirect commands layouts
  * [EXECUTION_SET, PUSH_CONSTANT 8 bytes at word 2, DRAW | DISPATCH] with their preprocess memory size ("ORACLE dgc ..." lines).
- * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess|atomics|icb|rq]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb52 (second argument "shared"): compute shaders with 16, 32, 40, 48, 64 and 96 KiB of shared memory (oracle/shared, pb49's
+ * a_sh_add_u with a longer shared array): the NVuc sections and state words the driver gives each size (CoreImage's
+ * lanczosDown kernels: 40 KiB, NVuc section 60).
+ * usage: layout_oracle <ICD library> [sweep|render|ca|local|switch|texel|tess|atomics|shared|icb|rq]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -76,6 +79,7 @@
 #include "oracle/texel/texel_spv.h"
 #include "oracle/tess/tess_spv.h"
 #include "oracle/atomics/atomics_spv.h"
+#include "oracle/shared/shared_spv.h"
 #include "oracle/icb/icb_spv.h"
 #include "oracle/rq/rq_spv.h"
 
@@ -572,6 +576,16 @@ int main(int argc, char **argv) {
         printf("ORACLE ray query: accel_struct %u ray_query %u\n", caps->accel_struct, caps->ray_query);
         if (!caps->accel_struct || !caps->ray_query) { nvg_device_destroy(d); printf("ORACLE FAIL no ray query\n"); return 3; }
         bad |= compute(cl, "rq_comp", rq_comp, sizeof rq_comp);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[2], "shared")) {
+        /* pb52: one compute shader per shared memory size; a size past the device's limit is refused and reported */
+        printf("ORACLE shared: maxComputeSharedMemorySize %u\n", caps->props.limits.maxComputeSharedMemorySize);
+        for (size_t i = 0; i < sizeof shm_variants / sizeof *shm_variants; i++)
+            bad |= compute(cl, shm_variants[i].name, shm_variants[i].spv, shm_variants[i].bytes);
+        bad |= compute(cl, "sh_base", at_a_sh_add_u, sizeof at_a_sh_add_u);
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;
