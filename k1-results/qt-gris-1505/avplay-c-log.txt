@@ -1,0 +1,6 @@
+Filtering the log data using "subsystem == "org.xnu-nvg.nvgvideo""
+Timestamp               Ty Process[PID:TID]
+2026-12-14 15:03:52.067 Df AngryBirdsReloaded[1659:3ec7] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 1080;     IOSurfaceProperties =     {     };     MetalCompatibility = 1;     PixelFormatType = 1111970369;     Width = 1920; }
+2026-12-14 15:03:52.067 Df AngryBirdsReloaded[1659:3ec7] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no
+2026-12-14 15:03:52.378 Df AngryBirdsReloaded[1659:3ed5] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 1080;     IOSurfaceProperties =     {     };     MetalCompatibility = 1;     PixelFormatType = 1111970369;     Width = 1920; }
+2026-12-14 15:03:52.378 Df AngryBirdsReloaded[1659:3ed5] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no

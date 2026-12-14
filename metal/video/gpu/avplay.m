@@ -119,7 +119,11 @@ int main(int c, char **a)
         while ([end timeIntervalSinceNow] > 0) {
             [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.004]];
             if (capture && next < sizeof at / sizeof *at && -[start timeIntervalSinceNow] >= at[next]) {
-                CGImageRef im = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID)win.windowNumber, kCGWindowImageBoundsIgnoreFraming);
+                /* The macOS 15 SDK marks CGWindowListCreateImage unavailable; CoreGraphics still exports it. */
+                static CGImageRef (*wl_image)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
+                if (!wl_image) wl_image = dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+                CGImageRef im = wl_image ? wl_image(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID)win.windowNumber,
+                                                    kCGWindowImageBoundsIgnoreFraming) : NULL;
                 printf("capture %.2f s after play (item %.3f s): %zux%zu, %.1f %% gray\n", at[next], CMTimeGetSeconds(item.currentTime),
                        im ? CGImageGetWidth(im) : 0, im ? CGImageGetHeight(im) : 0, gray_share(im));
                 if (im) CGImageRelease(im);

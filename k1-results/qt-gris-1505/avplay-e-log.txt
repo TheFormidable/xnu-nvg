@@ -1,0 +1,4 @@
+Filtering the log data using "subsystem == "org.xnu-nvg.nvgvideo""
+Timestamp               Ty Process[PID:TID]
+2026-12-14 15:04:18.827 Df avplay[1745:4587] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-14 15:04:18.827 Df avplay[1745:4587] [org.xnu-nvg.nvgvideo:decoder] pool 3840x2160 '420v': client format ours, own pool yes
