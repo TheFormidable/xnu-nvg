@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
                     int missing = 0;
                     for (size_t k = 0; k < sizeof commands / sizeof commands[0]; k++) {
                         PFN_vkVoidFunction fn = vkGetDeviceProcAddr(dev, commands[k]);
-                        printf("LOW_LATENCY2_ENTRY %s %s\\n", commands[k], fn ? "RESOLVED" : "MISSING");
+                        printf("LOW_LATENCY2_ENTRY %s %s\n", commands[k], fn ? "RESOLVED" : "MISSING");
                         if (!fn) missing++;
                     }
                     if (missing) { dd = (PFN_vkDestroyDevice)vkGetDeviceProcAddr(dev, "vkDestroyDevice"); if (dd) dd(dev, NULL); return 2; }
