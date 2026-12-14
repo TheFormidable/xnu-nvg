@@ -26,7 +26,7 @@ un driver funcional. Este documento es el reparto; el detalle de cada punto sigu
 ## Orden del próximo arranque (una tanda)
 1. Compilar e instalar todo `claude/nvga-24H241` (NVGA 0.6.39+, NVGFB, NVGMetal, NVGRM).
 2. `tools/k1_todo.sh` (MetalTest normal + con sondas de capacidades + micro + escena + recogida).
-3. Si `tests-probe` no tiene FAIL nuevos: encender esos claims, regenerar (`gen_claims.py`), reinstalar NVGMetal, cerrar sesión.
+3. Si `tests-probe` no tiene FAIL nuevos: encender esos claims, regenerar (`gen_claims.py`), reinstalar NVGMetal, cerrar sesión. Prueba: Brave → https://cznull.com/tests/vsbm/index.html (ANGLE exige Mac2; Common3 ya no exige ICB por GPU, 4cdb187).
 4. Launchpad, Centro de Control, Vista Previa, Angry Birds, HDMI fuera/dentro, rotación (`tools/k1_rot.sh 20`).
 5. `WS_GPU_DUMP=1 metal/shader/ws_gpu/ws_gpu.sh run` (y lo mismo en el arranque normal cuando toque) → `tools/ws_gpu_diff.py`.
 6. `tools/k1_collect.sh` y subir resultados.
