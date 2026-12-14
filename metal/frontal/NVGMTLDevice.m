@@ -17,6 +17,7 @@
 #include <unistd.h>
 #include "nvg_frontal.h"
 #include "nvg_shader_cache.h"
+#include "builtin/nvg_vis_sum_air.h"
 
 void NVGMTLLog(const char *fmt, ...)
 {
@@ -93,6 +94,7 @@ static NSString *key_cache_path(void)
     BOOL _hasCacheId;
     uint64_t _registryID;                 /* the accelerator's IORegistry entry id, 0 when the port did not give one */
     NVGMTLArchitecture *_arch;
+    struct nvg_kernel *_visSum; void *_visSumSrc;   /* nvg_vis_sum (NVGMTLBuiltinKernelCreate), for the core */
 }
 
 /* Metal's device list (MTLCopyAllDevices -> MTLIOAccelService -> MTLAddDevice, the path of every AppKit window) asserts
@@ -412,6 +414,11 @@ static void nvg_crash_log(void)
         _core = NULL;
         return nil;
     }
+    /* a Private visibility buffer's accumulated offsets are summed by this kernel (nvg_render.c); without the measured
+     * compute layout there is none and that case stays refused with its reason */
+    if (_f.compute_layout &&
+        (_visSum = NVGMTLBuiltinKernelCreate(self, nvg_vis_sum_air, sizeof nvg_vis_sum_air, NVG_VIS_SUM_ENTRY, &_visSumSrc)))
+        nvg_device_set_vis_sum_kernel(_core, _visSum);
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
     _arch = [[NVGMTLArchitecture alloc] initWithName:_name];
@@ -436,6 +443,8 @@ static void nvg_crash_log(void)
 
 - (void)dealloc
 {
+    if (_core) nvg_device_set_vis_sum_kernel(_core, NULL);
+    NVGMTLBuiltinKernelDestroy(self, _visSum, _visSumSrc);
     nvg_frontal_close(&_f);
     nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
 }

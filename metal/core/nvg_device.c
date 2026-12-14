@@ -1285,6 +1285,7 @@ VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const
     return r;
 }
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k) { return k->n; }
+void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->vis_sum_kernel = k; }
 
 /* ---- regions ------------------------------------------------------------------------------------------------------- */
 unsigned nvg_dispatch_regions(const uint32_t threads[3], const uint32_t tg[3], struct nvg_region out[8])

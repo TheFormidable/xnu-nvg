@@ -21,6 +21,7 @@ se sigue rechazando con el motivo porque aceptarlo sería simular o daría resul
 | Formatos | BGRA10_XR(_sRGB), BGR10_XR(_sRGB) | Como la referencia: RGBA16F y A2R10G10B10 en la GPU; CPU, IOSurface y textura sobre buffer siguen rechazados (otros bytes) | `test_core`, `test_textures` |
 | nvg-core render + air2nvvm | `setViewports`/`setScissorRects` con más de 1 | Hasta 16. El pipeline cuyo vertex (o mesh) escribe `[[viewport_array_index]]` se crea con todos los viewports (multiViewport); el resto dibuja con el primero, como en Apple. Mesh: `set_viewport_array_index_mesh` (slot 5) | `t_viewports` (lavapipe, `gl_ViewportIndex`) |
 | nvg-core render | Depth y stencil en texturas distintas | Depth32Float + Stencil8: el pase dibuja en una imagen intermedia Depth32Float_Stencil8; cada aspecto se copia (por buffer, Vulkan no copia entre formatos distintos) al cargar y de vuelta al guardar. La referencia no conecta el stencil | `test_fetch` (depth/stencil cargados, probados y guardados) |
+| nvg-core render + frontal | Visibilidad acumulada (offset repetido) con buffer Private | Las consultas van a un buffer GPU y el kernel propio `nvg_vis_sum` (AIR en metal/shader/builtin, por la misma ruta AIR→NVVM→compilador NVIDIA) escribe cada suma tras el encoder. Sin capa de cómputo medida sigue rechazado con motivo | `t_visibility` (sustituto SPIR-V en lavapipe); AIR → NVuc en el compilador NVIDIA; GPU: `nvgmetal_render` visibility-private |
 | Frontal | setBytes de 0 bytes, reflexión de funciones enlazadas/visibles, A8 como destino | Ya hechos por otros hilos (e4e54db, 96fb25fc, 2541b59, 7944f13) | — |
 
 ## Honestos (siguen rechazados, con motivo)
@@ -34,7 +35,6 @@ se sigue rechazando con el motivo porque aceptarlo sería simular o daría resul
 | Memoryless, imageblocks, tile shaders | Necesitan memoria tile (GPUs Apple) |
 | Lectura/escritura de textura de almacenamiento en nivel ≠ 0 elegido por el shader | Hecho en nvg-core (0fe4e76d+): cada nivel tiene su vista de almacenamiento (un nivel por descriptor, como pide Vulkan) en los índices de heap siguientes al de la textura, y la entrada 31 de la tabla de direcciones apunta a una tabla con el índice de heap de cada slot. Falta air2nvvm: acceder al heap de almacenamiento (set 2 binding 2) necesita las palabras del registro GLVC que el driver resuelve para ese binding (para el heap de muestreo son 0x2000/0x100, medidas en GPU); hay que medirlas en el Mac antes de activarlo. La referencia lee/escribe el nivel 0 (otra imagen) |
 | Muestreo con elección de nivel/bias en tiempo de ejecución | Raro; pendiente |
-| Acumulación de visibilidad con buffer Private | La suma se hace en CPU al completar; con Private haría falta un kernel de suma interno (la referencia usa uno en SPIR-V; nosotros no compilamos SPIR-V en producción). Raro: los resultados de visibilidad se leen en CPU |
 | ICB codificados por GPU, mesh (Metal 3) | Ver docs/TANDA-FUNCIONAL.md C6/C7 |
 
 ## Lo que más se rechaza en los K1 reales

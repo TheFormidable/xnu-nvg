@@ -22,6 +22,7 @@
 #include <vulkan/vulkan.h>
 #include "testdata/test_render_spv.h"
 #include "testdata/test_render_mesh_spv.h"
+#include "testdata/test_render_vis_spv.h"
 
 static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -826,6 +827,19 @@ static void t_break(struct nvg_buffer *zero)
     nvg_render_pipeline_destroy(D, p);
 }
 
+struct vis_kctx { VkShaderModule module; };
+static VkResult vis_kbuild(void *ctx, VkPipelineLayout layout, const uint32_t local[3], const uint32_t tg[NVG_TG_SLOTS], VkPipeline *out)
+{
+    struct vis_kctx *b = ctx;
+    (void)tg;
+    VkSpecializationMapEntry me[3] = { { 0, 0, 4 }, { 1, 4, 4 }, { 2, 8, 4 } };
+    VkSpecializationInfo si = { 3, me, 12, local };
+    VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+                                       { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT,
+                                         b->module, "main", &si }, layout, VK_NULL_HANDLE, 0 };
+    return DF(CreateComputePipelines)(nvg_device_vk(D), VK_NULL_HANDLE, 1, &ci, NULL, out);
+}
+
 /* 7b'. visibility results (occlusion): Counting and Boolean; an offset used again in the pass and a query split by a
  * fence wait accumulate, as in Metal (the reference driver does the same); offsets never used stay untouched */
 static void t_visibility(struct nvg_buffer *zero)
@@ -871,21 +885,55 @@ static void t_visibility(struct nvg_buffer *zero)
     CHECK(r[2] == (uint64_t)W * H);
     CHECK(r[3] == 0);
     CHECK(r[4] == 0xababababababababull);
-    /* a Private buffer cannot take the CPU sum: refused with the reason, never a wrong count */
+    /* a Private buffer takes the sum from the device's nvg_vis_sum kernel (here its SPIR-V stand-in); without one it
+     * is refused with the reason, never a wrong count */
     struct nvg_buffer *pv = NULL;
-    CHECK(nvg_buffer_create(D, 16, NVG_STORAGE_PRIVATE, &pv) == 0 && pv);
-    c = nvg_cmd_create(D, Q);
-    pp.visibility_buffer = pv;
-    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
-    nvg_render_set_pipeline(c, p);
-    bind_common(c, vb, zero);
-    nvg_render_set_visibility(c, 2, 0);
-    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
-    nvg_render_set_visibility(c, 2, 8);
-    nvg_render_set_visibility(c, 2, 0);
-    nvg_render_end(c);
-    CHECK(nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "Private"));
-    nvg_cmd_release(c);
+    CHECK(nvg_buffer_create(D, 32, NVG_STORAGE_PRIVATE, &pv) == 0 && pv);
+    for (int with = 0; with < 2; with++) {
+        struct vis_kctx kc = { VK_NULL_HANDLE };
+        struct nvg_kernel *k = NULL;
+        if (with) {
+            VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof render_vis_sum_spv, render_vis_sum_spv };
+            CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &kc.module) == VK_SUCCESS);
+            CHECK((k = nvg_kernel_create(D, vis_kbuild, &kc, 0)) != NULL);
+            nvg_device_set_vis_sum_kernel(D, k);
+        }
+        c = nvg_cmd_create(D, Q);
+        CHECK(nvg_blit_fill_buffer(c, pv, 0, 32, 0xab) == 0);
+        pp.visibility_buffer = pv;
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        nvg_render_set_visibility(c, 2, 0);                      /* 0: left half, then right half */
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        nvg_render_set_visibility(c, 2, 8);                      /* 8 once: copied in place */
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+        nvg_render_set_visibility(c, 2, 0);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+        nvg_render_set_visibility(c, 2, 16);                     /* 16 across a fence wait: left half twice */
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        CHECK(nvg_render_break(c, "waitForFence") == 0);
+        CHECK(nvg_cmd_fence_wait(c, &f, nvg_render_stages(NVG_RENDER_STAGE_VERTEX, 0)) == 0);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        nvg_render_set_visibility(c, 0, 0);
+        nvg_render_end(c);
+        if (!with) {
+            CHECK(nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "Private"));
+            nvg_cmd_release(c);
+            continue;
+        }
+        memset(vis->contents, 0, 40);
+        CHECK(nvg_blit_copy_buffer(c, pv, 0, vis, 0, 32) == 0);
+        CHECK(run(c));
+        memcpy(r, vis->contents, 4 * 8);
+        CHECK(r[0] == (uint64_t)W * H);
+        CHECK(r[1] == (uint64_t)W * H / 2);
+        CHECK(r[2] == (uint64_t)W * H);
+        CHECK(r[3] == 0xababababababababull);
+        nvg_device_set_vis_sum_kernel(D, NULL);
+        nvg_kernel_destroy(D, k);
+        DF(DestroyShaderModule)(nvg_device_vk(D), kc.module, NULL);
+    }
     nvg_buffer_destroy(D, pv);
     nvg_buffer_destroy(D, vb);
     nvg_buffer_destroy(D, vis);

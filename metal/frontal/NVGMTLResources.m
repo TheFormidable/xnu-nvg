@@ -517,6 +517,29 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
     return r;
 }
 
+/* A kernel of NVGMetal's own (metal/shader/builtin), AIR through the same path as an app's: the core dispatches it
+ * (nvg_vis_sum: a Private visibility buffer's accumulated offsets). Compiled at its first dispatch. */
+struct nvg_kernel *NVGMTLBuiltinKernelCreate(NVGMTLDevice *device, const void *air, size_t air_len, const char *entry, void **ctx)
+{
+    struct kernel_src *k = calloc(1, sizeof *k);
+    if (!k) return NULL;
+    k->shader = device.shaderCompiler; k->s3 = device.s3;
+    k->air = air; k->air_len = air_len;
+    snprintf(k->entry, sizeof k->entry, "%s", entry);
+    const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    nvg_device_compute_layout(device.core, sets, &push);
+    nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
+    struct nvg_kernel *kn = nvg_kernel_create(device.core, build_variant, k, 0);
+    if (!kn) { free(k); return NULL; }
+    *ctx = k;
+    return kn;
+}
+void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void *ctx)
+{
+    if (k) nvg_kernel_destroy(device.core, k);
+    free(ctx);
+}
+
 @implementation NVGMTLComputePipelineState {
     NVGMTLDevice *_device;
     NVGMTLFunction *_function;     /* keeps the AIR alive */
