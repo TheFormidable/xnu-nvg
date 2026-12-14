@@ -521,12 +521,16 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     unsigned long long _qosLevel;
     int _backgroundTrackingPID;
     BOOL _openGLQueue;
+    struct nvg_latency_controller _latency;
+    os_unfair_lock _latencyLock;
 }
 @synthesize label = _label;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n
 {
     if (!(self = [super init])) return nil;
     _device = device;
+    _latencyLock = OS_UNFAIR_LOCK_INIT;
+    nvg_latency_init(&_latency);
     _maxCommandBufferCount = n ? n : 64;   /* nvg_cq_create's own default for 0 */
     VkResult r;
     if (!(_cq = nvg_cq_create(nvg_device_queue(device.core), (uint32_t)MIN(n, (NSUInteger)UINT32_MAX), &r))) {
@@ -535,7 +539,24 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     }
     return self;
 }
-- (void)dealloc { nvg_cq_destroy(_cq); }   /* every command buffer holds the queue until it completed */
+- (void)dealloc { nvg_cq_destroy(_cq); }
+- (void)nvgRecordLatencySample:(const struct nvg_latency_sample *)sample
+{
+    if (!sample) return;
+    os_unfair_lock_lock(&_latencyLock);
+    const int result = nvg_latency_record(&_latency, sample);
+    const uint64_t frames = _latency.frames;
+    const uint64_t cpu = _latency.cpu_ewma_ns;
+    const uint64_t gpu = _latency.gpu_ewma_ns;
+    const uint64_t missed = _latency.missed_deadlines;
+    os_unfair_lock_unlock(&_latencyLock);
+    if (result) return;
+    /* One bounded summary per 120 completed command buffers, not a per-frame log stream. */
+    if (frames && frames % 120u == 0u)
+        NVGMTLLog("latency queue sample: frames=%llu cpu_record_ewma=%.3fms gpu_ewma=%.3fms missed_deadlines=%llu",
+                  (unsigned long long)frames, (double)cpu / 1.0e6, (double)gpu / 1.0e6,
+                  (unsigned long long)missed);
+}   /* every command buffer holds the queue until it completed */
 - (id<MTLDevice>)device { return _device; }
 - (id<MTLCommandBuffer>)commandBuffer
 {
