@@ -61,6 +61,7 @@ void NVGMTLCompileUnlock(void);
 @property (nonatomic, readonly) NSData *air;           /* the function's wrapped AIR module (inside the library's data) */
 @property (nonatomic, readonly) NSString *fcArgument;  /* air2nvvm --fc for its constant values, or nil */
 - (id)appleTwin;   /* Apple's function of the same container, for Apple's stitcher (nil: none) */
+@property (nonatomic, copy) MTLFunctionConstantValues *fcValues;   /* the constant values it was made with (its Apple twin's) */
 @end
 
 @interface NVGMTLLibrary : NSObject <MTLLibrary>

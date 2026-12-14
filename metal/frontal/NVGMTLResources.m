@@ -183,13 +183,14 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     uint8_t _bitCodeHash[CC_SHA256_DIGEST_LENGTH];
     BOOL _hashed;
     NVGMTLLibrary *_library;   /* Apple's reflection (apple_reflection) */
-    id _apple;
+    id _apple, _appleFc;
     NVGMTLDevice *_device;
     NSString *_name, *_label, *_fc;
     MTLFunctionType _type;
     NSData *_air;
 }
 @synthesize label = _label;
+@synthesize fcValues = _fcValues;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device name:(NSString *)name type:(MTLFunctionType)type air:(NSData *)air
                             fc:(NSString *)fc
 {
@@ -215,11 +216,24 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
  * would be the unspecialised function. */
 - (id)appleTwin
 {
-    if (!_library || _fc.length) return nil;
+    if (!_library) return nil;
     @synchronized (self) {
+        if (_fc.length) {
+            /* constant values (CoreImage's _ci_early_out...): the twin is Apple's function specialised with the same values */
+            if (!_appleFc && _fcValues) {
+                id lib = _library.appleLibrary;
+                NSError *e = nil;
+                _appleFc = [lib respondsToSelector:@selector(newFunctionWithName:constantValues:error:)]
+                               ? [lib newFunctionWithName:_name constantValues:_fcValues error:&e] : nil;
+                if (!_appleFc) NVGMTLLog("function %s: no Apple twin with its constant values: %s", _name.UTF8String,
+                                         e ? e.localizedDescription.UTF8String : (lib ? "Apple's library cannot specialise" : "no Apple library"));
+            }
+            return _appleFc;
+        }
         if (!_apple) {
             id lib = _library.appleLibrary;
             _apple = [lib respondsToSelector:@selector(newFunctionWithName:)] ? [lib newFunctionWithName:_name] : nil;
+            if (!_apple) NVGMTLLog("function %s: no Apple twin (%s)", _name.UTF8String, lib ? "Apple's library has no such function" : "no Apple library");
         }
         return _apple;
     }
@@ -431,6 +445,8 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
     }
     id<MTLFunction> f = [self functionNamed:name fc:fc.length ? fc : nil];
     if (!f && error) *error = NVGMTLError(MTLLibraryErrorFunctionNotFound, @"no function %@ in the library", name);
+    if (f && fc.length && [(id)f isKindOfClass:[NVGMTLFunction class]] && !((NVGMTLFunction *)f).fcValues)
+        ((NVGMTLFunction *)f).fcValues = values;   /* for its Apple twin (stitched libraries) */
     return f;
 }
 - (void)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values
