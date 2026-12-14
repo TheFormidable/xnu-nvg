@@ -1,0 +1,3 @@
+device nil class - from ?
+kernelWithString: ok
+render px0 0 0 0 0
