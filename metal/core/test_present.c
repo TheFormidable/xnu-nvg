@@ -884,6 +884,58 @@ static int read_all(struct nvg_device *d, struct nvg_cq *q, struct nvg_surface_t
 static int g_after;
 static void after_fn(void *ctx) { (void)ctx; g_after++; }
 
+
+/* A texture over a buffer the driver cannot alias (K1 0648: WindowServer's rows of 32/64/192/1984 B, offset 1968): the
+ * copy route keeps a private image in step: a use reads the buffer's rows, a write lands back in them. */
+static void buffer_view_test(void)
+{
+    char why[600];
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_bview" };
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    CHECK(d != NULL);
+    if (!d) return;
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    enum { W = 36, H = 16, ROW = 192, OFF = 1968 };
+    struct nvg_texture_desc td = tdesc(BGRA8, W, H);
+    struct nvg_buffer *b = NULL;
+    CHECK(nvg_buffer_create(d, OFF + (uint64_t)ROW * (H - 1) + W * 4, NVG_STORAGE_SHARED, &b) == 0 && b);
+    struct nvg_buffer_view *v = NULL;
+    CHECK(nvg_present_buffer_view_create(d, &td, b, OFF, ROW, &v, why, sizeof why) == -1 && !v);   /* not attached */
+    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release };
+    CHECK(nvg_present_attach(d, &k) == 0);
+    CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 1, ROW, &v, why, sizeof why) == -1 && !v);   /* not in texels */
+    CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 4, ROW, &v, why, sizeof why) == -1 && !v);   /* past the end */
+    int r = nvg_present_buffer_view_create(d, &td, b, OFF, ROW, &v, why, sizeof why);
+    if (r) fprintf(stderr, "  buffer view: %s\n", why);
+    CHECK(r == 0 && v && nvg_present_buffer_view_texture(v));
+    if (!v || !q || !b) { if (q) nvg_cq_destroy(q); nvg_device_destroy(d); return; }
+    struct nvg_texture *t = nvg_present_buffer_view_texture(v);
+    uint8_t *m = (uint8_t *)b->contents;
+    for (uint32_t y = 0; y < H; y++) for (uint32_t x = 0; x < W * 4; x++) m[OFF + y * ROW + x] = (uint8_t)(x * 3u + y * 11u);
+    struct nvg_surface_texture fake = { 0 }; fake.tex = t;
+    uint8_t px[W * H * 4];
+    CHECK(read_all(d, q, &fake, W, H, px, 0) == NVG_CB_COMPLETED);
+    { int ok = 1; for (uint32_t y = 0; y < H; y++) for (uint32_t x = 0; x < W * 4; x++) if (px[y * W * 4 + x] != (uint8_t)(x * 3u + y * 11u)) ok = 0; CHECK(ok); }
+    m[OFF + 5] = 0xAB;                                      /* a CPU write to the buffer: the next use sees it */
+    CHECK(read_all(d, q, &fake, W, H, px, 0) == NVG_CB_COMPLETED && px[5] == 0xAB);
+    /* a GPU write to the texture lands in the buffer's rows, the padding between them untouched */
+    PFN_vkCmdClearColorImage clear = (PFN_vkCmdClearColorImage)nvg_dev_proc(d, "vkCmdClearColorImage");
+    m[OFF + W * 4] = 0x77;
+    {
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        use_image(c, t, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+        VkClearColorValue cv = { .float32 = { 1.0f, 0.0f, 0.0f, 1.0f } };
+        VkImageSubresourceRange sr = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        clear(nvg_cb_vk(nvg_cmd_cb(c)), t->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &cv, 1, &sr);
+        CHECK(submit3(d, c, 0) == NVG_CB_COMPLETED);
+    }
+    CHECK(m[OFF + 2] == 0xFF && m[OFF + 0] == 0 && m[OFF + (H - 1) * ROW + 2] == 0xFF && m[OFF + W * 4] == 0x77);
+    nvg_present_buffer_view_destroy(d, v);
+    nvg_buffer_destroy(d, b);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+}
 /* An app's GPU write to a plane NVGA knows: the seed does not move, but only the video memory is valid (NVGA's SURF_STATE).
  * The P3 image is copied in again (the CPU lock pages the plane off, so its system copy is valid again), and not again until
  * the next GPU write: WindowServer's menus and app windows stay current (K1 11-dic: apps did not refresh until reopened). */
@@ -1131,6 +1183,7 @@ int main(void)
     nvg_device_destroy(d);   /* destroys the texture left behind, then its memory */
     cpu_route_tests();
     cpu_gpu_newer_test();
+    buffer_view_test();
     printf("test_present: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

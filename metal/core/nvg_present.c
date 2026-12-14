@@ -30,6 +30,17 @@ struct present_dev {
     struct own_hold { uint32_t surface, plane, n; } *own;   /* this device's holds still out, by plane */
     size_t nown, capown;
     struct nvg_cq *cq;                 /* the copy route's command buffers (copies in), made at the first one */
+    struct nvg_buffer_view *views;     /* textures over a buffer by the copy route (nvg_present_buffer_view_create) */
+};
+/* A texture over a buffer whose rows the driver cannot alias (row pitch other than its 128 B, or memory offset it cannot
+ * bind: K1 0648, 159 refusals in WindowServer of pitch 32/64/192/1984): the image is the device's own and the buffer's
+ * rows are copied in before each command buffer that uses it, and back at its end when it wrote it (as route P2). */
+struct nvg_buffer_view {
+    struct nvg_texture *tex;
+    struct nvg_buffer *buf;            /* the app's buffer (not owned: the texture keeps it alive) */
+    uint64_t off;
+    uint32_t row_texels;
+    struct nvg_buffer_view *next;
 };
 
 /* An imported plane between two textures of it. Its surface stays retained, so the id cannot name another one. */
@@ -87,6 +98,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
     pthread_mutex_unlock(&pd->mu);
     p3_free_all(d, pd);
     while (pd->list) st_destroy_now(d, pd->list);
+    while (pd->views) { struct nvg_buffer_view *v = pd->views; pd->views = v->next; nvg_texture_destroy(d, v->tex); free(v); }
     idle_trim(d, pd, 1);
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
@@ -887,6 +899,52 @@ void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_textur
     st_destroy_now(d, st);
 }
 
+int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_texture_desc *desc, struct nvg_buffer *buf,
+                                   uint64_t off, uint32_t bytes_per_row, struct nvg_buffer_view **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    struct present_dev *pd = pd_of(d, 0);
+    if (!pd || !pd->attached) { nvg_say(why, why_len, "presentation is not attached (no commit hook for the copies)"); return -1; }
+    uint32_t vk = 0, bpe = 0, bw = 0, bh = 0; const char *name = "?";
+    if (nvg_present_format(desc->pixel_format, &vk, &bpe, &bw, &bh, &name) || !vk || bw != 1 || bh != 1 || !bpe) {
+        nvg_say(why, why_len, "pixel format %u cannot be copied by rows", desc->pixel_format); return -1;
+    }
+    if (desc->mip_levels > 1 || desc->array_length > 1 || desc->sample_count > 1 || desc->depth > 1 || !desc->width || !desc->height) {
+        nvg_say(why, why_len, "%s: only one 2D image, one mip level, one sample", name); return -1;
+    }
+    const uint64_t last = (uint64_t)bytes_per_row * (desc->height - 1) + (uint64_t)desc->width * bpe;
+    if (bytes_per_row % bpe || off % bpe || bytes_per_row / bpe < desc->width || off > buf->length || last > buf->length - off) {
+        nvg_say(why, why_len, "%s %ux%u at offset %llu, %u bytes a row, does not fit the buffer of %llu bytes (or is not in texels)",
+                name, desc->width, desc->height, (unsigned long long)off, bytes_per_row, (unsigned long long)buf->length);
+        return -1;
+    }
+    struct nvg_buffer_view *v = calloc(1, sizeof *v);
+    if (!v) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    struct nvg_texture_desc pd_desc = *desc;
+    pd_desc.storage = NVG_STORAGE_PRIVATE;   /* the image is the device's own; the buffer keeps the bytes the CPU sees */
+    int r = nvg_texture_create(d, &pd_desc, &v->tex, why, why_len);
+    if (r || !v->tex) { free(v); return r ? r : -1; }
+    v->buf = buf; v->off = off; v->row_texels = bytes_per_row / bpe;
+    pthread_mutex_lock(&pd->mu);
+    v->next = pd->views; pd->views = v;
+    pthread_mutex_unlock(&pd->mu);
+    *out = v;
+    return 0;
+}
+struct nvg_texture *nvg_present_buffer_view_texture(struct nvg_buffer_view *v) { return v ? v->tex : NULL; }
+void nvg_present_buffer_view_destroy(struct nvg_device *d, struct nvg_buffer_view *v)
+{
+    if (!v) return;
+    struct present_dev *pd = pd_of(d, 0);
+    if (pd) {
+        pthread_mutex_lock(&pd->mu);
+        for (struct nvg_buffer_view **pp = &pd->views; *pp; pp = &(*pp)->next) if (*pp == v) { *pp = v->next; break; }
+        pthread_mutex_unlock(&pd->mu);
+    }
+    nvg_texture_destroy(d, v->tex);   /* deferred until the GPU is done with it */
+    free(v);
+}
+
 void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture *st)
 {
     if (!st) return;
@@ -1128,11 +1186,11 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
 }
 
 /* ---- the copy route (P2) at commit ------------------------------------------------------------------------------ */
-struct p2_job { nvg_rid img, buf; VkImage image; VkBuffer buffer; uint32_t w, h, row; int written; };
+struct p2_job { nvg_rid img, buf; VkImage image; VkBuffer buffer; uint32_t w, h, row; int written; uint64_t off; };
 
 static void p2_region(const struct p2_job *j, VkBufferImageCopy *r)
 {
-    *r = (VkBufferImageCopy){ 0, j->row, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { j->w, j->h, 1 } };
+    *r = (VkBufferImageCopy){ j->off, j->row, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { j->w, j->h, 1 } };
 }
 
 /* every copy-route texture the command buffer uses: copied in from the plane in a command buffer of presentation's own,
@@ -1150,7 +1208,14 @@ static int p2_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         if (w < 0) continue;   /* not used by this command buffer */
         if (nvg_grow((void **)&j, &cap, n + 1, sizeof *j)) { pthread_mutex_unlock(&pd->mu); free(j); nvg_say(why, why_len, "no memory"); return -1; }
         j[n++] = (struct p2_job){ st->tex->rid, st->buf->rid, st->tex->image, st->buf->buffer, st->tex->desc.width,
-                                  st->tex->desc.height, st->row_texels, w == 1 };
+                                  st->tex->desc.height, st->row_texels, w == 1, 0 };
+    }
+    for (struct nvg_buffer_view *v = pd->views; v; v = v->next) {
+        const int w = nvg_hz_written(local, v->tex->rid);
+        if (w < 0) continue;
+        if (nvg_grow((void **)&j, &cap, n + 1, sizeof *j)) { pthread_mutex_unlock(&pd->mu); free(j); nvg_say(why, why_len, "no memory"); return -1; }
+        j[n++] = (struct p2_job){ v->tex->rid, v->buf->rid, v->tex->image, v->buf->buffer, v->tex->desc.width,
+                                  v->tex->desc.height, v->row_texels, w == 1, v->off };
     }
     if (n && !pd->cq) {
         VkResult vr = VK_SUCCESS;
@@ -1732,7 +1797,7 @@ static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
     struct present_dev *pd = pd_of(d, 0);
     if (!pd) return 0;
     pthread_mutex_lock(&pd->mu);
-    const int any = pd->attached && pd->list;
+    const int any = pd->attached && (pd->list || pd->views);
     pthread_mutex_unlock(&pd->mu);
     if (!any) return 0;
     struct nvg_cb *cb = nvg_cmd_cb(c);

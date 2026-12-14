@@ -211,6 +211,14 @@ int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_pla
  * takes st out of the device's list and frees the imported memory once the GPU is done; st->buf is left to the owner,
  * who destroys it right after. st is freed. */
 void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture *st);
+/* A texture over a buffer the driver cannot alias (row pitch or offset): a private image kept in step with the buffer's
+ * rows by GPU copies at each commit that uses it (in before, back after a write), as route P2. Needs presentation
+ * attached. 0, a VkResult (< 0) or -1 (why). The buffer must outlive the view. */
+struct nvg_buffer_view;
+int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_texture_desc *desc, struct nvg_buffer *buf,
+                                   uint64_t off, uint32_t bytes_per_row, struct nvg_buffer_view **out, char *why, size_t why_len);
+struct nvg_texture *nvg_present_buffer_view_texture(struct nvg_buffer_view *v);
+void nvg_present_buffer_view_destroy(struct nvg_device *d, struct nvg_buffer_view *v);
 
 /* ---- holds -------------------------------------------------------------------------------------------------------- */
 /* Before nvg_cb_commit of the command buffer: grants again every IOSurface plane it uses whose seed moved, opens a hold
