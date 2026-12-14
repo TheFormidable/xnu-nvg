@@ -194,10 +194,30 @@ static void test_fix_list0(void)
     CHECK(nvg_h264_fix_list0(&sps[0], 0, &sl, &cur, nal, sizeof nal, &o, &on) == 0 && !o);
 }
 
+/* FinishDelayedFrames in the middle of a stream (a player's preroll): the IDR goes out and stays a reference for P1 */
+static void test_h264_drain(void)
+{
+    nvg_h264_sps s = mk_sps(2, 2); s.num_reorder_frames = 1;
+    nvg_dpb d; nvg_dpb_init(&d, 4, 0, 0);
+    nvg_cur cur; nvg_out out[NVG_DPB_MAX_OUT]; int nout = 0;
+    nvg_h264_slice sl; memset(&sl, 0, sizeof sl); sl.nal_ref_idc = 1;
+    sl.idr = 1; sl.nal_unit_type = 5; sl.frame_num = 0; CHECK(run_pic(&d, &s, &sl, 100, &cur, &nout, out) == 0);
+    const int early = nout;                                   /* out at once, or held back for reordering */
+    CHECK(nvg_dpb_drain(&d, out, &nout) == 0);
+    CHECK(early + nout == 1 && (early || out[0].user == 100));
+    CHECK(nvg_dpb_drain(&d, out, &nout) == 0 && nout == 0);   /* nothing twice */
+    sl.idr = 0; sl.nal_unit_type = 1; sl.frame_num = 1;
+    nvg_h264_pps pps; memset(&pps, 0, sizeof pps);
+    CHECK(nvg_h264_dpb_begin(&d, &s, &pps, &sl, 101, &cur, out, &nout) == 0);
+    CHECK(cur.nrefs == 1 && cur.refs[0].frame_num == 0);      /* nvg_dpb_flush here leaves no reference: gray P pictures */
+    CHECK(nvg_h264_dpb_end(&d, &s, &sl, &cur, out, &nout) == 0);
+}
+
 int main(void)
 {
     test_hevc_rps();
     test_h264();
+    test_h264_drain();
     test_h264_wrap();
     test_fix_list0();
     test_output_slot();
