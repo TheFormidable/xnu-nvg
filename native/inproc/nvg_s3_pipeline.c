@@ -152,10 +152,11 @@ static void dump_refused(const uint8_t *nvuc, size_t len) {
 }
 
 /* diagnostics: with NVG_S3_DUMP_REFUSED=<directory>, a pipeline whose freshly donated keys the driver refused
+ * (and with NVG_S3_DUMP_ALL=1 also one it took, as ok-<pid>-<n>.*)
  * (VK_PIPELINE_COMPILE_REQUIRED) leaves fresh-<pid>-<n>.s<i>.blob (each stage's blob as handed to the driver),
  * .s<i>.key (the donated key) and .twin.spv (the fragment twin the donor compiled), to compare with a pipeline of the
  * same function that the driver took (12-dic: QuartzCore fixed_frag_lp{h,f}_cpf with some constants) */
-static void dump_fresh_refused(uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE], uint8_t *const *blobs, const size_t *sizes,
+static void dump_fresh_refused(const char *tag, uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE], uint8_t *const *blobs, const size_t *sizes,
                                const struct nvg_s3_twin_spec *twin) {
     static unsigned seq;
     const char *dir = getenv("NVG_S3_DUMP_REFUSED");
@@ -165,7 +166,7 @@ static void dump_fresh_refused(uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE
     for (uint32_t i = 0; i < n; i++) {
         const struct { const char *ext; const void *p; size_t len; } w[2] = { { "blob", blobs[i], sizes[i] }, { "key", keys[i], NVG_S3_KEY_SIZE } };
         for (int j = 0; j < 2; j++) {
-            snprintf(path, sizeof path, "%s/fresh-%d-%u.s%u.%s", dir, (int)getpid(), id, i, w[j].ext);
+            snprintf(path, sizeof path, "%s/%s-%d-%u.s%u.%s", dir, tag, (int)getpid(), id, i, w[j].ext);
             FILE *f = fopen(path, "wb");
             if (f) { fwrite(w[j].p, 1, w[j].len, f); fclose(f); }
         }
@@ -173,7 +174,7 @@ static void dump_fresh_refused(uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE
     if (twin) {
         uint32_t spv[1024]; size_t words = nvg_s3_twin_spirv(twin, spv, 1024);
         if (words && words <= 1024) {
-            snprintf(path, sizeof path, "%s/fresh-%d-%u.twin.spv", dir, (int)getpid(), id);
+            snprintf(path, sizeof path, "%s/%s-%d-%u.twin.spv", dir, tag, (int)getpid(), id);
             FILE *f = fopen(path, "wb");
             if (f) { fwrite(spv, 4, words, f); fclose(f); }
         }
@@ -284,10 +285,12 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
     r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
     if (r) {
         char fixed[256];
-        if (r == VK_PIPELINE_COMPILE_REQUIRED) dump_fresh_refused(n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
+        if (r == VK_PIPELINE_COMPILE_REQUIRED) dump_fresh_refused("fresh", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
         refuse(c, r, "pipeline from the binaries with keys donated just now: vk %d%s%s", (int)r,
                r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", gfx_state(gci, fixed, sizeof fixed));
     }
+    if (r == VK_SUCCESS && getenv("NVG_S3_DUMP_ALL") && *getenv("NVG_S3_DUMP_ALL") == '1')   /* the accepted side, to compare */
+        dump_fresh_refused("ok", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
     if (r == VK_SUCCESS) {
         if (nvg_s3_kc_put(&c->kc, want) == NVG_S3_KC_OK && c->path) c->st.save_status = nvg_s3_kc_save(&c->kc, c->path);
     }
