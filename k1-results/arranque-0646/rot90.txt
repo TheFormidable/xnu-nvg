@@ -1,0 +1,8 @@
+== now antes
+current 1920x1080 (pixels 1920x1080) 60.00 Hz
+== rot 90
+rot 90: probe 0x0, rotation now 90
+rot mode 1080x1920 (pixels 1080x1920) 84.88 Hz
+rc=0
+== now tras rot90
+current 1080x1920 (pixels 1080x1920) 84.88 Hz

@@ -1,0 +1,11 @@
+== rot 0
+rot 0: probe 0x0, rotation now 0
+rot mode 1920x1080 (pixels 1920x1080) 60.00 Hz
+rc=0
+current 1080x1920 (pixels 1080x1920) 84.88 Hz
+== now +8s tras rot0
+current 1080x1920 (pixels 1080x1920) 84.88 Hz
+== rot 0 (2º intento)
+rot 0: probe 0x0, rotation now 0
+rot mode 1920x1080 (pixels 1920x1080) 60.00 Hz
+current 1920x1080 (pixels 1920x1080) 60.00 Hz
