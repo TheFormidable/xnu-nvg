@@ -200,6 +200,15 @@ int main(void)
         CHECK(nvg_cmd_error_text(c) && strstr(nvg_cmd_error_text(c), "[[color(1)]]"));
         nvg_cmd_release(c);
     }
+    /* which way the draws went: without copies when the device took the feedback loop (NVG_FETCH_LOCAL=1), copies otherwise */
+    {
+        uint64_t copies, local;
+        nvg_render_fetch_counts(&copies, &local);
+        const int fl = nvg_device_caps(D)->fetch_local;
+        CHECK(fl ? (local > 0 && copies == 0) : (copies > 0 && local == 0));
+        printf("test_fetch: fetch %s (%llu draws by copies, %llu without)\n", fl ? "without copies" : "by copies",
+               (unsigned long long)copies, (unsigned long long)local);
+    }
     printf("test_fetch: %d checks, %d failures\n", checks, fails);
     nvg_buffer_destroy(D, s.vb); nvg_buffer_destroy(D, s.zero); nvg_buffer_destroy(D, s.px);
     nvg_texture_destroy(D, s.rt);

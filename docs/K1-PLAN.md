@@ -58,6 +58,8 @@ Boot-args:
 con `NVG_PAGEABLE=1` el log `NVG_HEAP32_*_REFUSED` (reserva de VA del desalojo de residencia); oráculos pb53/pb54 de ICB por
 GPU (metal/core/README-icb.md "Phase 2"). Todo el K1 en un comando guiado (automático + pruebas a mano con Enter): `/Users/ike/xnu-nvg/tools/k1_13dic.sh`; solo la parte de paridad: `/Users/ike/xnu-nvg/tools/k1_paridad.sh` (deja `k1-results/paridad-<fecha>/summary.txt`).
 
+**Rendimiento frente a Linux (14-dic):** `/Users/ike/xnu-nvg/tools/k1_rendimiento.sh` (sin sudo): ws_gpu y MetalTest con y sin `NVG_FETCH_LOCAL=1` (fetch sin copias) y MetalTest con `NVG_PAGEABLE=1`; deja `k1-results/rendimiento-<fecha>/summary.txt`. Si fetch sin copias da los mismos RUN OK/PASS y 0 Xid, pasa a ser el comportamiento por defecto. El kext NVGRM de esta rama hace crecer el pool atómico (contador `pool_grows`).
+
 `nvgfbvrr` ya no hace falta (el MP242L no tiene VRR). Lo opt-in de NVG-MTL va por entorno de la app: `NVG_VRAM_GATE=1`, `NVG_PAGER=1`, `NVG_PAGEABLE=1` (`NVG_TEXEL_BUFFER` va por defecto desde el K1 del 12-dic; `=0` lo apaga), `NVG_S3_DUMP_REFUSED=<dir>`.
 
 **A4. Apagado limpio**: menú Apple → Reiniciar; arrancar K1 desde el USB (F12).
