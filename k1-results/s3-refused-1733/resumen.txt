@@ -1,0 +1,3 @@
+Censo S3 17:33-17:35 (NVGMetal 0652 instalado, NVGA 0.6.40, NVG_S3_DUMP_REFUSED por env.txt): 0 pipelines S3 rechazados, 0 volcados.
+recipes: AngryBirds 47/47, Preview 22/22, nvgmetal_msl 2+4+6, 0 refused. Solo rechazos de WindowServer newTextureWithDescriptor:offset:bytesPerRow: (WS arrancado antes, sin la 0650+ de copia? ver nvgmetal.txt).
+k1_metaltest.sh no corrió (timeout no existe en macOS, rc 127).
