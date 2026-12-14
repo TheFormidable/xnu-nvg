@@ -1,0 +1,76 @@
+== r0 260 260 4
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 260 stencil 260 samples 4: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 4 topology 3 colors 1 format 44 depth 130 stencil 130 dynamic 17 st (1000297000) (171.7 ms)
+NVGMETAL_MSL FAIL
+== r0 0 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (155.0 ms)
+NVGMETAL_MSL FAIL
+== r0 0 0 4
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 4: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 4 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (134.4 ms)
+NVGMETAL_MSL FAIL
+== r0 252 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 252 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 126 stencil 0 dynamic 17 stag (1000297000) (136.5 ms)
+NVGMETAL_MSL FAIL
+== r1 250 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 250 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 124 stencil 0 dynamic 17 stag (1000297000) (135.7 ms)
+NVGMETAL_MSL FAIL
+== r1 0 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (136.3 ms)
+NVGMETAL_MSL FAIL
+== r1 252 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 252 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 126 stencil 0 dynamic 17 stag (1000297000) (134.5 ms)
+NVGMETAL_MSL FAIL
+== r2 250 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 250 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 124 stencil 0 dynamic 17 stag (1000297000) (162.4 ms)
+NVGMETAL_MSL FAIL
+== r2 0 0 1
+NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys the same): vk 1000297000
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 0 stencil 0 samples 1: render pipeline : dawn_entry_point + dawn_entry_point: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000) (149.7 ms)
+NVGMETAL_MSL FAIL
+cold-10716-0.s0.blob
+cold-10716-0.s0.key
+cold-10716-0.s1.blob
+cold-10716-0.s1.key
+cold-10716-0.twin.spv
+cold-10719-0.s0.blob
+cold-10719-0.s0.key
+cold-10719-0.s1.blob
+cold-10719-0.s1.key
+cold-10719-0.twin.spv
+cold-10726-0.s0.blob
+cold-10726-0.s0.key
+cold-10726-0.s1.blob
+cold-10726-0.s1.key
+cold-10726-0.twin.spv
+cold-10733-0.s0.blob
+cold-10733-0.s0.key
+cold-10733-0.s1.blob
+cold-10733-0.s1.key
+cold-10733-0.twin.spv
+cold-10738-0.s0.blob
+cold-10738-0.s0.key
+cold-10738-0.s1.blob
+cold-10738-0.s1.key
+cold-10738-0.twin.spv
+cold-10741-0.s0.blob
+cold-10741-0.s0.key
+cold-10741-0.s1.blob
+cold-10741-0.s1.key
+cold-10741-0.twin.spv
+cold-10744-0.s0.blob
+cold-10744-0.s0.key
+cold-10744-0.s1.blob
+cold-10744-0.s1.key
+cold-10744-0.twin.spv
+cold-10747-0.s0.blob
+cold-10747-0.s0.key
+cold-10747-0.s1.blob
+cold-10747-0.s1.key
+cold-10747-0.twin.spv
