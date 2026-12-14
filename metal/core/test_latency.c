@@ -68,6 +68,38 @@ int main(void)
           nvg_latency_plan_frame(&c, 1, 100, &p) == 0 && p.sleep_ns == 0,
           "runtime disable restores no-wait behavior");
 
+    struct nvg_latency_controller edge;
+    nvg_latency_init(&edge);
+    CHECK(nvg_latency_configure(&edge, 1, 8000000, 1, 0) == 0,
+          "configure boundary controller");
+    struct nvg_latency_sample boundary = {
+        .cpu_begin_ns = 100, .cpu_submit_ns = 200,
+        .present_target_ns = 10000000, .present_actual_ns = 11000000
+    };
+    CHECK(nvg_latency_record(&edge, &boundary) == 0 && edge.missed_deadlines == 0,
+          "deadline miss tolerance is inclusive at one eighth of a frame");
+    boundary.present_actual_ns++;
+    CHECK(nvg_latency_record(&edge, &boundary) == 0 && edge.missed_deadlines == 1,
+          "deadline miss increments only beyond the measured tolerance");
+    CHECK(edge.gpu_ewma_ns == 0,
+          "missing GPU timestamps do not fabricate GPU duration");
+    boundary.present_actual_ns = 99;
+    CHECK(nvg_latency_record(&edge, &boundary) == -1,
+          "reject presentation timestamps earlier than CPU frame start");
+    edge.frames = UINT64_MAX;
+    edge.samples = UINT32_MAX;
+    edge.missed_deadlines = UINT64_MAX;
+    boundary.present_actual_ns = 12000000;
+    CHECK(nvg_latency_record(&edge, &boundary) == 0 &&
+          edge.frames == UINT64_MAX && edge.samples == UINT32_MAX &&
+          edge.missed_deadlines == UINT64_MAX,
+          "telemetry counters saturate instead of wrapping");
+
+    edge.last_present_ns = UINT64_MAX - 10;
+    CHECK(nvg_latency_plan_frame(&edge, 1, 2, &p) == 0 &&
+          p.effective_present_ns == UINT64_MAX,
+          "minimum interval addition saturates at UINT64_MAX");
+
     printf("nvg_latency: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
