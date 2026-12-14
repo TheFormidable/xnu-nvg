@@ -99,6 +99,11 @@ $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined
     -o "$out" "$here/test_mfx.c" "$here/nvg_mfx.c" "$here/nvg_rules.c" -lm
 "$out"
 
+# low-latency timing policy (pure C; no GPU or wall-clock assumptions)
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.latency" "$here/test_latency.c" "$here/nvg_latency.c"
+"$out.latency"; rm -f "$out.latency"
+
 # the packages of the parallel build: each adds metal/core/test_pkg_<package>.sh (same rules as test_device: lavapipe,
 # ASan/UBSan, the validation layer with synchronization validation when installed; exit 0 only when every check passed)
 for t in "$here"/test_pkg_*.sh; do
