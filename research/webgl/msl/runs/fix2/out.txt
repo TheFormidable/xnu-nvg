@@ -1,0 +1,54 @@
+== r0 260 260 4
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 260 stencil 260 samples 4: ok (169.1 ms)
+NVGMETAL_MSL PASS
+== r0 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 1: ok (142.9 ms)
+NVGMETAL_MSL PASS
+== r0 0 0 4
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 0 stencil 0 samples 4: ok (6.7 ms)
+NVGMETAL_MSL PASS
+== r0 252 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r0.frag.metal color 80 depth 252 stencil 0 samples 1: ok (119.3 ms)
+NVGMETAL_MSL PASS
+== r1 250 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 250 stencil 0 samples 1: ok (119.8 ms)
+NVGMETAL_MSL PASS
+== r1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 0 stencil 0 samples 1: ok (7.1 ms)
+NVGMETAL_MSL PASS
+== r1 252 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 252 stencil 0 samples 1: ok (6.9 ms)
+NVGMETAL_MSL PASS
+== r2 250 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 250 stencil 0 samples 1: ok (148.4 ms)
+NVGMETAL_MSL PASS
+== r2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (137.2 ms)
+NVGMETAL_MSL PASS
+== r2+tf2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (128.9 ms)
+NVGMETAL_MSL PASS
+== tv2+r2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (121.2 ms)
+NVGMETAL_MSL PASS
+== tv2+tf2 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv2.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf2.frag.metal color 80 depth 0 stencil 0 samples 1: ok (115.4 ms)
+NVGMETAL_MSL PASS
+== r1+tf1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf1.frag.metal color 80 depth 0 stencil 0 samples 1: ok (126.0 ms)
+NVGMETAL_MSL PASS
+== tv1+r1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/r1.frag.metal color 80 depth 0 stencil 0 samples 1: ok (124.5 ms)
+NVGMETAL_MSL PASS
+== tv1+tf1 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv1.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf1.frag.metal color 80 depth 0 stencil 0 samples 1: ok (115.9 ms)
+NVGMETAL_MSL PASS
+== tv3+tf3 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv3.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf3.frag.metal color 80 depth 0 stencil 0 samples 1: ok (129.3 ms)
+NVGMETAL_MSL PASS
+== tv4+tf4 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv4.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf4.frag.metal color 80 depth 0 stencil 0 samples 1: ok (129.3 ms)
+NVGMETAL_MSL PASS
+== tv5+tf5 0 0 1
+pipeline /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tv5.vert.metal /Users/ike/xnu-nvg-work/wt-pb32b/research/webgl/msl/tf5.frag.metal color 80 depth 0 stencil 0 samples 1: ok (128.4 ms)
+NVGMETAL_MSL PASS
