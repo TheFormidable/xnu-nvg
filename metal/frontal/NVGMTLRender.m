@@ -5,6 +5,7 @@
  * visibly: nil with an NSError for pipelines, the command buffer in error with the reason for encoders. Textures and
  * samplers of the render encoder are the textures package's category (NVGMTLTextures.m). */
 #import "NVGMTLRender.h"
+#include <math.h>
 #include <pthread.h>
 #include "nvg_render.h"
 #include "nvg_s3_pipeline.h"
@@ -30,6 +31,23 @@
 - (BOOL)supportsPullModelInterpolation { return NO; }
 - (BOOL)supportsShaderBarycentricCoordinates { return NO; }
 - (BOOL)areProgrammableSamplePositionsSupported { return NO; }
+/* Metal's (and Vulkan's standardSampleLocations) positions; AppleMetalOpenGLRenderer reads them and puts them on every
+ * render pass descriptor it builds (Firefox's WebGL/WebRender, 14-dic): the pass then has positions that are the
+ * standard ones, which are honoured with nothing programmed */
+static const MTLSamplePosition k_std1[] = { {0.5f, 0.5f} };
+static const MTLSamplePosition k_std2[] = { {0.75f, 0.75f}, {0.25f, 0.25f} };
+static const MTLSamplePosition k_std4[] = { {0.375f, 0.125f}, {0.875f, 0.375f}, {0.125f, 0.625f}, {0.625f, 0.875f} };
+static const MTLSamplePosition k_std8[] = { {0.5625f, 0.3125f}, {0.4375f, 0.6875f}, {0.8125f, 0.5625f}, {0.3125f, 0.1875f},
+                                            {0.1875f, 0.8125f}, {0.0625f, 0.4375f}, {0.6875f, 0.9375f}, {0.9375f, 0.0625f} };
+static const MTLSamplePosition *std_positions(NSUInteger n)
+{
+    return n == 1 ? k_std1 : n == 2 ? k_std2 : n == 4 ? k_std4 : n == 8 ? k_std8 : NULL;
+}
+- (void)getDefaultSamplePositions:(MTLSamplePosition *)positions count:(NSUInteger)count
+{
+    const MTLSamplePosition *p = std_positions(count);
+    for (NSUInteger i = 0; i < count; i++) positions[i] = p ? p[i] : (MTLSamplePosition){ 0.5f, 0.5f };
+}
 - (BOOL)areRasterOrderGroupsSupported { return NO; }
 /* tile shaders, imageblocks and framebuffer reads are Apple GPU features (the families Apple8-10 are NO): QuartzCore
  * takes its other path when these are NO (26th/27th K1 census, P6) */
@@ -455,6 +473,20 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 @synthesize label = _label;
 - (id<MTLDevice>)device { return _device; }
 - (const struct nvg_depth_stencil_desc *)desc { return &_ds; }
+/* what AppleMetalOpenGLRenderer asks of the state (private to Metal, answered from the descriptor) */
+static BOOL face_writes(int on, const struct nvg_stencil_desc *f)
+{
+    return on && f->write_mask && (f->stencil_fail != MTLStencilOperationKeep || f->depth_fail != MTLStencilOperationKeep ||
+                                   f->pass != MTLStencilOperationKeep);
+}
+- (BOOL)writesDepth { return _ds.depth_write != 0; }
+- (BOOL)readsDepth { return _ds.depth_compare != MTLCompareFunctionAlways; }
+- (BOOL)writesStencil { return face_writes(_ds.front_enabled, &_ds.front) || face_writes(_ds.back_enabled, &_ds.back); }
+- (BOOL)readsStencil
+{
+    return (_ds.front_enabled && _ds.front.compare != MTLCompareFunctionAlways && _ds.front.compare != MTLCompareFunctionNever) ||
+           (_ds.back_enabled && _ds.back.compare != MTLCompareFunctionAlways && _ds.back.compare != MTLCompareFunctionNever);
+}
 static int stencil_desc(MTLStencilDescriptor *s, struct nvg_stencil_desc *o)
 {
     if (!s) return 0;
@@ -520,6 +552,23 @@ static NSString *attachment(MTLRenderPassAttachmentDescriptor *a, const char *wh
     return nil;
 }
 
+/* positions on the pass: none, or the standard ones for their count (what getDefaultSamplePositions:count: gives), are
+ * what the GPU does anyway; any other set would need programmable positions, which this device does not claim */
+static NSString *sample_positions(MTLRenderPassDescriptor *d)
+{
+    NSUInteger n = [d getSamplePositions:NULL count:0];
+    if (!n) return nil;
+    MTLSamplePosition got[16];
+    if (n > 16) return [NSString stringWithFormat:@"%lu programmable sample positions are not supported", (unsigned long)n];
+    [d getSamplePositions:got count:n];
+    const MTLSamplePosition *std = std_positions(n);
+    for (NSUInteger i = 0; std && i < n; i++)
+        if (fabsf(got[i].x - std[i].x) > 1.f / 32 || fabsf(got[i].y - std[i].y) > 1.f / 32) { std = NULL; break; }
+    if (std) return nil;
+    return [NSString stringWithFormat:@"programmable sample positions are not supported (%lu given, the first (%.4f, %.4f) is not the standard one)",
+            (unsigned long)n, got[0].x, got[0].y];
+}
+
 static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_desc *p, NVGMTLCommandBuffer *cb)
 {
     memset(p, 0, sizeof *p);
@@ -547,7 +596,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     }
     if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
     if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
-    if ([d getSamplePositions:NULL count:0]) return @"programmable sample positions are not supported";
+    if ((bad = sample_positions(d))) return bad;
     /* counter sample buffers: sampled around the pass (NVGMTLSampleRenderPass, NVGMTLSync.m) */
     return nil;
 }
