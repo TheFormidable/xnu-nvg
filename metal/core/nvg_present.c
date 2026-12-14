@@ -1622,7 +1622,9 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         nvg_cb_retain(cb);
         if (!rc && nvg_cb_commit(cb)) { rc = -1; nvg_say(why, why_len, "the copies in from the IOSurface planes could not be submitted"); }
         nvg_cmd_release(ci);
-        if (!rc) nvg_cb_wait_submitted(cb);   /* before this command buffer is: the queue's tracker has the copies' writes */
+        /* No wait for its submission: it is committed before this command buffer (we are in its commit hook) and has no
+         * waits, so the submit thread, which walks command buffers in arrival order, prepares it first (the queue's tracker
+         * has the copies' writes when this one is resolved) and usually hands both to the same vkQueueSubmit2. */
         nvg_cb_release(cb);
     }
     for (size_t i = 0; i < n; i++) {          /* the staging of the copies in is done with (released after the GPU) */
