@@ -1,0 +1,255 @@
+== ps
+  PID  PPID  %CPU    RSS ELAPSED COMMAND
+  780   390   9.3 500336   03:08 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper --type=gpu-process --gpu-recent-crash-count=1 --user-data-dir=/Users/ike/Li
+== vmmap libs
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_abi.dylib
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_tls.dylib
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib
+/System/Library/Frameworks/Metal.framework/Versions/A/Metal
+/System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGL.dylib
+/System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGLImage.dylib
+/System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGLU.dylib
+/System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/Frameworks/libANGLE-shared.dylib
+/System/Library/PrivateFrameworks/GPUWrangler.framework/Versions/A/GPUWrangler
+/usr/lib/swift/libswiftDemangle.dylib
+
+== sample 3 s: top of stack
+Sort by top of stack, same collapsed (when >= 5):
+        mach_msg2_trap  (in libsystem_kernel.dylib)        47649
+        __psynch_cvwait  (in libsystem_kernel.dylib)        23716
+        kevent64  (in libsystem_kernel.dylib)        7941
+        poll  (in libsystem_kernel.dylib)        2627
+        pthread_cond_timedwait_relative_np  (in libsystem_pthread.dylib)        16
+        node::crypto::Kmac::RegisterExternalReferences(node::ExternalReferenceRegistry*)  (in Electron Framework)        6
+        v8::internal::compiler::CompilationDependencies::PrepareInstall()  (in Electron Framework)        5
+
+
+== hilos
+    2649 Thread_6938   DispatchQueue_1: com.apple.main-thread  (serial)
+    2649 Thread_6944: PerfettoTrace
+    2649 Thread_6945: GpuWatchdog
+    2649 Thread_6951
+    2649 Thread_6952
+    2649 Thread_6953
+    2649 Thread_6954
+    2649 Thread_6956
+    2649 Thread_6957
+    2649 Thread_6958
+    2649 Thread_6959
+    2649 Thread_6960
+    2649 Thread_6962: ThreadPoolServiceThread
+    2649 Thread_6963: ThreadPoolForegroundWorker
+    2649 Thread_6964: ThreadPoolPresentationWorker
+    2649 Thread_6965: ThreadPoolAudioWorker
+    2649 Thread_6966: ThreadPoolBackgroundWorker
+    2649 Thread_6967: Chrome_ChildIOThread
+    2649 Thread_6968: VizCompositorThread
+    2649 Thread_6971: ThreadPoolForegroundWorker
+    2649 Thread_6972: ThreadPoolForegroundWorker
+    2649 Thread_6973: ThreadPoolForegroundWorker
+    2649 Thread_6974: ThreadPoolForegroundWorker
+    2649 Thread_6975: ThreadPoolForegroundWorker
+    2649 Thread_6976: ThreadPoolForegroundWorker
+    2649 Thread_6977: ThreadPoolForegroundWorker
+    2649 Thread_6983: ThreadPoolForegroundWorker
+    2649 Thread_6984: ThreadPoolForegroundWorker
+    2649 Thread_6985: ThreadPoolForegroundWorker
+    2649 Thread_9948: CVDisplayLink
+    1702 Thread_12763: CVDisplayLink
+    577 Thread_12717: CVDisplayLink
+    295 Thread_12009: CVDisplayLink
+
+== frames NVGMetal
+1 -[NVGMTLCommandBuffer addScheduledHandler:]  (in NVGMetal) + 30  [0x12b44863e]
+1 -[NVGMTLCommandBuffer commit]  (in NVGMetal) + 118  [0x12b4487d6]
+1 nvg_cmd_commit_hooks  (in NVGMetal) + 144  [0x12b3f0310]
+1 commit_hook  (in NVGMetal) + 145  [0x12b3fa991]
+1 nvg_present_commit  (in NVGMetal) + 10456  [0x12b4011a8]
+1 nvga_call  (in NVGMetal) + 221  [0x12b45b2ad]
+2 nvg_guest_open_abi  (in libnvg_abi.dylib) + 179  [0x1188defd3]
+2 nvg_guest_openat  (in libnvg_abi.dylib) + 243  [0x1188d3203]
+2 nvg_guest_open_control  (in libnvg_abi.dylib) + 108  [0x1188d0f9c]
+2 nvg_vfd_open  (in libnvg_abi.dylib) + 434  [0x1188a3342]
+2 open_type  (in libnvg_abi.dylib) + 52  [0x1188f66c4]
+1 xnvg_open  (in libnvg_abi.dylib) + 93  [0x1188f9c8d]
+1 xnvg_open  (in libnvg_abi.dylib) + 219  [0x1188f9d0b]
+1 nvg_guest_ioctl_abi  (in libnvg_abi.dylib) + 429  [0x1188df39d]
+1 ioctl_abi_inner  (in libnvg_abi.dylib) + 4889  [0x1188e0899]
+1 nvg_guest_root_free  (in libnvg_abi.dylib) + 83  [0x1188d5753]
+1 nvg_vfd_root_free  (in libnvg_abi.dylib) + 239  [0x1188c18cf]
+1 free_discovery_heap  (in libnvg_abi.dylib) + 940  [0x1188b79dc]
+1 sparse_unbind  (in libnvg_abi.dylib) + 100  [0x1188cc594]
+1 unbind_dma  (in libnvg_abi.dylib) + 106  [0x1188f4a7a]
+1 xnvg_rm  (in libnvg_abi.dylib) + 146  [0x1188fa212]
+1 nvg_guest_ioctl_abi  (in libnvg_abi.dylib) + 429  [0x1188df39d]
+1 ioctl_abi_inner  (in libnvg_abi.dylib) + 12375  [0x1188e25d7]
+1 nvg_guest_alloc_event  (in libnvg_abi.dylib) + 133  [0x1188d4c35]
+1 nvg_vfd_alloc_event  (in libnvg_abi.dylib) + 1230  [0x1188c8ade]
+1 alloc_root  (in libnvg_abi.dylib) + 96  [0x1188f46c0]
+1 xnvg_rm  (in libnvg_abi.dylib) + 146  [0x1188fa212]
+2649 cond_wait  (in libnvg_abi.dylib) + 355  [0x1188965a3]
+2649 cond_wait  (in libnvg_abi.dylib) + 336  [0x118896590]
+1948 cond_wait  (in libnvg_abi.dylib) + 336  [0x118896590]
+700 cond_wait  (in libnvg_abi.dylib) + 355  [0x1188965a3]
+2646 cond_wait  (in libnvg_abi.dylib) + 355  [0x1188965a3]
+2649 cond_wait  (in libnvg_abi.dylib) + 336  [0x118896590]
+2627 nvg_guest_poll  (in libnvg_abi.dylib) + 1700  [0x1188dae44]
+22 nvg_guest_poll  (in libnvg_abi.dylib) + 1776  [0x1188dae90]
+21 nvg_guest_event_poll  (in libnvg_abi.dylib) + 222  [0x1188d4d5e]
+21 nvg_vfd_event_poll  (in libnvg_abi.dylib) + 1052  [0x1188c81dc]
+21 native_event_wait  (in libnvg_abi.dylib) + 74  [0x1188f599a]
+21 rmt_xnvg_count_wait  (in libnvg_abi.dylib) + 392  [0x1188f9438]
+21 xnvg_kernel_wait  (in libnvg_abi.dylib) + 51  [0x1188fa693]
+1 nvg_guest_event_poll  (in libnvg_abi.dylib) + 30  [0x1188d4c9e]
+2649 submit_main  (in NVGMetal) + 720  [0x12b404790]
+2648 done_main  (in NVGMetal) + 101  [0x12b405f05]
+1 nvg_guest_ioctl_abi  (in libnvg_abi.dylib) + 429  [0x1188df39d]
+1 ioctl_abi_inner  (in libnvg_abi.dylib) + 6858  [0x1188e104a]
+1 control_result  (in libnvg_abi.dylib) + 1281  [0x1188e4f31]
+1 nvg_guest_gpu_info  (in libnvg_abi.dylib) + 386  [0x1188d5922]
+1 worker_event_trigger_fifo  (in libnvg_abi.dylib) + 842  [0x1188a91fa]
+1 query_gpu_info  (in libnvg_abi.dylib) + 96  [0x1188f4800]
+1 xnvg_rm  (in libnvg_abi.dylib) + 146  [0x1188fa212]
+2642 nvg_guest_poll  (in libnvg_abi.dylib) + 1296  [0x1188dacb0]
+2642 nvg_guest_event_poll  (in libnvg_abi.dylib) + 222  [0x1188d4d5e]
+2594 nvg_vfd_event_poll  (in libnvg_abi.dylib) + 1654  [0x1188c8436]
+2594 native_event_wait  (in libnvg_abi.dylib) + 74  [0x1188f599a]
+2594 rmt_xnvg_count_wait  (in libnvg_abi.dylib) + 392  [0x1188f9438]
+2594 xnvg_kernel_wait  (in libnvg_abi.dylib) + 51  [0x1188fa693]
+48 nvg_vfd_event_poll  (in libnvg_abi.dylib) + 1052  [0x1188c81dc]
+48 native_event_wait  (in libnvg_abi.dylib) + 74  [0x1188f599a]
+48 rmt_xnvg_count_wait  (in libnvg_abi.dylib) + 392  [0x1188f9438]
+48 xnvg_kernel_wait  (in libnvg_abi.dylib) + 51  [0x1188fa693]
+2 nvg_free  (in libnvg_abi.dylib) + 23  [0x118894ea7]
+1 nvg_clock_gettime  (in libnvg_abi.dylib) + 43  [0x1188956db]
+1 nvg_guest_ioctl_abi  (in libnvg_abi.dylib) + 429  [0x1188df39d]
+1 ioctl_abi_inner  (in libnvg_abi.dylib) + 4889  [0x1188e0899]
+1 nvg_guest_root_free  (in libnvg_abi.dylib) + 83  [0x1188d5753]
+1 nvg_vfd_root_free  (in libnvg_abi.dylib) + 239  [0x1188c18cf]
+1 worker_free_event  (in libnvg_abi.dylib) + 74  [0x1188ccf5a]
+1 free_root  (in libnvg_abi.dylib) + 77  [0x1188f475d]
+1 xnvg_rm  (in libnvg_abi.dylib) + 146  [0x1188fa212]
+
+== arbol (head -120)
+Analysis of sampling Claude Helper (pid 780) every 1 millisecond
+Process:         Claude Helper [780]
+Path:            /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+Load Address:    0x10d9d2000
+Identifier:      Claude Helper
+Version:         ???
+Code Type:       X86-64
+Platform:        macOS
+Parent Process:  Claude [390]
+Target Type:     live task
+
+Date/Time:       2026-12-14 17:20:08.977 -0500
+Launch Time:     2026-12-14 17:16:59.812 -0500
+OS Version:      macOS 15.8.3 (24H241)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         624.8M
+Physical footprint (peak):  676.9M
+Idle exit:                  untracked
+----
+
+Call graph:
+    2649 Thread_6938   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 2645 start  (in dyld) + 3056  [0x7ff80918a530]
+    + ! 2645 ???  (in Claude Helper)  load address 0x10d9d2000 + 0xa329  [0x10d9dc329]
+    + !   2645 ElectronMain  (in Electron Framework) + 543  [0x11cd2f58f]
+    + !     2645 uv_req_get_type  (in Electron Framework) + 3050  [0x11ce51eba]
+    + !       2645 uv_thread_join  (in Electron Framework) + 14679  [0x11cd97117]
+    + !         2645 ares_llist_node_next  (in Electron Framework) + 19922651  [0x12376e7eb]
+    + !           2645 v8::internal::compiler::CompilationDependencies::DependOnOwnConstantDoubleProperty(v8::internal::compiler::JSObjectRef, v8::internal::compiler::MapRef, v8::internal::FieldIndex,
+    + !             2645 v8::internal::compiler::CompilationDependencies::DependOnOwnConstantDoubleProperty(v8::internal::compiler::JSObjectRef, v8::internal::compiler::MapRef, v8::internal::FieldInde
+    + !               2645 node::SnapshotableObject::SnapshotableObject(node::Realm*, v8::Local<v8::Object>, node::EmbedderObjectType)  (in Electron Framework) + 52778  [0x11cfab04a]
+    + !                 2645 v8::internal::compiler::CompilationDependencies::PrepareInstall()  (in Electron Framework) + 341386  [0x11d9bd7ba]
+    + !                   2645 -[NSRunLoop(NSRunLoop) runMode:beforeDate:]  (in Foundation) + 216  [0x7ff80a75e023]
+    + !                     2644 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff809618332]
+    + !                     : 2624 __CFRunLoopRun  (in CoreFoundation) + 1430  [0x7ff809618eff]
+    + !                     : | 2623 __CFRunLoopServiceMachPort  (in CoreFoundation) + 145  [0x7ff80961a4b2]
+    + !                     : | + 2623 mach_msg  (in libsystem_kernel.dylib) + 19  [0x7ff8094ede3b]
+    + !                     : | +   2623 mach_msg_overwrite  (in libsystem_kernel.dylib) + 574  [0x7ff8094f4bc3]
+    + !                     : | +     2623 mach_msg2_internal  (in libsystem_kernel.dylib) + 83  [0x7ff8094fc6bc]
+    + !                     : | +       2623 mach_msg2_trap  (in libsystem_kernel.dylib) + 10  [0x7ff8094edb4a]
+    + !                     : | 1 __CFRunLoopServiceMachPort  (in CoreFoundation) + 160  [0x7ff80961a4c1]
+    + !                     : |   1 voucher_mach_msg_revert  (in libsystem_kernel.dylib) + 0  [0x7ff8094f05cf]
+    + !                     : 12 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff809618d36]
+    + !                     : | 12 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff80961a0cd]
+    + !                     : |   12 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff80961a312]
+    + !                     : |     12 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff80961a370]
+    + !                     : |       12 v8::internal::compiler::CompilationDependencies::FieldTypeDependencyOffTheRecord(v8::internal::compiler::MapRef, v8::internal::compiler::MapRef, v8::internal::
+    + !                     : |         12 v8::String::NewExternalTwoByte(v8::Isolate*, v8::String::ExternalStringResource*)  (in Electron Framework) + 29626  [0x11b2ea03a]
+    + !                     : |           12 v8::internal::compiler::CompilationDependencies::FieldTypeDependencyOffTheRecord(v8::internal::compiler::MapRef, v8::internal::compiler::MapRef, v8::intern
+    + !                     : |             10 v8::internal::compiler::CompilationDependencies::FieldTypeDependencyOffTheRecord(v8::internal::compiler::MapRef, v8::internal::compiler::MapRef, v8::inte
+    + !                     : |             + 10 v8::internal::compiler::CompilationDependencies::FieldTypeDependencyOffTheRecord(v8::internal::compiler::MapRef, v8::internal::compiler::MapRef, v8::in
+    + !                     : |             +   8 ares_llist_node_next  (in Electron Framework) + 20071506  [0x123792d62]
+    + !                     : |             +   ! 8 ares_llist_node_next  (in Electron Framework) + 20066148  [0x123791874]
+    + !                     : |             +   !   8 ares_llist_node_next  (in Electron Framework) + 20111130  [0x12379c82a]
+    + !                     : |             +   !     8 ares_llist_node_next  (in Electron Framework) + 20111561  [0x12379c9d9]
+    + !                     : |             +   !       8 ares_llist_node_next  (in Electron Framework) + 20074893  [0x123793a9d]
+    + !                     : |             +   !         8 ares_llist_node_next  (in Electron Framework) + 20143250  [0x1237a45a2]
+    + !                     : |             +   !           8 ares_llist_node_next  (in Electron Framework) + 20143364  [0x1237a4614]
+    + !                     : |             +   !             8 ares_llist_node_next  (in Electron Framework) + 20129874  [0x1237a1162]
+    + !                     : |             +   !               6 ares_llist_node_next  (in Electron Framework) + 20130605  [0x1237a143d]
+    + !                     : |             +   !               : 6 ares_llist_node_next  (in Electron Framework) + 20089790  [0x1237974ce]
+    + !                     : |             +   !               :   6 ares_llist_node_next  (in Electron Framework) + 20095324  [0x123798a6c]
+    + !                     : |             +   !               :     5 ares_llist_node_next  (in Electron Framework) + 20015168  [0x123785150]
+    + !                     : |             +   !               :     | 5 ares_llist_node_next  (in Electron Framework) + 20015710  [0x12378536e]
+    + !                     : |             +   !               :     |   3 ares_llist_node_next  (in Electron Framework) + 20006743  [0x123783067]
+    + !                     : |             +   !               :     |   + 1 ares_llist_node_next  (in Electron Framework) + 19983873  [0x12377d711]
+    + !                     : |             +   !               :     |   + ! 1 ares_llist_node_next  (in Electron Framework) + 19984250  [0x12377d88a]
+    + !                     : |             +   !               :     |   + !   1 ares_llist_node_next  (in Electron Framework) + 19986411  [0x12377e0fb]
+    + !                     : |             +   !               :     |   + !     1 CA::Layer::superlayer(CA::Transaction*)  (in QuartzCore) + 26  [0x7ff812ab2822]
+    + !                     : |             +   !               :     |   + 1 ares_llist_node_next  (in Electron Framework) + 19983887  [0x12377d71f]
+    + !                     : |             +   !               :     |   + ! 1 ares_llist_node_next  (in Electron Framework) + 19985136  [0x12377dc00]
+    + !                     : |             +   !               :     |   + !   1 ares_llist_node_next  (in Electron Framework) + 19994045  [0x12377fecd]
+    + !                     : |             +   !               :     |   + !     1 ares_llist_node_next  (in Electron Framework) + 19995040  [0x1237802b0]
+    + !                     : |             +   !               :     |   + !       1 -[CALayer setTransform:]  (in QuartzCore) + 106  [0x7ff8128385d5]
+    + !                     : |             +   !               :     |   + !         1 CA::Layer::setter(unsigned int, _CAValueType, void const*)  (in QuartzCore) + 383  [0x7ff812834997]
+    + !                     : |             +   !               :     |   + !           1 CA::Layer::end_change(CA::Transaction*, unsigned int, objc_object*, objc_object*)  (in QuartzCore) + 24  [0x7f
+    + !                     : |             +   !               :     |   + !             1 CA::Layer::property_did_change(CA::Transaction*, unsigned int)  (in QuartzCore) + 4169  [0x7ff812836211]
+    + !                     : |             +   !               :     |   + !               1 CA::Layer::mark(CA::Transaction*, unsigned int, unsigned int)  (in QuartzCore) + 652  [0x7ff812836bcc]
+    + !                     : |             +   !               :     |   + !                 1 CA::Transaction::add_root(CA::Layer*)  (in QuartzCore) + 61  [0x7ff81284c6a5]
+    + !                     : |             +   !               :     |   + !                   1 hash_table_modify(x_hash_table_struct*, void*, void*, int)  (in QuartzCore) + 479  [0x7ff81283125c]
+    + !                     : |             +   !               :     |   + !                     1 szone_malloc_should_clear  (in libsystem_malloc.dylib) + 65  [0x7ff809339bb3]
+    + !                     : |             +   !               :     |   + !                       1 tiny_malloc_should_clear  (in libsystem_malloc.dylib) + 306  [0x7ff80933ad96]
+    + !                     : |             +   !               :     |   + !                         1 tiny_malloc_from_free_list  (in libsystem_malloc.dylib) + 204  [0x7ff80933b423]
+    + !                     : |             +   !               :     |   + 1 ares_llist_node_next  (in Electron Framework) + 19983895  [0x12377d727]
+    + !                     : |             +   !               :     |   +   1 ares_llist_node_next  (in Electron Framework) + 19985335  [0x12377dcc7]
+    + !                     : |             +   !               :     |   +     1 ares_llist_node_next  (in Electron Framework) + 19988493  [0x12377e91d]
+    + !                     : |             +   !               :     |   +       1 ares_llist_node_next  (in Electron Framework) + 20000907  [0x12378199b]
+    + !                     : |             +   !               :     |   +         1 ares_llist_node_next  (in Electron Framework) + 20001035  [0x123781a1b]
+    + !                     : |             +   !               :     |   +           1 ares_llist_node_next  (in Electron Framework) + 20001163  [0x123781a9b]
+    + !                     : |             +   !               :     |   +             1 ares_llist_node_next  (in Electron Framework) + 19990924  [0x12377f29c]
+    + !                     : |             +   !               :     |   +               1 IOSurfaceClientDecrementUseCountForCategory  (in IOSurface) + 64  [0x7ff81498c2ac]
+    + !                     : |             +   !               :     |   1 ares_llist_node_next  (in Electron Framework) + 20006908  [0x12378310c]
+    + !                     : |             +   !               :     |   + 1 objc_msgSend  (in libobjc.A.dylib) + 44  [0x7ff8091440ec]
+    + !                     : |             +   !               :     |   1 ares_llist_node_next  (in Electron Framework) + 20007512  [0x123783368]
+    + !                     : |             +   !               :     |     1 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff81282df6d]
+    + !                     : |             +   !               :     |       1 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 18437  [0x7ff8129f8ceb]
+    + !                     : |             +   !               :     |         1 CA::Render::Encoder::send_message(unsigned int, unsigned int, unsigned int*, unsigned long)  (in QuartzCore) + 1023  [
+    + !                     : |             +   !               :     |           1 CA::Render::Message::send_message()  (in QuartzCore) + 69  [0x7ff81284b9cd]
+    + !                     : |             +   !               :     |             1 mach_msg  (in libsystem_kernel.dylib) + 19  [0x7ff8094ede3b]
+    + !                     : |             +   !               :     |               1 mach_msg_overwrite  (in libsystem_kernel.dylib) + 574  [0x7ff8094f4bc3]
+    + !                     : |             +   !               :     |                 1 mach_msg2_internal  (in libsystem_kernel.dylib) + 83  [0x7ff8094fc6bc]
+    + !                     : |             +   !               :     |                   1 mach_msg2_trap  (in libsystem_kernel.dylib) + 10  [0x7ff8094edb4a]
+    + !                     : |             +   !               :     1 ares_llist_node_next  (in Electron Framework) + 20014766  [0x123784fbe]
+    + !                     : |             +   !               :       1 node::CleanupQueue::CleanupHookCallback::Hash::operator()(node::CleanupQueue::CleanupHookCallback const&) const  (in Electron 
+    + !                     : |             +   !               2 ares_llist_node_next  (in Electron Framework) + 20130401  [0x1237a1371]
+    + !                     : |             +   !                 2 ares_llist_node_next  (in Electron Framework) + 20089296  [0x1237972e0]
+    + !                     : |             +   !                   2 ares_llist_node_next  (in Electron Framework) + 20096093  [0x123798d6d]
+    + !                     : |             +   !                     2 ares_llist_node_next  (in Electron Framework) + 20016784  [0x1237857a0]
+    + !                     : |             +   !                       2 ares_llist_node_next  (in Electron Framework) + 19983667  [0x12377d643]
+    + !                     : |             +   !                         2 ares_llist_node_next  (in Electron Framework) + 19991357  [0x12377f44d]
+    + !                     : |             +   !                           2 ares_llist_node_next  (in Electron Framework) + 20003165  [0x12378226d]
+    + !                     : |             +   !                             2 ares_llist_node_next  (in Electron Framework) + 20003434  [0x12378237a]
+    + !                     : |             +   !                               2 ares_llist_node_next  (in Electron Framework) + 19989341  [0x12377ec6d]
+    + !                     : |             +   !                                 1 IOSurfaceClientIncrementUseCountForCategory  (in IOSurface) + 192  [0x7ff81498c1f3]
+    + !                     : |             +   !                                 | 1 IOConnectTrap2  (in IOKit) + 26  [0x7ff80cf3132c]
+    + !                     : |             +   !                                 |   1 iokit_user_client_trap  (in IOKit) + 10  [0x7ff80cf3276a]
+    + !                     : |             +   !                                 1 IOSurfaceClientIncrementUseCountForCategory  (in IOSurface) + 89  [0x7ff81498c18c]
+    + !                     : |             +   2 v8::internal::compiler::CompilationDependencies::FieldTypeDependencyOffTheRecord(v8::internal::compiler::MapRef, v8::internal::compiler::MapRef, v8::i
