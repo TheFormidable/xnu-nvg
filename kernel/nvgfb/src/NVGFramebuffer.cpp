@@ -1459,6 +1459,7 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
         return kIOReturnSuccess;
     });
     setProperty(kIOFBDetailedTimingsKey, array);
+    if (fXform & 1u) publishRotatedSizes();   /* WindowServer may have replaced the display's attributes since */
     FBLOG("setDetailedTimings: %u timings from macOS, %u rotated kept", (unsigned)offered, (unsigned)kept);
     return kIOReturnSuccess;
 }
@@ -1474,24 +1475,28 @@ void NVGFramebuffer::publishRotatedSizes()
         if (p && p->native < p->nmodes) { w = p->modes[p->native].width; h = p->modes[p->native].height; }
         return kIOReturnSuccess;
     });
+    /* the entry that holds WindowServer's IODisplayAttributes: the display under IODisplayConnect, searched through the
+     * whole subtree (K1 14-dic: the direct child of IODisplayConnect was not it, "no display nub") */
     IORegistryEntry *disp = nullptr;
-    if (OSIterator *it = getChildIterator(gIOServicePlane)) {
-        while (OSObject *o = it->getNextObject()) {
-            IORegistryEntry *e = OSDynamicCast(IORegistryEntry, o);
-            if (e && e->metaCast("IODisplayConnect")) { disp = e->getChildEntry(gIOServicePlane); break; }
+    if (IORegistryIterator *it = IORegistryIterator::iterateOver(this, gIOServicePlane, kIORegistryIterateRecursively)) {
+        while (IORegistryEntry *e = it->getNextObject()) {
+            OSObject *o = e->copyProperty("IODisplayAttributes");
+            const bool hit = OSDynamicCast(OSDictionary, o) != nullptr;
+            if (o) o->release();
+            if (hit) { disp = e; disp->retain(); break; }
         }
         it->release();
     }
-    if (!disp) { FBLOG("rotation 0x%x: no display nub for the turned sizes", (unsigned)fXform); return; }
+    if (!disp) { FBLOG("rotation 0x%x: no entry with IODisplayAttributes for the turned sizes", (unsigned)fXform); return; }
     const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
     OSObject *ao = disp->copyProperty("IODisplayAttributes");
     OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);
-    if (!attrs) { if (ao) ao->release(); FBLOG("rotation 0x%x: the display has no attributes yet", (unsigned)fXform); return; }
+    if (!attrs) { if (ao) ao->release(); disp->release(); return; }
     const bool have = attrs->getObject("scale-resolutions") != nullptr;
-    if (!want && (!have || !fRotSizesOurs)) { attrs->release(); return; }
+    if (!want && (!have || !fRotSizesOurs)) { attrs->release(); disp->release(); return; }
     OSDictionary *d = OSDictionary::withDictionary(attrs);
     attrs->release();
-    if (!d) return;
+    if (!d) { disp->release(); return; }
     if (!want) d->removeObject("scale-resolutions");
     else {
         /* entry: width, height, flags, 0, mode flags, big endian (the layout of a display override's scale-resolutions) */
@@ -1500,14 +1505,15 @@ void NVGFramebuffer::publishRotatedSizes()
         OSData *od = OSData::withBytes(e, sizeof e);
         OSArray *a = od ? OSArray::withObjects((const OSObject **)&od, 1) : nullptr;
         if (od) od->release();
-        if (!a) { d->release(); return; }
+        if (!a) { d->release(); disp->release(); return; }
         d->setObject("scale-resolutions", a);
         a->release();
     }
     fRotSizesOurs = want;
     disp->setProperty("IODisplayAttributes", d);
     d->release();
-    FBLOG("rotation 0x%x: scale-resolutions %s (%ux%u)", (unsigned)fXform, want ? "offered" : "withdrawn", w, h);
+    FBLOG("rotation 0x%x: scale-resolutions %s (%ux%u) on %s", (unsigned)fXform, want ? "offered" : "withdrawn", w, h, disp->getName());
+    disp->release();
 }
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }
