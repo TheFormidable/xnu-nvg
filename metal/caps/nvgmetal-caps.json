@@ -209,8 +209,9 @@
     "framebufferColorSampleCounts>=4"
    ],
    "test": "metaltest:msaa",
-   "state": "pending",
-   "reference": "not measured"
+   "state": "on",
+   "reference": "not measured",
+   "evidence": "K1 0645 14-dic, k1_todo.sh tests-probe (todo-20261214-142246): raster_msaa pasa de UNSUPPORTED a PASS con el sondeo, RTX 5050"
   },
   {
    "metal": "supportsTextureSampleCount:8",
