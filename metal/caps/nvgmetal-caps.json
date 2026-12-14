@@ -102,7 +102,7 @@
    "needs": [
     "FAMILY_MAC2"
    ],
-   "gate": "nvg_device does not enable VK_EXT_mesh_shader: NO until it does and the mesh test passes"
+   "gate": "mesh pipelines with NVG_MESH=1 (VK_EXT_mesh_shader); object functions and indirect mesh draws missing: NO until they exist and the mesh test passes"
   },
   {
    "metal": "argumentBuffersSupport=Tier2",
