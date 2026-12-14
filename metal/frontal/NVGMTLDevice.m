@@ -331,9 +331,42 @@ static void nvg_env_files(void)
     }
 }
 
+/* NVG_CRASH_LOG=1 (env.txt reaches every process): a crash's backtrace to the unified log before the handler that was
+ * there (Crashpad, Apple's reporter) runs. For processes whose crashes leave no report: Electron's GPU process died with
+ * SIGSEGV twice on 14-dic (the app's window went white) and no report or minidump said where. */
+#include <execinfo.h>
+#include <signal.h>
+static struct sigaction nvg_prev_sa[32];
+static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
+{
+    void *pcs[64];
+    const int n = backtrace(pcs, 64);
+    char **sym = backtrace_symbols(pcs, n);
+    os_log_fault(nvg_log_handle(), "NVGMetal: crash: signal %{public}d at %{public}p in pid %{public}d (%{public}d frames)", sig,
+                 si ? si->si_addr : NULL, getpid(), n);
+    for (int i = 0; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: crash: #%{public}d %{public}s", i, sym ? sym[i] : "?");
+    struct sigaction *p = &nvg_prev_sa[sig & 31];
+    if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) { p->sa_sigaction(sig, si, uc); return; } }
+    else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); return; }
+    signal(sig, SIG_DFL); raise(sig);
+}
+static void nvg_crash_log(void)
+{
+    const char *e = getenv("NVG_CRASH_LOG");
+    if (!e || e[0] != '1') return;
+    const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
+    for (unsigned i = 0; i < sizeof sigs / sizeof *sigs; i++) {
+        struct sigaction sa = { 0 };
+        sa.sa_sigaction = nvg_crash_handler; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
+        sigaction(sigs[i], &sa, &nvg_prev_sa[sigs[i] & 31]);
+    }
+    NVGMTLLog("crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log");
+}
+
 + (void)load
 {
     nvg_env_files();
+    nvg_crash_log();
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
      * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
      * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
