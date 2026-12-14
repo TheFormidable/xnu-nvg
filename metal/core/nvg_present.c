@@ -1451,6 +1451,7 @@ static void p3cmd_unref(struct p3_cmd *pc)
             pthread_mutex_lock(&pc->pd->mu); st->synced = 0; pthread_mutex_unlock(&pc->pd->mu);
         }
         if (pc->outs[i].b) nvg_buffer_destroy(pc->d, pc->outs[i].b);
+        pthread_mutex_lock(&pc->pd->mu); if (st->outs_inflight) st->outs_inflight--; pthread_mutex_unlock(&pc->pd->mu);
         p3_unuse(pc->d, pc->pd, pc->outs[i].st);
     }
     free(pc->outs); free(pc->after);
@@ -1539,6 +1540,7 @@ static void p3_done(void *ctx, struct nvg_cb *cb)
             pthread_mutex_lock(&pd->mu); st->synced = 0; pthread_mutex_unlock(&pd->mu);
         }
         if (b) nvg_buffer_destroy(pc->d, b);
+        pthread_mutex_lock(&pd->mu); if (st->outs_inflight) st->outs_inflight--; pthread_mutex_unlock(&pd->mu);
         p3_unuse(pc->d, pd, st);
     }
     pc->nouts = 0;
@@ -1592,9 +1594,12 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         /* audit 14-dic: NVGA's write generation (ABI 1.5) moves with every write it hears of and never goes back, so a
          * write a third party's page-off made look old (both copies valid) is still seen */
         const int gen_ok = !ste && ss.status == NVGA_ST_OK && ss.gen_valid;
-        const int gen_moved = gen_ok && (!st->gen_known || ss.gen != st->gen);
+        /* K1 0648: this process's own copy out in flight (the direct route takes its write lock at commit) moves gen
+         * before its pixels are in the pages; reading them in then put an older frame over the image (QuickTime's
+         * progress bar went back and forth, Angry Birds' video flickered again): only a seed change counts then */
+        const int gen_moved = gen_ok && !st->outs_inflight && (!st->gen_known || ss.gen != st->gen);
         j[i].upload = !st->synced || se || now != st->seed || gpu_newer || gen_moved;
-        if (gen_ok) { st->gen = ss.gen; st->gen_known = 1; } else st->gen_known = 0;
+        if (gen_ok && !st->outs_inflight) { st->gen = ss.gen; st->gen_known = 1; } else if (!gen_ok) st->gen_known = 0;
         pthread_mutex_unlock(&pd->mu);
         j[i].seed_now = now;
         if (!j[i].upload) continue;
@@ -1690,7 +1695,7 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
                 const VkBufferImageCopy rg = { st->hoff, st->row_bytes / st->bpe, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
                                                { 0, 0, 0 }, { st->width, st->height, 1 } };
                 back(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, st->hbuf->buffer, 1, &rg);
-                pthread_mutex_lock(&pd->mu); st->users++; pthread_mutex_unlock(&pd->mu);
+                pthread_mutex_lock(&pd->mu); st->users++; st->outs_inflight++; pthread_mutex_unlock(&pd->mu);
                 pc->outs[pc->nouts++] = (struct p3_out){ st, NULL, 1 };
                 continue;
             }
@@ -1707,7 +1712,7 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         if (nvg_cmd_point(c, u, 2)) { nvg_buffer_destroy(d, b); nvg_say(why, why_len, "the copy back to an IOSurface plane could not be recorded"); rc = -1; break; }
         const VkBufferImageCopy rg = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { st->width, st->height, 1 } };
         back(nvg_cb_vk(nvg_cmd_cb(c)), st->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b->buffer, 1, &rg);
-        pthread_mutex_lock(&pd->mu); st->users++; pthread_mutex_unlock(&pd->mu);   /* the copy out's own use */
+        pthread_mutex_lock(&pd->mu); st->users++; st->outs_inflight++; pthread_mutex_unlock(&pd->mu);   /* the copy out's own use */
         pc->outs[pc->nouts++] = (struct p3_out){ st, b, 0 };
     }
 done:
