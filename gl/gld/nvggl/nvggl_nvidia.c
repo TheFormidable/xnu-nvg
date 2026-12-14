@@ -777,6 +777,298 @@ static void iost_rebind(void)
         _dyld_register_func_for_add_image(rebind_image);   /* runs for every image already loaded too */
 }
 
+/* ---- Apple's own GL extensions on NVIDIA's GL ----
+ * NVIDIA's GL has no *_APPLE entry points, so those slots stayed Apple's and acted on Apple's (unused) context: a legacy
+ * Mac app's vertex array objects, fences or element arrays went nowhere. Each is mapped to the NVIDIA (core) feature it
+ * is a spelling of; hints are accepted as hints (texture/vertex array range, purgeable: nothing is purged, so every
+ * object is retained), and APPLE_flush_buffer_range's explicit flushes are covered by NVIDIA flushing the whole range
+ * at unmap (glMapBuffer mappings), which is what the extension's default does. */
+static void (*gl_bind_vao)(GLuint);
+static void (*gl_gen_vaos)(GLsizei, GLuint *);
+static void (*gl_delete_vaos)(GLsizei, const GLuint *);
+static GLboolean (*gl_is_vao)(GLuint);
+static GLsync (*gl_fence_sync)(GLenum, GLbitfield);
+static GLenum (*gl_client_wait)(GLsync, GLbitfield, uint64_t);
+static void (*gl_delete_sync)(GLsync);
+static void (*gl_draw_elements)(GLenum, GLsizei, GLenum, const void *);
+static void (*gl_draw_range_elements)(GLenum, GLuint, GLuint, GLsizei, GLenum, const void *);
+static __thread GLenum t_elem_type;
+static __thread const char *t_elem_ptr;
+/* APPLE fence names -> NVIDIA sync objects (names shared by the process, as its contexts share objects) */
+static struct { GLuint name; GLsync sync; } *g_fence;
+static int g_nfence, g_cfence;
+static GLuint g_next_fence = 1;
+static int fence_at(GLuint name)
+{
+    for (int i = 0; i < g_nfence; i++)
+        if (g_fence[i].name == name)
+            return i;
+    return -1;
+}
+static void a_gen_fences(GLIContext ctx, GLsizei n, GLuint *f)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    pthread_mutex_lock(&g_lock);
+    for (GLsizei i = 0; f && i < n; i++) {
+        if (g_nfence == g_cfence) {
+            int nc = g_cfence ? g_cfence * 2 : 64;
+            void *m = realloc(g_fence, (size_t) nc * sizeof *g_fence);
+            if (!m)
+                break;
+            g_fence = m, g_cfence = nc;
+        }
+        g_fence[g_nfence].name = g_next_fence++, g_fence[g_nfence].sync = NULL;
+        f[i] = g_fence[g_nfence++].name;
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+static void a_delete_fences(GLIContext ctx, GLsizei n, const GLuint *f)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    pthread_mutex_lock(&g_lock);
+    for (GLsizei i = 0; f && i < n; i++) {
+        int k = fence_at(f[i]);
+        if (k < 0)
+            continue;
+        if (g_fence[k].sync)
+            gl_delete_sync(g_fence[k].sync);
+        g_fence[k] = g_fence[--g_nfence];
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+static void a_set_fence(GLIContext ctx, GLuint name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    pthread_mutex_lock(&g_lock);
+    int k = fence_at(name);
+    if (k >= 0) {
+        if (g_fence[k].sync)
+            gl_delete_sync(g_fence[k].sync);
+        g_fence[k].sync = gl_fence_sync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+static GLboolean a_is_fence(GLIContext ctx, GLuint name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    pthread_mutex_lock(&g_lock);
+    int k = fence_at(name);
+    GLboolean r = k >= 0 && g_fence[k].sync;   /* a name becomes a fence when set */
+    pthread_mutex_unlock(&g_lock);
+    return r;
+}
+/* wait 0 (test) or until done (finish); a fence never set counts as done */
+static GLboolean fence_wait(GLuint name, int finish)
+{
+    pthread_mutex_lock(&g_lock);
+    int k = fence_at(name);
+    GLsync s = k >= 0 ? g_fence[k].sync : NULL;
+    pthread_mutex_unlock(&g_lock);
+    if (!s)
+        return GL_TRUE;
+    GLenum r = gl_client_wait(s, GL_SYNC_FLUSH_COMMANDS_BIT, finish ? UINT64_MAX : 0);
+    return r == GL_ALREADY_SIGNALED || r == GL_CONDITION_SATISFIED;
+}
+static GLboolean a_test_fence(GLIContext ctx, GLuint name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    return fence_wait(name, 0);
+}
+static void a_finish_fence(GLIContext ctx, GLuint name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    (void) fence_wait(name, 1);
+}
+#define NVGGL_FENCE_APPLE 0x8A0B
+static GLboolean a_test_object(GLIContext ctx, GLenum object, GLuint name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    if (object == NVGGL_FENCE_APPLE)
+        return fence_wait(name, 0);
+    gl_finish();   /* a texture's, buffer's, ... pending commands: all of them done is the exact answer */
+    return GL_TRUE;
+}
+static void a_finish_object(GLIContext ctx, GLenum object, GLuint name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    if (object == NVGGL_FENCE_APPLE)
+        (void) fence_wait(name, 1);
+    else
+        gl_finish();
+}
+static void a_bind_vao(GLIContext ctx, GLuint id)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    if (id && !gl_is_vao(id)) {   /* APPLE_vertex_array_object creates on first bind; NVIDIA needs a generated name */
+        static int logged;
+        if (logged++ < 4)
+            LOG("NVGGL NVIDIA glBindVertexArrayAPPLE(%u): name never generated, binding anyway (GL error if refused)", id);
+    }
+    gl_bind_vao(id);
+}
+static void a_gen_vaos(GLIContext ctx, GLsizei n, GLuint *ids)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_gen_vaos(n, ids);
+}
+static void a_delete_vaos(GLIContext ctx, GLsizei n, const GLuint *ids)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_delete_vaos(n, ids);
+}
+static GLboolean a_is_vao(GLIContext ctx, GLuint id)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    return gl_is_vao(id);
+}
+static void a_element_pointer(GLIContext ctx, GLenum type, const GLvoid *ptr)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    t_elem_type = type, t_elem_ptr = ptr;
+}
+static const void *elem_at(GLint first)
+{
+    const size_t sz = t_elem_type == GL_UNSIGNED_BYTE ? 1 : t_elem_type == GL_UNSIGNED_SHORT ? 2 : 4;
+    return (const void *) ((uintptr_t) t_elem_ptr + (uintptr_t) ((ptrdiff_t) first * (ptrdiff_t) sz));   /* offset if a buffer */
+}
+static void a_draw_element_array(GLIContext ctx, GLenum mode, GLint first, GLsizei count)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_draw_elements(mode, count, t_elem_type, elem_at(first));
+}
+static void a_draw_range_element_array(GLIContext ctx, GLenum mode, GLuint start, GLuint end, GLint first, GLsizei count)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_draw_range_elements(mode, start, end, count, t_elem_type, elem_at(first));
+}
+static void a_multi_draw_element_array(GLIContext ctx, GLenum mode, const GLint *first, const GLsizei *count, GLsizei n)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    for (GLsizei i = 0; first && count && i < n; i++)
+        gl_draw_elements(mode, count[i], t_elem_type, elem_at(first[i]));
+}
+static void a_multi_draw_range_element_array(GLIContext ctx, GLenum mode, GLuint start, GLuint end, const GLint *first,
+                                             const GLsizei *count, GLsizei n)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    for (GLsizei i = 0; first && count && i < n; i++)
+        gl_draw_range_elements(mode, start, end, count[i], t_elem_type, elem_at(first[i]));
+}
+static void a_flush_render(GLIContext ctx)
+{
+    w_flush(ctx);
+}
+static void a_finish_render(GLIContext ctx)
+{
+    w_finish(ctx);
+}
+static void a_hint_range(GLIContext ctx, GLsizei count, const GLvoid *p)
+{
+    (void) ctx, (void) count, (void) p;   /* vertex array range: client memory is read at draw time as always */
+}
+static void a_texture_range(GLIContext ctx, GLenum target, GLsizei length, const GLvoid *p)
+{
+    (void) ctx, (void) target, (void) length, (void) p;   /* a storage hint */
+}
+static void a_vertex_array_parameteri(GLIContext ctx, GLenum pname, GLint param)
+{
+    (void) ctx, (void) pname, (void) param;   /* storage hint of the vertex array range */
+}
+static void a_buffer_parameteri(GLIContext ctx, GLenum target, GLenum pname, GLint param)
+{
+    (void) ctx, (void) target, (void) pname, (void) param;   /* FLUSHING_UNMAP off: NVIDIA's unmap flushes it all */
+}
+static void a_flush_mapped(GLIContext ctx, GLenum target, GLintptr offset, GLsizeiptr size)
+{
+    (void) ctx, (void) target, (void) offset, (void) size;   /* covered by the whole-range flush at unmap */
+}
+static GLenum a_purgeable(GLIContext ctx, GLenum type, GLuint name, GLenum option)
+{
+    (void) ctx, (void) type, (void) name;
+    return option;   /* GL_VOLATILE_APPLE / GL_RELEASED_APPLE as asked: nothing is ever purged */
+}
+static GLenum a_unpurgeable(GLIContext ctx, GLenum type, GLuint name, GLenum option)
+{
+    (void) ctx, (void) type, (void) name, (void) option;
+    return 0x8A1B;   /* GL_RETAINED_APPLE: the contents are intact */
+}
+static void a_get_object_parameteriv(GLIContext ctx, GLenum type, GLuint name, GLenum pname, GLint *v)
+{
+    (void) ctx, (void) type, (void) name;
+    if (v && pname == 0x8A1D /* GL_PURGEABLE_APPLE */)
+        v[0] = GL_FALSE;
+}
+/* the APPLE slots NVIDIA left to Apple get the adapters; returns how many */
+static int apple_ext_fill(GLIFunctionDispatch *d, const GLIFunctionDispatch *apple)
+{
+    static int resolved;
+    if (!resolved) {
+        *(void **) &gl_bind_vao = (void *) nvg_egl_resolve("glBindVertexArray");
+        *(void **) &gl_gen_vaos = (void *) nvg_egl_resolve("glGenVertexArrays");
+        *(void **) &gl_delete_vaos = (void *) nvg_egl_resolve("glDeleteVertexArrays");
+        *(void **) &gl_is_vao = (void *) nvg_egl_resolve("glIsVertexArray");
+        *(void **) &gl_fence_sync = (void *) nvg_egl_resolve("glFenceSync");
+        *(void **) &gl_client_wait = (void *) nvg_egl_resolve("glClientWaitSync");
+        *(void **) &gl_delete_sync = (void *) nvg_egl_resolve("glDeleteSync");
+        *(void **) &gl_draw_elements = (void *) nvg_egl_resolve("glDrawElements");
+        *(void **) &gl_draw_range_elements = (void *) nvg_egl_resolve("glDrawRangeElements");
+        resolved = 1;
+    }
+    int n = 0;
+#define A(slot, fn, need)                                                                                              \
+    if ((need) && d->slot == apple->slot)                                                                              \
+        d->slot = fn, n++;
+    A(gen_fences_APPLE, a_gen_fences, gl_fence_sync && gl_client_wait && gl_delete_sync)
+    A(delete_fences_APPLE, a_delete_fences, gl_fence_sync && gl_client_wait && gl_delete_sync)
+    A(set_fence_APPLE, a_set_fence, gl_fence_sync && gl_client_wait && gl_delete_sync)
+    A(is_fence_APPLE, a_is_fence, gl_fence_sync && gl_client_wait && gl_delete_sync)
+    A(test_fence_APPLE, a_test_fence, gl_fence_sync && gl_client_wait && gl_delete_sync)
+    A(finish_fence_APPLE, a_finish_fence, gl_fence_sync && gl_client_wait && gl_delete_sync)
+    A(test_object_APPLE, a_test_object, gl_fence_sync && gl_client_wait && gl_delete_sync && gl_finish)
+    A(finish_object_APPLE, a_finish_object, gl_fence_sync && gl_client_wait && gl_delete_sync && gl_finish)
+    A(bind_vertex_array_EXT, a_bind_vao, gl_bind_vao && gl_is_vao)
+    A(gen_vertex_arrays_EXT, a_gen_vaos, gl_gen_vaos)
+    A(delete_vertex_arrays_EXT, a_delete_vaos, gl_delete_vaos)
+    A(is_vertex_array_EXT, a_is_vao, gl_is_vao)
+    A(element_pointer_APPLE, a_element_pointer, gl_draw_elements && gl_draw_range_elements)
+    A(draw_element_array_APPLE, a_draw_element_array, gl_draw_elements)
+    A(draw_range_element_array_APPLE, a_draw_range_element_array, gl_draw_range_elements)
+    A(multi_draw_element_array_APPLE, a_multi_draw_element_array, gl_draw_elements)
+    A(multi_draw_range_element_array_APPLE, a_multi_draw_range_element_array, gl_draw_range_elements)
+    A(flush_render_APPLE, a_flush_render, gl_flush)
+    A(finish_render_APPLE, a_finish_render, gl_finish)
+    A(vertex_array_range_EXT, a_hint_range, 1)
+    A(flush_vertex_array_range_EXT, a_hint_range, 1)
+    A(texture_range_APPLE, a_texture_range, 1)
+    A(vertex_array_parameteri_EXT, a_vertex_array_parameteri, 1)
+    A(buffer_parameteri_APPLE, a_buffer_parameteri, 1)
+    A(flush_mapped_buffer_range_APPLE, a_flush_mapped, 1)
+    A(object_purgeable_APPLE, a_purgeable, 1)
+    A(object_unpurgeable_APPLE, a_unpurgeable, 1)
+    A(get_object_parameteriv_APPLE, a_get_object_parameteriv, 1)
+#undef A
+    return n;
+}
+/* what is still Apple's in an NVIDIA table, once per process (to see what apps could miss) */
+static void log_unserved(const GLIFunctionDispatch *d, const GLIFunctionDispatch *apple)
+{
+    static int done;
+    if (done++)
+        return;
+    char line[1600];
+    size_t o = 0;
+    int n = 0;
+    void *const *a = (void *const *) apple, *const *x = (void *const *) d;
+    line[0] = 0;
+    for (size_t i = 0; i < SLOTS && i < NVGGL_MEMBERS; i++)
+        if (x[i] == a[i] && a[i]) {
+            n++;
+            if (o < sizeof line - 64)
+                o += (size_t) snprintf(line + o, sizeof line - o, " %s", nvggl_member_names[i]);
+        }
+    LOG("NVGGL NVIDIA %d slots still Apple's:%s", n, line);
+}
+
 /* A context first seen without a drawable (gldUpdateDispatch) is the app's offscreen context, NVIDIA's, when the code
  * that made it current is the app's own: the first frame below CGL/GLEngine (and at most a few AppKit/objc frames, as
  * -[NSOpenGLContext makeCurrentContext], which Firefox uses) lies in an image outside the shared cache (the app, its
@@ -934,6 +1226,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         }
         unsigned char served[NVGGL_MEMBERS];
         int n = nvggl_fill_dispatch(&cgl->disp, nvg_egl_resolve, served);
+        n += apple_ext_fill(&cgl->disp, &c->apple);
         cgl->disp.bind_framebuffer_EXT = w_bind_framebuffer;
         cgl->disp.draw_buffer = w_draw_buffer;
         cgl->disp.read_buffer = w_read_buffer;
@@ -947,6 +1240,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         if (cgl->disp.swap_APPLE)
             cgl->disp.swap_APPLE = w_swap;
         c->ours = cgl->disp;
+        log_unserved(&c->ours, &c->apple);
         for (size_t i = 0; i < SLOTS; i++)
             c->mine[i] = ((void **) &c->ours)[i] != ((void **) &c->apple)[i];
         const char *ren = (const char *) glGetString(GL_RENDERER), *ver = (const char *) glGetString(GL_VERSION);
