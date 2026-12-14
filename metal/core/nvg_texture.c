@@ -285,6 +285,10 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
         if ((f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && (f->features & FEAT_DS)) u |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
         else if (f->features & FEAT_COLOR) u |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     }
+    /* framebuffer fetch without copies reads the colour attachment itself through a texture view (nvg_render.c fetch_prepare):
+     * every colour target can be sampled then, which Metal does not ask of the app (a framebufferOnly drawable has fetch too) */
+    if ((u & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) && (f->features & FEAT_SAMPLED) && nvg_device_caps(d)->fetch_local)
+        u |= VK_IMAGE_USAGE_SAMPLED_BIT;
     uint32_t samples = desc->sample_count ? desc->sample_count : 1;
     if (samples > 1 && (u & VK_IMAGE_USAGE_STORAGE_BIT)) {
         if (!ft.storage_ms) { nvg_say(why, n, "multisample shader-write textures need shaderStorageImageMultisample, which the device was not created with"); return -1; }

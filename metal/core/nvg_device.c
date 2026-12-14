@@ -369,6 +369,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* ICB by GPU, phase 2 (README-icb.md): only the oracle (NVG_DEV_PROBE) turns VK_EXT_device_generated_commands on, to measure it (pb54) */
     const int probe_dgc = (info->flags & NVG_DEV_PROBE) && has_ext(ext, ne, "VK_EXT_device_generated_commands") &&
                           has_ext(ext, ne, "VK_KHR_maintenance5");
+    /* framebuffer fetch ([[color(n)]]) without copies (docs/ADAPTADORES.md): the attachment itself is read in a feedback loop
+     * (VK_EXT_attachment_feedback_loop_layout, enabled per pipeline by VK_EXT_attachment_feedback_loop_dynamic_state) and the draws
+     * are ordered by a by-region barrier inside the pass (VK_KHR_dynamic_rendering_local_read). The 620.70.06 driver has the three.
+     * Opt-in until a K1 runs it on the GPU: NVG_FETCH_LOCAL=1 (nvg_render.c fetch_prepare keeps the copies otherwise). */
+    const char *fl_env = getenv("NVG_FETCH_LOCAL");
+    const int want_floop = fl_env && fl_env[0] == '1' && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
+                           has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_dynamic_state") &&
+                           has_ext(ext, ne, "VK_KHR_dynamic_rendering_local_read");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -392,6 +400,11 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     struct { VkStructureType sType; void *pNext; VkBool32 dgc, dynamic_layout; } fdgc = { (VkStructureType)1000572000, NULL, 0, 0 };
     struct { VkStructureType sType; void *pNext; VkBool32 m5; } fm5 = { (VkStructureType)1000470000, NULL, 0 };
     if (probe_dgc) { fdgc.pNext = ftail; fm5.pNext = &fdgc; ftail = &fm5; }
+    /* the three feature structs of the fetch without copies, spelled out (local_read is newer than some headers) */
+    struct { VkStructureType sType; void *pNext; VkBool32 on; } ffl = { (VkStructureType)1000339000, NULL, 0 },   /* ..._ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT */
+        ffd = { (VkStructureType)1000524000, NULL, 0 },   /* ..._ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT */
+        flr = { (VkStructureType)1000232000, NULL, 0 };   /* ..._DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR */
+    if (want_floop) { ffl.pNext = ftail; ffd.pNext = &ffl; flr.pNext = &ffd; ftail = &flr; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
@@ -526,6 +539,19 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         edgc.pNext = e13.pNext; em5.pNext = &edgc; e13.pNext = &em5;
         want[nw++] = "VK_EXT_device_generated_commands";
         want[nw++] = "VK_KHR_maintenance5";
+    }
+    struct { VkStructureType sType; void *pNext; VkBool32 on; } efl = { (VkStructureType)1000339000, NULL, VK_TRUE },
+        efd = { (VkStructureType)1000524000, NULL, VK_TRUE }, elr = { (VkStructureType)1000232000, NULL, VK_TRUE };
+    if (want_floop && ffl.on && ffd.on && flr.on) {
+        d->caps.fetch_local = 1;
+        efl.pNext = e13.pNext; efd.pNext = &efl; elr.pNext = &efd; e13.pNext = &elr;
+        want[nw++] = "VK_EXT_attachment_feedback_loop_layout";
+        want[nw++] = "VK_EXT_attachment_feedback_loop_dynamic_state";
+        want[nw++] = "VK_KHR_dynamic_rendering_local_read";
+        fprintf(stderr, "nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)\n");
+    } else if (fl_env && fl_env[0] == '1') {
+        fprintf(stderr, "nvg: NVG_FETCH_LOCAL=1 but the device lacks %s: framebuffer fetch by copies\n",
+                !want_floop ? "one of the three extensions" : "a feature of them");
     }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
