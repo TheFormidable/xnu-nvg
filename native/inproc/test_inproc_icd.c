@@ -64,9 +64,22 @@ int main(int argc, char **argv) {
         printf("INPROC_SMOKE FAIL not the proprietary NVIDIA driver on the RTX 5050\n"); return 2; }
     uint32_t ne = 0; vkEnumerateDeviceExtensionProperties(pds[0], NULL, &ne, NULL);
     VkExtensionProperties *ex = calloc(ne, sizeof *ex); vkEnumerateDeviceExtensionProperties(pds[0], NULL, &ne, ex);
+    uint32_t low_latency2_spec = 0;
     printf("device_extensions=%u", ne);
-    for (uint32_t i = 0; i < ne; i++) printf("%s%s", i ? "," : " ", ex[i].extensionName);
-    printf("\n"); free(ex);
+    for (uint32_t i = 0; i < ne; i++) {
+        printf("%s%s", i ? "," : " ", ex[i].extensionName);
+        if (!strcmp(ex[i].extensionName, "VK_NV_low_latency2"))
+            low_latency2_spec = ex[i].specVersion;
+    }
+    printf("\nVK_NV_low_latency2_spec_version=%u\n", low_latency2_spec);
+    free(ex);
+    const char *requested_exts = getenv("NVG_TEST_EXTS");
+    if (requested_exts && strstr(requested_exts, "VK_NV_low_latency2") &&
+        low_latency2_spec < 3) {
+        printf("INPROC_SMOKE FAIL VK_NV_low_latency2 revision %u; revision 3 required for explicit frame attribution\n",
+               low_latency2_spec);
+        return 2;
+    }
     VkPhysicalDeviceMemoryProperties mp; vkGetPhysicalDeviceMemoryProperties(pds[0], &mp);
     uint32_t qn = 8; VkQueueFamilyProperties qf[8]; vkGetPhysicalDeviceQueueFamilyProperties(pds[0], &qn, qf);
     uint32_t fam = UINT32_MAX; for (uint32_t i = 0; i < qn; i++) if ((qf[i].queueFlags & 3) == 3) { fam = i; break; }
@@ -90,8 +103,14 @@ int main(int argc, char **argv) {
                     int missing = 0;
                     for (size_t k = 0; k < sizeof commands / sizeof commands[0]; k++) {
                         PFN_vkVoidFunction fn = vkGetDeviceProcAddr(dev, commands[k]);
-                        printf("LOW_LATENCY2_ENTRY %s %s\n", commands[k], fn ? "RESOLVED" : "MISSING");
-                        if (!fn) missing++;
+                        const char *fn_module = NULL;
+                        uint64_t fn_offset = 0;
+                        const int vendor_owned = fn && owner((const void *)fn, &fn_module, &fn_offset);
+                        printf("LOW_LATENCY2_ENTRY %s %s owner=%s+0x%llx\n",
+                               commands[k], fn ? (vendor_owned ? "RESOLVED_VENDOR" : "RESOLVED_UNVERIFIED") : "MISSING",
+                               fn_module ? fn_module : "?",
+                               (unsigned long long)fn_offset);
+                        if (!fn || !vendor_owned) missing++;
                     }
                     if (missing) { dd = (PFN_vkDestroyDevice)vkGetDeviceProcAddr(dev, "vkDestroyDevice"); if (dd) dd(dev, NULL); return 2; }
                 }
