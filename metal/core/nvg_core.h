@@ -36,7 +36,8 @@ struct nvg_region { struct nvg_origin origin; struct nvg_size size; };
 
 /* ---- formats ---- */
 enum nvg_format_class { NVG_FMT_PLAIN, NVG_FMT_BC, NVG_FMT_ASTC, NVG_FMT_ETC, NVG_FMT_PVRTC, NVG_FMT_DEPTH, NVG_FMT_APPLE, NVG_FMT_YUV };
-enum { NVG_FMT_HAS_DEPTH = 1, NVG_FMT_HAS_STENCIL = 2, NVG_FMT_STENCIL_VIEW = 4, NVG_FMT_SRGB = 8 };
+enum { NVG_FMT_HAS_DEPTH = 1, NVG_FMT_HAS_STENCIL = 2, NVG_FMT_STENCIL_VIEW = 4, NVG_FMT_SRGB = 8,
+       NVG_FMT_STORED_AS = 16 };   /* kept in another format of the same size: the GPU sees the same values, the bytes differ */
 /* VkFormatFeatureFlagBits used by the rules. */
 enum { NVG_VK_SAMPLED = 0x1, NVG_VK_STORAGE = 0x2, NVG_VK_STORAGE_ATOMIC = 0x4,
        NVG_VK_COLOR_ATTACHMENT = 0x80, NVG_VK_DEPTH_STENCIL = 0x200,

@@ -94,7 +94,9 @@ static void test_rules(void)
     expect(chk("A1BGR5Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_OK, "A1BGR5");
     expect(chk("ABGR4Unorm", NVG_MTL_TEXTURE_2D, 256, 256, RT), NVG_UNSUPPORTED, "ABGR4 render target (no attachment feature)");
     expect(chk("R8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_OK, "R8Unorm_sRGB");
-    expect(chk("BGRA10_XR", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "BGRA10_XR");
+    /* XR: kept in RGBA16F / A2R10G10B10 (the GPU sees the same values); render, blend and sample */
+    expect(chk("BGRA10_XR", NVG_MTL_TEXTURE_2D, 256, 256, R | RT), NVG_OK, "BGRA10_XR");
+    expect(chk("BGR10_XR_sRGB", NVG_MTL_TEXTURE_2D, 256, 256, R | RT), NVG_OK, "BGR10_XR_sRGB");
     expect(chk("A8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_PENDING, "A8Unorm");
     expect(chk("GBGR422", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "GBGR422");
     d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, RT); d.storage = NVG_MTL_STORAGE_MEMORYLESS;

@@ -110,13 +110,17 @@ F += [
     ('Depth32Float_Stencil8', 260, 'depth', 'D32_SFLOAT_S8_UINT', 1, 1, 5),
     ('X32_Stencil8', 261, 'depth', 'D32_SFLOAT_S8_UINT', 1, 1, 5),
     ('X24_Stencil8', 262, 'depth', 'D24_UNORM_S8_UINT', 1, 1, 4),
-    ('BGRA10_XR', 552, 'apple', None, 1, 1, 8),
-    ('BGRA10_XR_sRGB', 553, 'apple', None, 1, 1, 8),
-    ('BGR10_XR', 554, 'apple', None, 1, 1, 4),
-    ('BGR10_XR_sRGB', 555, 'apple', None, 1, 1, 4),
+    # Apple's extended range: no Vulkan twin. Kept in a format of the same size that holds the values shaders see (the
+    # 64-bit ones in half floats: all of -0.752..1.252 and blendable; the 32-bit ones in 10:10:10:2 unorm: values above 1
+    # clamp), as the reference driver does; CoreAnimation renders video and wide-colour layers into them. The bytes are
+    # not Apple's XR layout, so CPU access, textures on buffers and IOSurfaces of them stay refused (NVG_FMT_STORED_AS).
+    ('BGRA10_XR', 552, 'xr', 'R16G16B16A16_SFLOAT', 1, 1, 8),
+    ('BGRA10_XR_sRGB', 553, 'xr', 'R16G16B16A16_SFLOAT', 1, 1, 8),
+    ('BGR10_XR', 554, 'xr', 'A2R10G10B10_UNORM_PACK32', 1, 1, 4),
+    ('BGR10_XR_sRGB', 555, 'xr', 'A2R10G10B10_UNORM_PACK32', 1, 1, 4),
 ]
 CLASS = {'plain': 'NVG_FMT_PLAIN', 'bc': 'NVG_FMT_BC', 'astc': 'NVG_FMT_ASTC', 'etc': 'NVG_FMT_ETC', 'pvrtc': 'NVG_FMT_PVRTC',
-         'depth': 'NVG_FMT_DEPTH', 'apple': 'NVG_FMT_APPLE', 'yuv': 'NVG_FMT_YUV'}
+         'depth': 'NVG_FMT_DEPTH', 'apple': 'NVG_FMT_APPLE', 'xr': 'NVG_FMT_PLAIN', 'yuv': 'NVG_FMT_YUV'}
 
 
 def generate(header):
@@ -129,7 +133,8 @@ def generate(header):
         vkv = vk[vkname] if vkname else 0
         feats = meas.get('VK_FORMAT_' + vkname, [0, 0, 0])[1] if vkname else 0
         flags = [f for f, on in (('NVG_FMT_HAS_DEPTH', name.startswith('Depth')), ('NVG_FMT_HAS_STENCIL', 'Stencil' in name),
-                                 ('NVG_FMT_STENCIL_VIEW', name.startswith('X')), ('NVG_FMT_SRGB', 'sRGB' in name)) if on]
+                                 ('NVG_FMT_STENCIL_VIEW', name.startswith('X')), ('NVG_FMT_SRGB', 'sRGB' in name),
+                                 ('NVG_FMT_STORED_AS', cls == 'xr')) if on]
         ds = '|'.join(flags) or '0'
         rows.append(f'    {{{value:3d}, "{name}", {CLASS[cls]}, {vkv}, {bw}, {bh}, {bpb}, {ds}, 0x{feats:x}u}},'
                     + (f' /* VK_FORMAT_{vkname} */' if vkname else ''))

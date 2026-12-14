@@ -310,6 +310,11 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
         }
     }
     VkImageTiling tiling = VK_IMAGE_TILING_OPTIMAL;
+    if (row_bytes && (f->flags & NVG_TEXFMT_STORED_AS)) {
+        nvg_say(why, n, "%s is kept as another format of its size (Apple's XR bit layout has no Vulkan twin): a texture on a "
+                "buffer or an IOSurface would show those bytes, so only GPU-only textures of it are made", f->name);
+        return -1;
+    }
     if (row_bytes) {
         int blocks = (f->flags & NVG_TEXFMT_COMPRESSED) && (desc->usage & (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS);
         if (desc->type != NVG_TEX_2D || desc->mip_levels > 1 || samples > 1 || (f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) ||
@@ -1127,6 +1132,14 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
         return -1;
     }
     if (t->desc.sample_count > 1) { nvg_say(why, n, "a multisample texture has no CPU access"); return -1; }
+    {
+        struct nvg_texfmt xf;
+        if (!nvg_texfmt_get(t->desc.pixel_format, &xf) && (xf.flags & NVG_TEXFMT_STORED_AS)) {
+            nvg_say(why, n, "%s is kept as another format of its size: its bytes are not Apple's XR layout, so they are not "
+                    "handed to or taken from the CPU", xf.name);
+            return -1;
+        }
+    }
     if ((f->flags & NVG_TEXFMT_DEPTH) && (f->flags & NVG_TEXFMT_STENCIL)) {
         nvg_say(why, n, "a combined depth-stencil texture has no CPU access (copy each aspect with a blit)"); return -1;
     }
