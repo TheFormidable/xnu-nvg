@@ -351,8 +351,13 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
      * (errno 95); the driver then dereferences the missing object (K1 24H241 16:41: WindowServer, EXC_BAD_ACCESS at 0x43, a
      * login loop every 5 s). The native layer now admits that profile (native/rm_heap_profile.h, test_heap_profile.c) but no K1 has run
      * it since, so this stays opt-in: NVG_PAGEABLE=1 for the K1 that tries it. */
+    /* K1 13-12: MetalTest with NVG_PAGEABLE=1 passes as without it and no NVG_HEAP32_*_REFUSED was logged, so the driver pages
+     * by default in the apps (a user account, not WindowServer: the login loop of 24H241 16:41 was WindowServer's, and the
+     * compositor keeps the memory it was validated with); NVG_PAGEABLE=1 / =0 forces it on / off anywhere. */
     const char *pg_env = getenv("NVG_PAGEABLE");
-    const int pageable_ext = pg_env && pg_env[0] == '1' && d->caps.memory_budget &&
+    const int pg_on = pg_env ? pg_env[0] == '1'
+                    : info->require_vendor == 0x10de && getuid() >= 500 && !(info->app && !strcmp(info->app, "WindowServer"));
+    const int pageable_ext = pg_on && d->caps.memory_budget &&
                              has_ext(ext, ne, "VK_EXT_memory_priority") &&
                              has_ext(ext, ne, "VK_EXT_pageable_device_local_memory");
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
@@ -372,9 +377,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* framebuffer fetch ([[color(n)]]) without copies (docs/ADAPTADORES.md): the attachment itself is read in a feedback loop
      * (VK_EXT_attachment_feedback_loop_layout, enabled per pipeline by VK_EXT_attachment_feedback_loop_dynamic_state) and the draws
      * are ordered by a by-region barrier inside the pass (VK_KHR_dynamic_rendering_local_read). The 620.70.06 driver has the three.
-     * Opt-in until a K1 runs it on the GPU: NVG_FETCH_LOCAL=1 (nvg_render.c fetch_prepare keeps the copies otherwise). */
+     * K1 13-12 (tools/k1_rendimiento.sh): WindowServer's 258 functions on the GPU give the same runs with it as without (205 OK, the
+     * same one hang) and MetalTest the same passes, so it is the default where the driver has the three; NVG_FETCH_LOCAL=0 keeps
+     * the copies (nvg_render.c fetch_prepare). Host tests (require_vendor 0) stay opt-in: NVG_FETCH_LOCAL=1. */
     const char *fl_env = getenv("NVG_FETCH_LOCAL");
-    const int want_floop = fl_env && fl_env[0] == '1' && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
+    const int fl_on = fl_env ? fl_env[0] == '1' : info->require_vendor == 0x10de;
+    const int want_floop = fl_on && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
                            has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_dynamic_state") &&
                            has_ext(ext, ne, "VK_KHR_dynamic_rendering_local_read");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
@@ -549,8 +557,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         want[nw++] = "VK_EXT_attachment_feedback_loop_dynamic_state";
         want[nw++] = "VK_KHR_dynamic_rendering_local_read";
         fprintf(stderr, "nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)\n");
-    } else if (fl_env && fl_env[0] == '1') {
-        fprintf(stderr, "nvg: NVG_FETCH_LOCAL=1 but the device lacks %s: framebuffer fetch by copies\n",
+    } else if (fl_on) {
+        fprintf(stderr, "nvg: fetch without copies asked but the device lacks %s: framebuffer fetch by copies\n",
                 !want_floop ? "one of the three extensions" : "a feature of them");
     }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
