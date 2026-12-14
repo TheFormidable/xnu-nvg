@@ -21,6 +21,19 @@ static PFN_icd_gipa gipa;
 static void uuid(const char *label, const uint8_t u[16]) {
     printf("%s=", label); for (int i = 0; i < 16; i++) printf("%02x", u[i]); printf("\n");
 }
+static int csv_has(const char *csv, const char *needle) {
+    if (!csv || !needle) return 0;
+    const size_t n = strlen(needle);
+    while (*csv) {
+        while (*csv == ',') csv++;
+        const char *end = strchr(csv, ',');
+        const size_t len = end ? (size_t)(end - csv) : strlen(csv);
+        if (len == n && !memcmp(csv, needle, n)) return 1;
+        if (!end) break;
+        csv = end + 1;
+    }
+    return 0;
+}
 
 int main(int argc, char **argv) {
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
@@ -74,7 +87,7 @@ int main(int argc, char **argv) {
     printf("\nVK_NV_low_latency2_spec_version=%u\n", low_latency2_spec);
     free(ex);
     const char *requested_exts = getenv("NVG_TEST_EXTS");
-    if (requested_exts && strstr(requested_exts, "VK_NV_low_latency2") &&
+    if (csv_has(requested_exts, "VK_NV_low_latency2") &&
         low_latency2_spec < 3) {
         printf("INPROC_SMOKE FAIL VK_NV_low_latency2 revision %u; revision 3 required for explicit frame attribution\n",
                low_latency2_spec);
