@@ -56,6 +56,12 @@ struct nvg_args_heap_info nvg_args_heap_info(struct nvg_device *d);
 /* A texture's index: sampled (or VK_NULL_HANDLE) at binding 0, storage (or VK_NULL_HANDLE) at binding 2. 0 on failure,
  * with the reason. */
 uint32_t nvg_args_heap_texture(struct nvg_device *d, VkImageView sampled, VkImageView storage, char *why, size_t why_len);
+/* The same with the storage views of levels 1..nlv at index + 1..nlv of binding 2: a Metal shader that writes or reads
+ * a storage texture's level by its lod takes the descriptor at index + lod (air2nvvm, the levels table at address-table
+ * entry 31, nvg_texture_levels_table). The nlv + 1 indices are released one by one. */
+uint32_t nvg_args_heap_texture_levels(struct nvg_device *d, VkImageView sampled, VkImageView storage, const VkImageView *lv,
+                                      uint32_t nlv, char *why, size_t why_len);
+void nvg_args_heap_update_levels(struct nvg_device *d, uint32_t index, const VkImageView *lv, uint32_t nlv);
 /* Rewrites the views of an index that exists (the VRAM pager moved the image). Only when no command buffer holds it. */
 void nvg_args_heap_update_texture(struct nvg_device *d, uint32_t index, VkImageView sampled, VkImageView storage);
 /* A texture buffer's index (same space as textures): uniform texel view at 3, storage texel view at 4. */

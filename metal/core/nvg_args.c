@@ -259,6 +259,16 @@ static uint32_t space_take(struct space *s)
     if (i) s->live++;
     return i;
 }
+/* n consecutive indices (a texture's storage views of its levels): from the never-used end only, so freed single
+ * indices are not searched for a run; 0 when the space has no such run */
+static uint32_t space_take_run(struct space *s, uint32_t n)
+{
+    if (n <= 1) return space_take(s);
+    if (s->next + (n - 1) > s->limit || s->next + (n - 1) < s->next) return 0;
+    uint32_t i = s->next;
+    s->next += n; s->live += n;
+    return i;
+}
 static int space_give(struct space *s, uint32_t i)
 {
     if (nvg_grow((void **)&s->free, &s->cap, s->nfree + 1, sizeof *s->free)) return -1;
@@ -316,6 +326,57 @@ static uint32_t heap_put(struct nvg_device *d, int kind, VkImageView v0, VkImage
 uint32_t nvg_args_heap_texture(struct nvg_device *d, VkImageView sampled, VkImageView storage, char *why, size_t why_len)
 {
     return heap_put(d, 0, sampled, storage, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, why, why_len);
+}
+/* the storage views of levels 1..n at index + 1..n of binding 2 (the placeholders in the other bindings) */
+static void put_levels(struct args_dev *a, struct nvg_device *d, uint32_t index, const VkImageView *lv, uint32_t n)
+{
+    for (uint32_t k = 0; k < n; k++) {
+        VkDescriptorImageInfo ph = { VK_NULL_HANDLE, a->ph_view, VK_IMAGE_LAYOUT_GENERAL };
+        VkDescriptorImageInfo st = { VK_NULL_HANDLE, lv[k] ? lv[k] : a->ph_view, VK_IMAGE_LAYOUT_GENERAL };
+        VkWriteDescriptorSet w[4] = {
+            { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLED, index + 1 + k, 1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ph, NULL, NULL },
+            { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE, index + 1 + k, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &st, NULL, NULL },
+            { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_UNIFORM_TEXELS, index + 1 + k, 1, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, NULL, NULL, &a->ph_texels },
+            { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE_TEXELS, index + 1 + k, 1, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &a->ph_texels } };
+        d->vk.UpdateDescriptorSets(d->dev, 4, w, 0, NULL);
+    }
+}
+uint32_t nvg_args_heap_texture_levels(struct nvg_device *d, VkImageView sampled, VkImageView storage, const VkImageView *lv,
+                                      uint32_t nlv, char *why, size_t why_len)
+{
+    if (!nlv) return nvg_args_heap_texture(d, sampled, storage, why, why_len);
+    struct args_dev *a = heap(d);
+    if (!a) {
+        struct args_dev *x = dev_state(d);
+        nvg_say(why, why_len, "no bindless heap: %s", x ? x->info.why : "out of memory");
+        return 0;
+    }
+    pthread_mutex_lock(&a->mu);
+    uint32_t i = space_take_run(&a->tex, 1 + nlv);
+    if (!i) {
+        nvg_say(why, why_len, "the bindless heap has no run of %u free texture indices (%u in use)", 1 + nlv, a->tex.live);
+        pthread_mutex_unlock(&a->mu);
+        return 0;
+    }
+    VkDescriptorImageInfo ii[2] = { { VK_NULL_HANDLE, sampled ? sampled : a->ph_view, VK_IMAGE_LAYOUT_GENERAL },
+                                    { VK_NULL_HANDLE, storage ? storage : a->ph_view, VK_IMAGE_LAYOUT_GENERAL } };
+    VkWriteDescriptorSet w[4] = {
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLED, i, 1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ii[0], NULL, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE, i, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii[1], NULL, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_UNIFORM_TEXELS, i, 1, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, NULL, NULL, &a->ph_texels },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE_TEXELS, i, 1, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &a->ph_texels } };
+    d->vk.UpdateDescriptorSets(d->dev, 4, w, 0, NULL);
+    put_levels(a, d, i, lv, nlv);
+    pthread_mutex_unlock(&a->mu);
+    return i;
+}
+void nvg_args_heap_update_levels(struct nvg_device *d, uint32_t index, const VkImageView *lv, uint32_t nlv)
+{
+    struct args_dev *a = dev_state(d);
+    if (!a || !a->set || !index || !nlv) return;
+    pthread_mutex_lock(&a->mu);
+    put_levels(a, d, index, lv, nlv);
+    pthread_mutex_unlock(&a->mu);
 }
 /* The views of an index that exists (the pager moved the image): no command buffer holds the index. */
 void nvg_args_heap_update_texture(struct nvg_device *d, uint32_t index, VkImageView sampled, VkImageView storage)

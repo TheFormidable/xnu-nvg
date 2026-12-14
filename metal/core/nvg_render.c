@@ -23,6 +23,8 @@ int nvg_texture_create_view(struct nvg_device *, struct nvg_texture *, uint32_t,
 VkImageView nvg_texture_sampled_view(const struct nvg_texture *) __attribute__((weak));
 void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
 int nvg_texture_is_linear(const struct nvg_texture *) __attribute__((weak));
+uint32_t nvg_texture_levels_gen(struct nvg_cmd *, int) __attribute__((weak));
+int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((weak));
 void nvg_blit_copy_aspect(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, struct nvg_texture *, uint32_t, uint32_t, int,
                           uint32_t, uint32_t, const struct nvg_buffer *) __attribute__((weak));
 
@@ -558,6 +560,7 @@ struct stage {
     VkBuffer bytes_buf[NVG_ADDRESS_TABLE_ENTRIES];   /* setBytes: the upload chunk and offset (vertex fetch) */
     uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
     int table_dirty, bind_dirty, uses_dirty;
+    uint32_t lv_gen;                  /* the levels table's generation the table was written with (nvg_texture_levels_gen) */
     VkDescriptorSet set;              /* the table's set when no package binds anything in the stage */
     VkBuffer set_buffer;              /* the chunk that set points at */
     uint32_t dyn_off;
@@ -1668,11 +1671,15 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     struct stage *st = &x->s[s];
     int L = stage_layout[s];
     int extra = nvg_cmd_args_bound(c, L);   /* textures, samplers ... that another package keeps for this stage */
+    const uint32_t lv = nvg_texture_levels_gen ? nvg_texture_levels_gen(c, L) : 0;
+    if (lv != st->lv_gen) { st->lv_gen = lv; st->table_dirty = 1; }
     if (st->table_dirty) {
-        void *cpu; VkBuffer buf; uint64_t off;
+        void *cpu; VkBuffer buf; uint64_t off, lva = 0;
+        if (lv && nvg_texture_levels_table(c, L, &lva)) return -1;
         int r = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &buf, &off, NULL);
         if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
         memcpy(cpu, st->addr, sizeof st->addr);
+        ((uint64_t *)cpu)[NVG_ADDRESS_TABLE_ENTRIES] = lva;   /* entry 31: the levels table, or 0 */
         if (buf != st->set_buffer) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
         st->dyn_off = (uint32_t)off;
         st->table_dirty = 0; st->bind_dirty = 1;

@@ -5,6 +5,9 @@
 #include "nvg_vramgate.h"
 #include "nvg_facade_flush.h"
 #include "../../include/nvg_binding_abi.h"
+/* the textures package's levels table (address-table entry 31); weak: the core's own tests link without it */
+uint32_t nvg_texture_levels_gen(struct nvg_cmd *, int) __attribute__((weak));
+int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((weak));
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdarg.h>
@@ -1786,10 +1789,13 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
         nu = (size_t)n2;
     }
     if (nvg_cmd_point(c, u, nu)) return -1;
+    uint64_t lva = 0;   /* entry 31: the levels table of the storage textures bound (nvg_texture_levels_table), or 0 */
+    if (nvg_texture_levels_gen && nvg_texture_levels_gen(c, NVG_LAYOUT_COMPUTE) && nvg_texture_levels_table(c, NVG_LAYOUT_COMPUTE, &lva)) return -1;
     struct chunk *k; uint32_t off;
     int r = upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &k, &off);
     if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
     memcpy(k->map + off, c->addr, sizeof c->addr);
+    memcpy(k->map + off + sizeof c->addr, &lva, 8);
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
     VkDescriptorSet set = k->set;
     if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, k->buffer))) return -1;
