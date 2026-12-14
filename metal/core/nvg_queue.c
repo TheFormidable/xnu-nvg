@@ -17,6 +17,7 @@
  * notifications run with no lock held. */
 #include "nvg_queue.h"
 #include <pthread.h>
+#include <stdio.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,6 +72,7 @@ struct nvg_cb {
     int ticks_ok;
     uint64_t ticks[2];
     uint64_t k0, k1;                 /* host ns around the submits of the first and last part */
+    uint64_t t_commit, t_seen;       /* NVG_CB_TRACE=1: host ns at commit and when the completion thread saw it done */
     struct nvg_cb *next_cb;          /* cq->enq list, pq lists, cq free list, held list */
     uint64_t seq;                    /* under pq->mu: commit order on the physical queue (nvg_pq_committed) */
     struct nvg_cb *pend_prev, *pend_next;   /* under pq->mu: pq's committed-and-not-finished list, in commit order */
@@ -260,8 +262,52 @@ int nvg_cb_pin(struct nvg_cb *cb, void *a, void *b, nvg_cb_unpin_fn fn)
     return 0;
 }
 
+/* D5: where a command buffer's time goes, by phase (NVG_CB_TRACE=1; printed at exit to stderr as p50/p90 in us):
+ * commit -> the submit thread's vkQueueSubmit2 (handoff), the submit call itself, submitted -> the completion thread sees it
+ * done (GPU and the wake-up), and the completion handlers. A ring of the last 8192 command buffers. */
+#define TRACE_N 8192
+static int trace_on = -1;
+static pthread_mutex_t trace_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint32_t trace_ph[4][TRACE_N];   /* ns, clamped to 4 s */
+static uint64_t trace_count;
+static int trace_cmp(const void *a, const void *b) { uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b; return x < y ? -1 : x > y; }
+static void trace_print(void)
+{
+    static const char *name[4] = { "commit->submit", "vkQueueSubmit2", "submitted->seen done", "completion handlers" };
+    pthread_mutex_lock(&trace_mu);
+    size_t n = trace_count < TRACE_N ? (size_t)trace_count : TRACE_N;
+    if (n) {
+        fprintf(stderr, "nvg: command buffer phases over the last %zu of %llu (us p50/p90/p99):", n, (unsigned long long)trace_count);
+        for (int k = 0; k < 4; k++) {
+            qsort(trace_ph[k], n, sizeof *trace_ph[k], trace_cmp);
+            fprintf(stderr, " %s %.1f/%.1f/%.1f;", name[k], trace_ph[k][n / 2] / 1e3, trace_ph[k][n * 9 / 10] / 1e3, trace_ph[k][n * 99 / 100] / 1e3);
+        }
+        fputc('\n', stderr);
+    }
+    pthread_mutex_unlock(&trace_mu);
+}
+static int trace_enabled(void)
+{
+    if (trace_on < 0) {
+        const char *e = getenv("NVG_CB_TRACE");
+        trace_on = e && e[0] == '1';
+        if (trace_on) atexit(trace_print);
+    }
+    return trace_on;
+}
+static void trace_add(const struct nvg_cb *cb, uint64_t t_done)
+{
+    if (!cb->t_commit || !cb->k0 || !cb->k1 || !cb->t_seen) return;
+    const uint64_t d[4] = { cb->k0 - cb->t_commit, cb->k1 - cb->k0, cb->t_seen - cb->k1, t_done - cb->t_seen };
+    pthread_mutex_lock(&trace_mu);
+    size_t i = (size_t)(trace_count++ % TRACE_N);
+    for (int k = 0; k < 4; k++) trace_ph[k][i] = d[k] > 4000000000ull ? 4000000000u : (uint32_t)d[k];
+    pthread_mutex_unlock(&trace_mu);
+}
+
 static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
 {
+    if (cb->t_commit) cb->t_seen = nvg_host_ns();
     cb_unpin_all(cb);
     if (err == VK_SUCCESS) read_ticks(pq, cb);
     pthread_mutex_lock(&pq->mu);
@@ -280,6 +326,7 @@ static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
     finishing = cb;
     run(cb->done, cb->ndone, cb);
     finishing = outer;
+    if (cb->t_commit && err == VK_SUCCESS) trace_add(cb, nvg_host_ns());
     /* waitUntilCompleted returns once the handlers ran and the reference commit took is gone (so the buffer's slot is
      * free again when the waiter releases it). settled is written before the drop, under pq->mu, where waiters read
      * it: a waiter holds its own reference, so the buffer is still alive here unless this drop is the last. */
@@ -1323,6 +1370,8 @@ int nvg_cb_commit(struct nvg_cb *cb)
     struct nvg_cq *cq = cb->cq;
     struct nvg_pq *pq = cq->pq;
     if (cb->committed) return -1;
+    cb->t_commit = trace_enabled() ? nvg_host_ns() : 0;
+    cb->t_seen = 0;
     if (atomic_load(&cb->status) == NVG_CB_NOT_ENQUEUED && nvg_cb_enqueue(cb)) return -1;
     VkCommandBuffer last = cb->parts[cb->nparts - 1].vk;
     if (cb->timed) pq->sf.CmdWriteTimestamp2(last, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, cb->qpool, cb->qidx + 1);
