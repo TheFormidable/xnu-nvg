@@ -32,6 +32,9 @@ esac
 ../build/test_link_bridge
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c fd_vm_bridge.c test_fd_vm_bridge.c -o ../build/test_fd_vm_bridge
+# again with the Darwin MAP_JIT branch compiled in (K1 14-dic: a dangling else there refused every anonymous mapping)
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread -DMAP_JIT=0 linux_runtime.c fd_vm_bridge.c test_fd_vm_bridge.c -o ../build/test_fd_vm_bridge_jit
+../build/test_fd_vm_bridge_jit
 ../build/test_fd_vm_bridge
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c uvm_fd.c test_vfd.c -o ../build/test_vfd

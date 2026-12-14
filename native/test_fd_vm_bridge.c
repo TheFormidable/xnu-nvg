@@ -64,5 +64,18 @@ int main(void){
     p[0]='z';assert(!nvg_munmap(p,4096));
     assert(nvg_lseek64(fd,0,0)==0&&nvg_read(fd,text,1)==1&&text[0]=='z');
     assert(!nvg_close(fd));
+#ifdef MAP_JIT
+    /* the Darwin branch for NVIDIA GL's code pages (fd_vm_bridge.c): Linux has no MAP_JIT, so test_abi_runtime.sh builds
+     * this fixture a second time with -DMAP_JIT=0; every mapping above then went through the JIT-aware code too */
+    unsigned char *x=nvg_mmap(NULL,0x2000,7,0x22,-1,0);assert(x!=MAP_FAILED);
+#if defined(__x86_64__)
+    x[0]=0xc3;((void(*)(void))x)();   /* ret */
+#endif
+    assert(!nvg_munmap(x,0x2000));
+    assert(nvg_mmap(NULL,0x2000,7,0x62,-1,0)==MAP_FAILED);   /* MAP_32BIT stays refused */
+    setenv("NVG_VM_EXEC","0",1);assert(nvg_mmap(NULL,0x2000,7,0x22,-1,0)==MAP_FAILED);unsetenv("NVG_VM_EXEC");
+    p=nvg_mmap(NULL,4096,3,0x22,-1,0);assert(p!=MAP_FAILED);assert(!nvg_munmap(p,4096));   /* plain anonymous still mapped */
+    puts("FD_VM_JIT PASS: read-write-execute anonymous pages as MAP_JIT, MAP_32BIT and NVG_VM_EXEC=0 refused");
+#endif
     puts("FD_VM_ABI_FIXTURE PASS: descriptor flags, shared offsets, pipes, mappings, protection and device refusal");
 }
