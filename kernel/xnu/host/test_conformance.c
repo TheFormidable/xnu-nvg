@@ -170,6 +170,28 @@ int main(void)
     }
     EXPECT(os_alloc_mem(&p, 1 << 20), NV_OK);          /* thread context drains the deferred free */
     os_free_mem(p);
+    {   /* a burst in atomic context empties the 8 KiB class; the next thread-context call adds an arena to it */
+        void *blk[40];
+        int n = 0, k;
+        struct nvxnu_counters c;
+        nvxnu_kpi_set_interrupts(0);
+        while (n < 40 && os_alloc_mem(&blk[n], 6000) == NV_OK) n++;
+        nvxnu_kpi_set_interrupts(1);
+        CHECK(n == 16, "the 8 KiB class holds 16 blocks at load");
+        EXPECT(os_alloc_mem(&p, 64), NV_OK);           /* thread context: grows the low class */
+        os_free_mem(p);
+        nvxnu_get_counters(&c);
+        CHECK(c.pool_grows == 1, "one arena grown");
+        nvxnu_kpi_set_interrupts(0);
+        while (n < 40 && os_alloc_mem(&blk[n], 6000) == NV_OK) n++;
+        nvxnu_kpi_set_interrupts(1);
+        CHECK(n == 32, "the grown arena serves atomic context");
+        for (k = 0; k < n; k++) os_free_mem(blk[k]);
+        EXPECT(os_alloc_mem(&p, 64), NV_OK);           /* full again: nothing more grows */
+        os_free_mem(p);
+        nvxnu_get_counters(&c);
+        CHECK(c.pool_grows == 1 && c.pool_in_use_bytes == 0, "no growth while the class is full");
+    }
 
     /* mutex: os_acquire_mutex refuses in atomic, cond_acquire refuses in atomic and retries when held */
     EXPECT(os_alloc_mutex(&m), NV_OK);

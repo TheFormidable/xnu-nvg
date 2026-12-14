@@ -30,6 +30,7 @@ struct nvxnu_counters {
     unsigned long long heap_allocs, heap_frees, heap_fail;
     unsigned long long atomic_allocs, atomic_fail, atomic_too_big, deferred_frees;
     unsigned long long pool_in_use_bytes, pool_high_water_bytes;
+    unsigned long long pool_grows;   /* arenas added from thread context when a class ran low (as GFP_ATOMIC draws on a heap that grows) */
 };
 void nvxnu_get_counters(struct nvxnu_counters *out);
 

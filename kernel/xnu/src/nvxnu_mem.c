@@ -7,7 +7,10 @@
  *  - in atomic context (D-K12) XNU has no non-blocking heap, so it comes from a pool reserved at load time, and
  *    returns NV_ERR_NO_MEMORY when the pool is exhausted or the block is too big, never blocks (K0b §3);
  *  - os_free_mem knows where each block came from through a hidden header, as Linux hides the size;
- *  - a heap block freed in atomic context is queued and returned to the heap from the next thread-context call.
+ *  - a heap block freed in atomic context is queued and returned to the heap from the next thread-context call;
+ *  - a class of the pool that runs low (a quarter of its first arena left) gets another arena from the next
+ *    thread-context call, up to NVXNU_POOL_ARENAS, so a burst of interrupts (GSP, UVM) finds blocks as Linux's
+ *    GFP_ATOMIC finds them in a slab that grows; the arenas go back at unload.
  */
 #include "os-interface.h"
 #include "nvxnu_internal.h"
@@ -29,9 +32,13 @@ typedef struct nvxnu_free_node { struct nvxnu_free_node *next; } nvxnu_free_node
 static const NvU32 pool_block[NVXNU_POOL_CLASSES] = { 128, 512, 2048, 8192 };
 static const NvU32 pool_count[NVXNU_POOL_CLASSES] = { 256, 128, 64, 16 };
 
+#define NVXNU_POOL_ARENAS 8   /* per class: the one reserved at load and up to 7 grown (a class at most 8x its first size) */
+
 static struct {
     void            *lock;                      /* kpi spin lock, taken with interrupts disabled */
-    void            *arena[NVXNU_POOL_CLASSES];
+    void            *arena[NVXNU_POOL_CLASSES][NVXNU_POOL_ARENAS];
+    NvU32            narena[NVXNU_POOL_CLASSES];
+    NvU32            nfree[NVXNU_POOL_CLASSES]; /* blocks on free[i] (under the lock; read without it as a hint) */
     nvxnu_free_node *free[NVXNU_POOL_CLASSES];  /* payload addresses, header in front */
     nvxnu_free_node *deferred;                  /* heap blocks freed in atomic context */
     struct nvxnu_counters c;
@@ -71,9 +78,53 @@ static void drain_deferred(void)
     }
 }
 
+/* the blocks of one arena of class i onto its free list (under the lock once the pool is ready) */
+static void carve(NvU32 i, NvU8 *a)
+{
+    NvU32 j;
+
+    for (j = 0; j < pool_count[i]; j++) {
+        nvxnu_hdr *h = (nvxnu_hdr *)(a + (NvU64)j * pool_block[i]);
+        nvxnu_free_node *n = (nvxnu_free_node *)(h + 1);
+        h->size = pool_block[i];
+        h->origin = ORIGIN_POOL + i;
+        h->magic = 0;
+        n->next = pool.free[i];
+        pool.free[i] = n;
+    }
+    pool.nfree[i] += pool_count[i];
+    pool.arena[i][pool.narena[i]++] = a;
+}
+
+/* Thread context: a class with a quarter of an arena or less free gets one more (it may block here, never in atomic). */
+static void grow_low(void)
+{
+    NvU32 i;
+    NvU64 s;
+
+    for (i = 0; i < NVXNU_POOL_CLASSES; i++) {
+        NvU8 *a;
+        if (__atomic_load_n(&pool.nfree[i], __ATOMIC_RELAXED) > pool_count[i] / 4 ||
+            __atomic_load_n(&pool.narena[i], __ATOMIC_RELAXED) >= NVXNU_POOL_ARENAS)
+            continue;
+        a = nvxnu_kpi_alloc((unsigned long long)pool_block[i] * pool_count[i]);
+        if (a == NULL)
+            return;
+        s = lock_pool();
+        if (pool.narena[i] < NVXNU_POOL_ARENAS && pool.nfree[i] <= pool_count[i] / 4) {
+            carve(i, a);
+            pool.c.pool_grows++;
+            a = NULL;
+        }
+        unlock_pool(s);
+        if (a != NULL)  /* another thread grew it meanwhile */
+            nvxnu_kpi_free(a, (unsigned long long)pool_block[i] * pool_count[i]);
+    }
+}
+
 int nvxnu_layer_init(void)
 {
-    NvU32 i, j;
+    NvU32 i;
 
     if (pool.ready)
         return 0;
@@ -88,16 +139,7 @@ int nvxnu_layer_init(void)
             nvxnu_layer_fini();
             return -1;
         }
-        pool.arena[i] = a;
-        for (j = 0; j < pool_count[i]; j++) {
-            nvxnu_hdr *h = (nvxnu_hdr *)(a + (NvU64)j * pool_block[i]);
-            nvxnu_free_node *n = (nvxnu_free_node *)(h + 1);
-            h->size = pool_block[i];
-            h->origin = ORIGIN_POOL + i;
-            h->magic = 0;
-            n->next = pool.free[i];
-            pool.free[i] = n;
-        }
+        carve(i, a);
     }
     pool.ready = 1;
     if (nvxnu_workq_init() != 0 || nvxnu_caps_init() != 0) {  /* needs the pool: the queue and its items come from os_alloc_mem */
@@ -116,9 +158,13 @@ void nvxnu_layer_fini(void)
     drain_deferred();
     pool.ready = 0;
     for (i = 0; i < NVXNU_POOL_CLASSES; i++) {
-        if (pool.arena[i] != NULL)
-            nvxnu_kpi_free(pool.arena[i], (unsigned long long)pool_block[i] * pool_count[i]);
-        pool.arena[i] = NULL;
+        NvU32 k;
+        for (k = 0; k < pool.narena[i]; k++) {
+            nvxnu_kpi_free(pool.arena[i][k], (unsigned long long)pool_block[i] * pool_count[i]);
+            pool.arena[i][k] = NULL;
+        }
+        pool.narena[i] = 0;
+        pool.nfree[i] = 0;
         pool.free[i] = NULL;
     }
     if (pool.lock != NULL)
@@ -147,6 +193,7 @@ static void *pool_alloc(NvU64 total)
             continue;
         p = pool.free[i];
         pool.free[i] = pool.free[i]->next;
+        pool.nfree[i]--;
         ((nvxnu_hdr *)p - 1)->magic = NVXNU_MAGIC;
         pool.c.atomic_allocs++;
         pool.c.pool_in_use_bytes += pool_block[i];
@@ -196,6 +243,7 @@ void *nvxnu_malloc(unsigned long long size)
     if (!nvxnu_may_sleep())
         return pool_alloc(total);
     drain_deferred();
+    grow_low();
     return heap_alloc(total);
 }
 
@@ -234,6 +282,7 @@ void nvxnu_free(void *p)
         h->magic = 0;
         ((nvxnu_free_node *)p)->next = pool.free[i];
         pool.free[i] = (nvxnu_free_node *)p;
+        pool.nfree[i]++;
         pool.c.pool_in_use_bytes -= pool_block[i];
         unlock_pool(s);
         return;
