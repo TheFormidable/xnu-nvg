@@ -530,6 +530,22 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         VkGraphicsPipelineCreateInfo g0 = gpci; g0.pNext = NULL;
         VkPipelineShaderStageCreateInfo st3[3] = { st[2], st[0], st[1] };
         if (task) g0.pStages = st3;
+        /* pb54 (NVG_PB_DEPTH=<VkFormat>,<samples>,<MTLPixelFormat>): the same pipeline with a depth (and stencil)
+         * attachment by dynamic rendering, depth test and write on, created only (WebGL's refused Graphite pipelines:
+         * D16 at 1 sample, D32S8 at 4) */
+        VkFormat cfmt = VK_FORMAT_R32_UINT; int dvk = 0, dsm = 1, dmtl = 0;
+        if (getenv("NVG_PB_DEPTH") && sscanf(getenv("NVG_PB_DEPTH"), "%d,%d,%d", &dvk, &dsm, &dmtl) != 3) FAIL("P18 NVG_PB_DEPTH");
+        int dst = dvk == VK_FORMAT_D32_SFLOAT_S8_UINT || dvk == VK_FORMAT_D24_UNORM_S8_UINT;
+        VkPipelineRenderingCreateInfo dren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &cfmt, (VkFormat)dvk,
+                                               dst ? (VkFormat)dvk : VK_FORMAT_UNDEFINED };
+        VkPipelineDepthStencilStateCreateInfo dds = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+            .depthTestEnable = VK_TRUE, .depthWriteEnable = VK_TRUE, .depthCompareOp = VK_COMPARE_OP_LESS, .maxDepthBounds = 1 };
+        VkPipelineMultisampleStateCreateInfo dms = ms; dms.rasterizationSamples = (VkSampleCountFlagBits)dsm;
+        if (dvk) {
+            g0.pNext = &dren; g0.renderPass = VK_NULL_HANDLE; g0.pDepthStencilState = &dds; g0.pMultisampleState = &dms;
+            rs.depth_format = (uint32_t)dmtl; rs.stencil_format = dst ? (uint32_t)dmtl : 0; rs.samples = (uint32_t)dsm;
+            printf("P18 depth VkFormat %d samples %d MTLPixelFormat %d (created only, not drawn)\n", dvk, dsm, dmtl);
+        }
         struct nvg_s3_id lid; nvg_s3_layout_id(0, NULL, 0, NULL, &lid);
         int bad5 = 0;
         for (int round = 0; round < 2; round++) {
@@ -540,7 +556,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
             free(err);
             api_report("shader pipeline", round, r, now_ms() - t0);
             if (r) return 1;
-            bad5 |= gfx_draw(c, &g, "P18", p5);
+            if (!dvk) bad5 |= gfx_draw(c, &g, "P18", p5);
             DestroyPipeline(dev, p5, NULL);
         }
         nvg_shader_destroy(sh); free(air);
