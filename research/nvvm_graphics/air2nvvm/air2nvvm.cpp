@@ -3752,6 +3752,13 @@ static int run(int argc, const char *const *argv, Io *io) {
                                    {B.getInt32(0), B.getInt32(0), B.getInt32(4)});
         v = asTy(B.CreateAdd(X.readAttr(X.i32(), 0, 3), base)); X.usesInstance = true;
       }
+      else if (vs && kind == "air.base_instance") {
+        // the base instance alone: the same driver constant (bank 0, offset 4) instance_id adds. ANGLE reads it on
+        // every instanced WebGL vertex to give gl_InstanceID without the base (VSBM in Brave, K1 0650)
+        v = asTy(B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
+                              {B.getInt32(0), B.getInt32(0), B.getInt32(4)}));
+        X.usesInstance = true;
+      }
       else if (fs && kind == "air.position") v = X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0);
       else if (fs && kind == "air.front_facing") v = B.CreateTrunc(X.readAttr(X.i32(), 2, 17), ty);
       else if (fs && kind == "air.sample_id") v = asTy(X.sreg(2));
