@@ -268,6 +268,8 @@ void nvgak::a4_publish_copy_stats(NVGAccelerator *a)
 
 // ---- state ----
 
+static bool a4_alloc(struct nvga_a4 *s, uint32_t cap);   // the plane table (below, with a4_grow)
+
 bool nvgak::a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, uint32_t slot, uint32_t function)
 {
     struct nvga_a4 *s = (struct nvga_a4 *) IOMalloc(sizeof(*s));
