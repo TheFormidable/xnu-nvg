@@ -1,6 +1,6 @@
 # 14. Baja latencia del escritorio (NVGLatency)
 
-**Estado:** núcleo de medición/política inicial; todavía no integrado en la ruta de presentación.  
+**Estado:** núcleo de medición integrado en NVGMetal; pacing y Frame Warp aún no implementados.  
 **Objetivo:** reducir la cola CPU→GPU→display en NVGMetal y, después, ofrecer la misma política a Vulkan.
 
 ## Lo que ya existe y debemos reutilizar
