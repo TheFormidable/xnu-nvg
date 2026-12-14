@@ -1,0 +1,3 @@
+K1 0648 (NVGMetal 748093a6 instalado): cigris 127 255 64 255, tgmem 4/40/48 KiB PASS, bc3 PASS.
+Brave vsbm: ANGLE CreateRenderPipelineState "air2nvvm: [metadata] --fc ANGLEEmulateAlphaToCoverage: the module has no function constant of that name" -> context lost -> GPU process restart.
+fcx.m lo reproduce (0648 FAIL), 0649 PASS.
