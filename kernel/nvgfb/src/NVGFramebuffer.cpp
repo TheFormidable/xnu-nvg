@@ -1487,6 +1487,32 @@ void NVGFramebuffer::publishRotatedSizes()
         }
         it->release();
     }
+    if (!disp) {   /* say what the subtree and the IODisplayConnects hold, to find where the attributes live */
+        char line[512]; size_t n = 0; line[0] = 0;
+        if (IORegistryIterator *it = IORegistryIterator::iterateOver(this, gIOServicePlane, kIORegistryIterateRecursively)) {
+            while (IORegistryEntry *e = it->getNextObject())
+                n += (size_t)snprintf(line + n, n < sizeof line ? sizeof line - n : 0, " %s", e->getMetaClass()->getClassName());
+            it->release();
+        }
+        FBLOG("rotation: subtree of %s:%s", getName(), line);
+        if (OSIterator *gi = IOService::getMatchingServices(IOService::serviceMatching("IODisplayConnect"))) {
+            while (IOService *c = OSDynamicCast(IOService, gi->getNextObject())) {
+                IOService *par = c->getProvider();
+                FBLOG("rotation: IODisplayConnect under %s (%s)", par ? par->getName() : "-", par == this ? "this" : "other");
+                if (disp) continue;
+                /* the attributes on the connect itself or below it */
+                if (IORegistryIterator *ci = IORegistryIterator::iterateOver(c, gIOServicePlane, kIORegistryIterateRecursively)) {
+                    for (IORegistryEntry *e = c; e && !disp; e = ci->getNextObject()) {
+                        OSObject *o = e->copyProperty("IODisplayAttributes");
+                        if (OSDynamicCast(OSDictionary, o) && par == this) { disp = e; disp->retain(); }
+                        if (o) o->release();
+                    }
+                    ci->release();
+                }
+            }
+            gi->release();
+        }
+    }
     if (!disp) { FBLOG("rotation 0x%x: no entry with IODisplayAttributes for the turned sizes", (unsigned)fXform); return; }
     const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
     OSObject *ao = disp->copyProperty("IODisplayAttributes");
