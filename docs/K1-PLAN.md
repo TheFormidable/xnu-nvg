@@ -4,7 +4,7 @@ Guía única del arranque físico. Objetivo: comprobar **todos** los pendientes 
 Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del Mac; los de instalación (sudo) y prueba los lanza Isaac. Todo es copiar y pegar.
 **Reiniciar siempre desde el menú Apple** (los apagados forzados con pantalla negra corrompen APFS). Mínimos reinicios: exprimir el log de cada arranque.
 
-K1 = arrancar desde un USB OpenCore **separado** (NVUVMEXP, F12). El disco interno, su EFI y su OpenCore no se tocan; recuperar = arrancar sin el USB.
+K1 = arrancar desde un USB OpenCore **separado** (F12; su partición se monta ahora como `/Volumes/EFI`, antes `NVUVMEXP`: pasar el punto de montaje como último argumento de `k1_usb.sh`). El disco interno, su EFI y su OpenCore no se tocan; recuperar = arrancar sin el USB.
 
 ## Fase A · Desde el disco normal
 
@@ -67,7 +67,21 @@ GPU (metal/core/README-icb.md "Phase 2"). Todo el K1 en un comando guiado (autom
 ## K1 de uso diario (auditoría 14-dic): un solo comando
 
 `/Users/ike/xnu-nvg/tools/k1_diario.sh` (sin sudo salvo la contraseña del sueño, una vez). Encadena: pitch de IOSurface (`tools/iosa`: ¿puede WindowServer recibir filas de 128 B y saltarse la copia P3?), `k1_todo.sh`, `k1_rendimiento.sh` (PR #274), `k1_paridad.sh`, pruebas a mano con Enter (Launchpad ×3, Centro de Control, Ajedrez con el GL de NVIDIA #270, vídeo H.264 #271, tasa 85→60→85; cada ventana se cruza sola con el log), `k1_auto.sh` (rotación + sueño, ahora por defecto) y el recuento de Xid/caídas de WS del arranque. Deja `k1-results/diario-<fecha>/pasos.txt`.
-Boot-args recomendados para ese K1 (prueban a la vez lo opt-in): quitar `xnvgbar1` y añadir `nvgaspm=1 nvgfbhdr=1 nvgfbxform=1`. Si algo falla, vuelta atrás de la tabla "Paridad 13-dic". Antes: instalar NVGMetal con #270 + #271 + #274 (A1/A2). Al apagar, si se cuelga: `sudo spindump -notarget 10` antes de forzar.
+Boot-args recomendados para ese K1 (prueban a la vez lo opt-in): quitar `xnvgbar1` y añadir `nvgaspm=1 nvgfbhdr=1 nvgfbxform=1`. Si algo falla, vuelta atrás de la tabla "Paridad 13-dic". Al apagar, si se cuelga: `sudo spindump -notarget 10` antes de forzar.
+
+Preparado el 14-dic 02:30Z (Mac, worktree `~/xnu-nvg-work/wt-diario`, rama local `k1-diario` = b742910 + #271 + #272 sin push; todo BUILD PASS; el bundle de juegos wt-ab271 está contenido). Instalado por Isaac:
+
+```bash
+W=/Users/ike/xnu-nvg-work/wt-diario; sudo $W/kernel/accel/kext/install_auxkc.sh install $W/build/nvga-diario \
+&& sudo bash $W/kernel/nvgfb/mac/aux_nvgfb.sh install $W/build/nvgfb-diario/target/NVGFramebuffer.kext \
+&& sudo $W/metal/install/nvgmetal_install.sh install $W/build/nvgmetal-diario/install/NVGMetal.bundle
+cd $W && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && sudo diskutil mount $D \
+&& V=$(diskutil info $D | sed -n 's/^ *Mount Point: *//p') \
+&& sudo kernel/k1/k1_usb.sh k1 build/nvgrm-diario --display build/nvgdisplay-diario --with "nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1" "$V" \
+&& kernel/k1/k1_usb.sh status "$V"
+```
+
+En K1: `/Users/ike/xnu-nvg-work/wt-diario/tools/k1_diario.sh`. Vuelta atrás de NVGMetal: `sudo "/Library/Application Support/xnu-nvg/nvgmetal-backups/20261214T023007Z/restore.sh"`; NVGA: `sudo "/Library/Application Support/xnu-nvg-backup-20261213-212939.iJTF/restore.sh"`; NVGFB: copia en `/Library/Application Support/xnu-nvg/aux-backup-20261213-212942`. `~/xnu-nvg` del Mac tiene un merge a medias (conflictos en `metal/video/gpu/vthw.m` y `metal/video/vtplugin/NVGVideoDecoder.c`): limpiarlo tras el K1.
 
 ## Fase B · En K1 (~10 min con el escritorio puesto)
 
