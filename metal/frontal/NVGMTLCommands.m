@@ -313,6 +313,11 @@ static void nvg_latency_record_drawable(NVGMTLCommandQueue *queue, NVGMTLDevice 
             void (^handler)(id<MTLDrawable>) = ^(id<MTLDrawable> presented) { [context recordDrawable:presented]; };
             ((void (*)(id, SEL, id))objc_msgSend)(drawable, addPresentedHandler, handler);
             _latencyPresentedHandlerRegistered = YES;
+            /* The drawable retains the presentation block, and that block retains the context,
+             * which retains this command buffer. Do not also retain the drawable from the
+             * command buffer: that would form commandBuffer -> drawable -> block -> context
+             * -> commandBuffer and keep the command buffer/queue slot alive forever. */
+            _latencyDrawable = nil;
         }
     }
 }
