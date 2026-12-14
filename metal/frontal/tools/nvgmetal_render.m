@@ -25,6 +25,8 @@
  *   visibility-private  64x64, two full-target quads under Counting at offset 0 (accumulated: the core's nvg_vis_sum
  *             kernel on the GPU) and one at 8, into a Private buffer read back by a blit: 2*4096 and 4096 samples;
  *             visibility-shared is the same into a Shared buffer (the CPU sum), for comparison
+ *   vertex-levels  a vertex function reads a read_write R32Uint texture at level 2 (a buffer gives it): the whole
+ *             64x64 target takes the texel of that level (level k holds 40 + 50 k), red = 140/255
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -414,6 +416,48 @@ int main(int argc, char **argv)
             depth_sections(d, q, zp, 256, 0);
         }
         if (cube) depth_sections(d, q, cube, 128, 1);   /* cube's own pipeline: BGRA8 + Depth32Float */
+        /* ---- vertex-levels: the heap's storage images in a vertex function, at a level chosen at run time ---- */
+        {
+            MTLRenderPipelineDescriptor *vd = [MTLRenderPipelineDescriptor new];
+            vd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_levels"]; vd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_pass"];
+            vd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> vp = vd.vertexFunction ? [d newRenderPipelineStateWithDescriptor:vd error:&err] : nil;
+            printf("pipeline vlevels  %s\n", vp ? "ok" : err.localizedDescription.UTF8String);
+            check(vp != nil, @"pipeline vertex-levels");
+            if (vp) {
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:16 height:16 mipmapped:YES];
+                td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> t = [d newTextureWithDescriptor:td];
+                /* each level from its own buffer: value 40 + 50 l in every texel */
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+                for (NSUInteger l = 0; l < 5; l++) {
+                    NSUInteger w = 16 >> l;
+                    id<MTLBuffer> lb = [d newBufferWithLength:w * w * 4 options:MTLResourceStorageModeShared];
+                    for (NSUInteger i = 0; i < w * w; i++) ((uint32_t *)lb.contents)[i] = (uint32_t)(40 + 50 * l);
+                    [bl copyFromBuffer:lb sourceOffset:0 sourceBytesPerRow:w * 4 sourceBytesPerImage:w * w * 4 sourceSize:MTLSizeMake(w, w, 1)
+                             toTexture:t destinationSlice:0 destinationLevel:l destinationOrigin:MTLOriginMake(0, 0, 0)];
+                }
+                [bl endEncoding];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                const uint32_t lod = 2;
+                [e setRenderPipelineState:vp]; [e setVertexTexture:t atIndex:0]; [e setVertexBytes:&lod length:4 atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                if (commit(cb, @"vertex-levels")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"vertex-levels");
+                    unsigned bad = 0;
+                    const uint32_t *px = rb.contents;
+                    for (int i = 0; rb && i < 64 * 64; i++) bad += (px[i] & 0xff) != 140;
+                    printf("vertex-levels: %u of 4096 pixels not red 140 (first 0x%08x)\n", bad, rb ? px[0] : 0);
+                    check(rb && !bad, [NSString stringWithFormat:@"vertex-levels: %u pixels wrong", bad]);
+                }
+            }
+        }
         /* ---- visibility: an offset used twice accumulates, in a Private and in a Shared buffer ---- */
         for (int shared = 0; tri && shared < 2; shared++) {
             NSString *name = shared ? @"visibility-shared" : @"visibility-private";
