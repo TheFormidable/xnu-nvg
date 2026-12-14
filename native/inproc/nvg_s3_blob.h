@@ -180,6 +180,9 @@ int nvg_s3_blob_build_graphics_state(const uint8_t *uc, size_t uc_len, const uin
 /* Research form (pb9): the state block exactly as given (nothing set), and with NVG_S3_ANY_KIND an NVuc of any section
  * kind. Production code calls nvg_s3_blob_build. */
 #define NVG_S3_ANY_KIND 1u
+/* the shared memory a compute NVuc declares itself in section 60 (bytes, word 5 of its record; 0 without it): CoreImage's
+ * lanczosDownH/V, 40 and 48 KiB, through the stitcher; the launch word NVG_S3_STATE_THREADGROUP must hold at least that */
+uint32_t nvg_s3_nvuc_shared_bytes(const uint8_t *uc, size_t len);
 int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t state[NVG_S3_STATE_SIZE], unsigned flags,
                      uint8_t *out, size_t *out_size);
 

@@ -11,6 +11,7 @@
 #   vertex features of caps_quad_vertex), exports only
 #   --ca (pb44): the same with layout_oracle's Core Animation variants (color formats, premultiplied blending, write masks)
 #   --local (pb45): the same with layout_oracle's local-memory variants (fragment, vertex and compute)
+#   --shared (pb52): the same with layout_oracle's shared-memory sizes (16-96 KiB: NVuc section 60, CoreImage lanczosDown)
 #   --switch (pb46): the same with layout_oracle's switch variants (BRX jump tables, NVuc sections 0x10 and 4624)
 #   --icb (pb53+pb54): with the hook; push-constant buffer tables (ip_v, ip_vf, ip_c) and VK_EXT_device_generated_commands (ib_g, ib_c, "ORACLE dgc" lines)
 #   --atomics (pb49): same run with the hook; 52 compute shaders with ONE atomic each (buffer and shared, result used and ignored);
@@ -30,7 +31,7 @@
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb; RA=$X/research/nvvm_graphics
-T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --icb ] && HM=icb; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
+T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; [ "${3:-}" = --shared ] && { SW=1; MODE=shared; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --icb ] && HM=icb; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-oracle-run.sh: $D exists"; exit 2; }
 bash "$P/build_oracle_macos.sh" || exit 2

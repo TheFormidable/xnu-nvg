@@ -1,0 +1,8 @@
+Vista Previa en gris (k1-14o): ci_lanczosDownH / ci_affine_..._lanczosDownV rechazados por la sección NVuc 60.
+NVuc rechazado (refused-*.nvuc, Vista Previa 14:29): 3(8) 69(0)[d] 60(0)[w5=0xa000 | 0xc000] 21(0)[4 4 | 8 8] 1(code) 33 57; sin sección 24.
+pb52 (layout_oracle shared, research/nvvm_graphics/pb/oracle/shared, runs/pb52-20261214-142719): kernels SPIR-V con 0.5/16/32/40/48/64/96 KiB de shared.
+ El driver NO emite la sección 60; el tamaño sólo va en la palabra de lanzamiento +0x44 (0x200..0x18000), igual que nvg_s3; +0x54/+0x58 iguales en todos (s3_states.py: ninguna otra palabra cambia).
+tgmem.m (Metal por NVGMetal, 4-48 KiB estático y dinámico): sin sección 60, funciona.
+Prueba en GPU (lanczos.m, CILanczosScaleTransform sobre 4000x3000, SC=0.1 y SC=0.37+afín reproducen el fallo):
+ 0645: 2 rechazos, imagen vacía. Sólo admitir la 60: sin rechazos pero imagen vacía.
+ Admitir la 60 y subir +0x44 al tamaño de su registro (palabra 5): igual que el software (max diff 1) en 0.1, 0.37+afín y 0.25.

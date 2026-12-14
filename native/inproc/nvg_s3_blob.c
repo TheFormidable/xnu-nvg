@@ -38,7 +38,11 @@ static int kind_known(uint32_t stage, uint32_t k) {
      * CALL.REL/RET.REL (the 64-bit division and remainder of libdevice, I2F.U64.RP ... F2I.U64), the same kinds as the vertex
      * and mesh stages' calls (pb43 v_quad). The state words are those of the resources alone; the driver's own export of such a
      * compute (pb49) will compare them, tools/k1_oracles.sh */
-    case NVG_S3_STAGE_COMPUTE: return k == 24 || k == 16 || k == 0x1210u || k == 23 || k == 55 || k == 58 || k == 83;
+    /* 60 in compute: shared memory the NVuc declares itself, its size in word 5 of the record (CoreImage's lanczosDownH/V
+     * through the stitcher, K1 14-dic: 40 and 48 KiB, no section 24). pb52 (layout_oracle shared, 0.5-96 KiB): the driver's
+     * exports carry the size in the launch word 0x44 alone; nvg_s3_pipeline.c raises that word to it (nvg_s3_nvuc_shared_bytes).
+     * Accepted without the raise, the kernels ran and wrote nothing; with it they match the software renderer. */
+    case NVG_S3_STAGE_COMPUTE: return k == 24 || k == 16 || k == 0x1210u || k == 23 || k == 55 || k == 58 || k == 83 || k == 60;
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
      * the instance index alone (nvg_s3_state_graphics_mem) */
     case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
@@ -200,6 +204,16 @@ int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind) {
         if (!kind_known((uint32_t)stage, k)) { *kind = k; return 1; }
     }
     return 0;
+}
+
+uint32_t nvg_s3_nvuc_shared_bytes(const uint8_t *uc, size_t len) {
+    uint32_t n, total, m = 0; uint64_t base;
+    if (nvg_s3_nvuc_stage(uc, len) != NVG_S3_STAGE_COMPUTE || uc_check(uc, len, &n, &total, &base)) return 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint8_t *r = uc + UC_SECTIONS + UC_REC * i;
+        if (rd32(r) == 60 && rd32(r + 20) > m) m = rd32(r + 20);
+    }
+    return m;
 }
 
 void nvg_s3_nvuc_describe(const uint8_t *uc, size_t len, char *out, size_t n) {

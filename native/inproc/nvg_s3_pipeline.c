@@ -308,6 +308,8 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
     return r;
 }
 
+static uint32_t rd32le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static void wr32le(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
 static VkResult compute_pipeline(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                                  const uint8_t *nvuc, size_t nvuc_len, const uint32_t local[3], uint32_t threadgroup_bytes,
                                  const uint8_t *state, VkPipeline *out);
@@ -329,6 +331,15 @@ static VkResult compute_pipeline(struct nvg_s3_ctx *c, const VkComputePipelineCr
                                  const uint8_t *state, VkPipeline *out) {
     if (ci->pNext || !layout || nvg_s3_nvuc_stage(nvuc, nvuc_len) != NVG_S3_STAGE_COMPUTE)
         return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "compute: pNext, layout, or a %s NVuc", sname(nvuc, nvuc_len));
+    /* section 60 (nvg_s3_blob.c kind_known, pb52): the launch word holds at least the shared memory the NVuc declares */
+    uint8_t raised[NVG_S3_STATE_SIZE];
+    const uint32_t shared = nvg_s3_nvuc_shared_bytes(nvuc, nvuc_len);
+    if (shared > threadgroup_bytes) threadgroup_bytes = shared;
+    if (shared && state && rd32le(state + NVG_S3_STATE_THREADGROUP) < shared) {
+        memcpy(raised, state, sizeof raised);
+        wr32le(raised + NVG_S3_STATE_THREADGROUP, shared); wr32le(raised + 0x54, 0x1000000); wr32le(raised + 0x58, 0x100);
+        state = raised;
+    }
     size_t n; uint8_t *blob = blob_of(c, nvuc, nvuc_len, 0, local, threadgroup_bytes, state, &n);
     if (!blob) return VK_ERROR_INITIALIZATION_FAILED;
     struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
