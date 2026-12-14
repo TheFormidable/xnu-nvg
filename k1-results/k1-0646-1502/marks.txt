@@ -1,0 +1,10 @@
+15:02:11 preview open
+15:02:17 preview quit
+15:02:19 qt open
+iuno.mp4, true, 6.991731984
+15:02:30 qt quit
+15:02:37 brave open
+15:02:57 brave quit
+15:03:09 rot
+15:03:49 ab open
+15:04:09 ab quit

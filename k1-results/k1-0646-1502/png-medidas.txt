@@ -1,0 +1,9 @@
+ab20.png: 1920x1080 muestras 12288, grises 8%, colores distintos 383
+brave20.png: 1080x1920 muestras 13824, grises 5%, colores distintos 355
+pv6.png: 1920x1080 muestras 12288, grises 8%, colores distintos 379
+qt-2364.png: 1920x1080 muestras 12288, grises 8%, colores distintos 379
+qt-2433.png: 1920x1080 muestras 12288, grises 8%, colores distintos 379
+qt-2509.png: 1920x1080 muestras 12288, grises 8%, colores distintos 379
+qt-2595.png: 1920x1080 muestras 12288, grises 8%, colores distintos 379
+qt-2782.png: 1920x1080 muestras 12288, grises 8%, colores distintos 379
+rot90.png: 1080x1920 muestras 13824, grises 5%, colores distintos 355
