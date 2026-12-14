@@ -164,6 +164,60 @@ static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
     return (uint64_t)(seconds * 1000000000.0);
 }
 
+static void nvg_latency_record_drawable(NVGMTLCommandQueue *queue, NVGMTLDevice *device,
+                                        struct nvg_cb *cb, uint64_t cpu_begin_ns,
+                                        uint64_t target_ns, id<MTLDrawable> drawable)
+{
+    if (!cpu_begin_ns) return;
+    struct nvg_latency_sample sample = { 0 };
+    sample.cpu_begin_ns = cpu_begin_ns;
+
+    double submit_start = 0.0, submit_end = 0.0;
+    nvg_sync_kernel_times(cb, &submit_start, &submit_end);
+    sample.cpu_submit_ns = nvg_latency_seconds_ns(submit_end);
+
+    double gpu_start = 0.0, gpu_end = 0.0;
+    if (nvg_sync_gpu_times(device.core, cb, &gpu_start, &gpu_end) == 0) {
+        sample.gpu_begin_ns = nvg_latency_seconds_ns(gpu_start);
+        sample.gpu_end_ns = nvg_latency_seconds_ns(gpu_end);
+    }
+
+    sample.present_target_ns = target_ns;
+    SEL presentedTime = sel_registerName("presentedTime");
+    if (drawable && [(id)drawable respondsToSelector:presentedTime]) {
+        CFTimeInterval actual = ((CFTimeInterval (*)(id, SEL))objc_msgSend)(drawable, presentedTime);
+        sample.present_actual_ns = nvg_latency_seconds_ns(actual);
+    }
+    if (sample.cpu_submit_ns || sample.gpu_end_ns || sample.present_actual_ns)
+        [queue nvgRecordLatencySample:&sample];
+}
+
+@interface NVGLatencyPresentationContext : NSObject
+- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device
+                    commandBuffer:(struct nvg_cb *)cb cpuBegin:(uint64_t)cpuBegin target:(uint64_t)target;
+- (void)recordDrawable:(id<MTLDrawable>)drawable;
+@end
+@implementation NVGLatencyPresentationContext {
+    NVGMTLCommandQueue *_queue;
+    NVGMTLDevice *_device;
+    struct nvg_cb *_cb;
+    uint64_t _cpuBeginNS, _targetNS;
+}
+- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device
+                commandBuffer:(struct nvg_cb *)cb cpuBegin:(uint64_t)cpuBegin target:(uint64_t)target
+{
+    if (!(self = [super init])) return nil;
+    _queue = queue; _device = device; _cb = cb; _cpuBeginNS = cpuBegin; _targetNS = target;
+    if (_cb) nvg_cb_retain(_cb);
+    return self;
+}
+- (void)dealloc { if (_cb) nvg_cb_release(_cb); }
+- (void)recordDrawable:(id<MTLDrawable>)drawable
+{
+    nvg_latency_record_drawable(_queue, _device, _cb, _cpuBeginNS, _targetNS, drawable);
+}
+@end
+
 @implementation NVGMTLCommandBuffer {
     NVGMTLDevice *_device;
     NVGMTLCommandQueue *_queue;
@@ -243,60 +297,6 @@ static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
     if (i && s) [i.signposts addObject:[s copy]];
 }
 - (NVGMTLDevice *)nvgDevice { return _device; }
-
-static void nvg_latency_record_drawable(NVGMTLCommandQueue *queue, NVGMTLDevice *device,
-                                        struct nvg_cb *cb, uint64_t cpu_begin_ns,
-                                        uint64_t target_ns, id<MTLDrawable> drawable)
-{
-    if (!cpu_begin_ns) return;
-    struct nvg_latency_sample sample = { 0 };
-    sample.cpu_begin_ns = cpu_begin_ns;
-
-    double submit_start = 0.0, submit_end = 0.0;
-    nvg_sync_kernel_times(cb, &submit_start, &submit_end);
-    sample.cpu_submit_ns = nvg_latency_seconds_ns(submit_end);
-
-    double gpu_start = 0.0, gpu_end = 0.0;
-    if (nvg_sync_gpu_times(device.core, cb, &gpu_start, &gpu_end) == 0) {
-        sample.gpu_begin_ns = nvg_latency_seconds_ns(gpu_start);
-        sample.gpu_end_ns = nvg_latency_seconds_ns(gpu_end);
-    }
-
-    sample.present_target_ns = target_ns;
-    SEL presentedTime = sel_registerName("presentedTime");
-    if (drawable && [(id)drawable respondsToSelector:presentedTime]) {
-        CFTimeInterval actual = ((CFTimeInterval (*)(id, SEL))objc_msgSend)(drawable, presentedTime);
-        sample.present_actual_ns = nvg_latency_seconds_ns(actual);
-    }
-    if (sample.cpu_submit_ns || sample.gpu_end_ns || sample.present_actual_ns)
-        [queue nvgRecordLatencySample:&sample];
-}
-
-@interface NVGLatencyPresentationContext : NSObject
-- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device
-                    commandBuffer:(struct nvg_cb *)cb cpuBegin:(uint64_t)cpuBegin target:(uint64_t)target;
-- (void)recordDrawable:(id<MTLDrawable>)drawable;
-@end
-@implementation NVGLatencyPresentationContext {
-    NVGMTLCommandQueue *_queue;
-    NVGMTLDevice *_device;
-    struct nvg_cb *_cb;
-    uint64_t _cpuBeginNS, _targetNS;
-}
-- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device
-                commandBuffer:(struct nvg_cb *)cb cpuBegin:(uint64_t)cpuBegin target:(uint64_t)target
-{
-    if (!(self = [super init])) return nil;
-    _queue = queue; _device = device; _cb = cb; _cpuBeginNS = cpuBegin; _targetNS = target;
-    if (_cb) nvg_cb_retain(_cb);
-    return self;
-}
-- (void)dealloc { if (_cb) nvg_cb_release(_cb); }
-- (void)recordDrawable:(id<MTLDrawable>)drawable
-{
-    nvg_latency_record_drawable(_queue, _device, _cb, _cpuBeginNS, _targetNS, drawable);
-}
-@end
 
 - (void)nvgSetPresentationTarget:(CFTimeInterval)target drawable:(id<MTLDrawable>)drawable
 {
