@@ -619,7 +619,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                              .shaderSampledImageArrayNonUniformIndexing = VK_TRUE,
                                              .shaderStorageImageArrayNonUniformIndexing = VK_TRUE,
                                              .samplerMirrorClampToEdge = f12.samplerMirrorClampToEdge,
-                                             .samplerFilterMinmax = f12.samplerFilterMinmax };
+                                             .samplerFilterMinmax = f12.samplerFilterMinmax,
+                                             /* [[render_target_array_index]] and [[viewport_array_index]] from a vertex function */
+                                             .shaderOutputViewportIndex = f12.shaderOutputViewportIndex,
+                                             .shaderOutputLayer = f12.shaderOutputLayer };
     /* VkPhysicalDevicePipelineBinaryFeaturesKHR, spelled out so older headers build it too */
     struct { VkStructureType sType; void *pNext; VkBool32 pipelineBinaries; } epb = {
         (VkStructureType)1000483000 /* VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR */, &e12, VK_TRUE };

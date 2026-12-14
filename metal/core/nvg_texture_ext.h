@@ -81,6 +81,10 @@ void nvg_blit_texture_to_buffer_opt(struct nvg_cmd *c, struct nvg_texture *src, 
                                     uint64_t offset, uint64_t bytes_per_row, uint64_t bytes_per_image, uint32_t options);
 /* copyFromTexture:toTexture: (every slice and level both have) */
 void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struct nvg_texture *dst);
+/* One aspect (stencil 1: stencil, 0: depth) of a level and slice, between a texture with only that aspect and a combined one. */
+void nvg_blit_copy_aspect(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip, struct nvg_texture *dst,
+                          uint32_t dst_slice, uint32_t dst_mip, int stencil, uint32_t width, uint32_t height,
+                          const struct nvg_buffer *via);
 
 /* ---- samplers (MTLSamplerDescriptor) ------------------------------------------------------------------------------ */
 struct nvg_sampler_desc {

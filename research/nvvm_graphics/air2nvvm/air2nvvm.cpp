@@ -267,6 +267,7 @@ struct Ctx {
   bool allSsbo = false; std::set<unsigned> ssboIdx;
   std::map<unsigned, GlobalVariable *> ssboG;
   std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
+  bool viewportIndex = false;  // the function writes [[viewport_array_index]] (its pipeline takes setViewports' array)
   unsigned fetchBase = 0, fetchMask = 0, fetchSlot[8] = {};  // [[color(n)]] reads: their texture slots start at fetchBase
   // --tex-heap: MetalTest's sampled-texture ABI. A [[texture(n)]] read without write access is a descriptor of the
   // bindless heap at set 2 binding 0 (one image[] variable per image type), indexed by the low 17 bits of address-table
@@ -1791,6 +1792,7 @@ struct Lower {
   //   set_vertex_data_mesh(m, member, vertex, v) the member's slot (19 + location), per vertex
   //   set_primitive_data_mesh(m, member, prim, v) the member's slot, per primitive
   //   set_render_target_array_index_mesh(m, prim, v)  slot 4 (Layer), per primitive
+  //   set_viewport_array_index_mesh(m, prim, v)  slot 5 (ViewportIndex), per primitive
   //   set_primitive_id_mesh(m, prim, v)          slot 2 (PrimitiveID), per primitive (pb35 cprim)
   //   set_clip_distance_mesh(m, i, vertex, v)    write.attribute.f32 at slot 8 + i, per vertex (pb35 cclip: clip
   //                                              distance i is slot 8 + i, component 0); i must be a constant
@@ -1818,6 +1820,10 @@ struct Lower {
     else if (n.starts_with("air.set_primitive_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshPrimSlot), ci->getArgOperand(2));
     else if (n.starts_with("air.set_render_target_array_index_mesh."))
       X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 4, ci->getArgOperand(1));
+    else if (n.starts_with("air.set_viewport_array_index_mesh.")) {   // slot 5 (ViewportIndex), per primitive, as the Layer above
+      X.viewportIndex = true;
+      X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 5, ci->getArgOperand(1));
+    }
     else if (n == "air.set_primitive_id_mesh")
       X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 2, ci->getArgOperand(1));
     else if (n == "air.set_clip_distance_mesh") {
@@ -3955,6 +3961,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         } else if (kind == "air.render_target_array_index" && vs) {
           X.writeAttr(B.CreateZExtOrTrunc(field(i), X.i32()), 0, 4);
         } else if (kind == "air.viewport_array_index" && vs) {
+          X.viewportIndex = true;
           X.writeAttr(B.CreateZExtOrTrunc(field(i), X.i32()), 0, 5);
         } else if (kind == "air.depth" && fs) {
           B.CreateCall(X.decl("llvm.nvvm.write.frag.depth", B.getVoidTy(), {X.f32()}), {to32(field(i))});
@@ -4303,6 +4310,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       io->info.own_shared_bytes = ownShared;
       io->info.max_total_threads = maxTotalThreads;
       io->info.fetch_mask = (uint8_t)X.fetchMask;
+      io->info.viewport_index = X.viewportIndex;
       for (unsigned i = 0; i < 8; ++i) io->info.fetch_slot[i] = (uint8_t)X.fetchSlot[i];
     }
     js << ",\"notes\":[";

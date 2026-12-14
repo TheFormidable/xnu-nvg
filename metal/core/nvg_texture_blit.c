@@ -151,6 +151,35 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
                         dst->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies);
 }
 
+/* one aspect (depth or stencil) of a level and slice between a texture that has only it and one that has both (the
+ * stand-in of a pass whose depth and stencil are different textures, nvg_render_begin). Vulkan copies images only between
+ * size-compatible formats, so the aspect goes through `via` (at least width * height * 4 bytes, the caller keeps it until
+ * the command buffer completes): image to buffer with that aspect, buffer to image */
+void nvg_blit_copy_aspect(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip, struct nvg_texture *dst,
+                          uint32_t dst_slice, uint32_t dst_mip, int stencil, uint32_t width, uint32_t height, const struct nvg_buffer *via)
+{
+    struct tdev *td;
+    if (c->error || !(td = tdc(c))) return;
+    if (!src || !dst || !via || src->image == dst->image) { nvg_cmd_fail(c, -1, "aspect copy needs two textures and a buffer"); return; }
+    nvg_tex_pin(c, src); nvg_tex_pin(c, dst);
+    const VkImageAspectFlags as = stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (!(nvg_tex_aspect(src) & as) || !(nvg_tex_aspect(dst) & as)) { nvg_cmd_fail(c, -1, "aspect copy: a texture without that aspect"); return; }
+    if (!width || !height) return;
+    if (via->length < (uint64_t)width * height * 4) { nvg_cmd_fail(c, -1, "aspect copy: the buffer is too small"); return; }
+    struct nvg_hz_use u[2] = {
+        nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+        { via->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    if (nvg_cmd_point(c, u, 2)) return;
+    VkBufferImageCopy r = { 0, 0, 0, { as, nvg_tex_mip(src, src_mip), nvg_tex_layer(src, src_slice), 1 }, { 0, 0, 0 }, { width, height, 1 } };
+    td->vk.CmdCopyImageToBuffer(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, via->buffer, 1, &r);
+    struct nvg_hz_use w[2] = {
+        { via->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 },
+        nvg_texture_use(dst, dst_mip, 1, dst_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+    if (nvg_cmd_point(c, w, 2)) return;
+    r.imageSubresource = (VkImageSubresourceLayers){ as, nvg_tex_mip(dst, dst_mip), nvg_tex_layer(dst, dst_slice), 1 };
+    td->vk.CmdCopyBufferToImage(nvg_cb_vk(c->cb), via->buffer, dst->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+}
+
 void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struct nvg_texture *dst)
 {
     struct tdev *td;

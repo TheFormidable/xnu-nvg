@@ -45,6 +45,7 @@ struct air2nvvm_info {
     uint32_t patch_control_points; /* ... and the n of that attribute */
     unsigned n_patch;              /* ... the control point fields it reads live */
     struct air2nvvm_patch_input patch[16];
+    uint32_t viewport_index;       /* vertex or mesh: the function writes [[viewport_array_index]] */
 };
 
 struct air2nvvm_out {
