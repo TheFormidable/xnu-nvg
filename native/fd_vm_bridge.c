@@ -148,10 +148,12 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
     }
     int nf=(flags&3)==1?MAP_SHARED:MAP_PRIVATE;
     if(flags&0x20){if(fd!=-1||off){fail(EINVAL);return MAP_FAILED;}nf|=MAP_ANON;}
+    else if(ordinary(fd,1))return MAP_FAILED;
+    /* after the anonymous/file choice: between the two, the else bound to if(jit) and every anonymous mapping without
+     * JIT went through ordinary(-1) and was refused (K1 14-dic: WindowServer's ICD negotiation failed, -3) */
 #ifdef MAP_JIT
     if(jit)nf|=MAP_JIT;
 #endif
-    else if(ordinary(fd,1))return MAP_FAILED;
     pthread_mutex_lock(&vm_lock);
     int i;for(i=0;i<LIMIT&&regions[i].length;i++){}
     if(i==LIMIT){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_TABLE_FULL",NULL,n,LIMIT);fail(ENOMEM);return MAP_FAILED;}
