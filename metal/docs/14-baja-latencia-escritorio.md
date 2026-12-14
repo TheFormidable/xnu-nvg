@@ -83,7 +83,17 @@ Frame Warp es una fase separada. Requiere datos recientes de cámara/movimiento 
 
 La fachada `native/inproc/nvg_icd.c` delega `vk_icdGetInstanceProcAddr` al GIPA del ICD NVIDIA cargado en el cierre vendor. Por ello, las cinco funciones de `VK_NV_low_latency2` deben llegar al driver propietario sin un segundo scheduler NVG ni un shim que invente resultados. La responsabilidad de NVG es comprobar que la extensión se anuncia, que `vkCreateDevice` acepta la habilitación y que `vkGetDeviceProcAddr` devuelve direcciones pertenecientes al cierre NVIDIA.
 
-La sonda `native/inproc/test_inproc_icd.c` ahora registra la revisión anunciada y, cuando se solicita `NVG_TEST_EXTS=VK_NV_low_latency2`, exige revisión 3 o superior. Revisión 3 es necesaria si se quiere atribuir explícitamente submissions a un `presentID` mediante `VkLatencySubmissionPresentIdNV`. Además de resolver las cinco entradas, la sonda verifica su procedencia con `nvg_backend_owner_v1`; una dirección ausente o fuera del cierre vendor falla la prueba. Esto sigue siendo una prueba de despacho/ABI, no una prueba de comportamiento real en un swapchain.
+La sonda `native/inproc/test_inproc_icd.c` ahora registra la revisión anunciada y, cuando se solicita `NVG_TEST_EXTS=VK_NV_low_latency2`, exige revisión 3 o superior. El runner `native/inproc/test_low_latency2.sh` automatiza esta comprobación sin compilar: recibe la ruta del ejecutable de smoke y, opcionalmente, la del ICD. Revisión 3 es necesaria si se quiere atribuir explícitamente submissions a un `presentID` mediante `VkLatencySubmissionPresentIdNV`. Además de resolver las cinco entradas, la sonda verifica su procedencia con `nvg_backend_owner_v1`; una dirección ausente o fuera del cierre vendor falla la prueba. Esto sigue siendo una prueba de despacho/ABI, no una prueba de comportamiento real en un swapchain.
+
+
+
+En el Mac de validación, después de que Claude compile los binarios, ejecutar desde la raíz del repositorio:
+
+```sh
+sh native/inproc/test_low_latency2.sh /ruta/al/test_inproc_icd /ruta/a/libnvg_vulkan.dylib
+```
+
+El runner exige revisión 3+, creación del dispositivo y cinco entry points resueltos dentro del cierre vendor. Su salida positiva no sustituye la prueba de swapchain descrita abajo.
 
 ### Orden correcto de la ruta de aplicación
 
