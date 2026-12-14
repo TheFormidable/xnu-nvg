@@ -220,7 +220,7 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | Screen sharing / captura de WS (Firefox/OBS/Zoom): latencia sin medir | | P2 | sí |
 | App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
 | Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | **Angry Birds Reloaded jugable (K1 14-dic)**; Asphalt 8+ pendiente; benchmark ~150 FPS honestos (metal3) | P2 | sí |
-| WebGL (VSBM) no corre en ningún navegador | Sin diagnosticar (14-dic) | P1 | sí |
+| WebGL (VSBM, cznull.com/tests/vsbm) no corre en ningún navegador | Diagnosticado 14-dic (docs/WEBGL.md): Chromium/Brave, tmpfile vetado por el sandbox (6214e14) y ANGLE apaga Metal en NVIDIA (8fe12a5), en tanda 0641 sin validar; Safari, sandbox veta mapear código de /Library/GPUBundles, `metal/install/nvgmetal_safari.sh` opt-in sin probar | P1 | sí |
 
 ## 14. Ramas y PRs
 
