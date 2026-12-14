@@ -14,9 +14,8 @@ Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA
 
 Último K1 completo: K1 diario del 13-dic 21:35 (ver la sección siguiente y README §1). Validado: escritorio acelerado estable, MetalTest 41/0, 0 Xid en uso normal, Hz, rotación, sueño por defecto, BAR1 automático, GL de NVIDIA en Ajedrez.
 **K1 14-dic (tanda 0638): Angry Birds Reloaded jugable a pantalla completa** (se ve, vídeo sin parpadeo, estrellas; confirmado por Isaac). Arreglos generales: S3 `0xc0a`/`0x998`, tabla de planos dinámica (NVGA 0.6.37), re-subida de IOSurfaces escritas por CPU (0.6.38), `setBytes` 0 B, vista de plano en otro formato, exp2/log2 en vertex. Detalle en README §1.
-**K1 14-dic noche (tandas 0646-0650):** OK pantalla de carga de Apple, barra de QuickTime sin gris, Vista Previa (Lanczos con sección NVuc 60), texturas sobre buffer (buftex). **Abiertos:** parpadeo del vídeo al entrar en Angry Birds; VSBM en Brave (tras el arreglo de `--fc`, 43da2a4a). Safari descartado (sandbox). La 0647 no arrancó (copia de imagen de arranque ahora opt-in `nvgbootshot=1`).
-**K1 14-dic tarde (tanda 0645, NVGA 0.6.39):** MetalTest 41/0, sondas 42/1 (mesh_shader), micro 12/0, escena 163,66 FPS, 0 caídas. Abiertos: Vista Previa gris (sección NVuc 60 en cómputo de los kernels Lanczos, `nvg_s3_blob.c` `kind_known`), QuickTime con pool de formato 'other' (no entra el pool propio de NVGVideo). Reparto de todo lo pendiente: [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) y [AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md).
-Pendiente de probar (tanda 0639): rotación (NVGFB f7979ff0) y caída de Vista Previa en CoreImage (NVGMetal 90fdf146 + 499a9635). Abiertos: Grayscale/Spine de Angry Birds rechazaban claves S3 con depth+stencil 130 en una partida (no se repitió en la 0638); Xid 13 en Problem Reporter tras la caída de Vista Previa; NVG_CONTROL_REFUSED 0x2080110b (536 B) del juego; WebGL (VSBM) no corre en ningún navegador.
+**K1 14-dic noche (tanda 0648 + NVGMetal 0650):** Vista Previa, QuickTime (vídeo y barra), pantalla de carga, rotación, Ajedrez, Launchpad y WebGL en Firefox, OK. Detalle en README §1.
+Abiertos: **parpadeo del vídeo de Apple Arcade al entrar a Angry Birds** (volvió con la 0648; en estudio con `NVG_P3_GEN=0` y `NVGVIDEO_OWN_POOL=0`); **WebGL en Brave** (vsbm; 0650 lleva `--fc` por etapa y 8f3cd55, sin confirmar); imagen GOP en el primer scanout (`nvgbootshot=1`, sin validar); `mesh_shader` (mesh render pipelines); Xid 13 en Problem Reporter tras la caída antigua de Vista Previa; NVG_CONTROL_REFUSED 0x2080110b (536 B) del juego. Reparto: [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) y [AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md).
 
 ## Auditoría 14-dic (uso diario)
 
@@ -217,12 +216,12 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 
 | Pendiente | Detalle | Prio | K1 |
 |---|---|---|---|
-| Safari no usa la GPU por su sandbox | **Descartado (Isaac 14-dic)**: mismo problema que la referencia; sin ruta | — | — |
+| Safari no usa la GPU por su sandbox | Mismo problema que la referencia; sin ruta | P2 | sí |
 | Firefox/Chromium/WebGL/WebGPU: matriz de apps sin hacer | | P2 | sí |
 | Screen sharing / captura de WS (Firefox/OBS/Zoom): latencia sin medir | | P2 | sí |
 | App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
 | Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | **Angry Birds Reloaded jugable (K1 14-dic)**; Asphalt 8+ pendiente; benchmark ~150 FPS honestos (metal3) | P2 | sí |
-| WebGL (VSBM, cznull.com/tests/vsbm) no corre en ningún navegador | Diagnosticado 14-dic (docs/WEBGL.md): Chromium/Brave, tmpfile vetado por el sandbox (6214e14) y ANGLE apaga Metal en NVIDIA (8fe12a5), en tanda 0641 sin validar; Safari, sandbox veta mapear código de /Library/GPUBundles, `metal/install/nvgmetal_safari.sh` opt-in sin probar | P1 | sí |
+| WebGL (VSBM, cznull.com/tests/vsbm): **Firefox OK (K1 14-dic noche)**; Brave sigue fallando | Diagnosticado 14-dic (docs/WEBGL.md): Chromium/Brave, tmpfile vetado por el sandbox (6214e14) y ANGLE apaga Metal en NVIDIA (8fe12a5), en tanda 0641 sin validar; Safari, sandbox veta mapear código de /Library/GPUBundles, `metal/install/nvgmetal_safari.sh` opt-in sin probar | P1 | sí |
 
 ## 14. Ramas y PRs
 

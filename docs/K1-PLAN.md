@@ -1,6 +1,7 @@
 # K1: instalar, arrancar, probar y volver atrás (estado 14-dic-2026, tanda 0650)
 
-**Próximo arranque: seguir el orden de [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md)** (compilar todo, `tools/k1_todo.sh`, claims, apps, HDMI/rotación, `ws_gpu` con oráculo, `k1_collect.sh`). Último: tanda 0650 (14-dic noche: manzana de arranque y barra de QuickTime OK; siguen el parpadeo de vídeo de Angry Birds y VSBM en Brave; ver README §1). Antes, 0645: MetalTest 41/0, escena 163,66 FPS (`k1-results/todo-20261214-142246`). Si un NVGRM nuevo deja negro al arrancar (como la 0647), volver atrás y no usar `nvgbootshot=1`.
+**Próximo arranque: seguir el orden de [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md)** (compilar todo, `tools/k1_todo.sh`, claims, apps, HDMI/rotación, `ws_gpu` con oráculo, `k1_collect.sh`). Último: tanda 0648 + NVGMetal 0650 (14-dic 16:40, `k1-results/k1-0648-1643`); la anterior, 0645 (MetalTest 41/0, escena 163,66 FPS; `k1-results/todo-20261214-142246`).
+**La RC no tiene sudo**: Isaac pega los comandos de instalación. NVGMetal se cambia sin reiniciar (instalar y cerrar sesión desde el menú Apple; `launchctl reboot logout` falla con 125). Si un NVGRM nuevo deja negro al arrancar (como la 0647), volver atrás y no usar `nvgbootshot=1`. Safari descartado (sandbox).
 
 Guía única del arranque físico. Objetivo: comprobar **todos** los pendientes de [PENDIENTES.md](PENDIENTES.md) en **un solo reinicio**.
 Rama `claude/nvga-24H241`. Los comandos de compilación los ejecuta el hilo del Mac; los de instalación (sudo) y prueba los lanza Isaac. Todo es copiar y pegar.
@@ -139,15 +140,16 @@ sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xn
 
 | pieza | versión | cambio que importa |
 |---|---|---|
-| NVG-ACC (NVGA) | **0.6.38** (`build/nvga-0638`, 59f7c356) | 0.6.38: re-sube una IOSurface escrita por CPU sin page-off (`getUnlockSeed`). 0.6.37: tabla de planos dinámica. 0.6.36: un plano de scan-out espera su primera escritura (50 ms) y diag "nothing wrote". 0.6.35: devuelve planos sueltos. 0.6.32–0.6.21: ver historial de git |
-| NVG-FBR (NVGFB) | 0.1.11 (`build/nvgfb-0638`, 15d1c405); **siguiente `build/nvgfb-0639`** (80df18ca, rotación f7979ff0) | rotación: tamaños girados en AppleDisplay, sondeo, IOFBTimingRange/ProbeOptions, timings sin girar aceptadas |
-| NVG-MTL | `build/nvgmetal-0638` (da5cbb7b); **siguiente `build/nvgmetal-0639`** (3ffebb4d, Vista Previa) | barrido S3 sin opcodes desconocidos, `setBytes` 0 B, vista de plano en otro formato, exp2/log2 en vertex, fetch sin copias y paginación por defecto (757f9df), P3 en un solo envío (3c6c29a) |
-| NVG-RMP | 4DE99D1F | sin cambios en esta tanda |
+| NVG-ACC (NVGA) | 0.6.39 (`build/nvga-0640`, f01a81c6) | 0.6.39: revoca 0x33, ABI 1.5. 0.6.38: re-sube una IOSurface escrita por CPU sin page-off (`getUnlockSeed`). 0.6.37: tabla de planos dinámica |
+| NVG-FBR (NVGFB) | 0.1.11 (`build/nvgfb-0647`, 8867c2ce) | rotación con IOFBTransform 0x30 (4d8b7c75, 2be98b41), gamma tras reconectar HDMI (508d8a01), imagen de arranque (opt-in) |
+| NVG-RMP (USB) | `build/nvgrm-0648` (XnuNvgRM 097398ee) | copia GOP apagada por defecto (`nvgbootshot=1`); NVGDisplay `build/nvgdisplay-diario` |
+| NVG-MTL | `build/nvgmetal-0650` (fa7fb73b) | sección S3 60 (Vista Previa), vídeo (DPB, pool), señales P3 en orden y generación P3, WebGL (claims, gemelo dual source, `--fc` por etapa, texturas sobre buffer), blit BC |
 
-Tanda 0639 (desde K1, luego F12 → USB):
-`sudo bash /Users/ike/xnu-nvg-work/wt-diario/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xnu-nvg-work/wt-diario/build/nvgfb-0639/target/NVGFramebuffer.kext && sudo /Users/ike/xnu-nvg-work/wt-diario/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0639/install/NVGMetal.bundle && sudo shutdown -r now`
-Pruebas: `tools/k1_rot.sh 20` (foto girada) y abrir una captura en Vista Previa. Angry Birds: `~/xnu-nvg-work/ab-chess/k1-14h/ab-captura.sh` (logs en su carpeta; no escribe en la terminal).
-Vuelta atrás: `build/nvgfb-0638` y `build/vuelta-atras/nvgmetal-0638a.bundle`.
+USB (desde el disco normal o K1; luego F12 → USB):
+`W=/Users/ike/xnu-nvg-work/wt-diario; cd $W && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && sudo diskutil mount $D && V=$(diskutil info $D | sed -n 's/^ *Mount Point: *//p') && sudo kernel/k1/k1_usb.sh k1 build/nvgrm-0648 --display build/nvgdisplay-diario --with "nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1" "$V" && kernel/k1/k1_usb.sh status "$V"`
+NVGMetal (en K1, sin reiniciar; luego cerrar sesión): `sudo /Users/ike/xnu-nvg-work/wt-diario/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0650/install/NVGMetal.bundle`
+Pruebas (las lanza la RC): `tools/k1_todo.sh`, `tools/k1_rot.sh 20`, Vista Previa, QuickTime, Angry Birds (`~/xnu-nvg-work/ab-chess/k1-14h/ab-captura.sh`), Brave y Firefox en https://cznull.github.io/vsbm.
+Vuelta atrás: NVGMetal `build/nvgmetal-0648` (o el `restore.sh` que imprime el instalador); NVGFB `build/nvgfb-0646`; USB, el mismo comando con `build/nvgrm-diario` (15bc421e).
 
 Teselación (12-dic, #198 y #199; sin validar en GPU, apagada por defecto): `NVG_TESSELLATION=1` activa tessellationShader y ensancha el layout gráfico (banda del set 0 de vértice, heap y push con TESS_CONTROL|TESS_EVAL; huella nueva, sin reglas hasta medirla). **Próximo K1, después de `tools/k1_metaltest.sh`: `tools/k1_oracles.sh`** corre ahora **pb50** (`--widened`: el oráculo gráfico y de cómputo normal sobre ese layout; da las reglas de los modelos 0 y 4) y **pb51** (`--widened-tess`: los 20 pipelines de pb48 más `tq_r`, `tt_r`, `ti_r`, `tq_rx`, con textura, sampler, heap, buffer por tabla en la etapa de evaluación y la dirección de factores por push r10/r11; da las reglas de los modelos 1 y 2). pb48 y pb49 ya están decodificados (`PB48=1`/`PB49=1` los repiten). Deja `pb50.tar.xz` y `pb51.tar.xz` en `k1-results/oracles-<fecha>/`. El núcleo de render ya hace `drawPatches` (PATCH_LIST, factores half y escala por push 8/10/11) y pasa `test_tess` en lavapipe. **Lo que falta y depende de esos datos**: reglas del layout ancho (derive_resolved.py), el TCS y el VS de paso generados por air2nvvm (el TCS lee el factor half de la dirección del push; verificar contra el IR del propio driver, pb48 `002-1`/`003-0`), `nvg_s3_tess_pipeline` (VS+TCS+TES+FS; claves donadas por contenido: la del TES difiere por variante) y el frontal `NVGMTLRender.m` (dominio, partición, paso del factor, `drawPatches`; sin compilar en la nube).
 
