@@ -54,15 +54,19 @@ static uint16_t to_half(float f)
     if (e == 0) return (uint16_t)sgn;
     return (uint16_t)(sgn | ((e - 112) << 10) | (m >> 13));
 }
-/* the input ramp: pixel (x, y) of slice z = (x/64, y/64, (z+1)/8, 1) in the texture's own kind of value */
-static void fill_ramp(id<MTLTexture> t)
+/* the input ramp: pixel (x, y) of slice z = (x/64, y/64, (z+1)/8, 1) in the texture's own kind of value; zero: all zeros.
+ * Every sampled texture is filled: a Private texture starts with whatever the VRAM held, and a shader that loops over a
+ * range read through it (CoreImage fbs_slice_trilinear: buffer[texel]..buffer[texel+1]) ran on garbage and hung the GPU
+ * (Xid 109 in every ws_gpu run since 12-dic), which no real input does */
+static void fill_ramp(id<MTLTexture> t, BOOL zero)
 {
     NSUInteger b = bpp(t.pixelFormat), w = t.width, h = t.height, d = t.depth, ns = slices(t);
     if (!b || t.sampleCount > 1) return;
     NSUInteger img = w * h * d * b;
     id<MTLBuffer> src = [dev newBufferWithLength:img * ns options:MTLResourceStorageModeShared];
     uint8_t *p = src.contents;
-    for (NSUInteger z = 0; z < d * ns; z++) for (NSUInteger y = 0; y < h; y++) for (NSUInteger x = 0; x < w; x++) {
+    if (zero) memset(p, 0, src.length);
+    else for (NSUInteger z = 0; z < d * ns; z++) for (NSUInteger y = 0; y < h; y++) for (NSUInteger x = 0; x < w; x++) {
         uint8_t *px = p + ((z * h + y) * w + x) * b;
         float v[4] = {x / 64.f, y / 64.f, (z % 8 + 1) / 8.f, 1.f};
         switch (t.pixelFormat) {
@@ -195,7 +199,8 @@ static id<MTLTexture> texture_for(id<MTLTextureBinding> t, BOOL write)
     d.storageMode = MTLStorageModePrivate;
     d.usage = MTLTextureUsageShaderRead | (write ? MTLTextureUsageShaderWrite : 0);
     id<MTLTexture> tex = [dev newTextureWithDescriptor:d];
-    if (dump_dir && tex) { fill_ramp(tex); if (write) [outs addObject:tex]; }
+    if (tex) fill_ramp(tex, !dump_dir);
+    if (dump_dir && tex && write) [outs addObject:tex];
     return tex;
 }
 static id<MTLSamplerState> sampler(void)

@@ -26,7 +26,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 - Rotación: NVGFB publica los tamaños girados y acepta las timings sin girar de sus rásteres (CoreDisplay no pedía las giradas). En el K1 de la 0638 la imagen girada aún no salía bien.
 - Vista Previa: caía en CoreImage (`CIKernelReflection::consolidate` y luego `CI::MetalKernel`) por reflexión que NVGMetal no daba (`arguments`, `returnType`, `bitCodeHash`).
 
-**Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 restante sale de un shader de CoreImage (`fbs_slice_trilinear`) en la prueba ws_gpu, no del escritorio. PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
+**Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 de la prueba ws_gpu (`fbs_slice_trilinear` de CoreImage) era de la prueba: leía rangos de bucle de una textura Private sin inicializar; ws_gpu ya rellena todas las texturas (no es del driver ni del escritorio). PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
 
 ## 2. Cómo funciona
