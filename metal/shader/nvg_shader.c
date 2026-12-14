@@ -469,7 +469,7 @@ static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, i
 
 void nvg_shader_fragment_reads(const struct air2nvvm_info *f, struct nvg_fragment_reads *out) {
     memset(out, 0, sizeof *out);
-    out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins;
+    out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins & 31u;   /* the inputs only: 32+ are what the fragment writes (twin) */
     for (unsigned i = 0; i < f->n_twin && i < 32; i++) { out->in[i].location = f->twin[i].location; out->in[i].read = f->twin[i].read; }
     out->count = f->n_twin < 32 ? f->n_twin : 32;
 }
@@ -494,7 +494,7 @@ void nvg_shader_twin(const struct air2nvvm_info *f, const struct nvg_render_stat
     for (unsigned i = 0; i < f->n_twin && i < NVG_S3_TWIN_MAX_INPUTS; i++)
         out->in[out->n_inputs++] = (struct nvg_s3_twin_input){ f->twin[i].location, f->twin[i].size, f->twin[i].read,
                                                               f->twin[i].type, f->twin[i].interp, f->twin[i].aux };
-    out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins;
+    out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins & ~NVG_S3_TWIN_DISCARDS;   /* the twin does not discard: keys and cache ids as before */
     nvg_shader_twin_output(rs, &out->out_type, &out->out_size);
     /* the other colour attachments are written too: the keys of a twin that wrote location 0 only were refused with the
      * real fragment of a two-attachment pipeline (K1 12-dic, ControlCenter) */

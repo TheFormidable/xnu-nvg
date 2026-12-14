@@ -10,3 +10,8 @@ Prueba: VSBM, https://cznull.com/tests/vsbm/index.html (benchmark volumétrico W
 ## Safari (com.apple.WebKit.GPU)
 - El kernel deniega `file-map-executable` de `/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal`: el perfil GPUProcess.sb (cryptex OS) solo deja leer `/Library/GPUBundles`. Mapear código sí se permite en `/System/Volumes/Preboot/Cryptexes/OS/usr/lib`, y dyld prueba antes `…/Cryptexes/Incoming/OS/Library/GPUBundles/`.
 - `sudo metal/install/nvgmetal_safari.sh install|remove|status` (OPT-IN, sin probar): copia el bundle instalado a `Cryptexes/OS/usr/lib/xnu-nvg/` y enlaza la ruta de Incoming a esa copia. No toca WebKit, su perfil ni el volumen sellado. Requiere Filesystem Protections desactivadas. Repetir `install` tras cada instalación de NVGMetal (status dice STALE). Pueden aparecer más vetos detrás (IOKit, memoria ejecutable).
+
+## K1 14-dic (0645): lo que faltaba tras los arreglos de sandbox
+- ANGLE exige `supportsFamily(MTLGPUFamilyMac2)`. FAMILY_COMMON1/2/3, MAC2, BC y SAMPLES_4 pasan a on con MetalTest tests-probe 43 PASS / 1 FAIL (mesh) / 5 UNSUPPORTED (ec4d5f4, f6cdf5f; 4cdb187 quita ICB_GPU de los requisitos de Common3).
+- Con eso, Dawn/Graphite crean pipelines y 4 los rechaza el driver ("refused the fresh keys", depth D16 124 o D32S8 130). Volcado en `research/webgl/k1e.tgz` (el sandbox de Chromium solo deja escribir en `$TMPDIR/TemporaryItems`: `NVG_S3_DUMP_REFUSED="$(getconf DARWIN_USER_TEMP_DIR)TemporaryItems/nuvc"`). 3 de 4 escriben dual source (color(0) index(1)) y el gemelo no lo hacía. 0f06539: el gemelo copia dual source, depth y sample mask. El 4.º (MSAA 4, D32S8, lee un cbank) sigue sin explicar si vuelve a salir.
+- Prueba: Brave con perfil limpio → https://cznull.com/tests/vsbm/index.html.

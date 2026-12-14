@@ -25,9 +25,9 @@ run() { # name, seconds, MetalTest arguments
 }
 ONLY=$("$M/build/MetalTest" --list-tests 2>/dev/null | awk '$1=="tests" && $2 !~ /metalfx/{print $2}' | tr '\n' ',' | sed 's/,$//')
 run tests 600 --tests-only --driver-log --only "$ONLY"
-# capacidades pendientes (supportsFamily Common1/2/3, Mac2, BC, MSAA, ARGBUF Tier2, ICB GPU): las mismas pruebas con los
+# capacidades pendientes (supportsFamily Common1/2/3, Mac2, BC, MSAA, ARGBUF Tier2): las mismas pruebas con los
 # claims respondidos SI solo en este proceso (NVGMETAL_PROBE_CLAIMS); lo que pase aqui se enciende en nvgmetal-caps.json
-PROBE=FAMILY_COMMON1,FAMILY_COMMON2,FAMILY_COMMON3,FAMILY_MAC2,BC,ARGBUF_TIER2,SAMPLES_2,SAMPLES_4,SAMPLES_8,ICB_GPU
+PROBE=FAMILY_COMMON1,FAMILY_COMMON2,FAMILY_COMMON3,FAMILY_MAC2,BC,ARGBUF_TIER2,SAMPLES_2,SAMPLES_4,SAMPLES_8
 NVGMETAL_PROBE_CLAIMS=$PROBE run tests-probe 900 --tests-only --driver-log --only "$ONLY"
 grep -E '^(PASS|FAIL|UNSUPPORTED) ' "$D/tests-probe.log" | awk '{print $1}' | sort | uniq -c | tr '\n' ' '; echo
 diff <(grep -E '^UNSUPPORTED ' "$D/tests.log" | awk '{print $2}' | sort) <(grep -E '^UNSUPPORTED ' "$D/tests-probe.log" | awk '{print $2}' | sort) | sed 's/^/probe-diff /'

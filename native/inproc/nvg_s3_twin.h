@@ -35,6 +35,11 @@ struct nvg_s3_twin_input {
 #define NVG_S3_TWIN_SAMPLE_ID 4u
 #define NVG_S3_TWIN_LAYER 8u
 #define NVG_S3_TWIN_VIEWPORT_INDEX 16u
+/* what the real fragment shader does besides its colour outputs (air2nvvm's fragment twin reflection) */
+#define NVG_S3_TWIN_WRITES_DEPTH 32u
+#define NVG_S3_TWIN_WRITES_SAMPLE_MASK 64u
+#define NVG_S3_TWIN_DISCARDS 128u      /* reflected only: accepted keys (K1 14-dic) show the twin needs no discard */
+#define NVG_S3_TWIN_DUAL_SOURCE 256u   /* writes color(0) index(1) */
 
 struct nvg_s3_twin_spec {
     unsigned n_inputs;

@@ -90,9 +90,9 @@ static void table_as_shipped(void)
     CHECK(!nvg_caps_supports_astc(&c, &k), "ASTC");
     char why[256];
     CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_MAC2, why, sizeof why) && strstr(why, "pending"), "Mac2 reason: %s", why);
-    /* GPU encoding of ICBs is phase 2: Common3 stays NO with ICB on */
+    /* GPU encoding of ICBs is phase 2; Common3 waits for its own pending claims (Common1/2), not for it */
     CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0) && !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3),
-          "ICB_GPU and Common3 stay NO until phase 2");
+          "ICB_GPU and Common3 NO by default");
 }
 
 static void forced_on(void)
@@ -105,11 +105,12 @@ static void forced_on(void)
           "Common1 and Common2 with every claim on");
     CHECK(nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2) &&
           nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC1), "Common3 and Mac2 with every claim on");
-    /* Common3 needs ICBs encoded by the CPU and by the GPU */
+    /* Common3 needs the CPU-encoded ICBs only (as the reference driver): GPU encoding is its own claim */
     k.state[NVG_CLAIM_ICB_GPU] = NVG_CLAIM_PENDING;
-    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB, NULL, 0) && !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) &&
-          !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2), "CPU-encoded ICBs alone are not Common3");
-    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_MAC2, why, sizeof why) && strstr(why, "ICB_GPU"), "Mac2 reason: %s", why);
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB, NULL, 0) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) &&
+          nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2), "CPU-encoded ICBs are Common3 and Mac2");
+    k.state[NVG_CLAIM_ICB] = NVG_CLAIM_PENDING;
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_MAC2, why, sizeof why) && strstr(why, "ICB"), "Mac2 reason: %s", why);
     all_on(&k);
     CHECK(!nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_METAL3) &&
           !nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) && strstr(why, "VK_EXT_mesh_shader"), "Metal3: %s", why);
