@@ -219,6 +219,14 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
         if (!(p->valid & NVGA_VALID_SYS)) return NVGA_ST_INVALID;
         if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on failed", p, 0, 0); return NVGA_ST_RM; }
         p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
+        /* 0.6.34: an importer's GPU writes NVGA was not told of are overwritten here by the system copy; said at 1, 2,
+         * 4, ... and every 256th, with the grants and the plane's flips (scanout) */
+        unsigned ng = 0;
+        for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) ng++;
+        if (ng) {
+            const uint64_t n = ++g->diag_pageon_granted;
+            if (!(n & (n - 1)) || !(n & 255)) lg(g, "diag: page-on over an imported plane (grants|scanout<<8, count)", p, ng | (uint64_t) p->scanout << 8, n);
+        }
     }
     return NVGA_ST_OK;
 }
@@ -615,6 +623,24 @@ uint32_t nvga_present_submit(struct nvga *g, uint32_t head, uint32_t surface, ui
     return NVGA_ST_OK;
 }
 
+/* 0.6.34 (full-screen black, K1 13-dic): what a head scans out, when the plane changes and every 64th flip.
+ * a = rm_memory << 32 | block; b = valid | grants << 8 | holds << 16 | compositor_owned << 24 | waited << 25 |
+ * cpu_locks << 32 | (owner_task != first_writer) << 40 | desc.layout << 48 */
+static void diag_flip(struct nvga *g, uint32_t head, const struct nvga_plane *p, int waited)
+{
+    const int changed = g->diag_surface[head] != p->surface || g->diag_plane[head] != p->plane;
+    if (!changed && (g->heads[head].stats.flipped & 63)) return;
+    g->diag_surface[head] = p->surface; g->diag_plane[head] = p->plane;
+    unsigned ng = 0, nh = 0;
+    for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) ng++;
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) nh++;
+    const uint64_t b = (uint64_t) (p->valid & 0xff) | (uint64_t) ng << 8 | (uint64_t) nh << 16 | (uint64_t) (p->compositor_owned & 1) << 24 |
+                       (uint64_t) (waited & 1) << 25 | (uint64_t) (p->cpu_locks & 0xff) << 32 |
+                       (uint64_t) (p->owner_task != p->first_writer) << 40 | (uint64_t) (p->desc.layout & 0xff) << 48;
+    lg(g, changed ? "diag: head scans a new plane (rm<<32|block, flags)" : "diag: head scans (rm<<32|block, flags)", p,
+       (uint64_t) p->rm_memory << 32 | p->block, b);
+}
+
 void nvga_present_tick(struct nvga *g, uint32_t head)
 {
     if (head >= NVGA_MAX_HEADS) return;
@@ -636,6 +662,7 @@ void nvga_present_tick(struct nvga *g, uint32_t head)
         only->lent = 1; t->sem_ref = only->sem_ref; t->sem_owner = 0;
         t->state = NVGA_TX_FLIPPED; t->t_flip = now(g);
         h->stats.flipped++;
+        diag_flip(g, head, p, 1);
         h->stats.last_ready_ns = t->t_ready; h->stats.last_flip_ns = t->t_flip;
         return;
     }
@@ -646,6 +673,7 @@ void nvga_present_tick(struct nvga *g, uint32_t head)
     }
     t->state = NVGA_TX_FLIPPED; t->t_flip = now(g);
     h->stats.flipped++; h->stats.waited_ns += t->t_ready - t->t_commit;
+    diag_flip(g, head, p, 0);
     h->stats.last_ready_ns = t->t_ready; h->stats.last_flip_ns = t->t_flip;
 }
 
