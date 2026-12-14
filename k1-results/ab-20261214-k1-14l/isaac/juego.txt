@@ -1,0 +1,4 @@
+04:18:05 open (NVG_S3_DUMP_REFUSED=/Users/ike/xnu-nvg-work/ab-chess/k1-14h/refused)
+04:18:11 pid 1522; env del proceso: NVG_S3_DUMP_REFUSED=/Users/ike/xnu-nvg-work/ab-chess/k1-14h/refused
+04:19:36 el juego se cerró a los 85 s
+04:19:46 fin; WindowServer 159; rechazados: 0
