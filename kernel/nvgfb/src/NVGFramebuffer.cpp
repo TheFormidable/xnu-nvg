@@ -550,8 +550,41 @@ void NVGFramebuffer::publishAudio()
     if (fXformArg) {   /* rotation by WindowServer: CoreDisplay proposes rotated timings (validateDetailedTiming) */
         IODisplayScalerInformation si = {};
         si.scalerFeatures = kIOScaleCanRotate;
-        si.maxHorizontalPixels = fD->caps.max_w; si.maxVerticalPixels = fD->caps.max_h;
+        const NvU32 mx = fD->caps.max_w > fD->caps.max_h ? fD->caps.max_w : fD->caps.max_h;   /* a turned raster fits too */
+        si.maxHorizontalPixels = mx; si.maxVerticalPixels = mx;
         setProperty(kIOFBScalerInfoKey, &si, sizeof si);
+        /* CoreDisplay only generates and hands over detailed timings (the rotated ones among them) to a framebuffer
+         * that publishes a timing range, and only routes a rotation through IOFBSetTransform when the probe options
+         * say so (K1 14-dic: sizes offered and probed, yet no rotated timing was ever validated) */
+        UInt64 maxClk = 0; UInt32 maxHz = 0;
+        for (NvU32 i = 0; i < fD->ndisplays; i++)
+            for (NvU32 k = 0; k < fD->disp[i].nmodes; k++) {
+                const struct nvgfb_mode *m = &fD->disp[i].modes[k];
+                if (m->kmode.timings.pixelClockHz > maxClk) maxClk = m->kmode.timings.pixelClockHz;
+                if ((m->refresh_mhz + 999) / 1000 > maxHz) maxHz = (m->refresh_mhz + 999) / 1000;
+            }
+        IODisplayTimingRangeV1 r;
+        bzero(&r, sizeof r);
+        r.minPixelClock = 25000000ull; r.maxPixelClock = maxClk ? maxClk : 600000000ull;
+        r.supportedSyncFlags = kIORangeSupportsSeparateSyncs; r.supportedSignalConfigs = kIODigitalSignal;
+        r.minFrameRate = 23; r.maxFrameRate = maxHz ? maxHz : 240; r.minLineRate = 10000; r.maxLineRate = 1000000;
+        r.maxHorizontalTotal = r.maxVerticalTotal = 16384;
+        r.charSizeHorizontalActive = r.charSizeHorizontalBlanking = r.charSizeHorizontalSyncOffset = r.charSizeHorizontalSyncPulse = 1;
+        r.charSizeVerticalActive = r.charSizeVerticalBlanking = r.charSizeVerticalSyncOffset = r.charSizeVerticalSyncPulse = 1;
+        r.charSizeHorizontalBorderLeft = r.charSizeHorizontalBorderRight = r.charSizeVerticalBorderTop = r.charSizeVerticalBorderBottom = 1;
+        r.charSizeHorizontalTotal = r.charSizeVerticalTotal = 1;
+        r.minHorizontalActiveClocks = 320; r.maxHorizontalActiveClocks = 8192;
+        r.maxHorizontalBlankingClocks = r.maxHorizontalSyncOffsetClocks = 8192;
+        r.minHorizontalPulseWidthClocks = 1; r.maxHorizontalPulseWidthClocks = 8192;
+        r.minVerticalActiveClocks = 200; r.maxVerticalActiveClocks = 8192;
+        r.maxVerticalBlankingClocks = r.maxVerticalSyncOffsetClocks = 8192;
+        r.minVerticalPulseWidthClocks = 1; r.maxVerticalPulseWidthClocks = 8192;
+        r.maxNumLinks = 1; r.minLink0PixelClock = 25000; r.maxLink0PixelClock = (UInt32)(r.maxPixelClock / 1000);
+        r.supportedPixelEncoding = kIORangePixelEncodingRGB444; r.supportedBitsPerColorComponent = kIORangeBitsPerColorComponent8;
+        r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
+        r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
+        setProperty(kIOFBTimingRangeKey, &r, sizeof r);
+        setProperty(kIOFBProbeOptionsKey, (unsigned long long)0x400 /* kIOFBSetTransform */, 32);
     }
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);
