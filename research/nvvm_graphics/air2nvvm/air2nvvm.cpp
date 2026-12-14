@@ -2699,7 +2699,10 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
       if (sreg) { if (arg(0) == 2) builtins |= 4; continue; }   // sample index
       int64_t kind = arg(0), slot = arg(1);
       unsigned n = call->getType()->isVectorTy() ? cast<FixedVectorType>(call->getType())->getNumElements() : 1;
-      unsigned m = n > 1 ? usedComponents(call, n) : 1;
+      // lane for lane, as NVIDIA's compiler scalarizes: Apple's AIR does gl_FragCoord.xy + v as a 4-wide add and keeps
+      // .xy (Graphite's fragments, research/webgl/msl): counting that add as reading z and w gave a twin with the
+      // position's z live, and the driver refused the real pipeline's fresh keys (bisect2, pb32d deadOutputMask)
+      unsigned m = n > 1 ? usedComponents(call, n, 0, true) : 1;
       if (!m) continue;
       if (kind == 0 && slot == 0) fragCoord |= m;
       else if (kind == 4 && slot == 7) pointCoord |= m;
