@@ -26,6 +26,11 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 - Rotación: NVGFB publica los tamaños girados y acepta las timings sin girar de sus rásteres (CoreDisplay no pedía las giradas). En el K1 de la 0638 la imagen girada aún no salía bien.
 - Vista Previa: caía en CoreImage (`CIKernelReflection::consolidate` y luego `CI::MetalKernel`) por reflexión que NVGMetal no daba (`arguments`, `returnType`, `bitCodeHash`).
 
+**K1 14-dic tarde (tanda 0645: NVGA 0.6.39, NVGFB 0645, NVGMetal feeaef11; `k1-results/todo-20261214-142246`, `k1-results/ab-20261214-k1-14o`):**
+- `k1_todo.sh`: MetalTest 41/0/7, con sondas de capacidades 42/1/5 (solo falla `mesh_shader`; desde ec4d5f4c/f6cdf5f6 se anuncian Common1-3, Mac2, BC y MSAA 4x), micro 12/0 (subida 5,95 GB/s, blit 6,68 GB/s), escena 163,66 FPS (p99 7,9 ms); 0 caídas.
+- Vista Previa ya no cae y el stitcher de CoreImage usa nuestras funciones; la imagen final sale gris porque los kernels Lanczos traen una sección NVuc 60 en cómputo que S3 aún no admite. VTDecoderXPCService registra NVGVideo (T12); QuickTime pide otro formato de pool y aún no usa el nuestro.
+- Plan de la tanda única "driver funcional": [docs/TANDA-FUNCIONAL.md](docs/TANDA-FUNCIONAL.md) (T1–T13 y orden del próximo arranque); causas de los fallos visuales: [docs/AUDITORIA-VISUAL.md](docs/AUDITORIA-VISUAL.md).
+
 **Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 de la prueba ws_gpu (`fbs_slice_trilinear` de CoreImage) era de la prueba: leía rangos de bucle de una textura Private sin inicializar; ws_gpu ya rellena todas las texturas (no es del driver ni del escritorio). PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
 

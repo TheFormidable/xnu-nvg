@@ -14,6 +14,7 @@ Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA
 
 Último K1 completo: K1 diario del 13-dic 21:35 (ver la sección siguiente y README §1). Validado: escritorio acelerado estable, MetalTest 41/0, 0 Xid en uso normal, Hz, rotación, sueño por defecto, BAR1 automático, GL de NVIDIA en Ajedrez.
 **K1 14-dic (tanda 0638): Angry Birds Reloaded jugable a pantalla completa** (se ve, vídeo sin parpadeo, estrellas; confirmado por Isaac). Arreglos generales: S3 `0xc0a`/`0x998`, tabla de planos dinámica (NVGA 0.6.37), re-subida de IOSurfaces escritas por CPU (0.6.38), `setBytes` 0 B, vista de plano en otro formato, exp2/log2 en vertex. Detalle en README §1.
+**K1 14-dic tarde (tanda 0645, NVGA 0.6.39):** MetalTest 41/0, sondas 42/1 (mesh_shader), micro 12/0, escena 163,66 FPS, 0 caídas. Abiertos: Vista Previa gris (sección NVuc 60 en cómputo de los kernels Lanczos, `nvg_s3_blob.c` `kind_known`), QuickTime con pool de formato 'other' (no entra el pool propio de NVGVideo). Reparto de todo lo pendiente: [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) y [AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md).
 Pendiente de probar (tanda 0639): rotación (NVGFB f7979ff0) y caída de Vista Previa en CoreImage (NVGMetal 90fdf146 + 499a9635). Abiertos: Grayscale/Spine de Angry Birds rechazaban claves S3 con depth+stencil 130 en una partida (no se repitió en la 0638); Xid 13 en Problem Reporter tras la caída de Vista Previa; NVG_CONTROL_REFUSED 0x2080110b (536 B) del juego; WebGL (VSBM) no corre en ningún navegador.
 
 ## Auditoría 14-dic (uso diario)

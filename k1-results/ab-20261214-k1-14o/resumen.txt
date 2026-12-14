@@ -1,0 +1,7 @@
+K1 arranque 14:16:49: NVGA 0.6.39 (f01a81c6, build nvga-0640), NVGFB 98145406 (0645), NVGMetal feeaef11 (0645), NVGRM 620.70.06.
+k1_todo: tests 41/0/7, probe 42/1/5 (mesh_shader), micro 12/0, scene 163.66 FPS; 0 caídas.
+Vista Previa (14:18:09): 7 "newLibraryWithStitchedDescriptor ... -> ours" (stitch bien), luego
+ "kernel ci_lanczosDownH (32x32x1): nvg_s3_compute_pipeline -3: compute NVuc: section kind 60 (0x3c) no driver export of that stage has shown (stage 5, sections 3(8) 69(0) 60(0); first unknown record 0000003c ... 0000a000"
+ y lo mismo para ci_affine_..._lanczosDownV -> "command buffer ... failed: kernel for threadgroup 32x32x1: -3" -> CoreImage "Error excuting command buffer = Error Domain=NVGMetal Code=9". El primer segundo es la vista rápida; la definitiva (Lanczos a escala) no se crea -> gris.
+ Causa: nvg_s3_blob.c kind_known() no admite la sección 60 en cómputo (registro con 0xa000 = 40 KiB, probablemente memoria de grupo grande/configuración de shared memory). También "_lanczosDown2/H/V: not in the library" e importedLibraries SPI-STUB.
+QuickTime/QuickLook: nvgvideo "pool 3840x2160 '420v': client format other, own pool no" (QuickTime 14:17:38.795, QuickLookUIService x6). El cliente pide otro formato -> VT convierte en GPU nuestra superficie escrita por CPU; el pool propio de 55855360 no entra. VTDecoderXPCService registra NVGVideo (133f6b2 OK, 11/11 recetas). AVError -11800/-12784 a 14:17:38.632.

@@ -8,11 +8,12 @@ enum {
     OpTypeBool = 20, OpTypeInt = 21, OpTypeFloat = 22, OpTypeVector = 23, OpTypePointer = 32, OpTypeFunction = 33,
     OpConstant = 43, OpVariable = 59, OpFunction = 54, OpFunctionEnd = 56, OpLabel = 248, OpLoad = 61, OpStore = 62,
     OpCompositeConstruct = 80, OpCompositeExtract = 81, OpBitcast = 124, OpBitwiseXor = 198, OpSelect = 169,
-    OpReturn = 253,
+    OpReturn = 253, OpTypeArray = 28,
+    OpAccessChain = 65,
 };
-enum { DecBuiltIn = 11, DecNoPerspective = 13, DecFlat = 14, DecCentroid = 16, DecSample = 17, DecLocation = 30 };
+enum { DecBuiltIn = 11, DecNoPerspective = 13, DecFlat = 14, DecCentroid = 16, DecSample = 17, DecLocation = 30, DecIndex = 32 };
 enum { BiPrimitiveId = 7, BiLayer = 9, BiViewportIndex = 10, BiFragCoord = 15, BiPointCoord = 16, BiFrontFacing = 17,
-       BiSampleId = 18 };
+       BiSampleId = 18, BiSampleMask = 20, BiFragDepth = 22 };
 enum { CapShader = 1, CapGeometry = 2, CapSampleRateShading = 35, CapMultiViewport = 57 };
 enum { SCInput = 1, SCOutput = 3 };
 
@@ -63,7 +64,7 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
     op4(T, OpConstant, t_u32, c0, 0); op4(T, OpConstant, t_u32, c1, 1);
     op4(T, OpTypePointer, p_out, SCOutput, VEC(s->out_type, s->out_size));
     /* variables, their decorations, and the body's reads */
-    uint32_t iface[NVG_S3_TWIN_MAX_INPUTS + 16]; unsigned ni = 0;
+    uint32_t iface[NVG_S3_TWIN_MAX_INPUTS + 24]; unsigned ni = 0;
     uint32_t main_id = NEW(), label = NEW();
     struct w *D = &sec[S_DEC], *B = &sec[S_BODY];
     uint32_t acc = c0;
@@ -115,6 +116,46 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
         op(B, OpSelect, 6); put(B, t_u32); put(B, x); put(B, v); put(B, c1); put(B, c0);
         op5(B, OpBitwiseXor, t_u32, a, acc, x); acc = a;
     }
+    /* a real fragment that writes depth or the sample mask: the twin writes them too (K1 14-dic, Brave's GPU process:
+     * the keys of a twin without the depth output were refused with the real fragment of a depth pipeline) */
+    if (s->builtins & NVG_S3_TWIN_WRITES_DEPTH) {
+        uint32_t pf = NEW(), var = NEW(), v = NEW();
+        op4(T, OpTypePointer, pf, SCOutput, t_f32);
+        op4(T, OpVariable, pf, var, SCOutput);
+        iface[ni++] = var;
+        op4(D, OpDecorate, var, DecBuiltIn, BiFragDepth);
+        op4(B, OpBitcast, t_f32, v, acc);
+        op3(B, OpStore, var, v);
+    }
+    if (s->builtins & NVG_S3_TWIN_WRITES_SAMPLE_MASK) {
+        uint32_t ta = NEW(), pa = NEW(), pe = NEW(), var = NEW(), el = NEW();
+        op4(T, OpTypeArray, ta, t_u32, c1);
+        op4(T, OpTypePointer, pa, SCOutput, ta);
+        op4(T, OpTypePointer, pe, SCOutput, t_u32);
+        op4(T, OpVariable, pa, var, SCOutput);
+        iface[ni++] = var;
+        op4(D, OpDecorate, var, DecBuiltIn, BiSampleMask);
+        op5(B, OpAccessChain, pe, el, var, c0);
+        op3(B, OpStore, el, acc);
+    }
+    /* dual-source blending: the real fragment writes color(0) index(1), the twin too, with location 0's type (K1 14-dic,
+     * Brave's GPU process: 3 of 4 refused fragments wrote both sources of a one-attachment pipeline, section 45's output
+     * mask 0xff where the accepted ones had 0x0f) */
+    if (s->builtins & NVG_S3_TWIN_DUAL_SOURCE) {
+        uint32_t var = NEW(), o = acc;
+        op4(T, OpVariable, p_out, var, SCOutput);
+        iface[ni++] = var;
+        op4(D, OpDecorate, var, DecLocation, 0);
+        op(D, OpDecorate, 4); put(D, var); put(D, DecIndex); put(D, 1);
+        if (s->out_type != NVG_S3_TWIN_U32) { uint32_t b = NEW(); op4(B, OpBitcast, scalar[s->out_type], b, acc); o = b; }
+        if (s->out_size > 1) {
+            uint32_t cc = NEW();
+            op(B, OpCompositeConstruct, 3 + s->out_size); put(B, VEC(s->out_type, s->out_size)); put(B, cc);
+            for (unsigned c = 0; c < s->out_size; c++) put(B, o);
+            o = cc;
+        }
+        op3(B, OpStore, var, o);
+    }
     /* the outputs: acc as each output's type, replicated; location 0 and then the extra colour attachments' */
     for (unsigned k = 0; k <= s->n_extra; k++) {
         unsigned ot = k ? s->extra_type[k - 1] : s->out_type, os = k ? s->extra_size[k - 1] : s->out_size;
@@ -147,6 +188,7 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
     op(E, OpEntryPoint, 3 + 2 + ni); put(E, 4); put(E, main_id); put(E, 0x6e69616d); put(E, 0);   /* "main\0" */
     for (unsigned i = 0; i < ni; i++) put(E, iface[i]);
     op3(E, OpExecutionMode, main_id, 7);   /* OriginUpperLeft */
+    if (s->builtins & NVG_S3_TWIN_WRITES_DEPTH) op3(E, OpExecutionMode, main_id, 12);   /* DepthReplacing */
     for (int i = 0; i < S_COUNT; i++) if (sec[i].n > sec[i].cap) return 0;
     /* header, then the sections in module order, the function's opening between types and body */
     struct w o_ = { out, 0, cap, 0 };
