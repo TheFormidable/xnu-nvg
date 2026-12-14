@@ -143,6 +143,7 @@ struct nvg_surface_texture {
     uint32_t cpu;                  /* 1: this is a P3 image; tex only, no memory of the plane */
     uint32_t users;                /* P3: textures (and copy-outs in flight) on the image; 0 = cached, idle */
     uint32_t synced;               /* P3: the image has the plane's bytes as of seed */
+    uint32_t gen, gen_known;       /* P3: NVGA's write generation the image is in step with (ABI 1.5; audit 14-dic) */
     uint32_t row_bytes, width, height, bpe;   /* P3: the plane's row, the image's size in texels, bytes a texel */
     uint64_t idle_ns;              /* P3: when the last user went (the cache drops it after NVG_PRESENT_P3_KEEP_NS) */
     /* P3 without CPU copies: the plane's own pages imported as a buffer (VK_EXT_external_memory_host), so the GPU
