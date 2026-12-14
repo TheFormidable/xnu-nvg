@@ -1,0 +1,4 @@
+vissum ronda 2, 2026-12-14: HEAD df5ae7bb, air2nvvm PASS, NVGMETAL_BUILD PASS f7f32c3a5d0404c7 (0 errores ObjC)
+render: visibility-private 8192/4096, visibility-shared 8192/4096 -> NVGMETAL_RENDER PASS 235/235
+compute: pipeline probe_levels ok; levels: read back 0 wrong, blit 0 wrong (of 340) -> NVGMETAL_COMPUTE PASS 23/23
+Xid 0 tras cada sonda (log show, process != log, "Xid" con mayúscula); guard rc=0 ambas; WindowServer pid 159 antes y después
