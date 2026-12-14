@@ -87,13 +87,15 @@ sudo ~/xnu-nvg/kernel/accel/kext/install_auxkc.sh install ~/xnu-nvg/build/nvga \
 ```
 
 3. **USB OpenCore**: poner NVG-RMP y NVG-DSP en su `Kernel → Add` y los boot-args del perfil K1 (hace copia del `config.plist`; el USB debe reescribir `boot-args` en cada arranque):
-   `~/xnu-nvg/kernel/k1/k1_usb.sh k1 ~/xnu-nvg/build/nvgrm --display ~/xnu-nvg/build/nvgdisplay --with "xnvgbar1=0x7c00000000"` y comprobar con `~/xnu-nvg/kernel/k1/k1_usb.sh status`.
+   la partición del USB se monta ahora como `/Volumes/EFI` (ya no `NVUVMEXP`), así que se pasa su punto de montaje como último argumento:
+   `cd ~/xnu-nvg && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && sudo diskutil mount $D && V=$(diskutil info $D | sed -n 's/^ *Mount Point: *//p') && sudo kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay --with "nvgace=1 nvgfbgamma=1" "$V" && kernel/k1/k1_usb.sh status "$V"`
+   (el script comprueba que es un disco USB externo y no el de arranque).
 4. Reiniciar **desde el menú Apple** (los apagados forzados dañan APFS) y arrancar con **F12 → USB**.
 
-**Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. `xnvgbar1=0x7c00000000` mueve BAR1 a 8 GiB (necesario para que WindowServer dibuje). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
+**Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. BAR1: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` del puente (`bar1-auto`, en prueba en el K1 diario); `xnvgbar1=0x7c00000000` lo fuerza a mano (la vuelta atrás). Sueño/despertar va por defecto desde el 14-dic (`xnvgpm=0` lo apaga). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
 Interruptores de emergencia (`=0` apaga): `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold`, `nvgadesk`. Interruptor de emergencia añadido el 12-dic: `nvgpatwc=0` (el PAT write-combining de BAR1 va por defecto). Opt-in (apagados): `nvgfbgamma`, `nvgace` (copy engine para page-off) y, en NVG-MTL, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE`. Por defecto desde el K1 del 12-dic (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US` (100 µs de giro al completar command buffers) y `NVG_TESSELLATION` (en las apps; WindowServer y las cuentas de sistema siguen con el layout fijo).
 
-Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg-pcie`) y, para recoger todo lo que dejó el arranque, `~/xnu-nvg/tools/k1_collect.sh 45`. Volver atrás: arrancar sin el USB, o `restore`/`remove` de cada instalador (en K1-PLAN).
+Comprobación completa de un K1 en un solo comando: `~/xnu-nvg/tools/k1_diario.sh` (ver K1-PLAN, "K1 de uso diario"). Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg-pcie`) y, para recoger todo lo que dejó el arranque, `~/xnu-nvg/tools/k1_collect.sh 45`. Volver atrás: arrancar sin el USB, o `restore`/`remove` de cada instalador (en K1-PLAN).
 
 ## 5. Pruebas
 

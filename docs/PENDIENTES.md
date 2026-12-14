@@ -1,4 +1,4 @@
-# Pendientes de xnu-nvg (inventario único, actualizado 12-dic 2026)
+# Pendientes de xnu-nvg (inventario único, actualizado 14-dic 2026)
 
 Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-REFERENCIA.md`, `docs/K1-PLAN.md`,
 `docs/historico/PLAN-ESCRITORIO.md`, `docs/historico/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
@@ -19,7 +19,7 @@ K1 con `xnvg=1` (NVGA 0.6.29 + NVGFB 0.1.11 + NVGMetal `k1plan2` + NVGRM `k1plan
 ## Auditoría 14-dic (uso diario)
 
 Hecho en la nube: sueño por defecto (`xnvgpm=0` apaga; validado K1 13-dic), `tools/k1_diario.sh` = un comando para todo lo que falta en hardware, sonda `tools/iosa` del pitch de IOSurface.
-Falta (todo K1, por `k1_diario.sh`): #274 (fetch sin copias, pageable, pool atómico), #271 vídeo, #270 GL en todas las apps, Launchpad, Xid 69, uso largo 0 Xid, BAR1 automático, ASPM, HDR (rechazo limpio), rotación a ojo, spindump del apagado, 4 cuelgues Xid 109 de ws_gpu.
+Estado 14-dic 02:30Z: pila del K1 diario compilada e instalada (NVGA 0.6.34 con el diagnóstico de pantalla completa #272, NVGMetal con #249/#270/#271/#274, NVGRM con pool atómico #274, sueño por defecto #275); el K1 está en curso. Falta (todo K1, por `k1_diario.sh`): #274 (fetch sin copias, pageable, pool atómico), #271 vídeo, #270 GL en todas las apps, Launchpad, Xid 69, uso largo 0 Xid, BAR1 automático, ASPM, HDR (rechazo limpio), rotación a ojo, spindump del apagado, 4 cuelgues Xid 109 de ws_gpu.
 Pitch 128 B (mayor cuello de P3): la capa Vulkan ya da el pitch explícito (`VK_EXT_image_drm_format_modifier`) y aun así el driver pide filas de 128 B, así que la salida es que IOSurface reparta 128 B. `iosa` dice si IOSurface conserva un pitch de 128 B pedido y de dónde saca su alineación; con eso se decide el adaptador. Angry Birds a pantalla completa: hilo propio. 620.85.02: existe, no ahora.
 
 ## 0. Problemas vivos hoy (los trabaja el hilo "Integrar trabajo de ChatGPT en main")
