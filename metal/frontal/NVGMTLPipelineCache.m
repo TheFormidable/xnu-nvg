@@ -16,6 +16,7 @@
 #include <unistd.h>
 #include "nvg_shader.h"
 #include "nvg_shader_recipes.h"
+#include "air2nvvm_api.h"
 #include <string.h>
 #include <time.h>
 
@@ -327,15 +328,37 @@ void NVGMTLDeliver(dispatch_block_t handler)
 }
 
 /* ==== refusals of linked code ========================================================================================= */
+/* functions and privateFunctions are linked into the stage's AIR (NVGMTLLinkFunction: a direct call to an extern
+ * function); binary functions and groups exist only for calls through function pointers, which are not supported */
 static NSString *linked_refusal(MTLLinkedFunctions *l, NSString *stage)
 {
     if (!l) return nil;
-    if (l.functions.count || l.binaryFunctions.count || l.privateFunctions.count || l.groups.count)
-        return [NSString stringWithFormat:@"%@linked functions (%lu visible, %lu binary, %lu private, %lu groups) are not supported: "
-                                           "they are called through function pointers, and supportsFunctionPointers is NO",
-                                          stage, (unsigned long)l.functions.count, (unsigned long)l.binaryFunctions.count,
-                                          (unsigned long)l.privateFunctions.count, (unsigned long)l.groups.count];
+    if (l.binaryFunctions.count || l.groups.count)
+        return [NSString stringWithFormat:@"%@linked functions (%lu binary, %lu groups) are not supported: they are called through "
+                                           "function pointers, and supportsFunctionPointers is NO",
+                                          stage, (unsigned long)l.binaryFunctions.count, (unsigned long)l.groups.count];
+    for (id<MTLFunction> f in [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
+        if (![(id)f isKindOfClass:[NVGMTLFunction class]])
+            return [NSString stringWithFormat:@"%@linked function %@ is not one of this device's", stage, f.name];
     return nil;
+}
+NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSError **error)
+{
+    NSArray *all = [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]];
+    if (!f || !all.count) return f;
+    size_t n = all.count;
+    const void **mods = calloc(n, sizeof *mods); size_t *lens = calloc(n, sizeof *lens);
+    if (!mods || !lens) { free(mods); free(lens); if (error) *error = NVGMTLError(MTLLibraryErrorInternal, @"out of memory"); return nil; }
+    for (size_t i = 0; i < n; i++) { NSData *a = ((NVGMTLFunction *)all[i]).air; mods[i] = a.bytes; lens[i] = a.length; }
+    uint8_t *out = NULL; size_t len = 0; char *e = NULL;
+    int r = air2nvvm_link(f.air.bytes, f.air.length, f.name.UTF8String, mods, lens, (int)n, &out, &len, &e);
+    free(mods); free(lens);
+    if (r != AIR2NVVM_OK) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: linking %lu function(s): %s", f.name, (unsigned long)n, e ? e : "failed");
+        free(e); return nil;
+    }
+    NVGMTLLog("%s: %lu linked function(s) linked into its AIR", f.name.UTF8String, (unsigned long)n);
+    return [f copyWithAir:[NSData dataWithBytesNoCopy:out length:len freeWhenDone:YES]];
 }
 static NSString *preloaded_refusal(NSArray *libs, NSString *stage)
 {
