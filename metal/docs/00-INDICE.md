@@ -52,6 +52,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | 11 | [ASTC, sparse y memoria tile](11-astc-sparse-tile.md) | ASTC y memoria tile no soportados (sin hardware); sparse tier 1 viable tras ampliar vfd; sonda `test_sparse_probe` |
 | 12 | [F4: WindowServer sobre NVGMetal](12-windowserver-f4.md) | cadena CAMetalLayer → IOSurface → flip con NVGA, shaders de QuartzCore (los 16 de imageblock tienen gemelo), censo de WindowServer desde NVGMetal, secuencia K1 de F4 |
 | 13 | [Puente MetalFX → NGX](13-puente-metalfx-ngx.md) | TemporalScaler→SR/DLAA, DenoisedScaler→RR, FrameInterpolator→FG: traducción en CPU (`metal/core/nvg_mfx.c`), hipótesis H1–H6 y ronda en tarjeta pendiente |
+| 14 | [Baja latencia del escritorio](14-baja-latencia-escritorio.md) | política de timing compartida, integración Metal/Vulkan, deadlines reales de presentación y límites de Frame Warp |
 | K0 | [Estudio del port del controlador XNU](../../kernel/docs/K0-estudio-port.md) | frontera RM↔SO de open-gpu-kernel-modules 620.70.06, decisiones D-K1..D-K11, fases K0a-K0d |
 
 ## Decisiones de Isaac (2026-12-03, 20:55 UTC)
