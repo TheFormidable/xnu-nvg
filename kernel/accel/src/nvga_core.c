@@ -548,6 +548,16 @@ void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     p->writes++;
 }
 
+int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM) || (!(p->valid & NVGA_VALID_SYS) && p->writes)) return 0;
+    if (p->scanout || p->kernel_pins || !plane_ready(g, p)) return 0;
+    p->valid = NVGA_VALID_SYS;
+    p->writes++;
+    return 1;
+}
+
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write)
 {
     struct nvga_plane *p = find(g, surface, plane);
