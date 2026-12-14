@@ -4300,6 +4300,36 @@ extern "C" int air2nvvm_translate(const void *air, size_t air_len, int argc, con
   if (!out->bitcode || !out->reflect || (!io.glvc.empty() && !out->glvc)) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
   return AIR2NVVM_OK;
 }
+// ---- linked functions (air2nvvm_link): MTLLinkedFunctions' functions / privateFunctions resolved into the entry's module ----
+extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens,
+                             int n, uint8_t **out, size_t *out_len, char **error) {
+  if (out) *out = nullptr;
+  if (out_len) *out_len = 0;
+  if (error) *error = nullptr;
+  if (!air || !air_len || !entry || n < 0 || (n && (!mods || !lens)) || !out || !out_len) return AIR2NVVM_BAD_ARGS;
+  std::string err;
+  try {
+    LLVMContext C;
+    Io io; io.data = (const char *)air; io.len = air_len;
+    std::unique_ptr<Module> M = loadModule("air", entry, C, &io);
+    for (int i = 0; i < n; ++i) {
+      Io li; li.data = (const char *)mods[i]; li.len = lens[i];
+      std::unique_ptr<Module> L = loadModule("linked", "", C, &li);
+      // a linked function is called, not an entry of its own: its stage metadata stays behind
+      for (const char *st : {"air.kernel", "air.vertex", "air.fragment", "air.mesh", "air.object", "air.intersection", "air.visible"})
+        if (NamedMDNode *nm = L->getNamedMetadata(st)) L->eraseNamedMetadata(nm);
+      L->setDataLayout(M->getDataLayout()); L->setTargetTriple(M->getTargetTriple());
+      if (Linker::linkModules(*M, std::move(L), Linker::LinkOnlyNeeded)) fail("link", "linked function " + std::to_string(i) + ": link failed");
+    }
+    std::string bc; { raw_string_ostream bs(bc); WriteBitcodeToFile(*M, bs); }
+    *out = (uint8_t *)dupBytes(bc); *out_len = bc.size();
+    if (!*out) return AIR2NVVM_NO_MEMORY;
+    return AIR2NVVM_OK;
+  } catch (Fail &f) { err = "[" + f.cat + "] " + f.msg; }
+  catch (std::exception &e) { err = e.what(); }
+  if (error) *error = dupBytes(err);
+  return AIR2NVVM_REFUSED;
+}
 // ---- visible function reflection (air2nvvm_visible_reflection) ----
 static std::string mdStr(const Metadata *m) { auto *s = dyn_cast_or_null<MDString>(m); return s ? s->getString().str() : ""; }
 // "air.arg_type_name" style: the string after a tag in a node's operands

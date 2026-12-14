@@ -62,7 +62,11 @@ void NVGMTLCompileUnlock(void);
 @property (nonatomic, readonly) NSString *fcArgument;  /* air2nvvm --fc for its constant values, or nil */
 - (id)appleTwin;   /* Apple's function of the same container, for Apple's stitcher (nil: none) */
 @property (nonatomic, copy) MTLFunctionConstantValues *fcValues;   /* the constant values it was made with (its Apple twin's) */
+- (NVGMTLFunction *)copyWithAir:(NSData *)air;   /* the same function over other AIR (its linked module) */
 @end
+/* MTLLinkedFunctions' functions and privateFunctions linked into f's AIR (air2nvvm_link): f itself when there are none,
+ * nil with *error when they cannot be linked (NVGMTLPipelineCache.m) */
+NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSError **error);
 
 @interface NVGMTLLibrary : NSObject <MTLLibrary>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device data:(NSData *)data error:(NSError **)error;

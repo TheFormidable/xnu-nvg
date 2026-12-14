@@ -73,6 +73,13 @@ void air2nvvm_out_free(struct air2nvvm_out *out);
  * args come from the stitching arguments when the function has them (their order and names), else from the inputs. */
 char *air2nvvm_visible_reflection(const void *air, size_t air_len, const char *name);
 
+/* MTLLinkedFunctions' functions / privateFunctions: the definitions in mods[0..n) (each a function's AIR, any form
+ * air2nvvm_translate reads) that the module defining `entry` calls are linked into it (LLVM Linker, only what is
+ * needed; their stage metadata is dropped). *out: the linked module as bitcode, malloc'd (the caller frees it), to
+ * translate as the function's AIR. On AIR2NVVM_REFUSED, *error (malloc'd) says why. */
+int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens, int n,
+                  uint8_t **out, size_t *out_len, char **error);
+
 #ifdef __cplusplus
 }
 #endif

@@ -199,6 +199,9 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     }
     NSString *linking = NVGMTLRenderLinkingRefusal(d);   /* package 7 (NVGMTLPipelineCache.m) */
     if (linking) { if (error) *error = pipe_error(label, @"%@", linking); return nil; }
+    vf = NVGMTLLinkFunction(vf, d.vertexLinkedFunctions, error);
+    if (!vf) return nil;
+    if (ff && !(ff = NVGMTLLinkFunction(ff, d.fragmentLinkedFunctions, error))) return nil;
     struct nvg_render_pipeline_desc pd;
     NSString *bad = pipeline_desc(d, &pd);
     if (bad) { if (error) *error = pipe_error(label, @"%@", bad); return nil; }

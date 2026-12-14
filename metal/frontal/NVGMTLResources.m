@@ -199,6 +199,12 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     return self;
 }
 - (void)setLibrary:(NVGMTLLibrary *)library { _library = library; }
+- (NVGMTLFunction *)copyWithAir:(NSData *)air
+{
+    NVGMTLFunction *c = [[NVGMTLFunction alloc] initWithDevice:_device name:_name type:_type air:air fc:_fc];
+    [c setLibrary:_library]; c.fcValues = _fcValues; c.label = _label;
+    return c;
+}
 - (id)forwardingTargetForSelector:(SEL)s
 {
     if (!apple_reflection(s, NO) || !_library) return nil;
