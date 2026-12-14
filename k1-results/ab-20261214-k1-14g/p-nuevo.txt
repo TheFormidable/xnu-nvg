@@ -1,0 +1,4 @@
+dlopen /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0637/install/NVGMetal.bundle/Contents/MacOS/NVGMetal: ok
+device nil class - from ?
+kernelWithString: ok
+render px0 0 0 0 0

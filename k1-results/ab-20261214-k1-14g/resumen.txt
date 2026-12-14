@@ -1,0 +1,8 @@
+Tanda 0.6.37 (wt-diario, origin/claude/nvga-24H241 hasta 6d83d953): NVGA 0.6.37 94d97c3f (no compilaba: a4_alloc sin declarar; arreglado y subido 6d83d953), NVGFB a8218290, NVGMetal 609c4583 (0 avisos/errores).
+Sonda CIColorKernel (ciprobe.m): no concluyente; el Mac está en arranque normal (02:55, sin NVGRM) y MTLCreateSystemDefaultDevice da nil; kernelWithString ok por la ruta de Apple.
+Angry Birds, partidas de Isaac 23:34 (0.6.35) y 23:43 (0.6.36), ab-all.txt:
+ 23:34:49.787 render pipeline R8S/S_AppearingStar: xlatMtlMain + xlatMtlMain: nvg_s3_compile 4 (-3)  [4 = NVG_S3_COMPILE_NO_NVUC: el GLVC no dio NVuc] -> estrellas sin pipeline
+ 23:35:57.025 render pipeline Grayscale: … nvg_s3_graphics_pipeline 1000297000 (the driver refused the fresh keys) format 44
+ 23:35:58.740 render pipeline Spine/SkeletonGraphic: … 1000297000 (the driver refused the fresh keys)
+ Vídeo (Apple Arcade): 23:34:02.289 IOSurface 108 plane 0 (1920x1080, 1920 B/fila, 1 B/elemento) for RGBA8Unorm 480x1080: texture pixel size differs from plane element size; the CPU route failed too (16x; Hidden/VideoDecode lee el plano de luma 8 bit como RGBA8 de 1/4 de ancho)
+ facade #9 NVG_CONTROL_REFUSED object=0xbeef0004 cmd=0x2080110b size=536 errno=95 (6x desde 23:34:23)
