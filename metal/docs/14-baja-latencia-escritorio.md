@@ -37,6 +37,12 @@ La rama `chatgpt/reflex2-desktop` conecta el núcleo de medición a la ruta real
 - Las muestras se agregan por `MTLCommandQueue` bajo `os_unfair_lock`; solo se emite un resumen de telemetría cada 120 command buffers completados. No se añade un hilo ni una cola de submission.
 - El motor sigue desactivado para pacing. La telemetría no duerme, no retiene el submit thread y no altera la política de presentación.
 
+### Límite opt-in de frames en vuelo para WindowServer
+
+`NVG_LOW_LATENCY=desktop` (o `1`) activa un límite de **3 command buffers vivos** únicamente en las colas creadas por `newCommandQueue` dentro de WindowServer. El método explícito `newCommandQueueWithMaxCommandBufferCount:` conserva el límite solicitado por la aplicación. Sin la variable, el comportamiento por defecto sigue siendo 64.
+
+El límite reutiliza el back-pressure ya implementado en `nvg_cb_create`: cuando hay tres command buffers vivos, la creación del siguiente espera a que uno se retire. No añade sleeps propios ni cambia el orden Metal. Es una primera política de frames-in-flight, no una garantía de menor latencia: debe medirse en WindowServer y puede reducir throughput si el compositor necesita más trabajo concurrente. Permanece desactivada por defecto.
+
 Los tiempos GPU no calibrados se omiten, no se estiman. Si `presentedTime` no está disponible o aún es cero en el callback de presentación (o en el fallback de finalización), la muestra conserva CPU/GPU pero no inventa un tiempo de scanout. Las muestras agregadas por MTLCommandQueue son útiles para el queue del compositor, pero no constituyen por sí solas input-to-photon.
 
 ## Integración por etapas
