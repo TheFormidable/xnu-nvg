@@ -149,7 +149,11 @@ class NVGFramebuffer : public IOFramebuffer {
     int dtSlot(IODisplayModeID id) const;
     UInt32 fXform = 0;                              /* IOFBTransform's rotation bits as IOGraphics last stored them */
     bool fRotSizesOurs = false;                     /* the display's scale-resolutions were put there by us */
-    void publishRotatedSizes();
+    bool publishRotatedSizes();                     /* false: the display (AppleDisplay) is not there yet */
+    thread_call_t fRotCall = nullptr;               /* retries the publication while IOGraphics rebuilds the display */
+    unsigned fRotTries = 0;
+    bool fRotProbed = true;                         /* the re-probe after a publication was asked (once per change) */
+    static void rotFire(thread_call_param_t p, thread_call_param_t);
     NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
     bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
     static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
@@ -249,7 +253,13 @@ public:
         if (fXformArg && key && key->isEqualTo("IOFBTransform")) {
             OSNumber *n = OSDynamicCast(OSNumber, value);
             const UInt32 t = n ? (UInt32)(n->unsigned64BitValue() & 0xf) : 0;
-            if (t != fXform) { fXform = t; publishRotatedSizes(); }
+            if (t != fXform && fRotCall) {
+                /* stored while IOGraphics handles the connection change, when display0/AppleDisplay are being
+                 * replaced (K1 14-dic: "no entry with IODisplayAttributes"): publish once the new display is there */
+                fXform = t; fRotTries = 0; fRotProbed = false;
+                uint64_t dl; clock_interval_to_deadline(250, kMillisecondScale, &dl);
+                retain(); if (thread_call_enter_delayed(fRotCall, dl)) release();
+            }
         }
         return r;
     }
@@ -426,6 +436,7 @@ bool NVGFramebuffer::start(IOService *provider)
     fHdrArg = nvgfbArgIs1("nvgfbhdr");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
+    fRotCall = thread_call_allocate(rotFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
     fWait = (args & NVGFB_ARG_WAIT) != 0;
     FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
@@ -489,7 +500,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall); uncall(fRotCall);
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
     if (started) IOFramebuffer::stop(provider);
     else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
@@ -552,6 +563,7 @@ void NVGFramebuffer::free()
 {
     if (fAudio) { IOFree(fAudio, sizeof *fAudio); fAudio = nullptr; }
     if (fCurCall) { thread_call_free(fCurCall); fCurCall = nullptr; }
+    if (fRotCall) { thread_call_free(fRotCall); fRotCall = nullptr; }
     if (fGc) { IOFree(fGc, sizeof *fGc); fGc = nullptr; }
     if (fCurLock) { IOSimpleLockFree(fCurLock); fCurLock = nullptr; }
     if (fGate) { if (getWorkLoop()) getWorkLoop()->removeEventSource(fGate); fGate->release(); fGate = nullptr; }
@@ -1467,7 +1479,26 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
 /* CoreDisplay only builds rotated timings for the desktop sizes the display offers: with the axes swapped, give the
  * display nub (IODisplayConnect's child) the native raster as a scale resolution, which CoreDisplay turns; take back
  * only what this driver put there, so a display override's own HiDPI sizes stay. */
-void NVGFramebuffer::publishRotatedSizes()
+void NVGFramebuffer::rotFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *me = (NVGFramebuffer *)p;
+    if (!me->fStopping) {
+        if (me->publishRotatedSizes()) {
+            /* CoreDisplay built the mode list before the sizes were there: ask it to look again, once per change */
+            if (!me->fRotProbed && me->fRotSizesOurs) {
+                me->fRotProbed = true;
+                const IOReturn r = me->requestProbe(kIOFBUserRequestProbe);
+                FBLOG("rotation 0x%x: probe requested after %u tries (0x%x)", (unsigned)me->fXform, me->fRotTries, r);
+            }
+        } else if (++me->fRotTries < 40) {
+            uint64_t dl; clock_interval_to_deadline(250, kMillisecondScale, &dl);
+            me->retain(); if (thread_call_enter_delayed(me->fRotCall, dl)) me->release();
+        } else FBLOG("rotation 0x%x: the display never came back with its attributes (10 s)", (unsigned)me->fXform);
+    }
+    me->release();
+}
+
+bool NVGFramebuffer::publishRotatedSizes()
 {
     NvU32 w = 0, h = 0;
     readGated([&]() -> IOReturn {
@@ -1487,7 +1518,7 @@ void NVGFramebuffer::publishRotatedSizes()
         }
         it->release();
     }
-    if (!disp) {   /* say what the subtree and the IODisplayConnects hold, to find where the attributes live */
+    if (!disp && fRotTries + 1 >= 40) {   /* say what the subtree and the IODisplayConnects hold, to find where the attributes live */
         char line[512]; size_t n = 0; line[0] = 0;
         if (IORegistryIterator *it = IORegistryIterator::iterateOver(this, gIOServicePlane, kIORegistryIterateRecursively)) {
             while (IORegistryEntry *e = it->getNextObject())
@@ -1513,16 +1544,16 @@ void NVGFramebuffer::publishRotatedSizes()
             gi->release();
         }
     }
-    if (!disp) { FBLOG("rotation 0x%x: no entry with IODisplayAttributes for the turned sizes", (unsigned)fXform); return; }
+    if (!disp) { if (fRotTries == 0) FBLOG("rotation 0x%x: no entry with IODisplayAttributes yet", (unsigned)fXform); return false; }
     const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
     OSObject *ao = disp->copyProperty("IODisplayAttributes");
     OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);
-    if (!attrs) { if (ao) ao->release(); disp->release(); return; }
+    if (!attrs) { if (ao) ao->release(); disp->release(); return false; }
     const bool have = attrs->getObject("scale-resolutions") != nullptr;
-    if (!want && (!have || !fRotSizesOurs)) { attrs->release(); disp->release(); return; }
+    if (!want && (!have || !fRotSizesOurs)) { attrs->release(); disp->release(); return true; }
     OSDictionary *d = OSDictionary::withDictionary(attrs);
     attrs->release();
-    if (!d) { disp->release(); return; }
+    if (!d) { disp->release(); return false; }
     if (!want) d->removeObject("scale-resolutions");
     else {
         /* entry: width, height, flags, 0, mode flags, big endian (the layout of a display override's scale-resolutions) */
@@ -1531,7 +1562,7 @@ void NVGFramebuffer::publishRotatedSizes()
         OSData *od = OSData::withBytes(e, sizeof e);
         OSArray *a = od ? OSArray::withObjects((const OSObject **)&od, 1) : nullptr;
         if (od) od->release();
-        if (!a) { d->release(); disp->release(); return; }
+        if (!a) { d->release(); disp->release(); return false; }
         d->setObject("scale-resolutions", a);
         a->release();
     }
@@ -1540,6 +1571,7 @@ void NVGFramebuffer::publishRotatedSizes()
     d->release();
     FBLOG("rotation 0x%x: scale-resolutions %s (%ux%u) on %s", (unsigned)fXform, want ? "offered" : "withdrawn", w, h, disp->getName());
     disp->release();
+    return true;
 }
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }
