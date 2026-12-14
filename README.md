@@ -7,14 +7,24 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (12-dic-2026)
+## 1. Estado (14-dic-2026)
 
-- **Escritorio acelerado en pantalla en K1**: WindowServer compone con NVG-MTL (~3 % de CPU), flips por NVG-ACC → NVG-FBR sin caídas, cursor por hardware.
-- Cambio de tasa de refresco ya sin pantalla negra ni cuelgue (NVGA 0.6.29 + NVGFB 0.1.11). Apps que no refrescaban: arreglado con NVGFB 0.1.10 + ruta CPU de NVG-MTL.
-- Memoria: gestor unificado bajo demanda (#186, sin reserva fija del 29 %); paginación del propio driver (`VK_EXT_pageable_device_local_memory`, #187/#188) **apagada** (`NVG_PAGEABLE=1`).
-- MetalTest en GPU: pasan int64_math, dispatch_nonuniform_shapes y texture_buffer_offsets; **fallan 2**: `math_precision` (opcodes SASS nuevos admitidos, sin repetir en GPU) y `tessellation_quad` (estados medidos, falta el runtime de teselación).
-- Medidos en el K1: PAT con entradas 2 y 6 en UC- (fix-PAT de AMD) y enlace PCIe x8 a 8 GT/s ([k1-results/pat-pcie-20261211](k1-results/pat-pcie-20261211)).
-- **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector y apagado. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
+**Validado en la tarjeta (K1 diario, 13-dic 21:35 hora de Bogotá; `k1-results/diario-20261213-213538`):**
+- Escritorio acelerado: WindowServer compone con NVG-MTL y no cae en todo el arranque; flips por NVG-ACC → NVG-FBR; cursor por hardware.
+- MetalTest 41/0 (micro 12/0, escena PASS). Launchpad ×3 y Centro de Control ×3 sin Xid; en uso normal, 0 Xid.
+- Cambio de tasa de refresco 85→60→85 sin negro; rotación 90/0 (la compone WindowServer); **sueño y despertar por defecto** (`xnvgpm=0` lo apaga).
+- **BAR1 automático**: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` en 0x7c00000000 (8 GiB). PAT write-combining por defecto (subida 6,3 GB/s).
+- **OpenGL de NVIDIA** en apps (#270): Ajedrez servido por el GL propietario (916/975 entradas, ~1,6 ms por cuadro).
+- Fetch `[[color(n)]]` sin copias (`NVG_FETCH_LOCAL=1`) y paginación del driver (`NVG_PAGEABLE=1`): mismos resultados que la ruta por defecto; siguen opt-in hasta una medida de rendimiento.
+
+**Hecho después, pendiente de validar en la GPU:**
+- NVGA 0.6.35: tabla de planos de 512 y devolución de planos sueltos (Angry Birds a pantalla completa parpadeaba y salía negro).
+- S3: `0xc0a` = FSET con registro uniforme (WindowServer componía en negro las apps a pantalla completa) y `0x998` = SULD.P.2D.IGN. Barrido: 302/302 funciones de los metallibs de 24H241 y 24 shaders de Angry Birds sin opcodes desconocidos; MetalTest 81/81 en compilación.
+- Páginas `MAP_JIT` para el código del GL de NVIDIA (#280; su error de condición dejaba a WindowServer sin ICD, corregido en 2b37e88 con prueba de host).
+- Vídeo por el decodificador NVG (#271): QuickTime sigue usando el de Apple; falta probar con una app que decodifique en su propio proceso.
+
+**Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 restante sale de un shader de CoreImage (`fbs_slice_trilinear`) en la prueba ws_gpu, no del escritorio. PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
+**Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
 
 ## 2. Cómo funciona
 
