@@ -47,6 +47,9 @@ void NVGMTLCompileUnlock(void);
 /* the pipeline cache's identity (this build, its resources, the GPU and driver: nvg_shader_cache.h), NULL when it
  * could not be computed (then no app cache and no binary archives) */
 @property (nonatomic, readonly) const struct nvg_sc_id *pipelineCacheIdentity;
+/* Apple's own library object for the same container (Metal's base class parses it; nothing runs on a GPU): its
+ * reflection answers what NVGMetal's own objects do not implement (NVGMTLResources.m, "Apple's reflection") */
+- (id)appleLibraryWithData:(NSData *)data;
 @end
 
 @interface NVGMTLBuffer : NSObject <MTLBuffer>
@@ -61,6 +64,7 @@ void NVGMTLCompileUnlock(void);
 
 @interface NVGMTLLibrary : NSObject <MTLLibrary>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device data:(NSData *)data error:(NSError **)error;
+@property (nonatomic, strong) id appleLibrary;   /* set by newLibraryWithSource:, else made when first asked */
 @end
 
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
