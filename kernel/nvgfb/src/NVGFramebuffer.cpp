@@ -1469,7 +1469,8 @@ IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount s
     if (size == sizeof(IOFBDisplayModeDescription)) {
         IODisplayModeInformation *info = &((IOFBDisplayModeDescription *)description)->info;
         const UInt64 tot = (UInt64)(t->horizontalActive + t->horizontalBlanking) * (t->verticalActive + t->verticalBlanking);
-        info->nominalWidth = t->horizontalScaled; info->nominalHeight = t->verticalScaled;
+        info->nominalWidth = t->horizontalScaled ? t->horizontalScaled : t->horizontalActive;
+        info->nominalHeight = t->verticalScaled ? t->verticalScaled : t->verticalActive;
         info->refreshRate = tot ? (IOFixed1616)((t->pixelClock << 16) / tot) : 0;
         info->maxDepthIndex = 0;
         info->flags |= kDisplayModeAcceleratorBackedFlag;
@@ -1496,7 +1497,7 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
             bcopy(od->getBytesNoCopy(), &t, sizeof t);
             const IODisplayModeID id = (IODisplayModeID)dtModeId(t);
             if (p && id >= 1 && (NvU32)id <= p->nmodes) continue;   /* would shadow a plain mode id */
-            if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not rotated, or not ours */
+            if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not one of our rasters */
             fDt[fNDt++] = t;
         }
         kept = fNDt;
@@ -1505,7 +1506,7 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
     });
     setProperty(kIOFBDetailedTimingsKey, array);
     if (fXform & 1u) publishRotatedSizes();   /* WindowServer may have replaced the display's attributes since */
-    FBLOG("setDetailedTimings: %u timings from macOS, %u rotated kept", (unsigned)offered, (unsigned)kept);
+    FBLOG("setDetailedTimings: %u timings from macOS, %u kept", (unsigned)offered, (unsigned)kept);
     return kIOReturnSuccess;
 }
 
@@ -1655,8 +1656,8 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     const int ds = dtSlot(mode);
     if (ds >= 0) {   /* a rotated timing: WindowServer draws the turned desktop and composites it into the raster */
-        info->nominalWidth = fDt[ds].horizontalScaled;
-        info->nominalHeight = fDt[ds].verticalScaled;
+        info->nominalWidth = fDt[ds].horizontalScaled ? fDt[ds].horizontalScaled : fDt[ds].horizontalActive;
+        info->nominalHeight = fDt[ds].verticalScaled ? fDt[ds].verticalScaled : fDt[ds].verticalActive;
         info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeAcceleratorBackedFlag;
     }
     return kIOReturnSuccess;

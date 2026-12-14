@@ -6,7 +6,7 @@
  * scaled size and the rotation in scalerFlags. WindowServer then composites the turned desktop into raster-oriented
  * frames on the GPU. This header decides which of those timings the driver takes; pure C, tested on the host.
  *
- * Only rotation is taken: a scaled desktop other than the turned raster would need the head scaler, which NVKMS
+ * Unrotated timings of our rasters and their rotations are taken: a scaled desktop other than the turned raster would need the head scaler, which NVKMS
  * refused through KAPI (K1 13-dic), so those stay refused here.
  */
 #ifndef NVGFB_DTROT_H
@@ -50,7 +50,12 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
     else if (r->scaler_flags & ~(uint32_t)(NVGFB_SCALE_STRETCH | NVGFB_SCALE_ROTATE_MASK)) w = "unknown scaler flags";
     else if (rot & ~(uint32_t)(NVGFB_SCALE_SWAP_AXES | NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y)) w = "unknown rotation";
     else if (!r->pixel_clock || !r->h_active || !r->v_active) w = "empty timing";
-    else if (!rot) w = "not rotated (the mode list already has it)";
+    else if (!rot) {
+        /* an unrotated timing of one of our rasters is valid too: CoreDisplay builds its rotated variants only from
+         * timings the driver accepted (K1 14-dic: every base timing refused, no rotated one was ever proposed) */
+        if ((r->h_scaled || r->v_scaled) && (r->h_scaled != r->h_active || r->v_scaled != r->v_active))
+            w = "scaled desktop (needs the head scaler)";
+    }
     else if (!r->h_scaled || !r->v_scaled) w = "rotation without a desktop size";
     else {
         const int swap = (rot & NVGFB_SCALE_SWAP_AXES) != 0;
