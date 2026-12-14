@@ -46,6 +46,14 @@ static NSUInteger slices(id<MTLTexture> t)
     if (t.textureType == MTLTextureTypeCube || t.textureType == MTLTextureTypeCubeArray) n *= 6;
     return n;
 }
+/* float -> half for the ramp's values (normal numbers and zero; no rounding needed: k/64 and k/8 are exact) */
+static uint16_t to_half(float f)
+{
+    uint32_t u; memcpy(&u, &f, 4);
+    uint32_t sgn = (u >> 16) & 0x8000, e = (u >> 23) & 0xff, m = u & 0x7fffff;
+    if (e == 0) return (uint16_t)sgn;
+    return (uint16_t)(sgn | ((e - 112) << 10) | (m >> 13));
+}
 /* the input ramp: pixel (x, y) of slice z = (x/64, y/64, (z+1)/8, 1) in the texture's own kind of value */
 static void fill_ramp(id<MTLTexture> t)
 {
@@ -58,7 +66,7 @@ static void fill_ramp(id<MTLTexture> t)
         uint8_t *px = p + ((z * h + y) * w + x) * b;
         float v[4] = {x / 64.f, y / 64.f, (z % 8 + 1) / 8.f, 1.f};
         switch (t.pixelFormat) {
-        case MTLPixelFormatRGBA16Float: for (int i = 0; i < 4; i++) { __fp16 hv = (__fp16)v[i]; memcpy(px + 2 * i, &hv, 2); } break;
+        case MTLPixelFormatRGBA16Float: for (int i = 0; i < 4; i++) { uint16_t hv = to_half(v[i]); memcpy(px + 2 * i, &hv, 2); } break;
         case MTLPixelFormatRGBA32Uint: case MTLPixelFormatRGBA32Sint: { uint32_t u[4] = {(uint32_t)x, (uint32_t)y, (uint32_t)z + 1, 1}; memcpy(px, u, 16); break; }
         case MTLPixelFormatRGBA32Float: memcpy(px, v, 16); break;
         case MTLPixelFormatDepth32Float: { float f = (x + y) / 128.f; memcpy(px, &f, 4); break; }
