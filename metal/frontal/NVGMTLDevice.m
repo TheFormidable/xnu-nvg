@@ -309,8 +309,31 @@ static void nvg_name_missing_selectors(void)
     free(names);
 }
 
+/* Switches for processes nobody launches by hand (WindowServer): NAME=VALUE lines, names beginning with NVG, from the
+ * bundle's Resources/env.txt and /Users/Shared/xnu-nvg/env.txt (no sudo; the later file wins over the earlier, the
+ * process's own environment over both). Each one is logged. A change needs the process restarted (logout for WS). */
+static void nvg_env_files(void)
+{
+    NSString *res = [[NSBundle bundleForClass:[NVGMTLDevice class]] pathForResource:@"env" ofType:@"txt"];
+    NSString *files[2] = { @"/Users/Shared/xnu-nvg/env.txt", res };   /* setenv without overwrite: the first wins */
+    for (int i = 0; i < 2; i++) {
+        if (!files[i]) continue;
+        NSString *t = [NSString stringWithContentsOfFile:files[i] encoding:NSUTF8StringEncoding error:NULL];
+        for (NSString *raw in [t componentsSeparatedByString:@"\n"]) {
+            NSString *l = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            NSRange eq = [l rangeOfString:@"="];
+            if (![l hasPrefix:@"NVG"] || eq.location == NSNotFound || eq.location == 0) continue;
+            NSString *k = [l substringToIndex:eq.location], *v = [l substringFromIndex:eq.location + 1];
+            const int had = getenv(k.UTF8String) != NULL;
+            setenv(k.UTF8String, v.UTF8String, 0);
+            NVGMTLLog("env %s=%s from %s%s", k.UTF8String, v.UTF8String, files[i].UTF8String, had ? " (already set: kept)" : "");
+        }
+    }
+}
+
 + (void)load
 {
+    nvg_env_files();
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
      * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
      * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
