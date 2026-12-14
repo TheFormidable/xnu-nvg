@@ -223,6 +223,9 @@ void NVGMTLBridgeCommit(NVGMTLCommandBuffer *cb, struct nvg_cmd *c)
     if (!l) return;
     objc_setAssociatedObject(cb, &bridge_key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!c || !nvg_present_cpu_outs(c)) return;
+    static int off = -1;   /* NVG_BRIDGE_AFTER_P3=0: the signals stay at the GPU's point (to compare in a K1) */
+    if (off < 0) { const char *e = getenv("NVG_BRIDGE_AFTER_P3"); off = e && e[0] == '0'; }
+    if (off) return;
     for (NVGMTLBridgeSignal *b in l) {
         atomic_store(&b->deferred, 1);
         NVGMTLBridgeOrder *o = bridge_order(b.event);
