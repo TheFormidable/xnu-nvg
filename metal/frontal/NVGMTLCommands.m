@@ -559,7 +559,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     const uint64_t missed = _latency.missed_deadlines;
     os_unfair_lock_unlock(&_latencyLock);
     if (result) return;
-    /* One bounded summary per 120 completed command buffers, not a per-frame log stream. */
+    /* One bounded summary per 120 drawable samples, not a per-frame log stream. */
     if (frames && frames % 120u == 0u)
         NVGMTLLog("latency queue sample: frames=%llu cpu_record_ewma=%.3fms gpu_ewma=%.3fms missed_deadlines=%llu",
                   (unsigned long long)frames, (double)cpu / 1.0e6, (double)gpu / 1.0e6,
