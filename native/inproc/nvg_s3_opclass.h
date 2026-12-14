@@ -19,7 +19,10 @@
  * K1 2026-12-11 22:45 (math_precision) stopped at 0xe2a, which nvdisasm 13.5.37 names DSETP (uniform-register operand: 0x14007e2a
  * 0x6 0x09741000 0x001e2400 = DSETP.LT.AND P2, PT, R20, UR6, P2). A second corpus (nvrtc 13.5.79: double and float math, integer, bit,
  * shuffle, vote, shared and global atomics) named the only others still missing: F2F.F64.F32 0xd10, UPOPC 0x2bf, and ATOMG.E.CAS 0x3a9
- * (global atomic: class 2, like 0x9a8). */
+ * (global atomic: class 2, like 0x9a8).
+ * K1 2026-12-14 22:31: WindowServer's CoreAnimation pass ViewportToNDC + GPUPass (a full-screen app's layer, Angry Birds)
+ * stopped at 0xc0a, which nvdisasm 13.5.37 names FSET with a uniform-register operand (0x20197c0a 0xe 0x0b816000
+ * 0x000fca00 = FSET.BF.GE.FTZ.AND R25, R32, UR14, PT); its pipeline was a placeholder and the app was composed black. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -225,6 +228,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xc07, 0 },   /* SEL */
     { 0xc08, 0 },   /* FSEL */
     { 0xc09, 0 },   /* FMNMX */
+    { 0xc0a, 0 },   /* FSET (uniform-register operand) */
     { 0xc0b, 0 },   /* FSETP */
     { 0xc0c, 0 },   /* ISETP */
     { 0xc10, 0 },   /* IADD3 */
