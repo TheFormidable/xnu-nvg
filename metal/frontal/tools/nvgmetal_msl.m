@@ -38,6 +38,21 @@ int main(int argc, char **argv)
             id<MTLLibrary> lib = [d newLibraryWithSource:src options:[MTLCompileOptions new] error:&err];
             if (!lib) { printf("NVGMETAL_MSL FAIL library %s: %s\n", argv[2 + i], err.localizedDescription.UTF8String); return 1; }
             fn[i] = pick(lib, i ? MTLFunctionTypeFragment : MTLFunctionTypeVertex);
+            // NVGMSL_FC="name=0|1,..": bool function constants by name, set as ANGLE does (newFunctionWithName:constantValues:);
+            // a name the function does not declare is ignored, as in Apple's Metal
+            const char *fc = getenv("NVGMSL_FC");
+            if (fn[i] && fc && *fc) {
+                MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+                for (NSString *kv in [@(fc) componentsSeparatedByString:@","]) {
+                    NSArray<NSString *> *a = [kv componentsSeparatedByString:@"="];
+                    if (a.count != 2) continue;
+                    bool b = a[1].intValue != 0;
+                    [cv setConstantValue:&b type:MTLDataTypeBool withName:a[0]];
+                }
+                NSString *name = fn[i].name;
+                fn[i] = [lib newFunctionWithName:name constantValues:cv error:&err];
+                if (!fn[i]) { printf("NVGMETAL_MSL FAIL function %s with constants: %s\n", name.UTF8String, err.localizedDescription.UTF8String); return 1; }
+            }
             if (!fn[i]) { printf("NVGMETAL_MSL FAIL no %s function in %s\n", i ? "fragment" : "vertex", argv[2 + i]); return 1; }
         }
         MTLRenderPipelineDescriptor *pd = [MTLRenderPipelineDescriptor new];
