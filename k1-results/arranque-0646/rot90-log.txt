@@ -1,0 +1,33 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-14 15:02:46.944 Df kernel[0:337] (NVGFramebuffer) NVGFB: cursor conversion declined (1)
+2026-12-14 15:02:46.950 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148500000 -> OK
+2026-12-14 15:02:46.951 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 228000000 -> OK
+2026-12-14 15:02:46.951 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 198500000 -> OK
+2026-12-14 15:02:46.952 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148350000 -> OK
+2026-12-14 15:02:46.953 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148500000 -> OK
+2026-12-14 15:02:46.953 Df kernel[0:337] (NVGFramebuffer) NVGFB: rotation 0x3: scale-resolutions offered (1920x1080) on AppleDisplay-Portrait
+2026-12-14 15:02:46.953 Df kernel[0:337] (NVGFramebuffer) NVGFB: setDetailedTimings: 5 timings from macOS, 5 kept
+2026-12-14 15:02:46.959 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148500000 -> OK
+2026-12-14 15:02:46.959 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148500000 -> OK
+2026-12-14 15:02:46.960 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 228000000 -> OK
+2026-12-14 15:02:46.960 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 228000000 -> OK
+2026-12-14 15:02:46.960 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 198500000 -> OK
+2026-12-14 15:02:46.961 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 198500000 -> OK
+2026-12-14 15:02:46.961 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148350000 -> OK
+2026-12-14 15:02:46.962 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148350000 -> OK
+2026-12-14 15:02:46.962 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148500000 -> OK
+2026-12-14 15:02:46.963 Df kernel[0:337] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1080x1920 flags 0x30 pclk 148500000 -> OK
+2026-12-14 15:02:46.963 Df kernel[0:337] (NVGFramebuffer) NVGFB: rotation 0x3: scale-resolutions offered (1920x1080) on AppleDisplay-Portrait
+2026-12-14 15:02:46.963 Df kernel[0:337] (NVGFramebuffer) NVGFB: setDetailedTimings: 5 timings from macOS, 5 kept
+2026-12-14 15:02:47.194 Df kernel[0:1da] (NVGFramebuffer) NVGFB: rotation 0x3: scale-resolutions offered (1920x1080) on AppleDisplay-Portrait
+2026-12-14 15:02:47.194 Df kernel[0:1da] (NVGFramebuffer) NVGFB: rotation 0x3: sizes in place after 0 tries, probe 0x0
+2026-12-14 15:02:47.252 Df kernel[0:1da] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-14 15:02:48.194 Df kernel[0:1da] (NVGFramebuffer) NVGFB: rotation 0x3: scale-resolutions offered (1920x1080) on AppleDisplay-Portrait
+2026-12-14 15:02:48.300 Df kernel[0:337] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 84.905 Hz, pitch 7680, 8323072 bytes
+2026-12-14 15:02:48.300 Df kernel[0:337] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-14 15:02:48.300 Df kernel[0:337] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-14 15:02:48.301 Df kernel[0:337] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-14 15:02:48.310 Df kernel[0:337] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-14 15:02:48.310 Df kernel[0:337] (NVGFramebuffer) NVGFB: rotated timing 0x80003002 on raster mode 2 -> 0x0
+2026-12-14 15:02:48.810 Df kernel[0:1da] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 2910
+2026-12-14 15:02:48.810 Df kernel[0:1da] (NVGFramebuffer) NVGFB: probe +500 ms: no stable local scanout
