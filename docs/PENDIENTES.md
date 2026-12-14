@@ -13,7 +13,8 @@ Nombres: RMP=NVGRM, DSP=NVGDisplay, FBR=NVGFramebuffer, ACC=NVGAccelerator (NVGA
 ## Dónde estamos
 
 Último K1 completo: K1 diario del 13-dic 21:35 (ver la sección siguiente y README §1). Validado: escritorio acelerado estable, MetalTest 41/0, 0 Xid en uso normal, Hz, rotación, sueño por defecto, BAR1 automático, GL de NVIDIA en Ajedrez.
-Después (sin validar en GPU): NVGA 0.6.35 (planos), S3 `0xc0a` FSET y `0x998` SULD (barrido 302+24 sin desconocidos), `MAP_JIT` del GL con su corrección 2b37e88. Lo que sigue roto o sin probar está abajo.
+**K1 14-dic (tanda 0638): Angry Birds Reloaded jugable a pantalla completa** (se ve, vídeo sin parpadeo, estrellas; confirmado por Isaac). Arreglos generales: S3 `0xc0a`/`0x998`, tabla de planos dinámica (NVGA 0.6.37), re-subida de IOSurfaces escritas por CPU (0.6.38), `setBytes` 0 B, vista de plano en otro formato, exp2/log2 en vertex. Detalle en README §1.
+Pendiente de probar (tanda 0639): rotación (NVGFB f7979ff0) y caída de Vista Previa en CoreImage (NVGMetal 90fdf146 + 499a9635). Abiertos: Grayscale/Spine de Angry Birds rechazaban claves S3 con depth+stencil 130 en una partida (no se repitió en la 0638); Xid 13 en Problem Reporter tras la caída de Vista Previa; NVG_CONTROL_REFUSED 0x2080110b (536 B) del juego; WebGL (VSBM) no corre en ningún navegador.
 
 ## Auditoría 14-dic (uso diario)
 
@@ -25,7 +26,7 @@ Pitch 128 B (mayor cuello de P3): la capa Vulkan ya da el pitch explícito (`VK_
 
 - **OK en la tarjeta:** MetalTest 41/0 (micro 12/0, escena PASS); WindowServer el mismo pid todo el arranque (0 caídas); Launchpad ×3 y Centro de Control ×3 con 0 Xid; Hz 85→60→85 sin negro; rotación 90/0; **sueño por defecto** (despierta, WS responde, sin Xid); **BAR1 automático** (`_CRS` → 0x7c00000000, 8 GiB): ya no hace falta `xnvgbar1`; fetch sin copias (`NVG_FETCH_LOCAL=1`) y `NVG_PAGEABLE=1` con los mismos resultados que la base (19/0 antes de MetalFX).
 - **GL de NVIDIA (#270):** Ajedrez lo sirve NVIDIA (916/975 entradas, ~1,6 ms/cuadro). 276 `NVG_VM_MMAP_REFUSED` de 0x2000 B prot=7 (páginas de código del GL): ahora se dan como `MAP_JIT` (`native/fd_vm_bridge.c`, `NVG_VM_EXEC=0` las vuelve a negar). `MAP_32BIT` sigue negado (el driver reintenta sin él).
-- **Vídeo (#271):** QuickTime decodifica por Apple (VTDecoderXPCService no carga el decodificador NVG; el registro es por proceso). Probar con Angry Birds (AVAssetReader en proceso).
+- **Vídeo (#271):** QuickTime decodifica por Apple (VTDecoderXPCService no carga el decodificador NVG; el registro es por proceso). 14-dic: Angry Birds decodifica por NVGVideo en su proceso y se ve bien con NVGA 0.6.38; el gris del primer segundo de QuickTime era la misma falta de re-subida de superficies escritas por CPU.
 - **Pitch 128 B:** IOSurface conserva un pitch de 128 B pedido, pero la alineación por defecto (64) la da el kernel de Apple (IOSurface.kext, tabla de límites de IOSurfaceRootUserClient), no un plist ni el framework. No se puede cambiar sin tocar Apple. Sonda ws-req (mismo K1): el driver exige filas múltiplo de 128 B **también con el modificador DRM explícito** (BGRA8 200 px: 800 y 832 rechazados, 896 ok; igual en BGR10A2, RGBA16F y RG8). Conclusión: las superficies de WindowServer cuyo ancho no da 128 B seguirán por P3. Lo que queda es abaratar P3 (copia por GPU por región sucia, menos relecturas), no evitarla.
 - **ws_gpu:** `CoreImage fbs_slice_trilinear` cuelga la GPU (Xid 109 CTX SWITCH TIMEOUT), igual que el 12-dic. Los 2 Xid del arranque son de ahí.
 - **MetalTest rc=134:** abortaba MetalFX (`computeFunction must not be nil`); `k1_rendimiento.sh` ya lo excluye como `k1_todo.sh`.
@@ -108,7 +109,7 @@ Pitch 128 B (mayor cuello de P3): la capa Vulkan ya da el pitch explícito (`VK_
 | Objeto RM que exporta el timeline OPAQUE_FD (NVGA_HOLD_ARM_FD); ¿SET_VALUE dispara el waiter de NVKMS sobre el import del semáforo? | Abierto | P2 | sí |
 | `signalEvent/waitForEvent` de MTL4 | Sin anunciar | P3 | nube |
 | Pitch/ICB, mesh nativo, argument buffers Tier2, sparse/tile/ASTC | Diseñado; parte sin validar en GPU (`xnu-nvg-astc-sparse-tile`, malla nativa) | P2 | sí |
-| Paquetes del juego: Asphalt 8+ y Angry Birds | Inventario API (P9) hecho; huecos de NVGMetal listados; juego **no ejecutado** | P2 | sí |
+| Paquetes del juego: Asphalt 8+ y Angry Birds | **Angry Birds K1 OK 14-dic** (pantalla completa, vídeo, estrellas). Asphalt 8+ sin ejecutar | P2 | sí |
 | Caché de pipelines por app / MTLBinaryArchive | Hecho en host; sin medir en GPU | P3 | sí |
 | ~~`test_render.c:1006` (UChar3, visibility_buffer UBSan)~~ **Hecho**: `test_render` 8743 checks, 0 fallos, sin errores de UBSan/ASan (12-dic, `test_core.sh` rc=0) | Hecho | nube |
 - **MetalTest en K1: estado actual 2 FAIL (`math_precision`, `tessellation_quad`)**; los otros tres pasan desde el K1 11-dic 22:45. Primera pasada (11-dic, k1-results/metaltest-20261211): 17 PASS, 5 FAIL, 4 no soportadas, y metalfx_spatial aborta el proceso.
@@ -218,7 +219,8 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | Firefox/Chromium/WebGL/WebGPU: matriz de apps sin hacer | | P2 | sí |
 | Screen sharing / captura de WS (Firefox/OBS/Zoom): latencia sin medir | | P2 | sí |
 | App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
-| Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | Hito pendiente tras escritorio estable; benchmark ~150 FPS honestos (metal3) | P2 | sí |
+| Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | **Angry Birds Reloaded jugable (K1 14-dic)**; Asphalt 8+ pendiente; benchmark ~150 FPS honestos (metal3) | P2 | sí |
+| WebGL (VSBM) no corre en ningún navegador | Sin diagnosticar (14-dic) | P1 | sí |
 
 ## 14. Ramas y PRs
 
