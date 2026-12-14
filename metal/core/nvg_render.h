@@ -126,6 +126,8 @@ struct nvg_render_pipeline_desc {
     int per_sample;                          /* the fragment runs per sample (from its reflection; 0 when unknown) */
     uint32_t max_vertex_amplification;       /* 0 or 1 */
     uint32_t fetch_mask;                     /* [[color(n)]] framebuffer fetch: bit n when the fragment function reads attachment n */
+    int mesh;                                /* a mesh pipeline (MTLMeshRenderPipelineDescriptor): mesh + fragment, no vertex descriptor,
+                                                built per threadsPerMeshThreadgroup of the draws (nvg_render_mesh_pipeline_create) */
     uint8_t fetch_slot[8];                   /* ... and the fragment texture slot (binding 32 + slot) it reads that attachment's copy at
                                                 (air2nvvm_info.fetch_slot): the encoder copies the attachment to a scratch image
                                                 before the draw and binds it there */
@@ -137,7 +139,15 @@ struct nvg_render_pipeline_desc {
 typedef VkResult (*nvg_render_build_fn)(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
                                         VkPipeline *out, char *why, size_t why_len);
 
+/* Builds one variant of a mesh pipeline: as nvg_render_build_fn, for the draws' threadsPerMeshThreadgroup (mesh_local, each >= 1) */
+typedef VkResult (*nvg_render_mesh_build_fn)(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
+                                             const uint32_t mesh_local[3], VkPipeline *out, char *why, size_t why_len);
+
 struct nvg_render_pipeline;
+/* A mesh pipeline (desc->mesh 1): checks the descriptor only (the stages are compiled per threadgroup size, at the first draw that
+ * uses it). Needs caps.mesh_layout (NVG_MESH=1). 0, or -1 when refused (why). */
+int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_render_pipeline_desc *desc, nvg_render_mesh_build_fn build,
+                                    void *ctx, struct nvg_render_pipeline **out, char *why, size_t why_len);
 /* Checks the descriptor and builds the default variant now, so a pipeline Metal or the device refuses fails here.
  * 0, or a VkResult (< 0) from the build, or -1 for a descriptor refused (why). The callback and ctx stay the caller's
  * until nvg_render_pipeline_destroy. */
@@ -242,6 +252,10 @@ void nvg_render_set_tess_factor_scale(struct nvg_cmd *c, float scale);
  * is not measured) and no patch index buffer (patchIndexBuffer nil); cp_index is the control point index buffer or NULL. -1 when refused. */
 int nvg_render_draw_patches(struct nvg_cmd *c, uint32_t patch_start, uint32_t patch_count, const struct nvg_buffer *patch_index,
                             const struct nvg_buffer *cp_index, uint64_t cp_index_offset, uint32_t instance_count, uint32_t base_instance);
+
+/* drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: with a mesh pipeline (no object function):
+ * groups[3] mesh threadgroups of mesh_local[3] threads. -1 when refused. */
+int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3]);
 
 /* For the indirect draws of the arguments package: everything a draw binds (pipeline, state, tables, vertex and index
  * buffers, their uses), then the secondary command buffer to record the draw into; VK_NULL_HANDLE after nvg_cmd_fail.

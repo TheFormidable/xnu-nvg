@@ -27,6 +27,7 @@ int nvg_texture_is_linear(const struct nvg_texture *) __attribute__((weak));
 #define NSTAGES 2
 #define NVG_STAGE_TESS_CONTROL_SHADER 0x00000010ull   /* VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT */
 #define NVG_STAGE_TESS_EVAL_SHADER    0x00000020ull   /* ... _TESSELLATION_EVALUATION_SHADER_BIT: Metal's vertex function of a tessellated pipeline */
+#define NVG_STAGE_MESH_SHADER         0x00100000ull   /* VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT: Metal's mesh function */
 #define MAX_RVARIANTS 12u
 #define VIS_QUERIES_PER_POOL 64u
 static const int stage_layout[NSTAGES] = { NVG_LAYOUT_VERTEX, NVG_LAYOUT_FRAGMENT };
@@ -122,6 +123,7 @@ struct rdev {
     /* framebuffer fetch without copies (caps.fetch_local): spelled out, local_read is newer than some headers */
     void (*CmdSetAttachmentFeedbackLoopEnableEXT)(VkCommandBuffer, VkImageAspectFlags);
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
+    PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT;   /* caps.mesh_layout */
 };
 
 #define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
@@ -144,6 +146,7 @@ static void *rdev_make(struct nvg_device *d)
     RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
     RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
+    if (d->caps.mesh_layout) RPA(CmdDrawMeshTasksEXT);
     if (d->caps.fetch_local)
         r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
     r->family = d->caps.queue_family;
@@ -188,6 +191,8 @@ struct rvariant { uint32_t key; VkPipeline pipe; };
 struct nvg_render_pipeline {
     struct nvg_device *d;
     nvg_render_build_fn build;
+    nvg_render_mesh_build_fn mbuild;   /* mesh pipelines */
+    uint32_t ml[MAX_RVARIANTS][3]; unsigned nml;   /* the threadsPerMeshThreadgroup each mesh variant is built for (key >> 4, from 1) */
     void *ctx;
     struct nvg_render_pipeline_desc desc;
     struct nvg_render_state rs;
@@ -284,6 +289,11 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     }
     if (p->depth_vk && p->stencil_vk && p->depth_vk != p->stencil_vk)
         REFUSE("separate depth and stencil formats: Vulkan renders depth and stencil from one image");
+    if (ds->mesh) {
+        if (!cp->mesh_layout) REFUSE("mesh pipeline: the device was made without the mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)");
+        if (ds->tess.control_points) REFUSE("mesh pipeline: tessellation");
+        if (ds->has_vertex_descriptor) REFUSE("mesh pipeline: a vertex descriptor");
+    }
     /* tessellation */
     const int tess = ds->tess.control_points != 0;
     if (tess) {
@@ -409,16 +419,23 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     /* a pipeline that reads attachments takes the feedback loop as dynamic state (fetch without copies): the encoder turns it on
      * for its draws; the others keep the state list they were validated with */
     VkDynamicState dynf[sizeof dyn / sizeof *dyn + 1];
-    uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess ? 2u : 0u);
+    const int mesh = p->desc.mesh;
+    uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess || mesh ? 2u : 0u);   /* a mesh pipeline has no input assembly either */
     memcpy(dynf, dyn, ndyn * sizeof *dyn);
     if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
-    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, &vi, &ia, tess ? &ts : NULL, &vp, &rz, &ms,
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, mesh ? NULL : &vi, mesh ? NULL : &ia,
+                                        tess ? &ts : NULL, &vp, &rz, &ms,
                                         (p->depth_vk || p->stencil_vk) ? &dss : NULL, &cb, &dy, r->layout, VK_NULL_HANDLE, 0,
                                         VK_NULL_HANDLE, -1 };
     nvg_say(why, why_len, "ok");
+    if (mesh) {
+        const uint32_t i = key >> 4;
+        if (!i || i > p->nml) { nvg_say(why, why_len, "mesh variant %u has no threadgroup size", i); return VK_ERROR_INITIALIZATION_FAILED; }
+        return p->mbuild(p->ctx, &ci, &p->rs, p->ml[i - 1], out, why, why_len);
+    }
     return p->build(p->ctx, &ci, &p->rs, out, why, why_len);
 }
 
@@ -451,6 +468,34 @@ int nvg_render_pipeline_create(struct nvg_device *d, const struct nvg_render_pip
     if (r) { pthread_mutex_destroy(&p->mu); free(p); return r; }
     *out = p;
     return 0;
+}
+
+int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_render_pipeline_desc *desc, nvg_render_mesh_build_fn build,
+                                    void *ctx, struct nvg_render_pipeline **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    nvg_say(why, why_len, "ok");
+    if (!desc || !build || !desc->mesh) REFUSE("no mesh descriptor or build callback");
+    if (!rdev(d)) REFUSE("the graphics layout could not be made (a Vulkan 1.3 entry point is missing, or no memory)");
+    struct nvg_render_pipeline *p = calloc(1, sizeof *p);
+    if (!p) REFUSE("out of memory");
+    p->d = d; p->mbuild = build; p->ctx = ctx; p->desc = *desc;
+    pthread_mutex_init(&p->mu, NULL);
+    if (pipeline_check(d, p, why, why_len)) { pthread_mutex_destroy(&p->mu); free(p); return -1; }
+    *out = p;
+    return 0;
+}
+
+/* the variant key of a mesh draw's threadgroup size: its index in p->ml, from 1, in bits 4 and up (0: no room) */
+static uint32_t mesh_key(struct nvg_render_pipeline *p, const uint32_t l[3])
+{
+    pthread_mutex_lock(&p->mu);
+    unsigned i = 0;
+    while (i < p->nml && memcmp(p->ml[i], l, sizeof p->ml[i])) i++;
+    if (i == p->nml && p->nml < MAX_RVARIANTS) memcpy(p->ml[p->nml++], l, sizeof p->ml[i]);
+    uint32_t k = i < p->nml ? (i + 1) << 4 : 0;
+    pthread_mutex_unlock(&p->mu);
+    return k;
 }
 
 struct pipes { size_t n; VkPipeline v[MAX_RVARIANTS]; };
@@ -1544,6 +1589,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     if (st->uses_dirty) {   /* what the stage's shader may touch through its table */
         uint64_t stage_bit = s ? NVG_STAGE_FRAGMENT_SHADER : NVG_STAGE_VERTEX_SHADER;
         if (!s && x->pipe && x->pipe->desc.tess.control_points) stage_bit |= NVG_STAGE_TESS_EVAL_SHADER;
+        if (!s && x->pipe && x->pipe->desc.mesh) stage_bit = NVG_STAGE_MESH_SHADER;
         for (uint32_t i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) {
             if (!st->buf[i]) continue;
             struct nvg_hz_use u = { st->buf[i]->rid, 0, 0, 0, 0, stage_bit, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE | (st->buf[i]->accel ? NVG_ACCESS_AS_READ : 0), 0 };
@@ -1736,12 +1782,27 @@ static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
     return c->error ? -1 : 0;
 }
 
+static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype,
+                               const uint32_t *mesh_local);
 VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype)
+{
+    return prepare(c, prim, ib, ib_off, itype, NULL);
+}
+
+/* mesh_local: a mesh draw's threadsPerMeshThreadgroup (prim and the index buffer unused), NULL for the other draws */
+static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype,
+                               const uint32_t *mesh_local)
 {
     struct rcmd *x = enc(c, "draw");
     if (!x || c->error) return VK_NULL_HANDLE;
     struct nvg_render_pipeline *p = x->pipe;
     if (!p) { nvg_cmd_fail(c, -1, "draw with no render pipeline"); return VK_NULL_HANDLE; }
+    const int mesh = mesh_local != NULL;
+    if (mesh != (p->desc.mesh != 0)) {
+        nvg_cmd_fail(c, -1, mesh ? "drawMeshThreadgroups with a pipeline that has no mesh function" : "a vertex draw with a mesh pipeline (drawMeshThreadgroups draws it)");
+        return VK_NULL_HANDLE;
+    }
+    if (mesh) prim = NVG_PRIM_TRIANGLE;
     if (prim > NVG_PRIM_PATCH) { nvg_cmd_fail(c, -1, "draw with primitive type %u", prim); return VK_NULL_HANDLE; }
     const int tess = p->desc.tess.control_points != 0;
     if (tess != (prim == NVG_PRIM_PATCH)) {
@@ -1767,14 +1828,16 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
         x->pipe_checked = 1;
     }
-    uint32_t cls = tess ? NVG_TOPO_TRIANGLE : prim_class[prim];
-    if (!tess && p->desc.topology_class && p->desc.topology_class != cls) {
+    uint32_t cls = tess || mesh ? NVG_TOPO_TRIANGLE : prim_class[prim];
+    uint32_t mk = 0;
+    if (mesh && !(mk = mesh_key(p, mesh_local))) { nvg_cmd_fail(c, VK_ERROR_TOO_MANY_OBJECTS, "mesh pipeline: too many threadgroup sizes"); return VK_NULL_HANDLE; }
+    if (!tess && !mesh && p->desc.topology_class && p->desc.topology_class != cls) {
         nvg_cmd_fail(c, -1, "primitive type %u is not of the pipeline's topology class %u", prim, p->desc.topology_class);
         return VK_NULL_HANDLE;
     }
     char why[160];
     VkPipeline vp;
-    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3, &vp, why, sizeof why);
+    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3 | mk, &vp, why, sizeof why);
     if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
     int local = 0;
     if (p->desc.fetch_mask) {
@@ -1802,7 +1865,7 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         d->vk.CmdPushConstants(cb, x->r->layout, pr->stageFlags, 0, sizeof w, w);
         struct nvg_hz_use fu = { x->tess_buf->rid, 0, 0, 0, 0, NVG_STAGE_TESS_CONTROL_SHADER, NVG_ACCESS_SHADER_READ, 0 };
         if (use_add(x, &fu)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }
-    } else {
+    } else if (!mesh) {
     int er;
     uint32_t restart = ib && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
     if (nvg_draw_cache_topology(&x->dc, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
@@ -1844,6 +1907,24 @@ int nvg_render_draw(struct nvg_cmd *c, uint32_t prim, uint32_t start, uint32_t c
     if (!cb) return -1;
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
     x->r->CmdDraw(cb, count, instances, start, base_instance);
+    return 0;
+}
+
+int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3])
+{
+    if (!groups[0] || !groups[1] || !groups[2]) return 0;   /* Metal draws nothing */
+    const uint32_t l[3] = { mesh_local[0] ? mesh_local[0] : 1, mesh_local[1] ? mesh_local[1] : 1, mesh_local[2] ? mesh_local[2] : 1 };
+    const struct nvg_device_caps *cp = &c->d->caps;
+    if ((uint64_t)l[0] * l[1] * l[2] > cp->max_mesh_invocations) {
+        nvg_cmd_fail(c, -1, "threadsPerMeshThreadgroup %ux%ux%u past the device's %u threads", l[0], l[1], l[2], cp->max_mesh_invocations);
+        return -1;
+    }
+    for (int i = 0; i < 3; i++)
+        if (groups[i] > cp->max_mesh_groups[i]) { nvg_cmd_fail(c, -1, "%u mesh threadgroups in dimension %d past the device's %u", groups[i], i, cp->max_mesh_groups[i]); return -1; }
+    VkCommandBuffer cb = prepare(c, 0, NULL, 0, 0, l);
+    if (!cb) return -1;
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    x->r->CmdDrawMeshTasksEXT(cb, groups[0], groups[1], groups[2]);
     return 0;
 }
 

@@ -65,9 +65,16 @@ static void table_as_shipped(void)
     CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB, NULL, 0), "ICB (phase 1, CPU encoding) validated in nvgm14-35");
     CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_RW_TEXTURE_TIER1, NULL, 0) && nvg_caps_claim(&c, &k, NVG_CLAIM_RW_TEXTURE_TIER2, NULL, 0),
           "read-write textures tier 1 and 2 validated in nvgm14-44");
-    for (int i = 0; i < NVG_CLAIM_COUNT; i++)
-        CHECK(i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 ||
-              nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
+    /* FAMILY_COMMON1/2/3, FAMILY_MAC2, BC (ec4d5f4) and SAMPLES_4 (f6cdf5f): MetalTest tests-probe and raster_msaa in K1 0645 */
+    static const int on_k1_0645[] = { NVG_CLAIM_FAMILY_COMMON1, NVG_CLAIM_FAMILY_COMMON2, NVG_CLAIM_FAMILY_COMMON3, NVG_CLAIM_FAMILY_MAC2,
+                                      NVG_CLAIM_BC, NVG_CLAIM_SAMPLES_4 };
+    for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++)
+        CHECK(nvg_caps_claim(&c, &k, on_k1_0645[j], NULL, 0), "%s validated in K1 0645", nvg_claim_row(on_k1_0645[j])->id);
+    for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
+        int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2;
+        for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
+        CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
+    }
     CHECK(nvg_caps_read_write_texture_tier(&c, &k) == 2, "readWriteTextureSupport Tier2 (nvgm14-44)");
     CHECK(nvg_caps_supports_feature_set(&c, &k, 10002), "macOS_ReadWriteTextureTier2 follows the tier 2 claim");
     /* tier 2 still follows the driver gate: without storage read/write without format it is None */
@@ -77,22 +84,27 @@ static void table_as_shipped(void)
         CHECK(nvg_caps_read_write_texture_tier(&nf, &k) == 0 && !nvg_caps_supports_feature_set(&nf, &k, 10002),
               "read-write tier without the driver features");
     }
-    /* everything else answers the floor */
-    for (unsigned i = 0; i < NFAM; i++)
-        CHECK(!nvg_caps_supports_family(&c, &k, families[i]), "family %lld announced before a GPU run", (long long)families[i]);
-    for (int64_t f = 10000; f <= 10005; f++)
-        if (f != 10002) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "feature set %lld before a GPU run", (long long)f);
+    /* the families those claims make (Apple1-9 and Metal3 stay NO) */
+    CHECK(nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2),
+          "Common3 and Mac2 (K1 0645)");
+    CHECK(!nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_METAL3), "Metal3 before object functions");
+    /* the macOS feature sets follow Mac2 (K1 0645); none answers YES without it */
+    {
+        struct nvg_claims k0 = k;
+        k0.state[NVG_CLAIM_FAMILY_MAC2] = NVG_CLAIM_PENDING;
+        for (int64_t f = 10000; f <= 10005; f++)
+            if (f != 10002) CHECK(!nvg_caps_supports_feature_set(&c, &k0, f), "feature set %lld without Mac2", (long long)f);
+    }
     CHECK(nvg_caps_argument_buffers_tier(&c, &k) == 0, "argument buffers above Tier 1");
     CHECK(nvg_caps_supports_sample_count(&c, &k, 1), "sample count 1");
     for (uint64_t n = 0; n <= 64; n++)
-        if (n != 1) CHECK(!nvg_caps_supports_sample_count(&c, &k, n), "sample count %llu announced", (unsigned long long)n);
-    CHECK(!nvg_caps_supports_bc(&c, &k), "BC announced before the GPU run");
+        if (n != 1 && n != 4) CHECK(!nvg_caps_supports_sample_count(&c, &k, n), "sample count %llu announced", (unsigned long long)n);
+    CHECK(nvg_caps_supports_bc(&c, &k), "BC (K1 0645)");
     CHECK(!nvg_caps_supports_astc(&c, &k), "ASTC");
     char why[256];
-    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_MAC2, why, sizeof why) && strstr(why, "pending"), "Mac2 reason: %s", why);
-    /* GPU encoding of ICBs is phase 2; Common3 waits for its own pending claims (Common1/2), not for it */
-    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0) && !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3),
-          "ICB_GPU and Common3 NO by default");
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) && why[0], "Metal3 reason: %s", why);
+    /* GPU encoding of ICBs is phase 2 and stays NO; Common3 does not wait for it */
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0), "ICB_GPU NO by default");
 }
 
 static void forced_on(void)
@@ -211,6 +223,8 @@ static void probes(void)
     struct nvg_claims k;
     nvg_claims_default(&k);
     char log[1024];
+    /* Common1 and Common2 are ON since K1 0645: the probe here makes them pending again to test the mechanism */
+    k.state[NVG_CLAIM_FAMILY_COMMON1] = k.state[NVG_CLAIM_FAMILY_COMMON2] = NVG_CLAIM_PENDING;
     int n = nvg_claims_probe(&k, "FAMILY_COMMON1, ASTC,BOGUS,,FAMILY_COMMON1", log, sizeof log);
     CHECK(n == 1, "probed %d", n);
     CHECK(strstr(log, "ASTC refused") && strstr(log, "BOGUS refused") && strstr(log, "NOT validated") && strstr(log, "already probed"), "log: %s", log);
@@ -248,8 +262,9 @@ static void real_device(void)
     char rep[4096];
     nvg_caps_report(c, &k, rep, sizeof rep);
     printf("test_caps on %s:\n%s", c->props.deviceName, rep);
-    for (unsigned i = 0; i < NFAM; i++) CHECK(!nvg_caps_supports_family(c, &k, families[i]), "family %lld on a real device", (long long)families[i]);
-    CHECK(nvg_caps_argument_buffers_tier(c, &k) == 0 && !nvg_caps_supports_bc(c, &k) && !nvg_caps_supports_astc(c, &k),
+    CHECK(!nvg_caps_supports_family(c, &k, NVG_MTL_FAMILY_METAL3), "Metal3 on a real device");
+    CHECK(nvg_caps_supports_bc(c, &k) == (c->texture_bc != 0), "real device: BC follows textureCompressionBC");
+    CHECK(nvg_caps_argument_buffers_tier(c, &k) == 0 && !nvg_caps_supports_astc(c, &k),
           "real device: pending claims stay NO");
     /* read-write textures are ON in the table (nvgm14-44): the answer is the driver's gate */
     int rw_gate = c->fragment_stores && c->storage_read_without_format && c->storage_write_without_format;
