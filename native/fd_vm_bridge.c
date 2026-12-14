@@ -15,6 +15,8 @@
 #include <stddef.h>
 #include <errno.h>
 #include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
 #include <limits.h>
 #include <stdio.h>
 #include "nvg_note.h"   /* refusals reach the unified log too */
@@ -128,7 +130,16 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
             fprintf(stderr,"NVG_VM_MMAP_FLAGS length=0x%zx prot=0x%x flags=0x%x fd=%d: NORESERVE/POPULATE dropped\n",length,prot,flags,fd);
         flags&=~0xc000;
     }
-    size_t n=rounded(length);int np=prot_native(prot);
+    size_t n=rounded(length);int np=prot_native(prot),jit=0;(void)jit;
+#ifdef MAP_JIT
+    /* NVIDIA's GL asks for small anonymous read-write-execute blocks for the code it generates (K1 diario 13-dic: Chess,
+     * 276 refusals of 0x2000 bytes prot=7, retried every ~256 calls). Darwin gives those as MAP_JIT pages; a process whose
+     * signature does not allow JIT gets them refused by the kernel, as before. NVG_VM_EXEC=0 keeps refusing them all. */
+    if(prot==7&&(flags&~0x40)==0x22&&fd==-1&&!off){
+        const char *x=getenv("NVG_VM_EXEC");
+        if(!x||strcmp(x,"0")){np=PROT_READ|PROT_WRITE|PROT_EXEC;jit=1;}
+    }
+#endif
     if(!n||n>PTRDIFF_MAX||sysconf(_SC_PAGESIZE)!=PAGE||np<0||
        (flags&~0x23)||((flags&3)!=1&&(flags&3)!=2)||off<0||off%PAGE){
         /* K1 24H241: said, so a refused guest mapping is seen in the unified log (nvg_note.h) */
@@ -137,6 +148,9 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
     }
     int nf=(flags&3)==1?MAP_SHARED:MAP_PRIVATE;
     if(flags&0x20){if(fd!=-1||off){fail(EINVAL);return MAP_FAILED;}nf|=MAP_ANON;}
+#ifdef MAP_JIT
+    if(jit)nf|=MAP_JIT;
+#endif
     else if(ordinary(fd,1))return MAP_FAILED;
     pthread_mutex_lock(&vm_lock);
     int i;for(i=0;i<LIMIT&&regions[i].length;i++){}
