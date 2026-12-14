@@ -8,7 +8,10 @@
  * usage: ws_gpu <jobs.tsv> <out.tsv> <mode: pipelines|run> <first job> QuartzCore=<metallib> SkyLight=<..> CoreImage=<..>
  * Writes one line per job: "<n>\t<kind>\t<lib>\t<function>\t<detail>\tPIPE OK|FAIL\tRUN OK|FAIL|SKIP|-\t<reason>".
  * Exit 0 = all jobs done; 3 = a command buffer failed (the caller restarts at the next job: a channel error can poison
- * the queue). NVG_MT_BUNDLE=<NVGMetal.bundle> uses that bundle instead of the system device. No sudo, no kexts. */
+ * the queue). NVG_MT_BUNDLE=<NVGMetal.bundle> uses that bundle instead of the system device. No sudo, no kexts.
+ * WS_GPU_DUMP=<dir> (pixel oracle): sampled textures start from a fixed ramp instead of zeros, and after each job that
+ * ran, the shared buffer (first 64 KiB), every writable texture and every color attachment are read back to
+ * <dir>/<n>_<k>_<pixelformat>_<w>x<h>.bin; tools/ws_gpu_diff.py compares two such dirs (normal boot against K1). */
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
 #include <stdio.h>
@@ -19,6 +22,85 @@ static id<MTLDevice> dev;
 static id<MTLCommandQueue> q;
 static NSMutableDictionary<NSString *, id<MTLLibrary>> *libs;
 static FILE *out;
+static const char *dump_dir;            /* WS_GPU_DUMP */
+static long cur_n;                      /* job being run */
+static NSMutableArray<id<MTLTexture>> *outs;   /* textures to read back after the job */
+
+/* bytes per pixel of the formats ws_gpu makes or the jobs ask for; 0 = not dumped */
+static NSUInteger bpp(MTLPixelFormat f)
+{
+    switch (f) {
+    case MTLPixelFormatA8Unorm: case MTLPixelFormatR8Unorm: return 1;
+    case MTLPixelFormatR16Float: case MTLPixelFormatRG8Unorm: return 2;
+    case MTLPixelFormatRGBA8Unorm: case MTLPixelFormatRGBA8Unorm_sRGB: case MTLPixelFormatBGRA8Unorm: case MTLPixelFormatBGRA8Unorm_sRGB:
+    case MTLPixelFormatRGB10A2Unorm: case MTLPixelFormatBGR10A2Unorm: case MTLPixelFormatR32Float: case MTLPixelFormatRG16Float:
+    case MTLPixelFormatDepth32Float: return 4;
+    case MTLPixelFormatRGBA16Float: case MTLPixelFormatRGBA16Unorm: case MTLPixelFormatRG32Float: return 8;
+    case MTLPixelFormatRGBA32Float: case MTLPixelFormatRGBA32Uint: case MTLPixelFormatRGBA32Sint: return 16;
+    default: return 0;
+    }
+}
+static NSUInteger slices(id<MTLTexture> t)
+{
+    NSUInteger n = t.arrayLength;
+    if (t.textureType == MTLTextureTypeCube || t.textureType == MTLTextureTypeCubeArray) n *= 6;
+    return n;
+}
+/* the input ramp: pixel (x, y) of slice z = (x/64, y/64, (z+1)/8, 1) in the texture's own kind of value */
+static void fill_ramp(id<MTLTexture> t)
+{
+    NSUInteger b = bpp(t.pixelFormat), w = t.width, h = t.height, d = t.depth, ns = slices(t);
+    if (!b || t.sampleCount > 1) return;
+    NSUInteger img = w * h * d * b;
+    id<MTLBuffer> src = [dev newBufferWithLength:img * ns options:MTLResourceStorageModeShared];
+    uint8_t *p = src.contents;
+    for (NSUInteger z = 0; z < d * ns; z++) for (NSUInteger y = 0; y < h; y++) for (NSUInteger x = 0; x < w; x++) {
+        uint8_t *px = p + ((z * h + y) * w + x) * b;
+        float v[4] = {x / 64.f, y / 64.f, (z % 8 + 1) / 8.f, 1.f};
+        switch (t.pixelFormat) {
+        case MTLPixelFormatRGBA16Float: for (int i = 0; i < 4; i++) { __fp16 hv = (__fp16)v[i]; memcpy(px + 2 * i, &hv, 2); } break;
+        case MTLPixelFormatRGBA32Uint: case MTLPixelFormatRGBA32Sint: { uint32_t u[4] = {(uint32_t)x, (uint32_t)y, (uint32_t)z + 1, 1}; memcpy(px, u, 16); break; }
+        case MTLPixelFormatRGBA32Float: memcpy(px, v, 16); break;
+        case MTLPixelFormatDepth32Float: { float f = (x + y) / 128.f; memcpy(px, &f, 4); break; }
+        default: return;
+        }
+    }
+    id<MTLCommandBuffer> cb = [q commandBuffer];
+    id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+    for (NSUInteger s = 0; s < ns; s++)
+        [bl copyFromBuffer:src sourceOffset:s * img sourceBytesPerRow:w * b sourceBytesPerImage:w * h * b sourceSize:MTLSizeMake(w, h, d)
+                 toTexture:t destinationSlice:s destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [bl endEncoding]; [cb commit]; [cb waitUntilCompleted];
+}
+static void dump_bytes(NSUInteger k, MTLPixelFormat f, NSUInteger w, NSUInteger h, const void *p, size_t len)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%ld_%lu_%lu_%lux%lu.bin", dump_dir, cur_n, (unsigned long)k, (unsigned long)f, (unsigned long)w, (unsigned long)h);
+    FILE *o = fopen(path, "wb"); if (!o) return;
+    fwrite(p, 1, len, o); fclose(o);
+}
+static id<MTLBuffer> zero_buffer(void);
+/* after a job that completed: read back the shared buffer and every texture in outs */
+static void dump_outputs(void)
+{
+    if (!dump_dir) return;
+    dump_bytes(0, MTLPixelFormatInvalid, 65536, 1, zero_buffer().contents, 65536);
+    NSUInteger k = 1;
+    for (id<MTLTexture> t in outs) {
+        NSUInteger b = bpp(t.pixelFormat), w = t.width, h = t.height, d = t.depth, ns = slices(t);
+        if (!b || t.sampleCount > 1) { k++; continue; }
+        NSUInteger img = w * h * d * b;
+        id<MTLBuffer> dst = [dev newBufferWithLength:img * ns options:MTLResourceStorageModeShared];
+        id<MTLCommandBuffer> cb = [q commandBuffer];
+        id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+        for (NSUInteger s = 0; s < ns; s++)
+            [bl copyFromTexture:t sourceSlice:s sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(w, h, d)
+                       toBuffer:dst destinationOffset:s * img destinationBytesPerRow:w * b destinationBytesPerImage:w * h * b];
+        [bl endEncoding]; [cb commit]; [cb waitUntilCompleted];
+        if (cb.status == MTLCommandBufferStatusCompleted) dump_bytes(k, t.pixelFormat, w, h * d * ns, dst.contents, img * ns);
+        k++;
+    }
+}
 
 static MTLDataType dtype(NSString *t, size_t *size)
 {
@@ -104,7 +186,9 @@ static id<MTLTexture> texture_for(id<MTLTextureBinding> t, BOOL write)
     if (t.textureType == MTLTextureType2DMultisample || t.textureType == MTLTextureType2DMultisampleArray) d.sampleCount = 4;
     d.storageMode = MTLStorageModePrivate;
     d.usage = MTLTextureUsageShaderRead | (write ? MTLTextureUsageShaderWrite : 0);
-    return [dev newTextureWithDescriptor:d];
+    id<MTLTexture> tex = [dev newTextureWithDescriptor:d];
+    if (dump_dir && tex) { fill_ramp(tex); if (write) [outs addObject:tex]; }
+    return tex;
 }
 static id<MTLSamplerState> sampler(void)
 {
@@ -177,7 +261,7 @@ static int run_kernel(NSString *lib, NSString *name, NSString *fc, BOOL exec, NS
     [en dispatchThreadgroups:MTLSizeMake(2, 2, 1) threadsPerThreadgroup:MTLSizeMake(w, h, 1)];
     [en endEncoding];
     NSString *err = finish(cb);
-    *run = err ? @"FAIL" : @"OK"; if (err) *why = err;
+    *run = err ? @"FAIL" : @"OK"; if (err) *why = err; else dump_outputs();
     return !err ? 0 : [err isEqualToString:@"HANG"] ? 5 : 3;
 }
 
@@ -210,6 +294,7 @@ static int run_render(NSString *lib, NSString *vname, NSString *vfc, NSString *f
         MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:d.colorAttachments[i].pixelFormat width:64 height:64 mipmapped:NO];
         td.usage = MTLTextureUsageRenderTarget; td.storageMode = MTLStorageModePrivate;
         rp.colorAttachments[i].texture = [dev newTextureWithDescriptor:td];
+        if (dump_dir && rp.colorAttachments[i].texture) [outs addObject:rp.colorAttachments[i].texture];
         rp.colorAttachments[i].loadAction = MTLLoadActionClear; rp.colorAttachments[i].storeAction = MTLStoreActionStore;
     }
     id<MTLCommandBuffer> cb = [q commandBuffer];
@@ -227,7 +312,7 @@ static int run_render(NSString *lib, NSString *vname, NSString *vfc, NSString *f
     [en drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
     [en endEncoding];
     NSString *err = finish(cb);
-    *run = err ? @"FAIL" : @"OK"; if (err) *why = err;
+    *run = err ? @"FAIL" : @"OK"; if (err) *why = err; else dump_outputs();
     return !err ? 0 : [err isEqualToString:@"HANG"] ? 5 : 3;
 }
 
@@ -251,6 +336,7 @@ int main(int argc, char **argv)
         if (!dev) { fprintf(stderr, "ws_gpu: no Metal device\n"); return 2; }
         fprintf(stderr, "ws_gpu: device %s (%s)\n", dev.name.UTF8String, NSStringFromClass([(id)dev class]).UTF8String);
         q = [dev newCommandQueue];
+        dump_dir = getenv("WS_GPU_DUMP"); outs = [NSMutableArray new];
         libs = [NSMutableDictionary new];
         for (int i = 5; i < argc; i++) {
             NSArray *kv = [@(argv[i]) componentsSeparatedByString:@"="]; NSError *e = nil;
@@ -287,6 +373,7 @@ int main(int argc, char **argv)
                 /* every job starts from zeros: the shared buffer is bound read-write, and an earlier kernel's output left in it
                  * (counts, strides) made later kernels run on garbage (the three "hangs" of 12-dic did not reproduce alone) */
                 memset(zero_buffer().contents, 0, zero_buffer().length);
+                cur_n = n; [outs removeAllObjects];
                 if ([c[0] isEqualToString:@"K"]) {
                     rc = run_kernel(c[1], c[2], c[4], exec, &pipe, &run, &why);
                     emit(n, @[@"K", c[1], c[2]], [NSString stringWithFormat:@"%@", c[3]], pipe, run, why);
