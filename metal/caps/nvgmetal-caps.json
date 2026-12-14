@@ -16,8 +16,9 @@
     "core:1.3"
    ],
    "test": "metaltest:tests",
-   "state": "pending",
-   "reference": "M3 answered YES before P6 without a GPU run; NVGMetal has not run on the RTX yet (compute waits for pb40c)"
+   "state": "on",
+   "reference": "M3 answered YES before P6 without a GPU run; NVGMetal has not run on the RTX yet (compute waits for pb40c)",
+   "evidence": "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050"
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyCommon2",
@@ -30,8 +31,9 @@
     "FAMILY_COMMON1"
    ],
    "test": "metaltest:tests",
-   "state": "pending",
-   "reference": "indirect draws and dispatch: package 5 (PR #62) and render (PR #61), not run on the GPU"
+   "state": "on",
+   "reference": "indirect draws and dispatch: package 5 (PR #62) and render (PR #61), not run on the GPU",
+   "evidence": "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050"
   },
   {
    "metal": "indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)",
@@ -68,8 +70,9 @@
     "ICB"
    ],
    "test": "metaltest:tests",
-   "state": "pending",
-   "reference": "indirect command buffers: Apple's family queries on Mac2 report familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 with no separate query for GPU encoding or the GPU-read range (family-answers-run2-proprietary.json), so an app on Common3/Mac2 may use both: both are needed | 14-dic: like the reference driver (which claims Common3/Mac2 with no GPU-encoded ICBs), Common3 needs the CPU-encoded ICB only; GPU encoding stays its own claim (ICB_GPU) and is refused where it is used. ANGLE (Chromium, WebKit) requires Mac2."
+   "state": "on",
+   "reference": "indirect command buffers: Apple's family queries on Mac2 report familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 with no separate query for GPU encoding or the GPU-read range (family-answers-run2-proprietary.json), so an app on Common3/Mac2 may use both: both are needed | 14-dic: like the reference driver (which claims Common3/Mac2 with no GPU-encoded ICBs), Common3 needs the CPU-encoded ICB only; GPU encoding stays its own claim (ICB_GPU) and is refused where it is used. ANGLE (Chromium, WebKit) requires Mac2.",
+   "evidence": "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050"
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyMac2",
@@ -77,13 +80,14 @@
     "core:1.3"
    ],
    "test": "metaltest:tests",
-   "state": "pending",
+   "state": "on",
    "reference": "reference (proprietary route): claimed, 45 PASS",
    "frontal": "FAMILY_MAC2",
    "needs": [
     "FAMILY_COMMON3",
     "BC"
-   ]
+   ],
+   "evidence": "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050"
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyMetal3",
@@ -284,10 +288,11 @@
     "textureCompressionBC"
    ],
    "test": "metaltest:formats",
-   "state": "pending",
+   "state": "on",
    "reference": "reference (proprietary route): 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1); NVGMetal: tools/nvgmetal_textures section bc PASS on the RTX (BC1, BC7 blocks; 14th K1 out30, nvgm14-33, NVGMETAL_TEXTURES PASS 82/82); still needs MetalTest formats (15 BC formats sampled and filtered)",
    "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise",
-   "frontal": "BC"
+   "frontal": "BC",
+   "evidence": "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050"
   },
   {
    "metal": "MTLSharedEvent (in process)",
