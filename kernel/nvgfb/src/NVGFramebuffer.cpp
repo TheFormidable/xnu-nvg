@@ -1225,6 +1225,17 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     if (realloc) releaseAperture();
     const bool quieted = !wasLit && console_quiet_first(this);
     enum nvgfb_status s = nvgfb_light(fD, di, mi);
+    /* a flip still on its way (WindowServer presents at the display's rate): let it latch, ~50 ms at most, rather than
+     * refuse the mode (K1 14-dic: a 60 Hz change answered "flip pending at light" and the old mode stayed). The flip
+     * events reach fFlipEvents outside the gate; they are taken here as gFlipDone would. */
+    for (int t = 0; s == NVGFB_ERR_FLIP_BUSY && t < 25 && !fStopping; t++) {
+        IOSleep(2);
+        for (SInt32 n = OSAddAtomic(0, &fFlipEvents); n > 0; n--) {
+            OSDecrementAtomic(&fFlipEvents);
+            if (fOpened) nvgfb_flip_event(fD, fVblStampNs);
+        }
+        s = nvgfb_light(fD, di, mi);
+    }
     if (s != NVGFB_OK) {
         if (quieted) console_quiet_undo(this);
         FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step);
