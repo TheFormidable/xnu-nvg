@@ -18,6 +18,9 @@ void nvg_texture_destroy(struct nvg_device *, struct nvg_texture *) __attribute_
 void nvg_blit_copy_texture(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3], const uint32_t[3],
                            struct nvg_texture *, uint32_t, uint32_t, const uint32_t[3]) __attribute__((weak));
 void nvg_stage_set_texture(struct nvg_cmd *, int, uint32_t, struct nvg_texture *) __attribute__((weak));
+int nvg_texture_create_view(struct nvg_device *, struct nvg_texture *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                            struct nvg_texture **, char *, size_t) __attribute__((weak));
+VkImageView nvg_texture_sampled_view(const struct nvg_texture *) __attribute__((weak));
 void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
 int nvg_texture_is_linear(const struct nvg_texture *) __attribute__((weak));
 
@@ -116,6 +119,9 @@ struct rdev {
     PFN_vkCmdBeginQuery CmdBeginQuery;
     PFN_vkCmdEndQuery CmdEndQuery;
     PFN_vkCmdCopyQueryPoolResults CmdCopyQueryPoolResults;
+    /* framebuffer fetch without copies (caps.fetch_local): spelled out, local_read is newer than some headers */
+    void (*CmdSetAttachmentFeedbackLoopEnableEXT)(VkCommandBuffer, VkImageAspectFlags);
+    PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
 };
 
 #define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
@@ -137,6 +143,10 @@ static void *rdev_make(struct nvg_device *d)
         if (!*p) return r;   /* layout stays VK_NULL_HANDLE: the render package reports it */
     RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
+    if (d->caps.fetch_local) {
+        r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
+        RPA(CmdPipelineBarrier2);
+    }
     r->family = d->caps.queue_family;
     r->resolve.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES;
     PFN_vkGetPhysicalDeviceProperties2 get_props =
@@ -397,7 +407,13 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
         VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
         VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE };
     /* a patch list has its own topology class: the last two states (topology, restart) are not dynamic then */
-    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, (uint32_t)(sizeof dyn / sizeof *dyn) - (tess ? 2u : 0u), dyn };
+    /* a pipeline that reads attachments takes the feedback loop as dynamic state (fetch without copies): the encoder turns it on
+     * for its draws; the others keep the state list they were validated with */
+    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 1];
+    uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess ? 2u : 0u);
+    memcpy(dynf, dyn, ndyn * sizeof *dyn);
+    if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
+    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
     VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, &vi, &ia, tess ? &ts : NULL, &vp, &rz, &ms,
@@ -533,7 +549,10 @@ struct rcmd {
     VkPipeline bound;
     int pipe_checked;
     struct nvg_texture *fscratch[8];   /* framebuffer fetch: the copy of colour attachment n a draw reads (2D array, the attachment's size) */
+    struct nvg_texture *fview[8];      /* ... or, without copies (caps.fetch_local), a 2D array view of attachment n itself (its level and slices) */
+    VkImageView fview_of[8];           /* the attachment view fview[n] was made for (a new pass or attachment makes it again) */
     int fetch_valid;                   /* the copies hold what the attachments hold now: no draw has been recorded since */
+    int floop_valid;                   /* without copies: no draw recorded since the last by-region barrier of the segment */
     struct nvg_depth_stencil_desc ds;
     VkViewport viewport; VkRect2D scissor;
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
@@ -570,6 +589,7 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
         r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
     free(x->vis_pools); free(x->vis);
     for (int i = 0; i < 8; i++) if (x->fscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fscratch[i]);   /* once the GPU is done with them */
+    for (int i = 0; i < 8; i++) if (x->fview[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fview[i]);
     for (size_t i = 0; i < x->nstandins; i++) nvg_texture_destroy(d, x->standins[i].t);
     free(x->standins);
     free(x->uses); free(x->hash);
@@ -743,7 +763,7 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
 
 static void state_defaults(struct rcmd *x)
 {
-    x->pipe = NULL; x->pipe_checked = 0; x->fetch_valid = 0;
+    x->pipe = NULL; x->pipe_checked = 0; x->fetch_valid = 0; x->floop_valid = 0;
     nvg_depth_stencil_default(&x->ds);
     x->viewport = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
     x->scissor = (VkRect2D){ { 0, 0 }, x->extent };
@@ -1492,6 +1512,61 @@ static const uint8_t prim_class[5] = { NVG_TOPO_POINT, NVG_TOPO_LINE, NVG_TOPO_L
  * binds that at the fragment texture slot the shader reads it at (air2nvvm turns [[color(n)]] into a texel load at the
  * pixel's position, layer = the fragment's layer). The scratch images live as long as the command buffer; the copies
  * are made again only when a draw was recorded since the last ones. The slot is the encoder's binding from here on. */
+/* Framebuffer fetch without copies (caps.fetch_local, NVG_FETCH_LOCAL=1; docs/ADAPTADORES.md): the same texel load reads a 2D array
+ * view of the attachment itself (its level and slices), which the segment then holds in GENERAL (the tracker sees the attachment
+ * read as a texture too); the pipeline has the feedback loop as dynamic state and the draw turns it on; a draw recorded since
+ * the last fetch is made visible by a by-region barrier inside the pass (dynamic_rendering_local_read), so the pass is never
+ * split and nothing is copied. 1 done, 0 when this draw has to take the copies (no view of that attachment), -1 failed. */
+static int fetch_local(struct rcmd *x, const struct nvg_render_pipeline *p)
+{
+    struct nvg_cmd *c = x->c;
+    if (!c->d->caps.fetch_local || !nvg_texture_create_view || !nvg_texture_sampled_view || !x->r->CmdSetAttachmentFeedbackLoopEnableEXT || !x->r->CmdPipelineBarrier2)
+        return 0;
+    for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
+        uint32_t n = (uint32_t)__builtin_ctz(m);
+        struct att *a = &x->color[n];
+        /* no such attachment or a multisample one: fetch_prepare refuses the draw with the reason; a stand-in (its contents
+         * go back to the linear texture at the end) keeps the copies */
+        if (n >= x->ncolor || !a->tex || a->tex->desc.sample_count > 1 || a->linear) return 0;
+        if (x->fview[n] && x->fview_of[n] == a->view) continue;
+        if (x->fview[n]) { nvg_texture_destroy(c->d, x->fview[n]); x->fview[n] = NULL; x->fview_of[n] = VK_NULL_HANDLE; }
+        char why[160];
+        struct nvg_texture *v = NULL;
+        if (nvg_texture_create_view(c->d, a->tex, a->tex->desc.pixel_format, NVG_TEX_2D_ARRAY, a->level, 1, a->base, a->nlay, 0, &v, why, sizeof why))
+            return 0;
+        if (!nvg_texture_sampled_view(v)) { nvg_texture_destroy(c->d, v); return 0; }   /* a format the device cannot sample */
+        x->fview[n] = v; x->fview_of[n] = a->view;
+    }
+    for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
+        uint32_t n = (uint32_t)__builtin_ctz(m);
+        nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, p->desc.fetch_slot[n], x->fview[n]);
+    }
+    return c->error ? -1 : 1;
+}
+
+static uint64_t fetch_copy_draws, fetch_local_draws;   /* nvg_render_fetch_counts */
+void nvg_render_fetch_counts(uint64_t *copies, uint64_t *local)
+{
+    *copies = __atomic_load_n(&fetch_copy_draws, __ATOMIC_RELAXED);
+    *local = __atomic_load_n(&fetch_local_draws, __ATOMIC_RELAXED);
+}
+
+/* in the pass, before a draw that reads its attachments themselves: what earlier draws (or the load) wrote is visible to it */
+static void fetch_local_record(struct rcmd *x, VkCommandBuffer cb)
+{
+    if (!x->floop_valid) {
+        VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT };
+        VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL,
+                                VK_DEPENDENCY_BY_REGION_BIT | (VkDependencyFlags)0x8 /* VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT */,
+                                1, &mb, 0, NULL, 0, NULL };
+        x->r->CmdPipelineBarrier2(cb, &di);
+        x->floop_valid = 1;
+    }
+    x->r->CmdSetAttachmentFeedbackLoopEnableEXT(cb, VK_IMAGE_ASPECT_COLOR_BIT);
+}
+
 static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
 {
     struct nvg_cmd *c = x->c;
@@ -1589,10 +1664,16 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     VkPipeline vp;
     VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3, &vp, why, sizeof why);
     if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
-    if (p->desc.fetch_mask && fetch_prepare(x, p)) return VK_NULL_HANDLE;
-    x->fetch_valid = 0;   /* this draw writes the attachments */
+    int local = 0;
+    if (p->desc.fetch_mask) {
+        local = fetch_local(x, p);
+        if (local < 0 || (!local && fetch_prepare(x, p))) return VK_NULL_HANDLE;
+        __atomic_add_fetch(local ? &fetch_local_draws : &fetch_copy_draws, 1, __ATOMIC_RELAXED);
+    }
     VkCommandBuffer cb = segment(x);
     if (!cb) return VK_NULL_HANDLE;
+    if (local) fetch_local_record(x, cb);
+    x->fetch_valid = 0; x->floop_valid = 0;   /* this draw writes the attachments */
     struct nvg_device *d = c->d;
     struct rdev *r = x->r;
     if (vp != x->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vp); x->bound = vp; }

@@ -268,4 +268,7 @@ int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint
 /* sets: argument sets made; sets_reused: draws that kept the last set with the packages' bindings (the same writes) */
 struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped, breaks, sets_reused; };
 struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c);
+/* Draws that read [[color(n)]] so far in this process: through copies of the attachments, and without copies (caps.fetch_local) */
+void nvg_render_fetch_counts(uint64_t *copies, uint64_t *local);
+
 #endif
