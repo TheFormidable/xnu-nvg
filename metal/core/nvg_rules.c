@@ -53,7 +53,7 @@ static struct nvg_check nvg_format_class_check(const struct nvg_format *f)
     case NVG_FMT_PVRTC:
         return nvg_verdict_(NVG_UNSUPPORTED, "PVRTC: only Apple GPU families decode it; this device claims none");
     case NVG_FMT_APPLE:
-        return nvg_verdict_(NVG_UNSUPPORTED, "format exists only on Apple GPU families (packed 16-bit, R8/RG8 sRGB, XR); "
+        return nvg_verdict_(NVG_UNSUPPORTED, "format exists only on Apple GPU families (RG8 sRGB, extended range XR); "
                                         "this device claims none");
     case NVG_FMT_YUV:
         return nvg_verdict_(NVG_UNSUPPORTED, "GBGR422/BGRG422: no packed 422 format among those the driver reported (n8)");
