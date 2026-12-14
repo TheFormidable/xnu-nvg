@@ -112,11 +112,13 @@ static NVGDecoder *st_base(NVGObjectRef o) { return CMBaseObjectGetDerivedStorag
 
 static CFNumberRef num(int32_t v) { return CFNumberCreate(NULL, kCFNumberSInt32Type, &v); }
 
-/* Does the client's destination format name pf (a number or an array of them)? */
+/* Does the client's destination take pf: it names pf (a number or an array of them), or no format at all (AVPlayerLayer, so
+ * QuickTime: only IOSurfaceCoreAnimationCompatibility, K1 14-dic; without it in our buffers VideoToolbox copies every frame)? */
 static int dst_takes(CFDictionaryRef dst, uint32_t pf)
 {
-    CFTypeRef f = dst ? CFDictionaryGetValue(dst, kCVPixelBufferPixelFormatTypeKey) : NULL;
-    if (!f) return 0;
+    if (!dst) return 0;
+    CFTypeRef f = CFDictionaryGetValue(dst, kCVPixelBufferPixelFormatTypeKey);
+    if (!f) return 1;
     if (CFGetTypeID(f) == CFNumberGetTypeID()) { int32_t v = 0; return CFNumberGetValue(f, kCFNumberSInt32Type, &v) && (uint32_t)v == pf; }
     if (CFGetTypeID(f) != CFArrayGetTypeID()) return 0;
     for (CFIndex i = 0; i < CFArrayGetCount(f); i++) {
