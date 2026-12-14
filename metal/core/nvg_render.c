@@ -591,6 +591,8 @@ struct att {   /* one attachment of the pass as Vulkan begins it */
 struct standin { struct nvg_texture *t; unsigned pass; };
 struct use_slot { uint64_t key; uint32_t index; };
 struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
+struct vis_gpu;
+static void vis_gpu_free(struct vis_gpu *g);
 struct rcmd {
     struct nvg_cmd *c;
     struct rdev *r;
@@ -611,6 +613,7 @@ struct rcmd {
     struct nvg_buffer *via;                                     /* this pass's (split_ds_begin) */
     unsigned pass;
     const struct nvg_buffer *vis_buffer;
+    struct vis_gpu *vis_gpu;         /* a Private buffer's accumulated offsets: summed by a kernel once the encoder ends */
     struct vis_query *vis; size_t nvis, capvis, vis_pass, vis_segment;
     VkQueryPool *vis_pools; size_t npools, cappools;
     uint32_t vp_empty;               /* bit i: viewport i had a zero width or height (its draws get an empty scissor) */
@@ -670,6 +673,7 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     free(x->standins);
     for (size_t i = 0; i < x->nvias; i++) nvg_buffer_destroy(d, x->vias[i]);
     free(x->vias);
+    vis_gpu_free(x->vis_gpu);
     free(x->uses); free(x->hash);
     free(x);
 }
@@ -1150,6 +1154,18 @@ void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset
     visibility_begin(x, offset, flags);
 }
 
+/* Private result buffer: the queries go to a GPU-only scratch buffer and nvg_vis_sum (the kernel the frontal registers,
+ * AIR through the same compiler as any Metal kernel) writes each group's sum after the encoder ends. desc: the group
+ * count, then per group the result's uint64 index, its first scratch slot and its query count. */
+struct vis_gpu { struct nvg_device *d; struct nvg_buffer *scratch, *desc; const struct nvg_buffer *vis_dst; uint32_t n; };
+static void vis_gpu_free(struct vis_gpu *g)
+{
+    if (!g) return;
+    nvg_buffer_destroy(g->d, g->scratch); nvg_buffer_destroy(g->d, g->desc);
+    free(g);
+}
+static void vis_gpu_done(void *ctx, struct nvg_cb *cb) { (void)cb; vis_gpu_free(ctx); }
+
 struct vis_sum { struct nvg_device *d; struct nvg_buffer *scratch; uint8_t *dst; uint64_t dst_len; size_t n;
                  struct { uint64_t off; uint32_t first, count; } g[]; };
 static void vis_sum_done(void *ctx, struct nvg_cb *cb)
@@ -1171,8 +1187,8 @@ static void vis_sum_done(void *ctx, struct nvg_cb *cb)
 /* The pass's results go to the visibility buffer once its last segment ended (on the primary, outside rendering). An
  * offset with one query gets it copied in place; an offset with several gets each copied to a staging buffer and their
  * sum written by the CPU when the command buffer completes, before the app's completion handlers and before
- * waitUntilCompleted returns. That needs a CPU view of the buffer (Shared or Managed); a Private buffer with an
- * accumulated offset stays refused with the reason. */
+ * waitUntilCompleted returns. A Private buffer (no CPU view) gets the sums from a kernel dispatched after the encoder
+ * ends (struct vis_gpu); a device whose frontal registered no such kernel refuses it with the reason. */
 static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
 {
     struct nvg_cmd *c = x->c;
@@ -1187,21 +1203,34 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
         if (seen > 1) { nextra++; if (!before) ngroups++; }
     }
     struct vis_sum *sum = NULL;
+    struct vis_gpu *gpu = NULL;
     if (ngroups) {
-        if (!x->vis_buffer->contents) {
+        if (!x->vis_buffer->contents && !c->d->vis_sum_kernel) {
             nvg_cmd_fail(c, -1, "visibility: an offset used more than once in a pass accumulates; with a Private result "
-                                "buffer that sum needs a GPU pass NVGMetal does not have (use Shared or Managed)");
+                                "buffer that sum needs the nvg_vis_sum kernel, which this device has not (use Shared or Managed)");
             return;
         }
         sum = calloc(1, sizeof *sum + ngroups * sizeof sum->g[0]);
-        if (!sum || nvg_buffer_create_staging(c->d, nextra * 8, &sum->scratch)) {
+        if (!sum) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation"); return; }
+        if (!x->vis_buffer->contents) {
+            if (!(gpu = calloc(1, sizeof *gpu))) { free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation"); return; }
+            gpu->d = c->d; gpu->vis_dst = x->vis_buffer;
+            if (nvg_buffer_create(c->d, nextra * 8, NVG_STORAGE_PRIVATE, &gpu->scratch) ||
+                nvg_buffer_create_staging(c->d, 4 + 12 * (uint64_t)ngroups, &gpu->desc)) {
+                vis_gpu_free(gpu); free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation scratch"); return;
+            }
+            sum->scratch = gpu->scratch;
+        } else if (nvg_buffer_create_staging(c->d, nextra * 8, &sum->scratch)) {
             free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation staging"); return;
         }
         sum->d = c->d; sum->dst = x->vis_buffer->contents; sum->dst_len = x->vis_buffer->length;
     }
     struct nvg_hz_use u[2] = { { x->vis_buffer->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 },
                                { sum ? sum->scratch->rid : 0, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
-    if (nvg_cmd_point(c, u, sum ? 2 : 1)) { if (sum) { nvg_buffer_destroy(c->d, sum->scratch); free(sum); } return; }
+    if (nvg_cmd_point(c, u, sum ? 2 : 1)) {
+        if (gpu) vis_gpu_free(gpu); else if (sum) nvg_buffer_destroy(c->d, sum->scratch);
+        free(sum); return;
+    }
     if (sum) {   /* the staging buffer may be a recycled one whose last reads the tracker no longer knows (new rid) */
         VkMemoryBarrier2 wb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
                                 VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT };
@@ -1232,6 +1261,17 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
             slot++; sum->g[g].count++;
         }
     }
+    if (gpu) {   /* the kernel reads the scratch slots after the encoder ends; the tracker orders the copies before it */
+        uint32_t *w = gpu->desc->contents;
+        w[0] = gpu->n = (uint32_t)sum->n;
+        for (size_t g = 0; g < sum->n; g++) {
+            w[1 + 3 * g] = (uint32_t)(sum->g[g].off / 8); w[2 + 3 * g] = sum->g[g].first; w[3 + 3 * g] = sum->g[g].count;
+        }
+        free(sum);
+        vis_gpu_free(x->vis_gpu);
+        x->vis_gpu = gpu;
+        return;
+    }
     if (sum) {
         VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                                 VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT };
@@ -1241,6 +1281,23 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
             nvg_buffer_destroy(c->d, sum->scratch); free(sum);
             nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation handler");
         }
+    }
+}
+
+/* after the encoder: one thread per accumulated offset, in a compute encoder of NVGMetal's own */
+static void visibility_gpu_sum(struct nvg_cmd *c, struct vis_gpu *g)
+{
+    if (c->error || nvg_compute_begin(c)) { vis_gpu_free(g); if (!c->error) nvg_cmd_fail(c, -1, "visibility sum: an encoder is open"); return; }
+    nvg_compute_set_kernel(c, c->d->vis_sum_kernel);
+    nvg_compute_set_buffer(c, 0, g->scratch, 0);
+    nvg_compute_set_buffer(c, 1, g->vis_dst, 0);
+    nvg_compute_set_buffer(c, 2, g->desc, 0);
+    const uint32_t threads[3] = { g->n, 1, 1 }, tg[3] = { 32, 1, 1 };
+    int r = nvg_compute_dispatch_threads(c, threads, tg);
+    nvg_compute_end(c);
+    if (r || c->error || nvg_cb_on_completed(c->cb, vis_gpu_done, g)) {
+        vis_gpu_free(g);   /* deferred destroy: the GPU may still read them */
+        if (!c->error) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility sum");
     }
 }
 
@@ -1403,6 +1460,9 @@ void nvg_render_end(struct nvg_cmd *c)
     x->active = 0;
     x->pipe = NULL;
     nvg_cmd_args_encoder_end(c);
+    struct vis_gpu *g = x->vis_gpu;
+    x->vis_gpu = NULL;
+    if (g) visibility_gpu_sum(c, g);
 }
 
 /* ---- state -------------------------------------------------------------------------------------------------------------- */

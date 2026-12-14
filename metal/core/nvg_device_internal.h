@@ -115,6 +115,7 @@ struct deferred {
 };
 
 struct nvg_device {
+    struct nvg_kernel *vis_sum_kernel;   /* nvg_device_set_vis_sum_kernel: the frontal's, for a Private visibility sum */
     VkInstance instance;
     VkPhysicalDevice phys;
     VkDevice dev;

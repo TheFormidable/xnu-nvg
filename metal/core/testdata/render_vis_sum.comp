@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0
+// Host stand-in of metal/shader/builtin/nvg_vis_sum.ll (test_render.c, t_visibility): the same arguments through the
+// address table (set 0 binding 640) and the push words. buffer(0) ulong src[], buffer(1) ulong dst[],
+// buffer(2) uint desc[] = { n, then per group: dst index, first, count }; one thread per group.
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x_id = 0, local_size_y_id = 1, local_size_z_id = 2) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer U64 { uint64_t v[]; };
+layout(set = 0, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+layout(push_constant, std430) uniform Push { uint w[12]; } pc;
+uint64_t entry(uint n) { uvec4 q = table.a[n >> 1]; return packUint2x32((n & 1u) == 0u ? q.xy : q.zw); }
+void main() {
+    uint i = gl_GlobalInvocationID.x + pc.w[3];
+    U64 src = U64(entry(0)), dst = U64(entry(1)); U32 desc = U32(entry(2));
+    if (i >= desc.v[0]) return;
+    uint w = desc.v[1 + 3 * i], f = desc.v[2 + 3 * i], n = desc.v[3 + 3 * i];
+    uint64_t s = 0ul;
+    for (uint k = 0u; k < n; k++) s += src.v[f + k];
+    dst.v[w] = s;
+}

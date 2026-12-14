@@ -79,6 +79,8 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSE
 @end
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error);
+struct nvg_kernel *NVGMTLBuiltinKernelCreate(NVGMTLDevice *device, const void *air, size_t air_len, const char *entry, void **ctx);
+void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void *ctx);
 
 /* Every resource is tracked, so a fence inside one queue has nothing left to order (NVGMTLCommands.m) */
 @interface NVGMTLFence : NSObject <MTLFence>

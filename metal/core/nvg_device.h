@@ -186,6 +186,10 @@ void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k);
  * none. VK_ERROR_FEATURE_NOT_PRESENT when the size or the threadgroup memory exceeds the device's limits. */
 VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const uint32_t *tg_len, VkPipeline *out);
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k);
+/* The kernel the render encoder dispatches to add a visibility offset used more than once in a pass when the result
+ * buffer is Private (nvg_vis_sum: buffer 0 the query results, 1 the result buffer, 2 the groups; one thread per group).
+ * The caller keeps it until the device is destroyed; NULL leaves that case refused. */
+void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k);
 
 /* ---- regions of a dispatch ----------------------------------------------------------------------------------------- */
 struct nvg_region {

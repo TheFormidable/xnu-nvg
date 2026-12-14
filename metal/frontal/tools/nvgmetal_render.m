@@ -22,6 +22,9 @@
  *             The same at 128x128 and 256x256 (name@128, name@256), and at 128x128 with cube's BGRA8 pipeline (name@128bgra);
  *             cube-* also print what their depth attachment holds after the draw; cube-zwrite is cube-cull with depth
  *             writes (Always): the depth the GPU computes for the faces (0.5 - 0.5 z, between 0.07 and 0.93 here).
+ *   visibility-private  64x64, two full-target quads under Counting at offset 0 (accumulated: the core's nvg_vis_sum
+ *             kernel on the GPU) and one at 8, into a Private buffer read back by a blit: 2*4096 and 4096 samples;
+ *             visibility-shared is the same into a Shared buffer (the CPU sum), for comparison
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -411,6 +414,42 @@ int main(int argc, char **argv)
             depth_sections(d, q, zp, 256, 0);
         }
         if (cube) depth_sections(d, q, cube, 128, 1);   /* cube's own pipeline: BGRA8 + Depth32Float */
+        /* ---- visibility: an offset used twice accumulates, in a Private and in a Shared buffer ---- */
+        for (int shared = 0; tri && shared < 2; shared++) {
+            NSString *name = shared ? @"visibility-shared" : @"visibility-private";
+            const struct vtx Q[6] = { { -1, -1, 0.5f, 1, 1, 0, 0, 1 }, { 1, -1, 0.5f, 1, 1, 0, 0, 1 }, { -1, 1, 0.5f, 1, 1, 0, 0, 1 },
+                                      { -1, 1, 0.5f, 1, 1, 0, 0, 1 }, { 1, -1, 0.5f, 1, 1, 0, 0, 1 }, { 1, 1, 0.5f, 1, 1, 0, 0, 1 } };
+            id<MTLBuffer> vb = [d newBufferWithBytes:Q length:sizeof Q options:MTLResourceStorageModeShared];
+            id<MTLBuffer> vis = [d newBufferWithLength:16 options:shared ? MTLResourceStorageModeShared : MTLResourceStorageModePrivate];
+            id<MTLBuffer> out = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+            id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+            MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+            rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+            rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+            rp.visibilityResultBuffer = vis;
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+            [e setRenderPipelineState:tri];
+            [e setVertexBuffer:vb offset:0 atIndex:0];
+            [e setVertexBytes:identity length:sizeof identity atIndex:1];
+            [e setFragmentBytes:white length:sizeof white atIndex:0];
+            [e setVisibilityResultMode:MTLVisibilityResultModeCounting offset:0];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            [e setVisibilityResultMode:MTLVisibilityResultModeCounting offset:8];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            [e setVisibilityResultMode:MTLVisibilityResultModeCounting offset:0];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            [e setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+            [e endEncoding];
+            id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
+            [b copyFromBuffer:vis sourceOffset:0 toBuffer:out destinationOffset:0 size:16];
+            [b endEncoding];
+            if (!commit(cb, name)) continue;
+            const uint64_t *r = out.contents;
+            printf("%s: offset 0 = %llu (want 8192), offset 8 = %llu (want 4096)\n", name.UTF8String,
+                   (unsigned long long)r[0], (unsigned long long)r[1]);
+            check(r[0] == 8192 && r[1] == 4096, [NSString stringWithFormat:@"%@: %llu %llu", name, (unsigned long long)r[0], (unsigned long long)r[1]]);
+        }
         printf("NVGMETAL_RENDER %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed ? 1 : 0;
     }
