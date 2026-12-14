@@ -1,0 +1,3 @@
+Tanda 0647 (sin instalar). bc3.m: 0646 nivel 6/7 FAIL "blit region (0,0,0)+(4,4,1) at level 6 slice 0 outside BC3_RGBA 2x2x1"; 0647 niveles 5-7 PASS.
+cigris 127 255 64 255; lanczos 0.1 y 0.37+afín = software (max diff 1); tgmem 4/40/48 KiB PASS.
+NVGFB host: core 497/497, gc 100/100, hdr 31/0, dtrot 13/13. NVGRM K1 BUILD PASS.
