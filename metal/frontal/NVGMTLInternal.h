@@ -38,6 +38,9 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 - (NVGMTLDevice *)nvgDevice;
 /* the queue's command buffer: status, waits and handlers; valid for the object's life, also after commit */
 - (struct nvg_cb *)queueCB;
+/* NVGLatency: presentation target is CACurrentMediaTime's clock; drawable is sampled after GPU completion. */
+- (void)nvgSetPresentationTarget:(CFTimeInterval)target drawable:(id<MTLDrawable>)drawable;
+- (void)nvgRecordLatency;
 @end
 /* package Sync (NVGMTLSync.m): the core fence of an MTLFence (NULL for one that is not NVGMetal's) */
 struct nvg_fence;
