@@ -1,0 +1,22 @@
+metal/frontal/NVGMTLRender.m:481:8: error: instance variable '_device' is private
+  481 |     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+      |        ^
+metal/frontal/NVGMTLRender.m:481:29: error: instance variable '_label' is private
+  481 |     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+      |                             ^
+metal/frontal/NVGMTLRender.m:481:48: error: instance variable '_vertex' is private
+  481 |     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+      |                                                ^
+metal/frontal/NVGMTLRender.m:481:65: error: instance variable '_fragment' is private
+  481 |     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+      |                                                                 ^
+metal/frontal/NVGMTLRender.m:481:84: error: instance variable '_icb' is private
+  481 |     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+      |                                                                                    ^
+metal/frontal/NVGMTLRender.m:487:32: error: instance variable '_src' is private
+  487 |     struct render_src *k = &p->_src;
+      |                                ^
+metal/frontal/NVGMTLRender.m:515:82: error: instance variable '_p' is private
+  515 |     int r = nvg_render_mesh_pipeline_create(device.core, &pd, build_mesh, k, &p->_p, why, sizeof why);
+      |                                                                                  ^
+7 errors generated.

@@ -1,0 +1,4 @@
+vissum 2026-12-14: HEAD 2b291bbe
+air2nvvm build PASS
+metal/frontal/build_macos.sh rc=1: 7 errores ObjC en NVGMTLRender.m:481-515 (ivars privadas de la clase del pipeline de mesh accedidas con ->)
+No se ejecutó nvgmetal_render (sin bundle).
