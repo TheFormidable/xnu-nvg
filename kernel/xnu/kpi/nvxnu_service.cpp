@@ -195,11 +195,11 @@ fail:
 
 /* The firmware's console (GOP) picture, read once from this card's window before the RM boots the GPU and the
  * display engine is reprogrammed. Only a 32-bit console that lies inside one of this function's BARs is read, so
- * another GPU's console is never touched. nvgbootshot=0 turns it off. */
+ * another GPU's console is never touched. Opt-in: nvgbootshot=1. */
 void XnuNvgRM::snapshotBootScreen()
 {
-    int on = 1;
-    if (PE_parse_boot_argn("nvgbootshot", &on, sizeof on) && on == 0) return;
+    int on = 0;   /* opt-in (nvgbootshot=1) until a K1 boots with it: the 0647 K1 with it on did not boot */
+    if (!PE_parse_boot_argn("nvgbootshot", &on, sizeof on) || on != 1) return;
     PE_Video v;
     bzero(&v, sizeof v);
     if (getPlatform() == nullptr || getPlatform()->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 ||
