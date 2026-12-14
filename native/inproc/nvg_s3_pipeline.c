@@ -294,6 +294,20 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
                                   "already holds (stage %u): the driver would run that binary in its place", a);
     }
     r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
+    if (r == VK_PIPELINE_COMPILE_REQUIRED) {
+        /* K1 0646 (research/webgl/msl, Brave's Graphite pipelines): fresh keys refused only the first time a donor is
+         * compiled (cold driver); the same pipeline in the next process, donor again, is taken. One more donation and
+         * one more try, the keys logged as changed or not */
+        dump_fresh_refused("cold", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
+        uint8_t prev[3][NVG_S3_KEY_SIZE]; memcpy(prev, want->key, sizeof prev);
+        VkResult d2 = donate(c, cci, gci, twin, want);
+        if (d2 == VK_SUCCESS) {
+            int changed = memcmp(prev, want->key, (size_t)n * NVG_S3_KEY_SIZE) != 0;
+            r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
+            c->st.refusals++;
+            fprintf(stderr, "NVG_S3_COLD_RETRY fresh keys refused once; donated again (keys %s): vk %d\n", changed ? "changed" : "the same", (int)r);
+        }
+    }
     if (r) {
         char fixed[256];
         if (r == VK_PIPELINE_COMPILE_REQUIRED) dump_fresh_refused("fresh", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
