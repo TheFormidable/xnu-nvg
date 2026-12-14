@@ -393,7 +393,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
      * same one hang) and MetalTest the same passes, so it is the default where the driver has the three; NVG_FETCH_LOCAL=0 keeps
      * the copies (nvg_render.c fetch_prepare). Host tests (require_vendor 0) stay opt-in: NVG_FETCH_LOCAL=1. */
     const char *fl_env = getenv("NVG_FETCH_LOCAL");
-    const int fl_on = fl_env ? fl_env[0] == '1' : info->require_vendor == 0x10de;
+    /* K1 14-dic (NVGFB 0642): Launchpad's background came out transparent instead of blurred, first K1 with this default in
+     * WindowServer. ws_gpu proves runs, not pixels (audit 14-dic, docs/AUDITORIA-VISUAL.md #5), and a feedback loop gives no
+     * order between overlapping fragments of one draw, which Metal's fetch has: WindowServer keeps the copies until a pixel
+     * comparison shows both the same; the apps keep it. NVG_FETCH_LOCAL=1 forces it on, =0 off. */
+    const int fl_ws = info->app && !strcmp(info->app, "WindowServer");
+    const int fl_on = fl_env ? fl_env[0] == '1' : info->require_vendor == 0x10de && !fl_ws;
     const int want_floop = fl_on && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
                            has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_dynamic_state") &&
                            has_ext(ext, ne, "VK_KHR_dynamic_rendering_local_read");
