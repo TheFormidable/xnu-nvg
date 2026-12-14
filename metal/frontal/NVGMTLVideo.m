@@ -4,13 +4,19 @@
  * use this GPU offers it there: Contents/MacOS/NVGVideoDecoder (metal/video/vtplugin), opened when VideoToolbox is in the
  * process (now or loaded later), on a background queue: the device may be created from inside VideoToolbox's own list.
  * A session made before that gets the software decoder, as without this file.
- * Not in WindowServer or loginwindow, nor (until it is proven) in VTDecoderXPCService, which decodes for every app.
+ * Not in WindowServer or loginwindow.
+ * VTDecoderXPCService (it decodes for the sandboxed clients that hand their sessions to it: Safari's GPU process, Chromium with
+ * its GPU sandbox, QuickTime when it delegates) maps this bundle, as Metal maps the GPU's bundle in every process, but creates
+ * no Metal device, so NVGMTLVideoStart never runs there: it registers when the bundle is loaded (as the reference driver does
+ * in that one process). Its sandbox opens NVGAccelerator and the RM test client and the runtime loads (VT-INTEGRACION.md, K1
+ * 12-dic). Off there alone: boot-arg nvgvtxpc=0.
  * Off: NVGMETAL_VIDEO=0 in the environment, or boot-arg nvgavideo=0 (NVGA then publishes no NVGVideoDecode). */
 #import "NVGMTLInternal.h"
 #import <IOKit/IOKitLib.h>
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
 #include <stdatomic.h>
+#include <sys/sysctl.h>
 
 static void register_decoder(void)
 {
@@ -37,15 +43,50 @@ static void image_added(const struct mach_header *mh, intptr_t slide)
     if (!atomic_flag_test_and_set(&seen)) dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ register_decoder(); });
 }
 
-void NVGMTLVideoStart(mach_port_t accelerator)
+static BOOL video_published(mach_port_t accelerator)
 {
-    static const char *const never[] = { "WindowServer", "loginwindow", "VTDecoderXPCService", "VTEncoderXPCService" };
-    static dispatch_once_t once;
-    const char *e = getenv("NVGMETAL_VIDEO");
-    if (e && e[0] == '0') return;
-    for (unsigned i = 0; i < sizeof never / sizeof *never; i++) if (!strcmp(getprogname(), never[i])) return;
     CFTypeRef on = IORegistryEntryCreateCFProperty(accelerator, CFSTR("NVGVideoDecode"), NULL, 0);
     BOOL yes = on && CFGetTypeID(on) == CFBooleanGetTypeID() && CFBooleanGetValue(on);
     if (on) CFRelease(on);
-    if (yes) dispatch_once(&once, ^{ _dyld_register_func_for_add_image(image_added); });
+    return yes;
+}
+
+static void watch_videotoolbox(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ _dyld_register_func_for_add_image(image_added); });
+}
+
+void NVGMTLVideoStart(mach_port_t accelerator)
+{
+    static const char *const never[] = { "WindowServer", "loginwindow", "VTDecoderXPCService", "VTEncoderXPCService" };
+    const char *e = getenv("NVGMETAL_VIDEO");
+    if (e && e[0] == '0') return;
+    for (unsigned i = 0; i < sizeof never / sizeof *never; i++) if (!strcmp(getprogname(), never[i])) return;   /* the service: below */
+    if (video_published(accelerator)) watch_videotoolbox();
+}
+
+static BOOL boot_arg_off(const char *name)
+{
+    char args[1024] = { 0 }; size_t n = sizeof args - 1;
+    if (sysctlbyname("kern.bootargs", args, &n, NULL, 0)) return NO;
+    const size_t l = strlen(name);
+    for (char *t = strtok(args, " "); t; t = strtok(NULL, " ")) if (!strncmp(t, name, l) && t[l] == '=' && t[l + 1] == '0') return YES;
+    return NO;
+}
+
+/* VTDecoderXPCService: registered at load, off the loader's thread (the registration dlopens the decoder) and not on a utility
+ * queue (a session opened while the machine is busy would find no hardware decoder and keep the software one). */
+__attribute__((constructor)) static void video_in_decode_service(void)
+{
+    if (strncmp(getprogname(), "VTDecoderXPCService", 19)) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (boot_arg_off("nvgvtxpc")) { NVGMTLLog("video: nvgvtxpc=0, no decoder in %s", getprogname()); return; }
+        io_service_t acc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+        BOOL yes = acc && video_published(acc);
+        if (acc) IOObjectRelease(acc);
+        if (!yes) { NVGMTLLog("video: NVGAccelerator does not publish NVGVideoDecode, no decoder in %s", getprogname()); return; }
+        NVGMTLLog("video: decode service %d, registering the decoder at load", getpid());
+        watch_videotoolbox();
+    });
 }
