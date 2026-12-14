@@ -238,6 +238,7 @@ private:
     bool publishAperture();
     void releaseAperture();
     void clearFront();
+    bool paintBootScreen(void *va, NvU32 pitch, NvU32 w, NvU32 h, NvU32 rows);
     void vblankRegister();
     void vblankUnregister();
     const struct nvgfb_display *activeDisplay() const;
@@ -1315,6 +1316,45 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     return kIOReturnSuccess;
 }
 
+/* The first scanout of the boot shows the firmware's picture (the Apple logo and its progress bar as they were when the
+ * RM started), centred on its background colour, instead of black: XnuNvgRM copied it before it booted the GPU
+ * ("nvgBootScreen"). Once per boot; a picture of one flat value (an unreadable window) is not shown. */
+bool NVGFramebuffer::paintBootScreen(void *va, NvU32 pitch, NvU32 w, NvU32 h, NvU32 rows)
+{
+    static volatile UInt32 once;
+    if (!OSCompareAndSwap(0, 1, &once)) return false;
+    IOService *rm = getProvider();
+    while (rm && strcmp(rm->getMetaClass()->getClassName(), "XnuNvgRM") != 0) rm = rm->getProvider();
+    if (!rm) return false;
+    const OSSymbol *take = OSSymbol::withCString("nvgBootScreen"), *done = OSSymbol::withCString("nvgBootScreenDone");
+    void *img = nullptr; UInt32 dims[3] = { 0, 0, 0 };
+    const IOReturn r = take ? rm->callPlatformFunction(take, false, &img, dims, nullptr, nullptr) : kIOReturnNoMemory;
+    bool painted = false;
+    if (r == kIOReturnSuccess && img && dims[0] && dims[1] && dims[2] >= dims[0] * 4 && rows >= h && pitch >= w * 4) {
+        const UInt32 *im = (const UInt32 *)img, pp = dims[2] / 4, iw = dims[0], ih = dims[1], v0 = im[0];
+        const bool flat = im[(size_t)(ih / 2) * pp + iw / 2] == v0 && im[(size_t)(ih / 3) * pp + iw / 3] == v0 &&
+                          im[(size_t)(2 * ih / 3) * pp + 2 * iw / 3] == v0 && im[(size_t)(ih - 1) * pp + iw - 1] == v0;
+        if (!flat) {
+            const UInt32 cw = iw < w ? iw : w, ch = ih < h ? ih : h;
+            const UInt32 dx = (w - cw) / 2, dy = (h - ch) / 2, sx = (iw - cw) / 2, sy = (ih - ch) / 2, ppx = pitch / 4;
+            for (UInt32 y = 0; y < rows; y++) {
+                UInt32 *row = (UInt32 *)((uint8_t *)va + (size_t)y * pitch);
+                if (y < dy || y >= dy + ch) { for (UInt32 x = 0; x < ppx; x++) row[x] = v0; continue; }
+                const UInt32 *src = im + (size_t)(sy + y - dy) * pp + sx;
+                for (UInt32 x = 0; x < dx; x++) row[x] = v0;
+                bcopy(src, row + dx, (size_t)cw * 4);
+                for (UInt32 x = dx + cw; x < ppx; x++) row[x] = v0;
+            }
+            painted = true;
+            FBLOG("boot screen: the firmware's %ux%u picture shown on the first scanout (%ux%u)", iw, ih, w, h);
+        } else FBLOG("boot screen: the copy is one flat value 0x%08x, black instead", v0);
+    } else FBLOG("boot screen: none from the RM (0x%x)", r);
+    if (done) rm->callPlatformFunction(done, false, nullptr, nullptr, nullptr, nullptr);
+    if (take) take->release();
+    if (done) done->release();
+    return painted;
+}
+
 void NVGFramebuffer::clearFront()
 {
     if (fD->flip.front >= NVGFB_NUM_BUFFERS) return;
@@ -1340,7 +1380,7 @@ void NVGFramebuffer::clearFront()
         bzero(va, (size_t)b->pitch * b->height);
         nvgfb_pattern(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height);   /* the visible rectangle */
         FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
-    } else {
+    } else if (!(modeOk && paintBootScreen(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height, b->height))) {
         bzero(va, (size_t)b->pitch * b->height);
     }
     if (map) map->release();
