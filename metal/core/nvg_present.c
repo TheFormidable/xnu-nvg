@@ -1660,7 +1660,10 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
          * write a third party's page-off made look old (both copies valid) is still seen */
         static int gen_off = -1;   /* NVG_P3_GEN=0: the seed alone decides (as before ABI 1.5), to compare in a K1 */
         if (gen_off < 0) { const char *ge = getenv("NVG_P3_GEN"); gen_off = ge && ge[0] == '0'; }
-        const int gen_ok = !gen_off && !ste && ss.status == NVGA_ST_OK && ss.gen_valid;
+        /* K1 0648 (flicker in every window): gen moves when a writer's hold opens, before its GPU has written; read then,
+         * the pages are the old frame and the image kept them. While a write is outstanding (ready 0) only the seed and
+         * the residency decide, and gen is not taken as the image's: the next use after the write reads it in. */
+        const int gen_ok = !gen_off && !ste && ss.status == NVGA_ST_OK && ss.gen_valid && ss.ready;
         /* K1 0648: this process's own copy out in flight (the direct route takes its write lock at commit) moves gen
          * before its pixels are in the pages; reading them in then put an older frame over the image (QuickTime's
          * progress bar went back and forth, Angry Birds' video flickered again): only a seed change counts then */
