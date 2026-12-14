@@ -19,11 +19,13 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 # (MTLPixelFormat name, value, class, VkFormat name or None, block w, block h, bytes per block)
 # Classes: plain, bc, astc, etc (ETC2/EAC), pvrtc, depth (depth and/or stencil), apple (formats Metal offers only on
-# Apple GPU families: packed 16-bit, sRGB R8/RG8, extended range XR), yuv (4:2:2 packed).
+# Apple GPU families that the driver has no format for: RG8 sRGB, extended range XR), yuv (4:2:2 packed). The packed
+# 16-bit formats and R8 sRGB are plain: Metal names their components from the least significant bit, Vulkan from the
+# most, so B5G6R5 is R5G6B5_PACK16, BGR5A1 is A1R5G5B5, A1BGR5 is R5G5B5A1 and ABGR4 is R4G4B4A4 (same bits).
 F = [
     ('A8Unorm', 1, 'plain', None, 1, 1, 1),
     ('R8Unorm', 10, 'plain', 'R8_UNORM', 1, 1, 1),
-    ('R8Unorm_sRGB', 11, 'apple', None, 1, 1, 1),
+    ('R8Unorm_sRGB', 11, 'plain', 'R8_SRGB', 1, 1, 1),
     ('R8Snorm', 12, 'plain', 'R8_SNORM', 1, 1, 1),
     ('R8Uint', 13, 'plain', 'R8_UINT', 1, 1, 1),
     ('R8Sint', 14, 'plain', 'R8_SINT', 1, 1, 1),
@@ -37,10 +39,10 @@ F = [
     ('RG8Snorm', 32, 'plain', 'R8G8_SNORM', 1, 1, 2),
     ('RG8Uint', 33, 'plain', 'R8G8_UINT', 1, 1, 2),
     ('RG8Sint', 34, 'plain', 'R8G8_SINT', 1, 1, 2),
-    ('B5G6R5Unorm', 40, 'apple', None, 1, 1, 2),
-    ('A1BGR5Unorm', 41, 'apple', None, 1, 1, 2),
-    ('ABGR4Unorm', 42, 'apple', None, 1, 1, 2),
-    ('BGR5A1Unorm', 43, 'apple', None, 1, 1, 2),
+    ('B5G6R5Unorm', 40, 'plain', 'R5G6B5_UNORM_PACK16', 1, 1, 2),
+    ('A1BGR5Unorm', 41, 'plain', 'R5G5B5A1_UNORM_PACK16', 1, 1, 2),
+    ('ABGR4Unorm', 42, 'plain', 'R4G4B4A4_UNORM_PACK16', 1, 1, 2),
+    ('BGR5A1Unorm', 43, 'plain', 'A1R5G5B5_UNORM_PACK16', 1, 1, 2),
     ('R32Uint', 53, 'plain', 'R32_UINT', 1, 1, 4),
     ('R32Sint', 54, 'plain', 'R32_SINT', 1, 1, 4),
     ('R32Float', 55, 'plain', 'R32_SFLOAT', 1, 1, 4),

@@ -737,6 +737,113 @@ static void t_break(struct nvg_buffer *zero)
     nvg_render_pipeline_destroy(D, p);
 }
 
+/* 7b'. visibility results (occlusion): Counting and Boolean; an offset used again in the pass and a query split by a
+ * fence wait accumulate, as in Metal (the reference driver does the same); offsets never used stay untouched */
+static void t_visibility(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 0, 1, 0.5f, 1, 0, 0, 1);
+    rect(v + 6, 0, -1, 1, 1, 0.5f, 0, 1, 0, 1);
+    struct nvg_buffer *vb = mkbuf(v, sizeof v), *vis = mkbuf(NULL, 40);
+    memset(vis->contents, 0xab, 40);
+    struct nvg_fence f = NVG_FENCE_INIT;
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    pp.visibility_buffer = vis;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    nvg_render_set_visibility(c, 2, 0);                          /* Counting at 0: the left half */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_set_visibility(c, 1, 8);                          /* Boolean at 8: the right half */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_set_visibility(c, 2, 0);                          /* 0 again: adds the right half */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_set_visibility(c, 2, 16);                         /* 16 across a fence wait: left half twice */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    CHECK(nvg_render_break(c, "waitForFence") == 0);
+    CHECK(nvg_cmd_fence_wait(c, &f, nvg_render_stages(NVG_RENDER_STAGE_VERTEX, 0)) == 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_set_visibility(c, 0, 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);  /* not counted */
+    nvg_render_set_visibility(c, 2, 24);                         /* used, nothing drawn: 0 */
+    nvg_render_end(c);
+    CHECK(run(c));
+    uint64_t r[5];
+    memcpy(r, vis->contents, sizeof r);
+    CHECK(r[0] == (uint64_t)W * H);
+    CHECK(r[1] != 0);
+    CHECK(r[2] == (uint64_t)W * H);
+    CHECK(r[3] == 0);
+    CHECK(r[4] == 0xababababababababull);
+    /* a Private buffer cannot take the CPU sum: refused with the reason, never a wrong count */
+    struct nvg_buffer *pv = NULL;
+    CHECK(nvg_buffer_create(D, 16, NVG_STORAGE_PRIVATE, &pv) == 0 && pv);
+    c = nvg_cmd_create(D, Q);
+    pp.visibility_buffer = pv;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    nvg_render_set_visibility(c, 2, 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_set_visibility(c, 2, 8);
+    nvg_render_set_visibility(c, 2, 0);
+    nvg_render_end(c);
+    CHECK(nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "Private"));
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(D, pv);
+    nvg_buffer_destroy(D, vb);
+    nvg_buffer_destroy(D, vis);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 7b''. what Metal's drivers accept without the validation layer: a zero-size viewport draws nothing, a scissor past
+ * the target keeps its inside part, depth range outside [0, 1] is clamped; none of them fails the command buffer */
+static void t_lenient(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 1, 1, 0.5f, 1, 0, 0, 1);
+    rect(v + 6, -1, -1, 1, 1, 0.5f, 0, 1, 0, 1);
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    nvg_render_set_viewport(c, 0, 0, 0, H, -1, 2);               /* zero width: nothing drawn */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_set_viewport(c, 0, 0, W, H, 0, 1);
+    nvg_render_set_scissor(c, W / 2, 0, W, H * 4);               /* past the target: its right half */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_set_scissor(c, W * 2, H * 2, 5, 5);               /* wholly outside: nothing */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    CHECK(run(c));
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 10, 30, BLACK);
+    CHECK_PX(px, 50, 30, GREEN);
+    c = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_viewport(c, 0, 0, -4, H, 0, 1);               /* a mirrored x: still refused with the reason */
+    CHECK(nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "setViewport"));
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
 /* 7c. sub-encoders of a parallel render encoder (nvg_render_reset_state): one pass, each sub-encoder from Metal's
  * defaults; the argument hooks hear each one end */
 static void t_reset_state(struct nvg_buffer *zero)
@@ -1039,8 +1146,8 @@ static void t_refusals(struct nvg_buffer *zero)
     nvg_cmd_release(c);
     c = nvg_cmd_create(D, Q);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
-    nvg_render_set_scissor(c, 60, 0, 10, 10);
-    CHECK(strstr(nvg_cmd_error_text(c), "outside") != NULL);
+    nvg_render_set_scissor(c, 60, 0, 10, 10);                     /* past the target: clamped, not refused (t_lenient) */
+    CHECK(nvg_cmd_error(c) == 0);
     nvg_render_end(c);
     nvg_cmd_release(c);
     c = nvg_cmd_create(D, Q);   /* a draw with no pipeline, a draw outside an encoder */
@@ -1447,6 +1554,8 @@ int main(void)
     t_stencil(zero);
     t_segments(zero);
     t_break(zero);
+    t_visibility(zero);
+    t_lenient(zero);
     t_reset_state(zero);
     t_texture(zero);
     t_features(zero);

@@ -154,20 +154,27 @@ int nvg_sampler_from_metal(struct nvg_device *d, const struct nvg_sampler_desc *
     }
     if (m->compare > 7) { nvg_say(why, n, "unknown MTLCompareFunction %u", m->compare); return -1; }
     if (m->compare) { ci.compareEnable = VK_TRUE; ci.compareOp = (VkCompareOp)m->compare; }   /* the two enums share their order */
-    if (m->lod_bias != m->lod_bias || m->lod_bias > lim->maxSamplerLodBias || m->lod_bias < -lim->maxSamplerLodBias) {
-        nvg_say(why, n, "lodBias %g past the device's %g", (double)m->lod_bias, (double)lim->maxSamplerLodBias);
-        return -1;
-    }
-    ci.mipLodBias = m->lod_bias;
+    /* Metal takes any float here and the hardware clamps: a bias past the device's range is clamped to it, NaN is 0;
+     * clamps below 0 are level 0 (the same floor in Vulkan), a NaN or inverted pair keeps what is valid of it. These
+     * were refused (every sampler of such an app failed and it drew without textures). */
+    float bias = m->lod_bias == m->lod_bias ? m->lod_bias : 0;
+    if (bias > lim->maxSamplerLodBias) bias = lim->maxSamplerLodBias;
+    if (bias < -lim->maxSamplerLodBias) bias = -lim->maxSamplerLodBias;
+    ci.mipLodBias = bias;
     float lo = m->lod_min, hi = m->lod_max;
-    if (lo != lo || hi != hi || lo < 0 || hi < lo) { nvg_say(why, n, "lodMinClamp %g, lodMaxClamp %g", (double)lo, (double)hi); return -1; }
+    if (lo != lo || lo < 0) lo = 0;
+    if (hi != hi) hi = VK_LOD_CLAMP_NONE;
+    if (hi < 0) hi = 0;
     if (hi > VK_LOD_CLAMP_NONE) hi = VK_LOD_CLAMP_NONE;   /* Metal's default FLT_MAX: no clamp */
     if (lo > hi) lo = hi;
     if (m->mip_filter == 0) {   /* not mipmapped: the base level only (Vulkan's way: maxLod 0.25 with nearest mipmaps) */
         ci.minLod = 0; ci.maxLod = 0.25f;
     } else { ci.minLod = lo; ci.maxLod = hi; }
     if (!m->normalized) {
-        if (m->min_filter != m->mag_filter || m->mip_filter || an > 1 || m->compare ||
+        /* pixel coordinates read level 0 only: a mip filter or anisotropy there changes nothing and is dropped, as
+         * Metal's drivers do; what would change the texels read (two filters, wrapping, comparison) stays refused */
+        an = 1; ci.anisotropyEnable = VK_FALSE; ci.maxAnisotropy = 1; ci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        if (m->min_filter != m->mag_filter || m->compare ||
             (ci.addressModeU != VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE && ci.addressModeU != VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) ||
             (ci.addressModeV != VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE && ci.addressModeV != VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER)) {
             nvg_say(why, n, "pixel coordinates (normalizedCoordinates NO) take one filter for min and mag, no mipmaps, no "

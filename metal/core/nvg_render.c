@@ -143,10 +143,9 @@ static void *rdev_make(struct nvg_device *d)
         if (!*p) return r;   /* layout stays VK_NULL_HANDLE: the render package reports it */
     RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
-    if (d->caps.fetch_local) {
+    RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
+    if (d->caps.fetch_local)
         r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
-        RPA(CmdPipelineBarrier2);
-    }
     r->family = d->caps.queue_family;
     r->resolve.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES;
     PFN_vkGetPhysicalDeviceProperties2 get_props =
@@ -541,7 +540,9 @@ struct rcmd {
     const struct nvg_buffer *vis_buffer;
     struct vis_query *vis; size_t nvis, capvis, vis_pass, vis_segment;
     VkQueryPool *vis_pools; size_t npools, cappools;
-    int vis_active;
+    int vp_empty;                    /* the last setViewport had a zero width or height */
+    int vis_active, vis_resume;      /* vis_resume: a query was open when a segment broke; the next segment reopens it */
+    uint64_t vis_cur; uint32_t vis_flags;
     struct nvg_hz_use *uses; size_t nuses, capuses;
     struct use_slot *hash; size_t caphash;
     /* state */
@@ -766,7 +767,7 @@ static void state_defaults(struct rcmd *x)
     x->pipe = NULL; x->pipe_checked = 0; x->fetch_valid = 0; x->floop_valid = 0;
     nvg_depth_stencil_default(&x->ds);
     x->viewport = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
-    x->scissor = (VkRect2D){ { 0, 0 }, x->extent };
+    x->scissor = (VkRect2D){ { 0, 0 }, x->extent }; x->vp_empty = 0;
     x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP;
     x->bias = x->slope = x->bias_clamp = 0; x->ref_front = x->ref_back = 0;
     memset(x->blend, 0, sizeof x->blend);
@@ -887,7 +888,7 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     x->extent = ext; x->layers = layers; x->samples = samples;
     if (standins_begin(x, why, why_len)) return -1;
     x->vis_buffer = p->visibility_buffer;
-    x->vis_pass = x->vis_segment = x->nvis; x->vis_active = 0;
+    x->vis_pass = x->vis_segment = x->nvis; x->vis_active = x->vis_resume = 0;
     x->active = 1; x->segment = 0; x->seg = VK_NULL_HANDLE;
     uses_reset(x);
     state_defaults(x);
@@ -914,6 +915,7 @@ void nvg_render_set_store_action(struct nvg_cmd *c, uint32_t i, uint32_t store)
 }
 
 /* begins the segment's secondary command buffer */
+static void visibility_begin(struct rcmd *x, uint64_t offset, uint32_t flags);
 static VkCommandBuffer segment(struct rcmd *x)
 {
     if (x->seg) return x->seg;
@@ -945,6 +947,7 @@ static VkCommandBuffer segment(struct rcmd *x)
                                     VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT | VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT, &ii };
     if ((res = r->BeginCommandBuffer(cb, &bi))) { nvg_cmd_fail(c, res, "secondary command buffer begin: %d", res); return VK_NULL_HANDLE; }
     x->seg = cb;
+    if (x->vis_resume) { x->vis_resume = 0; visibility_begin(x, x->vis_cur, x->vis_flags); }
     /* nothing carries over from another command buffer: every binding and dynamic state is recorded again */
     x->bound = VK_NULL_HANDLE;
     x->dyn_dirty = DYN_ALL;
@@ -965,27 +968,11 @@ static void visibility_end(struct rcmd *x)
     x->vis_active = 0;
 }
 
-void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset)
+static void visibility_begin(struct rcmd *x, uint64_t offset, uint32_t flags)
 {
-    struct rcmd *x = enc(c, "setVisibilityResultMode");
-    if (!x || c->error) return;
-    if (mode == 0) { visibility_end(x); return; }
-    if (mode != 2 || !c->d->caps.occlusion_query_precise) {
-        nvg_cmd_fail(c, -1, "visibility requires Counting and precise occlusion query support; Boolean pending");
-        return;
-    }
-    if (!x->vis_buffer || (offset & 7) || offset > x->vis_buffer->length ||
-        x->vis_buffer->length - offset < 8) {
-        nvg_cmd_fail(c, -1, "visibility offset must name an aligned uint64 in the result buffer"); return;
-    }
-    if (x->vis_active && x->vis[x->nvis - 1].offset == offset) return;
-    for (size_t i = x->vis_pass; i < x->nvis; i++)
-        if (x->vis[i].offset == offset) {
-            nvg_cmd_fail(c, -1, "visibility accumulation at a reused offset is pending"); return;
-        }
-    visibility_end(x);
+    struct nvg_cmd *c = x->c;
     VkCommandBuffer cb = segment(x);
-    if (!cb) return;
+    if (!cb || c->error) return;
     if (nvg_grow((void **)&x->vis, &x->capvis, x->nvis + 1, sizeof *x->vis)) {
         nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility records"); return;
     }
@@ -1003,8 +990,128 @@ void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset
     }
     VkQueryPool pool = x->vis_pools[x->npools - 1];
     x->vis[x->nvis++] = (struct vis_query){ pool, index, offset };
-    x->r->CmdBeginQuery(cb, pool, index, VK_QUERY_CONTROL_PRECISE_BIT);
-    x->vis_active = 1;
+    x->r->CmdBeginQuery(cb, pool, index, flags);
+    x->vis_active = 1; x->vis_cur = offset; x->vis_flags = flags;
+}
+
+/* Metal's two modes on one Vulkan occlusion query: Counting needs the exact sample count (occlusionQueryPrecise);
+ * Boolean only needs "zero or not", which a precise count also answers, and a non-precise query answers when the
+ * device has no precise one. An offset used again in the same pass (or a query that a fence or barrier split into two
+ * segments) accumulates, as in Metal: each use is its own query and the pass end adds them (visibility_copy). */
+void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset)
+{
+    struct rcmd *x = enc(c, "setVisibilityResultMode");
+    if (!x || c->error) return;
+    if (mode == 0) { visibility_end(x); x->vis_resume = 0; return; }
+    if (mode > 2) { nvg_cmd_fail(c, -1, "unknown MTLVisibilityResultMode %u", mode); return; }
+    const int precise = c->d->caps.occlusion_query_precise != 0;
+    if (mode == 2 && !precise) {
+        nvg_cmd_fail(c, -1, "MTLVisibilityResultModeCounting needs occlusionQueryPrecise, which the device does not have");
+        return;
+    }
+    if (!x->vis_buffer || (offset & 7) || offset > x->vis_buffer->length ||
+        x->vis_buffer->length - offset < 8) {
+        nvg_cmd_fail(c, -1, "visibility offset must name an aligned uint64 in the result buffer"); return;
+    }
+    const uint32_t flags = precise ? VK_QUERY_CONTROL_PRECISE_BIT : 0;
+    if (x->vis_active && x->vis_cur == offset && x->vis_flags == flags) return;
+    visibility_end(x);
+    x->vis_resume = 0;
+    visibility_begin(x, offset, flags);
+}
+
+struct vis_sum { struct nvg_device *d; struct nvg_buffer *scratch; uint8_t *dst; uint64_t dst_len; size_t n;
+                 struct { uint64_t off; uint32_t first, count; } g[]; };
+static void vis_sum_done(void *ctx, struct nvg_cb *cb)
+{
+    struct vis_sum *s = ctx;
+    if (nvg_cb_status(cb) == NVG_CB_COMPLETED)
+        for (size_t i = 0; i < s->n; i++) {
+            uint64_t sum = 0, v;
+            for (uint32_t k = 0; k < s->g[i].count; k++) {
+                memcpy(&v, (const uint8_t *)s->scratch->contents + 8 * ((size_t)s->g[i].first + k), 8);
+                sum += v;
+            }
+            if (s->g[i].off + 8 <= s->dst_len) memcpy(s->dst + s->g[i].off, &sum, 8);
+        }
+    nvg_buffer_destroy(s->d, s->scratch);
+    free(s);
+}
+
+/* The pass's results go to the visibility buffer once its last segment ended (on the primary, outside rendering). An
+ * offset with one query gets it copied in place; an offset with several gets each copied to a staging buffer and their
+ * sum written by the CPU when the command buffer completes, before the app's completion handlers and before
+ * waitUntilCompleted returns. That needs a CPU view of the buffer (Shared or Managed); a Private buffer with an
+ * accumulated offset stays refused with the reason. */
+static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
+{
+    struct nvg_cmd *c = x->c;
+    struct rdev *r = x->r;
+    const size_t first = x->vis_pass, n = x->nvis - first;
+    if (!n || c->error) return;
+    size_t ngroups = 0, nextra = 0;
+    for (size_t i = first; i < x->nvis; i++) {
+        size_t seen = 0, before = 0;
+        for (size_t j = first; j < x->nvis; j++)
+            if (x->vis[j].offset == x->vis[i].offset) { seen++; if (j < i) before++; }
+        if (seen > 1) { nextra++; if (!before) ngroups++; }
+    }
+    struct vis_sum *sum = NULL;
+    if (ngroups) {
+        if (!x->vis_buffer->contents) {
+            nvg_cmd_fail(c, -1, "visibility: an offset used more than once in a pass accumulates; with a Private result "
+                                "buffer that sum needs a GPU pass NVGMetal does not have (use Shared or Managed)");
+            return;
+        }
+        sum = calloc(1, sizeof *sum + ngroups * sizeof sum->g[0]);
+        if (!sum || nvg_buffer_create_staging(c->d, nextra * 8, &sum->scratch)) {
+            free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation staging"); return;
+        }
+        sum->d = c->d; sum->dst = x->vis_buffer->contents; sum->dst_len = x->vis_buffer->length;
+    }
+    struct nvg_hz_use u[2] = { { x->vis_buffer->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 },
+                               { sum ? sum->scratch->rid : 0, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    if (nvg_cmd_point(c, u, sum ? 2 : 1)) { if (sum) { nvg_buffer_destroy(c->d, sum->scratch); free(sum); } return; }
+    if (sum) {   /* the staging buffer may be a recycled one whose last reads the tracker no longer knows (new rid) */
+        VkMemoryBarrier2 wb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT };
+        VkDependencyInfo wd = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &wb, 0, NULL, 0, NULL };
+        r->CmdPipelineBarrier2(pcb, &wd);
+    }
+    for (size_t i = first; i < x->nvis; i++) {
+        const struct vis_query *q = &x->vis[i];
+        size_t seen = 0, head = i;
+        for (size_t j = first; j < x->nvis; j++)
+            if (x->vis[j].offset == q->offset) { if (!seen) head = j; seen++; }
+        if (seen == 1) {
+            r->CmdCopyQueryPoolResults(pcb, q->pool, q->index, 1, x->vis_buffer->buffer, q->offset, 8,
+                                       VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+            continue;
+        }
+        if (head == i) sum->g[sum->n++].off = q->offset;   /* first use of an accumulated offset: its group */
+    }
+    /* each group's queries into its own contiguous run of staging slots */
+    uint32_t slot = 0;
+    for (size_t g = 0; sum && g < sum->n; g++) {
+        sum->g[g].first = slot;
+        for (size_t i = first; i < x->nvis; i++) {
+            const struct vis_query *q = &x->vis[i];
+            if (q->offset != sum->g[g].off) continue;
+            r->CmdCopyQueryPoolResults(pcb, q->pool, q->index, 1, sum->scratch->buffer, 8ull * slot, 8,
+                                       VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+            slot++; sum->g[g].count++;
+        }
+    }
+    if (sum) {
+        VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT };
+        VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+        r->CmdPipelineBarrier2(pcb, &di);
+        if (nvg_cb_on_completed(c->cb, vis_sum_done, sum)) {
+            nvg_buffer_destroy(c->d, sum->scratch); free(sum);
+            nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation handler");
+        }
+    }
 }
 
 static int resolves(const struct att *a)
@@ -1048,7 +1155,7 @@ static void segment_end(struct rcmd *x, int last)
     struct rdev *r = x->r;
     if (x->vis_active) {
         visibility_end(x);
-        if (!last) nvg_cmd_fail(c, -1, "visibility spanning render segments requires query accumulation");
+        if (!last) x->vis_resume = 1;   /* the next segment reopens it at the same offset; visibility_copy adds them */
     }
     VkCommandBuffer seg = x->seg;
     x->seg = VK_NULL_HANDLE;
@@ -1106,17 +1213,8 @@ static void segment_end(struct rcmd *x, int last)
     r->CmdBeginRendering(pcb, &ri);
     if (seg) r->CmdExecuteCommands(pcb, 1, &seg);
     r->CmdEndRendering(pcb);
-    if (x->vis_segment < x->nvis) {
-        struct nvg_hz_use u = { x->vis_buffer->rid, 0, 0, 0, 0,
-                               NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 };
-        if (nvg_cmd_point(c, &u, 1)) return;
-        for (size_t i = x->vis_segment; i < x->nvis; i++) {
-            const struct vis_query *q = &x->vis[i];
-            r->CmdCopyQueryPoolResults(pcb, q->pool, q->index, 1, x->vis_buffer->buffer,
-                                       q->offset, 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
-        }
-        x->vis_segment = x->nvis;
-    }
+    x->vis_segment = x->nvis;
+    if (last) visibility_copy(x, pcb);
     for (uint32_t k = 0; last && k < x->ncolor; k++) {   /* the stand-ins go back to their linear textures */
         const struct att *a = &x->color[k];
         const uint32_t origin[3] = { 0, 0, 0 }, size[3] = { x->extent.width, x->extent.height, 1 };
@@ -1193,11 +1291,19 @@ void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, 
     if (!x) return;
     /* Metal takes a negative height (Apple's GL renderer flips y with it, Chess on K1 12-dic): its mapping
      * y = originY + (1 - ndc) * height / 2 holds for either sign, and the record's flip below (y + height, -height) gives
-     * Vulkan the same mapping, a positive height for a negative one (VK_KHR_maintenance1 allows both). Width must be > 0
-     * in both APIs; a zero or non-finite height is still refused. */
-    if (!(w > 0) || !isfinite(h) || h == 0 || !isfinite(vx) || !isfinite(vy)) {
+     * Vulkan the same mapping, a positive height for a negative one (VK_KHR_maintenance1 allows both).
+     * A zero width or height is legal in Metal and draws nothing; Vulkan wants width > 0 and height != 0, so a 1x1
+     * viewport is recorded and the draws get an empty scissor (vp_empty) until a real viewport comes. znear/zfar outside
+     * [0, 1] (Apple GPUs take any value) are clamped as Vulkan requires; NaN takes Metal's defaults (0, 1). Negative
+     * widths (a mirrored x, which Vulkan cannot express) and non-finite values are still refused with the reason. */
+    if (!(w >= 0) || !isfinite(w) || !isfinite(h) || !isfinite(vx) || !isfinite(vy)) {
         nvg_cmd_fail(c, -1, "setViewport with width %g and height %g", w, h); return;
     }
+    int empty = w == 0 || h == 0;
+    if (empty) { w = 1; h = 1; }
+    if (!(zn >= 0)) zn = 0; else if (zn > 1) zn = 1;
+    if (!(zf >= 0)) zf = isnan(zf) ? 1 : 0; else if (zf > 1) zf = 1;
+    if (empty != x->vp_empty) { x->vp_empty = empty; x->dyn_dirty |= DYN_SCISSOR; }
     VkViewport v = { (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
     if (memcmp(&v, &x->viewport, sizeof v)) { x->viewport = v; x->dyn_dirty |= DYN_VIEWPORT; }
 }
@@ -1205,10 +1311,12 @@ void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t sx, uint32_t sy, uint32_
 {
     struct rcmd *x = enc(c, "setScissorRect");
     if (!x) return;
-    if ((uint64_t)sx + w > x->extent.width || (uint64_t)sy + h > x->extent.height) {
-        nvg_cmd_fail(c, -1, "setScissorRect (%u, %u, %u, %u) outside the %ux%u render target", sx, sy, w, h, x->extent.width, x->extent.height);
-        return;
-    }
+    /* Metal's validation layer refuses a rectangle that leaves the render target; its drivers, without the layer, keep
+     * the part inside, which is what the draws get here (an empty rectangle when nothing is inside). */
+    if (sx > x->extent.width) sx = x->extent.width;
+    if (sy > x->extent.height) sy = x->extent.height;
+    if ((uint64_t)sx + w > x->extent.width) w = x->extent.width - sx;
+    if ((uint64_t)sy + h > x->extent.height) h = x->extent.height - sy;
     VkRect2D sc = { { (int32_t)sx, (int32_t)sy }, { w, h } };
     if (memcmp(&sc, &x->scissor, sizeof sc)) { x->scissor = sc; x->dyn_dirty |= DYN_SCISSOR; }
 }
@@ -1466,7 +1574,10 @@ static void dynamic_state(struct rcmd *x, VkCommandBuffer cb)
         v.height = -x->viewport.height;
         r->CmdSetViewport(cb, 0, 1, &v);
     }
-    if (g & DYN_SCISSOR) r->CmdSetScissor(cb, 0, 1, &x->scissor);
+    if (g & DYN_SCISSOR) {
+        static const VkRect2D none = { { 0, 0 }, { 0, 0 } };   /* a zero-size viewport draws nothing (setViewport) */
+        r->CmdSetScissor(cb, 0, 1, x->vp_empty ? &none : &x->scissor);
+    }
     if (g & DYN_RASTER) {
         r->CmdSetCullMode(cb, (VkCullModeFlags)x->cull);
         /* Metal's winding is the one seen in its y-up clip space, which the flipped viewport keeps on screen */

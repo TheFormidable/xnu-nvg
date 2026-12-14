@@ -4,7 +4,7 @@
 /* mtl, name, class, VkFormat, block w, block h, bytes per block, flags, optimal tiling features */
     {  1, "A8Unorm", NVG_FMT_PLAIN, 0, 1, 1, 1, 0, 0x0u},
     { 10, "R8Unorm", NVG_FMT_PLAIN, 9, 1, 1, 1, 0, 0x1dd83u}, /* VK_FORMAT_R8_UNORM */
-    { 11, "R8Unorm_sRGB", NVG_FMT_APPLE, 0, 1, 1, 1, NVG_FMT_SRGB, 0x0u},
+    { 11, "R8Unorm_sRGB", NVG_FMT_PLAIN, 15, 1, 1, 1, NVG_FMT_SRGB, 0x1d401u}, /* VK_FORMAT_R8_SRGB */
     { 12, "R8Snorm", NVG_FMT_PLAIN, 10, 1, 1, 1, 0, 0x1dd83u}, /* VK_FORMAT_R8_SNORM */
     { 13, "R8Uint", NVG_FMT_PLAIN, 13, 1, 1, 1, 0, 0x4001cc83u}, /* VK_FORMAT_R8_UINT */
     { 14, "R8Sint", NVG_FMT_PLAIN, 14, 1, 1, 1, 0, 0x1cc83u}, /* VK_FORMAT_R8_SINT */
@@ -18,10 +18,10 @@
     { 32, "RG8Snorm", NVG_FMT_PLAIN, 17, 1, 1, 2, 0, 0x1dd83u}, /* VK_FORMAT_R8G8_SNORM */
     { 33, "RG8Uint", NVG_FMT_PLAIN, 20, 1, 1, 2, 0, 0x1cc83u}, /* VK_FORMAT_R8G8_UINT */
     { 34, "RG8Sint", NVG_FMT_PLAIN, 21, 1, 1, 2, 0, 0x1cc83u}, /* VK_FORMAT_R8G8_SINT */
-    { 40, "B5G6R5Unorm", NVG_FMT_APPLE, 0, 1, 1, 2, 0, 0x0u},
-    { 41, "A1BGR5Unorm", NVG_FMT_APPLE, 0, 1, 1, 2, 0, 0x0u},
-    { 42, "ABGR4Unorm", NVG_FMT_APPLE, 0, 1, 1, 2, 0, 0x0u},
-    { 43, "BGR5A1Unorm", NVG_FMT_APPLE, 0, 1, 1, 2, 0, 0x0u},
+    { 40, "B5G6R5Unorm", NVG_FMT_PLAIN, 4, 1, 1, 2, 0, 0x1dd81u}, /* VK_FORMAT_R5G6B5_UNORM_PACK16 */
+    { 41, "A1BGR5Unorm", NVG_FMT_PLAIN, 6, 1, 1, 2, 0, 0x1d401u}, /* VK_FORMAT_R5G5B5A1_UNORM_PACK16 */
+    { 42, "ABGR4Unorm", NVG_FMT_PLAIN, 2, 1, 1, 2, 0, 0x1d401u}, /* VK_FORMAT_R4G4B4A4_UNORM_PACK16 */
+    { 43, "BGR5A1Unorm", NVG_FMT_PLAIN, 8, 1, 1, 2, 0, 0x1dd81u}, /* VK_FORMAT_A1R5G5B5_UNORM_PACK16 */
     { 53, "R32Uint", NVG_FMT_PLAIN, 98, 1, 1, 4, 0, 0x1cc87u}, /* VK_FORMAT_R32_UINT */
     { 54, "R32Sint", NVG_FMT_PLAIN, 99, 1, 1, 4, 0, 0x1cc87u}, /* VK_FORMAT_R32_SINT */
     { 55, "R32Float", NVG_FMT_PLAIN, 100, 1, 1, 4, 0, 0x1dd87u}, /* VK_FORMAT_R32_SFLOAT */

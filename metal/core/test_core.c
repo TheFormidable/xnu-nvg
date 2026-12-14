@@ -85,7 +85,15 @@ static void test_rules(void)
     expect(chk("ETC2_RGB8", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "ETC2");
     expect(chk("EAC_R11Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "EAC");
     expect(chk("PVRTC_RGBA_4BPP", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "PVRTC");
-    expect(chk("B5G6R5Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "B5G6R5");
+    expect(chk("RG8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "RG8Unorm_sRGB");
+    /* the packed 16-bit formats and R8 sRGB are the driver's own (R5G6B5, A1R5G5B5, R5G5B5A1, R4G4B4A4, R8_SRGB) */
+    expect(chk("B5G6R5Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_OK, "B5G6R5");
+    expect(chk("B5G6R5Unorm", NVG_MTL_TEXTURE_2D, 256, 256, RT), NVG_OK, "B5G6R5 render target");
+    expect(chk("BGR5A1Unorm", NVG_MTL_TEXTURE_2D, 256, 256, RT), NVG_OK, "BGR5A1 render target");
+    expect(chk("ABGR4Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_OK, "ABGR4");
+    expect(chk("A1BGR5Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_OK, "A1BGR5");
+    expect(chk("ABGR4Unorm", NVG_MTL_TEXTURE_2D, 256, 256, RT), NVG_UNSUPPORTED, "ABGR4 render target (no attachment feature)");
+    expect(chk("R8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_OK, "R8Unorm_sRGB");
     expect(chk("BGRA10_XR", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "BGRA10_XR");
     expect(chk("A8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_PENDING, "A8Unorm");
     expect(chk("GBGR422", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "GBGR422");

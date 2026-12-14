@@ -169,7 +169,7 @@ static void refusals(struct nvg_device *d)
     CHECK(refused(d, desc2(NVG_TEX_CUBE, RGBA8, 16, 8, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "square"));
     CHECK(refused(d, desc2(NVG_TEX_2D, 9999, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "MTLPixelFormat"));
     CHECK(refused(d, desc2(NVG_TEX_2D, RGBA8_SRGB, 16, 16, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE), "STORAGE"));
-    CHECK(refused(d, desc2(NVG_TEX_2D, 11 /* R8Unorm_sRGB */, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "Apple"));
+    CHECK(refused(d, desc2(NVG_TEX_2D, 31 /* RG8Unorm_sRGB */, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE), "Apple"));
     struct nvg_texture_desc ms = desc2(NVG_TEX_2D_MS, RGBA8, 32, 32, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE);
     ms.sample_count = 4;
     if (!k->storage_multisample) CHECK(refused(d, ms, "shaderStorageImageMultisample"));
@@ -517,6 +517,16 @@ static void samplers(struct nvg_device *d)
     s.mag_filter = 1;
     CHECK(nvg_sampler_from_metal(d, &s, &x, why, sizeof why) == 0 && x);   /* pixel coordinates, clamp to border */
     nvg_sampler_destroy(d, x);
+    s.mip_filter = 2; s.max_anisotropy = 4;   /* pixel coordinates read level 0: mipmaps and anisotropy are dropped */
+    CHECK(nvg_sampler_from_metal(d, &s, &x, why, sizeof why) == 0 && x);
+    nvg_sampler_destroy(d, x);
+    /* what Metal's drivers clamp instead of refusing: lodBias past the device, negative or inverted lod clamps, NaN */
+    s = (struct nvg_sampler_desc){ 1, 1, 2, 1, 0, 0, 0, 0, 1, -1.0f, -5.0f, 1000.0f, 0, 0, 0 };
+    CHECK(nvg_sampler_from_metal(d, &s, &x, why, sizeof why) == 0 && x);
+    nvg_sampler_destroy(d, x);
+    s.lod_min = 4; s.lod_max = 2; s.lod_bias = 0.0f / 0.0f;
+    CHECK(nvg_sampler_from_metal(d, &s, &x, why, sizeof why) == 0 && x);
+    nvg_sampler_destroy(d, x);
     s = (struct nvg_sampler_desc){ 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1000, 0, 3 /* LessEqual */, 0, 0 };
     CHECK(nvg_sampler_from_metal(d, &s, &x, why, sizeof why) == 0 && x);
     nvg_sampler_destroy(d, x);
@@ -531,7 +541,8 @@ static void samplers(struct nvg_device *d)
     CHECK(nvg_sampler_from_metal(d, &s, &base, why, sizeof why) == 0);
     CHECK(nvg_sampler_with_lod_clamp(d, base, 1, 2, &l1, why, sizeof why) == 0 && l1 && l1 != base);
     CHECK(nvg_sampler_with_lod_clamp(d, base, 1, 2, &l2, why, sizeof why) == 0 && l2 == l1);
-    CHECK(nvg_sampler_with_lod_clamp(d, base, 3, 2, &x, why, sizeof why) == -1);
+    CHECK(nvg_sampler_with_lod_clamp(d, base, 3, 2, &x, why, sizeof why) == 0 && x);   /* inverted: clamped to 2..2 */
+    nvg_sampler_destroy(d, x);
     nvg_sampler_destroy(d, base); nvg_sampler_destroy(d, l1); nvg_sampler_destroy(d, l2);
 }
 
