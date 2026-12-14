@@ -38,7 +38,7 @@ int nvg_latency_record(struct nvg_latency_controller *c, const struct nvg_latenc
     if (!c || !s) return -1;
     if ((s->cpu_begin_ns && s->cpu_submit_ns && s->cpu_submit_ns < s->cpu_begin_ns) ||
         (s->gpu_begin_ns && s->gpu_end_ns && s->gpu_end_ns < s->gpu_begin_ns) ||
-        (s->present_target_ns && s->present_actual_ns && s->present_actual_ns < s->cpu_begin_ns))
+        (s->present_actual_ns && s->cpu_begin_ns && s->present_actual_ns < s->cpu_begin_ns))
         return -1;
 
     if (s->cpu_begin_ns && s->cpu_submit_ns) {
