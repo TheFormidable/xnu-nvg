@@ -277,6 +277,17 @@ public:
                 /* stored while IOGraphics handles the connection change, when display0/AppleDisplay are being
                  * replaced (K1 14-dic: "no entry with IODisplayAttributes"): publish once the new display is there */
                 fXform = t; fRotTries = 0; fRotProbed = false;
+                /* timings of the other orientation are gone with it, as in the reference (fNDT = 0): CoreDisplay kept
+                 * the rotated timing on the head after a turn back to 0 (K1 14-dic 0646: still 1080x1920 until a
+                 * second request) because getDisplayModes still listed it */
+                readGated([&]() -> IOReturn {
+                    NvU32 k = 0;
+                    for (NvU32 i = 0; i < fNDt; i++)
+                        if ((fDt[i].scalerFlags & kIOScaleRotateFlags) == (t << 4)) fDt[k++] = fDt[i];
+                    fNDt = k;
+                    if (fCurDtId && dtSlot(fCurDtId) < 0) fCurDtId = 0;
+                    return kIOReturnSuccess;
+                });
                 uint64_t dl; clock_interval_to_deadline(250, kMillisecondScale, &dl);
                 retain(); if (thread_call_enter_delayed(fRotCall, dl)) release();
             }
