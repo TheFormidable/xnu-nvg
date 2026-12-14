@@ -1,0 +1,9 @@
+K1 14-dic, arranque 04:14:15. Cargado: NVGA 0.6.38 59f7c356 (UUID C0417FD3), NVGFB 15d1c405 (UUID 604B3202), NVGMetal da5cbb7b, NVGRM.
+Partida de Isaac (k1-14h, 04:18:05-04:19:36, 85 s, salida normal): recipes 45 of 45 (0 refused), 0 AppearingStar/nvg_s3_compile/placeholder, 0 rechazados volcados.
+ Vídeos: 04:18:08.557-04:18:12.525 y desde 04:18:26.684.
+ 0.6.38: 1 línea "superficie 129 plano 0: escrita por CPU sin page-off (seed 149 -> 151), se vuelve a subir; 7168" (04:18:12.623); el contador es global desde el arranque y se registra en potencias de 2 y cada 1024, así que entre 04:18 y 04:19 hubo menos de 1024 resubidas.
+ Drawables: sigue A B A B C (0x7d/0x7e y un tercero 0x7b suelto 1043 veces de 6845 escaneos), a 84-85 flips/s.
+QuickTime con iuno.mp4 (04:22:48 open, 04:22:58 quit): NVGVideo registrado (0); 0.6.38: 1 línea (superficie 79, seed 2->3, n=12288, 04:22:54.640); page-on por segundo 27, 54, 57, ~145, 54, 114, 186, 215, 213, ~185 (sube con el vídeo). Imports de WS: 3 a las 04:22:49, 2 a las :50, 1 a las :51, 28 a las :54, 5 a las :55 y 4 a las :58.
+WS: 0 command buffer failed, 0 LIMIT.
+Xid 13 a las 04:16:24 (Graphics SM Warp Exception, pid 1098 "Problem Reporter", el informe de la caída de Preview).
+Caídas: Preview 04:16:03 (dos .ips) y refl 04:15:22 (la sonda): EXC_BAD_ACCESS en CI::MetalKernel::MetalKernel <- PrecompiledColorKernel <- -[CIColorKernel _initWithReflection:]. Con 90fdf146 ya pasa CIKernelReflection::consolidate y cae un paso después; 499a9635 (bitCodeHash) va a por esto.
