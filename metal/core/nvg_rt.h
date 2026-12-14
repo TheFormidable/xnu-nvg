@@ -80,7 +80,11 @@ int nvg_as_create(struct nvg_device *d, uint64_t size, struct nvg_as **out, char
 void nvg_as_destroy(struct nvg_device *d, struct nvg_as *as);
 uint64_t nvg_as_size(const struct nvg_as *as);
 VkDeviceAddress nvg_as_address(const struct nvg_as *as);            /* the structure's GPU address (its storage's) */
-const struct nvg_buffer *nvg_as_storage(const struct nvg_as *as);   /* bind this to [[buffer(n)]] (nvg_compute_set_buffer, the render encoder's) */
+const struct nvg_buffer *nvg_as_storage(const struct nvg_as *as);   /* the structure's own storage */
+/* bind this to [[buffer(n)]] (nvg_compute_set_buffer, the render encoder's): a primitive structure's one-instance top-level
+ * wrapper (Vulkan's ray queries take a top-level structure; Metal's intersect() takes either), an instance one's storage */
+const struct nvg_buffer *nvg_as_query_storage(const struct nvg_as *as);
+VkDeviceAddress nvg_as_query_address(const struct nvg_as *as);     /* its address: what an argument buffer holds */
 VkAccelerationStructureKHR nvg_as_handle(const struct nvg_as *as); /* VK_NULL_HANDLE until the first build or copy */
 uint32_t nvg_as_type(const struct nvg_as *as);                      /* 0 not built yet, else NVG_AS_PRIMITIVE / NVG_AS_INSTANCE */
 nvg_rid nvg_as_rid(const struct nvg_as *as);                        /* the storage's resource id (useResource, argument buffers) */

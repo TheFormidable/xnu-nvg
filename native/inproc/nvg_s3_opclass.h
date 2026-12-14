@@ -22,7 +22,11 @@
  * (global atomic: class 2, like 0x9a8).
  * K1 2026-12-14 22:31: WindowServer's CoreAnimation pass ViewportToNDC + GPUPass (a full-screen app's layer, Angry Birds)
  * stopped at 0xc0a, which nvdisasm 13.5.37 names FSET with a uniform-register operand (0x20197c0a 0xe 0x0b816000
- * 0x000fca00 = FSET.BF.GE.FTZ.AND R25, R32, UR14, PT); its pipeline was a placeholder and the app was composed black. */
+ * 0x000fca00 = FSET.BF.GE.FTZ.AND R25, R32, UR14, PT); its pipeline was a placeholder and the app was composed black.
+ * 2026-12-12 (K1 nvgmetal_rt, air.intersect -> nv_rq_*): 0x3d0 0x3d1 0x3d2 0x3d3 0x9d4 come only from ray query traversal
+ * (NVIDIA's own GLSL rayQuery compile, rq_committed.comp, has the same words; 620.70.06 sm_120) and nvdisasm 13.5 stops at
+ * them (it names nothing from 0x3d0 on). The hardware traversal reads the acceleration structure in global memory, so
+ * they take class 1 (global load). 0x348 WARPSYNC named by nvdisasm 13.5 in the same programs. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -100,6 +104,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x321, 0 },   /* ALD */
     { 0x322, 0 },   /* AST */
     { 0x326, 0 },   /* IPA */
+    { 0x348, 0 },   /* WARPSYNC */
     { 0x355, 0 },   /* BMOV */
     { 0x356, 0 },   /* BMOV */
     { 0x370, 0 },   /* TXQ */
@@ -111,6 +116,10 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x3a1, 0 },   /* MATCH */
     { 0x3a9, 2 },   /* ATOMG.CAS */
     { 0x3c4, 0 },   /* REDUX */
+    { 0x3d0, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
+    { 0x3d1, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
+    { 0x3d2, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
+    { 0x3d3, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
     { 0x402, 0 },   /* MOV.64 */
     { 0x407, 0 },   /* SEL */
     { 0x419, 0 },   /* SHF */
@@ -222,6 +231,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x9a8, 2 },   /* ATOMG */
     { 0x9ac, 0 },   /* LDCU */
     { 0x9c3, 0 },   /* S2UR */
+    { 0x9d4, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
     { 0xb1d, 0 },   /* BAR */
     { 0xb82, 0 },   /* LDC */
     { 0xc02, 0 },   /* MOV */

@@ -18,7 +18,12 @@ T=$X/metal/frontal/tools
 xcrun -sdk macosx metal -std=metal3.1 -c "$T/nvgmetal_rt.metal" -o "$D/rt.air" && xcrun -sdk macosx metallib "$D/rt.air" -o "$D/rt.metallib" || exit 3
 clang -fobjc-arc -O1 -framework Metal -framework Foundation -framework IOKit "$T/nvgmetal_rt.m" -o "$D/nvgmetal_rt" || exit 3
 t0=$(date '+%Y-%m-%d %H:%M:%S'); ws0=$(pgrep -x WindowServer | head -1)
-NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$D/nvgmetal_rt" "$D/out/NVGMetal.bundle" "$D/rt.metallib" > "$D/rt.log" 2>&1; rc=$?
+mkdir -p "$D/s3"; NVG_S3_DUMP_ALL="$D/s3" NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$D/nvgmetal_rt" "$D/out/NVGMetal.bundle" "$D/rt.metallib" > "$D/rt.log" 2>&1; rc=$?
 log show --start "$t0" --predicate 'eventMessage CONTAINS "Xid"' --style compact 2>/dev/null | grep -v ' log\[' > "$D/xid.txt"
 { grep -E '^(section|trace:|FAIL|NVGMETAL_RT)' "$D/rt.log"; echo "rc=$rc  Xid: $(grep -c Xid "$D/xid.txt")  WindowServer $ws0 -> $(pgrep -x WindowServer | head -1)"; } | tee "$D/veredicto.txt"
 echo "$D"
+# --rq: also the driver's own compile of a ray query (pb51) to diff the state words in the cloud
+if [ "${1:-}" = --rq ]; then
+  T=pb51-$(date +%H%M%S); "$X/research/nvvm_graphics/pb/pb-oracle-run.sh" "$T" 60 --rq | tail -4
+  tar czf "$D/diag.tgz" -C "$D" s3 rt.log -C "$X/research/nvvm_graphics/pb/runs" "$T" && echo "diag: $D/diag.tgz"
+fi
