@@ -50,7 +50,7 @@ int nvg_latency_record(struct nvg_latency_controller *c, const struct nvg_latenc
         if (elapsed) c->gpu_ewma_ns = ewma8(c->gpu_ewma_ns, elapsed);
     }
     if (s->present_actual_ns) {
-        if (s->present_target_ns && s->present_actual_ns > s->present_target_ns) {
+        if (c->frame_period_ns && s->present_target_ns && s->present_actual_ns > s->present_target_ns) {
             const uint64_t tolerance = c->frame_period_ns / 8u;
             if (s->present_actual_ns - s->present_target_ns > tolerance &&
                 c->missed_deadlines != UINT64_MAX)
