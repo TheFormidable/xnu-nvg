@@ -677,6 +677,10 @@ static int rebuild_params(nvg_vdec *d, char *why, size_t wl)
         uint32_t ns = 0, npp = 0;
         for (int i = 0; i < NVG_H264_MAX_SPS; i++) if (d->sps264[i].valid) sps[ns++] = d->sps264[i].std;
         for (int i = 0; i < NVG_H264_MAX_PPS; i++) if (d->pps264[i].valid && d->pps264[i].num_slice_groups_minus1 == 0) pps[npp++] = d->pps264[i].std;
+        /* diagnostic (K1 14-dic, a 4K stream that says level 4.1): NVGVIDEO_H264_LEVEL=max hands the driver level 6.2 instead of
+         * the stream's, a number hands it that StdVideoH264LevelIdc */
+        const char *lv = getenv("NVGVIDEO_H264_LEVEL");
+        if (lv && lv[0]) for (uint32_t i = 0; i < ns; i++) sps[i].level_idc = !strcmp(lv, "max") ? STD_VIDEO_H264_LEVEL_IDC_6_2 : (StdVideoH264LevelIdc)atoi(lv);
         VkVideoDecodeH264SessionParametersAddInfoKHR add = { VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_SESSION_PARAMETERS_ADD_INFO_KHR, NULL, ns, sps, npp, pps };
         VkVideoDecodeH264SessionParametersCreateInfoKHR ci = { VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_SESSION_PARAMETERS_CREATE_INFO_KHR, NULL, ns ? ns : 1, npp ? npp : 1, &add };
         VkVideoSessionParametersCreateInfoKHR pc = { VK_STRUCTURE_TYPE_VIDEO_SESSION_PARAMETERS_CREATE_INFO_KHR, &ci, 0, VK_NULL_HANDLE, d->session };
