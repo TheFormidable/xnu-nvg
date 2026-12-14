@@ -435,7 +435,7 @@ static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, i
     if (s->cache || sc) {
         struct nvg_sha256 h;
         nvg_sha256_init(&h);
-        nvg_sha256_field(&h, "nvg_shader info 2", 17);   /* 2: the info has the control point reads (air2nvvm_info.patch) */
+        nvg_sha256_field(&h, "nvg_shader info 3", 17);   /* 3: the info says whether it writes the viewport index */
         nvg_sha256_u32(&h, (uint32_t)n);
         for (int i = 0; i < n; i++) nvg_sha256_field(&h, a[i], strlen(a[i]));
         nvg_sha256_field(&h, fn->air, fn->air_len);

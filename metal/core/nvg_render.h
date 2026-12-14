@@ -111,6 +111,7 @@ struct nvg_tess_desc {
 /* Where the control stage finds what the encoder set: push words (the address table has no free entry) */
 #define NVG_TESS_PUSH_SCALE   8u    /* the factor scale, float bits */
 #define NVG_TESS_PUSH_FACTORS 10u   /* the factor buffer's device address, low and high words (for a constant step, already the first entry) */
+#define NVG_RENDER_VIEWPORTS 16   /* Metal's most viewports and scissor rectangles */
 struct nvg_render_pipeline_desc {
     struct nvg_tess_desc tess;
     struct nvg_render_color_desc color[8];
@@ -125,6 +126,7 @@ struct nvg_render_pipeline_desc {
     struct nvg_vertex_layout_desc layout[31];
     int per_sample;                          /* the fragment runs per sample (from its reflection; 0 when unknown) */
     uint32_t max_vertex_amplification;       /* 0 or 1 */
+    int viewport_index;                      /* the vertex (or mesh) function writes [[viewport_array_index]] (air2nvvm_info) */
     uint32_t fetch_mask;                     /* [[color(n)]] framebuffer fetch: bit n when the fragment function reads attachment n */
     int mesh;                                /* a mesh pipeline (MTLMeshRenderPipelineDescriptor): mesh + fragment, no vertex descriptor,
                                                 built per threadsPerMeshThreadgroup of the draws (nvg_render_mesh_pipeline_create) */
@@ -221,6 +223,9 @@ void nvg_render_set_pipeline(struct nvg_cmd *c, struct nvg_render_pipeline *p);
 void nvg_render_set_depth_stencil(struct nvg_cmd *c, const struct nvg_depth_stencil_desc *ds);   /* NULL: Metal's default */
 void nvg_render_set_viewport(struct nvg_cmd *c, double x, double y, double w, double h, double znear, double zfar);
 void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
+/* setViewports:count: and setScissorRects:count: (1 to NVG_RENDER_VIEWPORTS): v[6i..] = x, y, w, h, znear, zfar; r[4i..] = x, y, w, h */
+void nvg_render_set_viewports(struct nvg_cmd *c, const double *v, uint32_t n);
+void nvg_render_set_scissors(struct nvg_cmd *c, const uint32_t *r, uint32_t n);
 void nvg_render_set_cull(struct nvg_cmd *c, uint32_t mode);
 void nvg_render_set_winding(struct nvg_cmd *c, uint32_t winding);
 void nvg_render_set_fill(struct nvg_cmd *c, uint32_t mode);

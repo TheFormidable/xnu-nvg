@@ -19,6 +19,8 @@ se sigue rechazando con el motivo porque aceptarlo sería simular o daría resul
 | nvg-core sampler | lodBias fuera de rango, lodMin/MaxClamp negativos, invertidos o NaN; mip/aniso en coordenadas de píxel | Se recortan / se ignoran | `test_textures` |
 | Formatos | R8Unorm_sRGB, B5G6R5, BGR5A1, A1BGR5, ABGR4 | Formatos propios del driver con los mismos bits (R8_SRGB, R5G6B5, A1R5G5B5, R5G5B5A1, R4G4B4A4) | `test_core`, `test_textures` |
 | Formatos | BGRA10_XR(_sRGB), BGR10_XR(_sRGB) | Como la referencia: RGBA16F y A2R10G10B10 en la GPU; CPU, IOSurface y textura sobre buffer siguen rechazados (otros bytes) | `test_core`, `test_textures` |
+| nvg-core render + air2nvvm | `setViewports`/`setScissorRects` con más de 1 | Hasta 16. El pipeline cuyo vertex (o mesh) escribe `[[viewport_array_index]]` se crea con todos los viewports (multiViewport); el resto dibuja con el primero, como en Apple. Mesh: `set_viewport_array_index_mesh` (slot 5) | `t_viewports` (lavapipe, `gl_ViewportIndex`) |
+| nvg-core render | Depth y stencil en texturas distintas | Depth32Float + Stencil8: el pase dibuja en una imagen intermedia Depth32Float_Stencil8; cada aspecto se copia (por buffer, Vulkan no copia entre formatos distintos) al cargar y de vuelta al guardar. La referencia no conecta el stencil | `test_fetch` (depth/stencil cargados, probados y guardados) |
 | Frontal | setBytes de 0 bytes, reflexión de funciones enlazadas/visibles, A8 como destino | Ya hechos por otros hilos (e4e54db, 96fb25fc, 2541b59, 7944f13) | — |
 
 ## Honestos (siguen rechazados, con motivo)
@@ -27,13 +29,12 @@ se sigue rechazando con el motivo porque aceptarlo sería simular o daría resul
 |---|---|
 | ASTC, ETC2/EAC, PVRTC | La GPU no los decodifica; emularlos está descartado (usar BC1-BC7) |
 | RG8Unorm_sRGB | El driver no tiene R8G8_SRGB; la referencia lo trata como unorm (color incorrecto) |
-| Varios viewports/scissors | El shader puede escribir `[[viewport_array_index]]`; usar solo el primero daría otra imagen. Pendiente: soporte real |
 | Viewport con ancho negativo | Vulkan no puede espejar x |
-| Depth y stencil en texturas distintas | Vulkan los dibuja de una sola imagen |
+| Depth y stencil en texturas distintas que no sean Depth32Float + Stencil8, multisample, con resolve o en pases por capas | No hay formato combinado con el mismo depth (Depth16) o falta la copia de esos casos; pendiente si aparece una app |
 | Memoryless, imageblocks, tile shaders | Necesitan memoria tile (GPUs Apple) |
-| Lectura/escritura de textura de almacenamiento en nivel ≠ 0 | Hace falta una vista por nivel; pendiente |
+| Lectura/escritura de textura de almacenamiento en nivel ≠ 0 elegido por el shader | Un descriptor de almacenamiento Vulkan es un solo nivel y cada textura del encoder ocupa un slot: hace falta cambiar el modelo de bindings (índice de heap por textura en la tabla). La referencia lee/escribe el nivel 0 (otra imagen). Con vistas por nivel (`newTextureView`) ya funciona |
 | Muestreo con elección de nivel/bias en tiempo de ejecución | Raro; pendiente |
-| Acumulación de visibilidad con buffer Private | La suma se hace en CPU; falta un pase GPU |
+| Acumulación de visibilidad con buffer Private | La suma se hace en CPU al completar; con Private haría falta un kernel de suma interno (la referencia usa uno en SPIR-V; nosotros no compilamos SPIR-V en producción). Raro: los resultados de visibilidad se leen en CPU |
 | ICB codificados por GPU, mesh (Metal 3) | Ver docs/TANDA-FUNCIONAL.md C6/C7 |
 
 ## Lo que más se rechaza en los K1 reales

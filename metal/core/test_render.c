@@ -156,7 +156,8 @@ static void free_texs(void)
 }
 
 /* ---- pipelines from the SPIR-V stand-ins -------------------------------------------------------------------------------- */
-struct shaders { VkShaderModule vert, color, tex; };
+struct shaders { VkShaderModule vert, color, tex, vpidx; };
+static VkShaderModule vert_override;   /* t_viewports: another vertex stand-in */
 static struct shaders SH;
 struct build_ctx { VkShaderModule frag; unsigned builds; struct nvg_render_state rs; };
 static VkResult build(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, VkPipeline *out,
@@ -164,7 +165,7 @@ static VkResult build(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const s
 {
     struct build_ctx *b = ctx;
     VkPipelineShaderStageCreateInfo st[2] = {
-        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, SH.vert, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, vert_override ? vert_override : SH.vert, "main", NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, b->frag, "main", NULL } };
     VkGraphicsPipelineCreateInfo c = *ci;
     CHECK(c.stageCount == 0 && c.layout != VK_NULL_HANDLE);
@@ -932,6 +933,63 @@ static void t_lenient(struct nvg_buffer *zero)
     nvg_render_pipeline_destroy(D, p);
 }
 
+/* 7b'. several viewports (setViewports:count:): a vertex function that writes [[viewport_array_index]] draws in the one it
+ * picks (here, by instance); a pipeline whose function does not draws in the first; a scissor per viewport */
+static void t_viewports(struct nvg_buffer *zero)
+{
+    char why[200];
+    if (!nvg_device_caps(D)->multi_viewport) { printf("test_render: no multiViewport: t_viewports skipped\n"); return; }
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    pd.viewport_index = 1;
+    struct nvg_render_pipeline *pi, *p1;
+    vert_override = SH.vpidx;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &pi, why, sizeof why) == 0);
+    vert_override = VK_NULL_HANDLE;
+    pd.viewport_index = 0;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p1, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 1, 1, 0.5f, 0, 1, 0, 1);
+    rect(v + 6, -1, -1, 1, 1, 0.5f, 0, 0, 1, 1);
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    const double vps[3][6] = { { 0, 0, W / 4, H, 0, 1 }, { 3 * W / 4, 0, W / 4, H, 0, 1 }, { 0, 0, 0, 0, 0, 1 } };
+    const uint32_t scs[2][4] = { { 0, 0, W, H / 2 }, { 0, 0, W, H } };
+    nvg_render_set_viewports(c, vps[0], 3);
+    nvg_render_set_scissors(c, scs[0], 2);
+    nvg_render_set_pipeline(c, pi);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 3, 0) == 0);   /* instance 2: the empty viewport, nothing */
+    const double one[1][6] = { { W / 4, H / 2, W / 2, H / 2, 0, 1 } };
+    nvg_render_set_viewports(c, one[0], 1);
+    nvg_render_set_scissors(c, scs[1], 1);
+    nvg_render_set_pipeline(c, p1);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    CHECK(run(c));
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 5, 10, GREEN);      /* viewport 0, inside its scissor (the top half) */
+    CHECK_PX(px, 5, 50, BLACK);      /* viewport 0, outside its scissor */
+    CHECK_PX(px, 60, 10, GREEN);     /* viewport 1 */
+    CHECK_PX(px, 60, 50, GREEN);
+    CHECK_PX(px, 30, 10, BLACK);     /* between them */
+    CHECK_PX(px, 30, 50, BLUE);      /* the single-viewport pipeline */
+    c = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    double many[17 * 6];
+    for (int i = 0; i < 17; i++) { double *m = many + 6 * i; m[0] = 0; m[1] = 0; m[2] = W; m[3] = H; m[4] = 0; m[5] = 1; }
+    nvg_render_set_viewports(c, many, 17);                           /* past Metal's 16 */
+    CHECK(nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "17 viewports"));
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, pi);
+    nvg_render_pipeline_destroy(D, p1);
+}
+
 /* 7c. sub-encoders of a parallel render encoder (nvg_render_reset_state): one pass, each sub-encoder from Metal's
  * defaults; the argument hooks hear each one end */
 static void t_reset_state(struct nvg_buffer *zero)
@@ -1188,7 +1246,7 @@ static void t_refusals(struct nvg_buffer *zero)
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "not a Metal vertex format"));
     pd = color_desc(RGBA8); pd.attr[3] = (struct nvg_vertex_attribute_desc){ 31, 24, 0 };  /* past the stride */
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "stride"));
-    pd = color_desc(RGBA8); pd.depth_format = D32F; pd.stencil_format = 253;   /* Stencil8 */
+    pd = color_desc(RGBA8); pd.depth_format = 255; pd.stencil_format = 253;   /* Depth24Unorm_Stencil8 + Stencil8: not one stand-in */
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "separate depth and stencil"));
     pd = color_desc(D32F);
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "depth or stencil format"));
@@ -1631,6 +1689,8 @@ int main(void)
     CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.color) == VK_SUCCESS);
     mi.codeSize = sizeof render_tex_spv; mi.pCode = render_tex_spv;
     CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.tex) == VK_SUCCESS);
+    mi.codeSize = sizeof render_vpidx_spv; mi.pCode = render_vpidx_spv;
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.vpidx) == VK_SUCCESS);
     const float zeros[2] = { 0, 0 };
     struct nvg_buffer *zero = mkbuf(zeros, sizeof zeros);
     RB = mkbuf(NULL, W * H * 4);
@@ -1645,6 +1705,7 @@ int main(void)
     t_break(zero);
     t_visibility(zero);
     t_lenient(zero);
+    t_viewports(zero);
     t_reset_state(zero);
     t_texture(zero);
     t_features(zero);
@@ -1666,6 +1727,7 @@ int main(void)
     nvg_device_collect(D);
     free_texs();
     DF(DestroyShaderModule)(nvg_device_vk(D), SH.vert, NULL);
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.vpidx, NULL);
     DF(DestroyShaderModule)(nvg_device_vk(D), SH.color, NULL);
     DF(DestroyShaderModule)(nvg_device_vk(D), SH.tex, NULL);
     nvg_device_destroy(D);

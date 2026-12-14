@@ -179,6 +179,15 @@ static NSError *pipe_error(NSString *label, NSString *fmt, ...)
 
 /* The tessellation fields of the descriptor, for a vertex function whose AIR says it is a post-tessellation one ([[patch(kind, n)]]:
  * vi from its own reflection; the descriptor's tessellation properties mean nothing without one, Metal ignores them too). */
+/* whether a function's AIR may write [[viewport_array_index]]: its bitcode keeps metadata strings and symbol names as plain
+ * bytes ("air.viewport_array_index", air.set_viewport_array_index_mesh); bytes without any "air." are not readable that
+ * way and may write it. A yes only costs a reflection (and a pipeline with every viewport, which draws the same) */
+static int air_may_write_viewport(const void *air, size_t len)
+{
+    if (!air || !len) return 0;
+    if (memmem(air, len, "viewport_array_index", 20)) return 1;
+    return !memmem(air, len, "air.", 4);
+}
 static void tess_desc(MTLRenderPipelineDescriptor *d, const struct air2nvvm_info *vi, struct nvg_render_pipeline_desc *p)
 {
     p->tess = (struct nvg_tess_desc){ vi->patch_control_points, (uint32_t)vi->patch_kind, (uint32_t)d.tessellationPartitionMode,
@@ -296,12 +305,18 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     }
     /* tessellation (NVG_TESSELLATION=1: the device layout with the tessellation stages): the vertex function's own reflection says whether it
      * is a post-tessellation one, which this library does not (patchType is none); a reflection that fails leaves the pipeline a plain one */
-    if (nvg_device_caps(device.core)->tess_layout) {
+    /* several viewports: the vertex function's reflection says whether it picks one ([[viewport_array_index]]); the metadata
+     * string is looked for first, so the functions that cannot write it (all of WindowServer's) cost no other translation */
+    int tess = nvg_device_caps(device.core)->tess_layout;
+    if (tess || air_may_write_viewport(k->vair, k->vair_len)) {
         const char *va[2]; int vn = 0;
         if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
         struct nvg_shader_fn vfn = { k->vair, k->vair_len, k->ventry, { 0, 0, 0 }, vn, va };
         struct air2nvvm_info vi; char *verr = NULL;
-        if (!nvg_shader_function_info_graphics(k->shader, &vfn, &vi, &verr) && vi.patch_kind) tess_desc(d, &vi, &pd);
+        if (!nvg_shader_function_info_graphics(k->shader, &vfn, &vi, &verr)) {
+            if (tess && vi.patch_kind) tess_desc(d, &vi, &pd);
+            pd.viewport_index = vi.viewport_index != 0;
+        }
         free(verr);
     }
     for (unsigned i = 0; i < 31; i++) k->vfmt[i] = pd.attr[i].format;
@@ -459,6 +474,7 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
     pd.has_fragment = ff != nil;
     pd.max_vertex_amplification = (uint32_t)d.maxVertexAmplificationCount;
     pd.mesh = 1;
+    pd.viewport_index = air_may_write_viewport(mf.air.bytes, mf.air.length);
     if (!ff) for (unsigned i = 0; i < 8; i++) pd.color[i].write_mask = 0;
 
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
@@ -808,14 +824,22 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 - (void)setViewport:(MTLViewport)v { nvg_render_set_viewport(_c, v.originX, v.originY, v.width, v.height, v.znear, v.zfar); }
 - (void)setViewports:(const MTLViewport[])v count:(NSUInteger)n
 {
-    if (n == 1) { [self setViewport:v[0]]; return; }
-    [self refuse:[NSString stringWithFormat:@"setViewports with %lu viewports: only one is supported yet", (unsigned long)n]];
+    double a[NVG_RENDER_VIEWPORTS * 6];
+    uint32_t m = n > NVG_RENDER_VIEWPORTS ? NVG_RENDER_VIEWPORTS + 1 : (uint32_t)n;   /* past 16: the core says why */
+    for (uint32_t i = 0; i < m && i < NVG_RENDER_VIEWPORTS; i++) {
+        double *q = a + 6 * i; q[0] = v[i].originX; q[1] = v[i].originY; q[2] = v[i].width; q[3] = v[i].height; q[4] = v[i].znear; q[5] = v[i].zfar;
+    }
+    nvg_render_set_viewports(_c, a, m);
 }
 - (void)setScissorRect:(MTLScissorRect)r { nvg_render_set_scissor(_c, (uint32_t)r.x, (uint32_t)r.y, (uint32_t)r.width, (uint32_t)r.height); }
 - (void)setScissorRects:(const MTLScissorRect[])r count:(NSUInteger)n
 {
-    if (n == 1) { [self setScissorRect:r[0]]; return; }
-    [self refuse:[NSString stringWithFormat:@"setScissorRects with %lu rectangles: only one is supported yet", (unsigned long)n]];
+    uint32_t a[NVG_RENDER_VIEWPORTS * 4];
+    uint32_t m = n > NVG_RENDER_VIEWPORTS ? NVG_RENDER_VIEWPORTS + 1 : (uint32_t)n;
+    for (uint32_t i = 0; i < m && i < NVG_RENDER_VIEWPORTS; i++) {
+        uint32_t *q = a + 4 * i; q[0] = (uint32_t)r[i].x; q[1] = (uint32_t)r[i].y; q[2] = (uint32_t)r[i].width; q[3] = (uint32_t)r[i].height;
+    }
+    nvg_render_set_scissors(_c, a, m);
 }
 - (void)setCullMode:(MTLCullMode)m { nvg_render_set_cull(_c, (uint32_t)m); }
 - (void)setFrontFacingWinding:(MTLWinding)w { nvg_render_set_winding(_c, (uint32_t)w); }
