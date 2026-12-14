@@ -750,16 +750,41 @@ static int rm_start(void) {
 }
 
 /* ---------- stdio ---------- */
+/* The guest's stdin/stdout/stderr. Temporary files first; a sandbox that forbids creating files (Chromium's GPU
+ * helper, DockHelper) gets anonymous pipes, which nvg_guest_stdio_init accepts too and which touch no path: stdin is a
+ * pipe at end of file, stdout and stderr share one pipe whose read end stays open in this process (no SIGPIPE) and whose
+ * write end is non-blocking (a guest that fills it gets EAGAIN on its write, never a hang). */
+static int g_stdio_sink[2] = { -1, -1 };
+static int stdio_pipe_eof(void) {
+    int p[2]; if (pipe(p)) return -1;
+    close(p[1]); fcntl(p[0], F_SETFD, FD_CLOEXEC); return p[0];
+}
+static int stdio_pipe_sink(void) {
+    if (g_stdio_sink[1] < 0) {
+        int p[2]; if (pipe(p)) return -1;
+        fcntl(p[0], F_SETFD, FD_CLOEXEC); fcntl(p[1], F_SETFD, FD_CLOEXEC);
+        fcntl(p[1], F_SETFL, fcntl(p[1], F_GETFL) | O_NONBLOCK);
+        g_stdio_sink[0] = p[0]; g_stdio_sink[1] = p[1];
+    }
+    return dup(g_stdio_sink[1]);
+}
+static int stdio_temp_fd(int input) {
+    FILE *f = tmpfile(); int fd = -1;
+    if (f) { fd = dup(fileno(f)); fclose(f); }
+    if (fd < 0) fd = input ? stdio_pipe_eof() : stdio_pipe_sink();
+    return fd;
+}
 static int stdio_start(void) {
     int (*init)(int, int, int) = dlsym(M.abi, "nvg_guest_stdio_init");
     if (!init) REFUSE("stdio bridge missing");
-    FILE *in = tmpfile(), *out = tmpfile(); if (!in || !out) REFUSE("stdio temp files");
+    int in = stdio_temp_fd(1), out = stdio_temp_fd(0);
+    if (in < 0 || out < 0) { int e = errno; if (in >= 0) close(in); if (out >= 0) close(out); REFUSE("stdio: no temporary file and no pipe (errno %d)", e); }
     struct stat st; int err = -1;
     if (!fstat(2, &st) && (S_ISREG(st.st_mode) || S_ISFIFO(st.st_mode))) err = dup(2);
-    if (err < 0) { FILE *e = tmpfile(); if (!e) REFUSE("stderr temp"); err = dup(fileno(e)); fclose(e); }
-    int rc = init(fileno(in), fileno(out), err);
-    close(err);   /* the bridge duplicated its sources */
-    fclose(in); fclose(out);
+    if (err < 0) err = stdio_temp_fd(0);
+    if (err < 0) { close(in); close(out); REFUSE("stderr: no temporary file and no pipe"); }
+    int rc = init(in, out, err);
+    close(err); close(in); close(out);   /* the bridge duplicated its sources */
     if (rc) REFUSE("guest stdio refused");
     return 0;
 }
