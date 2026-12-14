@@ -1830,7 +1830,7 @@ struct Lower {
     else if (n == "air.intersect" || n.starts_with("air.intersect.")) r = intersect(ci, n);
     else if (n.contains("_intersection_query")) { bool gone = false; r = query(ci, n, gone); }
     else if (n == "air.get_null_intersection_function_table") r = Constant::getNullValue(ci->getType());
-    else if (n.starts_with("air.get_num_samples.") && ci->arg_size() == 0 && ci->getType()->isIntegerTy())
+    else if (n.starts_with("air.get_num_samples.") && ci->arg_size() <= 1 && ci->getType()->isIntegerTy())
       // the render target's sample count: fixed per pipeline (rasterSampleCount, given by --samples). ANGLE's
       // alpha-to-coverage emulation reads it on WebGL fragments (VSBM in Brave, K1 0652)
       r = ConstantInt::get(ci->getType(), X.samples);
