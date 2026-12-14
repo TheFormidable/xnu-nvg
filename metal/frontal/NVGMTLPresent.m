@@ -361,16 +361,19 @@ static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fi
 - (void)presentDrawable:(id<MTLDrawable>)drawable
 {
     if (!drawable) return;
+    [self nvgSetPresentationTarget:0 drawable:drawable];
     [self nvgPresent:drawable with:^{ [drawable present]; }];
 }
 - (void)presentDrawable:(id<MTLDrawable>)drawable atTime:(CFTimeInterval)t
 {
     if (!drawable) return;
+    [self nvgSetPresentationTarget:t drawable:drawable];
     [self nvgPresent:drawable with:^{ [drawable presentAtTime:t]; }];
 }
 - (void)presentDrawable:(id<MTLDrawable>)drawable afterMinimumDuration:(CFTimeInterval)duration
 {
     if (!drawable) return;
+    [self nvgSetPresentationTarget:0 drawable:drawable];
     [self nvgPresent:drawable with:^{ [drawable presentAfterMinimumDuration:duration]; }];
 }
 @end
