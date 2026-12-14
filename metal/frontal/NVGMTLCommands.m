@@ -158,6 +158,12 @@
 @end
 
 /* ==== command buffers =============================================================================================== */
+static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
+{
+    if (!(seconds > 0.0) || seconds > 1.0e10) return 0;
+    return (uint64_t)(seconds * 1000000000.0);
+}
+
 @implementation NVGMTLCommandBuffer {
     NVGMTLDevice *_device;
     NVGMTLCommandQueue *_queue;
@@ -237,12 +243,6 @@
 }
 - (NVGMTLDevice *)nvgDevice { return _device; }
 
-static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
-{
-    if (!(seconds > 0.0) || seconds > 1.0e10) return 0;
-    return (uint64_t)(seconds * 1000000000.0);
-}
-
 - (void)nvgSetPresentationTarget:(CFTimeInterval)target drawable:(id<MTLDrawable>)drawable
 {
     _latencyPresentTargetNS = nvg_latency_seconds_ns(target);
@@ -282,7 +282,6 @@ static uint64_t nvg_latency_seconds_ns(CFTimeInterval seconds)
         NVGMTLLog("an encoder was asked for while %s", _committed ? "the command buffer is committed" : "another encoder is open");
         return NO;
     }
-    if (!_latencyCPUStartNS) _latencyCPUStartNS = nvg_host_ns();
     if (!_latencyCPUStartNS) _latencyCPUStartNS = nvg_host_ns();
     _encoder = encoder;
     if (self.errorOptions & MTLCommandBufferErrorOptionEncoderExecutionStatus) {
