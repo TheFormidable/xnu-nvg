@@ -1,7 +1,7 @@
 /* Decodes Annex B clips (.264/.265) and IVF clips (AV1/VP9: av1C / vpcC built here, as an MP4 gives them) through VideoToolbox and compares every frame with FFmpeg's framemd5 (CLIP.md5).
  * vthw [--sw|--any] [--metal] [--pro] CLIP...   default: the hardware decoder is required; --sw: hardware disabled (the CPU control);
  *   --any: no decoder specification, as most apps (VideoToolbox picks by VTRating);
- *   --metal: MTLCopyAllDevices() first, as an app does (NVGMetal registers the decoder: frontal/NVGMTLVideo.m);
+ *   --metal (or --auto): MTLCopyAllDevices() first, as an app does (NVGMetal registers the decoder: frontal/NVGMTLVideo.m);
  *   --pro: VTRegisterProfessionalVideoWorkflowVideoDecoders() first (K1 12-dic: our bundle stays at -12906 with it).
  * NVGVIDEO_PLUGIN=.../NVGVideoDecoder: register that decoder in this process first (NVGVideoDecoder_Register).
  * The callback gives decode order and the .md5 display order, so the frames are compared as a set. */
@@ -120,7 +120,7 @@ int main(int c, char **a)
     for (; i < c && a[i][0] == '-'; i++) {
         if (!strcmp(a[i], "--sw")) sw = 1;
         else if (!strcmp(a[i], "--any")) sw = 2;     /* as most apps: no decoder specification, VideoToolbox picks by VTRating */
-        else if (!strcmp(a[i], "--metal")) {   /* as an app: the Metal devices first; NVGMetal registers the decoder on a queue */
+        else if (!strcmp(a[i], "--metal") || !strcmp(a[i], "--auto")) {   /* as an app: the Metal devices first; NVGMetal registers the decoder on a queue */
             NSArray *d = MTLCopyAllDevices(); int k = 0;
             while (k++ < 200 && !VTIsHardwareDecodeSupported('avc1')) usleep(10000);
             printf("metal: %lu device(s) %s, hardware H.264 %d HEVC %d AV1 %d VP9 %d\n", (unsigned long)d.count, d.count ? [[d[0] name] UTF8String] : "",
