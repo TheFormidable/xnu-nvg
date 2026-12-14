@@ -207,6 +207,24 @@ static void optional(struct nvg_device *d, struct nvg_cq *q)
             run(c);
             CHECK(!memcmp(out->contents, blk, 8));
             CHECK(nvg_texture_replace(d, bc, 0, 0, o0, bad, blk, 8, 0, why, sizeof why) == -1);   /* not whole blocks */
+            /* a level smaller than a block (8x8, level 2 = 2x2) is copied as one whole 4x4 block, as Metal sizes it
+             * (Angry Birds' BC3 mips, K1 2026-12-14) */
+            struct nvg_texture *bm = mk(d, desc2(NVG_TEX_2D, BC1, 8, 8, 1, 3, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+            if (bm) {
+                memcpy(out->contents, blk + 8, 8);
+                memset((uint8_t *)out->contents + 16, 0, 8);
+                c = nvg_cmd_create(d, q);
+                nvg_blit_buffer_to_texture(c, out, 0, 8, 0, s4, bm, 0, 2, o0);
+                nvg_blit_texture_to_buffer(c, bm, 0, 2, o0, s4, out, 16, 8, 0);
+                run(c);
+                CHECK(!memcmp((uint8_t *)out->contents + 16, blk + 8, 8));
+                uint32_t s8b[3] = { 8, 4, 1 };   /* two blocks into a level of one: still refused */
+                c = nvg_cmd_create(d, q);
+                nvg_blit_texture_to_buffer(c, bm, 0, 2, o0, s8b, out, 16, 16, 0);
+                CHECK(nvg_cmd_error(c) == -1 && strstr(nvg_cmd_error_text(c), "outside"));
+                nvg_cmd_release(c);
+                nvg_texture_destroy(d, bm);
+            }
         }
         nvg_texture_destroy(d, bc); nvg_buffer_destroy(d, out);
     }
