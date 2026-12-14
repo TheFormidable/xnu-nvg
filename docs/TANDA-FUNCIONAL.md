@@ -19,7 +19,7 @@ un driver funcional. Este documento es el reparto; el detalle de cada punto sigu
 | T8 | FBR | HDMI desconectado y reconectado: no vuelve la imagen | Tabla de gamma negra tras reconectar ignorada | ACC/MTL/FBR/RMP | 508d8a01 (gamma negra nunca), cambio de modo espera al flip; sin validar |
 | T9 | FBR | Rotación 90 | `kIOScaleCanRotate` + timings | ACC/MTL/FBR/RMP | 9c759ba2 (sustituye f84da523, que dejaba negro): escalador Up/Down+Rotate, probe; sin validar |
 | T10 | ACC | `present: refused 1`, `revoke failed 0x33`, `flip abandoned` tras el hotplug | — | ACC/MTL/FBR/RMP | refused 1 = contador acumulado de 1 rechazo en el arranque; flip abandoned = esperado al desconectar; revoke 0x33 = cliente ya cerrado, ya no es error (4c924ad2) |
-| T11 | RMP | Cuelgue en detach / apagado | — | ACC/MTL/FBR/RMP | Falta spindump |
+| T11 | ACC | Cuelgue en detach / apagado | shutdown_stall: clientClose de WS paginaba por BAR1 bajo fam_lock | ACC/MTL/FBR/RMP | 42ad68a2 (planos al reaper, IOSurface huérfana sin copia); sin validar |
 | T12 | Vídeo | VTDecoderXPCService no usa NVGVideo (QuickTime sí, en proceso) | registro al cargar en VTDecoderXPCService (NVGMTLVideo.m, `nvgvtxpc=0` apaga) + buffers según atributos del cliente, compatibles con Metal (55855360) | VideoToolbox | Listo (sin probar en GPU) |
 | T13 | Web | WebGL en navegadores | — | WebGL | Listo para revisión |
 
