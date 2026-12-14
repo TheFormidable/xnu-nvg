@@ -65,12 +65,11 @@
    ],
    "needs": [
     "FAMILY_COMMON2",
-    "ICB",
-    "ICB_GPU"
+    "ICB"
    ],
    "test": "metaltest:tests",
    "state": "pending",
-   "reference": "indirect command buffers: Apple's family queries on Mac2 report familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 with no separate query for GPU encoding or the GPU-read range (family-answers-run2-proprietary.json), so an app on Common3/Mac2 may use both: both are needed"
+   "reference": "indirect command buffers: Apple's family queries on Mac2 report familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 with no separate query for GPU encoding or the GPU-read range (family-answers-run2-proprietary.json), so an app on Common3/Mac2 may use both: both are needed | 14-dic: like the reference driver (which claims Common3/Mac2 with no GPU-encoded ICBs), Common3 needs the CPU-encoded ICB only; GPU encoding stays its own claim (ICB_GPU) and is refused where it is used. ANGLE (Chromium, WebKit) requires Mac2."
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyMac2",
