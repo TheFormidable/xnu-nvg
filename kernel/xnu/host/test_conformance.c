@@ -957,7 +957,16 @@ int main(void)
         nv_dec_alloc_refcount(&mg.nv, at);
         nv_inc_alloc_refcount(at);
         EXPECT(nv_free_pages(&mg.nv, 3, NV_TRUE, NV_MEMORY_WRITECOMBINED, at), NV_OK);
-        CHECK(nvxnu_host_mem_live == 0, "last reference frees");
+        CHECK(nvxnu_host_mem_live == 1, "the layer's own mapping still out: pages kept (cuc9)");
+        nv_free_kernel_mapping(&mg.nv, at, k, kp);
+        CHECK(nvxnu_host_mem_live == 0, "last reference and last mapping free");
+        /* the usual order: unmapped first, then freed at once */
+        EXPECT(nv_alloc_pages(&mg.nv, 2, 4096, NV_TRUE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, pte, &at), NV_OK);
+        k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 0, 8192, &kp);
+        CHECK(k != NULL && kp == NULL, "own mapping");
+        nv_free_kernel_mapping(&mg.nv, at, k, kp);
+        EXPECT(nv_free_pages(&mg.nv, 2, NV_TRUE, NV_MEMORY_CACHED, at), NV_OK);
+        CHECK(nvxnu_host_mem_live == 0, "unmapped then freed");
 
         /* discontiguous 4 KiB pages: one chunk, per-page addresses; wider device: no mask */
         nv_set_dma_address_size(&mg.nv, 47);

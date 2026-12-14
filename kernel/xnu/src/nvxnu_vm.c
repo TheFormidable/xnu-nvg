@@ -30,6 +30,9 @@ typedef struct {
 
 typedef struct nvxnu_alloc {
     volatile NvS64 usage_count;
+    volatile NvS64 kmaps;   /* nv_alloc_kernel_mapping results that point into the layer's own chunk mapping */
+    volatile NvU32 deferred; /* freed by the RM while kmaps > 0: destroyed with the last of those mappings */
+    volatile NvU32 claimed;  /* the one deferred destroy */
     NvU32   num_pages;
     NvU32   order;          /* pages of 4 KiB per chunk = 1 << order */
     NvU32   cache_type;
@@ -221,6 +224,18 @@ NV_STATUS NV_API_CALL nv_free_pages(nv_state_t *nv, NvU32 page_count, NvBool con
     /* Still mapped somewhere: report success and free on the last reference, as Linux. */
     if (__atomic_sub_fetch(&at->usage_count, 1, __ATOMIC_SEQ_CST) > 0)
         return NV_OK;
+    /* A kernel mapping into the layer's own chunk VA is still out (cuc9 panic, 2026-12-12: nvidia-uvm wrote its
+     * pushbuffer through a VA that was gone). On Linux a vmap outlives the pages and such a late write lands silently;
+     * here the VA dies with the chunk. Keep the pages until the last of those mappings is released, and say so. */
+    if (__atomic_load_n(&at->kmaps, __ATOMIC_SEQ_CST) > 0) {
+        static volatile NvU32 said;
+        __atomic_store_n(&at->deferred, 1, __ATOMIC_SEQ_CST);
+        if (__atomic_add_fetch(&said, 1, __ATOMIC_RELAXED) <= 64)
+            nv_printf(NV_DBG_ERRORS, "NVRM-xnu: pages freed with %lld live kernel mapping(s): %u pages, %s, order %u, cache %u; kept until unmapped\n",
+                      (long long)at->kmaps, at->num_pages, at->contig ? "contiguous" : "discontiguous", at->order, at->cache_type);
+        if (__atomic_load_n(&at->kmaps, __ATOMIC_SEQ_CST) > 0 || __atomic_exchange_n(&at->claimed, 1, __ATOMIC_SEQ_CST))
+            return NV_OK;
+    }
     alloc_destroy(at);
     return NV_OK;
 }
@@ -460,8 +475,10 @@ void *NV_API_CALL nv_alloc_kernel_mapping(nv_state_t *nv, void *pAllocPrivate, N
         for (i = 1; i < count; i++)
             if (at->pages[pageIndex + i].virt != at->pages[pageIndex].virt + i * PG)
                 break;
-        if (i == count)
+        if (i == count) {
+            __atomic_add_fetch(&at->kmaps, 1, __ATOMIC_SEQ_CST);
             return at->pages[pageIndex].virt + pageOffset;
+        }
     }
 
     /* Otherwise map the physical pages. User RAM is mapped write-back whatever the RM's cache type: x86 must not see
@@ -485,9 +502,17 @@ void *NV_API_CALL nv_alloc_kernel_mapping(nv_state_t *nv, void *pAllocPrivate, N
 
 void NV_API_CALL nv_free_kernel_mapping(nv_state_t *nv, void *pAllocPrivate, void *address, void *pPrivate)
 {
-    (void)nv; (void)pAllocPrivate; (void)address;
+    nvxnu_alloc_t *at = pAllocPrivate;
+
+    (void)nv; (void)address;
     if (pPrivate != NULL)
         nvxnu_kpi_unmap(pPrivate);
+    else if (at != NULL && __atomic_load_n(&at->kmaps, __ATOMIC_SEQ_CST) > 0 &&
+             __atomic_sub_fetch(&at->kmaps, 1, __ATOMIC_SEQ_CST) == 0 && __atomic_load_n(&at->deferred, __ATOMIC_SEQ_CST) &&
+             !__atomic_exchange_n(&at->claimed, 1, __ATOMIC_SEQ_CST)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM-xnu: deferred pages released with their last kernel mapping: %u pages\n", at->num_pages);
+        alloc_destroy(at);
+    }
 }
 
 /* --- user mappings: the RM only gets the offset the process will map (Linux's mmap offset, a physical address);
