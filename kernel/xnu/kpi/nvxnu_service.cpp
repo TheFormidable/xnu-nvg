@@ -219,7 +219,7 @@ void XnuNvgRM::snapshotBootScreen()
         IOLog("XnuNvgRM: boot screen: the console is not in this card's windows, not read\n");
         return;
     }
-    IOMemoryDescriptor *src = IOMemoryDescriptor::withAddressRange(phys, bytes, kIODirectionIn | kIOMemoryMapperNone, kernel_task);
+    IOMemoryDescriptor *src = IOMemoryDescriptor::withPhysicalAddress((IOPhysicalAddress)phys, (IOByteCount)bytes, kIODirectionIn);   /* physical: with a task the address would be taken as virtual (0647 did not boot) */
     IOMemoryMap *map = src ? src->map(kIOMapInhibitCache) : nullptr;
     IOBufferMemoryDescriptor *dst = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task, kIODirectionInOut, bytes, page_size);
     if (map != nullptr && dst != nullptr) {
