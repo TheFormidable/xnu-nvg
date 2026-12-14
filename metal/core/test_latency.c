@@ -38,7 +38,7 @@ int main(void)
 
     s.cpu_begin_ns = 21000000; s.cpu_submit_ns = 25000000;
     s.gpu_begin_ns = 26000000; s.gpu_end_ns = 32000000;
-    s.present_target_ns = 37000000; s.present_actual_ns = 39000000;
+    s.present_target_ns = 36000000; s.present_actual_ns = 39000000;
     CHECK(nvg_latency_record(&c, &s) == 0, "record second frame");
     CHECK(c.cpu_ewma_ns == 3125000 && c.gpu_ewma_ns == 4250000,
           "EWMA updates without overflowing");
