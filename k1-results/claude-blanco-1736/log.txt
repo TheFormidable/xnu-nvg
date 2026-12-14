@@ -1,0 +1,39 @@
+# Ventana blanca Claude 17:36 (2026-12-14 -05) — diagnóstico solo lectura
+## NVGMetal instalado
+último backup LAST -> nvgmetal-backups/20261214T221413Z (17:14), state=bundle; env.txt: NVG_CRASH_LOG=1
+## log show 17:35–17:38 (filtro del brief, /usr/bin/log)
+2026-12-14 17:36:17.888 Df Claude[390:af3] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=1
+2026-12-14 17:36:50.522 Df Claude[390:af3] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-12-14 17:36:56.366 Df nvgmetal_msl[7803:cb28] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:36:57.649 Df nvgmetal_msl[7811:cb71] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:36:58.857 Df nvgmetal_msl[7819:cbce] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:00.112 Df nvgmetal_msl[7827:cc17] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:08.282 Df nvgmetal_msl[7884:cdf6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:09.273 Df nvgmetal_msl[7893:ce37] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:10.249 Df nvgmetal_msl[7900:ce77] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:11.174 Df nvgmetal_msl[7906:ceb3] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:12.233 Df nvgmetal_msl[7913:cef6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:13.201 Df nvgmetal_msl[7919:cf36] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:14.025 Df nvgmetal_msl[7926:cf6b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:14.861 Df nvgmetal_msl[7932:cfb1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:15.856 Df nvgmetal_msl[7940:cff7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:16.850 Df nvgmetal_msl[7947:d039] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:17.877 Df nvgmetal_msl[7954:d072] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:18.840 Df nvgmetal_msl[7963:d119] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:19.834 Df nvgmetal_msl[7969:d157] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:20.911 Df nvgmetal_msl[7976:d196] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:21.880 Df nvgmetal_msl[7983:d1d4] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:22.824 Df nvgmetal_msl[7990:d21d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:23.741 Df nvgmetal_msl[7996:d258] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+2026-12-14 17:37:24.741 Df nvgmetal_msl[8003:d2a8] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log
+## Notas
+- Ninguna línea 'NVGMetal: crash' con backtrace; ninguna línea 'GPU process' ni salida/exit del proceso GPU de Claude en la ventana.
+- Solo Claude[390] AutomaticTermination 17:36:17/17:36:50; ~23 lanzamientos de nvgmetal_msl 17:36:56–17:37:24 (pipeline cache 0→96 KiB, sin errores).
+- Ningún 'Claude Helper (GPU)' corriendo al consultar (17:38).
+## DiagnosticReports (top 5)
+total 7664
+-rw-------@ 1 ike  _analyticsusers  31258 Dec 14 17:34 iconservicesagent-2026-12-14-173404.ips
+-rw-------@ 1 ike  _analyticsusers  31211 Dec 14 17:33 iconservicesagent-2026-12-14-173323.ips
+-rw-------@ 1 ike  _analyticsusers  30612 Dec 14 17:33 iconservicesagent-2026-12-14-173303.ips
+-rw-------@ 1 ike  _analyticsusers  30582 Dec 14 17:32 iconservicesagent-2026-12-14-173252.ips
+último claude-*.ips: claude-2026-12-14-170915.ips (17:09, anterior al blanco)
