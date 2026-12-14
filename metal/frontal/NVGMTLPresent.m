@@ -330,6 +330,9 @@ int nvg_present_format(uint32_t mtl, uint32_t *vk, uint32_t *bytes, uint32_t *bl
 id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d,
                                 const struct nvg_texture_desc *td, NSUInteger offset, NSUInteger bpr, const char *refusal)
 {
+    static int off = -1;   /* NVG_BUFFER_VIEW=0 (env.txt): no copy route, the texture is refused as before 8f3cd55 */
+    if (off < 0) { const char *e = getenv("NVG_BUFFER_VIEW"); off = e && e[0] == '0'; }
+    if (off) return nil;
     NVGMTLDevice *device = (NVGMTLDevice *)buffer.device;
     char why[320];
     if (attach(device, why, sizeof why)) { NVGMTLLog("buffer texture copy route: %s", why); return nil; }
