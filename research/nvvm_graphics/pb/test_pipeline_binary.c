@@ -543,7 +543,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         VkPipelineMultisampleStateCreateInfo dms = ms; dms.rasterizationSamples = (VkSampleCountFlagBits)dsm;
         if (dvk) {
             g0.pNext = &dren; g0.renderPass = VK_NULL_HANDLE; g0.pDepthStencilState = &dds; g0.pMultisampleState = &dms;
-            rs.depth_format = (uint32_t)dmtl; rs.stencil_format = dst ? (uint32_t)dmtl : 0; rs.samples = (uint32_t)dsm;
+            rs.depth_write = 1; rs.stencil_write = dst; rs.samples = (uint32_t)dsm; (void)dmtl;   /* nvg_render.c: writes = the attachment exists */
             printf("P18 depth VkFormat %d samples %d MTLPixelFormat %d (created only, not drawn)\n", dvk, dsm, dmtl);
         }
         struct nvg_s3_id lid; nvg_s3_layout_id(0, NULL, 0, NULL, &lid);
