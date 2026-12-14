@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-13 21:38:59.532 Df kernel[0:22f] [  284.724053]: NVRM: Xid (PCI:0000:01:00): 109, pid=1801, name=ws_gpu, channel 0x00000051, errorString CTX SWITCH TIMEOUT, Info 0x5c052

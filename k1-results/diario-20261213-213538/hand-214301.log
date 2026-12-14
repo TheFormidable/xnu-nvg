@@ -1,0 +1,572 @@
+2026-12-13 21:41:01.685 Df runningboardd[167:39fd] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-724 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-724 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-726 0>
+)}>
+2026-12-13 21:41:02.235 Df Chess[2161:3a15] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000c5 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:41:02.235 Df Chess[2161:3a15] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000c5 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:41:02.236 Df Chess[2161:3a15] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:02.284 Df Chess[2161:3a15] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:02.284 Df Chess[2161:3a15] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:02.594 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 2161 (NVGGL`nvggl_mapped)
+2026-12-13 21:41:02.599 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for Chess, present
+2026-12-13 21:41:02.599 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 2161, NVGGL`nvggl_load)
+2026-12-13 21:41:02.722 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA on for Chess (EGL 1.5; drawable size from the CGS surface), present through an IOSurface
+2026-12-13 21:41:02.722 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f9b9398d200 rend 0x7f9b60a28000, new
+2026-12-13 21:41:02.729 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7f9b9398d200: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-13 21:41:02.729 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #9: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:02.769 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #10: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:02.769 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #11: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:02.770 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f9b9398d200: 0x0 -> 64x64 (no drawable yet), color 0x0, depth/stencil yes (0x0, status
+2026-12-13 21:41:02.771 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7f9b9398d200 at gldAttachDrawable: 916 of 975 GL entries, 64x64 with depth/stencil, renderer "NVIDI
+2026-12-13 21:41:02.807 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f9b96094000 rend 0x7f9b58018000, new
+2026-12-13 21:41:02.813 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7f9b96094000: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-13 21:41:02.813 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #12: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:02.814 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #13: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:02.814 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #14: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:02.816 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f9b96094000: 0x0 -> 741x680 (viewport (CGS scale set)), color 0x0, depth/stencil yes (
+2026-12-13 21:41:02.816 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7f9b96094000 at gldAttachDrawable: 916 of 975 GL entries, 741x680 with depth/stencil, renderer "NVI
+2026-12-13 21:41:02.823 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f9b96094000 rend 0x7f9b58018000, ours
+2026-12-13 21:41:02.823 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f9b96094000: 741x680 -> 851x828 (CGS 851x828 x 1), color 0x0, depth/stencil yes (0x0, 
+2026-12-13 21:41:03.152 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f9b96094000 rend 0x7f9b58018000, ours
+2026-12-13 21:41:03.161 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #15: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.161 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #16: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.162 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #17: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.162 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #18: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.163 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #19: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.163 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #20: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.164 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #21: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.164 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #22: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.164 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #23: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.164 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #24: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.165 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #25: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.165 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #26: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.165 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #27: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.165 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #28: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.165 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #29: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.165 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #30: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.166 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #31: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.166 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #32: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.166 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #33: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.166 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #34: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.167 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #35: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.167 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #36: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.167 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #37: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.167 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #38: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.167 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #39: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.167 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #40: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.168 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #41: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.168 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #42: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.168 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #43: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.168 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #44: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.168 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #45: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.168 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #46: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.170 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #47: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.170 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #48: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.170 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #49: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.170 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #50: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.171 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #51: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.171 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #52: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.171 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #53: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.171 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #54: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.172 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #55: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.172 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #56: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.172 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #57: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.172 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #58: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.172 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #59: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.172 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #60: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.173 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #61: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.173 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #62: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.173 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #63: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.173 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #64: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.174 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #65: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.174 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #66: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.174 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #67: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.174 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #68: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.174 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #69: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.174 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #70: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.175 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #71: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.175 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #72: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.175 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #73: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.175 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #74: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.175 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #75: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.175 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #76: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.176 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #77: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.176 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #78: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.178 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #79: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.179 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #80: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.179 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #81: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.179 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #82: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.180 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #83: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.180 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #84: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.180 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #85: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.180 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #86: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.181 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #87: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.181 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #88: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.181 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #89: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.181 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #90: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.182 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #91: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.182 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #92: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.182 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #93: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.182 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #94: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.183 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #95: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.183 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #96: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.183 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #97: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.183 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #98: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.183 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #99: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.183 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #100: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.184 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #101: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.184 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #102: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.184 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #103: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.184 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #104: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.184 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #105: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.184 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #106: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.185 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #107: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.185 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #108: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.185 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #109: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.185 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #110: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.186 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #111: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.186 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #112: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.186 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #113: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.186 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #114: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.188 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #115: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.188 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #116: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.189 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #117: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.189 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #118: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.192 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #119: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.192 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #120: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.192 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #121: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.192 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #122: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.193 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #123: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.193 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #124: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.193 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #125: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.193 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #126: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.194 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #127: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.194 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #128: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.194 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #129: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.194 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #130: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.195 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #131: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.195 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #132: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.195 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #133: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.195 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #134: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.195 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #135: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.195 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #136: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #137: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #138: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #139: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #140: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #141: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #142: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.197 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #143: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.197 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #144: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.197 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #145: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.197 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #146: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.198 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #147: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.198 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #148: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.198 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #149: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.198 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #150: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.200 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #151: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.200 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #152: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.201 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #153: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.201 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #154: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.202 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #155: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.202 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #156: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.202 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #157: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.202 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #158: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.203 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #159: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.203 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #160: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.203 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #161: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.203 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #162: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.204 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #163: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.204 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #164: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.204 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #165: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.204 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #166: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.205 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #167: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.205 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #168: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.206 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #169: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.206 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #170: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.206 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #171: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.206 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #172: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.207 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #173: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.207 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #174: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.207 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #175: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.207 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #176: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.207 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #177: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.207 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #178: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.208 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #179: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.208 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #180: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.208 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #181: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.208 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #182: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.209 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #183: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.209 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #184: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.209 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #185: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.209 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #186: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.221 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f9b96094000 rend 0x7f9b58018000, ours
+2026-12-13 21:41:03.221 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f9b96094000: 851x828 -> 1081x828 (CGS 1081x828 x 1), color 0x0, depth/stencil yes (0x0
+2026-12-13 21:41:03.417 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #187: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.417 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #188: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.417 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #189: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.417 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #190: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.418 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #191: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.418 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #192: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.418 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #193: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.418 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #194: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.419 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #195: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.419 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #196: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.419 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #197: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.419 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #198: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.419 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #199: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.419 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #200: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.420 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #201: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.420 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #202: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.420 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #203: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.420 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #204: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.421 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #205: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.421 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #206: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.421 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #207: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.421 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #208: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.422 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #209: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.422 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #210: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.422 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #211: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.422 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #212: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.423 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #213: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.423 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #214: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.423 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #215: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.423 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #216: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.423 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #217: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.423 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #218: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.426 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #219: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.426 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #220: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.426 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #221: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.426 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #222: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.427 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #223: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.427 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #224: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.427 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #225: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.427 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #226: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.427 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #227: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.427 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #228: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.428 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #229: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.428 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #230: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.428 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #231: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.428 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #232: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.429 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #233: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.429 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #234: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.429 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #235: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.429 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #236: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.429 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #237: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.429 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #238: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.430 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #239: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.430 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #240: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.430 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #241: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.430 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #242: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.430 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #243: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.430 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #244: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.431 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #245: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.431 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #246: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.431 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #247: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.431 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #248: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.432 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #249: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.432 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #250: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.432 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #251: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.432 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #252: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.433 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #253: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.433 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #254: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.433 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #255: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.433 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #256: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:03.433 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #257: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.483 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #513: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:03.534 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000 at swap (current CGL 0x7f9b96094000)
+2026-12-13 21:41:03.538 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:03.538 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present surface 81 for 0x7f9b96094000: 1081x828, row 4352, 3604480 bytes, block 0x70, Apple texture comple
+2026-12-13 21:41:03.716 Df ReportCrash[550:3438] post-exception thread qos drop 21 -> 17
+2026-12-13 21:41:03.716 Df ReportCrash[550:3438] PID 2161 exceeded the memory high watermark; Invoking ReportMemoryException with corpse.
+2026-12-13 21:41:03.723 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present #1 0x7f9b96094000 1081x828 IOSurface: drawable centre 179,143,98,255 nvidia error 0x0 apple error 
+2026-12-13 21:41:03.731 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:03.885 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:03.885 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:03.907 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:03.934 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000 at swap (current CGL 0x7f9b96094000)
+2026-12-13 21:41:03.937 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present #2 0x7f9b96094000 1081x828 IOSurface: drawable centre 179,143,98,255 nvidia error 0x0 apple error 
+2026-12-13 21:41:03.940 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:03.941 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:03.941 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:03.941 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:03.942 Df runningboardd[167:39fb] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-825 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-827 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-824 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-825 0>
+)} lost:{(
+)}>
+2026-12-13 21:41:03.956 Df runningboardd[167:3874] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-835 0>
+)} lost:{(
+)}>
+2026-12-13 21:41:04.142 Df runningboardd[167:39fb] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-836 0>
+)} lost:{(
+)}>
+2026-12-13 21:41:04.211 Df runningboardd[167:3874] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-728 0>
+)}>
+2026-12-13 21:41:05.565 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000 at swap (current CGL 0x7f9b96094000)
+2026-12-13 21:41:05.567 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present #3 0x7f9b96094000 1081x828 IOSurface: drawable centre 179,143,98,255 nvidia error 0x0 apple error 
+2026-12-13 21:41:05.567 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.567 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.567 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.568 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.569 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000 at swap (current CGL 0x7f9b96094000)
+2026-12-13 21:41:05.574 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.574 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.574 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.575 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.615 Df runningboardd[167:3874] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-843 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-844 0>
+)} lost:{(
+)}>
+2026-12-13 21:41:05.670 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000 at swap (current CGL 0x7f9b96094000)
+2026-12-13 21:41:05.672 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.672 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.672 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.672 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.674 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000 at swap (current CGL 0x7f9b96094000)
+2026-12-13 21:41:05.676 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.676 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.676 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.677 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.681 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.681 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.681 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.681 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.682 Df runningboardd[167:3b56] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-843 0>
+)}>
+2026-12-13 21:41:05.683 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #769: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:05.686 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.686 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.686 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.687 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.698 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.698 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.698 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.699 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.721 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.721 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.721 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.721 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.738 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.739 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldUpdateDispatch on thread 259: current CGL 0x7f9b93bccc00 rend 0x7f9b60a68000, new
+2026-12-13 21:41:05.739 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA left 0x7f9b93bccc00 to Apple: first seen at gldUpdateDispatch, no drawable attached
+2026-12-13 21:41:05.739 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.744 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.745 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.757 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.758 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.764 Df runningboardd[167:3a01] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-846 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-847 0>
+)} lost:{(
+)}>
+2026-12-13 21:41:05.769 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.770 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.781 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.781 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.793 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x11524d2a7 NVGGL`gldGetVersion | 0x11524cffd NVGGL`gldCreateDevice | 0x11524d0ce NVGGL`gldDestroyDevice | 0x11
+2026-12-13 21:41:05.805 Df runningboardd[167:3a01] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-846 0>
+)}>
+2026-12-13 21:41:06.092 Df DictationIM[2174:3b0c] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000ca object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:41:06.092 Df DictationIM[2174:3b0c] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000ca object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:41:06.092 Df DictationIM[2174:3b0c] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:06.146 Df DictationIM[2174:3b0c] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:06.146 Df DictationIM[2174:3b0c] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:06.321 Df com.apple.appkit.xpc.openAndSavePanelService[2176:3b62] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000cf object=0xbeef0032 cmd=0x20810107 size=2 
+2026-12-13 21:41:06.321 Df com.apple.appkit.xpc.openAndSavePanelService[2176:3b62] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000cf object=0xbeef0032 cmd=0x20810107 si
+2026-12-13 21:41:06.322 Df com.apple.appkit.xpc.openAndSavePanelService[2176:3b62] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:06.372 Df com.apple.appkit.xpc.openAndSavePanelService[2176:3b62] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:06.372 Df com.apple.appkit.xpc.openAndSavePanelService[2176:3b62] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:06.443 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #1025: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:07.009 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 3.293 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:07.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #1281: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:07.950 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #1537: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:09.164 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.630 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:09.446 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #1793: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:11.954 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #2049: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:12.332 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.632 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:12.729 Df heard[619:3be1] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-13 21:41:14.781 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #2305: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:16.196 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #2561: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:16.478 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.666 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:16.916 Df DictationIM[2182:3cd5] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000d4 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:41:16.916 Df DictationIM[2182:3cd5] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000d4 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:41:16.917 Df DictationIM[2182:3cd5] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:16.948 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #2817: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:16.969 Df DictationIM[2182:3cd5] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:16.969 Df DictationIM[2182:3cd5] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:19.558 Df nsurlsessiond[193:3d2a] [com.apple.network:connection] [C3 086EC97D-68E7-4403-9D65-1BC37F18BA09 Hostname#56cea61a:443 quic-connection, bundle id: com.apple.mobileassetd.clie
+	[C3.1.1.1 F2875236-025D-4E6B-B100-2D9002404FE2 192.168.40.125:49230<->IPv4#0cb37fd4:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 1.408s, DNS @0.000s took 0.026s, TCP @0.026s took 0.025s, TLS 1.3 took 0.129s
+	bytes in/out: 726947/1068, packets in/out: 95/3, rtt: 0.024s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:41:20.034 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #3073: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:20.223 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.739 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:26.606 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #3329: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:27.181 Df DictationIM[2190:3e07] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000d9 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:41:27.181 Df DictationIM[2190:3e07] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000d9 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:41:27.181 Df DictationIM[2190:3e07] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:27.233 Df DictationIM[2190:3e07] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:27.233 Df DictationIM[2190:3e07] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:27.360 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #3585: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:28.597 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.823 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:29.892 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #3841: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:33.464 Df gamed[2164:3e65] [com.apple.network:connection] [C4 326B67C8-C6C4-4B1A-A494-A9DD2D94CE87 IPv4#8b4034b6:443 quic-connection, url hash: 6ecc65b5, tls, definite, attribution: d
+	[C4 942BBD38-957E-4F36-8836-ACE7743C94EF 192.168.40.125:49601<->IPv4#8b4034b6:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Duration: 30.098s, QUIC @0.000s took 0.000s, TLS 1.3 took 0.029s
+	bytes in/out: 10458/4480, packets in/out: 13/13, rtt: 0.023s, retransmitted bytes: 0, out-of-order bytes: 410
+	ecn packets sent/acked/marked/lost: 4/4/0/0
+2026-12-13 21:41:33.464 Df gamed[2164:3e65] [com.apple.network:connection] [C3 FA21949B-EFE0-4DFB-92FF-764BF3B7C345 Hostname#d6a40200:443 quic-connection, url hash: 6ecc65b5, definite, attribution: de
+	[C3.1.2.1 942BBD38-957E-4F36-8836-ACE7743C94EF 192.168.40.125:49601<->IPv4#8b4034b6:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 30.114s, DNS @0.000s took 0.014s, QUIC @0.014s took 0.030s
+	bytes in/out: 0/0, packets in/out: 0/0, rtt: 0.000s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:41:36.134 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #4097: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:36.135 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.979 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:36.519 Df DictationIM[2194:3edd] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000de object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:41:36.519 Df DictationIM[2194:3edd] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000de object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:41:36.519 Df DictationIM[2194:3edd] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:36.571 Df DictationIM[2194:3edd] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:36.571 Df DictationIM[2194:3edd] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:38.043 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #4353: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:38.703 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.621 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:38.796 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #4609: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:43.801 Df heard[619:3da2] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-13 21:41:43.813 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #4865: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:44.098 Df DictationIM[2196:3f91] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000e3 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:41:44.098 Df DictationIM[2196:3f91] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000e3 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:41:44.098 Df DictationIM[2196:3f91] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:44.150 Df DictationIM[2196:3f91] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:41:44.150 Df DictationIM[2196:3f91] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:41:45.141 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.948 ms per frame over 120 (IOSurface)
+2026-12-13 21:41:47.018 Df mobileassetd[198:3d29] [com.apple.network:connection] [C13 B4CB6EBC-EBCB-4B62-A48A-AC808B4FF84A Hostname#bd0a62c1:443 tcp, bundle id: com.apple.mobileassetd.client.type:com.
+	[C13.1.1 72022B88-25AD-499C-AFB6-53D9C4F3229B 192.168.40.125:49229<->IPv4#7a166bbf:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 30.226s, DNS @0.000s took 0.026s, TCP @0.027s took 0.060s, TLS 1.3 took 0.065s
+	bytes in/out: 9131/3562, packets in/out: 5/5, rtt: 0.059s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 5/4/0/0
+2026-12-13 21:41:49.210 Df trustd[179:3d46] [com.apple.network:connection] [C2 E4D3848B-9397-4E30-805B-31E7F96A0CDC Hostname#d5cd7096:443 quic-connection, bundle id: com.apple.nsurlsessiond, pid: 193,
+	[C2.1.1.1 EE2423BC-201C-47FB-811A-216530E46503 192.168.40.125:49231<->IPv4#e5883f4b:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 30.978s, DNS @0.000s took 0.000s, TCP @0.001s took 0.027s, TLS 1.3 took 0.037s
+	bytes in/out: 6078/995, packets in/out: 3/3, rtt: 0.027s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 3/3/0/0
+2026-12-13 21:42:03.456 Df gamed[2164:3a92] [com.apple.network:connection] [C2 3CA05E6F-2B84-4F6B-ABDB-9209CAFACBB0 IPv4#1de85e45:443 quic-connection, url hash: 0d83a2d3, tls, definite, attribution: d
+	[C2 AFEDC155-4160-4774-901E-4645184D105E 192.168.40.125:54559<->IPv4#1de85e45:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Duration: 60.107s, QUIC @0.000s took 0.000s, TLS 1.3 took 0.032s
+	bytes in/out: 15612/4169, packets in/out: 23/11, rtt: 0.026s, retransmitted bytes: 0, out-of-order bytes: 1471
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:42:03.457 Df gamed[2164:3a92] [com.apple.network:connection] [C1 D4AEF737-5DD3-4708-81D8-F5EB652022DE Hostname#7b3e2527:443 quic-connection, url hash: 0d83a2d3, definite, attribution: de
+	[C1.1.2.1 AFEDC155-4160-4774-901E-4645184D105E 192.168.40.125:54559<->IPv4#1de85e45:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 60.124s, DNS @0.014s took 0.001s, QUIC @0.016s took 0.032s
+	bytes in/out: 0/0, packets in/out: 0/0, rtt: 0.000s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:42:03.531 Df gamed[2164:3a92] [com.apple.network:connection] [C6 5870E4A1-927A-4F3B-9D15-371EF6298575 IPv4#1de85e45:443 quic-connection, url hash: b2bf7cb0, tls, definite, attribution: d
+	[C6 0098D0AD-F0BE-4143-9838-EB98F2019698 192.168.40.125:51851<->IPv4#1de85e45:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Duration: 60.100s, QUIC @0.000s took 0.000s, TLS 1.3 took 0.029s
+	bytes in/out: 10021/4152, packets in/out: 19/11, rtt: 0.023s, retransmitted bytes: 0, out-of-order bytes: 1471
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:42:03.531 Df gamed[2164:3a92] [com.apple.network:connection] [C5 755ADB48-F41A-4A39-AC92-8BEC1E0188B4 Hostname#785b283a:443 quic-connection, url hash: b2bf7cb0, definite, attribution: de
+	[C5.1.2.1 0098D0AD-F0BE-4143-9838-EB98F2019698 192.168.40.125:51851<->IPv4#1de85e45:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 60.116s, DNS @0.014s took 0.000s, QUIC @0.014s took 0.029s
+	bytes in/out: 0/0, packets in/out: 0/0, rtt: 0.000s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:42:03.643 Df trustd[386:404a] [com.apple.network:connection] [C1 83540DB6-B52A-40E0-AB5C-E9BD0C4A6881 Hostname#0b7c822e:443 quic-connection, bundle id: com.apple.gamed, pid: 2164, accoun
+	[C1.1.1.1 D842493F-0C4C-475B-87BE-ED3B763BB73D 192.168.40.125:49226<->IPv4#17d50045:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 60.079s, DNS @0.000s took 0.014s, TCP @0.014s took 0.028s, TLS 1.3 took 0.037s
+	bytes in/out: 6283/998, packets in/out: 3/3, rtt: 0.027s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 3/3/0/0
+2026-12-13 21:42:03.726 Df ReportCrash[550:3ac4] [com.apple.xpc:connection] [0x7feaef904b50] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 21:42:03.784 Df gamed[2164:3a92] [com.apple.network:connection] [C8 B60AE80C-AF4F-4659-AA62-F3584A2D80BF IPv4#fcd156c9:443 quic-connection, url hash: ccfea3b4, tls, definite, attribution: d
+	[C8 CD388AB9-6F79-4BCA-B618-682BB1C972A7 192.168.40.125:50278<->IPv4#fcd156c9:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Duration: 60.267s, QUIC @0.000s took 0.000s, TLS 1.3 took 0.159s
+	bytes in/out: 7270/5106, packets in/out: 13/12, rtt: 0.038s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:42:03.785 Df gamed[2164:3a92] [com.apple.network:connection] [C7 048745C2-B399-40B3-9ABC-CCA75C0460C3 Hostname#43dadda4:443 quic-connection, url hash: ccfea3b4, definite, attribution: de
+	[C7.1.2.1 CD388AB9-6F79-4BCA-B618-682BB1C972A7 192.168.40.125:50278<->IPv4#fcd156c9:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 60.283s, DNS @0.014s took 0.001s, QUIC @0.015s took 0.159s
+	bytes in/out: 0/0, packets in/out: 0/0, rtt: 0.000s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-13 21:42:15.719 Df heard[619:3f9f] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-13 21:42:17.510 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #5121: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:18.263 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #5377: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:24.424 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 2.077 ms per frame over 120 (IOSurface)
+2026-12-13 21:42:24.706 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #5633: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:24.871 Df DictationIM[2204:41d1] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000e8 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:42:24.871 Df DictationIM[2204:41d1] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000e8 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:42:24.871 Df DictationIM[2204:41d1] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:24.924 Df DictationIM[2204:41d1] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:24.924 Df DictationIM[2204:41d1] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:42:35.012 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #5889: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:35.389 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.840 ms per frame over 120 (IOSurface)
+2026-12-13 21:42:35.765 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #6145: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:41.984 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #6401: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:42.051 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000ed object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-13 21:42:42.051 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000ed object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+2026-12-13 21:42:42.051 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:42.102 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-13 21:42:42.102 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+2026-12-13 21:42:42.268 Df Chess[2161:3a00] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f9b96094000: 1.888 ms per frame over 120 (IOSurface)
+2026-12-13 21:42:46.786 Df heard[619:4317] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-13 21:42:57.096 Df runningboardd[167:4389] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-936 0>
+)} lost:{(
+)}>
+2026-12-13 21:42:57.138 Df runningboardd[167:442a] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-836 0>
+)}>
+2026-12-13 21:42:57.138 Df runningboardd[167:442a] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-835 0>
+)}>
+2026-12-13 21:42:59.190 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-937 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-937 0>
+)} lost:{(
+)}>
+2026-12-13 21:42:59.191 Df runningboardd[167:4027] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-939 0>
+)} lost:{(
+)}>
+2026-12-13 21:42:59.292 Df runningboardd[167:442b] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:(null) lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-827 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-825 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-824 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-825 0>
+)}>

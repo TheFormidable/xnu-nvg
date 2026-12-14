@@ -1,0 +1,99 @@
+[21:35:38] boot-args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 
+[21:35:38] rama: fb71e030 Merge remote-tracking branch 'origin/claude/nvga-fullscreen-diag' into k1-diario
+[21:35:42] 1/7 pitch de IOSurface
+IOSA alignment bytesPerRow 64, planeBytesPerRow 64, allocSize 1, offset 64
+IOSA   44x24   tight   176 align-prop   192 create   192 create(128)   256 -> kept
+IOSA 1904x954  tight  7616 align-prop  7616 create  7616 create(128)  7680 -> kept
+IOSA  585x371  tight  2340 align-prop  2368 create  2368 create(128)  2432 -> kept
+IOSA  141x24   tight   564 align-prop   576 create   576 create(128)   640 -> kept
+IOSA   16x33   tight    64 align-prop    64 create    64 create(128)   128 -> kept
+IOSA 1920x1080 tight  7680 align-prop  7680 create  7680 create(128)  7680 -> kept
+[21:35:44] 2/7 k1_todo.sh
+[21:37:32] rc=0
+tests rc=0 PASS 41 FAIL 0 UNSUPPORTED 7 | AIR a NIR
+micro rc=0 PASS 12 FAIL 0 UNSUPPORTED 0 | AIR a NIR
+scene rc=0 PASS 1 FAIL 0 UNSUPPORTED 0 | AIR a NIR:
+[21:37:32] 3/7 k1_rendimiento.sh
+[21:39:40] rc=0
+K1 rendimiento Sun Dec 13 21:37:32 -05 2026  fb71e030 Merge remote-tracking branch 'origin/claude/nvga-fullscreen-diag' into k1-diario
+ws_gpu base:  708 RUN -    1 RUN FAIL  205 RUN OK  Xid 1 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261213-213732)
+ws_gpu fetchlocal:  708 RUN -    1 RUN FAIL  205 RUN OK  Xid 1 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261213-213853)
+   2 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+base rc=134 PASS 19 FAIL 0 Xid 0
+fetchlocal rc=134 PASS 19 FAIL 0 Xid 0
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+pageable rc=134 PASS 19 FAIL 0 Xid 0
+[21:39:40] 4/7 k1_paridad.sh
+[21:40:20] rc=0
+== XnuNvgRM
+  |   "xnvg-pm" = "running"
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+== NVGFramebuffer
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+  |   "IOFBTransform" = 0x0
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000020000000ffff0000ffff00000000000000000000000000000000000000000000>
+== log (this boot)
+== boot-args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+2026-12-13 21:38:59.532 Df kernel[0:22f] [  284.724053]: NVRM: Xid (PCI:0000:01:00): 109, pid=1801, name=ws_gpu, channel 0x00000051, errorString CTX SWITCH TIME
+[21:40:20] 5/7 a mano (anota nada: el script guarda la hora)
+[21:40:41] hecho: Abre y cierra Launchpad 3 veces
+[21:40:42]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:40:51] hecho: Abre el Centro de Control 3 veces (Xid 69)
+[21:40:52]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:43:00] hecho: Abre Ajedrez, juega 30 s, ciérralo (GL de NVIDIA)
+[21:43:01]   Xid 0  rechazos 318  NVGGL 93  vídeo 0  WS vivo: 159
+   1 2026-12-13 21:42:42.102 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+   1 2026-12-13 21:42:42.102 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:42:42.051 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:42:42.051 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000ed object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
+   1 2026-12-13 21:42:42.051 Df DictationIM[2206:4378] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000ed object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+   1 2026-12-13 21:42:41.984 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #6401: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:42:35.765 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #6145: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:42:35.012 Df Chess[2161:3a00] (libnvg_abi.dylib) NVGMetal facade #5889: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+[21:43:39] hecho: Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+[21:43:40]   Xid 0  rechazos 25  NVGGL 9  vídeo 0  WS vivo: 159
+   1 2026-12-13 21:43:32.551 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+   1 2026-12-13 21:43:32.551 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:43:32.508 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:43:32.508 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000fc object=0xbeef0032 cmd=0x20810107 si
+   1 2026-12-13 21:43:32.508 Df com.apple.appkit.xpc.openAndSavePanelService[2269:488a] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000fc object=0xbeef0032 cmd=0x20810107 size=2 
+   1 2026-12-13 21:43:28.707 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+   1 2026-12-13 21:43:28.707 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:43:28.657 Df Safari[2253:4719] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+[21:44:09] hecho: Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+[21:44:10]   Xid 0  rechazos 10  NVGGL 0  vídeo 0  WS vivo: 159
+   1 2026-12-13 21:43:53.409 Df VTDecoderXPCService[2315:4be4] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+   1 2026-12-13 21:43:53.409 Df VTDecoderXPCService[2315:4be4] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:43:53.368 Df VTDecoderXPCService[2315:4be4] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:43:53.367 Df VTDecoderXPCService[2315:4be4] (libnvg_abi.dylib) NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d00106 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnosti
+   1 2026-12-13 21:43:53.367 Df VTDecoderXPCService[2315:4be4] (libnvg_abi.dylib) NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d00106 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+   1 2026-12-13 21:43:52.565 Df DisplaysExt[2312:4b51] (libnvg_abi.dylib) NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+   1 2026-12-13 21:43:52.565 Df DisplaysExt[2312:4b51] (libnvg_abi.dylib) NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+   1 2026-12-13 21:43:52.509 Df DisplaysExt[2312:4b51] (libnvg_abi.dylib) NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+[21:44:10] 6/7 k1_auto.sh (rotación + sueño)
+[21:46:01] rc=0
+[21:44:10] rotación 90
+[21:44:16] rotación 0
+[21:44:22] sueño: despertar programado en 45 s
+[21:45:39] despierto
+[21:45:59] WindowServer responde tras despertar
+[21:44:10] rotación 90
+[21:44:16] rotación 0
+[21:44:22] sueño: despertar programado en 45 s
+[21:45:39] despierto
+[21:45:59] WindowServer responde tras despertar
+[21:46:01] 7/7 arranque completo
+[21:46:06] Xid desde el arranque: 2
+   1 Xid (PCI:0000:01:00): 109, pid=1737
+   1 Xid (PCI:0000:01:00): 109, pid=1801
+[21:46:11] WindowServer: pid al empezar 159, ahora 159; informes de caída de hoy: 4
+  |   "nvga-copy-stats" = {"page-off-max-ms"=0x6,"page-off-calls"=0x5e,"page-on-mib"=0x3b1,"page-off-mib"=0x12d,"page-on-ms"=0x247,"page-on-failed"=0x0,"page-off-failed"=0x0,"page-on-calls"=0x2c4,"pag
+  |   "nvga-present" = {"wl-gen-sleeps"=0x0,"nvgfb-dones"=0x17cc,"pipe-full"=0x0,"formats"=0x9ffffefff,"nvgfb-forget-parked"=0x0,"wl-kicks"=0x480e,"flip-not-scanout"=0x0,"kapi-imports"=0x0,"root-submi
+[21:47:19] collect rc=0
+apfs unclean: 2
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261213-214611.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261213-214611/summary.txt)
