@@ -1,0 +1,5 @@
+K1 14-dic 23:28 (tanda 0.6.35): NVGMetal 8cb48428, NVGFB 15db8551 (UUID 09388848, el compilado), NVGA 0.6.35, NVGRM 4DE99D1F. WindowServer 159 con NVGMetal.
+Angry Birds 23:29:39-23:30:40 (delante 30/39 lecturas), quit limpio; WindowServer vivo al final.
+placeholder pipeline 0 (antes 1 por apertura), opcode no disassembled 0, command buffer failed 0, LIMIT 0x80000007 0, Xid 0, NVG_HEAP_REFUSED 0, vkCreateVideoSessionKHR 0, CPU route 38 (WS, superficies pequeñas).
+flips 1987→7018, scan-allocs 20→57. Escaneo: 7/8 (1138 c/u) y 100/102 (~475); el juego importó 86-122 sin 7/8/100/102 → búferes de composición de WindowServer.
+shot20.png (20 s) solo muestra el fondo: screencapture sin permiso de grabación de pantalla; no sirve para ver el juego.

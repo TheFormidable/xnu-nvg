@@ -1,0 +1,11 @@
+Sun Dec 13 23:29:25 -05 2026
+{ sec = 1797222484, usec = 396635 } Sun Dec 13 23:28:04 2026
+8cb484286137a6ba /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+15db8551842164a9 /Library/Extensions/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer
+com.theformidable.xnu-nvg.NVGRM (620.70.06) 4DE99D1F-4245-3FD0-A938-3AC4DE264FDF
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11) 09388848-D058-3B54-B3A9-2CE0FE5F9D3B
+com.theformidable.xnu-nvg.NVGAccelerator (0.6.35) 67400F42-AC40-3CD2-B970-313293334AA9
+WS 159
+vmmap WS no permitido
+09388848-D058-3B54-B3A9-2CE0FE5F9D3B
+NVGMetal: sizes of type 1 at startup (MiB, p: no device address): 8:0 8p:0 16:0 16p:0 18:0 18p:0 32:0 32p:0 64
