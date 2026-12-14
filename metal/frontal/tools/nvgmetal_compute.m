@@ -134,6 +134,43 @@ int main(int argc, char **argv)
             if (run(q, p, @[ o ], NULL, 0, 0, 0, MTLSizeMake(4096, 1, 1), MTLSizeMake(128, 1, 1), nm))
                 count_bad(o.contents, 4096, ^uint32_t(uint32_t i) { return i * mul + add; }, nm);
         }
+        /* levels: a read_write texture written and read at levels 0-3 the kernel picks at run time (storage heap, one
+         * view per level); then each level copied out by a blit and compared too */
+        id<MTLComputePipelineState> pl = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_levels"] error:&err];
+        printf("pipeline %-12s %s\n", "probe_levels", pl ? "ok" : err.localizedDescription.UTF8String);
+        check(pl != nil, @"pipeline probe_levels");
+        if (pl) {
+            MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:16 height:16 mipmapped:YES];
+            td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+            id<MTLTexture> t = [d newTextureWithDescriptor:td];
+            id<MTLBuffer> lod = buf(d, 4), o = buf(d, 4096), cp = buf(d, 4 * 4 * 256);
+            *(uint32_t *)lod.contents = 0;
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:pl]; [e setTexture:t atIndex:0]; [e setBuffer:lod offset:0 atIndex:0]; [e setBuffer:o offset:0 atIndex:1];
+            [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+            [e endEncoding];
+            id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+            for (NSUInteger l = 0; l < 4; l++) {
+                NSUInteger w = 16 >> l;
+                [bl copyFromTexture:t sourceSlice:0 sourceLevel:l sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(w, w, 1)
+                           toBuffer:cp destinationOffset:l * 1024 destinationBytesPerRow:w * 4 destinationBytesPerImage:w * w * 4];
+            }
+            [bl endEncoding];
+            [cb commit]; [cb waitUntilCompleted];
+            check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"levels: command buffer %ld %@", (long)cb.status, cb.error]);
+            unsigned bad_r = 0, bad_b = 0;
+            const uint32_t *ov = o.contents, *cv = cp.contents;
+            for (uint32_t l = 0; l < 4; l++)
+                for (uint32_t y = 0; y < (16u >> l); y++)
+                    for (uint32_t x = 0; x < (16u >> l); x++) {
+                        uint32_t want = l << 16 | y << 8 | x;
+                        bad_r += ov[l * 256 + y * 16 + x] != want + 1;
+                        bad_b += cv[l * 256 + y * (16u >> l) + x] != want;
+                    }
+            printf("levels: read back %u wrong, blit %u wrong (of 340)\n", bad_r, bad_b);
+            check(!bad_r && !bad_b, [NSString stringWithFormat:@"levels: %u read, %u blit wrong", bad_r, bad_b]);
+        }
         printf("NVGMETAL_COMPUTE %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed ? 1 : 0;
     }

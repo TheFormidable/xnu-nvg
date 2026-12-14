@@ -885,11 +885,15 @@ static void t_visibility(struct nvg_buffer *zero)
     CHECK(r[2] == (uint64_t)W * H);
     CHECK(r[3] == 0);
     CHECK(r[4] == 0xababababababababull);
-    /* a Private buffer takes the sum from the device's nvg_vis_sum kernel (here its SPIR-V stand-in); without one it
-     * is refused with the reason, never a wrong count */
+    /* with the device's nvg_vis_sum kernel (here its SPIR-V stand-in) the sums are written on the GPU when the pass
+     * ends: a Private buffer takes them, and a blit later in the same command buffer reads them from a Shared one too
+     * (the CPU sum at completion came after it: nvgmetal_render visibility-shared on the GPU, 14-dic). Without the
+     * kernel a Private buffer is refused with the reason, never a wrong count. */
     struct nvg_buffer *pv = NULL;
     CHECK(nvg_buffer_create(D, 32, NVG_STORAGE_PRIVATE, &pv) == 0 && pv);
-    for (int with = 0; with < 2; with++) {
+    struct nvg_buffer *sv = mkbuf(NULL, 32), *prv = pv;
+    for (int with = 0; with < 3; with++) {
+        pv = with == 2 ? sv : prv;
         struct vis_kctx kc = { VK_NULL_HANDLE };
         struct nvg_kernel *k = NULL;
         if (with) {
@@ -934,7 +938,8 @@ static void t_visibility(struct nvg_buffer *zero)
         nvg_kernel_destroy(D, k);
         DF(DestroyShaderModule)(nvg_device_vk(D), kc.module, NULL);
     }
-    nvg_buffer_destroy(D, pv);
+    nvg_buffer_destroy(D, prv);
+    nvg_buffer_destroy(D, sv);
     nvg_buffer_destroy(D, vb);
     nvg_buffer_destroy(D, vis);
     nvg_render_pipeline_destroy(D, p);

@@ -214,6 +214,19 @@ class Records:
         e[30], e[32], e[37] = 0x2000, 1 if compute else 0, 0x100
         self._add(e)
 
+    def storage_heap(self, glob, type_id, set_=2, binding=2, used=True):
+        """NVGMetal's storage-image heap (set 2 binding 2): what the ICD's lowering of `uimage2D hi[]` writes there
+        (pb41sto, GPU, 14-dic): tex_heap's records with element word 30 = 0x82000 (the storage descriptors' offset, the
+        layout's word 19) and no word 32; 26-29 and 38-44 are left to the resolve step."""
+        u = USED if used else 0
+        a = blank(self._next())
+        a[1], a[2], a[12], a[21], a[22], a[26], a[30] = 2, VAR | u | 0x40 | CLS_HANDLE, binding, set_, 4, 1, 1
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_HANDLE, binding, set_, 4, 4, type_id
+        e[30], e[37] = 0x82000, 0x100
+        self._add(e)
+
     def smp_heap(self, glob, set_=2, binding=1, used=True):
         """MetalTest's sampler heap: `sampler[]` at set 2 binding 1, which argument buffers index (n7g argumentOracle).
         The array record is tex_heap's; the element is a sampler handle with word 37 = 0x100 as the driver's record has
