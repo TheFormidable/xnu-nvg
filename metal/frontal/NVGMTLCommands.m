@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
 #include "nvg_latency.h"
 #include "nvg_sync.h"
 
@@ -632,7 +633,6 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
  * and an encoder for -globalTraceObjectID; the forwarding net answered zero and MPS then threw on a block it took for its
  * array (NSInvalidArgumentException, SIGABRT). As the reference driver does: a command buffer has a dictionary of its own, made
  * on first use, and every NVGMetal object a trace id of its own, stable for its life. */
-#import <objc/runtime.h>
 #include <os/lock.h>
 static unsigned long long NVGMTLTraceID(id o, SEL _cmd)
 {
