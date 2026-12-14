@@ -14,6 +14,7 @@ What is varied, because WindowServer's exact values are only known from the cens
     vertex function is also checked in at least one pair.
   - QuartzCore's 16 kernels with air.imageblock are expected refusals (tile memory): each has a non-tile twin (doc 12 §2).
 
+WS_PIPELINES_ALL=1: every *.metallib of <metallib dir>, each its own library (named by its file).
 usage: ws_pipelines.py <ws_pipelines binary> <NVIDIA lib dir> <metallib dir> <out dir> [jobs=4]
 Writes <out>/results.tsv (one row per job), <out>/functions.tsv (one row per function: PASS if every variant of it
 reached an S3 blob, else the first failure) and <out>/RESUMEN.md."""
@@ -28,6 +29,8 @@ RUN = [B, 'run', L, R + '/air2nvvm/templates', R + '/interpose/dp-templates', X 
 LIBS = [('QuartzCore', 'QuartzCore.framework_Versions_A_Resources_default.metallib'),
         ('SkyLight', 'SkyLightShaders.air64.metallib'),
         ('CoreImage', 'CoreImage.framework_Versions_A_Resources_default.metallib')]
+if os.environ.get('WS_PIPELINES_ALL') == '1':   # every metallib of the directory (system sweep: unknown opcodes, refusals)
+    LIBS = [(f[:-len('.metallib')], f) for f in sorted(os.listdir(MLD)) if f.endswith('.metallib')]
 TWINS = {  # QuartzCore's imageblock kernels and the functions that do the same without tile memory (doc 12 §2)
     'tile_downsample': 'downsample_{4,6,8}_frag, downsample_blur_{2,4}_frag', 'tile_simd_blur': 'narrow_blur_N_frag',
     'tile_average_luma': 'compute_average_luma, compute_sum_luma', 'variable_blur_copy_base_mip_compute': 'variable_blur_*_frag',
@@ -39,7 +42,10 @@ for lib, suffix in LIBS:
     ml = [f for f in os.listdir(MLD) if f.endswith(suffix)]
     if len(ml) != 1: sys.exit('no single %s in %s' % (suffix, MLD))
     d = '%s/air/%s' % (OUT, lib); os.makedirs(d, exist_ok=True)
-    out = subprocess.run([B, 'list', os.path.join(MLD, ml[0]), d], capture_output=True, text=True, check=True).stdout
+    lp = subprocess.run([B, 'list', os.path.join(MLD, ml[0]), d], capture_output=True, text=True)
+    if lp.returncode and os.environ.get('WS_PIPELINES_ALL') == '1':   # e.g. a binary archive without an AIR slice
+        print('SKIP %s: %s' % (lib, lp.stderr.strip()[-160:]), file=sys.stderr); continue
+    lp.check_returncode(); out = lp.stdout
     for line in out.splitlines():
         _, ty, name, air = line.split('\t')
         ll = subprocess.run(['llvm-dis-18', air, '-o', '-'], capture_output=True, text=True).stdout
