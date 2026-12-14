@@ -909,8 +909,11 @@ int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_textur
     if (nvg_present_format(desc->pixel_format, &vk, &bpe, &bw, &bh, &name) || !vk || bw != 1 || bh != 1 || !bpe) {
         nvg_say(why, why_len, "pixel format %u cannot be copied by rows", desc->pixel_format); return -1;
     }
-    if (desc->mip_levels > 1 || desc->array_length > 1 || desc->sample_count > 1 || desc->depth > 1 || !desc->width || !desc->height) {
-        nvg_say(why, why_len, "%s: only one 2D image, one mip level, one sample", name); return -1;
+    /* only a plain 2D colour image: a texture buffer (MTLTextureTypeTextureBuffer) has no VkImage to copy into, and a
+     * copy to a null image crashed the driver in the app's process (Electron's GPU process, SIGSEGV, K1 0650) */
+    if (desc->type != NVG_TEX_2D || desc->mip_levels > 1 || desc->array_length > 1 || desc->sample_count > 1 ||
+        desc->depth > 1 || !desc->width || !desc->height) {
+        nvg_say(why, why_len, "%s: only one 2D image, one mip level, one sample (type %u)", name, desc->type); return -1;
     }
     const uint64_t last = (uint64_t)bytes_per_row * (desc->height - 1) + (uint64_t)desc->width * bpe;
     if (bytes_per_row % bpe || off % bpe || bytes_per_row / bpe < desc->width || off > buf->length || last > buf->length - off) {
@@ -924,6 +927,10 @@ int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_textur
     pd_desc.storage = NVG_STORAGE_PRIVATE;   /* the image is the device's own; the buffer keeps the bytes the CPU sees */
     int r = nvg_texture_create(d, &pd_desc, &v->tex, why, why_len);
     if (r || !v->tex) { free(v); return r ? r : -1; }
+    if (!v->tex->image || v->tex->aspect != VK_IMAGE_ASPECT_COLOR_BIT) {
+        nvg_texture_destroy(d, v->tex); free(v);
+        nvg_say(why, why_len, "%s: not a colour image the rows can be copied into", name); return -1;
+    }
     v->buf = buf; v->off = off; v->row_texels = bytes_per_row / bpe;
     pthread_mutex_lock(&pd->mu);
     v->next = pd->views; pd->views = v;

@@ -906,6 +906,8 @@ static void buffer_view_test(void)
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 1, ROW, &v, why, sizeof why) == -1 && !v);   /* not in texels */
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 4, ROW, &v, why, sizeof why) == -1 && !v);   /* past the end */
+    { struct nvg_texture_desc tb = td; tb.type = NVG_TEX_BUFFER; tb.height = 1;   /* no image to copy into */
+      CHECK(nvg_present_buffer_view_create(d, &tb, b, OFF, ROW, &v, why, sizeof why) == -1 && !v && strstr(why, "2D")); }
     int r = nvg_present_buffer_view_create(d, &td, b, OFF, ROW, &v, why, sizeof why);
     if (r) fprintf(stderr, "  buffer view: %s\n", why);
     CHECK(r == 0 && v && nvg_present_buffer_view_texture(v));
