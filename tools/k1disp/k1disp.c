@@ -4,6 +4,7 @@
  *   k1disp dsr SECS  switch the main display to its SMALLEST mode above the current one (1.5x before 2x) (NVGFB's DSR modes), hold SECS, put
  *                    the old mode back; prints both modes
  *   k1disp now       print the main display's mode
+ *   k1disp gamma     put WindowServer's gamma back: ColorSync settings, an identity transfer formula, ColorSync again
  *   k1disp list      print every mode (duplicate low-res included)
  *   k1disp mode W H HZ  set the main display to W x H (1x) at the refresh closest to HZ, permanently
  * Build: clang -O1 -framework IOKit -framework CoreGraphics -framework CoreFoundation k1disp.c -o k1disp */
@@ -35,6 +36,14 @@ int main(int argc, char **argv) {
         printf("rot %d: probe 0x%x, rotation now %.0f\n", deg, kr, CGDisplayRotation(d));
         if (m) { show("rot mode", m); CGDisplayModeRelease(m); }
         return kr ? 1 : 0;
+    }
+    if (!strcmp(argv[1], "gamma")) {   /* a black LUT left by a hotplug (K1 14-dic) */
+        CGDisplayRestoreColorSyncSettings();
+        CGError e = CGSetDisplayTransferByFormula(d, 0, 1, 1, 0, 1, 1, 0, 1, 1);
+        sleep(1);
+        CGDisplayRestoreColorSyncSettings();
+        printf("gamma: formula %d, ColorSync restored\n", e);
+        return e ? 1 : 0;
     }
     CGDisplayModeRef cur = CGDisplayCopyDisplayMode(d);
     if (!cur) { printf("no current mode\n"); return 3; }
