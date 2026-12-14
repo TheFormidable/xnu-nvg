@@ -15,6 +15,8 @@
 #define PLANE_INDEX(p) ((p) & 0xffffu)
 
 static uint64_t now(struct nvga *g) { return g->be->now_ns ? g->be->now_ns(g->be->ctx) : 0; }
+#define NVGA_UNWRITTEN_WAIT_NS (50ull * 1000 * 1000)   /* 0.6.36: 3 frames at 60 Hz */
+
 static void lg(struct nvga *g, const char *w, const struct nvga_plane *p, uint64_t a, uint64_t b)
 {
     if (g->be->log) g->be->log(g->be->ctx, w, p ? p->surface : 0, p ? p->plane : 0, a, b);
@@ -662,6 +664,11 @@ void nvga_present_tick(struct nvga *g, uint32_t head)
     struct nvga_plane *p = find(g, t->surface, t->plane);
     if (!p) { tx_drop(g, t); q_compact(h); return; }
     if (p->cpu_write || !(p->valid & NVGA_VALID_VRAM)) return;
+    /* 0.6.36: video memory just given (or reused) that nothing wrote and that came from no system copy holds an
+     * older frame: it waits for its first write, up to NVGA_UNWRITTEN_WAIT_NS, then goes on screen anyway */
+    if (!p->writes && !(p->valid & NVGA_VALID_SYS) && now(g) - t->t_commit < NVGA_UNWRITTEN_WAIT_NS) {
+        return;
+    }
     if (!plane_ready(g, p)) {
         /* A5: one armed writer left and nothing else: flip now and let the display wait for its semaphore. */
         struct nvga_hold *only = NULL;
