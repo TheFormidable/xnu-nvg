@@ -1,0 +1,14 @@
+bundle build/nvgm-vsbm NVGMETAL_BUILD 0eb456ce03c2d09b (8b76fb9d + 0xe19), cold
+== p0 80 0 0 1 ANGLEMultisampledRendering=0,ANGLEDepthWriteEnabled=0,ANGLEEmulateAlphaToCoverage=0
+pipeline p0.vert.metal p0.frag.metal color 80 depth 0 stencil 0 samples 1: ok (436.2 ms)
+NVGMETAL_MSL PASS
+== p0 80 260 260 1 ANGLEMultisampledRendering=0,ANGLEDepthWriteEnabled=1,ANGLEEmulateAlphaToCoverage=0
+pipeline p0.vert.metal p0.frag.metal color 80 depth 260 stencil 260 samples 1: ok (421.2 ms)
+NVGMETAL_MSL PASS
+== p0 80 260 260 4 ANGLEMultisampledRendering=1,ANGLEDepthWriteEnabled=1,ANGLEEmulateAlphaToCoverage=0
+pipeline p0.vert.metal p0.frag.metal color 80 depth 260 stencil 260 samples 4: ok (422.8 ms)
+NVGMETAL_MSL PASS
+== p0 80 260 260 4 ANGLEMultisampledRendering=1,ANGLEDepthWriteEnabled=1,ANGLEEmulateAlphaToCoverage=1
+pipeline p0.vert.metal p0.frag.metal color 80 depth 260 stencil 260 samples 4: ok (429.2 ms)
+NVGMETAL_MSL PASS
+research/webgl/msl/run.sh vsbm cold: 18/18 PASS
