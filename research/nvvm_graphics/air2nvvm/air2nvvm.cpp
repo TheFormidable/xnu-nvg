@@ -3231,7 +3231,9 @@ static int run(int argc, const char *const *argv, Io *io) {
             if (X.fcVal.count(idx) && X.fcVal[idx] != v) fail("metadata", "function constant " + name + " given twice, by name and as " + Twine(idx));
             X.fcVal[idx] = v; found = true;
           }
-      if (!found) fail("metadata", "--fc " + name + ": the module has no function constant of that name");
+      // Metal ignores values for constants a function does not declare (ANGLE gives one set to both stages, e.g.
+      // ANGLEEmulateAlphaToCoverage on the vertex function; K1 0648 Brave vsbm failed here)
+      if (!found) X.notes.push_back("fc: --fc " + name + " ignored: the module has no function constant of that name");
     }
     if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants")) {
       for (MDNode *n : fcs->operands()) {
