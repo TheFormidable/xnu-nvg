@@ -626,7 +626,6 @@ static Value *acosS(IRBuilder<> &B, Value *x) {
   Type *t = x->getType();
   return atan2S(B, B.CreateUnaryIntrinsic(Intrinsic::sqrt, B.CreateFSub(cf(B, t, 1.0), B.CreateFMul(x, x))), x);
 }
-static Value *expE(IRBuilder<> &B, Value *x) { return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(x, cf(B, x->getType(), M_LOG2E))); }
 
 // ---- Metal precision: calls into mathlib/metal_math.c ----
 // __mm_<fn>(float...) per scalar element; half operands are widened to float and the float result rounded to half
@@ -1512,19 +1511,35 @@ struct Lower {
     // (QuartzCore's variable_blur_frag_lph and glass_background*_lph; the same NVVM with llvm.log2.f32 between an
     // fpext and an fptrunc compiles). Its own GLSL lowering of a float16_t log2 is llvm.nvvm.lg2.approx.f16; the float
     // log2 rounded to half is at least as accurate as Metal's half log2, so that is what half gets.
+    // vertex shaders: as with sin/cos above, NVIDIA's compiler returns success without an NVuc for llvm.exp2 there
+    // (Angry Birds' Unity vertex shader with spherical-harmonics gamma, pow(x, 1/2.4) = exp2(log2(x) / 2.4), K1 14-dic:
+    // every pipeline with it "nvg_s3_compile 4"); its own vertex lowering is MUFU.EX2 / MUFU.LG2, which
+    // llvm.nvvm.{ex2,lg2}.approx.f32 give, per lane
+    auto mufu = [&](Value *x, const char *nv) -> Value * {
+      return mapScalar(B, x, [&](Value *s) -> Value * {
+        Type *st = s->getType();
+        Value *f = st->isFloatTy() ? s : B.CreateFPExt(s, B.getFloatTy());
+        Value *r = B.CreateCall(X.decl(nv, B.getFloatTy(), {B.getFloatTy()}, true), {f});
+        return st->isFloatTy() ? r : B.CreateFPTrunc(r, st);
+      });
+    };
+    auto ex2 = [&](Value *x) -> Value * {
+      return X.stage == "vertex" ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
+    };
     auto lg2 = [&](Value *x) -> Value * {
       Type *xt = x->getType();
+      if (X.stage == "vertex") return mufu(x, "llvm.nvvm.lg2.approx.f32");
       if (!xt->getScalarType()->isHalfTy()) return B.CreateUnaryIntrinsic(Intrinsic::log2, x);
       Type *ft = xt->isVectorTy() ? (Type *)VectorType::get(B.getFloatTy(), cast<VectorType>(xt)->getElementCount()) : B.getFloatTy();
       return B.CreateFPTrunc(B.CreateUnaryIntrinsic(Intrinsic::log2, B.CreateFPExt(x, ft)), xt);
     };
-    if (base == "exp2") return un(Intrinsic::exp2);
+    if (base == "exp2") return ex2(a(0));
     if (base == "log2") return lg2(a(0));
-    if (base == "exp") return expE(B, a(0));
-    if (base == "exp10") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(0), ConstantFP::get(t, M_LN10 / M_LN2)));
+    if (base == "exp") return ex2(B.CreateFMul(a(0), ConstantFP::get(t, M_LOG2E)));
+    if (base == "exp10") return ex2(B.CreateFMul(a(0), ConstantFP::get(t, M_LN10 / M_LN2)));
     if (base == "log") return B.CreateFMul(lg2(a(0)), ConstantFP::get(t, M_LN2));
     if (base == "log10") return B.CreateFMul(lg2(a(0)), ConstantFP::get(t, M_LN2 / M_LN10));
-    if (base == "pow" || base == "powr") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(1), lg2(a(0))));
+    if (base == "pow" || base == "powr") return ex2(B.CreateFMul(a(1), lg2(a(0))));
     if (base == "fmin") return bin(Intrinsic::minnum);
     if (base == "fmax") return bin(Intrinsic::maxnum);
     if (base == "fmin3") return B.CreateBinaryIntrinsic(Intrinsic::minnum, bin(Intrinsic::minnum), a(2));
@@ -1552,12 +1567,12 @@ struct Lower {
     if (base == "asin") return map1([&](Value *x) { return asinS(B, x); });
     if (base == "acos") return map1([&](Value *x) { return acosS(B, x); });
     if (base == "sinh" || base == "cosh" || base == "tanh") {
-      Value *e = expE(B, a(0)), *ie = B.CreateFDiv(ConstantFP::get(t, 1.0), e);
+      Value *e = ex2(B.CreateFMul(a(0), ConstantFP::get(t, M_LOG2E))), *ie = B.CreateFDiv(ConstantFP::get(t, 1.0), e);
       if (base == "sinh") return B.CreateFMul(B.CreateFSub(e, ie), ConstantFP::get(t, 0.5));
       if (base == "cosh") return B.CreateFMul(B.CreateFAdd(e, ie), ConstantFP::get(t, 0.5));
       // tanh = 1 - 2 / (e^2x + 1), clamped so large |x| stays finite
       Value *x = B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, a(0), ConstantFP::get(t, -15.0)), ConstantFP::get(t, 15.0));
-      Value *e2 = expE(B, B.CreateFMul(x, ConstantFP::get(t, 2.0)));
+      Value *e2 = ex2(B.CreateFMul(x, ConstantFP::get(t, 2.0 * M_LOG2E)));
       return B.CreateFSub(ConstantFP::get(t, 1.0), B.CreateFDiv(ConstantFP::get(t, 2.0), B.CreateFAdd(e2, ConstantFP::get(t, 1.0))));
     }
     if (base == "dot") {
