@@ -1,0 +1,8 @@
+rot 90: probe 0x0, rotation now 90
+rot mode 1080x1920 (pixels 1080x1920) 84.88 Hz
+  |   "IOFBTransform" = 0x3
+rot 0: probe 0x0, rotation now 0
+rot mode 1920x1080 (pixels 1920x1080) 84.88 Hz
+2026-12-14 03:38:56.537 Df kernel[0:221] (NVGFramebuffer) NVGFB: rotation 0x3: scale-resolutions offered (1920x1080) on AppleDisplay-Portrait
+2026-12-14 03:38:56.537 Df kernel[0:221] (NVGFramebuffer) NVGFB: rotation 0x3: probe requested after 0 tries (0x0)
+2026-12-14 03:39:22.623 Df kernel[0:21f] (NVGFramebuffer) NVGFB: rotation 0x0: probe requested after 0 tries (0x0)

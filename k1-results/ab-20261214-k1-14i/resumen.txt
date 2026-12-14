@@ -1,0 +1,6 @@
+K1 arrancado 03:35:21. Cargado: NVGA 0.6.37 (94d97c3f, UUID F37B021A), NVGFB 0.1.11 (a8218290, UUID 8A56CD9C), NVGRM 4DE99D1F, NVGMetal a114ffc4 = build/nvgmetal-diario2 (empaquetado 08:30:57Z, wt-diario en 05809d6a: incluye 3c6c29a0 y los anteriores), no afa50e15.
+ab-captura.sh (k1-14h) sí funcionó: no imprime nada en el terminal, escribe en su carpeta. Partida de Isaac 03:36:21-03:37:53 (92 s, salida normal, sin .ips), NVG_S3_DUMP_REFUSED visto en el entorno del proceso, 0 rechazados.
+Mi partida (k1-14i, 60 s, 03:41:59-03:43:04): pipeline recipes 45 of 45 ready (0 refused); 0 nvg_s3_compile, 0 placeholder, 0 rechazados volcados; el vídeo ya no da "texture pixel size differs" (480x1080 RGBA8 sobre el plano de luma aceptado). Quedan: NVG_CONTROL_REFUSED 0x2080110b size 536 (4x), 0x20810107 (1x), NVG_VM_MMAP_REFUSED (2x, conocidos).
+WindowServer: 0 command buffer failed, 0 Xid, 0 LIMIT, 0 placeholder, 0 "nothing wrote".
+Rotación (k1-rot-20261214-033854): "scale-resolutions offered (1920x1080) on AppleDisplay-Portrait" y probe pedido: el arreglo de NVGFB funciona.
+Caída: Preview 03:39:57, SIGSEGV en CIKernelReflection::consolidate <- +[CIColorKernel kernelWithString:] <- IKImageContentView _clampImageAlphaTo01, igual que antes: 96fb25fc no lo arregla. (La cola pegada por Isaac es la de un .ips: el de Preview.)
