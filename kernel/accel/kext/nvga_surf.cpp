@@ -64,7 +64,9 @@ void nvga_fam_lock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator29lock_busy
 void nvga_fam_unlock_busy(void *a) __asm__("__ZN22IOGraphicsAccelerator211unlock_busyEv");
 }
 
-#define NVGA_A4_PLANES 256u
+// 0.6.35: 512 (was 256). The table filled when a game opened (K1 14-dic 21:52, 1688 refusals LIMIT in 20 s): every
+// surface WindowServer ever imported kept its slot through WindowServer's grant after the surface was gone.
+#define NVGA_A4_PLANES 512u
 
 // What NVGA keeps beside each core plane it registered (same index as the core's table).
 struct nvga_a4_side {
@@ -440,6 +442,7 @@ static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
     }
 }
 
+static uint32_t a4_reclaim(struct nvga_a4 *s);
 static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t plane, task_t task, bool keep)
 {
     a4_drop_stale(s, surf, id);
@@ -457,6 +460,8 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     if (!sub)
         return NVGA_ST_LIMIT;
     uint32_t st = nvga_plane_add(&s->core, id, plane, (uint64_t) (uintptr_t) task, &d, (uint64_t) (uintptr_t) sub);
+    if (st == NVGA_ST_LIMIT && a4_reclaim(s))   // 0.6.35: full of planes only grants keep
+        st = nvga_plane_add(&s->core, id, plane, (uint64_t) (uintptr_t) task, &d, (uint64_t) (uintptr_t) sub);
     int k = st == NVGA_ST_OK ? plane_slot(s, id, plane) : -1;
     if (k < 0) {
         sub->release();
@@ -504,7 +509,10 @@ static void a4_drain(NVGAccelerator *a)
 // Under the family's lock. Give back a plane NVGA registered once nothing holds it: no grant, hold, CPU lock or
 // scan-out. Its video memory, if it holds the newest content, is paged off first; a plane whose page-off fails is kept
 // (and logged by the core), never dropped with its content. force (stop): without looking at grants or holds.
-static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
+// grants_too (0.6.35): a detached plane (its device cache is gone) is given back even with grants left. They are
+// other tasks' rights to dup the memory: the RM keeps the memory while any dup of it lives, the revoke only stops new
+// ones. A plane whose IOSurface is still alive comes back on its next bind, with its content paged off below.
+static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force, bool grants_too = false)
 {
     struct nvga_plane *p = &s->planes[k];
     if (!p->surface || !s->side[k].sys)
@@ -514,7 +522,7 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
     if (!force) {
         if (p->cpu_locks || p->scanout || p->kernel_pins)
             return;
-        for (unsigned j = 0; j < NVGA_MAX_GRANTS; j++)
+        for (unsigned j = 0; j < NVGA_MAX_GRANTS && !(grants_too && s->side[k].detached); j++)
             if (p->grants[j].task)
                 return;
         // retires only holds whose semaphore got there; unresolved holds pin this plane
@@ -541,6 +549,31 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
     }
 }
 
+// Under the family's lock (0.6.35): give back the detached planes that only grants keep. Used when the table is
+// three quarters full and when a registration found it full. Returns how many slots it freed.
+static uint32_t a4_reclaim(struct nvga_a4 *s)
+{
+    uint32_t freed = 0;
+    for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+        if (s->side[k].detached && s->planes[k].surface) {
+            a4_sweep(s, k, false, true);
+            freed += s->planes[k].surface ? 0 : 1;
+        }
+    static uint64_t calls;
+    const uint64_t n = ++calls;
+    if (freed && (!(n & (n - 1)) || !(n & 255)))
+        IOLog("NVGA: 0.6.35 A4: %u planos sueltos (sin caché, solo grants) devueltos; llamada %llu\n", freed, (unsigned long long) n);
+    return freed;
+}
+
+static uint32_t a4_used(const struct nvga_a4 *s)
+{
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
+        n += s->planes[k].surface ? 1 : 0;
+    return n;
+}
+
 // Publisher work loop is cancelled before a4_stop. Reap detached planes
 // independently of future user-client closes, without reclaiming live caches.
 void nvgak::a4_reap_detached(NVGAccelerator *a)
@@ -551,6 +584,8 @@ void nvgak::a4_reap_detached(NVGAccelerator *a)
         for (uint32_t k = 0; k < NVGA_A4_PLANES; k++)
             if (s->side[k].detached)
                 a4_sweep(s, k, false);
+        if (a4_used(s) > NVGA_A4_PLANES * 3 / 4)
+            a4_reclaim(s);
     }
     family_unlock(a);
     a4_drain(a);

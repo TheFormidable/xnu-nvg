@@ -164,6 +164,9 @@ struct nvga {
     struct nvga_head heads[NVGA_MAX_HEADS];
     struct nvga_stats stats;
     uint64_t compositors[NVGA_MAX_COMPOSITORS];   /* F4: tasks the IOKit side found to be the compositor */
+    /* 0.6.34 (full-screen black, K1 13-dic): the plane each head flipped last, for the flip diagnostic line */
+    uint32_t diag_surface[NVGA_MAX_HEADS], diag_plane[NVGA_MAX_HEADS];
+    uint64_t diag_pageon_granted;                  /* page-ons over a plane some task already imported */
 };
 
 void     nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane *table, uint32_t n,

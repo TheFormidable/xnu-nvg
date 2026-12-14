@@ -95,6 +95,7 @@ OSObject *nvga_ios_lookup2(IOService *root, uint32_t id, task_t task) __asm__("_
 #define PS_FORGET_DONE   2u                // nvgfb_forget agreed
 #define PS_FORGET_PARKED 3u                // nvgfb_forget said busy: no kick until a done or PS_FORGET_RETRY_MS
 
+static volatile uint32_t g_plane_pick;     // 0.6.34: see ps_txn_find
 enum { KM_FREE = 0, KM_POOL = 1, KM_TAKEN = 2 };
 struct ps_km {                             // one NVKMS scan-out allocation NVGA made
     uint32_t state;
@@ -137,6 +138,9 @@ struct nvga_pipe_state {
     uint32_t from_resource;                // surfaces found through the plane's resource, not its IOSurface slot
     uint32_t last_mask;                    // the last transaction without a surface: its planes mask and, per
     uint64_t last_planes;                  // plane and slot (16 bits each), 0x100 | the resource's type
+    // 0.6.34 (full-screen black): transactions with an IOSurface on plane 1, with more than one, and the last mask (bit p*2+j)
+    uint64_t txn_p1, txn_multi;
+    uint32_t last_slots;
 };
 
 struct ps_stats {
@@ -636,6 +640,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("root-submits", g_ps.st.submits_root);
     uint64_t ours = 0, base = 0, refused = 0, no_surface = 0, full = 0, lock_timeouts = 0;
     uint64_t active = 0, deferred = 0, last_refusal = 0, from_resource = 0, last_mask = 0, last_planes = 0;
+    uint64_t txn_p1 = 0, txn_multi = 0, last_slots = 0;
     IOService *fbs[PS_PIPES] = {};
     IOLockLock(g_ps.lock);
     for (unsigned i = 0; i < PS_PIPES; i++)
@@ -650,6 +655,9 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
             if (g_ps.pipes[i]->last_refusal)
                 last_refusal = g_ps.pipes[i]->last_refusal;
             from_resource += g_ps.pipes[i]->from_resource;
+            txn_p1 += g_ps.pipes[i]->txn_p1, txn_multi += g_ps.pipes[i]->txn_multi;
+            if (g_ps.pipes[i]->last_slots)
+                last_slots = g_ps.pipes[i]->last_slots;
             if (g_ps.pipes[i]->no_surface)
                 last_mask = g_ps.pipes[i]->last_mask, last_planes = g_ps.pipes[i]->last_planes;
             if ((fbs[i] = g_ps.pipes[i]->fb))
@@ -660,6 +668,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("pipe-no-surface", no_surface); PUT("pipe-full", full);
     PUT("pipe-active", active); PUT("pipe-wsaa-deferred", deferred); PUT("pipe-last-refusal", last_refusal);
     PUT("pipe-from-resource", from_resource); PUT("pipe-lock-timeouts", lock_timeouts); PUT("pipe-txn-mask", last_mask); PUT("pipe-txn-planes", last_planes);
+    PUT("pipe-txn-p1", txn_p1); PUT("pipe-txn-multi", txn_multi); PUT("pipe-txn-slots", last_slots); PUT("plane-pick", g_plane_pick);
 #undef PUT
     {   // 0.6.20: ioreg is gone after a reboot and the log is not: the display path in one line, while it changes
         static uint64_t seen_sum;   // the work loop only
@@ -1288,14 +1297,23 @@ void NVGADisplayPipe::free()   // slot 18
 // The IOSurface a transaction puts on screen (24H241 IOAccelDisplayPipeTransaction2: two planes of 0x70 bytes at +0x38,
 // each with two IOSurface slots at +0x20 and two resource slots at +0x30). A plane given as an IOSurface has the former;
 // one given as an accelerator surface only its resources, and an IOSurface's resource (type 0xc0) leads back to it.
-static OSObject *ps_txn_find(const void *txn, uint32_t *plane, bool *by_resource, uint64_t *seen)
+// 0.6.34: every IOSurface slot is looked at (*slots, bit p*2+j). g_ps.plane_pick ({"nvga-present": {"plane-pick": n}},
+// root, at run time): 0 the first one (plane 0 before plane 1, as before), 1 the last one (plane 1 before plane 0).
+static OSObject *ps_txn_find(const void *txn, uint32_t *plane, bool *by_resource, uint64_t *seen, uint32_t *slots)
 {
+    OSObject *first = nullptr, *last = nullptr;
     for (uint32_t p = 0; p < 2; p++)
         for (uint32_t j = 0; j < 2; j++)
             if (OSObject *surf = nvga_txn_surface(txn, p, j)) {
-                *plane = 0;
-                return surf;
+                *slots |= 1u << (p * 2 + j);
+                if (!first)
+                    first = surf;
+                last = surf;
             }
+    if (first) {
+        *plane = 0;
+        return __atomic_load_n(&g_plane_pick, __ATOMIC_RELAXED) == 1 ? last : first;
+    }
     const uint8_t *planes = *(const uint8_t *const *) ((const uint8_t *) txn + 0x38);
     OSObject *found = nullptr;
     for (uint32_t p = 0; planes && p < 2; p++)
@@ -1356,7 +1374,17 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     uint32_t plane = 0;
     bool by_resource = false;
     uint64_t seen = 0;
-    OSObject *surf = ps_txn_find(txn, &plane, &by_resource, &seen);
+    uint32_t slots = 0;
+    OSObject *surf = ps_txn_find(txn, &plane, &by_resource, &seen, &slots);
+    if (slots & 0xcu)
+        s->txn_p1++;
+    if (slots & (slots - 1)) {
+        const uint64_t n = ++s->txn_multi;
+        if (!(n & (n - 1)) || !(n & 1023))
+            IOLog("NVGA: 0.6.34 diag: transaction with IOSurfaces in slots 0x%x (plane*2+slot), plane-pick %u, %llu so far\n",
+                  slots, (unsigned) g_plane_pick, (unsigned long long) n);
+    }
+    s->last_slots = slots;
     if (!surf) {   // nothing to scan out
         s->no_surface++;
         s->last_planes = seen;
@@ -1702,6 +1730,15 @@ static IOReturn ps_set_dict(NVGAccelerator *a, OSDictionary *dict)
         if (nvga_pres_set_rgb10a2(fc) != NVGA_ST_OK)
             return kIOReturnBadArgument;
         IOLog("NVGA: P8: RGB10A2 = FourCC 0x%08x\n", fc);
+    }
+    if (OSNumber *pick = OSDynamicCast(OSNumber, dict->getObject("plane-pick"))) {   // 0.6.34
+        if (pick->unsigned32BitValue() > 1)
+            return kIOReturnBadArgument;
+        __atomic_store_n(&g_plane_pick, pick->unsigned32BitValue(), __ATOMIC_RELAXED);
+        IOLog("NVGA: 0.6.34 plane-pick = %u\n", (unsigned) g_plane_pick);
+        g_ps.published_ns = 0;
+        ps_kick();
+        return kIOReturnSuccess;
     }
     if (OSObject *level = dict->getObject("fbreg"))   // A8 (spec 08 §2): arming level 1..4 (nvga_fam_fbreg.cpp)
         return nvgak::fbreg_set_property(a, level);
