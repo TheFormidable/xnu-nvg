@@ -13,7 +13,7 @@ check() { echo "CHECK $1 GL $2 — $3"; }
 runfor() { local t=$1; shift; "$@" & local p=$!; (sleep "$t"; kill -9 $p 2>/dev/null) & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; wait $k 2>/dev/null; return $rc; }
 
 b=$(ioreg -rxw0 -c NVGAccelerator -d1 2>/dev/null | grep -o '"IOGLBundleName" = "[^"]*"' | head -1)
-if echo "$b" | grep -qi nvgl && [ -f "$G/NVGGL" ] && [ -f "$G/libnvggl_nv.dylib" ]; then
+if echo "$b" | grep -qi nvggl && [ -f "$G/NVGGL" ] && [ -f "$G/libnvggl_nv.dylib" ]; then
   check PASS "Publicación NVGGL" "$b, libnvggl_nv $(shasum "$G/libnvggl_nv.dylib" | cut -c1-8)$([ -f "$G/NVGGL.apps" ] && echo ", AVISO NVGGL.apps: $(tr '\n' '|' < "$G/NVGGL.apps")")"
 else
   check FAIL "Publicación NVGGL" "${b:-sin IOGLBundleName}; NVGGL $([ -f "$G/NVGGL" ] && echo sí || echo no), libnvggl_nv $([ -f "$G/libnvggl_nv.dylib" ] && echo sí || echo no)"
