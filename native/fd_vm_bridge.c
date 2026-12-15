@@ -149,11 +149,13 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
             fprintf(stderr,"NVG_VM_32BIT_UNAVAILABLE length=0x%zx prot=0x%x flags=0x%x: no low 2 GB on Darwin, ENOMEM as Linux\n",length,prot,flags);
         fail(ENOMEM);return MAP_FAILED;
     }
-    /* MAP_FIXED (0x10) anonymous and private, only inside a range the guest already mapped itself: it replaces the
-     * guest's own pages (libcuda re-reserves a released device range PROT_NONE, K1 15-dic 70-cuda: 20 refusals) */
+    /* MAP_FIXED stays refused: a tracked range can hold host pages once part of it was unmapped or replaced outside
+     * this bridge (vfd's device aliases), and a fixed anonymous mapping there zeroed them (K1 15-dic, 0dd2f1c: No Man's
+     * Sky's TLV thunks read 0). Opt in with NVG_VM_FIXED=1 only to measure. */
     int fixed=0;
     if((flags&0x10)&&(flags&~0x10)==0x22&&!off&&hint&&n&&!((uintptr_t)hint%PAGE)){
-        pthread_mutex_lock(&vm_lock);fixed=tracked(hint,n,0)>=0;pthread_mutex_unlock(&vm_lock);
+        const char *fx=getenv("NVG_VM_FIXED");
+        if(fx&&fx[0]=='1'){pthread_mutex_lock(&vm_lock);fixed=tracked(hint,n,0)>=0;pthread_mutex_unlock(&vm_lock);}
         if(fixed)flags&=~0x10;
     }
     if(!n||n>PTRDIFF_MAX||sysconf(_SC_PAGESIZE)!=PAGE||np<0||
