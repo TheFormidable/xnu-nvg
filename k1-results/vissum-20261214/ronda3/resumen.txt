@@ -1,0 +1,6 @@
+vissum ronda 3, 2026-12-14: HEAD 3182250e, air2nvvm PASS, NVGMETAL_BUILD PASS da6c333c6cbe0a50 (0 errores ObjC)
+compute: levels 0/0 y levels-ab 0/0 (of 340) -> NVGMETAL_COMPUTE PASS 26/26
+render: pipeline vlevels FALLA al crearse:
+  render pipeline : probe_vertex_levels + probe_fragment_pass: nvg_shader: no S3 export has shown the graphics state of a vertex stage that stores or reads storage textures (-8)
+  visibility-private/shared 8192/4096 -> NVGMETAL_RENDER FAIL 235/236 (único fallo: pipeline vertex-levels)
+Xid 0 tras cada sonda; guard rc=0 ambas; WindowServer pid 159
