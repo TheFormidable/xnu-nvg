@@ -30,7 +30,9 @@
  * 2026-12-14 sweep (all 24H241 system metallibs, the Mac's app caches, MetalTest): only 0x998 SULD.P.2D.IGN (surface load,
  * class 3; 0x60ff000000047998 0x000fc000001e0f04) was missing.
  * 2026-12-14 (VSBM in Brave, ANGLE's emulated alpha-to-coverage fragment): 0xe19, which nvdisasm 13.5.37 names SHF with a
- * uniform-register operand (0xff037e19 0x4 0x08011603 0x000fc800 = SHF.R.U32.HI R3, RZ, R3, UR4; run 49410144096). */
+ * uniform-register operand (0xff037e19 0x4 0x08011603 0x000fc800 = SHF.R.U32.HI R3, RZ, R3, UR4; run 49410144096).
+ * 2026-12-15 (S6, a raster order group fragment: NVIDIA's begin/end.psi): 0x385 ST and 0x980 LD (generic, class 5: the
+ * pipeline is refused until the interlock's state is measured, oracle ofsi) and 0x3a8 ATOMG.E.ADD, named by nvdisasm 13.5. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -114,6 +116,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x36a, 0 },   /* TMML (texture LOD query: air.calculate_*_lod, CPU oracle 15-dic, nvdisasm 13.5) */
     { 0x370, 0 },   /* TXQ */
     { 0x381, 1 },   /* LDG */
+    { 0x385, 5 },   /* ST (generic, STRONG.GPU: the fragment shader interlock ticket, a_rog 15-dic) */
     { 0x386, 2 },   /* STG */
     { 0x387, 0 },   /* STL */
     { 0x388, 0 },   /* STS */
@@ -121,6 +124,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x394, 4 },   /* SUATOM (air2nvvm texture atomics, CPU oracle 15-dic: nvdisasm 13.5 SUATOM.D.2D.ADD) */
     { 0x396, 4 },   /* SUATOM.CAS */
     { 0x3a1, 0 },   /* MATCH */
+    { 0x3a8, 2 },   /* ATOMG.E.ADD (interlock ticket, a_rog 15-dic) */
     { 0x3a9, 2 },   /* ATOMG.CAS */
     { 0x3c4, 0 },   /* REDUX */
     { 0x3d0, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
@@ -223,6 +227,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x950, 0 },   /* RET */
     { 0x95b, 0 },   /* KILL */
     { 0x95c, 0 },   /* BPT */
+    { 0x980, 5 },   /* LD (generic, a_rog 15-dic) */
     { 0x981, 1 },   /* LDG */
     { 0x983, 0 },   /* LDL */
     { 0x984, 0 },   /* LDS */

@@ -296,7 +296,7 @@ struct Ctx {
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
-  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false;
+  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false, rog = false;
   unsigned sharedBytes = 0;
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
   // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
@@ -1576,8 +1576,9 @@ struct Lower {
     if (T->getScalarSizeInBits() == 1)
       return from == "f" ? B.CreateFCmpUNE(v, Constant::getNullValue(v->getType())) : B.CreateICmpNE(v, Constant::getNullValue(v->getType()));
     if (from == "f") {
-      if (X.stage != "vertex") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
-      // vertex shaders: NVIDIA's compiler returns success without an NVuc for llvm.fpto[su]i.sat (any width: QuartzCore's
+      if (X.stage != "vertex" && !X.rog) return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+      // (also a fragment with raster order groups: with begin/end.psi the compiler gives no NVuc for llvm.fptoui.sat either,
+      // a_rog 15-dic) vertex shaders: NVIDIA's compiler returns success without an NVuc for llvm.fpto[su]i.sat (any width: QuartzCore's
       // path_stroke_curve_vert, reduced to its one llvm.fptoui.sat.i16.f32; the same with i8, i16 and i32, unsigned or
       // signed), as for llvm.sin/cos there. The same saturation, spelled out: NaN gives 0, below the range its minimum,
       // at or above 2^N (2^(N-1) signed) its maximum; half is widened to float first so the bounds stay exact.
@@ -3224,6 +3225,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     setField(y, "mode", std::to_string(m->second));
   }
   setField(y, "usesSubgroupInsts", tf(X.usesSubgroup)); setField(y, "usesFragmentDiscard", tf(X.usesDiscard));
+  if (X.rog) setField(y, "fsiMode", "NVFSIPixelInterlockOrdered");
   if (X.stage == "vertex") setField(y, "usesInstanceIndex", tf(X.usesInstance));
   if (!X.patch.empty()) {
     if (X.patch != "quad" && X.patch != "triangle") fail("stage", "GLVC writer: " + X.patch + " patch");
@@ -3794,6 +3796,13 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (unsigned i = 0; i < n->getNumOperands(); ++i) if (i != at && i != at + 1) ops.push_back(n->getOperand(i));
       return MDNode::get(C, ops);
     };
+    // raster order groups: NVIDIA's fragment shader interlock (CPU oracle 15-dic, il.frag: begin.psi at the start,
+    // end.psi after the last access and before the return, fsiMode NVFSIPixelInterlockOrdered); one group for the
+    // whole fragment, which orders every access of a ROG resource as Metal requires (more than that, never less)
+    if (X.stage == "fragment")
+      for (const MDOperand &op : ins->operands())
+        if (has(cast<MDNode>(op), "air.raster_order_group")) X.rog = true;
+    if (X.rog) B.CreateCall(X.decl("llvm.nvvm.begin.psi", B.getVoidTy(), {}));
     // the first texture slot no direct texture argument of the function takes: where [[color(n)]] fetch copies are bound
     for (const MDOperand &op : ins->operands()) {
       auto *n = cast<MDNode>(op);
@@ -4226,6 +4235,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         } else fail("metadata", "output not translated yet: " + kind);
       }
     else if (!air->getReturnType()->isVoidTy()) fail("metadata", "kernel with a return value");
+    if (X.rog) B.CreateCall(X.decl("llvm.nvvm.end.psi", B.getVoidTy(), {}));
     B.CreateRetVoid();
 
     // ---- inline everything into main_4 ----
@@ -4529,6 +4539,7 @@ static int run(int argc, const char *const *argv, Io *io) {
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
        << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
     if (X.stencilExport) js << ",\"stencil_export\":true";
+    if (X.rog) js << ",\"raster_order_groups\":true";
     if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
     if (X.stage == "mesh") js << ",\"mesh\":{\"vertices\":" << X.meshNV << ",\"primitives\":" << X.meshNP << ",\"topology\":\"" << X.meshTopo << "\"}";
     if (X.fetchMask) {  // [[color(n)]] reads: the attachment and the fragment texture slot its copy is bound at

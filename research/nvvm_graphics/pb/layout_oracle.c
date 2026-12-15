@@ -709,6 +709,9 @@ int main(int argc, char **argv) {
     if (caps->fragment_stores)   /* a written texture in a fragment function (fragmentStoresAndAtomics) */
         bad |= graphics(gl, "ostor", or_otab_vert, sizeof or_otab_vert, or_ostor_frag, sizeof or_ostor_frag);
     else printf("ORACLE ostor skipped: no fragmentStoresAndAtomics\n");
+    if (caps->fragment_stores && caps->fs_interlock)   /* S6: the same inside a pixel-ordered interlock (raster order groups) */
+        bad |= graphics(gl, "ofsi", or_otab_vert, sizeof or_otab_vert, or_ofsi_frag, sizeof or_ofsi_frag);
+    else printf("ORACLE ofsi skipped: no fragmentStoresAndAtomics or fragmentShaderPixelInterlock\n");
     if (caps->vertex_stores)   /* pb41vs: a vertex function that writes (vertexPipelineStoresAndAtomics) */
         bad |= graphics(gl, "ovst", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
     else printf("ORACLE ovst skipped: no vertexPipelineStoresAndAtomics\n");
