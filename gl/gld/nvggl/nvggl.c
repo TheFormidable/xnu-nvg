@@ -119,7 +119,8 @@ static const char *nvggl_where(uint64_t v, char *b, size_t n)
  * Apple's apps in /System/Applications (Chess) are apps. NVGGL.apps (root-owned, optional) only overrides, one line each:
  *   "-<process>"                    that process keeps Apple's GL;
  *   "<process> [present] [dylib]"   that process gets NVIDIA's GL even if it is a system one, from another dylib if
- *                                   named (a dev build); "present" is the default and kept for old files.
+ *                                   named (a dev build, a path starting with '/'); "present" is the default and kept
+ *                                   for old files. The process name may hold spaces ("Firefox GPU Helper").
  *   "*off"                          nobody gets NVIDIA's GL (the forwarders only). */
 static int nvggl_system_process(const char *exe)
 {
@@ -141,10 +142,22 @@ static void nvggl_takeover_load(void)
     int in = exe[0] && !nvggl_system_process(exe), named = 0, present = 1;
     FILE *f = fopen(NVGGL_DIR "NVGGL.apps", "r");
     while (f && fgets(line, sizeof line, f)) {
-        char name[200] = "", a[1024] = "", b[1024] = "";
-        int n = sscanf(line, "%199s %1023s %1023s", name, a, b);
-        if (n < 1 || name[0] == '#')
+        /* the name may hold spaces ("Firefox GPU Helper", Firefox's WebGL process): the dylib is a last word that
+         * starts with '/', "present" the word before it (or the last one), the name all that comes before */
+        char *w[64];
+        int n = 0;
+        for (char *t = strtok(line, " \t\r\n"); t && n < 64; t = strtok(NULL, " \t\r\n"))
+            w[n++] = t;
+        if (n < 1 || w[0][0] == '#')
             continue;
+        const char *d = NULL;
+        if (n >= 2 && w[n - 1][0] == '/')
+            d = w[--n];
+        if (n >= 2 && !strcmp(w[n - 1], "present"))
+            n--;
+        char name[512] = "";
+        for (int i = 0; i < n; i++)
+            snprintf(name + strlen(name), sizeof name - strlen(name), "%s%s", i ? " " : "", w[i]);
         if (!strcmp(name, "*off")) {
             in = 0, named = 1;
             break;
@@ -156,7 +169,6 @@ static void nvggl_takeover_load(void)
         if (strcmp(name, me))
             continue;
         in = named = 1;
-        const char *d = n >= 2 && strcmp(a, "present") ? a : n >= 3 ? b : NULL;
         if (d)
             snprintf(dylib, sizeof dylib, "%s", d);
         break;
