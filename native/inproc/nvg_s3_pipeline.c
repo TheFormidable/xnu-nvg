@@ -389,6 +389,13 @@ VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPi
 VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                               const uint8_t *ts_nvuc, size_t ts_len, const uint8_t *ms_nvuc, size_t ms_len,
                               const uint8_t *fs_nvuc, size_t fs_len, const struct nvg_s3_twin_spec *twin, VkPipeline *out) {
+    return nvg_s3_task_pipeline_state(c, ci, layout, ts_nvuc, ts_len, ms_nvuc, ms_len, fs_nvuc, fs_len, twin, NULL, NULL, NULL, out);
+}
+
+VkResult nvg_s3_task_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                                    const uint8_t *ts_nvuc, size_t ts_len, const uint8_t *ms_nvuc, size_t ms_len,
+                                    const uint8_t *fs_nvuc, size_t fs_len, const struct nvg_s3_twin_spec *twin,
+                                    const uint8_t *ts_state, const uint8_t *ms_state, const uint8_t *fs_state, VkPipeline *out) {
     if (graphics_next(c, ci, "task")) return VK_ERROR_INITIALIZATION_FAILED;
     if (!layout || !twin || ci->stageCount != 3 || ci->pStages[0].stage != VK_SHADER_STAGE_TASK_BIT_EXT ||
         ci->pStages[1].stage != VK_SHADER_STAGE_MESH_BIT_EXT || ci->pStages[2].stage != VK_SHADER_STAGE_FRAGMENT_BIT ||
@@ -397,8 +404,8 @@ VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
         return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "task: no layout, no twin, or stages other than task, mesh, fragment");
     static const uint32_t none[3] = { 0, 0, 0 };
     size_t n[3];
-    uint8_t *blob[3] = { blob_of(c, ts_nvuc, ts_len, 1, none, 0, NULL, &n[0]), blob_of(c, ms_nvuc, ms_len, 1, none, 0, NULL, &n[1]),
-                         blob_of(c, fs_nvuc, fs_len, 1, none, 0, NULL, &n[2]) };
+    uint8_t *blob[3] = { blob_of(c, ts_nvuc, ts_len, 1, none, 0, ts_state, &n[0]), blob_of(c, ms_nvuc, ms_len, 1, none, 0, ms_state, &n[1]),
+                         blob_of(c, fs_nvuc, fs_len, 1, none, 0, fs_state, &n[2]) };
     VkResult r = VK_ERROR_INITIALIZATION_FAILED;
     if (blob[0] && blob[1] && blob[2]) {
         struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
