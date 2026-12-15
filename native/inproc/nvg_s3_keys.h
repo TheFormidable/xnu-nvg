@@ -89,6 +89,12 @@ size_t nvg_s3_spv_salt(const uint32_t *in, size_t words, uint64_t salt, uint32_t
 int nvg_s3_keys_donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                               const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, uint64_t salt,
                               struct nvg_s3_keys *k, VkResult *vk_result);
+/* The same with ts, when not NULL, as the task donor to salt in place of the trivial one (task templates only). */
+int nvg_s3_keys_donate_salted_task(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkGraphicsPipelineCreateInfo *gtmpl,
+                                   const uint32_t *fs, size_t fs_size, const uint32_t *ts, size_t ts_size, uint64_t salt,
+                                   struct nvg_s3_keys *k, VkResult *vk_result);
+/* NVGMetal's object-layout task donor (set 3, binding 640 read: the address table), nvg_s3_donor_spv.h */
+const uint32_t *nvg_s3_donor_task_table(size_t *size);
 
 /* File form: "NVGS3KEY" | u32 3 | u32 global_size | global | 5 x 20-byte keys (vertex, fragment, compute, mesh, task;
  * an absent key all zero). Version 1 (3 keys, no mesh) and 2 (4 keys, no task) files still parse. */

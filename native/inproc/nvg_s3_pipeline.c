@@ -18,6 +18,7 @@ struct nvg_s3_ctx {
     char *path;
     struct nvg_s3_stats st;
     char why[192];
+    int task_table;   /* nvg_s3_ctx_task_table: task donors read the address table */
 };
 
 /* r, with what refused the call kept for nvg_s3_ctx_stats */
@@ -87,6 +88,8 @@ void nvg_s3_ctx_destroy(struct nvg_s3_ctx *c) {
     free(c->path);
     free(c);
 }
+
+void nvg_s3_ctx_task_table(struct nvg_s3_ctx *c, int on) { if (c) c->task_table = on != 0; }
 
 void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) { *s = c->st; }
 
@@ -249,7 +252,9 @@ static VkResult donate(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *
     } else {
         uint32_t spv[1024]; size_t words = nvg_s3_twin_spirv(twin, spv, 1024);
         if (!words || words > 1024) return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "twin: SPIR-V of %zu words (0: a spec it cannot express)", words);
-        st = nvg_s3_keys_donate_salted(c->dev, c->gdpa, NULL, gci, spv, words * 4, salt, &k, &vr);
+        size_t tn = 0; const uint32_t *ts = c->task_table && e->kind == NVG_S3_KC_TASK ? nvg_s3_donor_task_table(&tn) : NULL;
+        st = ts ? nvg_s3_keys_donate_salted_task(c->dev, c->gdpa, gci, spv, words * 4, ts, tn, salt, &k, &vr)
+                : nvg_s3_keys_donate_salted(c->dev, c->gdpa, NULL, gci, spv, words * 4, salt, &k, &vr);
     }
     c->st.donations++;
     char fixed[256];
@@ -412,6 +417,7 @@ VkResult nvg_s3_task_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipeli
         want.kind = NVG_S3_KC_TASK; want.layout = *layout; nvg_s3_twin_id(twin, &want.twin);
         nvg_s3_binary_id(&want.twin, 3, (const uint8_t *const *)blob, n, &want.twin);
         attachments_id(ci, &want.twin);
+        if (c->task_table) want.twin.b[15] ^= 0x5a;   /* keys of the table-reading task donor: never a trivial donor's filed before */
         r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
     }
     free(blob[0]); free(blob[1]); free(blob[2]);

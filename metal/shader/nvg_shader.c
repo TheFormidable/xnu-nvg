@@ -733,15 +733,6 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
             }
             uint8_t ost[NVG_S3_STATE_SIZE], mst[NVG_S3_STATE_SIZE], fst[NVG_S3_STATE_SIZE];
             nvg_s3_state_graphics_mem(ost, 0, &mo);
-            {   /* RESEARCH (K1 rondas 32-36): an object stage that reads any resource hangs the GPU (Xid 109) while the driver's
-                 * own task pipelines with resources run; NVG_S3_TASK_BANKS=<bits> tries the compute stage's bank words on
-                 * the task state: 1 +0x30 = 1 (table bank), 2 +0x50 = 0x100, 4 +0x64 = 2 and +0x68 = 3. Not a default. */
-                const char *tb = getenv("NVG_S3_TASK_BANKS");
-                unsigned bits = tb ? (unsigned)strtoul(tb, NULL, 0) : 0;
-                if (bits & 1) { uint32_t v = 1; memcpy(ost + 0x30, &v, 4); }
-                if (bits & 2) { uint32_t v = 0x100; memcpy(ost + 0x50, &v, 4); }
-                if (bits & 4) { uint32_t v = 2, w = 3; memcpy(ost + 0x64, &v, 4); memcpy(ost + 0x68, &w, 4); }
-            }
             nvg_s3_state_graphics_mem(mst, 0, &mm);
             nvg_s3_state_graphics_mem(fst, 1, &mf);
             res = nvg_s3_task_pipeline_state(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, ost, mst, fst, out);

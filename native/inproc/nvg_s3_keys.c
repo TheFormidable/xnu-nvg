@@ -126,15 +126,29 @@ size_t nvg_s3_spv_salt(const uint32_t *in, size_t words, uint64_t salt, uint32_t
     return need;
 }
 
+static int donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                         const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, const uint32_t *ts,
+                         size_t ts_size, uint64_t salt, struct nvg_s3_keys *k, VkResult *vk_result);
 int nvg_s3_keys_donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                               const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, uint64_t salt,
                               struct nvg_s3_keys *k, VkResult *vk_result) {
+    return donate_salted(dev, gdpa, ctmpl, gtmpl, fs, fs_size, NULL, 0, salt, k, vk_result);
+}
+int nvg_s3_keys_donate_salted_task(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkGraphicsPipelineCreateInfo *gtmpl,
+                                   const uint32_t *fs, size_t fs_size, const uint32_t *ts, size_t ts_size, uint64_t salt,
+                                   struct nvg_s3_keys *k, VkResult *vk_result) {
+    return donate_salted(dev, gdpa, NULL, gtmpl, fs, fs_size, ts, ts_size, salt, k, vk_result);
+}
+const uint32_t *nvg_s3_donor_task_table(size_t *size) { *size = sizeof nvg_s3_donor_tt; return nvg_s3_donor_tt; }
+static int donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                         const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, const uint32_t *ts,
+                         size_t ts_size, uint64_t salt, struct nvg_s3_keys *k, VkResult *vk_result) {
     if (!ctmpl == !gtmpl) return NVG_S3_KEYS_SHAPE;
     int task = gtmpl && gtmpl->stageCount == 3 && gtmpl->pStages[0].stage == VK_SHADER_STAGE_TASK_BIT_EXT;
     int mesh = gtmpl && (task || gtmpl->pStages[0].stage == VK_SHADER_STAGE_MESH_BIT_EXT);
-    const uint32_t *src[4] = { nvg_s3_donor_c, mesh ? nvg_s3_donor_m : nvg_s3_donor_v, fs ? fs : nvg_s3_donor_f, nvg_s3_donor_t };
+    const uint32_t *src[4] = { nvg_s3_donor_c, mesh ? nvg_s3_donor_m : nvg_s3_donor_v, fs ? fs : nvg_s3_donor_f, ts ? ts : nvg_s3_donor_t };
     size_t len[4] = { sizeof nvg_s3_donor_c / 4, (mesh ? sizeof nvg_s3_donor_m : sizeof nvg_s3_donor_v) / 4,
-                      fs ? fs_size / 4 : sizeof nvg_s3_donor_f / 4, sizeof nvg_s3_donor_t / 4 };
+                      fs ? fs_size / 4 : sizeof nvg_s3_donor_f / 4, ts ? ts_size / 4 : sizeof nvg_s3_donor_t / 4 };
     uint32_t *s[4] = { NULL, NULL, NULL, NULL }; size_t n[4] = { 0, 0, 0, 0 };
     int st = NVG_S3_KEYS_OK;
     for (int i = 0; i < 4 && !st; i++) {
