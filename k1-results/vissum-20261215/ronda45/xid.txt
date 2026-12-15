@@ -1,0 +1,4 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 18:29:50.911 Df log[15329:1b8d2] [com.apple.log:] log run noninteractively, parent: 15328 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 18:30:08.208 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145534 tx stats: # 3100 owait 62 833us finish 3105 bar2 3093 f 977 enter 43 fq 53 86 369us close 0us prep 110us flush 423us
+2026-12-15 18:30:41.090 Df log[15380:1bb05] [com.apple.log:] log run noninteractively, parent: 15379 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
