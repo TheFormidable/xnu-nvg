@@ -846,8 +846,18 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 
 #ifdef NVGMTL_HAVE_RENDER
 @implementation NVGMTLRenderCommandEncoder (Textures)
-- (void)setVertexTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t, i); }
-- (void)setFragmentTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, t, i); }
+- (void)setVertexTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i
+{
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"vertex texture %lu fmt %lu %lux%lu id %llx", (unsigned long)i, (unsigned long)t.pixelFormat,
+                 (unsigned long)t.width, (unsigned long)t.height, (unsigned long long)t.gpuResourceID._impl);
+    set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t, i);
+}
+- (void)setFragmentTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i
+{
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"fragment texture %lu fmt %lu %lux%lu id %llx", (unsigned long)i, (unsigned long)t.pixelFormat,
+                 (unsigned long)t.width, (unsigned long)t.height, (unsigned long long)t.gpuResourceID._impl);
+    set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, t, i);
+}
 - (void)setVertexTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
 {
     for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t[i], r.location + i);
@@ -856,8 +866,16 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 {
     for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, t[i], r.location + i);
 }
-- (void)setVertexSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, i); }
-- (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s, i); }
+- (void)setVertexSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i
+{
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"vertex sampler %lu id %llx", (unsigned long)i, (unsigned long long)s.gpuResourceID._impl);
+    set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, i);
+}
+- (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i
+{
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"fragment sampler %lu id %llx", (unsigned long)i, (unsigned long long)s.gpuResourceID._impl);
+    set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s, i);
+}
 /* MTLRenderCommandEncoderSPI (QuartzCore CA::OGL::MetalContext::draw, no respondsToSelector:): both bindings at once */
 - (void)setFragmentTexture:(id<MTLTexture>)t atTextureIndex:(NSUInteger)ti samplerState:(id<MTLSamplerState>)s atSamplerIndex:(NSUInteger)si
 {

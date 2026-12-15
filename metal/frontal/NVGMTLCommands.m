@@ -248,6 +248,16 @@ BOOL NVGMTLHangTrace(void)
     if (i && s) [i.signposts addObject:[s copy]];
 }
 - (NVGMTLDevice *)nvgDevice { return _device; }
+NSString *NVGMTLTraceWords(const void *p, NSUInteger n)
+{
+    if (!p) return @"(no contents)";
+    NSMutableString *m = [NSMutableString new];
+    for (NSUInteger k = 0; k + 8 <= n && k < 128; k += 8) {
+        uint64_t v; memcpy(&v, (const uint8_t *)p + k, 8);
+        [m appendFormat:@"%s%lu:%llx", k ? " " : "", (unsigned long)k, (unsigned long long)v];
+    }
+    return m;
+}
 - (void)nvgTrace:(NSString *)what
 {
     if (!NVGMTLHangTrace() || !what) return;

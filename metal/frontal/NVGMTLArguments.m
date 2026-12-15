@@ -796,6 +796,8 @@ static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStage
 - (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)usage { [self useResource:r usage:usage stages:kBothStages]; }
 - (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)usage stages:(MTLRenderStages)stages
 {
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"useResource %s %p usage %lu stages %lu", r ? object_getClassName(r) : "nil", (__bridge void *)r,
+                 (unsigned long)usage, (unsigned long)stages);
     NVGMTLArgsUseResource(self.nvgCommandBuffer, r, usage, NVGMTLArgsRenderStages(stages));
 }
 - (void)useResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n usage:(MTLResourceUsage)usage
