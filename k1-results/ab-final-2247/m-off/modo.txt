@@ -1,0 +1,1 @@
+parpadeo off:  (efecto en 1 s, sin cerrar sesión)
