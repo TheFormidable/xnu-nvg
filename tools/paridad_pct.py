@@ -31,7 +31,7 @@ A = {
   ('HDR: emitir', 1, 0, 'infoframe ST 2084 + BT.2100 desde kIOFBHDRMetaDataAttribute', 'nvgfbhdr=1'),
   ('DPMS', 1, 0, 'sin validar en tarjeta'),
   ('Hotplug', 1, 0.5, 'solo un monitor'),
-  ('Rotación y DSR', 0.5, 0, 'rotación 90/180/270 compuesta por WindowServer (detailed timings, como la referencia; el cabezal no gira); DSR: NVKMS rechazó el escalado del cabezal por KAPI', 'nvgfbxform=1'),
+  ('Rotación y DSR', 0.5, 0.5, 'K1 15-dic (build/siguiente): rotación confirmada a ojo por Isaac; rotación 90/180/270 compuesta por WindowServer (detailed timings, como la referencia; el cabezal no gira); DSR: NVKMS rechazó el escalado del cabezal por KAPI', 'nvgfbxform=1'),
   ('Multi-head', 0.5, 0, 'solo HDMI probado'),
   ('Sueño/despertar', 1, 1, 'cabeza apagada/encendida con el aviso de NVGRM; K1 13-dic 13:20 (#266), por defecto desde 14-dic'),
   ('Cola de bloques VRAM por clase y borrado por CE', 1, 0, 'adaptador: PMA del RM + borrado por CE al liberar (norma adaptador-primero)'),
