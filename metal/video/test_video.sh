@@ -26,6 +26,7 @@ $cc $cflags -o "$tmp/dump" "$here/dump_headers.c" $srcs $fsrcs
 $cc $cflags -o "$tmp/dpb" "$here/test_dpb.c" $srcs "$here/nvg_dpb.c"
 $cc $cflags -o "$tmp/dpbu" "$here/test_dpb_unit.c" "$here/nvg_dpb.c" $srcs
 $cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" "$here/nvg_venc.c" "$here/nvg_vt.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+$cc $cflags -o "$tmp/vtenc" "$here/test_vtenc.c" "$here/nvg_vtenc.c" "$here/nvg_av1.c" "$here/nvg_nal.c"
 $cc $cflags -o "$tmp/venc" "$here/test_venc.c" "$here/nvg_video.c" "$here/nvg_venc.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
 "$tmp/venc" | tail -1 | grep -q "test_venc PASS" || { "$tmp/venc"; echo "test_venc FAIL"; exit 1; }
 "$tmp/dpbu"
@@ -38,6 +39,7 @@ for f in "$corpus"/h264_*.264 "$corpus"/hevc_*.265; do
     "$tmp/dpb" $codec "$f" "$tmp/pos.txt"
     "$tmp/vid" $codec "$f"
     "$tmp/vid" vt-$codec "$f"
+    "$tmp/vtenc" $codec "$f" | tail -1 | grep -q PASS || { "$tmp/vtenc" $codec "$f"; exit 1; }
     n=$((n + 1))
 done
 cmp_ivf() { out=$(python3 -I "$here/cmp_ivf.py" $codec "$f" "$tmp/dump" 2>&1) || { echo "$out" | head -20; echo "cmp_ivf FAIL $f"; exit 1; }; }
@@ -52,6 +54,11 @@ for f in "$corpus"/vp9_*.ivf "$corpus"/av1_*.ivf; do
     *grain*) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames" grain; "$tmp/vid" $codec "$f" - "$frames" grain-coincide;;
     *) cmp_ivf; "$tmp/vid" $codec "$f" - "$frames"; "$tmp/vid" vt-$codec "$f" "$frames";;
     esac
+    if [ $codec = av1 ]; then   # av1C of the VideoToolbox encoder against FFmpeg's MP4 muxer
+        ffmpeg -v error -y -i "$f" -c copy -frames:v 1 "$tmp/av1c.mp4"
+        ours=$("$tmp/vtenc" av1 "$f" | grep '^av1C'); ref=$(python3 -I "$here/av1c_ref.py" "$tmp/av1c.mp4")
+        [ "$ours" = "$ref" ] || { echo "av1C FAIL $f: ours $ours, FFmpeg $ref"; exit 1; }
+    fi
     m=$((m + 1))
 done
 # VP9 superframes with several frames in one packet and one-byte show_existing_frame packets (what the encoders above do not emit)

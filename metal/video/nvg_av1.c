@@ -63,7 +63,7 @@ static int parse_seq(nvg_br *b, nvg_av1_seq *s)
     if (s->profile > 2) return NVG_AV1_UNSUPPORTED;
     if (s->reduced) {
         s->n_ops = 1; s->op_idcs[0] = 0;
-        s->level = (int)nvg_u(b, "seq_level_idx[0]", 5);
+        s->level = (int)nvg_u(b, "seq_level_idx[0]", 5); s->tier = 0;
     } else {
         h->flags.timing_info_present_flag = nvg_u(b, "timing_info_present_flag", 1);
         if (h->flags.timing_info_present_flag) {
@@ -86,7 +86,8 @@ static int parse_seq(nvg_br *b, nvg_av1_seq *s)
             s->op_idcs[i] = (uint16_t)nvg_u(b, nvg_nm(b, "operating_point_idc[%d]", i), 12);
             int lvl = (int)nvg_u(b, nvg_nm(b, "seq_level_idx[%d]", i), 5);
             if (i == 0) s->level = lvl;
-            if (lvl > 7) nvg_u(b, nvg_nm(b, "seq_tier[%d]", i), 1);
+            int tier = lvl > 7 ? (int)nvg_u(b, nvg_nm(b, "seq_tier[%d]", i), 1) : 0;
+            if (i == 0) s->tier = tier;
             if (s->decoder_model_info_present) {
                 s->model_present[i] = (uint8_t)nvg_u(b, nvg_nm(b, "decoder_model_present_for_this_op[%d]", i), 1);
                 if (s->model_present[i]) { nvg_u(b, nvg_nm(b, "decoder_buffer_delay[%d]", i), bdl); nvg_u(b, nvg_nm(b, "encoder_buffer_delay[%d]", i), bdl); nvg_u(b, nvg_nm(b, "low_delay_mode_flag[%d]", i), 1); }

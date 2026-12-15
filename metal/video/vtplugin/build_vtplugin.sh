@@ -14,7 +14,7 @@ cp "$here/Info.plist.template" "$b/Contents/Info.plist"
 v=$here/..
 clang -arch x86_64 -bundle -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden \
     -I"$v" -I"$vk" -o "$b/Contents/MacOS/NVGVideoDecoder" \
-    "$here/NVGVideoDecoder.c" "$v/nvg_vt.c" "$v/nvg_video.c" "$v/nvg_nal.c" "$v/nvg_h264.c" "$v/nvg_hevc.c" "$v/nvg_dpb.c" "$v/nvg_venc.c" "$v/nvg_av1.c" "$v/nvg_vp9.c" "$v/nvg_fdpb.c" \
+    "$here/NVGVideoDecoder.c" "$here/NVGVideoEncoder.c" "$v/nvg_vtenc.c" "$v/nvg_vt.c" "$v/nvg_video.c" "$v/nvg_nal.c" "$v/nvg_h264.c" "$v/nvg_hevc.c" "$v/nvg_dpb.c" "$v/nvg_venc.c" "$v/nvg_av1.c" "$v/nvg_vp9.c" "$v/nvg_fdpb.c" \
     -Wl,-no_fixup_chains -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework VideoToolbox
 codesign -f -s - "$b"
-nm -gU "$b/Contents/MacOS/NVGVideoDecoder" | grep -q _NVGVideoDecoder_CreateInstance && echo "BUILD PASS $b"
+nm -gU "$b/Contents/MacOS/NVGVideoDecoder" | grep -q _NVGVideoEncoder_Register && echo "BUILD PASS $b"

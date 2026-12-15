@@ -16,7 +16,7 @@
 typedef struct nvg_av1_seq {
     int valid;
     StdVideoAV1SequenceHeader std; StdVideoAV1ColorConfig cc; StdVideoAV1TimingInfo ti;
-    int profile, bit_depth, mono, subx, suby, num_planes, order_hint_bits, still, reduced, level;
+    int profile, bit_depth, mono, subx, suby, num_planes, order_hint_bits, still, reduced, level, tier;
     int n_ops, op_idc; uint16_t op_idcs[32]; uint8_t model_present[32];
     int decoder_model_info_present, equal_picture_interval, frame_presentation_time_len, buffer_removal_time_len;
     int frame_id_numbers_present, id_len, use_128, enable_order_hint, enable_ref_frame_mvs, enable_superres, enable_cdef, enable_restoration;
