@@ -67,6 +67,9 @@ void nvg_args_heap_update_texture(struct nvg_device *d, uint32_t index, VkImageV
 /* A texture buffer's index (same space as textures): uniform texel view at 3, storage texel view at 4. */
 uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, VkBufferView storage, char *why, size_t why_len);
 uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, size_t why_len);
+/* B5: an index that exists written again on a rebuilt device */
+void nvg_args_heap_update_texel(struct nvg_device *d, uint32_t index, VkBufferView uniform, VkBufferView storage);
+void nvg_args_heap_update_sampler(struct nvg_device *d, uint32_t index, VkSampler smp);
 /* The index dies now; it is handed out again once the GPU finished everything submitted until this call. */
 void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index);
 /* Binds set 2 in cb (every NVGMetal pipeline layout has the heap at set 2). -1 (and the command buffer's
