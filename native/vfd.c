@@ -1183,7 +1183,47 @@ static int worker_binapi_query(nvg_vfd fd,struct nvg_rm_control *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg);
+/* X7: NV2080_CTRL_CMD_FIFO_DISABLE_CHANNELS (ctrl2080fifo.h, 536 bytes): the ICD disables/enables its own channels by
+ * (hClient, hChannel). RM takes it from any client for channels it may reach; here every pair must be a channel of a
+ * root of this process, and is sent as RM's names (clients are the same in both namespaces). pRunlistPreemptEvent is a
+ * kernel-client pointer and must be NULL. The rest goes to RM as asked. */
+static struct discovery_channel *worker_find_channel(struct discovery_root *r,uint32_t h);
+struct nvg_fifo_disable {uint8_t disable,pad[3];uint32_t count;uint8_t only_sched,rewind,pad2[6];uint64_t event;uint32_t clients[64],channels[64];};
+_Static_assert(sizeof(struct nvg_fifo_disable)==536&&offsetof(struct nvg_fifo_disable,event)==16&&offsetof(struct nvg_fifo_disable,channels)==280,"FIFO_DISABLE_CHANNELS");
+static int worker_fifo_disable(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_fifo_disable in,p;
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    if(!arg->params)return 14;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    if(in.count>64||in.event||in.disable>1||in.only_sched>1||in.rewind>1)return 95;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
+        else{
+            memset(&p,0,sizeof(p));p.disable=in.disable;p.count=in.count;p.only_sched=in.only_sched;p.rewind=in.rewind;rc=0;
+            for(uint32_t k=0;k<in.count&&!rc;k++){
+                struct discovery_root *cr=find_discovery_root(o,in.clients[k]);
+                struct discovery_channel *ch=cr?worker_find_channel(cr,in.channels[k]):NULL;
+                if(!ch){fprintf(stderr,"NVG_FIFO_DISABLE_REFUSED slot=%u client=0x%x channel=0x%x reason=not_own_channel\n",k,in.clients[k],in.channels[k]);rc=22;}
+                else{p.clients[k]=cr->handle;p.channels[k]=ch->native;}
+            }
+            if(!rc){
+                struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+                rc=root_discovery(context,o->cookie,&q);
+                if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+                if(!rc)arg->status=q.status;   /* nothing is written back: the control has no outputs */
+                fprintf(stderr,"NVG_FIFO_DISABLE_NATIVE disable=%u count=%u rc=%d status=0x%x\n",in.disable,in.count,rc,q.status);
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->cmd==0x2080110bu)return worker_fifo_disable(fd,arg);
     if((arg->cmd>>16)==0x2081u)return worker_binapi_query(fd,arg);
     if(arg->cmd==NVG_ENGINE_PARTNERS||arg->cmd==NVG_CE_CAPS_V2||arg->cmd==NVG_CE_PCE_MASK||arg->cmd==NVG_VIDMEM_PERSISTENCE)return worker_engine_query(fd,arg);
     if(worker_extended_command(arg->cmd))return worker_extended_query(fd,arg);

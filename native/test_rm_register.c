@@ -568,6 +568,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(q->client==0x1234&&q->object==0x9acb&&q->size==8);
         *(uint64_t*)(uintptr_t)q->params=0x10000;q->status=0;return 0;
     }
+    if(q->cmd==0x2080110bu){   /* X7: FIFO_DISABLE_CHANNELS with RM's names */
+        const uint32_t *w=(const uint32_t*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==536&&w[1]==1&&*(const uint64_t*)(w+4)==0&&w[6]==0x1234&&(w[70]==0xbee04000u||w[70]==0xbee04001u));
+        q->status=0;return 0;
+    }
     if(q->cmd==0x80170du){   /* FIFO_GET_CHANNELLIST: RM's handles in, ChIDs out, 0 for an unknown handle */
         struct {uint32_t count,pad;uint64_t handles,list;} *l=(void*)(uintptr_t)q->params;
         assert(q->client==0x1234&&q->object==0x6789&&q->size==24&&l->count==2);
@@ -2871,6 +2876,14 @@ int main(void){
                         assert(!nvg_guest_root_free(oc,&ef3)&&!ef3.status);
                         engine_allocs=ea;engine_frees=ef;   /* the counts below are the bound channel's */
                     }
+                }
+                {   /* X7: FIFO_DISABLE_CHANNELS of this root's own channel, as RM's handles */
+                    uint32_t fd_[134]={0};fd_[0]=1;fd_[1]=1;fd_[6]=oroot.object;fd_[70]=channel_a.object;
+                    struct nvg_rm_control dq={.client=oroot.object,.object=osa.object,.cmd=0x2080110bu,.params=(uintptr_t)fd_,.size=536};
+                    assert(!nvg_guest_gpu_info(oc,&dq)&&!dq.status&&fd_[70]==channel_a.object);
+                    fd_[70]=0xdead;assert(nvg_guest_gpu_info(oc,&dq)==-1&&*e==22);fd_[70]=channel_a.object;   /* not a channel of ours */
+                    fd_[4]=1;assert(nvg_guest_gpu_info(oc,&dq)==-1&&*e==95);fd_[4]=0;                        /* kernel event pointer */
+                    puts("RM_WORKER_FIFO_DISABLE_FIXTURE PASS: own channels by RM's names, foreign channel and event pointer refusal");
                 }
                 {   /* NV0080_CTRL_CMD_FIFO_GET_CHANNELLIST: the ChID of this root's channel; an unknown handle goes as 0 */
                     uint32_t lh[2]={channel_a.object,0xdead},lc[2]={0,0};

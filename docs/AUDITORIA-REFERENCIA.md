@@ -241,7 +241,7 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
 | X4 | ioctl 0xc0384627 (NVOS02) de clase 0x3e (NV01_MEMORY_SYSTEM), flags 0x2010/0x1010, 4 KiB, con map_fd | 4–6 por proceso Metal | Solo se admitían las clases 0x3f/0x40 | **Hecho** (CPU, falta GPU): como el shim del propio RM (`_rmAllocMemorySystem`): NVOS02 nativo con MAPPING=NO_MAP y sin fd (la conversión de flags la hace NVIDIA) + NVOS33 del mismo objeto en el map_fd por la ruta de mapeo persistente; pMemory = desplazamiento de mmap. `nvg_vfd_alloc_system_memory`, fixture RM_WORKER_SYSTEM_MEMORY |
 | X5 | CONTROL 0x20810107 BINAPI (2 B) | 1 por proceso | Control privado conocido (STAGE-144) | **Hecho** (CPU): NV2081 de menos de 4 B al RM sobre el BINAPI traducido (`worker_binapi_query`) |
 | X6 | CONTROL 0x1f0 SYSTEM_GET_FEATURES, 0x13a P2P_CAPS_MATRIX, 0x2080019f SKYLINE, 0x208001a3 FABRIC_PROBE, 0x2080182b C2C_INFO, 0x20810108 | 1 cada uno, en CUDA | No están en la lista de solo salida | Hilo CUDA: candidatos para el 801 de cuDevicePrimaryCtxRetain |
-| X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | Hilo paridad: el ICD sigue sin problema (0 Xid) |
+| X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | **Hecho** (CPU, local tras final2): pares (cliente, canal) propios traducidos a RM, `worker_fifo_disable` |
 | X8 | AGDC 0x711 (6508 B) y 0x2001 (4 B) | 15 + 2 en el kernel | NVGA no los implementa | Hilo paridad (posible gamma por pipe, 75205f4f) |
 | X9 | `loginwindow`: «refusing to host the vendor closure as root» | 1 | Norma: sin ICD como root | No aplica |
 
