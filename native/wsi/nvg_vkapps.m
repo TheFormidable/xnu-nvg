@@ -209,7 +209,7 @@ static CAMetalLayer *layer_of(VkSurfaceKHR surface)
 }
 static VkExtent2D layer_extent(CALayer *l)
 {
-    CGSize sz = CGSizeZero;
+    CGSize sz = { 0, 0 };
     if ([l respondsToSelector:@selector(drawableSize)]) sz = ((CAMetalLayer *)l).drawableSize;
     if (sz.width < 1 || sz.height < 1) {
         CGFloat k = l.contentsScale > 0 ? l.contentsScale : 1;
