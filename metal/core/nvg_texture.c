@@ -640,7 +640,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         }
         p->bytes = mr.size;
     }
-    if ((r = td->vk.BindImageMemory(d->dev, t->image, memory, offset))) {
+    if ((r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset))) {
         nvg_say(why, n, "vkBindImageMemory: %d", r);
         goto fail;
     }
@@ -1643,7 +1643,7 @@ static int page_out_begin(struct nvg_device *d, struct tdev *td, struct nvg_text
         j->bytes = (mr.size + g - 1) / g * g;
         if (nvg_dev_alloc_memory(d, (uint32_t)sys, j->bytes, align, &j->al, NULL)) { memset(&j->al, 0, sizeof j->al); goto fail; }
     }
-    if (td->vk.BindImageMemory(d->dev, j->image, (VkDeviceMemory)j->al.memory, j->al.offset)) goto fail;
+    if (td->vk.BindImageMemory(d->dev, j->image, nvg_dev_memory(d, j->al.memory), j->al.offset)) goto fail;
     {   /* the views of the new image, made on a scratch texture so the live one keeps its own until the swap */
         struct tex_all *tmp = calloc(1, sizeof *tmp);
         if (!tmp) goto fail;
