@@ -295,26 +295,42 @@ static int acquire(void *ctx, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b
     return 0;
 }
 
-/* 8-bit 4:2:0 bi-planar to BGRA (alpha 255), 16.16 fixed point; chroma taken from the 2x2 block of each pixel */
+/* 8-bit 4:2:0 bi-planar to BGRA (alpha 255), 16.16 fixed point. Chroma upsampled as VideoToolbox does for its own transfer
+ * (K1 15-dic: nearest chroma left up to 100 of difference at colour edges): vertically 3/4 of the nearer chroma row and 1/4 of
+ * the other (chroma sited between two luma rows), horizontally co-sited with the even pixels and averaged for the odd ones. */
 static void nv12_to_bgra(const nvg_vt_buf *b, uint8_t *dst, size_t dstride, uint32_t w, uint32_t h, int full, int bt601)
 {
     const int32_t ky = full ? 65536 : 76309;                                   /* 1, 255/219 */
     const int32_t kc = full ? 65536 : 74711;                                   /* 1, 255/224 */
     const int32_t rv = bt601 ? 91881 : 103206, gu = bt601 ? 22554 : 12276, gv = bt601 ? 46802 : 30679, bu = bt601 ? 116130 : 121609;
     const int32_t y0 = full ? 0 : 16;
+    const uint32_t cw = (w + 1) / 2, ch = (h + 1) / 2;
+    uint16_t *row = malloc((size_t)cw * 2 * sizeof *row);                      /* this row's chroma pairs, vertically filtered, x4 */
+    if (!row) return;
     for (uint32_t y = 0; y < h; y++) {
-        const uint8_t *yl = b->plane[0] + (size_t)y * b->stride[0], *cl = b->plane[1] + (size_t)(y / 2) * b->stride[1];
+        const uint32_t cy = y / 2, ny = (y & 1) ? (cy + 1 < ch ? cy + 1 : cy) : (cy ? cy - 1 : 0);
+        const uint8_t *c0 = b->plane[1] + (size_t)cy * b->stride[1], *c1 = b->plane[1] + (size_t)ny * b->stride[1];
+        for (uint32_t i = 0; i < 2 * cw; i++) row[i] = (uint16_t)(3 * c0[i] + c1[i]);
+        const uint8_t *yl = b->plane[0] + (size_t)y * b->stride[0];
         uint8_t *o = dst + (size_t)y * dstride;
         for (uint32_t x = 0; x < w; x++) {
+            const uint32_t k = x / 2, k1 = (x & 1) && k + 1 < cw ? k + 1 : k;
+            /* x8 when averaged, x4 otherwise: bring both to x8, round, back to 8 bits less 128 */
+            const int32_t u8 = (x & 1) ? row[2 * k] + row[2 * k1] : 2 * row[2 * k];
+            const int32_t v8 = (x & 1) ? row[2 * k + 1] + row[2 * k1 + 1] : 2 * row[2 * k + 1];
             const int32_t Y = ((int32_t)yl[x] - y0) * ky;
-            const int32_t U = (((int32_t)cl[x & ~1u] - 128) * kc) >> 16, V = (((int32_t)cl[(x & ~1u) + 1] - 128) * kc) >> 16;
-            int32_t r = (Y + rv * V + 32768) >> 16, g = (Y - gu * U - gv * V + 32768) >> 16, bl = (Y + bu * U + 32768) >> 16;
+            const int64_t U = (int64_t)(u8 - 1024) * kc, V = (int64_t)(v8 - 1024) * kc;   /* chroma - 128, x8 x65536 */
+            const int64_t Y16 = (int64_t)Y << 3;
+            int32_t r = (int32_t)((Y16 + ((rv * V) >> 16) + (1 << 18)) >> 19);
+            int32_t g = (int32_t)((Y16 - ((gu * U) >> 16) - ((gv * V) >> 16) + (1 << 18)) >> 19);
+            int32_t bl = (int32_t)((Y16 + ((bu * U) >> 16) + (1 << 18)) >> 19);
             o[4 * x + 0] = (uint8_t)(bl < 0 ? 0 : bl > 255 ? 255 : bl);
             o[4 * x + 1] = (uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g);
             o[4 * x + 2] = (uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r);
             o[4 * x + 3] = 255;
         }
     }
+    free(row);
 }
 
 static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
