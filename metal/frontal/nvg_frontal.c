@@ -130,6 +130,7 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props, key_cache))) {
         snprintf(why, why_len, "S3 pipeline context refused (pipeline binary entry points or the global key)"); goto fail;
     }
+    nvg_s3_ctx_task_table(f->s3, caps->task_stage);   /* object functions: task donors that read the object layout's table */
     return 0;
 fail:
     nvg_frontal_close(f);

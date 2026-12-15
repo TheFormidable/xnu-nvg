@@ -45,6 +45,11 @@ struct nvg_s3_stats {
                              failure or its destruction), NULL while none has */
 };
 void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s);
+/* Task pipelines' key donation with a task donor that reads set 3 binding 640 (NVGMetal's object layout, its address
+ * table) in place of the trivial one. K1 15-dic rondas 32-41: with the trivial donor an object function's table loads hung
+ * the GPU (Xid 109); NVGMetal's NVuc and state run in a pipeline whose keys a table-reading donor gave (pb/task inject),
+ * and hang the same way when that binding holds zeros (inject-b0). Only for a layout with that binding. */
+void nvg_s3_ctx_task_table(struct nvg_s3_ctx *c, int on);
 
 /* ci->stage.module and pSpecializationInfo are ignored (the NVuc is the code); ci->pNext must be NULL. layout: the id of
  * ci->layout. local size and threadgroup bytes go into the state block (nvg_s3_blob_build). */
