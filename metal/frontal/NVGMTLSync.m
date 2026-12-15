@@ -536,6 +536,9 @@ static struct nvg_event *event_core(NVGMTLCommandBuffer *cb, id<MTLEvent> event,
 - (void)encodeWaitForEvent:(id<MTLEvent>)event value:(uint64_t)value
 {
     if (!self.cmd) { NVGMTLLog("encodeWaitForEvent after commit: ignored (Metal's rule)"); return; }
+    NVGMTL_TRACE(self, @"waitEvent %s %p >= %llu (now %llu)", apple_shared(event) ? "apple" : "nvg", (__bridge void *)event,
+                 (unsigned long long)value, [(id)event conformsToProtocol:@protocol(MTLSharedEvent)]
+                     ? (unsigned long long)((id<MTLSharedEvent>)event).signaledValue : 0ULL);
     if (apple_shared(event)) { bridge_wait(self, (id<MTLSharedEvent>)event, value); return; }
     struct nvg_event *e = event_core(self, event, "encodeWaitForEvent");
     if (e) nvg_cmd_wait_event(self.cmd, e, value);       /* a failure is recorded in the command buffer */
@@ -543,6 +546,7 @@ static struct nvg_event *event_core(NVGMTLCommandBuffer *cb, id<MTLEvent> event,
 - (void)encodeSignalEvent:(id<MTLEvent>)event value:(uint64_t)value
 {
     if (!self.cmd) { NVGMTLLog("encodeSignalEvent after commit: ignored (Metal's rule)"); return; }
+    NVGMTL_TRACE(self, @"signalEvent %s %p = %llu", apple_shared(event) ? "apple" : "nvg", (__bridge void *)event, (unsigned long long)value);
     if (apple_shared(event)) { bridge_signal(self, (id<MTLSharedEvent>)event, value); return; }
     struct nvg_event *e = event_core(self, event, "encodeSignalEvent");
     if (e) nvg_cmd_signal_event(self.cmd, e, value);

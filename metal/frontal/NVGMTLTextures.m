@@ -950,6 +950,10 @@ static uint32_t blit_options(MTLBlitOption o)
     if (!a || !b) return;
     uint32_t o1[3], s[3], o2[3];
     origin3(so, o1); size3(size, s); origin3(dorg, o2);
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"copyTex fmt %lu %lux%lu s%lu l%lu (%u,%u,%u)+%ux%ux%u -> fmt %lu %lux%lu s%lu l%lu (%u,%u,%u)", (unsigned long)src.pixelFormat,
+                 (unsigned long)src.width, (unsigned long)src.height, (unsigned long)ss, (unsigned long)sl, o1[0], o1[1], o1[2], s[0], s[1],
+                 s[2], (unsigned long)dst.pixelFormat, (unsigned long)dst.width, (unsigned long)dst.height, (unsigned long)ds,
+                 (unsigned long)dl, o2[0], o2[1], o2[2]);
     nvg_blit_copy_texture(self.core, a, (uint32_t)ss, (uint32_t)sl, o1, s, b, (uint32_t)ds, (uint32_t)dl, o2);
 }
 - (void)copyFromTexture:(id<MTLTexture>)src sourceSlice:(NSUInteger)ss sourceLevel:(NSUInteger)sl toTexture:(id<MTLTexture>)dst
@@ -957,6 +961,8 @@ static uint32_t blit_options(MTLBlitOption o)
 {
     struct nvg_texture *a = core_texture(self.nvgCommandBuffer, src, "copyFromTexture"), *b = core_texture(self.nvgCommandBuffer, dst, "copyFromTexture");
     if (!a || !b) return;
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"copyTex slices fmt %lu %lux%lu -> fmt %lu, %lu slices %lu levels", (unsigned long)src.pixelFormat, (unsigned long)src.width,
+                 (unsigned long)src.height, (unsigned long)dst.pixelFormat, (unsigned long)nslices, (unsigned long)nlevels);
     for (NSUInteger l = 0; l < nlevels; l++)
         for (NSUInteger k = 0; k < nslices; k++) {
             NSUInteger one = 1, w = MAX(src.width >> (sl + l), one), h = MAX(src.height >> (sl + l), one);
@@ -968,6 +974,8 @@ static uint32_t blit_options(MTLBlitOption o)
 - (void)copyFromTexture:(id<MTLTexture>)src toTexture:(id<MTLTexture>)dst
 {
     struct nvg_texture *a = core_texture(self.nvgCommandBuffer, src, "copyFromTexture"), *b = core_texture(self.nvgCommandBuffer, dst, "copyFromTexture");
+    if (a && b) NVGMTL_TRACE(self.nvgCommandBuffer, @"copyTex all fmt %lu %lux%lux%lu -> fmt %lu", (unsigned long)src.pixelFormat, (unsigned long)src.width,
+                             (unsigned long)src.height, (unsigned long)src.mipmapLevelCount, (unsigned long)dst.pixelFormat);
     if (a && b) nvg_blit_copy_texture_all(self.core, a, b);
 }
 - (void)copyFromBuffer:(id<MTLBuffer>)src sourceOffset:(NSUInteger)off sourceBytesPerRow:(NSUInteger)bpr
@@ -980,6 +988,10 @@ static uint32_t blit_options(MTLBlitOption o)
     if (!b || !t) return;
     uint32_t s[3], org[3];
     size3(size, s); origin3(o, org);
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"buf->tex off %lu bpr %lu bpi %lu %ux%ux%u -> fmt %lu %lux%lu s%lu l%lu (%u,%u,%u) opt %lu (buf %lu B)", (unsigned long)off,
+                 (unsigned long)bpr, (unsigned long)bpi, s[0], s[1], s[2], (unsigned long)dst.pixelFormat, (unsigned long)dst.width,
+                 (unsigned long)dst.height, (unsigned long)slice, (unsigned long)level, org[0], org[1], org[2], (unsigned long)options,
+                 (unsigned long)src.length);
     nvg_blit_buffer_to_texture_opt(self.core, b, off, bpr, bpi, s, t, (uint32_t)slice, (uint32_t)level, org, blit_options(options));
 }
 - (void)copyFromBuffer:(id<MTLBuffer>)src sourceOffset:(NSUInteger)off sourceBytesPerRow:(NSUInteger)bpr
@@ -998,6 +1010,9 @@ static uint32_t blit_options(MTLBlitOption o)
     if (!b || !t) return;
     uint32_t s[3], org[3];
     size3(size, s); origin3(o, org);
+    NVGMTL_TRACE(self.nvgCommandBuffer, @"tex->buf fmt %lu %lux%lu s%lu l%lu (%u,%u,%u)+%ux%ux%u -> off %lu bpr %lu bpi %lu (buf %lu B)", (unsigned long)src.pixelFormat,
+                 (unsigned long)src.width, (unsigned long)src.height, (unsigned long)slice, (unsigned long)level, org[0], org[1], org[2],
+                 s[0], s[1], s[2], (unsigned long)off, (unsigned long)bpr, (unsigned long)bpi, (unsigned long)dst.length);
     nvg_blit_texture_to_buffer_opt(self.core, t, (uint32_t)slice, (uint32_t)level, org, s, b, off, bpr, bpi, blit_options(options));
 }
 - (void)copyFromTexture:(id<MTLTexture>)src sourceSlice:(NSUInteger)slice sourceLevel:(NSUInteger)level sourceOrigin:(MTLOrigin)o
@@ -1010,6 +1025,8 @@ static uint32_t blit_options(MTLBlitOption o)
 - (void)generateMipmapsForTexture:(id<MTLTexture>)texture
 {
     struct nvg_texture *t = core_texture(self.nvgCommandBuffer, texture, "generateMipmapsForTexture");
+    if (t) NVGMTL_TRACE(self.nvgCommandBuffer, @"mipmaps fmt %lu %lux%lux%lu levels %lu", (unsigned long)texture.pixelFormat, (unsigned long)texture.width,
+                        (unsigned long)texture.height, (unsigned long)texture.depth, (unsigned long)texture.mipmapLevelCount);
     if (t) nvg_blit_generate_mipmaps(self.core, t);
 }
 /* Managed textures live in device memory and every CPU access goes through a completed copy: nothing to synchronize */

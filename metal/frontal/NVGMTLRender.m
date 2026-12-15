@@ -1045,15 +1045,16 @@ static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (
 /* -- draws -- */
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
 {
+    NVGMTL_TRACE(_cb, @"draw prim %lu %lu+%lu x%lu%s", (unsigned long)t, (unsigned long)s, (unsigned long)n, (unsigned long)ic, _skip ? " skip" : "");
     if (!_skip) nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, (uint32_t)bi);
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic
 {
-    if (!_skip) nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, 0);
+    [self drawPrimitives:t vertexStart:s vertexCount:n instanceCount:ic baseInstance:0];
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n
 {
-    if (!_skip) nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, 1, 0);
+    [self drawPrimitives:t vertexStart:s vertexCount:n instanceCount:1 baseInstance:0];
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib
             indexBufferOffset:(NSUInteger)io instanceCount:(NSUInteger)ic baseVertex:(NSInteger)bv baseInstance:(NSUInteger)bi
@@ -1072,6 +1073,8 @@ static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (
                   _pipeline ? (((NVGMTLRenderPipelineState *)_pipeline).label ?: @"").UTF8String : "NONE", (__bridge void *)_pipeline,
                   _skip ? ", placeholder" : "", (__bridge void *)_dss);
     }
+    NVGMTL_TRACE(_cb, @"drawIndexed prim %lu n %lu type %lu off %lu x%lu bv %ld (ib %lu B)%s", (unsigned long)t, (unsigned long)n,
+                 (unsigned long)it, (unsigned long)io, (unsigned long)ic, (long)bv, (unsigned long)ib.length, _skip ? " skip" : "");
     if (_skip) return;
     nvg_render_draw_indexed(_c, (uint32_t)t, (uint32_t)n, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io, (uint32_t)ic,
                             (int32_t)bv, (uint32_t)bi);
@@ -1089,12 +1092,14 @@ static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (
 - (void)drawPrimitives:(MTLPrimitiveType)t indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
     [_cb keep:b];
+    NVGMTL_TRACE(_cb, @"drawIndirect prim %lu off %lu", (unsigned long)t, (unsigned long)o);
     if (!_skip) nvg_render_draw_indirect(_c, (uint32_t)t, b ? ((NVGMTLBuffer *)b).core : NULL, o);
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib indexBufferOffset:(NSUInteger)io
                indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
     [_cb keep:ib]; [_cb keep:b];
+    NVGMTL_TRACE(_cb, @"drawIndexedIndirect prim %lu off %lu", (unsigned long)t, (unsigned long)o);
     if (!_skip) nvg_render_draw_indexed_indirect(_c, (uint32_t)t, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io,
                                      b ? ((NVGMTLBuffer *)b).core : NULL, o);
 }
