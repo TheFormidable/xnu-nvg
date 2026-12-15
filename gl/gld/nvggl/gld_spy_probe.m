@@ -138,11 +138,17 @@ int main(int argc, char **argv)
             printf("GLD_SPY_PROBE step=pixel_format FAIL (no accelerated 4.1 core renderer) nvggl=%d\n", nvggl_mapped());
             return 1;
         }
-        NSRect r = NSMakeRect(200, 200, 256, 256);
+        /* "big": the window starts at argv[2]'s size, so the first zero-copy surface is the large one (Chess's
+         * first surface is 1081x828; here it was 256x256, then 1081x828) */
+        int bw = 256, bh = 256;
+        if (has_opt(argc, argv, "big") && argc > 2 && sscanf(argv[2], "%dx%d", &bw, &bh) != 2)
+            bw = bh = 256;
+        printf("GLD_SPY_PROBE initial size %dx%d\n", bw, bh);
+        NSRect r = NSMakeRect(100, 100, bw, bh);
         NSWindow *w = [[NSWindow alloc] initWithContentRect:r styleMask:NSWindowStyleMaskTitled
                                                     backing:NSBackingStoreBuffered defer:NO];
         w.title = @"NVGGL gld_spy_probe";
-        NSOpenGLView *v = [[NSOpenGLView alloc] initWithFrame:NSMakeRect(0, 0, 256, 256) pixelFormat:pf];
+        NSOpenGLView *v = [[NSOpenGLView alloc] initWithFrame:NSMakeRect(0, 0, bw, bh) pixelFormat:pf];
         v.wantsBestResolutionOpenGLSurface = NO;
         w.contentView = v;
         [w makeKeyAndOrderFront:nil];

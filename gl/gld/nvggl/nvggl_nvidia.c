@@ -1642,13 +1642,25 @@ static GLenum zc_write(struct nv_ctx *c)
 {
     GLint fb = 0;
     struct px_state ps;
+    /* the first present at each size says each step (K1 15-dic: Chess died inside NVIDIA's GL on its first zero-copy
+     * present, in a memcpy of the whole surface from 0, with no frame to tell which call) */
+    const int tr = c->presents == 0;
+#define ZC_STEP(n) do { if (tr) LOG("NVGGL NVIDIA zc %p step %s (%dx%d, pbo %u, mem %u, fbo %u)", (void *) c->cgl, n, \
+                                    c->w, c->h, c->pbo, c->mem, c->fbo); } while (0)
+    ZC_STEP("source");
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
     gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
+    ZC_STEP("pack state");
     px_begin(&ps, 1, c->pbo, (GLint) (c->zrow / 4));
+    ZC_STEP("read_pixels");
     gl_read_pixels(0, 0, c->w, c->h, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
+    ZC_STEP("restore");
     px_end(&ps, (GLint) (c->zrow / 4));
     gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
+    ZC_STEP("finish");
     gl_finish();
+    ZC_STEP("dirty");
+#undef ZC_STEP
     GLenum e = gl_get_error();
     uint32_t st = UINT32_MAX;
     if (!e && (g_se.dirty(IOSurfaceGetID(c->surf), 0, c->block, &st) || st))
@@ -1688,6 +1700,8 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     int zc = zc_setup(c, r);
     if (zc) {
         ne = zc_write(c);
+        if (c->presents == 0)
+            LOG("NVGGL NVIDIA zc %p written (0x%x): Apple's blit next", (void *) cgl, ne);
         a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->rfbo);
     } else {
         GLint fb = 0;
