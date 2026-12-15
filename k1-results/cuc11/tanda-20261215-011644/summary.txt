@@ -1,0 +1,159 @@
+rc 4
+kernel Xid/assert lines before 3 after 18
+--- UVM traffic
+NVG_IO op=device_open rc=26 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=openat rc=26 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=device_open rc=27 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=openat rc=27 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_UVM request=0x30000001 rc=0 rmStatus=0x0
+NVG_UVM request=0x4b rc=0 rmStatus=0x10006
+NVG_UVM request=0x27 rc=0
+NVG_UVM request=0x25 rc=0 rmStatus=0x0
+NVG_UVM request=0x19 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c00000c base=0x400000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c00000f base=0x10000000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c000010 base=0x10002000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c000011 base=0x11a000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c000015 base=0x400200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c000017 base=0x400400000 length=0x2900000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c00001d base=0x406a00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c000054 base=0x406c00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0
+NVG_UVM_MAP_RECORD client=0xc1d001d1 memory=0x5c000056 base=0x11a200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x44 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x22 rc=0
+NVG_UVM request=0x1a rc=0 rmStatus=0x0
+--- cuInit
+OPTIONAL P0_loaded {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"deferred","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x0","load_ms":0.0,"t
+OPTIONAL after_cuda_dlopen {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11e5c7000","l
+NVG_LINK op=lookup name=cuInit version= flags=0x20 ok=1
+NVG_OPTIONAL_REFUSED shm_open
+NVG_OPTIONAL_REFUSED timerfd_create
+cuInit(0) in 91.3 ms
+OPTIONAL after_cuInit {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11e5c7000","load_m
+RT_PROBE CUDA_REFUSED cuDevicePrimaryCtxRetain(&ctx, dev) = 801 (CUDA_ERROR_NOT_SUPPORTED)
+OPTIONAL final {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11e5c7000","load_ms":245.
+RT_PROBE DONE rc=4
+--- resources
+RES done fds=23 sockets=5 rm_live=45 threads=2 rss_mb=299.7
+--- fork-for-exec (NGX updater)
+--- CUDA (phase c)
+cuInit(0) in 91.3 ms
+RT_PROBE CUDA_REFUSED cuDevicePrimaryCtxRetain(&ctx, dev) = 801 (CUDA_ERROR_NOT_SUPPORTED)
+--- PERF_BOOST and P-state
+NVG_CONTROL_REFUSED client=0xc1d001ce object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_CONTROL_REFUSED client=0xc1d001d1 object=0xc1d001d1 cmd=0x1f0 size=4 errno=95
+NVG_CONTROL_REFUSED client=0xc1d001d1 object=0x5c000004 cmd=0x20810108 size=1376 errno=95
+NVG_CONTROL_REFUSED client=0xc1d001d1 object=0x5c000003 cmd=0x208001a3 size=320 errno=95
+NVG_CONTROL_REFUSED client=0xc1d001d1 object=0x5c000003 cmd=0x2080019f size=688 errno=95
+NVG_CONTROL_REFUSED client=0xc1d001d1 object=0xc1d001d1 cmd=0x13a size=1352 errno=95
+NVG_CONTROL_REFUSED client=0xc1d001d1 object=0x5c000003 cmd=0x2080182b size=28 errno=95
+NVG_PERF_BOOST_INPUT diagnostic_only=0 flags=0x12 duration=4294967295
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x12 duration=4294967295 kind=cuda-until-clear
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d001d1 parent=0x5c000002 object=0x5c00000c owner=0xc1d001d1 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00000c size=0x200000 offset=0x18800000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d001d1 parent=0x5c000002 object=0x5c00000f owner=0xc1d001d1 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00000f size=0x200000 offset=0x49600000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d001d1 parent=0x5c000002 object=0x5c000010 owner=0xc1d001d1 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000010 size=0x200000 offset=0x49e00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d001d1 parent=0x5c000002 object=0x5c000011 owner=0xc1d001d1 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000011 size=0x200000 offset=0x5a600000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d001d1 parent=0x5c000002 object=0x5c000015 owner=0xc1d001d1 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000015 size=0x200000 offset=0x67a00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d001d1 parent=0x5c000002 object=0x5c000056 owner=0xc1d001d1 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000056 size=0x200000 offset=0x67c00000 attr=0x11800000 attr2=0x100005
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x10 duration=0 kind=clear
+--- submit -> fence (s148/fence_latency.py)
+== /Users/ike/xnu-nvg-work/wt-diario/s146/runs/s148-tanda-20261215-011644/probe.log
+  no NVG_EVENT_POLL lines (run without NVG_EVENT_TRACE=1, or no guest polled an RM event file)
+--- new kernel lines
+> 2026-12-15 01:16:59.942 Df kernel[0:207] NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000088 with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041037]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041285]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000088 with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041288]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041726]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000089 with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041729]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041917]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000089 with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041920]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042496]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008a with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042499]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042677]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008a with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042680]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043034]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008b with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043037]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043279]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008b with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043283]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043975]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008c with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043979]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044178]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008c with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044181]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044546]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008d with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044549]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044726]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008d with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044729]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045433]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008e with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045435]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045612]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008e with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045615]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045965]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008f with unbound allocations!
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045967]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.046146]: NVRM: GPU0 kchannelIsSchedula

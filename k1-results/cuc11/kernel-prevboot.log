@@ -1,0 +1,100 @@
+Wall Clock adjustment detected - results might be strange while using --end
+Timestamp               Ty Process[PID:TID]
+2026-12-15 01:29:21.193 Df kernel[0:74d] [ 2057.349813]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-15 01:29:21.193 Df kernel[0:74d] [ 2057.349821]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-15 01:29:21.193 Df kernel[0:74d] [ 2057.349829]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf65a00000
+2026-12-15 01:29:21.193 Df kernel[0:74d] [ 2057.349836]: NVRM-xnu: rmt refused #4 (pid 159): RM_MAP_MEMORY_DMA memory/flags/offset/length 0xbd 0x8 0x0 0x7f0000: status 0x1f
+2026-12-15 01:32:01.219 Df log[7962:d320] [com.apple.log:] log run noninteractively, parent: 7939 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 01:37:28.211 Df kernel[0:2f0] [    1.209007]: NVRM-xnu: STUB os_is_vgx_hyper
+2026-12-15 01:37:28.211 Df kernel[0:2f0] [    1.209043]: NVRM-xnu: STUB os_is_nvswitch_present
+2026-12-15 01:37:28.259 Df kernel[0:1b6] [    1.259523]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-15 01:37:28.259 Df kernel[0:1b6] [    1.259944]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-15 01:37:28.763 Df kernel[0:1b6] [    1.763104]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-15 01:37:28.763 Df kernel[0:1b6] [    1.763233]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-15 01:37:28.763 Df kernel[0:1b6] [    1.763256]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-15 01:37:28.769 Df kernel[0:44d] [    1.769054]: NVRM: GPU start waits for the firmware volume (/Library/Application Support/xnu-nvg/firmware/620.70.06/ not readable yet)
+2026-12-15 01:37:29.769 Df kernel[0:451] [    2.769881]: NVRM: firmware volume wait ended after 1000 ms
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.922974]: NVRM-xnu: STUB os_get_acpi_rsdp_from_uefi
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.923009]: NVRM-xnu: STUB nv_acpi_methods_init
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.923011]: NVRM-xnu: STUB nv_acpi_dsm_method
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.923014]: NVRM-xnu: STUB nv_acpi_dod_method
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.923127]: NVRM-xnu: STUB os_flush_cpu_cache_all
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.936093]: NVRM-xnu: STUB os_get_grid_csp_support
+2026-12-15 01:37:30.028 Df kernel[0:451] [    2.936094]: NVRM-xnu: STUB os_is_grid_supported
+2026-12-15 01:37:29.623 Df kernel[0:451] NVRM-xnu: STUB os_cgroup_implementation
+2026-12-15 01:37:29.623 Df kernel[0:451] [    3.675274]: NVRM-xnu: STUB nv_acpi_ddc_method
+2026-12-15 01:37:31.737 Df kernel[0:766] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+2026-12-15 01:37:31.737 Df kernel[0:768] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+2026-12-15 01:37:32.517 E  kernel[0:3c6] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-15 01:37:33.646 E  kernel[0:7e2] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-15 01:39:31.243 Df kernel[0:217] NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.037074]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 128 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.037103]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.037112]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 4 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.037120]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.038163]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.038405]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.038785]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.039310]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.243 Df kernel[0:217] [  126.039365]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.041257]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.041775]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.043309]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.043718]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.044236]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.045013]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.045051]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.045843]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.045962]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.046363]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:31.253 Df kernel[0:74b] [  126.046852]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:33.139 E  kernelmanager_helper[290:e6d] Couldn't load bundle 'com.nullmoth.NVRMFB' from history: Could not find: No bundle at /Library/Extensions/NVRMFB.kext
+2026-12-15 01:39:33.236 E  kernelmanager_helper[290:e6d] Couldn't load bundle 'com.nullmoth.NVRMAGDC' from history: Could not find: No bundle at /Library/Extensions/NVRMAGDC.kext
+2026-12-15 01:39:33.236 E  kernelmanager_helper[290:e6d] Couldn't load bundle 'com.nullmoth.NVRM' from history: Could not find: No bundle at /Library/Extensions/NVRM.kext
+2026-12-15 01:39:33.746 E  kernelmanager_helper[290:e6d] Couldn't load bundle 'com.nullmoth.NVRM' from history: Could not find: No bundle at /Library/Extensions/NVRM.kext
+2026-12-15 01:39:33.746 E  kernelmanager_helper[290:e6d] Couldn't load bundle 'com.nullmoth.NVRMAGDC' from history: Could not find: No bundle at /Library/Extensions/NVRMAGDC.kext
+2026-12-15 01:39:33.755 E  kernelmanager_helper[290:e6d] Couldn't load bundle 'com.nullmoth.NVRMFB' from history: Could not find: No bundle at /Library/Extensions/NVRMFB.kext
+2026-12-15 01:39:36.944 Df kernel[0:19b3] NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.944 Df kernel[0:19b3] [  131.735273]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 128 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.944 Df kernel[0:19b3] [  131.737972]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.944 Df kernel[0:19b3] [  131.738099]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.944 Df kernel[0:19b3] [  131.738884]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.944 Df kernel[0:19b3] [  131.740052]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.944 Df kernel[0:19b3] [  131.740187]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 4 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.949 Df kernel[0:33c] NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.949 Df kernel[0:33c] [  131.743011]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.949 Df kernel[0:33c] [  131.743158]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.949 Df kernel[0:33c] [  131.744884]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.953 Df kernel[0:33c] [  131.746716]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.953 Df kernel[0:33c] [  131.748483]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.953 Df kernel[0:33c] [  131.749632]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.968 Df kernel[0:1aa3] [  131.752729]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.968 Df kernel[0:1aa3] [  131.754435]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.968 Df kernel[0:1aa3] [  131.755911]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.991 Df kernel[0:1aa2] [  131.766376]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:36.991 Df kernel[0:1aa2] [  131.767624]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.528 Df kernel[0:19b3] NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.528 Df kernel[0:19b3] [  141.320307]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.528 Df kernel[0:19b3] [  141.321984]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.528 Df kernel[0:19b3] [  141.323242]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.528 Df kernel[0:19b3] [  141.324417]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.325295]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.325933]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.327061]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.327152]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.327894]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 128 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.328085]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 4 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.328182]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.329293]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.329392]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.536 Df kernel[0:1dfa] [  141.330506]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.544 Df kernel[0:19b3] NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.544 Df kernel[0:19b3] [  141.338581]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.544 Df kernel[0:19b3] [  141.339444]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.544 Df kernel[0:19b3] [  141.339597]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:46.560 Df kernel[0:b55] [  141.348130]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:54.281 Df kernel[0:74b] [  149.057608]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 4 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:54.281 Df kernel[0:74b] [  149.057719]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:39:54.281 Df kernel[0:74b] [  149.058938]: NVRM-xnu: pages freed with 1 live kernel mapping(s): 128 pages, discontiguous, order 0, cache 0; kept until unmapped
+2026-12-15 01:45:31.587 Df log[1766:3b6b] [com.apple.log:] log run noninteractively, parent: 1765 (zsh), args: '/usr/bin/log' 'show' '--style' 'compact' '--start' '2026-12-15 01:25:00' '--end' '2026-12-15 01:45:00' '--predicate' 'eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "xnvg" OR eventMessage CONTAIN
