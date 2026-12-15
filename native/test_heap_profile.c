@@ -167,6 +167,16 @@ int main(void)
     CHECK(icd_heap_profile(&a) == 0);
     a = mk(0xc10du, 0xa3000000u, 4, 0x870000, 65536); a.range_begin = 1;
     CHECK(icd_heap_profile(&a) == 0);
+    /* B5: the import VA at its captured address (FIXED_ADDRESS_ALLOCATE), K1 15-dic recover_probe */
+    a = mk(0xa0110u, 0x1002000u, 4, 0x100000, 65536); a.memory = 0; a.offset = 0xe000100000ull;
+    a.range_begin = 0xe000000000ull; a.range_end = 0xffffffffffull;
+    CHECK(heap_extra_profile(&a) == 0 && heap_fixed_va_profile(&a) == 1);
+    a.offset = 0;                                           /* no address named */
+    CHECK(heap_fixed_va_profile(&a) == 0);
+    a = mk(0xa0110u, 0x1002000u, 5, 0x100000, 65536); a.memory = 0; a.offset = 0xe000100000ull;   /* not a VA profile without the flag */
+    CHECK(heap_fixed_va_profile(&a) == 0);
+    a = mk(0xc11du, 0xa3000000u, 4, 0x870000, 65536); a.offset = 0xe000100000ull;   /* physical memory never at a fixed address */
+    CHECK(heap_fixed_va_profile(&a) == 0);
     printf("test_heap_profile: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
