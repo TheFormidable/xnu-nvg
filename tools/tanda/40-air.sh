@@ -10,7 +10,12 @@ probes_ok AIR || exit 0
 echo "probes: $P  bundle: $B" > "$R/where.txt"
 run_probe render 90 ""
 L=$R/render.log
-section "$L" AIR S6  rog
+# S6: the pipeline must build (raster_order_group translated); the ordering itself is not announced
+# (areRasterOrderGroupsSupported NO, as the reference driver): NVIDIA's own interlock from SPIR-V loses increments
+# on this stack too (ronda 25, research/nvvm_graphics/pb/fsi), so a lost-increment count is reported, not failed
+if grep -aq '^pipeline rog *ok (areRasterOrderGroupsSupported 0)' "$L"; then
+  chk SKIP AIR S6 "rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): $(grep -a '^rog:' "$L" | head -1 | cut -c1-120)"
+else section "$L" AIR S6  rog; fi
 section "$L" AIR M10 amplification
 section "$L" AIR S7  barycentrics
 section "$L" AIR S3  stencil-export
