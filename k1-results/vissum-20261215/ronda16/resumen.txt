@@ -1,0 +1,1 @@
+vissum ronda 16, 2026-12-15: HEAD c928edb9; build FAIL (NVGMTLRender.m:469: property fragmentPreloadedLibraries not found on MTLMeshRenderPipelineDescriptor); no se ejecutó ninguna sonda; Xid 0; WindowServer pid 159
