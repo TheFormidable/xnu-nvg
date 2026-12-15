@@ -934,19 +934,22 @@ enum nvgfb_status nvgfb_wake(struct nvgfb_dev *d)
     struct nvgfb_mode *m;
     enum nvgfb_status s;
     if (!d) return NVGFB_ERR_ARGS;
-    if (!d->asleep) return NVGFB_OK;
+    /* awake with wake_lit still set: an earlier wake's commit failed, this call is its retry (F2) */
+    if (!d->asleep && !d->wake_lit) return NVGFB_OK;
     d->asleep = 0;
     if (!d->wake_lit) return NVGFB_OK;
-    d->wake_lit = 0;
-    if (d->active_disp >= d->ndisplays) return NVGFB_ERR_ARGS;
+    if (d->active_disp >= d->ndisplays) { d->wake_lit = 0; return NVGFB_ERR_ARGS; }
     p = &d->disp[d->active_disp];
-    if (!p->connected || d->mode >= p->nmodes || d->head >= d->caps.num_heads || !d->buf[0].surf)
+    if (!p->connected || d->mode >= p->nmodes || d->head >= d->caps.num_heads || !d->buf[0].surf) {
+        d->wake_lit = 0;   /* a hotplug relights it when it comes back */
         return fail(d, NVGFB_ERR_NO_DISPLAY, "wake: the display or its mode is gone");
+    }
     m = &p->modes[d->mode];
     nvgfb_build_modeset(&d->cfg, d->head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);
     nvgfb_gc_decorate(d, &d->cfg.headRequestedConfig[d->head]);
     s = nvgfb_apply(d, &d->cfg, 0);
-    if (s != NVGFB_OK) return s;
+    if (s != NVGFB_OK) return s;             /* wake_lit stays: the caller may try again */
+    d->wake_lit = 0;
     nvgfb_gc_modeset_done(d);
     d->head_on = 1;
     d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX; d->ext_front = 0;
