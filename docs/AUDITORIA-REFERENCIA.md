@@ -100,22 +100,22 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | M4 | `newSharedTextureHandle` / `newSharedTextureWithHandle:` (texturas entre procesos) | sí | Devuelve nil | P1 | nube+sí | **Hecho 15-dic** (sin compilar en Mac): textura sobre IOSurface + handle `initWithIOSurface:label:` |
 | M5 | Funciones visibles y tablas (`functionHandleWithFunction:`, `newVisibleFunctionTable`, `set*VisibleFunctionTable`), `supportsFunctionPointers` | sí (2.7-2.8) | Rechazadas; claim pending | P1 | nube+sí | claims |
 | M6 | Bibliotecas dinámicas (`newDynamicLibrary`, `MTLLibraryTypeDynamic`, `preloadedLibraries`) y binary functions | sí | Rechazadas | P2 | nube | — |
-| M7 | Strides de atributo dinámicos (`setVertexBuffer:offset:attributeStride:atIndex:`, `setVertexBytes:…attributeStride:`, en kernel e ICB) | sí | Rechazados | P1 | nube | — |
+| M7 | Strides de atributo dinámicos (`setVertexBuffer:offset:attributeStride:atIndex:`, `setVertexBytes:…attributeStride:`, en kernel e ICB) | sí | Rechazados | P1 | nube | **Hecho 15-dic** (9236583d): strides dinámicos en render (VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE); kernel stage-in e ICB siguen rechazados |
 | M8 | Stage-in en compute (`stageInputDescriptor`, `setStageInRegion`) | 2.9 | Rechazado | P2 | nube | — |
 | M9 | Posiciones de muestra programables (`setSamplePositions`, `MTLStoreActionOptionCustomSamplePositions`) | sí | Solo las estándar | P2 | nube | — |
 | M10 | Amplificación de vértices (`supportsVertexAmplificationCount` >1, `setVertexAmplificationCount`) | `nvmtl_multiview.h` | Rechazada | P2 | nube | — |
-| M11 | Funciones object de Metal 3 y draws de malla indirectos; mesh en ICB | sí | Solo mesh+fragment con `NVG_MESH=1` | P1 | sí | C6 |
+| M11 | Funciones object de Metal 3 y draws de malla indirectos; mesh en ICB | sí | Solo mesh+fragment con `NVG_MESH=1` | P1 | sí | **Parcial 15-dic** (c0fcc220…33b9b152): mesh con recursos (buffers, texturas, heap, escrituras) validado en GPU con `NVG_MESH=1`; object e indirectos pendientes |
 | M12 | ICB codificados por GPU y estado raster en ICB (`setCullMode`, `setDepthBias`, `setDepthClipMode`, `setTriangleFillMode`, depth-stencil) | sí (opt-in, rangos escritos por GPU 2.9) | Rechazados | P2 | sí | C7 |
 | M13 | Texturas dispersas (`MTLHeapTypeSparse`, `updateTextureMapping(s)`, `sparseTileSize*`) | `nvmtl_sparse_map.h` | Binds existen, cola sin `vkQueueBindSparse`; `sparseTileSizeInBytes` = 0 | P2 | nube+sí | claims |
 | M14 | Tile shading / imageblocks emulados (`dispatchThreadsPerTile`, `setTile*`, `setImageblockWidth`, `setThreadgroupMemoryLength:offset:`) | sí (emulación por compute, `nvmtl_tile_on`) | Rechazados ("necesitan memoria tile") | P3 | nube | RECHAZOS |
-| M15 | Memoryless (como Private) | lo acepta | Rechazado | P2 | nube | RECHAZOS |
+| M15 | Memoryless (como Private) | lo acepta | Rechazado | P2 | nube | **Hecho 15-dic** (2e8a0a17): Memoryless se crea como Private |
 | M16 | `newBufferWithBytes` con almacenamiento Private | sí | Devuelve nil — verificar contra Apple | P1 | nube | **Hecho 15-dic** (sin compilar en Mac): copia por buffer Shared + blit esperado |
 | M17 | Texturas 4:2:2 (`GBGR422`/`BGRG422`) por defecto (vistas previas de cámara, Photo Booth) | 3.0 `nvmtl_yuv422.h` | Formatos en la tabla; uso real sin verificar | P1 | sí | — |
 | M18 | Contadores (counter sample buffers con timestamps de etapa) | sí; MTL4 counter heaps | Parcial | P2 | nube | — |
 | M19 | `MTLSharedEvent` en proceso y `newSharedEventHandle` entre procesos en GPU | PASS | Claims pending | P1 | sí | claims |
 | M20 | `presentedTime` real y `addPresentScheduledHandler:` en drawables propios; `presentAfterMinimumDuration`/`presentAtTime` | 3.0 | `presentedTime` = 0 | P1 | sí | C11 |
 | M21 | Mapas de tasa de rasterización | devuelve nil (igual) | Igual que la referencia | — | — | — |
-| M22 | `setPrimitiveRestartEnabled`, `setProvokingVertexMode` (stubs) | sí | Stubs | P2 | nube | WEBGL |
+| M22 | `setPrimitiveRestartEnabled`, `setProvokingVertexMode` (stubs) | sí | Stubs | P2 | nube | **Hecho 15-dic** (1db48e49): restart real; provoking: solo primer vértice (último se registra una vez) |
 | M23 | Copia de buffer a imagen multisample: rechazo con nombre | 3.0 | `nvg_texture_blit.c` — verificar que no llega a Vulkan | P3 | nube | No es fallo: nvg_texture_blit.c rechaza con nombre la copia buffer↔multisample antes de Vulkan |
 | M24 | Apps compiladas con SDK < 11 (versión "10.16") y dispositivo rechazado sin cerrar la app | 3.0 `nvmtl_osver*` | Sin código — verificar | P2 | nube | No aplica: la referencia falsea la versión del sistema por perfil de app (norma: nada por app) |
 | M25 | Apps que cargan muchas clases ObjC (Mensajes) no deben caer por recorrer la lista de clases | 3.4 (#708) | Comprobado: `nvg_name_missing_selectors` solo recorre las clases de nuestra imagen (`objc_copyClassNamesForImage`): no aplica | — | — | — |
@@ -139,19 +139,19 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 Familias de intrínsecos que el traductor de la referencia maneja y `air2nvvm.cpp` no nombra (comprobado con `grep`).
 Cada una rechaza el pipeline entero.
 
-| ID | Qué falta | Quién lo usa | Prio | K1 |
-|---|---|---|---|---|
-| S1 | `air.calculate_clamped_lod_texture_*` / `calculate_unclamped_lod_*` | Juegos (selección de mip manual), CoreImage | P1 | nube |
-| S2 | Interpolación por función (`interpolant<T>`: `air.interpolate_center/centroid/sample/offset_*`) | Juegos, WoW (centro → lectura simple, 3.2) | P1 | nube |
-| S3 | `air.stencil` (stencil export) y su caída a ruta sin export si no se puede | Juegos (#193) | P1 | nube |
-| S4 | `air.simdgroup_matrix_8x8_*` (load/store/mul-acc/init) sobre cooperative matrix | MPS, Core ML, llama.cpp-Metal | P1 | nube |
-| S5 | Atómicos de textura (`air.atomic_fetch_*_texture_*`) y `air.fence_texture` | Metal 3.1, juegos modernos | P1 | nube |
-| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube |
-| S7 | `air.barycentric_coord` en fragment | barycentrics (claim pending) | P2 | nube |
-| S8 | `air.get_sample_position` | MSAA personalizado | P3 | nube |
-| S9 | Atómicos threadgroup float/64 bits y `atomic.global.add.f32`/`max.u.i64` | Compute moderno | P2 | nube |
-| S10 | Arreglos de traductor de la referencia a comprobar con nuestro corpus: valor guardado en una estructura local y leído en un helper (kernels RT de VFX: imagen de usuario del bloqueo de pantalla, 3.1), lecturas anchas no alineadas partidas (3.1), operando extra de atómicos AIR 2.9, tablas de samplers de ámbito de programa, samplers elegidos por condición/índice, arrays de samplers, textura en un campo de objeto local, texturas pasadas por entero de 64 bits (WebGPU), lectura LLVM de bibliotecas de una en una (Photoshop) | Lista de 2.9–3.2 | P1 | nube |
-| S11 | Imageblocks/tile (`air.imageblock*`, `get_imageblock_*`) | Juegos iOS portados | P3 | nube |
+| ID | Qué falta | Quién lo usa | Prio | K1 | Estado |
+|---|---|---|---|---|---|
+| S1 | `air.calculate_clamped_lod_texture_*` / `calculate_unclamped_lod_*` | Juegos (selección de mip manual), CoreImage | P1 | nube | Hecho 3831407a (TMML, igual que el oráculo) |
+| S2 | Interpolación por función (`interpolant<T>`: `air.interpolate_center/centroid/sample/offset_*`) | Juegos, WoW (centro → lectura simple, 3.2) | P1 | nube | Hecho 3831407a (IPA center/centroid/offset/sample) |
+| S3 | `air.stencil` (stencil export) y su caída a ruta sin export si no se puede | Juegos (#193) | P1 | nube | Pendiente |
+| S4 | `air.simdgroup_matrix_8x8_*` (load/store/mul-acc/init) sobre cooperative matrix | MPS, Core ML, llama.cpp-Metal | P1 | nube | Pendiente |
+| S5 | Atómicos de textura (`air.atomic_fetch_*_texture_*`) y `air.fence_texture` | Metal 3.1, juegos modernos | P1 | nube | Hecho 3831407a (SUATOM, fence → membar) |
+| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube | Pendiente: hoy se ignora el atributo. AIR2NVVM-PORCENTAJE.md ya no lo da por traducido (comprobado 15-dic) |
+| S7 | `air.barycentric_coord` en fragment | barycentrics (claim pending) | P2 | nube | Pendiente |
+| S8 | `air.get_sample_position` | MSAA personalizado | P3 | nube | Hecho 3831407a |
+| S9 | Atómicos threadgroup float/64 bits y `atomic.global.add.f32`/`max.u.i64` | Compute moderno | P2 | nube | Hecho 3831407a (REDG F32 / MAX.64) |
+| S10 | Arreglos de traductor de la referencia a comprobar con nuestro corpus: valor guardado en una estructura local y leído en un helper (kernels RT de VFX: imagen de usuario del bloqueo de pantalla, 3.1), lecturas anchas no alineadas partidas (3.1), operando extra de atómicos AIR 2.9, tablas de samplers de ámbito de programa, samplers elegidos por condición/índice, arrays de samplers, textura en un campo de objeto local, texturas pasadas por entero de 64 bits (WebGPU), lectura LLVM de bibliotecas de una en una (Photoshop) | Lista de 2.9–3.2 | P1 | nube | Pendiente |
+| S11 | Imageblocks/tile (`air.imageblock*`, `get_imageblock_*`) | Juegos iOS portados | P3 | nube | Pendiente |
 
 ## Vídeo (VideoToolbox)
 
