@@ -342,34 +342,45 @@ static NSString *linked_refusal(MTLLinkedFunctions *l, NSString *stage)
             return [NSString stringWithFormat:@"%@linked function %@ is not one of this device's", stage, f.name];
     return nil;
 }
-NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSError **error)
+/* a dynamic library's functions (M6): every function of each, the descriptor's preloadedLibraries and the ones the
+ * function's library was compiled against; air2nvvm_link takes only what the module calls */
+static NSString *dylib_refusal(NSArray *libs, NSString *stage)
 {
-    NSArray *all = [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]];
-    if (!f || !all.count) return f;
-    size_t n = all.count;
+    for (id l in libs)
+        if (![l isKindOfClass:[NVGMTLDynamicLibrary class]])
+            return [NSString stringWithFormat:@"%@preloaded library %@ is not one of this device's dynamic libraries", stage, [l installName]];
+    return nil;
+}
+NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSArray *preloaded, NSError **error)
+{
+    if (!f) return f;
+    NSMutableArray<NSData *> *air = [NSMutableArray array];
+    for (id<MTLFunction> g in [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
+        [air addObject:((NVGMTLFunction *)g).air];
+    NSMutableArray *libs = [NSMutableArray arrayWithArray:preloaded ?: @[]];
+    for (id d in f.nvgLibrary.dynamicLibraries) if (![libs containsObject:d]) [libs addObject:d];
+    for (NVGMTLDynamicLibrary *d in libs) [air addObjectsFromArray:d.library.allFunctionAIR];
+    if (!air.count) return f;
+    size_t n = air.count;
     const void **mods = calloc(n, sizeof *mods); size_t *lens = calloc(n, sizeof *lens);
     if (!mods || !lens) { free(mods); free(lens); if (error) *error = NVGMTLError(MTLLibraryErrorInternal, @"out of memory"); return nil; }
-    for (size_t i = 0; i < n; i++) { NSData *a = ((NVGMTLFunction *)all[i]).air; mods[i] = a.bytes; lens[i] = a.length; }
+    for (size_t i = 0; i < n; i++) { mods[i] = air[i].bytes; lens[i] = air[i].length; }
     uint8_t *out = NULL; size_t len = 0; char *e = NULL;
     int r = air2nvvm_link(f.air.bytes, f.air.length, f.name.UTF8String, mods, lens, (int)n, &out, &len, &e);
     free(mods); free(lens);
     if (r != AIR2NVVM_OK) {
-        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: linking %lu function(s): %s", f.name, (unsigned long)n, e ? e : "failed");
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: linking %lu function(s) of %lu dynamic librar(ies): %s",
+                                        f.name, (unsigned long)n, (unsigned long)libs.count, e ? e : "failed");
         free(e); return nil;
     }
-    NVGMTLLog("%s: %lu linked function(s) linked into its AIR", f.name.UTF8String, (unsigned long)n);
+    NVGMTLLog("%s: %lu function(s) linked into its AIR (%lu dynamic librar(ies))", f.name.UTF8String, (unsigned long)n, (unsigned long)libs.count);
     return [f copyWithAir:[NSData dataWithBytesNoCopy:out length:len freeWhenDone:YES]];
-}
-static NSString *preloaded_refusal(NSArray *libs, NSString *stage)
-{
-    return libs.count ? [NSString stringWithFormat:@"%@preloaded libraries (%lu) are dynamic libraries, which are not supported "
-                                                    "(supportsDynamicLibraries is NO)", stage, (unsigned long)libs.count] : nil;
 }
 
 NSString *NVGMTLComputeLinkingRefusal(MTLComputePipelineDescriptor *d)
 {
     NSString *r = linked_refusal(d.linkedFunctions, @"");
-    if (!r) r = preloaded_refusal(d.preloadedLibraries, @"");
+    if (!r) r = dylib_refusal(d.preloadedLibraries, @"");
     if (!r && d.supportAddingBinaryFunctions)
         r = @"supportAddingBinaryFunctions: binary functions are called through function pointers, which are not supported";
     return r;
@@ -379,8 +390,8 @@ NSString *NVGMTLRenderLinkingRefusal(MTLRenderPipelineDescriptor *d)
 {
     NSString *r = linked_refusal(d.vertexLinkedFunctions, @"vertex ");
     if (!r) r = linked_refusal(d.fragmentLinkedFunctions, @"fragment ");
-    if (!r) r = preloaded_refusal(d.vertexPreloadedLibraries, @"vertex ");
-    if (!r) r = preloaded_refusal(d.fragmentPreloadedLibraries, @"fragment ");
+    if (!r) r = dylib_refusal(d.vertexPreloadedLibraries, @"vertex ");
+    if (!r) r = dylib_refusal(d.fragmentPreloadedLibraries, @"fragment ");
     if (!r && (d.supportAddingVertexBinaryFunctions || d.supportAddingFragmentBinaryFunctions))
         r = @"supportAdding{Vertex,Fragment}BinaryFunctions: binary functions are called through function pointers, which are not supported";
     return r;
@@ -389,11 +400,11 @@ NSString *NVGMTLRenderLinkingRefusal(MTLRenderPipelineDescriptor *d)
 NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
 {
     if (!o) return nil;
-    if (o.libraryType == MTLLibraryTypeDynamic)
-        return @"MTLLibraryTypeDynamic: dynamic libraries are not supported (supportsDynamicLibraries is NO)";
-    if (o.libraries.count)
-        return [NSString stringWithFormat:@"the source links %lu dynamic libraries, which are not supported (supportsDynamicLibraries is NO)",
-                                          (unsigned long)o.libraries.count];
+    for (id l in o.libraries)
+        if (![l isKindOfClass:[NVGMTLDynamicLibrary class]])
+            return [NSString stringWithFormat:@"the source links %@, which is not one of this device's dynamic libraries", [l installName]];
+    if (o.libraryType == MTLLibraryTypeDynamic && !o.installName.length)
+        return @"MTLLibraryTypeDynamic needs an installName";
     return nil;
 }
 

@@ -78,6 +78,15 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsShaderBarycentricCoordinates", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
 }
+/* M6: a dynamic library's functions are linked statically into each pipeline that imports from it (NVGMTLLinkFunction) */
+- (BOOL)supportsDynamicLibraries
+{
+    return (BOOL)ws("supportsDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
+}
+- (BOOL)supportsRenderDynamicLibraries
+{
+    return (BOOL)ws("supportsRenderDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
+}
 - (MTLArgumentBuffersTier)argumentBuffersSupport
 {
     int t2 = nvg_caps_argument_buffers_tier(nvg_device_caps(self.core), claims());

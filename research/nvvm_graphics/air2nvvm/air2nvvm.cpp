@@ -77,6 +77,7 @@ static const unsigned kFetchSet = 3, kFetchBase = 192;
 
 struct Fail { std::string cat, msg; };
 [[noreturn]] static void fail(const std::string &cat, const Twine &m) { throw Fail{cat, m.str()}; }
+static void dropDyldTables(Module &M);   // air2nvvm_link
 
 static std::string mdstr(const Metadata *m) {
   if (auto *s = dyn_cast_or_null<MDString>(m)) return s->getString().str();
@@ -4439,6 +4440,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       }
     }
 
+    dropDyldTables(M);   // a dynamic library's import tables (air2nvvm_link already resolved the imports)
     // llvm.used / llvm.compiler.used only keep Apple's function-constant predicates alive
     for (const char *u : {"llvm.used", "llvm.compiler.used"}) if (GlobalVariable *g = M.getGlobalVariable(u)) g->eraseFromParent();
     // a scalar constant (a function constant's copy, a folded predicate): its loads become the value
@@ -4780,6 +4782,32 @@ extern "C" int air2nvvm_translate(const void *air, size_t air_len, int argc, con
   return AIR2NVVM_OK;
 }
 // ---- linked functions (air2nvvm_link): MTLLinkedFunctions' functions / privateFunctions resolved into the entry's module ----
+// Apple's dynamic-library tables (a module compiled against MTLDynamicLibrary: air.dyld_lib_table, air.dyld_str_table
+// with the libraries' install names, air.dyld_flat_table with the imported functions). Only Apple's loader reads them:
+// here the imports are linked in statically (air2nvvm_link with the libraries' functions), so the tables go. An import
+// still undeclared is named with its library's install name (the caller forgot preloadedLibraries).
+static void dropDyldTables(Module &M) {
+  std::string libs;
+  if (GlobalVariable *s = M.getGlobalVariable("air.dyld_str_table", true))
+    if (auto *cda = dyn_cast_or_null<ConstantDataArray>(s->hasInitializer() ? s->getInitializer() : nullptr)) {
+      StringRef r = cda->getRawDataValues();
+      SmallVector<StringRef, 4> ts; r.split(ts, '\0', -1, false);
+      for (StringRef t : ts) libs += (libs.empty() ? "" : ", ") + t.str();
+    }
+  if (GlobalVariable *ft = M.getGlobalVariable("air.dyld_flat_table", true)) {
+    if (ft->hasInitializer())
+      if (auto *a = dyn_cast<ConstantArray>(ft->getInitializer()))
+        for (Value *op : a->operands())
+          if (auto *f = dyn_cast<Function>(op->stripPointerCasts()))
+            if (f->isDeclaration())
+              fail("link", "function " + f->getName().str() + " of a dynamic library (" + libs +
+                           ") is not defined: the library is not among the pipeline's preloaded libraries");
+  }
+  for (GlobalVariable &g : make_early_inc_range(M.globals()))
+    if (g.hasSection() && g.getSection().starts_with("air.dyld_")) {
+      g.replaceAllUsesWith(PoisonValue::get(g.getType())); g.eraseFromParent();
+    }
+}
 extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens,
                              int n, uint8_t **out, size_t *out_len, char **error) {
   if (out) *out = nullptr;
@@ -4800,6 +4828,7 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
       L->setDataLayout(M->getDataLayout()); L->setTargetTriple(M->getTargetTriple());
       if (Linker::linkModules(*M, std::move(L), Linker::LinkOnlyNeeded)) fail("link", "linked function " + std::to_string(i) + ": link failed");
     }
+    dropDyldTables(*M);
     std::string bc; { raw_string_ostream bs(bc); WriteBitcodeToFile(*M, bs); }
     *out = (uint8_t *)dupBytes(bc); *out_len = bc.size();
     if (!*out) return AIR2NVVM_NO_MEMORY;

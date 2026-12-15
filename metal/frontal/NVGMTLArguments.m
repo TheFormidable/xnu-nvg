@@ -643,8 +643,7 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
 @implementation NVGMTLDevice (Arguments)
 /* Tier 2 (gpuResourceID and gpuAddress written by the app) is implemented; it is announced once the GPU probe passes.
  * argumentBuffersSupport is package P6's (NVGMTLCaps.m): Tier 2 when the claim ARGBUF_TIER2 has that run. */
-- (BOOL)supportsDynamicLibraries { return NO; }
-- (BOOL)supportsRenderDynamicLibraries { return NO; }
+/* supportsDynamicLibraries / supportsRenderDynamicLibraries: claim DYNAMIC_LIBRARIES (NVGMTLCaps.m) */
 - (BOOL)supportsFunctionPointers { return NO; }
 - (BOOL)supportsFunctionPointersFromRender { return NO; }
 - (BOOL)supportsRaytracing { return NO; }
@@ -734,17 +733,34 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
     return [[NVGMTLNoCopyBuffer alloc] initWithDevice:self buffer:b import:nc options:options deallocator:deallocator];
 }
 
+/* M6: a library compiled as MTLLibraryTypeDynamic, or read from its .metallib. Its functions are linked into each
+ * pipeline that names it in preloadedLibraries (or whose library was compiled against it), as the driver of reference
+ * does it: statically, at pipeline creation (NVGMTLLinkFunction) */
 - (id<MTLDynamicLibrary>)newDynamicLibrary:(id<MTLLibrary>)library error:(NSError **)error
 { if (error) *error = nil;
-    if (error) *error = NVGMTLError(MTLDynamicLibraryErrorUnsupported, @"newDynamicLibrary (%@): dynamic libraries are not supported",
-                                    library.label ? library.label : @"library");
-    return nil;
+    if (![(id)library isKindOfClass:[NVGMTLLibrary class]]) {
+        if (error) *error = NVGMTLError(MTLDynamicLibraryErrorInvalidFile, @"newDynamicLibrary: the library is not one of this device's");
+        return nil;
+    }
+    NVGMTLLibrary *l = (NVGMTLLibrary *)library;
+    if (l.type != MTLLibraryTypeDynamic) {
+        if (error) *error = NVGMTLError(MTLDynamicLibraryErrorInvalidFile, @"newDynamicLibrary (%@): not a library of type Dynamic",
+                                        library.label ? library.label : @"library");
+        return nil;
+    }
+    return [[NVGMTLDynamicLibrary alloc] initWithDevice:self library:l];
 }
 - (id<MTLDynamicLibrary>)newDynamicLibraryWithURL:(NSURL *)url error:(NSError **)error
 { if (error) *error = nil;
-    if (error) *error = NVGMTLError(MTLDynamicLibraryErrorUnsupported, @"newDynamicLibraryWithURL (%@): dynamic libraries are not supported",
-                                    url.path);
-    return nil;
+    NSError *e = nil;
+    NVGMTLLibrary *l = (NVGMTLLibrary *)[self newLibraryWithURL:url error:&e];
+    if (!l) {
+        if (error) *error = NVGMTLError(MTLDynamicLibraryErrorInvalidFile, @"newDynamicLibraryWithURL (%@): %@", url.path,
+                                        e.localizedDescription ?: @"unreadable");
+        return nil;
+    }
+    if (!l.nvgInstallName) l.nvgInstallName = url.path;
+    return [self newDynamicLibrary:l error:error];
 }
 @end
 
@@ -807,3 +823,25 @@ static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStage
 /* executeCommandsInBuffer: NVGMTLIndirect.m */
 @end
 #endif
+
+/* ==== dynamic libraries (M6) ======================================================================================== */
+@implementation NVGMTLDynamicLibrary {
+    id<MTLDevice> _device;
+}
+@synthesize label = _label;
+- (instancetype)initWithDevice:(id<MTLDevice>)device library:(NVGMTLLibrary *)library
+{
+    if (!(self = [super init])) return nil;
+    _device = device; _library = library; _label = library.label;
+    return self;
+}
+- (id<MTLDevice>)device { return _device; }
+- (NSString *)installName { return _library.nvgInstallName ?: @""; }
+- (BOOL)serializeToURL:(NSURL *)url error:(NSError **)error
+{
+    NSError *e = nil;
+    if ([_library.data writeToURL:url options:NSDataWritingAtomic error:&e]) { if (error) *error = nil; return YES; }
+    if (error) *error = NVGMTLError(MTLDynamicLibraryErrorUnsupported, @"serializeToURL (%@): %@", url.path, e.localizedDescription);
+    return NO;
+}
+@end

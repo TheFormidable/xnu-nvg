@@ -20,6 +20,7 @@ enum nvg_claim {
     NVG_CLAIM_RW_TEXTURE_TIER2,
     NVG_CLAIM_SAMPLE_POSITIONS,
     NVG_CLAIM_BARYCENTRICS,
+    NVG_CLAIM_DYNAMIC_LIBRARIES,
     NVG_CLAIM_SAMPLES_2,
     NVG_CLAIM_SAMPLES_4,
     NVG_CLAIM_SAMPLES_8,
@@ -40,6 +41,7 @@ enum nvg_claim {
 #define NVG_CLAIM_STATE_RW_TEXTURE_TIER2 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLE_POSITIONS NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_BARYCENTRICS NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_DYNAMIC_LIBRARIES NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_SAMPLES_2 NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_SAMPLES_4 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_8 NVG_CLAIM_PENDING
@@ -58,6 +60,7 @@ enum nvg_claim {
 #define NVG_CLAIM_ABSENT_RW_TEXTURE_TIER2 0
 #define NVG_CLAIM_ABSENT_SAMPLE_POSITIONS 0
 #define NVG_CLAIM_ABSENT_BARYCENTRICS 0
+#define NVG_CLAIM_ABSENT_DYNAMIC_LIBRARIES 0
 #define NVG_CLAIM_ABSENT_SAMPLES_2 0
 #define NVG_CLAIM_ABSENT_SAMPLES_4 0
 #define NVG_CLAIM_ABSENT_SAMPLES_8 0
@@ -84,6 +87,7 @@ struct nvg_claim_row {
     { "RW_TEXTURE_TIER2", "readWriteTextureSupport=Tier2", "nvgmetal_caps:rw2", "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw2 PASS 78/78 (read_write in a kernel of RGBA32/RGBA16/RGBA8, R16 and R8 in float/unorm, uint and sint, every texel of 32x32 compared), 0 Xid", NVG_CLAIM_ON, 0, { NVG_CLAIM_RW_TEXTURE_TIER1, -1 } }, \
     { "SAMPLE_POSITIONS", "areProgrammableSamplePositionsSupported", "nvgmetal_render:sample-positions", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "BARYCENTRICS", "supportsShaderBarycentricCoordinates", "nvgmetal_render:barycentrics", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
+    { "DYNAMIC_LIBRARIES", "supportsDynamicLibraries", "nvgmetal_compute:dylib", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "SAMPLES_2", "supportsTextureSampleCount:2", "metaltest:msaa", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "SAMPLES_4", "supportsTextureSampleCount:4", "metaltest:msaa", "K1 0645 14-dic, k1_todo.sh tests-probe (todo-20261214-142246): raster_msaa pasa de UNSUPPORTED a PASS con el sondeo, RTX 5050", NVG_CLAIM_ON, 0, { -1 } }, \
     { "SAMPLES_8", "supportsTextureSampleCount:8", "metaltest:msaa", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
