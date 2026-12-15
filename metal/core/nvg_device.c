@@ -336,6 +336,10 @@ int nvg_texfmt_a8_native(uint32_t *features)
 #define DPA(name) (d->vk.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 #define QPA(name) (d->qf.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 
+/* B5: the rebuild's new device is made on the lost device's instance (set only around that nvg_device_create). The
+ * instance is the facade's RM client: destroying it frees what the exported fds name (K1 16-dic rebuild_core_probe: same
+ * addresses, the bytes gone), so it outlives the lost device. */
+static __thread VkInstance rebuild_instance;
 struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *why, size_t why_len)
 {
     nvg_say(why, why_len, "ok");
@@ -364,8 +368,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, info->app ? info->app : "nvgmetal", 1, "nvgmetal", 1,
                               VK_API_VERSION_1_3 };
     VkInstanceCreateInfo ici = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, NULL, 0, &app, 0, NULL, 0, NULL };
-    VkResult r = CreateInstance(&ici, NULL, &d->instance);
-    if (r) { nvg_say(why, why_len, "vkCreateInstance: %d", r); d->instance = VK_NULL_HANDLE; goto fail; }
+    VkResult r = VK_SUCCESS;
+    if (rebuild_instance) { d->instance = rebuild_instance; d->instance_borrowed = 1; }
+    else if ((r = CreateInstance(&ici, NULL, &d->instance))) { nvg_say(why, why_len, "vkCreateInstance: %d", r); d->instance = VK_NULL_HANDLE; goto fail; }
     IPA(DestroyInstance); IPA(EnumeratePhysicalDevices); IPA(GetPhysicalDeviceProperties); IPA(GetPhysicalDeviceFeatures2); IPA(GetPhysicalDeviceProperties2);
     IPA(GetPhysicalDeviceMemoryProperties); IPA(GetPhysicalDeviceQueueFamilyProperties); IPA(EnumerateDeviceExtensionProperties);
     IPA(CreateDevice); IPA(GetDeviceProcAddr);
@@ -1224,7 +1229,7 @@ void nvg_device_destroy(struct nvg_device *d)
     if (d->alloc) nvg_allocator_destroy(d->alloc);
     if (d->rids) nvg_rid_table_destroy(d->rids);
     if (d->dev) d->vk.DestroyDevice(d->dev, NULL);
-    if (d->instance) d->vk.DestroyInstance(d->instance, NULL);
+    if (d->instance && !d->instance_borrowed) d->vk.DestroyInstance(d->instance, NULL);
     free(d->pools); free(d->maps); free(d->def); free(d->ready); free(d->free_dpools);
     pthread_mutex_destroy(&d->mu);
     pthread_mutex_destroy(&d->rmu);
@@ -2204,13 +2209,14 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     if (d->glayout) d->vk.DestroyPipelineLayout(d->dev, d->glayout, NULL);
     if (d->olayout) d->vk.DestroyPipelineLayout(d->dev, d->olayout, NULL);
     d->vk.DestroyDevice(d->dev, NULL);
-    d->vk.DestroyInstance(d->instance, NULL);
-    d->dev = VK_NULL_HANDLE; d->instance = VK_NULL_HANDLE;
+    d->dev = VK_NULL_HANDLE;   /* the instance stays: the new device is made on it */
     /* 5. the new device, made as the first was */
     char nwhy[256];
     struct nvg_device_info ninfo = d->info;
     ninfo.flags |= d->recover == 1 ? NVG_DEV_REBUILT_SAME : NVG_DEV_REBUILT_MOVED;
+    rebuild_instance = d->instance;
     struct nvg_device *n = nvg_device_create(&ninfo, nwhy, sizeof nwhy);
+    rebuild_instance = VK_NULL_HANDLE;
     int fail = !n;
     if (n && (n->type_private != d->type_private || n->type_shared != d->type_shared || n->type_upload != d->type_upload ||
               n->mem.memoryTypeCount != d->mem.memoryTypeCount || n->recover != d->recover)) fail = 2;
