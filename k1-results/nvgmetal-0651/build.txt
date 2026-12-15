@@ -1,15 +1,20 @@
-NVGMetal 0651 (dir build/nvgmetal-0651b: build/nvgmetal-0651 ya existía del 14-dic) 2026-12-15T07:06:22Z
-cabeza: c37f9398 NVGMetal: NVG_HANG_TRACE, encoders y pipelines del command buffer que no completa en 2 s
-contiene: c37f939 16b6c79 0dd2f1c (merge-base OK)
-pasos: air2nvvm/build_macos.sh, native/build_inproc.sh, metal/frontal/build_macos.sh (VT plugin dentro), metal/install/make_bundle.sh; rc 0, 0 errores
+NVGMetal 0651 (dir build/nvgmetal-0651b: build/nvgmetal-0651 ya existía del 14-dic) 2026-12-15T07:08:48Z
+cabeza: d0a2487c guest_entry: un NVOS02 rechazado dice su clase y flags (hasta 16 por proceso)
+contiene: c37f939 16b6c79 0dd2f1c b5aabcc d0a2487 (merge-base OK)
+pasos: air2nvvm/build_macos.sh y native/build_inproc.sh, metal/frontal/build_macos.sh (VT plugin dentro) tras b5aabcc, build_inproc.sh de nuevo tras d0a2487, metal/install/make_bundle.sh; rc 0, 0 errores
 AIR2NVVM_FUNCTION_CONSTANT_VECTOR PASS: component vector, reordered vector and scalar splat produce distinct GLVCs
 INPROC_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_vulkan.dylib
-NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle normal driver 620.70.06 frontal df46d7d105a64732 1518 MiB
-NVGMETAL_BUILD PASS 3b091fc62b5faf8c /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevice import: 1)
-NVGMETAL_CHECK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle normal frontal df46d7d105a64732 1518 MiB
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle normal driver 620.70.06 frontal 1796bcd04cb3f0ac 1518 MiB
+NVGMETAL_BUILD PASS d26d9bdb75163baf /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+NVGMETAL_CHECK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle normal frontal 1796bcd04cb3f0ac 1518 MiB
 bundle: /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle
-df46d7d105a64732075f38a5fd3c2e18f524e44647dee7c7fde1d004e602f87f  NVGMetal
+1796bcd04cb3f0acd39c1e73d4a9e2092d524f4833f3ee39657e735e8b6b27e6  NVGMetal
 ac8089e22fea7fb012418871e7bba15f68a963b3f179e690be329485a54b16e0  NVGVideoDecoder
 15e27e73dfa785e93e1d50cf05cfb3ca15add92abcd96d43b05a26aa5fe01b8f  libnvg_vulkan.dylib
-c92bdf3b11c7d34ba0aa6ed93b40b3a0e8d95624bdb5b134012a8a1d6521413e  libnvg_abi.dylib
+b6abc7c876f77b4054f5eb16e5cce8d968bb35aba16ecee4a3698b193e70cd4e  libnvg_abi.dylib
 instalar: sudo /Users/ike/xnu-nvg-work/wt-diario/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle
+sonda nvgmetal_compute contra este bundle (sin instalar): NVGMETAL_COMPUTE PASS 44/44, rc 0
+NVG_ALLOC_MEMORY_REFUSED class=0x3e flags=0x2010 limit=0xfff memory_present=0 map_fd=13
+NVG_ALLOC_MEMORY_REFUSED class=0x3e flags=0x1010 limit=0xfff memory_present=0 map_fd=13
+NVG_CONTROL_REFUSED client=0xc1d00133 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+NVG_BINAPI_REFUSED_INPUT client=0xc1d00133 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000 diagnostic_only=1
