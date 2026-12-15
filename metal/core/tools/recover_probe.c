@@ -60,8 +60,25 @@ static const uint32_t spv[] = {
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
+static int (*cpu_rebind)(uint64_t, uint64_t, uint64_t);
+static int (*cpu_unbind)(uint64_t, uint64_t);
+static void region_info(void *p)
+{
+    mach_vm_address_t a = (mach_vm_address_t)(uintptr_t)p; mach_vm_size_t sz = 0;
+    vm_region_basic_info_data_64_t bi; mach_msg_type_number_t cnt = VM_REGION_BASIC_INFO_COUNT_64; mach_port_t obj = MACH_PORT_NULL;
+    kern_return_t kr = mach_vm_region(mach_task_self(), &a, &sz, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&bi, &cnt, &obj);
+    if (kr) printf("info region at %p: kr %d\n", p, kr);
+    else printf("info region at %p: next 0x%llx+0x%llx prot %d/%d%s\n", p, (unsigned long long)a, (unsigned long long)sz,
+                bi.protection, bi.max_protection, a > (mach_vm_address_t)(uintptr_t)p ? " (old address free)" : "");
+}
 static int remap_at(void *old, void *now, size_t size)
 {
+    region_info(old);
+    if (cpu_rebind) {
+        int rc = cpu_rebind((uint64_t)(uintptr_t)old, (uint64_t)(uintptr_t)now, size);
+        printf("info facade cpu_rebind: %d\n", rc);
+        return !rc;
+    }
     mach_vm_address_t at = (mach_vm_address_t)(uintptr_t)old;
     vm_prot_t cur = 0, max = 0;
     kern_return_t kr = mach_vm_remap(mach_task_self(), &at, size, 0, VM_FLAGS_FIXED, mach_task_self(),
@@ -233,6 +250,10 @@ int main(int argc, char **argv)
     nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
     if (vk_fn(rt, &ve) || !ve.get_instance_proc_addr) { printf("nvg_runtime_vk failed\n"); return 1; }
     gipa = (PFN_vkGetInstanceProcAddr)(void *)ve.get_instance_proc_addr;
+    nvg_result (*rb_fn)(nvg_runtime *, nvg_rebuild_entry *) = (nvg_result (*)(nvg_runtime *, nvg_rebuild_entry *))dlsym(h, "nvg_runtime_rebuild");
+    nvg_rebuild_entry rb = { { NVG_STRUCT_REBUILD_ENTRY, sizeof rb }, NULL, NULL };
+    if (rb_fn && !rb_fn(rt, &rb)) { cpu_rebind = rb.cpu_rebind; cpu_unbind = rb.cpu_unbind; }
+    printf("info facade rebuild entry: %s\n", cpu_rebind ? "yes" : "no");
 #else
     (void)rtp;
     void *h = dlopen("libvulkan.so.1", RTLD_NOW);
@@ -319,6 +340,9 @@ int main(int argc, char **argv)
     CHECK(h2.map[512 + 16] == 0x1234abcdu, "device-local bytes device 1's GPU wrote survive the rebuild (0x%x)", h2.map[512 + 16]);
     CHECK(h2.map[512 + 256] == 0x5678u, "device 2's GPU wrote at the preserved address (0x%x)", h2.map[512 + 256]);
     if (at_old > 0) CHECK(old_map[512 + 256] == 0x5678u, "the old address sees device 2's GPU write (0x%x)", old_map[512 + 256]);
+#ifdef __APPLE__
+    if (at_old > 0 && cpu_unbind) { int u = cpu_unbind((uint64_t)(uintptr_t)old_map, SIZE); CHECK(!u, "the old address alias ends (%d)", u); }
+#endif
     printf("recover_probe: %d failed: %s\n", fails, fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
 }
