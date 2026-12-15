@@ -1,0 +1,40 @@
+depth-less-fail@128bgra colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-greater@128bgra status 4 0.071 ms
+depth-greater@128bgra colour ffff0000 (want ffff0000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-lequal@128bgra status 4 0.619 ms
+depth-lequal@128bgra colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-never@128bgra status 4 1.415 ms
+depth-never@128bgra  colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-order@128bgra status 4 0.285 ms
+depth-order@128bgra  colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+pipeline vlevels  ok
+vertex-levels  status 4 0.453 ms
+vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+pipeline vwrites  ok
+vertex-writes  status 4 0.107 ms
+vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+pipeline stencil  ok
+stencil-export status 4 0.132 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_s3_graphics_pipeline -3: fragment NVuc: section kind 55 (0x37) no driver export of that stage has shown (stage 2, sections 44(16) 3(8) 53(36) 45(128) 1(1792) 69(0) 23(0) 55(88); first unknown record 00000037 00000058 (-3) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.079 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline amp      ok (supportsVertexAmplificationCount:2 0)
+amplification  status 4 0.251 ms
+amplification readback status 4 0.074 ms
+  amplification slice 1 pixel 0 = ff00ff00
+  amplification slice 1 pixel 1 = ff00ff00
+  amplification slice 1 pixel 2 = ff00ff00
+  amplification slice 1 pixel 3 = ff00ff00
+amplification: 4096 of 8192 pixels wrong
+FAIL amplification: 4096 pixels wrong
+pipeline mesh     ok
+mesh-resources status 4 0.111 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+visibility-private status 4 0.104 ms
+visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+visibility-shared status 4 0.129 ms
+visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+NVGMETAL_RENDER FAIL 258/260

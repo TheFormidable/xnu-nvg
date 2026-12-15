@@ -1,0 +1,117 @@
+dylib preloaded: 0 of 256 wrong
+NVGMETAL_COMPUTE PASS 44/44
+2026-12-14 23:25:02.888535-0500 nvgmetal_compute[14220:86310] *** -[OS_dispatch_data release]: message sent to deallocated instance 0x7f94f643f000
+Process 14220 launched: '~/xnu-nvg-work/wt-vissum/build/vissum/nvgmetal_compute' (x86_64)
+Process 14220 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_INSTRUCTION (code=EXC_I386_INVOP, subcode=0x0)
+    frame #0: 0x00007ff80c8f4e55 CoreFoundation`___forwarding___.cold.4 + 87
+CoreFoundation`___forwarding___.cold.4:
+->  0x7ff80c8f4e55 <+87>: ud2    
+
+CoreFoundation`__block_forwarding___.cold.1:
+    0x7ff80c8f4e57 <+0>:  pushq  %rbp
+    0x7ff80c8f4e58 <+1>:  movq   %rsp, %rbp
+    0x7ff80c8f4e5b <+4>:  movq   %rdi, %rdx
+Target 0: (nvgmetal_compute) stopped.
+(lldb) bt
+* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_INSTRUCTION (code=EXC_I386_INVOP, subcode=0x0)
+  * frame #0: 0x00007ff80c8f4e55 CoreFoundation`___forwarding___.cold.4 + 87
+    frame #1: 0x00007ff80c7726d8 CoreFoundation`___forwarding___ + 1067
+    frame #2: 0x00007ff80c772218 CoreFoundation`_CF_forwarding_prep_0 + 120
+    frame #3: 0x00007ff80c2c1e3e libobjc.A.dylib`AutoreleasePoolPage::releaseUntil(objc_object**) + 186
+    frame #4: 0x00007ff80c2e71e7 libobjc.A.dylib`AutoreleasePoolPage::popPageDebug(void*, AutoreleasePoolPage*, objc_object**) + 37
+    frame #5: 0x0000000100005236 nvgmetal_compute`main(argc=<unavailable>, argv=<unavailable>) at nvgmetal_compute.m:334:5 [opt]
+    frame #6: 0x00007ff80c302530 dyld`start + 3056
+(lldb) mh
+== malloc_history 14220 0x7f94f643f000
+malloc_history Report Version:  2.0
+VM_ALLOC 0x7f94f6400000-0x7f94f64fffff [size=1048576]:  
+0   libsystem_kernel.dylib             0x7ff80c66598b mach_vm_map + 227
+1   libsystem_malloc.dylib             0x7ff80c4cbd1d mvm_allocate_pages_plat + 293
+2   libsystem_malloc.dylib             0x7ff80c4b30f3 tiny_malloc_should_clear + 1167
+3   libsystem_malloc.dylib             0x7ff80c4b1bb3 szone_malloc_should_clear + 65
+4   libsystem_malloc.dylib             0x7ff80c4e3b7f _malloc_zone_calloc_instrumented_or_legacy + 106
+5   libsystem_malloc.dylib             0x7ff80c4ccb9d _calloc + 91
+6   libobjc.A.dylib                    0x7ff80c2bbe22 class_createInstance + 78
+7   libdispatch.dylib                  0x7ff80c4fd03a _os_object_alloc_realized + 25
+8   libxpc.dylib                       0x7ff80c3b23ef _xpc_connection_create + 140
+9   libxpc.dylib                       0x7ff80c3a4d00 xpc_connection_create_mach_service + 31
+10  com.apple.CoreFoundation           0x7ff80c8fc6c3 -[_CFXPreferences _copyDaemonConnectionSettingUpIfNecessaryForRole:andUserIdentifier:] + 552
+11  com.apple.CoreFoundation           0x7ff80c8fbe20 -[_CFXPreferences withConnectionForRole:andUserIdentifier:performBlock:] + 20
+12  com.apple.CoreFoundation           0x7ff80c8b8bdb __103-[CFPrefsSearchListSource synchronouslySendSystemMessage:andUserMessage:andDirectMessage:replyHandler:]_block_invoke + 110
+13  libdispatch.dylib                  0x7ff80c512a04 _dispatch_client_callout2 + 6
+14  libdispatch.dylib                  0x7ff80c50dcec _dispatch_apply_invoke3 + 440
+15  libdispatch.dylib                  0x7ff80c5129fc _dispatch_client_callout + 6
+16  libdispatch.dylib                  0x7ff80c4fe8ed _dispatch_once_callout + 20
+17  libdispatch.dylib                  0x7ff80c50ce58 _dispatch_apply_invoke + 184
+18  libdispatch.dylib                  0x7ff80c5129fc _dispatch_client_callout + 6
+19  libdispatch.dylib                  0x7ff80c52d57b _dispatch_root_queue_drain.cold.3 + 788
+20  libdispatch.dylib                  0x7ff80c50ba96 _dispatch_root_queue_drain + 98
+21  libdispatch.dylib                  0x7ff80c50bf15 _dispatch_worker_thread2 + 147
+22  libsystem_pthread.dylib            0x7ff80c6a4820 _pthread_wqthread + 233
+23  libsystem_pthread.dylib            0x7ff80c6a3843 start_wqthread + 15 
+ALLOC 0x7f94f643eff0-0x7f94f643f007 [size=24]:  
+0   libsystem_malloc.dylib             0x7ff80c4e40e9 _malloc_zone_memalign + 545
+1   libsystem_malloc.dylib             0x7ff80c4ccc57 _aligned_alloc + 94
+2   libc++abi.dylib                    0x7ff80c661453 operator new(unsigned long, std::align_val_t) + 67
+3   libc++abi.dylib                    0x7ff80c65fcdb operator new(unsigned long, std::align_val_t, std::nothrow_t const&) + 9
+4   com.theformidable.xnu-nvg.NVGMetal        0x104646f40 llvm::allocate_buffer(unsigned long, unsigned long) + 16
+5   com.theformidable.xnu-nvg.NVGMetal        0x1032d07fe std::__1::pair<llvm::StringMapIterator<unsigned int>, bool> llvm::StringMap<unsigned int, llvm::MallocAllocator>::try_emplace_with_hash<unsigned int>(llvm::StringRef, unsigned int, unsigned int&&) + 126
+6   com.theformidable.xnu-nvg.NVGMetal        0x1044dd59a llvm::LLVMContext::LLVMContext() + 1626
+7   com.theformidable.xnu-nvg.NVGMetal        0x102c6a5a3 air2nvvm_link + 259
+8   com.theformidable.xnu-nvg.NVGMetal        0x102c226de NVGMTLLinkFunction + 2062
+9   com.theformidable.xnu-nvg.NVGMetal        0x102c16748 -[NVGMTLDevice newComputePipelineStateWithDescriptor:options:reflection:error:] + 1288
+10  nvgmetal_compute                      0x100004cd8 main + 16920  nvgmetal_compute.m:319
+11  dyld                               0x7ff80c302530 start + 3056 
+----
+FREE  0x7f94f643eff0-0x7f94f643f007 [size=24]: 
+0   libsystem_malloc.dylib             0x7ff80c4e4310 find_zone_and_free + 498
+1   com.theformidable.xnu-nvg.NVGMetal        0x1044e3a80 llvm::LLVMContextImpl::~LLVMContextImpl() + 18176
+2   com.theformidable.xnu-nvg.NVGMetal        0x1044dd796 llvm::LLVMContext::~LLVMContext() + 22
+3   com.theformidable.xnu-nvg.NVGMetal        0x102c6b1fa air2nvvm_link + 3418
+4   com.theformidable.xnu-nvg.NVGMetal        0x102c226de NVGMTLLinkFunction + 2062
+5   com.theformidable.xnu-nvg.NVGMetal        0x102c16748 -[NVGMTLDevice newComputePipelineStateWithDescriptor:options:reflection:error:] + 1288
+6   nvgmetal_compute                      0x100004cd8 main + 16920  nvgmetal_compute.m:319
+7   dyld                               0x7ff80c302530 start + 3056 
+
+ALLOC 0x7f94f643efa0-0x7f94f643f1a7 [size=520]:  
+0   libsystem_malloc.dylib             0x7ff80c4e3c1c _malloc_zone_calloc_instrumented_or_legacy + 263
+1   com.theformidable.xnu-nvg.NVGMetal        0x10462d767 llvm::FoldingSetBase::FoldingSetBase(unsigned int) + 39
+2   com.theformidable.xnu-nvg.NVGMetal        0x1044deb31 llvm::LLVMContextImpl::LLVMContextImpl(llvm::LLVMContext&) + 305
+3   com.theformidable.xnu-nvg.NVGMetal        0x1044dcf7d llvm::LLVMContext::LLVMContext() + 61
+4   com.theformidable.xnu-nvg.NVGMetal        0x102c429e7 run(int, char const* const*, Io*) + 87
+5   com.theformidable.xnu-nvg.NVGMetal        0x102c425bf air2nvvm_translate + 591
+6   com.theformidable.xnu-nvg.NVGMetal        0x102c40ef1 NVGMTLAttachStaticSamplers + 561
+7   com.theformidable.xnu-nvg.NVGMetal        0x102c366ea make + 266
+8   com.theformidable.xnu-nvg.NVGMetal        0x102c167bd -[NVGMTLDevice newComputePipelineStateWithDescriptor:options:reflection:error:] + 1405
+9   nvgmetal_compute                      0x100004cd8 main + 16920  nvgmetal_compute.m:319
+10  dyld                               0x7ff80c302530 start + 3056 
+----
+FREE  0x7f94f643efa0-0x7f94f643f1a7 [size=520]: 
+0   libsystem_malloc.dylib             0x7ff80c4e4310 find_zone_and_free + 498
+1   com.theformidable.xnu-nvg.NVGMetal        0x1044e454d llvm::LLVMContextImpl::~LLVMContextImpl() + 20941
+2   com.theformidable.xnu-nvg.NVGMetal        0x1044dd796 llvm::LLVMContext::~LLVMContext() + 22
+3   com.theformidable.xnu-nvg.NVGMetal        0x102c6a02e run(int, char const* const*, Io*) + 161438
+4   com.theformidable.xnu-nvg.NVGMetal        0x102c425bf air2nvvm_translate + 591
+5   com.theformidable.xnu-nvg.NVGMetal        0x102c40ef1 NVGMTLAttachStaticSamplers + 561
+6   com.theformidable.xnu-nvg.NVGMetal        0x102c366ea make + 266
+7   com.theformidable.xnu-nvg.NVGMetal        0x102c167bd -[NVGMTLDevice newComputePipelineStateWithDescriptor:options:reflection:error:] + 1405
+8   nvgmetal_compute                      0x100004cd8 main + 16920  nvgmetal_compute.m:319
+9   dyld                               0x7ff80c302530 start + 3056 
+
+ALLOC 0x7f94f643f000-0x7f94f643f03f [size=64]:  
+0   libsystem_malloc.dylib             0x7ff80c4e3c1c _malloc_zone_calloc_instrumented_or_legacy + 263
+1   libsystem_malloc.dylib             0x7ff80c4ccb9d _calloc + 91
+2   libobjc.A.dylib                    0x7ff80c2bbe22 class_createInstance + 78
+3   libdispatch.dylib                  0x7ff80c4fd00d _os_object_alloc_bridged + 25
+4   libdispatch.dylib                  0x7ff80c52694b dispatch_data_create + 206
+5   com.theformidable.xnu-nvg.NVGMetal        0x102c0f2d6 -[NVGMTLDynamicLibrary airData] + 118
+6   com.apple.Metal                    0x7ff817c6f777 MTLLibraryBuilder::newLibraryWithSource(id<MTLDevice>, NSString*, MTLCompileOptions*, bool, void (id<MTLLibrary>, NSError*) block_pointer) + 1329
+7   com.apple.Metal                    0x7ff817c1b620 -[_MTLDevice newLibraryWithSource:options:error:] + 178
+8   com.theformidable.xnu-nvg.NVGMetal        0x102c15bfc -[NVGMTLDevice newLibraryWithSource:options:error:] + 220
+9   nvgmetal_compute                      0x100004b99 main + 16601  nvgmetal_compute.m:308
+10  dyld                               0x7ff80c302530 start + 3056 
+
+ 
+(lldb) kill
+Process 14220 exited with status = 9 (0x00000009) killed
