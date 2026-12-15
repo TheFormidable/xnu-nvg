@@ -4428,7 +4428,8 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
                         struct discovery_heap_extra *x=find_extra_heap(r,input->object);
                         d->export_size=x?x->size:0;
                         /* B5 (device rebuild): a host-visible heap the CPU maps plainly stays mappable once imported */
-                        d->export_map_bytes=x&&x->mapping.cls==NVG_HEAP_MAP_KIND&&!x->mapping.map.request_flags?x->mapping.map.bytes:0;}
+                        d->export_map_bytes=x&&x->mapping.cls==NVG_HEAP_MAP_KIND&&x->mapping.map.request_flags!=NVG_MAP_FIXED_CUDA_FLAGS&&!x->mapping.device_ok?x->mapping.map.bytes:0;
+                        fprintf(stderr,"NVG_EXPORT_FD_NATIVE object=0x%x size=0x%llx map_bytes=0x%llx\n",input->object,(unsigned long long)d->export_size,(unsigned long long)d->export_map_bytes);}
                     arg->status=q.status;
                 }
             }
@@ -4809,7 +4810,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     }
     if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;if(!q.status){arg->total=q.total;arg->free=q.free;memset(&arg->data,0,sizeof(arg->data));arg->data.alloc=q.data.alloc;arg->data.alloc.pad=arg->data.alloc.pad2=0;}}
-    fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx offset=0x%llx\n",kind,rc,q.status,(unsigned long long)q.data.alloc.size,(unsigned long long)q.data.alloc.offset);
+    fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx offset=0x%llx%s memory=0x%x address=0x%llx\n",kind,rc,q.status,
+        (unsigned long long)q.data.alloc.size,(unsigned long long)q.data.alloc.offset,fixed?" fixed":"",q.data.alloc.memory,(unsigned long long)q.data.alloc.address);
     return rc;
 }
 static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *status){
