@@ -1,0 +1,8 @@
+boot: K1 XnuNvgRM
+windowserver before: 159 Mon Dec 14 22:42:12 2026    
+counters before: k1_xid_assert_lines=0 
+icb rc=0
+windowserver after: 159 Mon Dec 14 22:42:12 2026    
+counters after: k1_xid_assert_lines=0 
+guard rc=0
+xid=2 ws=159

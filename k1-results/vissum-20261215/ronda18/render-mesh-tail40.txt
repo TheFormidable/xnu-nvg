@@ -1,0 +1,40 @@
+depth-clear@128bgra status 4 0.063 ms
+depth-clear@128bgra  colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 16384
+depth-always-w@128bgra status 4 0.072 ms
+depth-always-w@128bgra colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-less-pass@128bgra status 4 0.070 ms
+depth-less-pass@128bgra colour ffff0000 (want ffff0000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-less-fail@128bgra status 4 0.062 ms
+depth-less-fail@128bgra colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-greater@128bgra status 4 0.064 ms
+depth-greater@128bgra colour ffff0000 (want ffff0000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-lequal@128bgra status 4 0.069 ms
+depth-lequal@128bgra colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-never@128bgra status 4 0.072 ms
+depth-never@128bgra  colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-order@128bgra status 4 0.069 ms
+depth-order@128bgra  colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+pipeline vlevels  ok
+vertex-levels  status 4 0.100 ms
+vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+pipeline vwrites  ok
+vertex-writes  status 4 0.073 ms
+vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+pipeline stencil  ok
+stencil-export status 4 0.099 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_s3_graphics_pipeline -3: fragment NVuc: section kind 23 (0x17) no driver export of that stage has shown (stage 2, sections 44(16) 3(8) 53(36) 45(128) 1(1792) 69(0) 23(0); first unknown record 00000017 00000000 000000 (-3) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.077 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline amp      render pipeline : probe_vertex_amp + probe_fragment_amp: nvg_s3_graphics_pipeline -3: vertex NVuc: section kind 78 (0x4e) no driver export of that stage has shown (stage 1, sections 3(8) 53(36) 54(36) 45(128) 1(768) 69(0) 55(88) 83(0) 58(16) 78(0); first unknown record 0000004 (-3) (supportsVertexAmplificationCount:2 0)
+FAIL pipeline amplification
+pipeline mesh     ok
+mesh-resources status 4 0.141 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+visibility-private status 4 0.111 ms
+visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+visibility-shared status 4 0.097 ms
+visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+NVGMETAL_RENDER FAIL 255/257

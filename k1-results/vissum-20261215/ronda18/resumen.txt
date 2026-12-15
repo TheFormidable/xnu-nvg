@@ -1,0 +1,9 @@
+vissum ronda 18, 2026-12-15: HEAD 00b287f4, air2nvvm PASS, NVGMETAL_BUILD PASS aa1600b91b68a960, caché de pipelines vaciada (render, compute, icb); runtime de wt-diario/build
+rog: FAIL pipeline rog: nvg_s3_graphics_pipeline -3: fragment NVuc section kind 23 (0x17) sin export del driver que la haya mostrado (stage 2, sections 44 3 53 45 1 69 23) (areRasterOrderGroupsSupported 0); igual sin y con NVG_MESH. Ya no es el -8 de la ronda 17
+amplification: FAIL pipeline amp: nvg_s3_graphics_pipeline -3: vertex NVuc section kind 78 (0x4e) sin export del driver (stage 1, sections 3 53 54 45 1 69 55 83 58 78) (supportsVertexAmplificationCount:2 0); sin SIGILL (arreglado)
+mesh-resources: PASS con NVG_MESH=1 (0 wrong, first pixel ff8c9933, buffer 300-302, texture 400-402); sin NVG_MESH: skipped (sin etapa mesh)
+render: sin NVG_MESH FAIL 251/253, con NVG_MESH=1 FAIL 255/257 (solo rog y amplification); barycentrics 0/4096 y stencil-export 0/4096
+dylib: PASS linked 0/256 y preloaded 0/256
+compute: NVGMETAL_COMPUTE PASS 44/44 (stagein 0/1024, simdmat 0/64, vft 0/300), pero el proceso crashea al salir: SIGSEGV en objc_release desde objc_autoreleasePoolPop en main (crash-nvgmetal_compute-*.ips, dos veces). La primera ejecución (compute.log, stdout a fichero) perdió la salida en el crash; compute-pty.log es la repetición en pty, que termina por alarma tras el crash
+icb raster: PASS section raster 7/7; NVGMETAL_ICB PASS 46/46
+Xid 0 (los xid=N de los env son líneas apfs "xid" y mds_stores "indexID", no NVRM); k1_xid_assert_lines 0 antes y después; guard rc=0 en todas; WindowServer pid 159 sin cambios
