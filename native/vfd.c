@@ -4107,7 +4107,8 @@ static int alias_reserve(uint64_t address,uint64_t bytes){return alias_reserve_r
  * there an alias of the new device's mapping of the same imported pages, never over anything else (16: the range holds
  * another mapping). The alias is the caller's: nvg_vfd_cpu_unbind ends it, before the new mapping ends. */
 int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes){
-    if(!old||!now||!bytes||(old&4095u)||(now&4095u)||old==now)return 22;
+    if(!old||!now||!bytes||(old&4095u)||(now&4095u))return 22;
+    if(old==now)return 0;   /* the new mapping already landed at the old address (the old range was freed first) */
     const uint64_t n=(bytes+4095u)&~UINT64_C(4095);
     pthread_mutex_lock(&lock);
     int rc=2;unsigned k=0;
