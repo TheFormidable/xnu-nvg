@@ -1,0 +1,7 @@
+vissum ronda 20, 2026-12-15: HEAD 60fe5fac, air2nvvm PASS, NVGMETAL_BUILD PASS ab18ce16f2b19370, caché de pipelines vaciada; runtime de wt-diario/build. El Mac se reinició a las 23:29 (apagado normal, no panic) durante el primer intento; esta ronda es la repetición entera tras el arranque de las 23:30
+rog: PASS de creación: pipeline rog ok (areRasterOrderGroupsSupported 0), sin y con NVG_MESH; ya no se rechaza (la sonda no comprueba más que el pipeline)
+amplification: FAIL: pipeline amp ok, 4096 of 8192 pixels wrong, slice 1 = ff00ff00 (igual que la ronda 19), sin y con NVG_MESH
+mesh-resources: PASS con NVG_MESH=1 (0 wrong); sin NVG_MESH skipped
+render: sin NVG_MESH FAIL 256/258, con NVG_MESH=1 FAIL 260/262 (solo amplification). El primer render no salía del pty (rc=142 por la alarma tras NVGMETAL_RENDER); con el envoltorio ptyrun.py render-mesh sale rc=1 normal
+compute: NVGMETAL_COMPUTE PASS 44/44, dylib linked 0/256 y preloaded 0/256, rc=0: ya no crashea al salir (arreglo de airData +1)
+Xid 0 de NVRM; k1_xid_assert_lines 0 antes y después del primer render y 2 antes y después de render-mesh y compute (subió entre medias, fuera de las sondas); guard rc=0 en todas; WindowServer pid 159 (arranque 23:30:12) sin cambios

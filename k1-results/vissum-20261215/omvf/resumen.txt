@@ -1,0 +1,4 @@
+oráculo omvf1215, 2026-12-15: wt-pb41sto en 60fe5fac, pb-oracle-run.sh omvf1215 90: ORACLE PASS, 20 layout dumps y 20 exports, guard clean, WindowServer 159 sin cambios, Xid 0
+omv: created, omv-0 10176 B key f3c07f8b35dcd779ee6f1e0be4566e24, omv-1 9224 B key bfe0df518f3b7d8e4d6e76d227d29f8f
+omvf: created, omvf-0 9374 B key bb13901f40c2e344b38d646c05a84233, omvf-1 10199 B key f3c07f8b35dcd779f9b91d0ed7021295
+hook del fragment de omvf (el único fragment con OpCapability MultiView, execution model 4): hook-o1/014-4-main.{icd.glvc,icd.nvuc,lower.txt,lower.glvc,state.txt,spv}; los vertex con MultiView son 013-0 y 015-0

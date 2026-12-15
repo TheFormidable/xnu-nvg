@@ -1,0 +1,66 @@
+HEAD 60fe5fac
+counters after: k1_xid_assert_lines=2 
+guard rc=0
+xid=0 ws=159
+== render
+pipeline rog      ok (areRasterOrderGroupsSupported 0)
+pipeline amp      ok (supportsVertexAmplificationCount:2 0)
+amplification: 4096 of 8192 pixels wrong
+FAIL amplification: 4096 pixels wrong
+pipeline mesh     render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)
+mesh-resources: skipped (device without the mesh stage: NVG_MESH=1)
+NVGMETAL_RENDER FAIL 256/258
+== render-mesh
+pipeline rog      ok (areRasterOrderGroupsSupported 0)
+pipeline amp      ok (supportsVertexAmplificationCount:2 0)
+amplification: 4096 of 8192 pixels wrong
+FAIL amplification: 4096 pixels wrong
+pipeline mesh     ok
+mesh-resources status 4 0.113 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+NVGMETAL_RENDER FAIL 260/262
+== compute
+counters after: k1_xid_assert_lines=2 
+guard rc=0
+xid=0 ws=159
+NVG_INPROC optional libnvidia-ml.so.1 (xnu-nvg NVML ~/xnu-nvg-work/wt-vissum/build/libnvg_nvml.dylib) deferred until the vendor closure dlopen()s it, sha256=7fae66eb28143190
+dylib @executable_path/nvgmetal_probe_dylib.metallib
+dylib    status 4 0.129 ms
+dylib linked: 0 of 256 wrong
+dylib    status 4 0.063 ms
+dylib preloaded: 0 of 256 wrong
+NVGMETAL_COMPUTE PASS 44/44
+crash nvgmetal_icb-2026-12-15-003401.ips
+crash nvgmetal_compute-2026-12-15-003354.ips
+== oracle omvf
+pb HEAD 60fe5fac
+ORACLE otab-1 exported 9222 bytes key bfe0df518f3b7d8ec47aa426cf04c03601000000
+ORACLE graphics ostor vertex+fragment
+ORACLE ostor created
+ORACLE ostor-0 exported 9984 bytes key dba1b09b14a6da0e1438608b983221d500000000
+ORACLE ostor-1 exported 7965 bytes key bcd032fa2b5f8764b69d29dbd216413b01000000
+ORACLE graphics ofsi vertex+fragment
+ORACLE ofsi created
+ORACLE ofsi-0 exported 8933 bytes key 99ec9b13143eb50c60414fe56481c3a601000000
+ORACLE ofsi-1 exported 9984 bytes key dba1b09b14a6da0e1438608b983221d500000000
+ORACLE graphics omv vertex+fragment
+ORACLE omv created
+ORACLE omv-0 exported 10176 bytes key f3c07f8b35dcd779ee6f1e0be4566e2400000000
+ORACLE omv-1 exported 9224 bytes key bfe0df518f3b7d8e4d6e76d227d29f8f01000000
+ORACLE graphics omvf vertex+fragment
+ORACLE omvf created
+ORACLE omvf-0 exported 9374 bytes key bb13901f40c2e344b38d646c05a8423301000000
+ORACLE omvf-1 exported 10199 bytes key f3c07f8b35dcd779f9b91d0ed702129500000000
+ORACLE graphics ovst vertex+fragment
+ORACLE ovst created
+ORACLE ovst-0 exported 10649 bytes key 656c7351e89df753828bd856f25504dd00000000
+ORACLE ovst-1 exported 9222 bytes key bfe0df518f3b7d8ec47aa426cf04c03601000000
+ORACLE graphics gdonor vertex+fragment
+ORACLE gdonor created
+ORACLE gdonor-0 exported 6269 bytes key fa2519abf8c3ac97079af8b3bc30fa2e01000000
+ORACLE gdonor-1 exported 7298 bytes key 47d1e14aa2d9b8b08f019b8b6c2167f700000000
+ORACLE PASS
+o1: 20 layout dumps, 20 exports
+WindowServer before: 159 Mon Dec 14 23:30:12 2026    
+WindowServer after:  159 Mon Dec 14 23:30:12 2026    
+guard clean
