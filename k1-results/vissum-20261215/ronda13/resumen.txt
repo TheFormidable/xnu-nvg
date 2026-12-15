@@ -1,0 +1,5 @@
+vissum ronda 13, 2026-12-15: HEAD b70a22b1 (incluye ebfa0173; primer intento en 094fced2 no compiló: os_unfair_lock sin os/lock.h, arreglado en 8613976f), NVGMETAL_BUILD PASS 2d456d12af7f0394, caché vaciada
+sin NVG_MESH: pipeline stencil ok; stencil-export: 0 of 4096 pixels wrong; barycentrics: 0 of 4096 pixels wrong; NVGMETAL_RENDER PASS 251/251
+NVG_MESH=1: stencil-export 0/4096; barycentrics 0/4096; mesh-resources 0 wrong; NVGMETAL_RENDER PASS 255/255
+líneas "nvg: [[stencil]]": k1-results/vissum-20261215/ronda13/render.log:0 k1-results/vissum-20261215/ronda13/render-mesh.log:0 
+Xid 0; guard rc=0; WindowServer pid 159
