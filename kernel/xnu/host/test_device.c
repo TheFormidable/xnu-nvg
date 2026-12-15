@@ -26,6 +26,7 @@ extern int nvxnu_test_enable_msi;
 extern int nvxnu_host_pci_flr_count, nvxnu_host_k1_flr, nvxnu_host_k1_level;
 extern int nvxnu_host_booting_left, nvxnu_host_fw_stat_calls;
 int nvxnu_host_irq_fire(void);
+extern int nvxnu_host_irq_kicks;
 void nvxnu_test_rmt(int *pass, int *fail, void *device);
 void nvxnu_test_modeset(int *pass, int *fail, void *device);  /* test_modeset.c: NVGDisplay boundary */
 int  nvxnu_test_ext_clients(void);  /* test_rmt.c's recorder of rm_set_external_kernel_client_count */
@@ -262,6 +263,21 @@ void nvxnu_test_device(int *pass, int *fail)
     T_TRACE("faults isr ");
     T_CHECK(g->irq_total == 2, "interrupts counted");
     isr_faults = 0;
+    /* ISR fence: an interrupt during an RM alloc/free is set aside and runs once when the last call leaves */
+    reset();
+    isr_need_bh = 0;
+    nvxnu_isr_fence_enter();
+    nvxnu_isr_fence_enter();
+    (void)nvxnu_host_irq_fire();
+    T_CHECK(g->irq_total == 2 && nvxnu_host_irq_kicks == 0, "interrupt set aside inside the fence");
+    nvxnu_isr_fence_exit();
+    T_CHECK(g->irq_total == 2 && nvxnu_host_irq_kicks == 0, "still aside while a call is in");
+    nvxnu_isr_fence_exit();
+    T_CHECK(g->irq_total == 3 && nvxnu_host_irq_kicks == 1, "run once when the fence opens");
+    T_TRACE("faults isr ");
+    nvxnu_isr_fence_enter();
+    nvxnu_isr_fence_exit();
+    T_CHECK(nvxnu_host_irq_kicks == 1, "no kick without a set-aside interrupt");
     /* K-UVM: once the GPU has a UUID, UVM's top half runs before rm_isr (nvidia_isr), and the RM's requests reach UVM */
     {
         static const NvU8 u[GPU_UUID_LEN] = { 0x47, 0x50, 0x55, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };

@@ -389,6 +389,15 @@ void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*handler)(void *
 }
 void nvxnu_kpi_irq_enable(void *irq) { ((struct host_irq *)irq)->enabled = 1; }
 void nvxnu_kpi_irq_disable(void *irq) { ((struct host_irq *)irq)->enabled = 0; }
+/* the work loop's runAction: the handler once, on the calling thread */
+int nvxnu_host_irq_kicks;
+void nvxnu_kpi_irq_kick(void *irq)
+{
+    struct host_irq *q = irq;
+    nvxnu_host_irq_kicks++;
+    if (q->enabled)
+        q->handler(q->arg);
+}
 void nvxnu_kpi_irq_detach(void *irq)
 {
     if (irq == nvxnu_host_irq_last)

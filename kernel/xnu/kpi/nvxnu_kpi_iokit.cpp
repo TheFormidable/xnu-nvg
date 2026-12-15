@@ -996,6 +996,26 @@ extern "C" void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*hand
     return q;
 }
 
+/* Runs the handler once on the interrupt's work loop, under its gate (never beside a running handler): an interrupt
+ * the handler set aside while the RM's object tables were being changed (nvxnu_isr_fence_*, nvxnu_device.c). */
+static IOReturn irq_kick_action(OSObject *target, void *a0, void *a1, void *a2, void *a3)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)a0;
+
+    (void)target; (void)a1; (void)a2; (void)a3;
+    if (q != NULL && q->src->isEnabled())   /* not once nvxnu_kpi_irq_disable has run */
+        q->handler(q->arg);
+    return kIOReturnSuccess;
+}
+
+extern "C" void nvxnu_kpi_irq_kick(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q != NULL && q->wl != NULL)
+        (void)q->wl->runAction(irq_kick_action, q->src, q);
+}
+
 extern "C" void nvxnu_kpi_irq_enable(void *irq)
 {
     struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
