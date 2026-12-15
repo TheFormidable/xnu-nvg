@@ -58,6 +58,7 @@ static const struct {
 void nvg_glvc_fragment_state(const struct nvg_render_state *rs, struct nvg_glvc_state *out)
 {
     memset(out, 0, sizeof *out);
+    out->view_mask = rs->amplification > 1 ? (rs->amplification >= 32 ? 0xffffffffu : (1u << rs->amplification) - 1u) : 0;
     out->has_depth_stencil_writes = rs->depth_write || rs->stencil_write;               /* c023, c025, c026; c024 not */
     out->per_sample_shading = rs->per_sample != 0;                                      /* c033 (4x) */
     if (rs->per_sample && rs->samples <= 1) out->unmeasured = 1;
@@ -94,6 +95,7 @@ void nvg_glvc_pre_raster_state(const struct nvg_render_state *rs, const struct n
 {
     memset(out, 0, sizeof *out);
     out->fragment_output_mask = 0xffffffffu;
+    out->view_mask = rs->amplification > 1 ? (rs->amplification >= 32 ? 0xffffffffu : (1u << rs->amplification) - 1u) : 0;
     out->mesh_uses_task_shader = rs->object_stage != 0;                                 /* pb35 ctask */
     if (!rs->rasterization) return;                                                     /* c031: all zero */
     for (int w = 0; w < 8; w++) out->dead_output[w] = 0xffffffffu;
@@ -147,7 +149,8 @@ static const char *const fmt_name[] = { "NVBlendOptRTFormatUnused", "NVBlendOptR
 static const char *const key_names[NVG_GLVC_NKEYS][2] = {
     { "dp", "perSampleShading" }, { "dp", "fragmentOutputMask" }, { "dp", "numDeadOutputMask" }, { "dp", "deadOutputMask" },
     { "dp", "blendOptMode" }, { "dp", "blendOptEpsilon" }, { "dp", "blendOptNumParams" }, { "dp", "blendOptParams" },
-    { "dp", "blendOptHasDepthStencilWrites" }, { "cgopts", "vertexMode" }, { "dp", "meshUsesTaskShader" } };
+    { "dp", "blendOptHasDepthStencilWrites" }, { "cgopts", "vertexMode" }, { "dp", "meshUsesTaskShader" },
+    { "dp", "multiviewInShaderViewInstancing" }, { "cgopts", "multiviewMask" } };
 const char *nvg_glvc_key_section(int k) { return k >= 0 && k < NVG_GLVC_NKEYS ? key_names[k][0] : NULL; }
 const char *nvg_glvc_key_name(int k) { return k >= 0 && k < NVG_GLVC_NKEYS ? key_names[k][1] : NULL; }
 
@@ -195,6 +198,10 @@ size_t nvg_glvc_state_block(const struct nvg_glvc_state *s, int stage, int k, ch
         key(&w, 2, "vertexMode"); put(&w, "NVVM_VERTEX_MODE_AB\n"); break;
     case NVG_GLVC_MESH_USES_TASK_SHADER:
         key(&w, 2, "meshUsesTaskShader"); put(&w, "%s\n", !frag && s->mesh_uses_task_shader ? "true" : "false"); break;
+    case NVG_GLVC_MULTIVIEW_IN_SHADER:
+        key(&w, 2, "multiviewInShaderViewInstancing"); put(&w, "%s\n", s->view_mask ? "true" : "false"); break;
+    case NVG_GLVC_MULTIVIEW_MASK:
+        key(&w, 2, "multiviewMask"); put(&w, "0x%08X\n", frag ? 0u : s->view_mask); break;
     default:
         return 0;
     }
