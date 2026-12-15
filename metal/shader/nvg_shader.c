@@ -303,6 +303,10 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     if (stage == AIR2NVVM_FRAGMENT) { snprintf(om, sizeof om, "0x%x", gs.fragment_output_mask); a[n++] = "--output-mask"; a[n++] = om; }
     char sm[16];
     if (stage == AIR2NVVM_FRAGMENT && rs->samples > 1) { snprintf(sm, sizeof sm, "%u", rs->samples); a[n++] = "--samples"; a[n++] = sm; }
+    char am[16];
+    if ((stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT) && rs->amplification > 1) {
+        snprintf(am, sizeof am, "%u", rs->amplification); a[n++] = "--amplification"; a[n++] = am;
+    }
     if (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT || stage == AIR2NVVM_MESH) {
         if (link && *link) { a[n++] = "--link"; a[n++] = link; }
         a[n++] = "--link-auto";

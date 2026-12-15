@@ -175,6 +175,16 @@
    "reference": "reference: present (dynamic libraries linked into the pipeline). 15-dic (M6): newDynamicLibrary/WithURL, preloadedLibraries and MTLCompileOptions.libraries; the library's functions linked statically into each pipeline that imports them (air2nvvm_link, Apple's air.dyld_* tables dropped); GPU run pending"
   },
   {
+   "metal": "supportsVertexAmplificationCount",
+   "frontal": "VERTEX_AMPLIFICATION",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "nvgmetal_render:amplification",
+   "state": "pending",
+   "reference": "reference: present (multiview; view i to slice i, viewport 0). 15-dic (M10): the same mapping as a multiview pass (pipeline and pass view mask, view index from the driver's constant bank 0 offset 4 as NVIDIA lowers gl_ViewIndex, CPU oracle mv.vert); other mappings refused; GPU run pending"
+  },
+  {
    "metal": "areRasterOrderGroupsSupported",
    "requires": [
     "VK_EXT_fragment_shader_interlock"

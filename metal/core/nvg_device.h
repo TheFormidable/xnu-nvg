@@ -79,6 +79,7 @@ struct nvg_device_caps {
     uint32_t sample_locations;         /* VK_EXT_sample_locations enabled: its sampleLocationSampleCounts (0 without it) */
     uint32_t fs_interlock;             /* VK_EXT_fragment_shader_interlock enabled (fragmentShaderPixelInterlock): raster order groups */
     uint32_t barycentrics;             /* VK_KHR_fragment_shader_barycentric enabled (fragmentShaderBarycentric) */
+    uint32_t multiview;                /* multiview enabled: maxMultiviewViewCount (0: none), Metal's vertex amplification */
     uint32_t mesh_layout;              /* NVG_MESH=1 and the device took VK_EXT_mesh_shader (meshShader): set 0 and the push range carry the mesh stage
                                           (Metal 3 mesh pipelines: mesh + fragment); the layout's fingerprint changes, so opt-in until a K1 measures it */
     uint32_t max_mesh_invocations;     /* maxMeshWorkGroupInvocations (0 without mesh_layout) */

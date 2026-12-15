@@ -37,6 +37,8 @@
  *   rog     a fragment adds 1 to an R32Uint storage texture in a raster order group, 8 overlapping instances: 8 everywhere
  *   barycentrics  a fragment returns its [[barycentric_coord]] over a triangle covering a 64x64 target: every pixel
  *             against the barycentrics of its centre (within 2/255)
+ *   amplification  two amplified views into a 2-slice array (view i to slice i): slice 0 red, slice 1 green with blue
+ *             0.5 (the view index in vertex and fragment)
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -640,6 +642,57 @@ int main(int argc, char **argv)
                         }
                     printf("barycentrics: %u of 4096 pixels wrong\n", bad);
                     check(rb && !bad, [NSString stringWithFormat:@"barycentrics: %u pixels wrong", bad]);
+                }
+            }
+        }
+        /* ---- amplification: setVertexAmplificationCount 2 as a multiview pass (M10) ---- */
+        {
+            MTLRenderPipelineDescriptor *ad = [MTLRenderPipelineDescriptor new];
+            ad.vertexFunction = [lib newFunctionWithName:@"probe_vertex_amp"]; ad.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_amp"];
+            ad.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            ad.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle;
+            ad.maxVertexAmplificationCount = 2;
+            id<MTLRenderPipelineState> ap = ad.vertexFunction ? [d newRenderPipelineStateWithDescriptor:ad error:&err] : nil;
+            printf("pipeline amp      %s (supportsVertexAmplificationCount:2 %d)\n", ap ? "ok" : err.localizedDescription.UTF8String,
+                   (int)[d supportsVertexAmplificationCount:2]);
+            check(ap != nil, @"pipeline amplification");
+            if (ap) {
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:64 height:64 mipmapped:NO];
+                td.textureType = MTLTextureType2DArray; td.arrayLength = 2;
+                td.usage = MTLTextureUsageRenderTarget; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> rt = [d newTextureWithDescriptor:td];
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                rp.renderTargetArrayLength = 2;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                MTLVertexAmplificationViewMapping vm[2] = { { 0, 0 }, { 0, 1 } };   /* { viewport offset, render target offset } */
+                [e setVertexAmplificationCount:2 viewMappings:vm];
+                [e setRenderPipelineState:ap];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                if (commit(cb, @"amplification")) {
+                    id<MTLBuffer> rb = [d newBufferWithLength:2 * 64 * 64 * 4 options:MTLResourceStorageModeShared];
+                    memset(rb.contents, 0xee, rb.length);
+                    id<MTLCommandBuffer> bc = [q commandBuffer];
+                    id<MTLBlitCommandEncoder> be = [bc blitCommandEncoder];
+                    for (NSUInteger sl = 0; sl < 2; sl++)
+                        [be copyFromTexture:rt sourceSlice:sl sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(64, 64, 1)
+                                   toBuffer:rb destinationOffset:sl * 64 * 64 * 4 destinationBytesPerRow:64 * 4 destinationBytesPerImage:64 * 64 * 4];
+                    [be endEncoding];
+                    if (commit(bc, @"amplification readback")) {
+                        unsigned bad = 0;
+                        const uint32_t *px = rb.contents;
+                        for (int sl = 0; sl < 2; sl++)
+                            for (int i = 0; i < 64 * 64; i++)
+                                if (!near_rgba(px[sl * 4096 + i], sl ? 0 : 255, sl ? 255 : 0, sl ? 128 : 0, 255)) {
+                                    if (bad < 4) printf("  amplification slice %d pixel %d = %08x\n", sl, i, px[sl * 4096 + i]);
+                                    bad++;
+                                }
+                        printf("amplification: %u of 8192 pixels wrong\n", bad);
+                        check(!bad, [NSString stringWithFormat:@"amplification: %u pixels wrong", bad]);
+                    }
                 }
             }
         }

@@ -99,3 +99,19 @@ fragment void probe_fragment_rog(float4 p [[position]], texture2d<uint, access::
     uint2 q = uint2(p.xy);
     t.write(t.read(q) + uint4(1), q);
 }
+
+// amplification (nvgmetal_render.m, M10): two views; view 0 red, view 1 green (the view index read in the vertex
+// function and in the fragment function)
+struct probe_amp_out { float4 p [[position]]; float4 c; };
+vertex probe_amp_out probe_vertex_amp(uint vid [[vertex_id]], ushort view [[amplification_id]])
+{
+    probe_amp_out o;
+    float2 q = float2((vid << 1) & 2, vid & 2);
+    o.p = float4(q * 2.0 - 1.0, 0.5, 1.0);
+    o.c = view == 0 ? float4(1, 0, 0, 1) : float4(0, 1, 0, 1);
+    return o;
+}
+fragment float4 probe_fragment_amp(probe_amp_out i [[stage_in]], ushort view [[amplification_id]])
+{
+    return float4(i.c.rg, float(view) * 0.5, 1.0);
+}

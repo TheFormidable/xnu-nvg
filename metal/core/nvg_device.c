@@ -454,6 +454,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (want_bary) { fbary.pNext = ftail; ftail = &fbary; }
     struct { VkStructureType sType; void *pNext; VkBool32 sample, pixel, rate; } ffsi = { (VkStructureType)1000251000, NULL, 0, 0, 0 };
     if (want_fsi) { ffsi.pNext = ftail; ftail = &ffsi; }
+    /* multiview (core 1.1): Metal's vertex amplification (M10) */
+    VkPhysicalDeviceMultiviewFeatures fmv = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = ftail };
+    ftail = &fmv;
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
@@ -641,6 +644,16 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         d->caps.fs_interlock = 1;
         efsi.pNext = e13.pNext; e13.pNext = &efsi;
         want[nw++] = "VK_EXT_fragment_shader_interlock";
+    }
+    VkPhysicalDeviceMultiviewFeatures emv = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .multiview = VK_TRUE };
+    if (fmv.multiview) {
+        VkPhysicalDeviceMultiviewProperties mvp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_PROPERTIES };
+        VkPhysicalDeviceProperties2 mvp2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &mvp };
+        PFN_vkGetPhysicalDeviceProperties2 vp2 = (PFN_vkGetPhysicalDeviceProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceProperties2");
+        if (vp2) vp2(d->phys, &mvp2);
+        d->caps.multiview = mvp.maxMultiviewViewCount > 32 ? 32 : mvp.maxMultiviewViewCount;
+        if (d->caps.multiview > 1) { emv.pNext = e13.pNext; e13.pNext = &emv; }
+        else d->caps.multiview = 0;
     }
     if (want_bary && fbary.on) {
         d->caps.barycentrics = 1;
