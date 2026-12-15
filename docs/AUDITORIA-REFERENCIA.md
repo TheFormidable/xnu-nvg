@@ -171,9 +171,9 @@ Cada una rechaza el pipeline entero.
 
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
 |---|---|---|---|---|---|---|
-| G1 | GL propietario en todo el sistema (contextos de frameworks, CGLTexImageIOSurface2D, Firefox) | Zink + GL sobre Metal | GL-S 2ac9980 sin probar en GPU | P0 | sí | C13 |
-| G2 | GL: Retina, 59 entradas sin servir, MSAA, coste del present (3,4 ms) | — | Pendiente | P1 | sí | gl-apps |
-| G3 | GL de Apple sobre NVGMetal (respaldo): flush sin salto de hilo, CB baratos, esperas por evento, reciclado de texturas, caché de binds | 3.0.6 | Sin medir | P2 | sí | — |
+| G1 | GL propietario en todo el sistema (contextos de frameworks, CGLTexImageIOSurface2D, Firefox) | Zink + GL sobre Metal | **Código hecho, falta GPU**: contextos sin ventana de la app (2ac9980), CGLTexImageIOSurface2D reenlazado + copias IOSurface (2ac9980), extensiones APPLE de apps antiguas (3454e20); compila en el Mac. Los contextos de frameworks del sistema siguen con Apple a propósito (la superficie de AppKit compone con ellos) | P0 | sí | C13 |
+| G2 | GL: Retina, 59 entradas sin servir, MSAA, coste del present (3,4 ms) | — | **Código hecho, falta GPU** (a3b79c8): MSAA del framebuffer 0 según el formato de píxel (resolución con blit, también en glReadPixels), tamaño de respaldo exacto, present sin ida y vuelta a WindowServer por cuadro ni validaciones repetidas; entradas sin servir: las APPLE con equivalente NVIDIA servidas (3454e20) y log único de las que quedan | P1 | sí | gl-apps |
+| G3 | GL de Apple sobre NVGMetal (respaldo): flush sin salto de hilo, CB baratos, esperas por evento, reciclado de texturas, caché de binds | 3.0.6 | **Hecho en nube, sin medir** (d6b8559): flush sin salto de hilo (NVG_GL_FAST_FLUSH=0), waitUntilComplete por evento (NVG_GL_WAIT_EVENT=0), reciclado de texturas (NVG_TEX_RECYCLE=0); CB ya reciclados y caché de binds ya existía (nvg_draw_cache.h). Pruebas host: test_queue 84/0, test_textures 603/0 con syncval | P2 | sí | — |
 | G4 | WebGL en Brave (VSBM) | ANGLE Metal | Causas sucesivas arregladas, sin confirmar | P1 | sí | C4 |
 | G5 | **Vulkan para apps de terceros**: manifiesto ICD instalable + `VK_EXT_metal_surface` (presentación en `CAMetalLayer`) | 2.9 `vulkan-for-apps.sh` | Sin manifiesto ni `metal_surface` | P1 | nube+sí | Código hecho (native/wsi/nvg_vkapps.m, tools/vulkan-apps.sh; copia por CPU como la referencia, solo FIFO); sin probar en GPU |
 | G6 | Safari WebGL/WebGPU | software (igual) | Descartado (sandbox/SSV) | — | — | WEBGL |
