@@ -478,11 +478,8 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
 }
 - (id<MTLFunction>)newFunctionWithDescriptor:(MTLFunctionDescriptor *)d error:(NSError **)error
 { if (error) *error = nil;
-    if (d.options & MTLFunctionOptionCompileToBinary) {   /* package 7: a binary function is called through a function pointer */
-        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"function %@: MTLFunctionOptionCompileToBinary (binary functions, "
-                                        "called through function pointers) is not supported: supportsFunctionPointers is NO", d.name);
-        return nil;
-    }
+    /* MTLFunctionOptionCompileToBinary (M5): a binary function is the function itself, its AIR linked into each pipeline
+     * that lists it in binaryFunctions (NVGMTLLinkFunction): nothing is compiled ahead */
     if (d.constantValues) return [self newFunctionWithName:d.name constantValues:d.constantValues error:error];
     id<MTLFunction> f = [self newFunctionWithName:d.name];
     if (!f && error) *error = NVGMTLError(MTLLibraryErrorFunctionNotFound, @"no function %@ in the library", d.name);

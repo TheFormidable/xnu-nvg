@@ -9,6 +9,7 @@
  *   fc      function constants 0 and 1 by index, then by name
  *   stagein a kernel's [[stage_in]] from MTLStageInputOutputDescriptor (two buffers, 256 threads) (M8)
  *   simdmat simdgroup_float8x8: C = A * B + I and transpose(A) * B by one simdgroup (S4)
+ *   vft     a kernel calling [[visible]] functions through a visible function table (entries 0, 1 set; M5)
  *   dylib   a dynamic library compiled from source, serialized and read back, called by a kernel linked against it
  *           (MTLCompileOptions.libraries) and by one given it as preloadedLibraries (M6)
  * Last line: NVGMETAL_COMPUTE PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
@@ -244,6 +245,45 @@ int main(int argc, char **argv)
                         }
                     printf("simdmat: %u of 64 wrong\n", bad);
                     check(!bad, [NSString stringWithFormat:@"simdmat: %u wrong", bad]);
+                }
+            }
+        }
+        {   /* vft: visible function table (M5) */
+            MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+            cd.computeFunction = [lib newFunctionWithName:@"probe_vft"];
+            id<MTLFunction> f0 = [lib newFunctionWithName:@"probe_vis_twice"], f1 = [lib newFunctionWithName:@"probe_vis_plus"];
+            MTLLinkedFunctions *lf = [MTLLinkedFunctions linkedFunctions];
+            lf.functions = f0 && f1 ? @[ f0, f1 ] : @[];
+            cd.linkedFunctions = lf;
+            id<MTLComputePipelineState> pv = cd.computeFunction ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:NULL error:&err] : nil;
+            printf("pipeline probe_vft %s (supportsFunctionPointers %d)\n", pv ? "ok" : err.localizedDescription.UTF8String, (int)d.supportsFunctionPointers);
+            check(pv != nil, @"pipeline probe_vft");
+            if (pv) {
+                MTLVisibleFunctionTableDescriptor *td = [MTLVisibleFunctionTableDescriptor visibleFunctionTableDescriptor];
+                td.functionCount = 3;
+                id<MTLVisibleFunctionTable> vt = [pv newVisibleFunctionTableWithDescriptor:td];
+                id<MTLFunctionHandle> h0 = [pv functionHandleWithFunction:f0], h1 = [pv functionHandleWithFunction:f1];
+                check(vt && h0 && h1, @"vft: table or handles");
+                [vt setFunction:h0 atIndex:0]; [vt setFunction:h1 atIndex:1];
+                id<MTLBuffer> o = buf(d, 300);
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+                [e setComputePipelineState:pv];
+                [e setVisibleFunctionTable:vt atBufferIndex:0];
+                [e setBuffer:o offset:0 atIndex:1];
+                [e dispatchThreads:MTLSizeMake(300, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+                [e endEncoding];
+                [cb commit]; [cb waitUntilCompleted];
+                check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"vft: command buffer %ld %@", (long)cb.status, cb.error]);
+                if (cb.status == MTLCommandBufferStatusCompleted) {
+                    unsigned bad = 0;
+                    const float *v = o.contents;
+                    for (unsigned i = 0; i < 300; i++) {
+                        float w = i % 3 == 0 ? 2.0f * i : i % 3 == 1 ? i + 100.0f : -1.0f;
+                        if (v[i] != w) { if (bad < 4) printf("  vft [%u] = %g, want %g\n", i, v[i], w); bad++; }
+                    }
+                    printf("vft: %u of 300 wrong\n", bad);
+                    check(!bad, [NSString stringWithFormat:@"vft: %u wrong", bad]);
                 }
             }
         }

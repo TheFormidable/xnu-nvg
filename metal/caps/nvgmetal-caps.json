@@ -165,6 +165,16 @@
    "reference": "reference (proprietary route): present. 15-dic: air.barycentric_coord (centre, perspective or not) translated as NVIDIA lowers gl_BaryCoordEXT (CPU oracle: IPA a[0x3a8..0x3bc]), twin with BaryCoordKHR, extension enabled; GPU run pending"
   },
   {
+   "metal": "supportsFunctionPointers",
+   "frontal": "FUNCTION_POINTERS",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "nvgmetal_compute:vft",
+   "state": "pending",
+   "reference": "reference: present (a handle is 1 + the function's place among the pipeline's linked functions; the table a buffer of them). 15-dic (M5): the same ids; air2nvvm links the pipeline's linked/binary functions in that order and turns each table call into a switch over them (CPU: audit2 m_vft to NVuc); argument buffers hold the table's address; additional binary functions rebuild the pipeline from its descriptor; GPU run pending"
+  },
+  {
    "metal": "supportsDynamicLibraries",
    "frontal": "DYNAMIC_LIBRARIES",
    "requires": [

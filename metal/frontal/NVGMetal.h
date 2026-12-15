@@ -87,6 +87,16 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSA
 @property (nonatomic, readonly) NVGMTLLibrary *library;
 @end
 
+/* M5 (NVGMTLFunctionTables.m): a visible function table is a buffer of 64-bit function ids */
+@interface NVGMTLVisibleFunctionTable : NSObject <MTLVisibleFunctionTable>
+- (instancetype)initWithDevice:(id<MTLDevice>)device count:(NSUInteger)count;
+@property (nonatomic, readonly) id<MTLBuffer> buffer;
+@end
+/* the functions a pipeline's tables name, by stage (0 compute, 1 vertex, 2 fragment): l's functions then binaryFunctions */
+void NVGMTLSetTableFunctions(id pipeline, int stage, MTLLinkedFunctions *l);
+/* the descriptor a pipeline was made from (newComputePipelineStateWithAdditionalBinaryFunctions: and the render one) */
+void NVGMTLSetPipelineDescriptor(id pipeline, id desc, MTLPipelineOption options);
+
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
 @property (nonatomic, readonly) struct nvg_kernel *kernel;
 @property (nonatomic, readwrite) BOOL supportIndirectCommandBuffers;   /* the descriptor's (NVGMTLIndirect.m) */

@@ -3532,7 +3532,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       NamedMDNode *nm = M.getNamedMetadata(st);
       if (!nm) continue;
       for (MDNode *n : nm->operands()) {
-        auto *fn = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue());
+        auto *fn = dyn_cast_or_null<Function>(n->getNumOperands() && n->getOperand(0) ? cast<ValueAsMetadata>(n->getOperand(0))->getValue() : nullptr);
         if (!fn || (!entryName.empty() && fn->getName() != entryName)) continue;
         if (desc && entryName.empty()) fail("stage", "the module has several entries: pass --entry");
         desc = n; X.stage = std::string(st).substr(4);
@@ -3815,7 +3815,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         }
       } else if (NamedMDNode *nm = M.getNamedMetadata("air.visible")) {
         for (MDNode *n : nm->operands())
-          if (auto *f = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue()->stripPointerCasts())) vis.push_back(f);
+          if (auto *f = n->getNumOperands() && n->getOperand(0) ? dyn_cast<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue()->stripPointerCasts()) : nullptr) vis.push_back(f);
       }
       IRBuilder<> VB(C);
       for (User *u : make_early_inc_range(gfp->users())) {
@@ -4819,9 +4819,20 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
     LLVMContext C;
     Io io; io.data = (const char *)air; io.len = air_len;
     std::unique_ptr<Module> M = loadModule("air", entry, C, &io);
+    std::vector<std::string> visNames;   // the linked visible functions, in the order of mods: a table entry's id is 1 + its position
     for (int i = 0; i < n; ++i) {
       Io li; li.data = (const char *)mods[i]; li.len = lens[i];
       std::unique_ptr<Module> L = loadModule("linked", "", C, &li);
+      // a visible function (M5) is reached through a visible function table, never by name: declared here, so the
+      // linker (only what is needed) brings its definition in for the table's switch (--visible)
+      if (NamedMDNode *nv = L->getNamedMetadata("air.visible"))
+        for (MDNode *vn : nv->operands())
+          if (vn->getNumOperands())
+            if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(vn->getOperand(0).get()))
+              if (auto *vf = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); vf && !vf->isDeclaration()) {
+                if (std::find(visNames.begin(), visNames.end(), vf->getName().str()) == visNames.end()) visNames.push_back(vf->getName().str());
+                if (!M->getFunction(vf->getName())) M->getOrInsertFunction(vf->getName(), vf->getFunctionType());
+              }
       // a linked function is called, not an entry of its own: its stage metadata stays behind
       for (const char *st : {"air.kernel", "air.vertex", "air.fragment", "air.mesh", "air.object", "air.intersection", "air.visible"})
         if (NamedMDNode *nm = L->getNamedMetadata(st)) L->eraseNamedMetadata(nm);
@@ -4829,6 +4840,14 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
       if (Linker::linkModules(*M, std::move(L), Linker::LinkOnlyNeeded)) fail("link", "linked function " + std::to_string(i) + ": link failed");
     }
     dropDyldTables(*M);
+    // the visible function tables' ids (M5): the linked visible functions in the order they were given (the pipeline's
+    // linkedFunctions), as !air.visible, which the translation numbers when no --visible names them
+    if (!visNames.empty()) {
+      NamedMDNode *nv = M->getOrInsertNamedMetadata("air.visible");
+      nv->clearOperands();
+      for (const std::string &nm : visNames)
+        if (Function *vf = M->getFunction(nm); vf && !vf->isDeclaration()) nv->addOperand(MDNode::get(C, {ValueAsMetadata::get(vf)}));
+    }
     std::string bc; { raw_string_ostream bs(bc); WriteBitcodeToFile(*M, bs); }
     *out = (uint8_t *)dupBytes(bc); *out_len = bc.size();
     if (!*out) return AIR2NVVM_NO_MEMORY;
