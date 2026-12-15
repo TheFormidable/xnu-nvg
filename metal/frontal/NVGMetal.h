@@ -102,6 +102,7 @@ void NVGMTLSetPipelineDescriptor(id pipeline, id desc, MTLPipelineOption options
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
 @property (nonatomic, readonly) struct nvg_kernel *kernel;
 @property (nonatomic, readwrite) BOOL supportIndirectCommandBuffers;   /* the descriptor's (NVGMTLIndirect.m) */
+- (NSString *)nvgTraceName;   /* label and function, for NVG_HANG_TRACE */
 @end
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error);

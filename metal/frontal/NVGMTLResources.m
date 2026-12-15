@@ -565,6 +565,7 @@ void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void
 - (struct nvg_kernel *)kernel { return _kernel; }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
+- (NSString *)nvgTraceName { return [NSString stringWithFormat:@"%@ %@", _label ?: @"", _function.name ?: @"-"]; }
 - (NSUInteger)maxTotalThreadsPerThreadgroup { return _max; }
 - (NSUInteger)threadExecutionWidth { return 32; }   /* a warp */
 - (NSUInteger)staticThreadgroupMemoryLength { return _staticTG; }   /* the kernel's own threadgroup globals */

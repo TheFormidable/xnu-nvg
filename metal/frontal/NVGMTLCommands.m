@@ -4,6 +4,7 @@
  * nvg-core's (nvg_device: nvg_cmd, nvg_compute_*, nvg_blit_*); the queue model is nvg_queue's (Metal's enqueue order,
  * one timeline per MTLCommandQueue, completion in submission order). */
 #import "NVGMTLInternal.h"
+#import <objc/runtime.h>
 #import "NVGMTLArguments.h"
 #import "NVGMTLTextures.h"
 #include <os/lock.h>
@@ -29,6 +30,7 @@
 - (void)setComputePipelineState:(id<MTLComputePipelineState>)state
 {
     [_cb keep:state];
+    if (NVGMTLHangTrace()) [_cb nvgTrace:[NSString stringWithFormat:@"kernel %@", [(NVGMTLComputePipelineState *)state nvgTraceName]]];
     nvg_compute_set_kernel(_c, ((NVGMTLComputePipelineState *)state).kernel);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_COMPUTE, state);   /* its constexpr samplers at slots 16-31 */
 }
@@ -153,6 +155,18 @@
 @end
 
 /* ==== command buffers =============================================================================================== */
+/* NVG_HANG_TRACE=1 (or =<process name>): every command buffer keeps the encoders and pipelines it recorded (the first 48); one that has not
+ * completed 2 s after its commit is logged with them. That names the
+ * work of a GPU hang (Xid 109 CTX SWITCH TIMEOUT) in any app. Off: nothing is kept. */
+BOOL NVGMTLHangTrace(void)
+{
+    static int on = -1;
+    /* "1": every process; otherwise the name of the one process to trace (getprogname, "No Man's Sky"), so the line can
+     * sit in /Users/Shared/xnu-nvg/env.txt without tracing WindowServer */
+    if (on < 0) { const char *e = getenv("NVG_HANG_TRACE"); on = e && (!strcmp(e, "1") || !strcmp(e, getprogname())); }
+    return on == 1;
+}
+
 @implementation NVGMTLCommandBuffer {
     NVGMTLDevice *_device;
     NVGMTLCommandQueue *_queue;
@@ -172,6 +186,8 @@
      * and the submit and completion threads take this lock, so the wait never ended (Angry Birds, black window). */
     os_unfair_lock _hlock;
     NSMutableArray *_residency;   /* useResidencySet(s): pinned at commit with the queue's sets */
+    NSMutableArray<NSString *> *_trace;   /* NVG_HANG_TRACE=1: encoders and pipelines, in order (nvgTrace:) */
+    NSUInteger _traced;
 }
 @synthesize label = _label;
 
@@ -229,6 +245,27 @@
     if (i && s) [i.signposts addObject:[s copy]];
 }
 - (NVGMTLDevice *)nvgDevice { return _device; }
+- (void)nvgTrace:(NSString *)what
+{
+    if (!NVGMTLHangTrace() || !what) return;
+    if (!_trace) _trace = [NSMutableArray new];
+    if (_trace.count < 48) [_trace addObject:what];
+    _traced++;
+}
+- (void)nvgHangCheck
+{
+    if (!NVGMTLHangTrace()) return;
+    NSString *label = _label ?: @"(no label)";
+    NSArray *trace = [_trace copy];
+    NSUInteger n = _traced;
+    NVGMTLCommandBuffer *me = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        if (me.status >= MTLCommandBufferStatusCompleted) return;
+        NVGMTLLog("hang trace: command buffer %s (status %ld) not completed 2 s after commit; %lu entries%s: %s", label.UTF8String,
+                  (long)me.status, (unsigned long)n, n > trace.count ? " (first 48)" : "",
+                  [trace componentsJoinedByString:@" | "].UTF8String);
+    });
+}
 - (BOOL)beginEncoder:(id)encoder
 {
     if (_committed || _encoder) {
@@ -236,6 +273,10 @@
         return NO;
     }
     _encoder = encoder;
+    if (NVGMTLHangTrace()) {
+        NSString *l = [encoder respondsToSelector:@selector(label)] ? [encoder label] : nil;
+        [self nvgTrace:[NSString stringWithFormat:@"%s%s%@", object_getClassName(encoder) + 6, l ? ":" : "", l ?: @""]];
+    }
     if (self.errorOptions & MTLCommandBufferErrorOptionEncoderExecutionStatus) {
         if (!_infos) _infos = [NSMutableArray new];
         NVGMTLEncoderInfo *i = [NVGMTLEncoderInfo new];
@@ -386,6 +427,7 @@ static void log_cb_failure(const char *why, NSString *label)
         log_cb_failure(nvg_cmd_error(_nvcmd) ? nvg_cmd_error_text(_nvcmd) : _encodeError.localizedDescription.UTF8String, _label);
     nvg_cb_on_scheduled(_cb, on_scheduled, (__bridge void *)self);
     nvg_cb_on_completed(_cb, on_completed, (__bridge_retained void *)self);
+    [self nvgHangCheck];
     if (nvg_cb_commit(_cb)) {
         NVGMTLLog("commit refused by the queue");
     }
