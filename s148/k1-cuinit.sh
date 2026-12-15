@@ -21,6 +21,7 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #   evtrace   NVG_EVENT_TRACE=1: one NVG_EVENT_POLL line per guest poll on RM event files (caller, timeout, ready, wait)
 #   nvxrep=N  NVG_NVX_REPEAT=N (1..1000): phase 4's NVX kernel resubmitted N times, each submit -> fence timed
 #   curep=N   NVG_CUDA_REPEAT=N (1..1000): phase c (CUDA driver API, needs 'c' in PHASES) launches per scheduling mode
+#   cubin     NVG_CUDA_CUBIN=1: phase c loads the sm_120 cubin (s148/cubin/nvg_store_sm120.cubin) instead of the PTX
 #   cudaboost NVG_CUDA_PERF_BOOST=1: forward libcuda's PERF_BOOST (flags 0x12, until cleared) and its CLEAR; the runtime
 #             CLEARs a boost still held before the subdevice is freed (s148/cuda-perf-boost.md). Off by default.
 #   sustain=N NVG_NGX_SUSTAIN=N (1..1000): after the checked NGX evaluations, N more per feature back to back with no CPU
@@ -43,6 +44,7 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     evtrace) export NVG_EVENT_TRACE=1 ;;
     nvxrep=[0-9]*) export NVG_NVX_REPEAT=${o#nvxrep=} ;;
     curep=[0-9]*) export NVG_CUDA_REPEAT=${o#curep=} ;;
+    cubin) export NVG_CUDA_CUBIN=1 ;;
     cudaboost) export NVG_CUDA_PERF_BOOST=1 ;;
     sustain=[0-9]*) export NVG_NGX_SUSTAIN=${o#sustain=} ;;
     reuse) export NVG_NGX_REUSE=1 ;;
@@ -59,7 +61,7 @@ klog() {
     'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"' \
     > "$1" 2>&1
 }
-xids() { grep -E 'Xid|assert' "$1" 2>/dev/null | grep -vc 'log run noninteractively' || true; }  # not log's own command line
+xids() { grep -iE 'Xid|assert' "$1" 2>/dev/null | grep -vc 'log run noninteractively' || true; }  # not log's own command line
 
 rm_state=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-state" = "\(.*\)"/\1/p' | head -1)
 uvm_svc=$(ioreg -r -c XnuNvgUVM -d 1 -w0 2>/dev/null | grep -c '<class XnuNvgUVM,')
@@ -80,6 +82,7 @@ klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
 NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
+sleep 5  # RM lines reach the unified log a few seconds late (cuc3: ~3 s)
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
 P=$X/s146/runs/s148-$T/probe.log
 { echo "rc $rc"; echo "kernel Xid/assert lines before $x0 after $x1"

@@ -92,7 +92,7 @@ struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};
 struct discovery_channel {uint32_t guest,native,cls,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 /* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
 #define DISCOVERY_CTX_MAX 4
-struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt;unsigned zcull_set;};
+struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt,engine;unsigned zcull_set,scheduled,own_va;};
 static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
     if(guest)for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c]&&t->ctx_guest[c]==guest)return (int)c;
     return -1;
@@ -1300,6 +1300,7 @@ static const char *handle_kind(struct discovery_root *r,uint32_t h);
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
 static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -2159,6 +2160,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&(arg->cmd==NVG_SEM_BIND||arg->cmd==NVG_SEM_UNBIND))return worker_sem_control(fd,arg);
     if(root_discovery&&arg->cmd==NVG_MAPPER_SUBMIT)return worker_mapper_submit(fd,arg);
     if(root_discovery&&arg->cmd==NVG_CHANNEL_CLASS_ENGINE)return worker_channel_command(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_TSG_SCHEDULE)return worker_tsg_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_SCHEDULE)return channel_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
     if(arg->cmd!=NVG_GPU_ID_INFO)return subdevice_query(fd,arg);
@@ -2761,6 +2763,7 @@ static int tsg_refused(const struct discovery_root *r,const struct nvg_rm_alloc 
         r&&r->tsg_known,r&&arg->parent==r->device_guest,r&&root_guest_used(r,arg->object));
     return rc;
 }
+static int worker_engine_known(struct discovery_root *r,uint32_t id);
 static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     if(o->root_uncertain)return tsg_refused(NULL,arg,"root_uncertain",NULL,16);
     struct discovery_root *r=find_discovery_root(o,arg->root);
@@ -2776,18 +2779,21 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
      * subcontext brings its own, checked in alloc_discovery_ctx against the client's own VA. libcuda's form
      * (k1cuctx5). On any other device a null handle would mean the device default VA, which stays refused. */
     const int no_va=!in.vaspace&&r->multi_va;
-    if(in.error||in.ecc||(in.vaspace!=r->va_guest&&!no_va)||in.engine!=NVG_ENGINE_GRAPHICS||
+    /* libcuda's second TSG (cuc5) is for a copy engine (COPY4, 0xd on the 5050): a copy engine this GPU lists for the
+     * client (NV2080_CTRL_CMD_GPU_GET_ENGINES_V2, engine_ids) is admitted and sent to RM as asked; RM checks it again. */
+    const int engine_ok=in.engine==NVG_ENGINE_GRAPHICS||(NVG_ENGINE_IS_COPY(in.engine)&&worker_engine_known(r,in.engine));
+    if(in.error||in.ecc||(in.vaspace!=r->va_guest&&!no_va)||!engine_ok||
        in.vgpu||in.reserved||in.reserved2||in.internal_flags)return tsg_refused(r,arg,"params",&in,95);
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(!r->tsg[k].native)break;
     if(k==DISCOVERY_TSG_MAX)return 28;
-    struct nvg_tsg_params p={.vaspace=no_va?0:r->va_native,.engine=NVG_ENGINE_GRAPHICS};
+    struct nvg_tsg_params p={.vaspace=no_va?0:r->va_native,.engine=in.engine};
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)NVG_UNCERTAIN(o);
-    else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object};arg->status=q.status;}
-    fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s\n",rc,q.status,no_va?"per-subcontext":"own");
+    else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object,.engine=in.engine,.own_va=!no_va};arg->status=q.status;}
+    fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s engine=0x%x\n",rc,q.status,no_va?"per-subcontext":"own",in.engine);
     return rc;
 }
 /* Reference events 223+: context share under a live owned TSG.
@@ -2962,10 +2968,13 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
      * No privileged channels or supplied physical descriptors. */
     const uint32_t allowed=0x794000d0u;
     if(in.flags&~allowed)CHANNEL_REFUSE(95,"flags");
-    /* engine 0 (NULL) inside a TSG: RM gives the channel the TSG's engine (kernel_channel.c, per-runlist CHRAM), and our
-     * TSGs are all GRAPHICS; libcuda's form (k1cuctx14). On the Device it stays refused. */
+    /* engine 0 (NULL) inside a TSG: RM gives the channel the TSG's engine (kernel_channel.c, per-runlist CHRAM): GRAPHICS,
+     * or the copy engine of libcuda's copy TSG (cuc6); libcuda's form (k1cuctx14). On the Device it stays refused. */
+    struct discovery_tsg *t=NULL;
+    if(arg->parent!=r->device_guest)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
     const int inherit=!in.engine&&arg->parent!=r->device_guest;
-    if(!worker_engine_known(r,inherit?NVG_ENGINE_GRAPHICS:in.engine))CHANNEL_REFUSE(95,"engine");
+    const uint32_t engine=inherit?(t?t->engine:NVG_ENGINE_GRAPHICS):in.engine;
+    if(!worker_engine_known(r,engine))CHANNEL_REFUSE(95,"engine");
     /* hObjectBuffer: RM's GPFIFO channel never reads it (kernel_channel.c sends GSP 0 in its place); libcuda names its own
      * physical memory there (k1cuctx15). Only that: physical memory of this root, sent as its RM handle. */
     struct discovery_heap_extra *pushbuf=in.buffer?worker_heap(r,in.buffer):NULL;
@@ -2979,11 +2988,12 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if((in.error&&!error&&!error_mem)||(in.ecc&&!ecc))CHANNEL_REFUSE(22,"error_or_ecc_not_a_context_dma_or_memory");
     uint32_t parent=r->device_native,ctx=0;
     if(arg->parent!=r->device_guest){
-        struct discovery_tsg *t=NULL;
-        for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
-        int ci=t?tsg_ctx(t,in.context):-1;
-        if(ci<0)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
-        parent=t->native;ctx=t->ctx_native[ci];
+        /* no subcontext (hContextShare 0): only in a copy TSG that has its own VA space and no subcontexts (cuc6); RM puts
+         * the channel in the TSG's VA. A GRAPHICS TSG still needs one of its own subcontexts. */
+        const int bare=t&&!in.context&&t->own_va&&NVG_ENGINE_IS_COPY(t->engine)&&!tsg_has_ctx(t);
+        int ci=t&&!bare?tsg_ctx(t,in.context):-1;
+        if(ci<0&&!bare)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
+        parent=t->native;ctx=bare?0:t->ctx_native[ci];
     }else if(in.context)CHANNEL_REFUSE(95,"context_without_tsg");
     if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))CHANNEL_REFUSE(22,"vaspace");
     uint64_t bytes=(uint64_t)in.fifo_entries*8;
@@ -3023,7 +3033,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(rc)NVG_UNCERTAIN(o);
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.cls=arg->cls,.parent_guest=arg->parent,.parent_native=parent,
-            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=inherit?NVG_ENGINE_GRAPHICS:in.engine,.error=in.error,.ecc=in.ecc,
+            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=engine,.error=in.error,.ecc=in.ecc,
             .scheduled=!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)};
         arg->status=q.status;
         /* cid/subdevice_id are public output identifiers, not native handles
@@ -3059,8 +3069,12 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_ICD_ENGINE_INPUT class=0x%x parent=0x%x size=%u p=0x%x,0x%x,0x%x,0x%x\n",arg->cls,arg->parent,size,p[0],p[1],p[2],p[3]);
         /* the ICD's {version 1, engineType}; or libcuda's {0, 0} on a TSG channel (k1cuctx19): RM ignores the parameters
          * there and takes the GR channel's partner CE (channel_descendant.c, per-runlist CHRAM), so they go as they are */
+        /* and libcuda's {0, n} in its copy TSG's channel (cuc7): version 0 names the copy instance (clb0b5sw.h), here the
+         * TSG's own copy engine (COPY4 = 0x9+4); the class sits on that channel's engine, so they go as they are */
         if(arg->cls==NVG_RM_COPY){
-            if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])){
+            const uint32_t inst=p[1]<10?0x09u+p[1]:p[1]<20?0x34u+(p[1]-10):0;
+            const int own_copy=tsg_channel&&!p[0]&&p[1]&&inst&&NVG_ENGINE_IS_COPY(c->engine)&&inst==c->engine;
+            if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])&&!own_copy){
                 fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=copy_params tsg=%u\n",arg->cls,arg->parent,tsg_channel);return 95;
             }
         }
@@ -3181,6 +3195,38 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 fprintf(stderr,"NVG_ICD_CHANNEL_CONTROL cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,q.status);
             }
         }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NVA06C_CTRL_CMD_GPFIFO_SCHEDULE on an owned channel group (cuc4): enable 0 or 1, no SKIP_SUBMIT/SKIP_ENABLE, and only
+ * for a TSG with at least one owned channel in it. RM decides whether the group is schedulable (kchannelIsSchedulable:
+ * every channel on a UVM-owned VA space must have been registered with nvidia-uvm first); its status goes back as is. */
+static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_channel_schedule p={0};
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.enable>1||p.skip_submit||p.skip_enable)return 95;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_tsg *t=NULL;unsigned members=0;
+        if(r&&arg->object)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->object)t=&r->tsg[k];
+        if(t)for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++)if(r->channels[k].native&&r->channels[k].parent_guest==t->guest)members++;
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!t)rc=22;
+        else if(!members)rc=95;
+        else{
+            const uint8_t want=p.enable;
+            struct nvg_rm_control q={.client=r->handle,.object=t->native,.cmd=NVG_TSG_SCHEDULE,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=t->native||q.cmd!=NVG_TSG_SCHEDULE||q.flags||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
+                     q.status==UINT32_MAX||(!q.status&&(p.enable!=want||p.skip_submit||p.skip_enable))))rc=5;
+            if(rc)NVG_UNCERTAIN(o);
+            else{if(!q.status)t->scheduled=want;arg->status=q.status;}
+            fprintf(stderr,"NVG_TSG_SCHEDULE_NATIVE enable=%u channels=%u rc=%d status=0x%x\n",want,members,rc,q.status);
+        }
+        if(rc&&rc!=5)fprintf(stderr,"NVG_TSG_SCHEDULE_REFUSED object=0x%x enable=%u channels=%u errno=%d\n",arg->object,p.enable,members,rc);
     }
     pthread_mutex_unlock(&lock);return rc;
 }
@@ -4013,7 +4059,7 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
         uint64_t bytes=s->map.bytes;
         /* a heap mappable only by the MAP_FIXED request stays so (RM was sent native flags 0 for it) */
-        uint32_t request=s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
+        uint32_t request=nvg_map_cuda_fixed_flags(s->guest_flags)?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
         if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
         s->map_target=s->claimed=s->updated=s->guest_flags=s->via_device=0;s->fixed=0;s->map=(struct nvg_persistent_map){0};
         if(s->cls==NVG_HEAP_MAP_KIND){s->map.bytes=bytes;s->map.request_flags=request;}
@@ -4026,8 +4072,9 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
     const uint32_t guest_flags=arg->flags;
     const int cuda_usermode=guest_flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES;
     const int cuda_rusd=guest_flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES;
-    const int cuda_fixed=guest_flags==NVG_MAP_FIXED_CUDA_FLAGS&&nvg_worker_map_profile(arg->length,0);
-    const uint32_t native_flags=cuda_usermode||cuda_fixed?0:cuda_rusd?1:guest_flags;
+    const int cuda_fixed=nvg_map_cuda_fixed_flags(guest_flags)&&nvg_worker_map_profile(arg->length,0);
+    const int cuda_direct=cuda_fixed&&guest_flags==NVG_MAP_FIXED_DIRECT_CUDA_FLAGS;
+    const uint32_t native_flags=cuda_usermode?0:cuda_fixed?(cuda_direct?0x8000u:0):cuda_rusd?1:guest_flags;
     if(arg->offset||arg->linear||(!cuda_usermode&&!cuda_rusd&&!cuda_fixed&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
     pthread_mutex_lock(&lock);
     int i=find(control),j=find(target),rc=9;
@@ -4044,7 +4091,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
                   (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&
-                   (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed:(arg->flags==0||arg->flags==0x8000u)))))rc=95;
+                   (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed&&(!cuda_direct||s->device_ok):(arg->flags==0||arg->flags==0x8000u)))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
@@ -4085,7 +4132,7 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
                     struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);
                     if(s->map_target==id){
                         if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
-                        else if(s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS)rc=95;   /* only at the guest's own fixed address */
+                        else if(nvg_map_cuda_fixed_flags(s->guest_flags))rc=95;   /* only at the guest's own fixed address */
                         /* PROT_WRITE alone only for a mapping the guest asked as WRITE_ONLY (x86 gives it read too, as Linux) */
                         else if((prot!=(s->map.request_flags==1?1:3)&&!(prot==2&&(s->guest_flags&3u)==2u))||
                             (bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095))))rc=95;
@@ -4111,7 +4158,7 @@ int nvg_vfd_map_claim_fixed(nvg_vfd target,size_t bytes,int prot,uint64_t fixed,
                     if(s->map_target!=id)continue;
                     uint64_t whole=(s->map.bytes+4095u)&~UINT64_C(4095);
                     if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
-                    else if(s->guest_flags!=NVG_MAP_FIXED_CUDA_FLAGS||(bytes!=s->map.bytes&&bytes!=whole))rc=95;
+                    else if(!nvg_map_cuda_fixed_flags(s->guest_flags)||(bytes!=s->map.bytes&&bytes!=whole))rc=95;
                     else if(alias_fixed(fixed,s->map.address,whole))rc=12;
                     else{s->claimed=1;s->fixed=fixed;rc=0;}
                     fprintf(stderr,"NVG_MAP_FIXED_CLAIM rc=%d address=0x%llx bytes=0x%zx\n",rc,(unsigned long long)fixed,bytes);
@@ -4636,7 +4683,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if(arg->vaspace!=r->va_guest)NVG_EXTRA_REFUSE(95,"other_vaspace");
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in)&&!gl_phys_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
-    if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"profile_owner");   /* those profiles only for the client's own memory */
+    if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in))&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"profile_owner");   /* those profiles only for the client's own memory */
     if(notifier&&(!r->device_native||in->owner!=r->device_guest))NVG_EXTRA_REFUSE(95,"notifier_device");   /* and the notifier only for its own Device */
 #undef NVG_EXTRA_REFUSE
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
@@ -4663,8 +4710,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * No map-not-required families or guest-supplied addresses. */
             /* libcuda's 2 MiB VIDMEM and its 41 MiB WC sysmem (k1cuctx10): mappable only by its MAP_FIXED request
              * (nvg_vfd_map_prepare checks the flags) */
-            if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in)||notifier)&&q.data.alloc.size==in->size)
-                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_sysmem_profile(in)||notifier,
+            if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in)||notifier)&&q.data.alloc.size==in->size)
+                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_client_sysmem_profile(in)||notifier,
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             if(!virt&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du)&&   /* 0x410d: Zink's host-visible VIDMEM */
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
