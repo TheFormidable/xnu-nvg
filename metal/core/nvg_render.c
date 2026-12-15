@@ -605,6 +605,7 @@ struct stage {
      * chunk are the same, which Core Animation's draws mostly are (one texture for many draws) */
     VkDescriptorSet xset;
     VkBuffer xset_buffer;
+    uint32_t xset_off;                /* the object stage's: its table's offset is the set's (a plain uniform buffer) */
     uint32_t nsig;
     struct wsig { uint32_t binding, type; uint64_t a, b, c; } sig[NVG_ARGS_BINDINGS];
 };
@@ -1791,15 +1792,16 @@ static VkDescriptorSet extra_set(struct rcmd *x, struct stage *st, int L)
             sig[n++] = g;
         }
     }
-    if (known && st->xset && st->xset_buffer == st->set_buffer && n == st->nsig && !memcmp(sig, st->sig, n * sizeof *sig)) {
+    if (known && st->xset && st->xset_buffer == st->set_buffer && (L != NVG_LAYOUT_OBJECT || st->xset_off == st->dyn_off) && n == st->nsig && !memcmp(sig, st->sig, n * sizeof *sig)) {
         x->st.sets_reused++;
         return st->xset;
     }
-    VkDescriptorSet set = nvg_cmd_args_set(c, L, st->set_buffer);
+    VkDescriptorSet set = nvg_cmd_args_set_at(c, L, st->set_buffer, st->dyn_off);
     if (!set) return VK_NULL_HANDLE;
     x->st.sets++;
     st->xset = known ? set : VK_NULL_HANDLE;
     st->xset_buffer = st->set_buffer;
+    st->xset_off = st->dyn_off;
     st->nsig = n;
     memcpy(st->sig, sig, n * sizeof *sig);
     return set;
@@ -1822,7 +1824,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
         memcpy(cpu, st->addr, sizeof st->addr);
         ((uint64_t *)cpu)[NVG_ADDRESS_TABLE_ENTRIES] = lva;   /* entry 31: the levels table, or 0 */
-        if (buf != st->set_buffer) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
+        if (buf != st->set_buffer || (L == NVG_LAYOUT_OBJECT && (uint32_t)off != st->dyn_off)) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
         st->dyn_off = (uint32_t)off;
         st->table_dirty = 0; st->bind_dirty = 1;
     }
@@ -1832,13 +1834,14 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         if (!(want = extra_set(x, st, L))) return -1;
     } else {
         if (!st->set) {
-            if (!(st->set = nvg_cmd_args_set(c, L, st->set_buffer))) return -1;
+            if (!(st->set = nvg_cmd_args_set_at(c, L, st->set_buffer, st->dyn_off))) return -1;
             x->st.sets++;
         }
         want = st->set;
     }
     if (st->bind_dirty || want != st->bound) {   /* a new table offset (dynamic), a new segment or another set */
-        d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->lay, stage_set[s], 1, &want, 1, &st->dyn_off);
+        d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->lay, stage_set[s], 1, &want,
+                                    L == NVG_LAYOUT_OBJECT ? 0 : 1, L == NVG_LAYOUT_OBJECT ? NULL : &st->dyn_off);
         st->bound = want;
         st->bind_dirty = 0;
     }
