@@ -61,8 +61,9 @@ static int kind_known(uint32_t stage, uint32_t k) {
      * NVGMetal's probe mesh-resources: 0x20004b at 32; omesh32 exports the state at 32) */
     case NVG_S3_STAGE_MESH: return (k & 0xffffu) == 0x4bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
                                    k == 83;
-    /* pb35 ctask's export: the mesh kinds with 0x2004c in place of 0x4004b */
-    case NVG_S3_STAGE_TASK: return k == 0x2004cu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    /* pb35 ctask's export: the mesh kinds with 0x2004c in place of 0x4004b; as 0x4b in a mesh stage, the high half is the
+     * threads per object threadgroup (ctask: 2; NVGMetal's probe mesh-object: 4, K1 tanda 15-dic 0x4004c) */
+    case NVG_S3_STAGE_TASK: return (k & 0xffffu) == 0x4cu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     default: return 0;
     }
 }

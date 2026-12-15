@@ -4,7 +4,7 @@
  * SERVICE (default NVGAccelerator; the normal boot's is NVAccel) and checks, through public Metal calls only, every
  * texel on the CPU:
  *   cpu       replaceRegion / getBytes of 1D, 1D array, 2D (with mips), 2D array, cube, 3D; Shared and Managed
- *   refuse    ASTC, Memoryless, getBytes of a Private texture (nil or a logged refusal, never data)
+ *   refuse    ASTC, getBytes of a Private texture (nil or a logged refusal, never data); a Memoryless render target is made (M15)
  *   blit      buffer -> Private texture -> texture -> buffer, copyFromTexture:toTexture:, generateMipmaps (exact on a
  *             2x2-block pattern), depth and stencil of a Depth32Float_Stencil8 up from a buffer and back, compared
  *   views     a level and slice view, an sRGB view, a swizzled view (through tex_sample)
@@ -573,8 +573,9 @@ int main(int argc, char **argv)
         if (section(@"refuse")) {
             check([d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatASTC_4x4_LDR, 16, 16, 1, 1, 1, R, MTLStorageModePrivate)] == nil,
                   @"refuse: ASTC made");
-            check([d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatRGBA8Unorm, 16, 16, 1, 1, 1, RT, MTLStorageModeMemoryless)] == nil,
-                  @"refuse: Memoryless made");
+            /* M15 (2e8a0a17): Memoryless render targets are made as Private, as the reference driver does */
+            check([d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatRGBA8Unorm, 16, 16, 1, 1, 1, RT, MTLStorageModeMemoryless)] != nil,
+                  @"Memoryless render target refused");
         }
 
         /* ---- blit ---- */

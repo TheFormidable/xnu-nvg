@@ -236,7 +236,9 @@ static void msaa(id<MTLDevice> d, id<MTLLibrary> lib, id<MTLCommandQueue> q, NSU
                 }
             printf("%-18s %u wrong, %u interior, %u partially covered edge pixels\n", sec, bad, interior, partial);
             check(!bad && interior > 3000, [NSString stringWithFormat:@"%s: %u pixels wrong", sec, bad]);
-            check(partial >= 16, [NSString stringWithFormat:@"%s: only %u edge pixels partially covered (not multisampled)", sec, partial]);
+            /* the edge runs along x - y = const, and Metal's two standard sample positions (0.75, 0.75) and (0.25, 0.25) share x - y:
+             * both samples of a pixel are always on the same side, so 2x shows no partial coverage here (tanda K1 15-dic) */
+            if (n != 2) check(partial >= 16, [NSString stringWithFormat:@"%s: only %u edge pixels partially covered (not multisampled)", sec, partial]);
         }
     }
     section_end(sec);
