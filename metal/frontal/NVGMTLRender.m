@@ -115,16 +115,20 @@ static VkResult build_render(void *ctx, const VkGraphicsPipelineCreateInfo *ci, 
 }
 
 /* a mesh pipeline's variant: mesh (Metal's mesh function at the draws' threadsPerMeshThreadgroup) + fragment */
-static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, const uint32_t local[3],
-                           VkPipeline *out, char *why, size_t why_len)
+static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
+                           const uint32_t local[NVG_MESH_KEY_WORDS], VkPipeline *out, char *why, size_t why_len)
 {
     struct render_src *k = ctx;
     const char *va[2], *fa[2];
     int vn = 0, fn = 0;
     if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
     if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
-    const char *oa[2]; int on = 0;
+    const char *oa[4]; int on = 0;
     if (k->ofc) { oa[on++] = "--fc"; oa[on++] = k->ofc; }
+    char tg[NVG_TG_SLOTS * 24] = "", *tp = tg;   /* the encoder's setObjectThreadgroupMemoryLength: "n=bytes,..." */
+    for (unsigned i = 0; i < NVG_TG_SLOTS; i++)
+        if (local[6 + i]) tp += snprintf(tp, (size_t)(tg + sizeof tg - tp), "%s%u=%u", tp == tg ? "" : ",", i, local[6 + i]);
+    if (tg[0]) { oa[on++] = "--tg-len"; oa[on++] = tg; }
     struct nvg_shader_fn m = { k->vair, k->vair_len, k->ventry, { local[0], local[1], local[2] }, vn, va };
     struct nvg_shader_fn f = { k->fair, k->fair_len, k->fentry, { 0, 0, 0 }, fn, fa };
     struct nvg_shader_fn o = { k->oair, k->oair_len, k->oentry, { local[3], local[4], local[5] }, on, oa };
@@ -1032,11 +1036,11 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 {
     nvg_render_set_bytes(_c, NVG_RENDER_STAGE_OBJECT, (uint32_t)i, bytes, len);
 }
-/* threadgroup memory of an object function ([[threadgroup(n)]] sized by the encoder): not translated yet, so a draw that
- * would need it is refused rather than run with no memory (0 bytes is what an unset index has) */
+/* threadgroup memory of an object function ([[threadgroup(n)]] sized by the encoder): the mesh variant is built with it
+ * (air2nvvm --tg-len on the object stage), as setThreadgroupMemoryLength does for kernels */
 - (void)setObjectThreadgroupMemoryLength:(NSUInteger)len atIndex:(NSUInteger)i
 {
-    if (len) [self refuse:[NSString stringWithFormat:@"setObjectThreadgroupMemoryLength: %lu bytes at %lu (threadgroup memory of object functions is not supported yet)", (unsigned long)len, (unsigned long)i]];
+    nvg_render_set_object_threadgroup_bytes(_c, i > UINT32_MAX ? UINT32_MAX : (uint32_t)i, len > UINT32_MAX ? UINT32_MAX : (uint32_t)len);
 }
 static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (uint32_t)v; }
 - (void)drawMeshThreadgroups:(MTLSize)g threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m

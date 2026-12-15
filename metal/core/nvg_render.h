@@ -149,9 +149,11 @@ typedef VkResult (*nvg_render_build_fn)(void *ctx, const VkGraphicsPipelineCreat
                                         VkPipeline *out, char *why, size_t why_len);
 
 /* Builds one variant of a mesh pipeline: as nvg_render_build_fn, for the draws' threadsPerMeshThreadgroup (mesh_local[0..2], each
- * >= 1) and threadsPerObjectThreadgroup (mesh_local[3..5], each >= 1 with an object function, else 0) */
+ * >= 1), threadsPerObjectThreadgroup (mesh_local[3..5], each >= 1 with an object function, else 0) and the object function's
+ * threadgroup memory per [[threadgroup(n)]] index (mesh_local[6 + n], setObjectThreadgroupMemoryLength; 0 where unset) */
+#define NVG_MESH_KEY_WORDS (6u + NVG_TG_SLOTS)
 typedef VkResult (*nvg_render_mesh_build_fn)(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
-                                             const uint32_t mesh_local[6], VkPipeline *out, char *why, size_t why_len);
+                                             const uint32_t mesh_local[NVG_MESH_KEY_WORDS], VkPipeline *out, char *why, size_t why_len);
 
 struct nvg_render_pipeline;
 /* A mesh pipeline (desc->mesh 1): checks the descriptor only (the stages are compiled per threadgroup size, at the first draw that
@@ -280,6 +282,9 @@ int nvg_render_draw_patches(struct nvg_cmd *c, uint32_t patch_start, uint32_t pa
  * of mesh_local[3] threads, or with an object function groups[3] object threadgroups of object_local[3] threads (ignored, may be
  * NULL, without one). -1 when refused. */
 int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3], const uint32_t object_local[3]);
+/* setObjectThreadgroupMemoryLength:atIndex: (rounded up to 16 bytes, as Metal); the encoder's later mesh draws build their
+ * variant with it. -1 when refused (index past NVG_TG_SLOTS, or past the device's task shared memory) */
+int nvg_render_set_object_threadgroup_bytes(struct nvg_cmd *c, uint32_t index, uint32_t len);
 /* drawMeshThreadgroupsWithIndirectBuffer: three uint32 threadgroup counts at off (M11) */
 int nvg_render_draw_mesh_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t mesh_local[3],
                                   const uint32_t object_local[3]);

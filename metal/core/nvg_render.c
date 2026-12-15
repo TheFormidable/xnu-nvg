@@ -212,7 +212,7 @@ struct nvg_render_pipeline {
     struct nvg_device *d;
     nvg_render_build_fn build;
     nvg_render_mesh_build_fn mbuild;   /* mesh pipelines */
-    uint32_t ml[MAX_RVARIANTS][6]; unsigned nml;   /* the threadsPerMesh/ObjectThreadgroup each mesh variant is built for (key >> 4, from 1) */
+    uint32_t ml[MAX_RVARIANTS][NVG_MESH_KEY_WORDS]; unsigned nml;   /* the threadsPerMesh/ObjectThreadgroup and object threadgroup memory each mesh variant is built for (key >> 4, from 1) */
     void *ctx;
     struct nvg_render_pipeline_desc desc;
     struct nvg_render_state rs;
@@ -544,7 +544,7 @@ int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_rende
 }
 
 /* the variant key of a mesh draw's threadgroup size: its index in p->ml, from 1, in bits 4 and up (0: no room) */
-static uint32_t mesh_key(struct nvg_render_pipeline *p, const uint32_t l[6])
+static uint32_t mesh_key(struct nvg_render_pipeline *p, const uint32_t l[NVG_MESH_KEY_WORDS])
 {
     pthread_mutex_lock(&p->mu);
     unsigned i = 0;
@@ -631,6 +631,7 @@ struct vis_gpu;
 static void vis_gpu_free(struct vis_gpu *g);
 struct rcmd {
     uint32_t nsloc; float sloc[16][2];   /* the pass's programmable sample positions (0: the standard ones) */
+    uint32_t otg[NVG_TG_SLOTS];          /* setObjectThreadgroupMemoryLength per index (0: unset) */
     uint32_t view_mask;                  /* setVertexAmplificationCount (multiview), 0: none; a change ends the segment */
     uint32_t seg_view_mask;              /* the view mask of the segment being ended (its pass) */
     struct nvg_cmd *c;
@@ -893,7 +894,7 @@ static void state_defaults(struct rcmd *x)
     x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP; x->restart_off = 0;
     x->bias = x->slope = x->bias_clamp = 0; x->ref_front = x->ref_back = 0;
     memset(x->blend, 0, sizeof x->blend);
-    memset(x->s, 0, sizeof x->s);
+    memset(x->s, 0, sizeof x->s); memset(x->otg, 0, sizeof x->otg);
     for (int s = 0; s < NSTAGES; s++) x->s[s].table_dirty = x->s[s].uses_dirty = 1;
 }
 
@@ -2269,10 +2270,12 @@ int nvg_render_draw(struct nvg_cmd *c, uint32_t prim, uint32_t start, uint32_t c
 }
 
 /* a mesh draw's threadgroup sizes, each >= 1: mesh in l[0..2], object in l[3..5] (0 without an object function), checked
- * against the device; -1 when refused */
-static int mesh_sizes(struct nvg_cmd *c, const uint32_t mesh_local[3], const uint32_t *object_local, uint32_t l[6])
+ * against the device; the object function's threadgroup memory in l[6..] (the encoder's setObjectThreadgroupMemoryLength,
+ * only with an object function); -1 when refused */
+static int mesh_sizes(struct nvg_cmd *c, const uint32_t mesh_local[3], const uint32_t *object_local, uint32_t l[NVG_MESH_KEY_WORDS])
 {
     const struct nvg_device_caps *cp = &c->d->caps;
+    memset(l, 0, NVG_MESH_KEY_WORDS * sizeof *l);
     for (int i = 0; i < 3; i++) { l[i] = mesh_local[i] ? mesh_local[i] : 1; l[3 + i] = object_local ? (object_local[i] ? object_local[i] : 1) : 0; }
     if ((uint64_t)l[0] * l[1] * l[2] > cp->max_mesh_invocations) {
         nvg_cmd_fail(c, -1, "threadsPerMeshThreadgroup %ux%ux%u past the device's %u threads", l[0], l[1], l[2], cp->max_mesh_invocations);
@@ -2282,6 +2285,8 @@ static int mesh_sizes(struct nvg_cmd *c, const uint32_t mesh_local[3], const uin
         nvg_cmd_fail(c, -1, "threadsPerObjectThreadgroup %ux%ux%u past the device's %u threads", l[3], l[4], l[5], cp->max_task_invocations);
         return -1;
     }
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    if (object_local && x) memcpy(l + 6, x->otg, sizeof x->otg);
     return 0;
 }
 /* the object threadgroup size goes with the pipeline: Metal ignores it without an object function */
@@ -2291,12 +2296,27 @@ static const uint32_t *object_size(struct nvg_cmd *c, const uint32_t *object_loc
     return x && x->pipe && x->pipe->desc.object ? object_local : NULL;
 }
 
+int nvg_render_set_object_threadgroup_bytes(struct nvg_cmd *c, uint32_t i, uint32_t len)
+{
+    struct rcmd *x = enc(c, "setObjectThreadgroupMemoryLength");
+    if (!x) return -1;
+    if (i >= NVG_TG_SLOTS) { nvg_cmd_fail(c, -1, "setObjectThreadgroupMemoryLength: index %u (the device has %u)", i, NVG_TG_SLOTS); return -1; }
+    uint32_t v = (uint32_t)(((uint64_t)len + 15) & ~(uint64_t)15), sum = 0;
+    for (uint32_t k = 0; k < NVG_TG_SLOTS; k++) sum += k == i ? v : x->otg[k];
+    if (sum > c->d->caps.max_task_shared) {
+        nvg_cmd_fail(c, -1, "setObjectThreadgroupMemoryLength: %u bytes of object threadgroup memory, the device has %u", sum, c->d->caps.max_task_shared);
+        return -1;
+    }
+    x->otg[i] = v;
+    return 0;
+}
+
 int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3], const uint32_t object_local[3])
 {
     if (!groups[0] || !groups[1] || !groups[2]) return 0;   /* Metal draws nothing */
     if (!enc(c, "drawMeshThreadgroups")) return -1;
     const uint32_t *ol = object_size(c, object_local);
-    uint32_t l[6];
+    uint32_t l[NVG_MESH_KEY_WORDS];
     if (mesh_sizes(c, mesh_local, ol, l)) return -1;
     const struct nvg_device_caps *cp = &c->d->caps;
     const uint32_t *gmax = ol ? cp->max_task_groups : cp->max_mesh_groups;   /* with an object function the grid is object threadgroups */
@@ -2321,7 +2341,7 @@ int nvg_render_draw_mesh_indirect(struct nvg_cmd *c, const struct nvg_buffer *b,
         nvg_cmd_fail(c, -1, "drawMeshThreadgroupsWithIndirectBuffer: offset %llu of a %llu-byte buffer", (unsigned long long)off, (unsigned long long)b->length);
         return -1;
     }
-    uint32_t l[6];
+    uint32_t l[NVG_MESH_KEY_WORDS];
     if (mesh_sizes(c, mesh_local, object_size(c, object_local), l)) return -1;
     struct nvg_hz_use u = nvg_args_indirect_use(b);
     if (nvg_render_use(c, &u, 1)) return -1;

@@ -409,7 +409,7 @@ static void t_dynamic_stride(struct nvg_buffer *zero)
 /* Metal 3 mesh pipelines (NVG_MESH=1): mesh + fragment, one variant per threadsPerMeshThreadgroup, the mesh stage reading set 0's
  * table; without the mesh layout the pipeline is refused */
 struct mesh_ctx { VkShaderModule mesh; unsigned builds; uint32_t local[3]; };
-static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, const uint32_t local[6],
+static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, const uint32_t local[NVG_MESH_KEY_WORDS],
                            VkPipeline *out, char *why, size_t why_len)
 {
     (void)rs;
@@ -496,8 +496,8 @@ static void t_mesh(void)
 /* M11: a mesh pipeline with an object function: task + mesh + fragment, built with the object layout and per object threadgroup
  * size; the object stage reads set 3's table (NVG_RENDER_STAGE_OBJECT); a plain mesh pipeline after it in the same encoder binds
  * its sets again with the graphics layout */
-struct obj_ctx { VkShaderModule task, mesh; unsigned builds; uint32_t local[6]; };
-static VkResult build_obj(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, const uint32_t local[6],
+struct obj_ctx { VkShaderModule task, mesh; unsigned builds; uint32_t local[NVG_MESH_KEY_WORDS]; };
+static VkResult build_obj(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, const uint32_t local[NVG_MESH_KEY_WORDS],
                           VkPipeline *out, char *why, size_t why_len)
 {
     (void)rs;
@@ -561,8 +561,39 @@ static void t_mesh_object(void)
         CHECK_PX(px, 20, 45, k == 1 ? BLACK : RED);
         CHECK_PX(px, 20, 20, BLACK);
     }
-    CHECK(oc.builds == 1 && oc.local[0] == 3 && oc.local[3] == 2 && oc.local[4] == 1);
+    CHECK(oc.builds == 1 && oc.local[0] == 3 && oc.local[3] == 2 && oc.local[4] == 1 && oc.local[6] == 0);
     CHECK(mc.builds == 1 && mc.local[0] == 3);
+    {   /* setObjectThreadgroupMemoryLength: a new variant with the length (rounded to 16) at its index; the plain pipeline ignores it */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 0);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_OBJECT, 0, n1, 0);
+        CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, ONE, sizeof ONE) == 0);
+        CHECK(nvg_render_set_object_threadgroup_bytes(c, 2, 20) == 0);
+        const uint32_t g[3] = { 1, 1, 1 }, l[3] = { 3, 1, 1 }, ol[3] = { 2, 1, 1 };
+        CHECK(nvg_render_draw_mesh(c, g, l, ol) == 0);
+        nvg_render_set_pipeline(c, plain);
+        CHECK(nvg_render_draw_mesh(c, g, l, ol) == 0);
+        nvg_render_end(c);
+        run(c);
+        CHECK(oc.builds == 2 && oc.local[6 + 2] == 32 && oc.local[6] == 0);
+        CHECK(mc.builds == 1);
+    }
+    {   /* an index past the slots, or more than the device's task shared memory, fails the command buffer */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        CHECK(nvg_render_set_object_threadgroup_bytes(c, NVG_TG_SLOTS, 16) != 0);
+        nvg_render_end(c);
+        nvg_cmd_release(c);
+        c = nvg_cmd_create(D, Q);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        CHECK(nvg_render_set_object_threadgroup_bytes(c, 0, nvg_device_caps(D)->max_task_shared + 16) != 0);
+        nvg_render_end(c);
+        nvg_cmd_release(c);
+    }
     {   /* an object draw without its threadgroup size fails the command buffer */
         struct nvg_cmd *c = nvg_cmd_create(D, Q);
         struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);

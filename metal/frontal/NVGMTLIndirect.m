@@ -249,7 +249,7 @@ tessellationFactorBufferInstanceStride:(NSUInteger)tfs
     REFUSE(@"drawIndexedPatches: patch draws are not supported (no tessellation)");
 }
 /* mesh draws (M11): the mesh function's buffers are the vertex slots; object functions are not supported yet */
-- (void)setObjectThreadgroupMemoryLength:(NSUInteger)l atIndex:(NSUInteger)i { REFUSE(@"setObjectThreadgroupMemoryLength: object functions are not supported yet"); }
+- (void)setObjectThreadgroupMemoryLength:(NSUInteger)l atIndex:(NSUInteger)i { REFUSE(@"setObjectThreadgroupMemoryLength: object functions in indirect command buffers are not supported yet"); }
 - (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { REFUSE(@"setObjectBuffer: object functions are not supported yet"); }
 - (void)setMeshBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_VERTEX]; }
 static uint32_t icb_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (uint32_t)v; }
