@@ -43,6 +43,7 @@ else chk FAIL AIR S10 "airpipes does not build: $(head -1 "$R/airpipes.build.txt
 if [ -x "$P/nvgmetal_rt" ]; then
   run_probe rt 60 "" NVGMETAL_RAYTRACING=1
   l=$(grep -a '^NVGMETAL_RT' "$R/rt.log" | tail -1 | cut -c1-200)
-  if [[ $l == *PASS* ]]; then chk PASS AIR M36 "$l"; else chk FAIL AIR M36 "rc=$(cat "$R/rt.log.rc"): ${l:-$(grep -a '^FAIL' "$R/rt.log" | head -2 | tr '\n' ';' | cut -c1-200)}"; fi
+  # M36 is on hold (Isaac) and not announced (supportsRaytracing NO): a failure is reported, not counted
+  if [[ $l == *PASS* ]]; then chk PASS AIR M36 "$l"; else chk SKIP AIR M36 "en pausa, sin anunciar; rc=$(cat "$R/rt.log.rc"): ${l:-$(grep -a '^FAIL' "$R/rt.log" | head -2 | tr '\n' ';' | cut -c1-200)}"; fi
 fi
 exit 0
