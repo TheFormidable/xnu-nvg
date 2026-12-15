@@ -242,6 +242,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
     if(a->object==0x5c0c||a->object==0x5c0d||a->object==0x5c0e||a->object==0x5c0f||a->object==0x5c10){memlocal_frees++;a->status=0;return 0;}
+    if(a->object==0x3e3e){assert(a->parent==0x6789);a->status=0;return 0;}   /* X4 sysmem */
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -251,8 +252,14 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     assert(a->object==a->root&&!a->parent);
     freed++;a->status=0;return 0;
 }
+static unsigned char sysmem_fixture[4096] __attribute__((aligned(4096)));
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
-    (void)p;assert(c==17&&root==0x1234&&sub==(memory==0x5c0e||memory==0x5c0f||memory==0x5c10?0x6789u:0x789au));   /* sysmem by the Device, as libcuda */
+    (void)p;assert(c==17&&root==0x1234&&sub==(memory==0x5c0e||memory==0x5c0f||memory==0x5c10||memory==0x3e3e?0x6789u:0x789au));   /* sysmem by the Device, as libcuda */
+    if(memory==0x3e3e){   /* X4: NVOS02 sysmem, the shim's RmMapMemory(hDevice, 0, 4 KiB, NONE) */
+        assert(out->bytes==0x1000&&!out->request_flags);
+        out->linear=0x3e000;out->address=(uintptr_t)sysmem_fixture;out->rm_live=out->io_live=1;out->reply_flags=0x10000;
+        *status=0;map_starts++;return 0;
+    }
     if(memory==0x5c0f){   /* libcuda's notifier page by MAP_FIXED */
         assert(d==17&&out->bytes==0x1000&&!out->request_flags);
         out->linear=0x789000;out->address=(uintptr_t)cuda_notifier_fixture;out->rm_live=out->io_live=1;out->reply_flags=0x10000;
@@ -291,12 +298,13 @@ static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uin
     out->linear=out->address;*status=0;map_updates++;return 0;
 }
 static int fixture_map_end(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,int cpu_only,uint32_t *status){
-    (void)p;assert(c==17&&root==0x1234&&sub==(memory==0x5c0e||memory==0x5c0f||memory==0x5c10?0x6789u:0x789au));
+    (void)p;assert(c==17&&root==0x1234&&sub==(memory==0x5c0e||memory==0x5c0f||memory==0x5c10||memory==0x3e3e?0x6789u:0x789au));
     if(memory==1||memory==2||memory==3)assert(d==17&&out->address==(uintptr_t)heap_map_fixture);
     else if(memory==0x5c0d)assert(d==17&&out->address==(uintptr_t)cuda_vid_fixture);
     else if(memory==0x5c0e||memory==0x5c10)assert(d==17&&out->address==(uintptr_t)cuda_sys_fixture);
     else if(memory==0x5c0f)assert(d==17&&out->address==(uintptr_t)cuda_notifier_fixture);
     else if(memory==0xbee01002u)assert(d==17&&out->address==(uintptr_t)map_rusd);
+    else if(memory==0x3e3e)assert(d==17&&out->address==(uintptr_t)sysmem_fixture);
     else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
     if(out->io_live){out->io_live=0;map_cpu_ends++;}
     if(!cpu_only&&out->rm_live){out->rm_live=0;map_rm_ends++;}
@@ -309,6 +317,13 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
     fb_allocs++;
     if(fb_refuse){a->status=0x56;return 0;}
     a->limit=UINT64_C(0x1dfffffff);a->status=0;return 0;
+}
+static unsigned sysmem_allocs;static int sysmem_refuse;
+static int sysmem_alloc(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){   /* X4: NVOS02 0x3e with MAPPING=NO_MAP, no fd */
+    (void)p;assert(c==23&&a->root==0x1234&&a->parent==0x6789&&a->object==0x3e3e&&a->cls==0x3e&&
+        (a->flags==(0x2010u|0x40000000u)||a->flags==(0x1010u|0x40000000u))&&a->limit==0xfff&&!a->memory&&a->fd==-1&&a->status==UINT32_MAX);
+    sysmem_allocs++;
+    a->status=sysmem_refuse?0x56u:0;return 0;
 }
 static unsigned worker_dma_binds,worker_dma_unbinds;
 static unsigned sparse_binds,sparse_unbinds,sparse_rollbacks,sparse_misalign;
@@ -2317,6 +2332,7 @@ int main(void){
     assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
     assert(!nvg_vfd_enable_root_discovery(discovery));
     assert(!nvg_vfd_enable_legacy_local(legacy_local));
+    assert(!nvg_vfd_enable_system_memory(sysmem_alloc));
     assert(!nvg_vfd_enable_heap(heap));
     assert(!nvg_vfd_enable_persistent_map(fixture_map_start,fixture_map_update,fixture_map_end));
     assert(!nvg_vfd_enable_worker_dma(worker_bind,worker_unbind));
@@ -2383,6 +2399,32 @@ int main(void){
     struct nvg_subdevice_params osub={0};
     struct nvg_rm_alloc osa={.root=oroot.object,.parent=oda.object,.object=0xbeef0004,.cls=NVG_RM_SUBDEVICE,.params=(uintptr_t)&osub,.size=sizeof(osub)};
     assert(!nvg_guest_root_alloc(oc,&osa)&&!osa.status);
+    {   /* X4: NVOS02 NV01_MEMORY_SYSTEM, 4 KiB WC, MAPPING_DEFAULT, with a map_fd (every Metal process, K1 15-dic) */
+        unsigned starts=map_starts,cpu_ends=map_cpu_ends,rm_ends=map_rm_ends,closes0=closes;
+        int sfd=nvg_guest_open("/dev/nvidiactl",2,0);assert(sfd>=3);
+        struct nvg_linux_alloc_mem sm={.root=oroot.object,.parent=oda.object,.object=0x3e3e,.cls=0x3e,.flags=0x2010,.limit=0xfff,.fd=sfd};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_ALLOC_MEMORY_FD,&sm)==-1&&*e==25&&!sysmem_allocs);          /* device connection only */
+        sm.flags=0x2210;assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&sm)==-1&&*e==95&&!sysmem_allocs);   /* VIDMEM: not this class */
+        sm.flags=0x12010;assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&sm)==-1&&*e==95&&!sysmem_allocs);  /* ALLOC_NONE */
+        sm.flags=0x2010;sm.parent=0x6789;assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&sm)==-1&&*e==22&&!sysmem_allocs);
+        sm.parent=oda.object;sysmem_refuse=1;
+        assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&sm)&&sm.status==0x56&&!sm.memory&&sysmem_allocs==1&&map_starts==starts);
+        sysmem_refuse=0;
+        assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&sm)&&!sm.status&&sm.memory==NVG_WORKER_MAP_OFFSET&&sm.limit==0xfff&&
+               sm.flags==0x2010&&sm.fd==sfd&&sysmem_allocs==2&&map_starts==starts+1);
+        uint64_t sa=0;assert(!nvg_guest_map_claim(sfd,4096,3,1,(int64_t)sm.memory,&sa)&&sa==(uintptr_t)sysmem_fixture);
+        struct nvg_linux_alloc_mem dup=sm;dup.flags=0x1010;
+        assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&dup)==-1&&*e==22&&sysmem_allocs==2);   /* handle taken */
+        struct nvg_rm_free sfr={.root=oroot.object,.parent=oda.object,.object=0x3e3e};
+        assert(!nvg_guest_root_free(oc,&sfr)&&!sfr.status);
+        /* NO_MAP: allocation only, no mapping, no fd needed */
+        struct nvg_linux_alloc_mem sn={.root=oroot.object,.parent=oda.object,.object=0x3e3e,.cls=0x3e,.flags=0x40001010,.limit=0xfff,.fd=-1};
+        assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&sn)&&!sn.status&&!sn.memory&&sysmem_allocs==3&&map_starts==starts+1);
+        sfr.status=0;assert(!nvg_guest_root_free(oc,&sfr)&&!sfr.status);
+        assert(!nvg_guest_close(sfd)&&map_cpu_ends==cpu_ends+1&&map_rm_ends==rm_ends+1);
+        map_starts=starts;map_cpu_ends=cpu_ends;map_rm_ends=rm_ends;closes=closes0;   /* the later fixtures count from here */
+        puts("RM_WORKER_SYSTEM_MEMORY_FIXTURE PASS: NVOS02 0x3e as RM's shim (native alloc NO_MAP + NVOS33 into map_fd), PCI/ALLOC/parent/handle refusal, native refusal, NO_MAP, free");
+    }
     struct nvg_usermode_params mup={.bar1=1};
     struct nvg_rm_alloc64 ma={.root=oroot.object,.parent=osa.object,.object=0xbeefc360,.cls=NVG_RM_HOPPER_USERMODE,.params=(uintptr_t)&mup};
     assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status);

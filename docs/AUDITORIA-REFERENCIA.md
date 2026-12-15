@@ -238,7 +238,7 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
 | X1 | `NVG_VM_MMAP_REFUSED` flags=0x62 (MAP_32BIT) 0xdbf00 RW y 0x2000 RWX | 2 por proceso | El filtro general tiraba el bit 0x40, incluso en la rama JIT; y en Darwin los 4 GB bajos son `__PAGEZERO` | **Hecho** 0dd2f1c: ENOMEM como Linux, que es lo que hace el llamador cuando no le cabe. En GPU (sonda de cómputo 0651b): 0 MMAP_REFUSED |
 | X2 | `NVG_VM_MMAP_REFUSED` flags=0x32 (MAP_FIXED PROT_NONE) | 20 en CUDA | libcuda vuelve a reservar un rango que ya es suyo; además, con MAP_ANON el fd 0 se rechazaba | **Hecho** 0dd2f1c: se acepta MAP_FIXED anónimo dentro de rangos del propio guest y se ignora el fd con MAP_ANON |
 | X3 | Textura A8 sobre búfer: «rows of 128 bytes, not 64» / «memory does not fit», sin ruta de copia | 343 en WindowServer (texto) | Ninguna ruta de present daba VkFormat a A8 | **Hecho** b5aabcc: A8 = R8 en P1, P2, P3 y vista de búfer. test_present 432/0. Falta verlo en pantalla |
-| X4 | ioctl 0xc0384627 (NVOS02) de clase 0x3e (NV01_MEMORY_SYSTEM), flags 0x2010/0x1010, 4 KiB, con map_fd | 4–6 por proceso Metal | Solo se admiten las clases 0x3f/0x40; el ICD tiene alternativa | Abierto: pasarlo al RM con traducción de handles, igual que register_memory. Diagnóstico en d0a2487 |
+| X4 | ioctl 0xc0384627 (NVOS02) de clase 0x3e (NV01_MEMORY_SYSTEM), flags 0x2010/0x1010, 4 KiB, con map_fd | 4–6 por proceso Metal | Solo se admitían las clases 0x3f/0x40 | **Hecho** (CPU, falta GPU): como el shim del propio RM (`_rmAllocMemorySystem`): NVOS02 nativo con MAPPING=NO_MAP y sin fd (la conversión de flags la hace NVIDIA) + NVOS33 del mismo objeto en el map_fd por la ruta de mapeo persistente; pMemory = desplazamiento de mmap. `nvg_vfd_alloc_system_memory`, fixture RM_WORKER_SYSTEM_MEMORY |
 | X5 | CONTROL 0x20810107 BINAPI (2 B) | 1 por proceso | Control privado conocido (STAGE-144) | Inofensivo: se deja |
 | X6 | CONTROL 0x1f0 SYSTEM_GET_FEATURES, 0x13a P2P_CAPS_MATRIX, 0x2080019f SKYLINE, 0x208001a3 FABRIC_PROBE, 0x2080182b C2C_INFO, 0x20810108 | 1 cada uno, en CUDA | No están en la lista de solo salida | Hilo CUDA: candidatos para el 801 de cuDevicePrimaryCtxRetain |
 | X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | Hilo paridad: el ICD sigue sin problema (0 Xid) |
@@ -269,3 +269,26 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
 Orden propuesto (todo en `claude/nvga-24H241`, sin ramas sueltas): **M1 + R2**, **M2–M4, M16** (nube, rápidos),
 **S1–S5 + S10** (nube con el compilador NVIDIA), **M5, M7, M11, M27**, **V1–V3**, **F1–F4**, **G5**; lo marcado K1 se junta
 en la siguiente tanda con `tools/k1_todo.sh`. Al cerrar una fila, marcarla aquí con el commit.
+
+
+## Rechazos estáticos de libnvg_abi frente al RM (15-dic, hilo «Quitar rechazos de libnvg_abi frente al RM»)
+
+89 sitios `NVG*_REFUSED`. El kext no filtra nada (solo tamaños de escape): todas las listas blancas están en native/. A = el RM real lo acepta y aquí se rechaza por perfil; B = validación real (handles ajenos, punteros, seguridad); C = diagnóstico o no RM.
+
+| Fila | Sitio | Rechazo | Estado |
+|---|---|---|---|
+| R1 | vfd.c `fb_index_allowed` | FB_INFO_V2 fuera de lista corta | **Hecho**: cota `<=0x44` (FB_INFO_INDEX_MAX del RM) |
+| R2 | vfd.c subdevice_query `default` / guest_entry NVG_CONTROL_REFUSED | controles fuera de lista | A: fallback genérico con traducción de handles (`handle_native` sacado de `handle_kind`), solo controles sin handles embebidos |
+| R3 | NVG_ALLOC64_REFUSED (`nvg_vfd_root_alloc`) | clases fuera de lista | A: fallback `root_alloc` con parent traducido y tabla guest/native para el free |
+| R4 | NVG_TSG/CHANNEL/CTXSHARE/CUDA_RESERVE (vaspace) | hVASpace secundaria (`xva`) | A: traducir con `xva_slot` en los cuatro |
+| R5 | NVG_CHANNEL_REFUSED flags/engine, NVG_ICD_CHANNEL `unreviewed_parameter` | flags NVOS04 y campos internos | A: pasar flags (el RM tira lo privilegiado), campos internos a 0 |
+| R6 | NVG_ICD_ENGINE_REFUSED | clase fuera de `worker_engine_slot`, canal sin bind | A |
+| R7 | NVG_MAP_PREPARE_REFUSED | offset≠0, heaps sin `.mapping` | A: offset en `nvg_persistent_map`, `.mapping` a todo heap físico propio |
+| R8 | NVG_HEAP_REFUSED / HEAP_EXTRA / HEAP32 | huellas exactas, functions ≠2/3/27 | A: functions 5 y 18 por `heap_query`; campos extra al RM |
+| R9 | NVG_OSDESC_REFUSED `profile` | flags/attr/tamaño | A (lo de `not_mapped`/`facade_mapping` es B) |
+| R10 | NVG_WORKER_DMA_PROFILE / SPARSE_UNMAP | offset/kind/flags de NVOS46/NVOS47 | A: lista de binds por VA |
+| R11 | GRMGR_FS, GPU_ATOMICS, GID_INFO, CONTROL_INFO_LIST, ENCODER_CONTROL, ADDR_SPACE_FLAGS, BUS_INFO `_CLEAR`, ICD_TOKEN(_INDEX), TSG_SCHEDULE, ICD_SEMAPHORE, ZCULL_BIND(95), PREEMPTION_MODE(95), EVENT_NOTIFICATION, MAPPER_OP, VA_SECOND, EXPORT_FD osdesc, PERF_BOOST | entradas que el RM valida | A: copiar el campo al buffer local y dejar decidir al RM |
+| B | REGISTER_PROOF, UVM_VA, UVM_HANDLE, IMPORT_FD, OS_EVENT_*, RM_EVENT_FILE, EVENT_TRIGGER_FIFO (hEvent=0 toca otros clientes), GPU_MMAP_FIXED, VM_MMAP, RM_CLEANUP, GETTID | — | se quedan |
+| C | EXTENDED_INDEX y LCE_SHIM (= comprobación del RM), logs de FREE/DMA/OS_EVENT, NVG_E_REFUSED (nvg_ngi), FORK_EXEC/OPTIONAL/UNWIND, NVGA_FBREG_ROLLBACK | — | no aplica |
+
+Orden: R2+R3 (lo que más desbloquea), R4, R7, R8, resto.
