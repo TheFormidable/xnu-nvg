@@ -55,8 +55,8 @@ static int kind_known(uint32_t stage, uint32_t k) {
      * lowered to an indirect branch). pb46 (K1 24H241, layout_oracle switch): the driver's own export of such a
      * fragment carries both sections and the state nvg_s3_state_graphics builds, no word changed (s3_states.py: none) */
     /* 23 in a fragment stage: the driver's own export of a fragment under the pixel interlock (oracle ofsi, 010-4: its
-     * ticket loop's BSSY/BSYNC), whose state nvg_s3_state_fragment_interlock builds */
-    case NVG_S3_STAGE_FRAGMENT: return k == 16 || k == 0x1210u || k == 44 || k == 45 || k == 53 || k == 23;
+     * ticket loop's BSSY/BSYNC; also 55, 58 and 83, as the vertex stage's), whose state nvg_s3_state_fragment_interlock builds */
+    case NVG_S3_STAGE_FRAGMENT: return k == 16 || k == 0x1210u || k == 44 || k == 45 || k == 53 || k == 23 || k == 55 || k == 58 || k == 83;
     /* 0x4b in a mesh stage carries the threads per mesh threadgroup in its high half (pb41m omesh: 0x4004b at 4 threads,
      * NVGMetal's probe mesh-resources: 0x20004b at 32; omesh32 exports the state at 32) */
     case NVG_S3_STAGE_MESH: return (k & 0xffffu) == 0x4bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||

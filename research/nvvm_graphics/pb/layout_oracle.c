@@ -716,6 +716,7 @@ int main(int argc, char **argv) {
     if (caps->multiview) {   /* M10: a vertex that reads its view index in a multiview pass (vertex amplification) */
         view_mask = 3;
         bad |= graphics(gl, "omv", or_omv_vert, sizeof or_omv_vert, or_otab_frag, sizeof or_otab_frag);
+        bad |= graphics(gl, "omvf", or_omv_vert, sizeof or_omv_vert, or_omv_frag, sizeof or_omv_frag);   /* the fragment reads it too */
         view_mask = 0;
     } else printf("ORACLE omv skipped: no multiview\n");
     if (caps->vertex_stores)   /* pb41vs: a vertex function that writes (vertexPipelineStoresAndAtomics) */
