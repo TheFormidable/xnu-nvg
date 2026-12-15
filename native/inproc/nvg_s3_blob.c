@@ -166,7 +166,7 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
             }
             switch (nvg_s3_opclass[lo].cls) {
             case 1: m->global_load = 1; break;
-            case 2: m->global_store = 1; if (op != 0x3a8u) m->store_not_ticket = 1; break;
+            case 2: m->global_store = 1; if (op != 0x3a8u && op != 0x9a8u) m->store_not_ticket = 1; break;   /* the ticket: ATOMG, R or [R+UR] (GPU: ronda 16) */
             case 3: m->surface_load = 1; break;
             case 4: m->surface_store = 1; break;
             case 5: m->generic = 1; break;

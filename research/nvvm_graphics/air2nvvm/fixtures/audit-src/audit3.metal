@@ -29,7 +29,7 @@ kernel void s10_atomics(device atomic_uint *a [[buffer(0)]], device atomic_int *
 }
 
 // s10_samplers: a program-scope table of samplers, one picked by a condition and one by an index, and an array argument
-constexpr sampler s10_table[2] = { sampler(filter::nearest, address::clamp_to_edge), sampler(filter::linear, address::repeat) };
+constant sampler s10_table[2] = { sampler(filter::nearest, address::clamp_to_edge), sampler(filter::linear, address::repeat) };
 kernel void s10_samplers(texture2d<float> t [[texture(0)]], array<sampler, 2> sa [[sampler(0)]], device float4 *o [[buffer(0)]],
                          constant uint &k [[buffer(1)]], uint i [[thread_position_in_grid]]) {
     float2 uv = float2(float(i) / 64.0, 0.5);
