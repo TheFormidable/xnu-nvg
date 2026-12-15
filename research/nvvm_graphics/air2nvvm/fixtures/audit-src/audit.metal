@@ -42,7 +42,7 @@ kernel void a_texatomic(texture2d<uint, access::read_write> t [[texture(0)]], te
     int4 c = ti.atomic_fetch_min(g, -3);
     uint4 x = t.atomic_exchange(g, 5u);
     uint4 e = 9u; bool ok = t.atomic_compare_exchange_weak(g, &e, 11u);
-    t.atomic_store(g, 3u);
+    t.atomic_store(uint4(3u), g);  /* Metal: atomic_store(color, coord) */
     uint4 l = t.atomic_load(g);
     tf.write(float4(1), g); tf.fence(); float4 r = tf.read(g);
     o[g.x] = a.x + b.x + uint(c.x) + x.x + (ok ? 1 : 0) + l.x + uint(r.x);
@@ -62,15 +62,14 @@ fragment float4 a_samplepos(vo in [[stage_in]], uint sid [[sample_id]]) { return
 // S9: threadgroup float and 64-bit atomics, device float add, 64-bit max
 kernel void a_atomics(device atomic_float *f [[buffer(0)]], device atomic_ulong *u64 [[buffer(1)]], device uint *o [[buffer(2)]],
                       uint i [[thread_index_in_threadgroup]]) {
-    threadgroup atomic_float tf; threadgroup atomic_uint tu;
-    if (i == 0) { atomic_store_explicit(&tf, 0.0f, memory_order_relaxed); atomic_store_explicit(&tu, 0u, memory_order_relaxed); }
+    threadgroup atomic_uint tu;  /* threadgroup atomic_float: not in macOS Metal (only device) */
+    if (i == 0) atomic_store_explicit(&tu, 0u, memory_order_relaxed);
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    atomic_fetch_add_explicit(&tf, 1.5f, memory_order_relaxed);
     atomic_fetch_add_explicit(&tu, 1u, memory_order_relaxed);
     atomic_fetch_add_explicit(f, 0.5f, memory_order_relaxed);
     atomic_max_explicit(u64, (ulong)i << 33, memory_order_relaxed);
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (i == 0) o[0] = uint(atomic_load_explicit(&tf, memory_order_relaxed)) + atomic_load_explicit(&tu, memory_order_relaxed);
+    if (i == 0) o[0] = atomic_load_explicit(&tu, memory_order_relaxed);
 }
 
 // S11: imageblocks (tile functions): a kernel tile function over an explicit imageblock
