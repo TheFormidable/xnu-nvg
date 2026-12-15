@@ -1,0 +1,54 @@
+CHECK SKIP AIR S6 — rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): 
+CHECK FAIL AIR M10 — amplification: FAIL amplification: command buffer status 5;
+CHECK FAIL AIR S7 — barycentrics: FAIL barycentrics: command buffer status 5;
+CHECK FAIL AIR S3 — stencil-export: FAIL stencil-export: command buffer status 5;
+CHECK FAIL AIR M9 — sample-positions: FAIL sample-positions 0.25: command buffer status 5;FAIL sample-positions 0.75: command buffer status 5;
+CHECK SKIP AIR M8 — stagein: not reached (rc 139; )
+CHECK SKIP AIR S4 — simdmat: not reached (rc 139; )
+CHECK SKIP AIR M5 — vft: not reached (rc 139; )
+CHECK SKIP AIR M6 — dylib: not reached (rc 139; )
+CHECK FAIL AIR S10 — audit.metal rc=1: AIRPIPES FAIL 8/10; a_lod            fragment refused: render pipeline : airpipes_vs + a_lod: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0xf69 stage=fragment words=00037f6
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 5/5
+CHECK FAIL AIR M36 — rc=1: NVGMETAL_RT FAIL 7/12
+CHECK FAIL MTL M11 — mesh-resources: FAIL mesh-resources: command buffer status 5;
+CHECK FAIL MTL M11 — mesh-object: FAIL mesh-object: command buffer status 5;
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK FAIL MTL M15 — memoryless: FAIL memoryless: command buffer status 5;
+CHECK FAIL MTL M22 — restart: FAIL restart: command buffer status 5;
+CHECK FAIL MTL M7 — dynamic-stride: FAIL dynamic-stride: command buffer status 5;
+CHECK FAIL MTL RECHAZOS(oclusion) — visibility-private: FAIL visibility-private: command buffer status 5;
+CHECK FAIL MTL RECHAZOS(oclusion) — visibility-shared: FAIL visibility-shared: command buffer status 5;
+CHECK FAIL MTL RECHAZOS(vertex) — vertex-writes: FAIL vertex-writes: command buffer status 5;
+CHECK FAIL MTL RECHAZOS(storage-lod) — vertex-levels: FAIL vertex-levels: command buffer status 5;
+CHECK SKIP MTL M12 — icb raster: not reached (rc 139)
+CHECK SKIP MTL M12 — icb cpu-render: not reached (rc 139)
+CHECK SKIP MTL M12 — icb cpu-compute: not reached (rc 139)
+CHECK SKIP MTL M12 — icb cpu-range: not reached (rc 139)
+CHECK SKIP MTL M12 — icb blit-reset-copy-optimize: not reached (rc 139)
+CHECK SKIP MTL M12 — icb refusals: not reached (rc 139)
+CHECK FAIL MTL M37 — args rc=139: ?; 
+CHECK FAIL MTL M37 — textures rc=1: NVGMETAL_TEXTURES FAIL 255/277; FAIL sample: command buffer status 5;FAIL sample-ng: command buffer status 5;
+CHECK FAIL MTL M37 — caps rc=1: NVGMETAL_CAPS FAIL 59/84; FAIL indirect: command buffer status 5;FAIL indirect-indexed: command buffer status 5;
+CHECK FAIL MTL M38 — lanczos rc=0: objc[9167]: Class NVGMTLNoCopyBuffer is implemented in both /Users/ike/xnu-nvg-work/wt-diario/build/final2/nvgmetal/NVGMetal.bundle/Contents/MacOS/NVGMetal (0x109185e78) and /Library/GPUBundles/NVGMetal.bundle/Contents/M
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK FAIL MTL M14 — tgmem rc=0: tg 512 static: pipeline ok, staticTG 512, cb command buffer : upload memory for the address table: -2, result FAIL;tg 4096 static: pipeline ok, staticTG 4096, cb command buffer : upload memory for the address table: -2, 
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK FAIL MTL [[base_instance]] — binst rc=0: pixel 0 0 0 0 (esperado 7 7 0 255): BINST FAIL;
+CHECK FAIL MTL M35 — mfxrun rc=1: MFX FAIL cb command buffer : upload memory for setBytes: -2;
+CHECK FAIL MTL M17 — yuv422 rc=0: format 240 replaceRegion nearest: cb error command buffer : upload memory for the address table: -2;format 240 replaceRegion linear: cb error command buffer : upload memory for the address table: -2;
+CHECK FAIL MTL M17(IOSurface) — IOSurface 'yuvs' (pitch 128) as 240 nearest: cb error command buffer : upload memory for the address table: -2
+CHECK FAIL MTL M38(CIColorKernel) — NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=63 client=0xc1d0020a device=0xbeef0003 event_fd=63 status=0x0;NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=57875;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(BGRA) — iuno: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 425ee2aa
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.70.06 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=61138
+CHECK FAIL GL Ajedrez sin caídas este arranque — 18 informes Chess-*.ips desde el arranque (Isaac abre Ajedrez en k1_diario paso 5)
+CHECK PASS GL Toma y present sin errores este arranque — 6 tomas
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK SKIP CUDA gpu - bloqueado por el pánico de UVM FREE (NVGRM 72E9FCBD-2F5F-3533-A06A-C33230CEAA65; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)
+RESUMEN PASS=14 FAIL=26 SKIP=13
