@@ -15,8 +15,10 @@ enum { NVG_TEXFMT_DEPTH = 1, NVG_TEXFMT_STENCIL = 2, NVG_TEXFMT_STENCIL_VIEW = 4
        NVG_TEXFMT_COMPRESSED = 16,   /* BC */
        NVG_TEXFMT_A8 = 32,           /* A8Unorm: R8_UNORM read through a (0, 0, 0, R) swizzle */
        NVG_TEXFMT_INTEGER = 64,      /* Uint / Sint: no filtering, no linear blit */
-       NVG_TEXFMT_STORED_AS = 128 }; /* Apple's XR formats: another VkFormat of the same size holds the values; their bytes
+       NVG_TEXFMT_STORED_AS = 128,   /* Apple's XR formats: another VkFormat of the same size holds the values; their bytes
                                       * are not Apple's, so nothing that reads or writes the raw bytes takes them */
+       NVG_TEXFMT_Y422 = 256 };      /* GBGR422 / BGRG422: an RGBA8 image at full width holds what Metal's sampler returns,
+                                      * the packed bytes stay beside it (nvg_y422.h); filled by the CPU only */
 
 struct nvg_texfmt {
     uint32_t mtl;                    /* MTLPixelFormat */

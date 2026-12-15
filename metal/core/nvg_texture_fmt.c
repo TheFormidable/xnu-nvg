@@ -58,6 +58,12 @@ int nvg_texfmt_get(uint32_t mtl, struct nvg_texfmt *out)
         out->vk = r8 ? r8->vk : 0;
         out->features = r8 ? r8->vk_features : 0;
     }
+    if (mtl == 240 || mtl == 241) {    /* packed 4:2:2: the driver has no such format (n8), so RGBA8 holds the samples */
+        const struct nvg_format *rgba8 = nvg_format_lookup(70);
+        out->flags |= NVG_TEXFMT_Y422;
+        out->vk = rgba8 ? rgba8->vk : 0;
+        out->features = rgba8 ? rgba8->vk_features : 0;
+    }
     if (f->cls == NVG_FMT_PLAIN || f->cls == NVG_FMT_BC) out->srgb_pair = srgb_pair(f);
     return 0;
 }
@@ -73,6 +79,18 @@ int nvg_texfmt_check(const struct nvg_texfmt_query *q, const char **why)
             return NVG_TEXFMT_UNSUPPORTED;
         }
         d.pixel_format = 10;
+    }
+    if (q->pixel_format == 240 || q->pixel_format == 241) {   /* GBGR422 / BGRG422: RGBA8's rules, then their own */
+        if (q->usage & (NVG_MTL_USAGE_SHADER_WRITE | NVG_MTL_USAGE_SHADER_ATOMIC | NVG_MTL_USAGE_RENDER_TARGET | NVG_MTL_USAGE_PIXEL_FORMAT_VIEW)) {
+            *why = "GBGR422/BGRG422 are kept as RGBA8 samples filled from the packed bytes by the CPU: shader writes, render "
+                   "targets and pixel-format views would leave the packed bytes behind (Metal itself only samples them)";
+            return NVG_TEXFMT_UNSUPPORTED;
+        }
+        if ((q->type != NVG_MTL_TEXTURE_2D && q->type != NVG_MTL_TEXTURE_2D_ARRAY) || q->mipmaps > 1 || q->samples > 1) {
+            *why = "GBGR422/BGRG422: one level of a 2D texture or 2D array, one sample";
+            return NVG_TEXFMT_UNSUPPORTED;
+        }
+        d.pixel_format = 70;
     }
     struct nvg_check c = nvg_check_texture(&d);
     *why = c.why;
