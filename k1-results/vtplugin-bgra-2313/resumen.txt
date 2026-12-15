@@ -1,0 +1,5 @@
+vtplugin-bgra (47319ec) BUILD PASS, sha256 NVGVideoDecoder d3076531335e4464f82e0b84b70801a2ed268c7f76b31fb670bf3d26ab8e776e
+Prueba: NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=<bundle>/Contents/MacOS/NVGVideoDecoder ./bgra MOVIE 210 (sin NVGMETAL_VIDEO=0 la copia de NVGMetal.bundle abre el dispositivo y la segunda da vkCreateDevice -3)
+Blue 1080p: own pool yes BGRA; max por canal 83; <=1 70.2%, 2-3 28.8%, 4-16 0.92%, >16 0.067%; media peor 1.15; 0 negros, 0 repetidos; 16.5 ms/cuadro (viejo 17.5)
+PigPuffer: max 102; >3 2.9%; media peor 1.33; 17.8 ms/cuadro (viejo 17.4)
+Viejo (VT convierte en el pool del cliente): diff 0.
