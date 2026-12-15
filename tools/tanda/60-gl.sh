@@ -35,7 +35,7 @@ if clang -O1 -w -framework OpenGL "$X/tools/tanda/gl_legacy.c" -o "$O/gl_legacy"
     || check FAIL "Perfil compatibility, funciones fijas (tipo Ajedrez)" "rc=$rc $(grep -E 'version=|centre|FAIL' "$O/gl_legacy.txt" | tr '\n' '|' | cut -c1-200)"
 else check FAIL "Perfil compatibility, funciones fijas (tipo Ajedrez)" "no compila: $(head -1 "$O/gl_legacy-build.txt")"; fi
 
-boot=$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+).*/\1/')
+boot=$(sysctl -n kern.boottime | sed -E 's/.*[{] sec = ([0-9]+).*/\1/')
 # by mtime in seconds against the boot (find -newermt with a formatted date counted reports from days before)
 nc=0; for f in ~/Library/Logs/DiagnosticReports/Chess-*.ips; do [ -f "$f" ] && [ "$(stat -f %m "$f")" -ge "$boot" ] && nc=$((nc + 1)); done
 [ "${nc:-0}" = 0 ] && check PASS "Ajedrez sin caídas este arranque" "0 informes Chess-*.ips" \
