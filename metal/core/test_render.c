@@ -1843,7 +1843,7 @@ int main(void)
      * (2 x 56 B, unsymbolized frames) as leaked. Keeping the module loaded leaves it reachable; elsewhere this is
      * a no-op. Nothing of nvg-core is involved (the same run reports nothing with the module kept). */
     (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_render" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_render", NULL, 0 };
     D = nvg_device_create(&info, why, sizeof why);
     if (!D) {
         printf("test_render: no Vulkan 1.3 device here (%s): render tests skipped\n", why);

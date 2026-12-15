@@ -442,7 +442,7 @@ int main(void)
 {
     regions();
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0x10de, 0, "test_device" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0x10de, 0, "test_device", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (getenv("NVG_TEST_ANY_VENDOR") || !d) {
         if (d) nvg_device_destroy(d);
@@ -529,7 +529,7 @@ int main(void)
         }
     }
     /* refusals are reasons, never a fallback */
-    struct nvg_device_info none = { vkGetInstanceProcAddr, 0x1234, 0, "test_device" };
+    struct nvg_device_info none = { vkGetInstanceProcAddr, 0x1234, 0, "test_device", NULL, 0 };
     CHECK(nvg_device_create(&none, why, sizeof why) == NULL && strstr(why, "0x1234"));
     printf("test_device: %d checks, %d failures\n", checks, failures);
     return failures != 0;

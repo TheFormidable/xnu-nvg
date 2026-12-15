@@ -162,7 +162,7 @@ static unsigned holds_out(void)
 static struct nvg_device *mk_device(struct nvg_cq **q, uint64_t reader_timeout_ns)
 {
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_xproc" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_xproc", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) { fprintf(stderr, "test_present_xproc (%s): no device: %s\n", who, why); return NULL; }
     VkResult vr;

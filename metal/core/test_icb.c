@@ -475,7 +475,7 @@ int main(void)
 {
     char why[256];
     (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);   /* as test_render's main: lavapipe's thread state */
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_icb" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_icb", NULL, 0 };
     D = nvg_device_create(&info, why, sizeof why);
     if (!D) {
         printf("test_icb: no Vulkan 1.3 device here (%s): ICB tests skipped\n", why);

@@ -170,7 +170,7 @@ int main(void)
     (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
     setenv("NVG_TESSELLATION", "1", 1);
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_tess" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_tess", NULL, 0 };
     if (!(D = nvg_device_create(&info, why, sizeof why))) { printf("test_tess: no Vulkan 1.3 device (%s)\n", why); return 0; }
     if (!nvg_device_caps(D)->tess_layout) { printf("test_tess: no tessellationShader here: skipped\n"); nvg_device_destroy(D); return 0; }
     gdpa = nvg_device_gdpa(D);

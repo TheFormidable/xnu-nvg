@@ -249,7 +249,7 @@ int main(int argc, char **argv)
     int frames = check ? 50 : argc > 1 ? atoi(argv[1]) : 2000;
     (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
     char why[256];
-    struct nvg_device_info info = { count_gipa, 0, 0, "bench_frame" };
+    struct nvg_device_info info = { count_gipa, 0, 0, "bench_frame", NULL, 0 };
     if (!(D = nvg_device_create(&info, why, sizeof why))) { printf("bench_frame: no Vulkan 1.3 device (%s)\n", why); return 0; }
     gdpa = nvg_device_gdpa(D);
     if (nvg_texture_package_init(D)) DIE("textures package");
