@@ -67,6 +67,7 @@ struct nv_ctx {
     EGLContext ctx;
     EGLSurface pb;
     int w, h, aw, ah, presents, cfg, failed, depth, draw_default, read_default;
+    int legacy;                         /* NVIDIA's compatibility profile: pixel transfer state exists */
     double scale;                       /* drawable pixels per CGS surface unit, 0 until known */
     GLuint fbo, rb_color, rb_depth;     /* NVIDIA side: framebuffer 0 */
     int samples;                        /* the pixel format's (kCGLPFASamples): framebuffer 0 multisampled, resolved */
@@ -194,6 +195,9 @@ static int nv_open(void)
     *(void **) &gl_bind_buffer = (void *) nvg_egl_resolve("glBindBuffer");
     *(void **) &gl_buffer_storage_mem = (void *) nvg_egl_resolve("glBufferStorageMemEXT");
     *(void **) &gl_pixel_storei = (void *) nvg_egl_resolve("glPixelStorei");
+    *(void **) &gl_pixel_transferf = (void *) nvg_egl_resolve("glPixelTransferf");   /* compatibility only */
+    *(void **) &gl_pixel_transferi = (void *) nvg_egl_resolve("glPixelTransferi");
+    *(void **) &gl_get_floatv = (void *) nvg_egl_resolve("glGetFloatv");
     *(void **) &gl_finish = (void *) nvg_egl_resolve("glFinish");
     g_have_se = nvg_runtime_surface(rt, &g_se) == NVG_OK && g_se.vram_fd && g_se.refresh && g_se.dirty && gl_create_mem &&
                 gl_delete_mem && gl_import_fd && gl_gen_buffers && gl_delete_buffers && gl_bind_buffer &&
@@ -576,23 +580,83 @@ static GLenum binding_of(GLenum target)
 {
     return target == GL_TEXTURE_RECTANGLE ? GL_TEXTURE_BINDING_RECTANGLE : GL_TEXTURE_BINDING_2D;
 }
+/* Our own pixel transfers (present, IOSurface textures) run in the app's NVIDIA context, so the app's pixel store and,
+ * in a compatibility profile, its pixel transfer state apply to them: an app's GL_PACK_SWAP_BYTES, skip or alignment,
+ * a bound pack/unpack buffer or a scale/bias/map would rewrite or misplace the frame, and pushes NVIDIA's pixel path
+ * off the GPU copy (K1 15-dic: Chess crashed in eglcore's memcpy of the whole present buffer from address 0). Each
+ * transfer runs with GL's defaults plus its own row length and buffer, and puts the app's state back. */
+#ifndef GL_MAP_COLOR
+#define GL_MAP_COLOR 0x0D10
+#endif
+struct px_state {
+    int pack, legacy;
+    GLint buf, v[8], map;
+    GLfloat sb[8];
+};
+static const GLenum px_pack[8] = { GL_PACK_ROW_LENGTH, GL_PACK_ALIGNMENT, GL_PACK_SKIP_PIXELS, GL_PACK_SKIP_ROWS,
+                                   GL_PACK_SWAP_BYTES, GL_PACK_LSB_FIRST, GL_PACK_IMAGE_HEIGHT, GL_PACK_SKIP_IMAGES };
+static const GLenum px_unpack[8] = { GL_UNPACK_ROW_LENGTH, GL_UNPACK_ALIGNMENT, GL_UNPACK_SKIP_PIXELS,
+                                     GL_UNPACK_SKIP_ROWS, GL_UNPACK_SWAP_BYTES, GL_UNPACK_LSB_FIRST,
+                                     GL_UNPACK_IMAGE_HEIGHT, GL_UNPACK_SKIP_IMAGES };
+static const GLint px_default[8] = { 0, 4, 0, 0, 0, 0, 0, 0 };
+static const GLenum px_scale_bias[8] = { 0x0D14, 0x0D15, 0x0D18, 0x0D19, 0x0D1A, 0x0D1B, 0x0D1C, 0x0D1D };
+static void (*gl_pixel_transferf)(GLenum, GLfloat);
+static void (*gl_pixel_transferi)(GLenum, GLint);
+static void (*gl_get_floatv)(GLenum, GLfloat *);
+static void px_begin(struct px_state *s, int pack, GLuint buf, GLint row_length)
+{
+    const GLenum *n = pack ? px_pack : px_unpack;
+    s->pack = pack;
+    s->legacy = t_cur && t_cur->legacy && gl_pixel_transferf && gl_pixel_transferi && gl_get_floatv;
+    gl_get_integerv(pack ? GL_PIXEL_PACK_BUFFER_BINDING : GL_PIXEL_UNPACK_BUFFER_BINDING, &s->buf);
+    for (int i = 0; i < 8; i++) {
+        gl_get_integerv(n[i], &s->v[i]);
+        const GLint want = i ? px_default[i] : row_length;
+        if (s->v[i] != want)
+            gl_pixel_storei(n[i], want);
+    }
+    gl_bind_buffer(pack ? GL_PIXEL_PACK_BUFFER : GL_PIXEL_UNPACK_BUFFER, buf);
+    if (!s->legacy)
+        return;
+    gl_get_integerv(GL_MAP_COLOR, &s->map);
+    if (s->map)
+        gl_pixel_transferi(GL_MAP_COLOR, 0);
+    for (int i = 0; i < 8; i++) {
+        gl_get_floatv(px_scale_bias[i], &s->sb[i]);
+        const GLfloat want = i & 1 ? 0.0f : 1.0f;   /* scale 1, bias 0 */
+        if (s->sb[i] != want)
+            gl_pixel_transferf(px_scale_bias[i], want);
+    }
+}
+static void px_end(const struct px_state *s, GLint row_length)
+{
+    const GLenum *n = s->pack ? px_pack : px_unpack;
+    for (int i = 0; i < 8; i++)
+        if (s->v[i] != (i ? px_default[i] : row_length))
+            gl_pixel_storei(n[i], s->v[i]);
+    gl_bind_buffer(s->pack ? GL_PIXEL_PACK_BUFFER : GL_PIXEL_UNPACK_BUFFER, (GLuint) s->buf);
+    if (!s->legacy)
+        return;
+    if (s->map)
+        gl_pixel_transferi(GL_MAP_COLOR, s->map);
+    for (int i = 0; i < 8; i++)
+        if (s->sb[i] != (i & 1 ? 0.0f : 1.0f))
+            gl_pixel_transferf(px_scale_bias[i], s->sb[i]);
+}
+
 /* surface -> texture (bound to t->target); NVIDIA's context current */
 static int iost_copy_in(struct nv_iost *t)
 {
     uint32_t st = UINT32_MAX;
     if (g_se.refresh(t->id, t->plane, t->bytes, &st, &t->block) || st)
         return 0;
-    GLint ub = 0, rl = 0, al = 0;
-    gl_get_integerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &ub);
-    gl_get_integerv(GL_UNPACK_ROW_LENGTH, &rl);
-    gl_get_integerv(GL_UNPACK_ALIGNMENT, &al);
-    gl_bind_buffer(GL_PIXEL_UNPACK_BUFFER, t->pbo);
-    gl_pixel_storei(GL_UNPACK_ROW_LENGTH, (GLint) (t->row / (size_t) t->bpp));
+    struct px_state ps;
+    const GLint rl = (GLint) (t->row / (size_t) t->bpp);
+    px_begin(&ps, 0, t->pbo, rl);
     gl_pixel_storei(GL_UNPACK_ALIGNMENT, 1);
     gl_tex_sub_image2d(t->target, 0, 0, 0, t->w, t->h, t->fmt, t->type, NULL);
-    gl_pixel_storei(GL_UNPACK_ALIGNMENT, al);
-    gl_pixel_storei(GL_UNPACK_ROW_LENGTH, rl);
-    gl_bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint) ub);
+    gl_pixel_storei(GL_UNPACK_ALIGNMENT, 4);
+    px_end(&ps, rl);
     t->seed = IOSurfaceGetSeed(t->surf);
     return 1;
 }
@@ -605,11 +669,10 @@ static int iost_copy_out(struct nv_ctx *c, const char *why)
         any |= g_iost[i].surf && g_iost[i].attached;
     if (!any)
         return 0;
-    GLint rf = 0, pb = 0, rl = 0, al = 0;
+    GLint rf = 0;
+    struct px_state ps;
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
-    gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pb);
-    gl_get_integerv(GL_PACK_ROW_LENGTH, &rl);
-    gl_get_integerv(GL_PACK_ALIGNMENT, &al);
+    px_begin(&ps, 1, 0, 0);
     if (!c->cfbo)
         gl_gen_fb(1, &c->cfbo);
     gl_bind_fb(GL_READ_FRAMEBUFFER, c->cfbo);
@@ -636,9 +699,9 @@ static int iost_copy_out(struct nv_ctx *c, const char *why)
         n++;
     }
     gl_fb_tex2d(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
-    gl_pixel_storei(GL_PACK_ROW_LENGTH, rl);
-    gl_pixel_storei(GL_PACK_ALIGNMENT, al);
-    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint) pb);
+    gl_pixel_storei(GL_PACK_ROW_LENGTH, 0);
+    gl_pixel_storei(GL_PACK_ALIGNMENT, 4);
+    px_end(&ps, 0);
     gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
     if (!n)
         return 0;
@@ -1370,6 +1433,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         const int legacy = av && av[0] && av[0] < '3';
         LOG("NVGGL NVIDIA %p: Apple's context is \"%s\", NVIDIA's %s profile", (void *) cgl, av ? av : "",
             legacy ? "compatibility" : "core");
+        c->legacy = legacy;
         if (!make_context(c, legacy) || (!c->offscreen && !size_fbo(c, w, h, from))) {
             LOG("NVGGL NVIDIA FAIL %p %dx%d: stays Apple's", (void *) cgl, w, h);
             c->failed = 1;
@@ -1555,16 +1619,13 @@ static GLuint frame_source(struct nv_ctx *c)
 /* NVIDIA's frame into the surface: the GPU copies framebuffer 0 into the pack buffer over its video memory */
 static GLenum zc_write(struct nv_ctx *c)
 {
-    GLint fb = 0, pb = 0, rl = 0;
+    GLint fb = 0;
+    struct px_state ps;
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
-    gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pb);
-    gl_get_integerv(GL_PACK_ROW_LENGTH, &rl);
     gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
-    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, c->pbo);
-    gl_pixel_storei(GL_PACK_ROW_LENGTH, (GLint) (c->zrow / 4));
+    px_begin(&ps, 1, c->pbo, (GLint) (c->zrow / 4));
     gl_read_pixels(0, 0, c->w, c->h, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
-    gl_pixel_storei(GL_PACK_ROW_LENGTH, rl);
-    gl_bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint) pb);
+    px_end(&ps, (GLint) (c->zrow / 4));
     gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
     gl_finish();
     GLenum e = gl_get_error();
@@ -1610,8 +1671,11 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     } else {
         GLint fb = 0;
         gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
+        struct px_state ps;
         gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
+        px_begin(&ps, 1, 0, 0);
         gl_read_pixels(0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
+        px_end(&ps, 0);
         gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
         ne = gl_get_error();
         if (!c->tex) {
