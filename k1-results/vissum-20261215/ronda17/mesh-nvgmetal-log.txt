@@ -1,0 +1,3 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-14 22:51:42.650 Df nvgmetal_render[4904:6bd2] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-14 22:52:08.027 Df nvgmetal_render[5255:701f] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)

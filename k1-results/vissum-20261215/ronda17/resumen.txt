@@ -1,0 +1,10 @@
+vissum ronda 17, 2026-12-15: HEAD 83ab5436, air2nvvm PASS, NVGMETAL_BUILD PASS a1f9a6a6ae7d38d7, caché de pipelines vaciada (render, compute, icb); runtime de wt-diario/build (libnvg_vulkan, libnvg_nvml y manifiestos idénticos)
+rog: FAIL pipeline rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0), igual sin y con NVG_MESH
+amplification: sin resultado: tras barycentrics 0/4096 (supportsShaderBarycentricCoordinates 1) el proceso muere con SIGILL (EXC_BAD_INSTRUCTION, rip=rbp=0x11f396db0, salto a memoria no ejecutable, sin backtrace) al empezar amplification; render rc=4, sin línea NVGMETAL_RENDER; mismo crash con NVG_MESH=1 (mesh no llega a ejecutarse). Informes en crash-render-*.ips
+stagein: PASS pipeline probe_stagein ok, stagein 0 of 1024 wrong
+dylib: FAIL linked y preloaded: Undefined symbol(s) for architecture air64: _Z15probe_dyn_scalef referenced from probe_dyn (user library); ya no aborta
+vft: PASS pipeline probe_vft ok (supportsFunctionPointers 0), vft 0 of 300 wrong; simdmat 0/64
+compute: NVGMETAL_COMPUTE FAIL 38/40 (solo dylib linked y preloaded), rc=1
+icb raster: sin resultado: render pipeline ok, compute pipeline ok, secciones hasta refusals PASS; abort NSInvalidArgumentException -[MTLIndirectCommandBufferDescriptor setInheritCullMode:]: unrecognized selector (la sonda llama a un selector que este macOS no tiene), rc=6, sin línea NVGMETAL_ICB
+audit3 (wt-audit, 83ab5436): build_audit.sh PASS, 6 declaraciones AIR; audit3.air, audit3.ll, air-decls3.txt copiados a fixtures/audit-src
+Xid 0 (el xid=1 de los env es una línea apfs "tx_flush ... xid", no NVRM); k1_xid_assert_lines 0 antes y después; guard rc=0 en las cuatro; WindowServer pid 159 sin cambios. Nota: otra tarea tenía AngryBirdsReloaded en marcha a la vez
