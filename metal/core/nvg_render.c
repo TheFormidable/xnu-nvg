@@ -635,6 +635,7 @@ struct rcmd {
     struct nvg_depth_stencil_desc ds;
     VkViewport viewport[NVG_RENDER_VIEWPORTS]; VkRect2D scissor[NVG_RENDER_VIEWPORTS];
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
+    int restart_off;            /* setPrimitiveRestartEnabled:NO (GL): strips do not restart */
     float bias, slope, bias_clamp, blend[4];
     uint32_t dyn_dirty;   /* DYN_*: the groups of dynamic state to record before the next draw */
     struct nvg_draw_cache dc;
@@ -849,7 +850,7 @@ static void state_defaults(struct rcmd *x)
     nvg_depth_stencil_default(&x->ds);
     x->viewport[0] = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
     x->scissor[0] = (VkRect2D){ { 0, 0 }, x->extent }; x->vp_empty = 0; x->nvp = 1; x->nsc = 1;
-    x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP;
+    x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP; x->restart_off = 0;
     x->bias = x->slope = x->bias_clamp = 0; x->ref_front = x->ref_back = 0;
     memset(x->blend, 0, sizeof x->blend);
     memset(x->s, 0, sizeof x->s);
@@ -1546,6 +1547,14 @@ void nvg_render_set_cull(struct nvg_cmd *c, uint32_t m)
     if (m > NVG_CULL_BACK) { nvg_cmd_fail(c, -1, "setCullMode %u", m); return; }
     x->cull = m; x->dyn_dirty |= DYN_RASTER;
 }
+/* MTLRenderCommandEncoderSPI setPrimitiveRestartEnabled:index: (Apple's GL renderer: off, GL's default, at each pass):
+ * Metal restarts strips at the all-ones index always; Vulkan only at that index too, so the index itself is not ours */
+void nvg_render_set_primitive_restart(struct nvg_cmd *c, int on)
+{
+    struct rcmd *x = enc(c, "setPrimitiveRestartEnabled");
+    if (!x) return;
+    x->restart_off = !on;
+}
 void nvg_render_set_winding(struct nvg_cmd *c, uint32_t w)
 {
     struct rcmd *x = enc(c, "setFrontFacingWinding");
@@ -2066,7 +2075,7 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
         if (use_add(x, &fu)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }
     } else if (!mesh) {
     int er;
-    uint32_t restart = ib && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
+    uint32_t restart = ib && !x->restart_off && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
     if (nvg_draw_cache_topology(&x->dc, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
     else x->st.binds_skipped++;
     if (er) r->CmdSetPrimitiveRestartEnable(cb, restart ? VK_TRUE : VK_FALSE);

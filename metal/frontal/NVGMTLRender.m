@@ -842,6 +842,25 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     nvg_render_set_scissors(_c, a, m);
 }
 - (void)setCullMode:(MTLCullMode)m { nvg_render_set_cull(_c, (uint32_t)m); }
+/* MTLRenderCommandEncoderSPI (Apple's GL renderer, at the start of each pass): GL's restart switch for strips; Vulkan, as
+ * Metal, restarts only at the all-ones index of the index type */
+- (void)setPrimitiveRestartEnabled:(BOOL)on index:(NSUInteger)index
+{
+    nvg_render_set_primitive_restart(_c, on);
+    if (on && index != 0xffffu && index != 0xffffffffu) {
+        static int said;
+        if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED)) NVGMTLLog("setPrimitiveRestartEnabled: index 0x%lx: strips restart at the all-ones index only", (unsigned long)index);
+    }
+}
+/* MTLRenderCommandEncoderSPI: 0 = first vertex (Metal's), 1 = last (GL's). The GL renderer sends 1 only when its device
+ * profile says the encoder takes it, which this device does not claim: it rewrites the index buffers itself then */
+- (void)setProvokingVertexMode:(NSUInteger)mode
+{
+    if (mode) {
+        static int said;
+        if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED)) NVGMTLLog("setProvokingVertexMode:%lu: the first vertex provokes (no last-vertex claim)", (unsigned long)mode);
+    }
+}
 - (void)setFrontFacingWinding:(MTLWinding)w { nvg_render_set_winding(_c, (uint32_t)w); }
 - (void)setTriangleFillMode:(MTLTriangleFillMode)m { nvg_render_set_fill(_c, (uint32_t)m); }
 - (void)setDepthClipMode:(MTLDepthClipMode)m { nvg_render_set_depth_clip(_c, (uint32_t)m); }
