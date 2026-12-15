@@ -17,3 +17,12 @@ Por norma de Isaac, todo lo que pide reiniciar o cerrar sesión entra en un solo
 | 8 | Traza P3 en vivo (`NVG_P3_TRACE`) para el parpadeo si sigue | a04104f | Fichero live `NVG_P3_TRACE=0` y log de presentation |
 
 El camino BGRA propio de NVGVideo sigue en opt-in (`NVGVIDEO_BGRA=1`), porque colgaba el vídeo (a35f106).
+
+## Piezas de build/siguiente
+- NVGRM: compilar con `--uvm` sobre claude/nvga-24H241, como nvgrm-k1plan3, para que CUDA arranque ("xnvg-uvm" no puede salir como absent). La prueba es `tools/tanda/70-cuda.sh` (hilo de CUDA, cuc10).
+- Pruebas automáticas por hilo (tools/tanda/README.md):
+  - 10/20/30: RMP/FBR/ACC.
+  - 40/45: AIR/MTL (rechazos).
+  - 50: sondas de MTL y vídeo.
+  - 60: GL.
+  - 70: CUDA.

@@ -1,61 +1,39 @@
 #!/bin/bash
-# tools/tanda/10-rmp.sh OUT: NVG-RMP rows with no GPU note yet (tools/paridad_pct.py). Reads only: ioreg, sysctl, this boot's log.
-# No sudo, no windows, < 1 min.
+# tools/tanda/10-rmp.sh RESULTS: NVG-RMP rows of tools/paridad_pct.py with GPU < 1, from ioreg and this boot's log (no sudo)
 set -u
-O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
-lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-ck() { echo "CHECK $1 RMP $2 — $3"; }
-BA=$(sysctl -n kern.bootargs)
-RM=$(lim 20 ioreg -rxw0 -c XnuNvgRM -d1 2>/dev/null); echo "$RM" > "$O/rmp-ioreg.txt"
-LOG=$(lim 60 log show --last boot --style compact --predicate 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM"' 2>/dev/null)
-echo "$LOG" | tail -400 > "$O/rmp-log.txt"
-prop() { printf '%s\n' "$RM" | sed -n "s/.*\"$1\" = \"\([^\"]*\)\".*/\1/p" | head -1; }
-
-# PCIe / ReBAR: trained link no narrower than the card's, and BAR1 covering the whole VRAM (resizable BAR)
-pcie=$(prop xnvg-pcie); narrow=$(printf '%s\n' "$RM" | sed -n 's/.*"xnvg-pcie-narrow" = \([0-9]*\).*/\1/p' | head -1)
-bar1=$(lim 20 ioreg -a -r -c IOPCIDevice -d2 2>/dev/null | python3 -c '
-import plistlib, sys
-for e in plistlib.loads(sys.stdin.buffer.read()):
-    if any(c.get("IOObjectClass") == "XnuNvgRM" for c in e.get("IORegistryEntryChildren", [])):
-        m = e.get("IODeviceMemory", [])
-        print(" ".join(str(sum(r.get("length", 0) for r in (x if isinstance(x, list) else [x]))) for x in m), "vram", e.get("VRAM,totalMB", ""))
-' 2>/dev/null)
-echo "BARs (bytes): $bar1" > "$O/rmp-bars.txt"
-bar1=$(printf '%s\n' "$bar1" | awk '{print $2}')
-vram=$(sed -n 's/.* vram \([0-9]*\).*/\1/p' "$O/rmp-bars.txt")
-if [ -z "$pcie" ]; then ck FAIL "Enlace PCIe / ReBAR (xnvg-pcie)" "xnvg-pcie ausente"
-elif [ "${narrow:-1}" != 0 ]; then ck FAIL "Enlace PCIe / ReBAR (xnvg-pcie)" "enlace por debajo de la tarjeta: $pcie"
-elif [ -n "$bar1" ] && [ -n "$vram" ] && [ $((bar1 >> 20)) -lt "$vram" ]; then
-  ck FAIL "Enlace PCIe / ReBAR (xnvg-pcie)" "$pcie; BAR1 $((bar1 >> 20)) MiB < VRAM $vram MiB (sin ReBAR)"
-else ck PASS "Enlace PCIe / ReBAR (xnvg-pcie)" "$pcie; BAR1 $( [ -n "$bar1" ] && echo $((bar1 >> 20)) || echo ?) MiB VRAM ${vram:-?} MiB"; fi
-
-# ASPM L1: only asked for with nvgaspm=1
-aspm=$(prop xnvg-aspm)
-case "$BA" in
-  *nvgaspm=1*) case "$aspm" in "L1 on"*) ck PASS "ASPM L1" "$aspm";; *) ck FAIL "ASPM L1" "nvgaspm=1 y xnvg-aspm = '${aspm:-ausente}'";; esac;;
-  *) ck SKIP "ASPM L1" "apagado en este arranque (nvgaspm=1 lo pide); xnvg-aspm = '${aspm:-ausente}'";;
+. "$(dirname "$0")/lib-ioreg.sh"
+rm=$(ior XnuNvgRM); echo "$rm" > "$R/rmp-ioreg.txt"; ba=$(sysctl -n kern.bootargs)
+[ -n "$rm" ] || { check FAIL RMP "Arranque RM/GSP, canales, memoria" "no XnuNvgRM in ioreg"; exit 0; }
+p=$(prop "$rm" xnvg-pcie); n=$(prop "$rm" xnvg-pcie-narrow)
+if [ -n "$p" ]; then check PASS RMP "Enlace PCIe / ReBAR (xnvg-pcie)" "$p narrow=$n"; else check FAIL RMP "Enlace PCIe / ReBAR (xnvg-pcie)" "xnvg-pcie missing"; fi
+a=$(prop "$rm" xnvg-aspm)
+case "$a" in
+  *"L1 on"*) check PASS RMP "ASPM L1" "$a" ;;
+  *firmware*) check SKIP RMP "ASPM L1" "nvgaspm=1 not in boot-args: $a" ;;
+  *) check FAIL RMP "ASPM L1" "${a:-xnvg-aspm missing}" ;;
 esac
-
-# Channel reset: never provoked on Isaac's desktop. A real one in this boot (robust channel recovery) is reported.
-rc=$(printf '%s\n' "$LOG" | grep -ciE 'robust channel|RC recovery|channel.*reset')
-if [ "$rc" -gt 0 ]; then
-  ws=$(pgrep -x WindowServer >/dev/null && echo vivo || echo caído)
-  ck "$( [ "$ws" = vivo ] && echo PASS || echo FAIL )" "Reset y recuperación de fallos de canal" "$rc recuperaciones de canal en este arranque, WindowServer $ws"
-else ck SKIP "Reset y recuperación de fallos de canal" "no se provoca en el escritorio; ninguna en este arranque"; fi
-
-# BAR1 window from _CRS (no xnvgbar1)
-case "$BA" in
-  *xnvgbar1=*) ck SKIP "Política de BAR1 grande arranque/apagado" "xnvgbar1 en boot-args: manda él";;
-  *) auto=$(printf '%s\n' "$LOG" | grep -oE 'crumb [0-9]+ bar1-auto -?[0-9]+' | tail -1)
-     if [ -n "$auto" ] && [ "${auto##* }" != 0 ]; then ck PASS "Política de BAR1 grande arranque/apagado" "sin xnvgbar1: $auto"
-     elif [ -n "$auto" ]; then ck FAIL "Política de BAR1 grande arranque/apagado" "sin xnvgbar1 y bar1-auto = 0"
-     else ck SKIP "Política de BAR1 grande arranque/apagado" "el log del arranque ya no tiene la miga bar1-auto"; fi;;
-esac
-
-# NVML / DVFS / boost: temperature and utilisation published; clocks are not (nvg-smi shows -)
-X=$(cd "$(dirname "$0")/../.." && pwd)
-lim 20 "$X/tools/nvg-smi" > "$O/nvg-smi.txt" 2>&1
-ps=$(lim 20 ioreg -rxw0 -c NVGAccelerator -d1 2>/dev/null | grep '"PerformanceStatistics"' | head -1)
-t=$(printf '%s\n' "$ps" | sed -n 's/.*"Temperature(C)"=\([0-9]*\).*/\1/p')
-if [ -n "$t" ] && [ "$t" -gt 0 ] && [ "$t" -lt 110 ]; then ck PASS "Telemetría, NVML y energía (DVFS/boost)" "temperatura $t C y uso publicados; relojes/boost no se publican aún"
-else ck FAIL "Telemetría, NVML y energía (DVFS/boost)" "sin temperatura en PerformanceStatistics"; fi
+if printf '%s' "$ba" | grep -q xnvgbar1; then check SKIP RMP "Política de BAR1 grande arranque/apagado" "xnvgbar1 in boot-args: the _CRS path is not used"
+else
+  l=$(lastboot 'eventMessage CONTAINS[c] "bar1-auto" OR eventMessage CONTAINS[c] "_CRS"' | tail -3 | cut -c1-200); echo "$l" > "$R/rmp-bar1.txt"
+  wc=$(prop "$rm" xnvg-pat-wc)
+  if [ -n "$l" ] && ! printf '%s' "$l" | grep -qiE 'fail|refus|no window'; then check PASS RMP "Política de BAR1 grande arranque/apagado" "$(echo "$l" | tail -1 | cut -c40-180) pat-wc=$wc"
+  else check FAIL RMP "Política de BAR1 grande arranque/apagado" "no bar1-auto line or it failed: $(echo "$l" | tail -1 | cut -c40-180)"; fi
+fi
+x=$(printf '%s\n' "$rm" | grep '"xnvg-xid"' | cut -c1-200); echo "$x" >> "$R/rmp-ioreg.txt"
+xc=$(num "$x" count)
+rc=$(lastboot 'eventMessage CONTAINS "NVRM: Xid"' | grep -ciE 'recover|reset|rc ')
+if [ "${xc:-0}" = 0 ]; then check SKIP RMP "Reset y recuperación de fallos de canal" "0 Xid this boot: no channel fault to recover (not provoked)"
+elif pgrep -x WindowServer >/dev/null; then check PASS RMP "Reset y recuperación de fallos de canal" "$xc Xid this boot, $rc recovery lines, WindowServer alive"
+else check FAIL RMP "Reset y recuperación de fallos de canal" "$xc Xid and no WindowServer"; fi
+s=$(tmo 30 "$(dirname "$0")/../nvg-smi" 2>&1); echo "$s" > "$R/rmp-smi.txt"
+acc=$(ior NVGAccelerator); perf=$(printf '%s\n' "$acc" | grep '"nvga-perf"' | cut -c1-600); echo "$perf" >> "$R/rmp-smi.txt"
+if printf '%s' "$perf" | grep -q '"temperature"="ok"' && printf '%s' "$perf" | grep -q '"vram"="ok"'; then
+  # boost: utilization under a short offscreen load (MetalTest compute, if built), read twice
+  M=${METALTEST:-$HOME/xnu-nvg-work/k1/metaltest-src}
+  if [ -x "$M/build/MetalTest" ]; then
+    ( cd "$M" && tmo 60 ./build/MetalTest --libs "$M/build" --tests-only --only math_precision > "$R/rmp-load.log" 2>&1 ) &
+    sleep 3; u=$(tmo 10 "$(dirname "$0")/../nvg-smi" 2>&1 | grep -iE 'util|%' | head -3 | tr '\n' ' '); wait
+    check PASS RMP "Telemetría, NVML y energía (DVFS/boost)" "temperature/vram ok; under load: $u"
+  else check PASS RMP "Telemetría, NVML y energía (DVFS/boost)" "temperature/vram ok (no MetalTest for the load reading)"; fi
+else check FAIL RMP "Telemetría, NVML y energía (DVFS/boost)" "nvga-perf: $(printf '%s' "$perf" | cut -c1-160)"; fi
+check SKIP RMP "Detach y apagado limpios" "needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)"

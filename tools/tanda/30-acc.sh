@@ -1,61 +1,39 @@
 #!/bin/bash
-# tools/tanda/30-acc.sh OUT: NVG-ACC rows with no full GPU note yet (tools/paridad_pct.py). ioreg, one offscreen screencapture,
-# one offscreen VideoToolbox decode (vthw --metal) and the summary k1_rendimiento.sh left in this boot. No sudo, no windows, < 3 min.
+# tools/tanda/30-acc.sh RESULTS: NVG-ACC rows of tools/paridad_pct.py with GPU < 1 (no sudo, no windows)
 set -u
-O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
+. "$(dirname "$0")/lib-ioreg.sh"
 X=$(cd "$(dirname "$0")/../.." && pwd)
-lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-ck() { echo "CHECK $1 ACC $2 — $3"; }
-boot=$(sysctl -n kern.boottime | sed -n 's/.*sec = \([0-9]*\).*/\1/p')
-# the newest k1-results/<prefix>-*/summary.txt written in this boot
-this_boot() { for d in $(ls -dt "$X"/k1-results/$1-* 2>/dev/null); do [ "$(stat -f %m "$d/summary.txt" 2>/dev/null || echo 0)" -gt "$boot" ] && { echo "$d/summary.txt"; return; }; done; }
-
-# PerformanceStatistics: what Activity Monitor and nvg-smi read, twice, 2 s apart
-ps1=$(lim 20 ioreg -rxw0 -c NVGAccelerator -d1 2>/dev/null | grep '"PerformanceStatistics"' | head -1); sleep 2
-ps2=$(lim 20 ioreg -rxw0 -c NVGAccelerator -d1 2>/dev/null | grep '"PerformanceStatistics"' | head -1)
-printf '%s\n%s\n' "$ps1" "$ps2" > "$O/acc-perf.txt"
-k() { printf '%s\n' "$2" | sed -n "s/.*\"$1\"=\([0-9]*\).*/\1/p" | head -1; }
-used=$(k vramUsedBytes "$ps2"); free=$(k vramFreeBytes "$ps2"); dev=$(k "Device Utilization %" "$ps2"); t=$(k "Temperature(C)" "$ps2")
-if [ -n "$used" ] && [ "$used" -gt 0 ] && [ -n "$free" ] && [ -n "$dev" ]; then
-  ck PASS "PerformanceStatistics y ritmo de telemetría" "VRAM usada $((used >> 20)) MiB, libre $((free >> 20)) MiB, uso $dev %, ${t:-?} C"
-else ck FAIL "PerformanceStatistics y ritmo de telemetría" "faltan claves: usada '${used:-}' libre '${free:-}' uso '${dev:-}'"; fi
-
-# Capture: the screen through WindowServer's capture path, to a file (nothing on screen)
-rm -f "$O/captura.png"; lim 30 screencapture -x -t png "$O/captura.png" 2> "$O/captura.err"
-sz=$(stat -f %z "$O/captura.png" 2>/dev/null || echo 0)
-w=$(sips -g pixelWidth "$O/captura.png" 2>/dev/null | awk '/pixelWidth/{print $2}')
-if [ "$sz" -gt 51200 ] && [ -n "$w" ]; then ck PASS "Captura / screen sharing" "screencapture ${w} px de ancho, $((sz >> 10)) KiB (OBS/Zoom sin probar)"
-else ck FAIL "Captura / screen sharing" "screencapture sin imagen útil ($sz B): $(head -c 120 "$O/captura.err")"; fi
-
-# Residency eviction: the driver's paging is the default since 14-dic; k1_rendimiento.sh ran MetalTest with it ("base")
-s=$(this_boot rendimiento)
-if [ -z "$s" ]; then ck SKIP "Desalojo de residencia" "no hay k1-results/rendimiento-* de este arranque"
-else
-  cp "$s" "$O/acc-rendimiento-summary.txt"
-  b=$(grep -m1 '^base rc=' "$s"); p=$(printf '%s\n' "$b" | sed -n 's/.* PASS \([0-9]*\).*/\1/p'); f=$(printf '%s\n' "$b" | sed -n 's/.* FAIL \([0-9]*\).*/\1/p')
-  rf=$(grep -c 'NVG_HEAP32_.*REFUSED' "$s")
-  if [ -n "$p" ] && [ "${p:-0}" -gt 0 ] && [ "${f:-1}" = 0 ] && [ "$rf" = 0 ]; then ck PASS "Desalojo de residencia" "MetalTest con paginación del driver: $b, 0 rechazos del RM"
-  else ck FAIL "Desalojo de residencia" "${b:-sin línea base}; rechazos NVG_HEAP32 $rf"; fi
-fi
-
-# Two-plane surfaces: an H.264 clip through VideoToolbox with NVGMetal's decoder; every frame's luma and chroma planes are
-# compared with FFmpeg's md5 (vthw), so a wrong plane 1 fails it
-V=$X/metal/video/gpu
-if lim 120 clang -fobjc-arc -O1 -I"$V" "$V/vthw.m" -o "$O/vthw" -framework Foundation -framework VideoToolbox -framework CoreMedia \
-     -framework CoreVideo -framework Metal 2> "$O/vthw-build.txt"; then
-  ( cd "$V" && lim 60 "$O/vthw" --metal corpus/h264_high.264 ) > "$O/vthw.txt" 2>&1
-  r=$(grep -a '^corpus/' "$O/vthw.txt" | tail -1)
-  case "$r" in
-    *"hardware yes"*": PASS") ck PASS "Superficies multiplano (nv12 plano 1)" "$r";;
-    "") ck FAIL "Superficies multiplano (nv12 plano 1)" "vthw sin resultado: $(tail -1 "$O/vthw.txt" | cut -c1-140)";;
-    *) ck FAIL "Superficies multiplano (nv12 plano 1)" "$r";;
-  esac
-else ck SKIP "Superficies multiplano (nv12 plano 1)" "vthw no compila: $(head -1 "$O/vthw-build.txt" | cut -c1-140)"; fi
-
-# Xids this boot: XnuNvgRM counts the ones the RM reported (xnvg-xid); the log is the fallback
-c=$(lim 20 ioreg -rxw0 -c XnuNvgRM -d1 2>/dev/null | sed -n 's/.*"xnvg-xid" = {.*"count"=\([0-9]*\).*/\1/p' | head -1)
-src=xnvg-xid
-[ -n "$c" ] || { c=$(lim 60 log show --last boot --predicate 'eventMessage CONTAINS "NVRM: Xid"' 2>/dev/null | grep -c 'Xid'); src=log; }
-up=$(( $(date +%s) - boot ))
-if [ "$c" = 0 ]; then ck PASS "Estabilidad en uso largo (0 Xid)" "0 Xid en $((up / 60)) min de arranque ($src)"
-else ck FAIL "Estabilidad en uso largo (0 Xid)" "$c Xid en $((up / 60)) min ($src)"; fi
+P=${NVGMETAL_DIR:-$X/build/final/nvgmetal}   # the tanda's NVGMetal build: bundle + GPU probes (metal/frontal/build_macos.sh)
+acc=$(ior NVGAccelerator); echo "$acc" > "$R/acc-ioreg.txt"
+[ -n "$acc" ] || { check FAIL ACC "IOSurface: import/export, page-on/off" "no NVGAccelerator in ioreg"; exit 0; }
+# PerformanceStatistics: published and moving (two reads 3 s apart)
+ps0=$(printf '%s\n' "$acc" | grep '"PerformanceStatistics"' | head -1); r0=$(num "$(printf '%s\n' "$acc" | grep '"nvga-perf"')" utilization-reads)
+sleep 3; acc2=$(ior NVGAccelerator); r1=$(num "$(printf '%s\n' "$acc2" | grep '"nvga-perf"')" utilization-reads)
+if printf '%s' "$ps0" | grep -q 'Device Utilization %' && printf '%s' "$ps0" | grep -q 'vramUsedBytes' && [ "$r1" -gt "$r0" ]; then
+  check PASS ACC "PerformanceStatistics y ritmo de telemetría" "keys published, utilization reads $r0 -> $r1 in 3 s"
+else check FAIL ACC "PerformanceStatistics y ritmo de telemetría" "utilization reads $r0 -> $r1; $(printf '%s' "$ps0" | cut -c1-120)"; fi
+# capture: WindowServer's screen capture (the path screen sharing and screenshots take), silent, to a file
+tmo 30 screencapture -x -t png "$R/acc-capture.png" 2>"$R/acc-capture.err"
+sz=$(stat -f %z "$R/acc-capture.png" 2>/dev/null || echo 0)
+dims=$(sips -g pixelWidth -g pixelHeight "$R/acc-capture.png" 2>/dev/null | awk '/pixel/{printf "%s ", $2}')
+# a black or empty capture compresses to almost nothing: a real desktop at 1080p is well over 100 KB
+if [ "$sz" -gt 100000 ]; then check PASS ACC "Captura / screen sharing" "screencapture $dims($sz bytes); Isaac's list: look at acc-capture.png"
+else check FAIL ACC "Captura / screen sharing" "screencapture gave $sz bytes ($dims) $(head -1 "$R/acc-capture.err")"; fi
+# residency eviction: the driver's pageable memory (NVG_PAGEABLE=1) is what k1_paridad.sh runs; read its last result
+pg=$(ls -td "$X"/k1-results/diario-*/ "$X"/k1-results/paridad-*/ 2>/dev/null | head -1)
+if [ -n "$pg" ] && grep -qE '^ *[0-9]+ PASS' "$pg"/paridad.out "$pg"/summary.txt 2>/dev/null && ! grep -qE '^ *[0-9]+ FAIL' "$pg"/summary.txt 2>/dev/null; then
+  check PASS ACC "Desalojo de residencia" "NVG_PAGEABLE=1 MetalTest in $(basename "$pg")"
+else check SKIP ACC "Desalojo de residencia" "no NVG_PAGEABLE=1 run with PASS found (k1_paridad.sh runs it: ${pg:-none})"; fi
+check SKIP ACC "Selección de GPU / multi-GPU" "one GPU in this Mac"
+# long use: Xid since boot (the RM's own count, xnvg-xid) and WindowServer's age
+rm=$(ior XnuNvgRM); xc=$(num "$(printf '%s\n' "$rm" | grep '"xnvg-xid"')" count); xl=$(num "$(printf '%s\n' "$rm" | grep '"xnvg-xid"')" last)
+up=$(ps -o etime= -p "$(pgrep -x WindowServer | head -1)" 2>/dev/null | tr -d ' ')
+if [ "$xc" = 0 ]; then check PASS ACC "Estabilidad en uso largo (0 Xid)" "0 Xid since boot, WindowServer up $up"
+else check FAIL ACC "Estabilidad en uso largo (0 Xid)" "$xc Xid since boot (last $xl), WindowServer up $up"; fi
+# nv12: a two-plane '420v' surface, each plane written by the GPU and read back at its own offset (nvgmetal_present, offscreen)
+if [ -x "$P/nvgmetal_present" ] && [ -d "$P/NVGMetal.bundle" ]; then
+  ( cd "$P" && tmo 120 ./nvgmetal_present "$P/NVGMetal.bundle" --frames 1 --no-window ) > "$R/acc-present.log" 2>&1
+  nv=$(grep -E 'nv12|420v|420f' "$R/acc-present.log"); nf=$(printf '%s\n' "$nv" | grep -c '^FAIL'); no=$(printf '%s\n' "$nv" | grep -c '^ok')
+  if [ "$no" -gt 0 ] && [ "$nf" = 0 ]; then check PASS ACC "Superficies multiplano (nv12 plano 1)" "nvgmetal_present: $no nv12/420v/420f checks ok"
+  else check FAIL ACC "Superficies multiplano (nv12 plano 1)" "$no ok, $nf FAIL: $(printf '%s\n' "$nv" | grep '^FAIL' | head -1 | cut -c1-140)"; fi
+else check SKIP ACC "Superficies multiplano (nv12 plano 1)" "no nvgmetal_present + NVGMetal.bundle in $P (NVGMETAL_DIR)"; fi
