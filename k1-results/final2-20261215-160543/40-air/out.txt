@@ -1,0 +1,13 @@
+CHECK SKIP AIR S6 — rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): 
+CHECK FAIL AIR M10 — amplification: FAIL amplification: command buffer status 5;
+CHECK FAIL AIR S7 — barycentrics: FAIL barycentrics: command buffer status 5;
+CHECK FAIL AIR S3 — stencil-export: FAIL stencil-export: command buffer status 5;
+CHECK FAIL AIR M9 — sample-positions: FAIL sample-positions 0.25: command buffer status 5;FAIL sample-positions 0.75: command buffer status 5;
+tools/tanda/lib-probes.sh: line 16:  8824 Segmentation fault: 11  env "$@" perl -e 'alarm shift; exec @ARGV' "$t" "$P/nvgmetal_$n" "$B" "$P/nvgmetal_$n.metallib" > "$log" 2>&1
+CHECK SKIP AIR M8 — stagein: not reached (rc 139; )
+CHECK SKIP AIR S4 — simdmat: not reached (rc 139; )
+CHECK SKIP AIR M5 — vft: not reached (rc 139; )
+CHECK SKIP AIR M6 — dylib: not reached (rc 139; )
+CHECK FAIL AIR S10 — audit.metal rc=1: AIRPIPES FAIL 8/10; a_lod            fragment refused: render pipeline : airpipes_vs + a_lod: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0xf69 stage=fragment words=00037f6
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 5/5
+CHECK FAIL AIR M36 — rc=1: NVGMETAL_RT FAIL 7/12

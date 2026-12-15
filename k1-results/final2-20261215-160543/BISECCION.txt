@@ -1,0 +1,10 @@
+nvgmetal_compute (todo con NVGMETAL_BUNDLE sin instalar, mismas sondas de build/final2/nvgmetal-build):
+  /Library/GPUBundles/NVGMetal.bundle (instalado)                  rc=0  NVGMETAL_COMPUTE PASS 44/44
+  build/siguiente (8b971860) sin instalar                          rc=0  NVGMETAL_COMPUTE PASS 44/44
+  build/final2 (66b195c1)                                          rc=139 (SIGSEGV en 0x43)
+  final2 con libnvg_abi de dc9055a5 (sin 66b195c)                  rc=139
+  frontal de 161ab35c (sin 485671f) + runtime dc9055a5             rc=139
+  frontal de siguiente + dylibs runtime de final2 (abi/vulkan/tls/nvml) rc=139
+  bundle final2 con el frontal de siguiente                        rc=139
+Conclusion: la caida viene del runtime (native/, entre 8b971860 y dc9055a5), no del frontal ni de 66b195c.
+La tanda descartada con el bundle instalado (build/final2/tanda-descartada-bundle-instalado) dio 47 PASS/4 FAIL/3 SKIP.
