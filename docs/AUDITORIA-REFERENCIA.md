@@ -228,6 +228,23 @@ Cada una rechaza el pipeline entero.
 
 ---
 
+## Rechazos en ejecución (K1 15-dic, todos los procesos)
+
+Fuente: `k1-results/rechazos-1215/` (log unificado de un arranque entero, 662 mensajes distintos) y `k1-results/tanda-20261215-005607/`.
+Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplican.
+
+| ID | Rechazo | Cuántos | Causa | Estado |
+|---|---|---|---|---|
+| X1 | `NVG_VM_MMAP_REFUSED` flags=0x62 (MAP_32BIT) 0xdbf00 RW y 0x2000 RWX | 2 por proceso | El filtro general tiraba el bit 0x40, incluso en la rama JIT; y en Darwin los 4 GB bajos son `__PAGEZERO` | **Hecho** 0dd2f1c: ENOMEM como Linux, que es lo que hace el llamador cuando no le cabe. En GPU (sonda de cómputo 0651b): 0 MMAP_REFUSED |
+| X2 | `NVG_VM_MMAP_REFUSED` flags=0x32 (MAP_FIXED PROT_NONE) | 20 en CUDA | libcuda vuelve a reservar un rango que ya es suyo; además, con MAP_ANON el fd 0 se rechazaba | **Hecho** 0dd2f1c: se acepta MAP_FIXED anónimo dentro de rangos del propio guest y se ignora el fd con MAP_ANON |
+| X3 | Textura A8 sobre búfer: «rows of 128 bytes, not 64» / «memory does not fit», sin ruta de copia | 343 en WindowServer (texto) | Ninguna ruta de present daba VkFormat a A8 | **Hecho** b5aabcc: A8 = R8 en P1, P2, P3 y vista de búfer. test_present 432/0. Falta verlo en pantalla |
+| X4 | ioctl 0xc0384627 (NVOS02) de clase 0x3e (NV01_MEMORY_SYSTEM), flags 0x2010/0x1010, 4 KiB, con map_fd | 4–6 por proceso Metal | Solo se admiten las clases 0x3f/0x40; el ICD tiene alternativa | Abierto: pasarlo al RM con traducción de handles, igual que register_memory. Diagnóstico en d0a2487 |
+| X5 | CONTROL 0x20810107 BINAPI (2 B) | 1 por proceso | Control privado conocido (STAGE-144) | Inofensivo: se deja |
+| X6 | CONTROL 0x1f0 SYSTEM_GET_FEATURES, 0x13a P2P_CAPS_MATRIX, 0x2080019f SKYLINE, 0x208001a3 FABRIC_PROBE, 0x2080182b C2C_INFO, 0x20810108 | 1 cada uno, en CUDA | No están en la lista de solo salida | Hilo CUDA: candidatos para el 801 de cuDevicePrimaryCtxRetain |
+| X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | Hilo paridad: el ICD sigue sin problema (0 Xid) |
+| X8 | AGDC 0x711 (6508 B) y 0x2001 (4 B) | 15 + 2 en el kernel | NVGA no los implementa | Hilo paridad (posible gamma por pipe, 75205f4f) |
+| X9 | `loginwindow`: «refusing to host the vendor closure as root» | 1 | Norma: sin ICD como root | No aplica |
+
 ## No aplica (con motivo)
 
 - Kits de macOS 10.7–14, Kepler/Maxwell/Pascal/Volta, AMD (GCN, RDNA, APUs), Intel (HD/Xe/Rocket Lake), portátiles
