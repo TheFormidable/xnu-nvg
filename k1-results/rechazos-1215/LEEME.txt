@@ -1,0 +1,6 @@
+Inventario de rechazos, arranque actual (desde 2026-12-15 01:37:29; es el arranque tras el pánico cuc11, no el de la tanda de las 00:55).
+raw.txt: salida completa de log show (2024 líneas, <20 MB, sin muestreo).
+counts.txt: n proceso mensaje normalizado (sin direcciones, handles, tiempos ni pids; con cmd/size/length/prot/flags/errno).
+familias.txt: lo mismo pero sin medidas de textura (forma del problema).
+ejemplos.txt: un ejemplo de cada mensaje con las 3 líneas anteriores.
+kernel.txt: log de NVG* filtrado por refus|reject|unsupported|denied|fail (incluye NVGMetal de usuario por el sender); kernel-counts.txt: solo lo que no es NVGMetal.
