@@ -830,6 +830,26 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 {
     for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s[i], lo[i], hi[i], r.location + i);
 }
+/* the mesh stage reads set 0 as the vertex stage does (nvg_device's mesh_layout; the two never share a pipeline) */
+- (void)setMeshTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t, i); }
+- (void)setMeshTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t[i], r.location + i);
+}
+- (void)setMeshSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, i); }
+- (void)setMeshSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], r.location + i);
+}
+- (void)setMeshSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
+{
+    set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, lo, hi, i);
+}
+- (void)setMeshSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s lodMinClamps:(const float *)lo
+                lodMaxClamps:(const float *)hi withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], lo[i], hi[i], r.location + i);
+}
 @end
 #endif
 

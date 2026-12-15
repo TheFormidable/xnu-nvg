@@ -376,16 +376,18 @@ again:;
         }
         out->glvc_len = gn;
         /* vertex and fragment stages: the resolved words from the graphics layout (pb41, models 0 and 4) */
-        if (s->has_glayout && (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT)) {
+        /* mesh stages: model 5268 (the NV mesh model) on the vertex stage's layout entries, the same in one pipeline
+         * layout for both (pb41m, k1-results/pb41m-20261215) */
+        if (s->has_glayout && (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT || stage == AIR2NVVM_MESH)) {
             char note[200] = "";
-            int fs = stage == AIR2NVVM_FRAGMENT, tes = !fs && out->info.patch_kind != 0;   /* a post-tessellation vertex function: model 2 */
+            int fs = stage == AIR2NVVM_FRAGMENT, ms = stage == AIR2NVVM_MESH, tes = !fs && !ms && out->info.patch_kind != 0;   /* a post-tessellation vertex function: model 2 */
             if (tes && !s->has_tess_layout) {
                 out->error = dup_str("nvg_shader: a post-tessellation vertex function needs the tessellation evaluation layout (nvg_shader_set_tess_layout)");
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
             }
-            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : tes ? 2 : 0, &s->glayout[fs ? 1 : tes ? 2 : 0], &s->grules, note, sizeof note, NULL)) {
-                out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : tes ? "tessellation evaluation" : "vertex", note);
+            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : ms ? 5268 : tes ? 2 : 0, &s->glayout[fs ? 1 : tes ? 2 : 0], &s->grules, note, sizeof note, NULL)) {
+                out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : ms ? "mesh" : tes ? "tessellation evaluation" : "vertex", note);
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
             }
@@ -614,8 +616,11 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                     : mv.generic || mf.generic ? "generic memory instructions"
                     /* a vertex SULD adds no state word: pb41v otab-0 (imageLoad of the storage heap) exports the same
-                     * state as without it (+0x2dc = 5 for its global loads; k1-results/pb41v-20261214/s3_states.txt) */
-                    : mv.global_store || mv.surface_store ? "a vertex stage that stores to device memory or storage textures"
+                     * state as without it (+0x2dc = 5 for its global loads; k1-results/pb41v-20261214/s3_states.txt); nor do
+                     * vertex stores: pb41vs ovst-0 (STG + SUST beside its LDG) exports +0x2dc = 5 only
+                     * (k1-results/pb41vs-20261215/s3_states.txt). A store with no global load has not been exported. */
+                    : (mv.global_store || mv.surface_store) && !mv.global_load
+                        ? "a vertex stage that stores to device memory or storage textures without loading from device memory"
                     : mf.global_store ? "a fragment stage that stores to device memory"
                     : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
     if (why) {
@@ -667,7 +672,27 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
         if (object && (r = nvg_shader_stage_nvuc(s, object, AIR2NVVM_OBJECT, rs, NULL, NULL, &o))) { res = fail_with(error, &o, r); goto done; }
         nvg_shader_twin(&f.info, rs, &twin);
         if (object) res = nvg_s3_task_pipeline(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
-        else res = nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
+        else if (s->has_glayout) {
+            /* mesh + fragment: the state words as for vertex + fragment; pb41m omesh-1 (LDG, STG, SUST, SULD, TLD) exports
+             * +0x2dc = 5 only (k1-results/pb41m-20261215/s3_states.txt) */
+            struct nvg_s3_mem mm, mf;
+            int a = nvg_s3_nvuc_memory(v.nvuc, v.nvuc_len, &mm), b = nvg_s3_nvuc_memory(f.nvuc, f.nvuc_len, &mf);
+            const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
+                            : mm.generic || mf.generic ? "generic memory instructions"
+                            : (mm.global_store || mm.surface_store) && !mm.global_load
+                                ? "a mesh stage that stores to device memory or storage textures without loading from device memory"
+                            : mf.global_store ? "a fragment stage that stores to device memory"
+                            : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+            if (why) {
+                if (error) *error = fmt("nvg_shader: no S3 export has shown the mesh pipeline state of %s", why);
+                res = VK_ERROR_FEATURE_NOT_PRESENT;
+                goto done;
+            }
+            uint8_t mst[NVG_S3_STATE_SIZE], fst[NVG_S3_STATE_SIZE];
+            nvg_s3_state_graphics_mem(mst, 0, &mm);
+            nvg_s3_state_graphics_mem(fst, 1, &mf);
+            res = nvg_s3_graphics_pipeline_state(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, mst, fst, out);
+        } else res = nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
     }
     if (res && error) {
         struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);

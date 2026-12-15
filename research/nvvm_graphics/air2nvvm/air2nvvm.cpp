@@ -482,8 +482,9 @@ struct Ctx {
   GlobalVariable *storageHeap(const TexInfo &t) {
     if (!heapRaw) fail("resource", "the heap's storage images need NVGMetal's heap (--heap-index raw)");
     // vertex: pb41v (GPU, 14-dic) measured word 42 = 0x82000 there too, the layout's word 15 (rule "layout f")
-    if (stage == "mesh" || stage == "object")
-      fail("resource", "the heap's storage images in a " + stage + " function: no record rules are measured for that stage");
+    // mesh: pb41m (GPU, 15-dic) measured the same words (model 5268 rules, the vertex ones on the same layout)
+    if (stage == "object")
+      fail("resource", "the heap's storage images in an object function: no record rules are measured for that stage");
     std::string key = t.dim + t.comp;
     GlobalVariable *&g = sheapG[key];
     if (!g) {
