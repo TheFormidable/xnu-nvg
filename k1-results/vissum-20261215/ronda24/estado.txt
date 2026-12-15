@@ -1,0 +1,12 @@
+inicio: 2026-12-15 01:41:28
+windowserver before: 159 Tue Dec 15 01:37:29 2026    
+apartado pipelines/nvgmetal_render
+apartado s3keys.bin
+render rc=1
+restaurado pipelines/nvgmetal_render
+s3keys.bin del run guardado
+restaurado s3keys.bin
+fin: 2026-12-15 01:41:31
+xid gpu lineas: 1
+windowserver after: 159 Tue Dec 15 01:37:29 2026    
+s3dump:       29 ficheros

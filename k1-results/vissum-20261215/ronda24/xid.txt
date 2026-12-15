@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 01:41:30.495 Df kernel[0:224] (apfs) tx_flush:1362: disk1 xid 138873 tx stats: # 540 owait 18 4999us finish 550 bar2 539 f 73 enter 488 fq 34 42 229us close 0us prep 305us flush 565us
