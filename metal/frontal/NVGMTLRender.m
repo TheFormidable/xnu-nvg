@@ -232,7 +232,11 @@ static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render
         }
         for (NSUInteger b = 0; b < 31; b++) {
             MTLVertexBufferLayoutDescriptor *l = vd.layouts[b];
-            if (l.stride == MTLBufferLayoutStrideDynamic) return [NSString stringWithFormat:@"vertex buffer %lu: dynamic stride (setVertexBuffer:offset:attributeStride:atIndex:) is not supported yet", (unsigned long)b];
+            if (l.stride == MTLBufferLayoutStrideDynamic) {   /* the encoder's attributeStride: (Vulkan's dynamic binding stride) */
+                if (vd.layouts[b].stepFunction != MTLVertexStepFunctionConstant) p->dynamic_stride_mask |= 1u << b;
+                p->layout[b] = (struct nvg_vertex_layout_desc){ 0, (uint32_t)l.stepFunction, (uint32_t)l.stepRate };
+                continue;
+            }
             if (l.stride > UINT32_MAX || l.stepRate > UINT32_MAX) return [NSString stringWithFormat:@"vertex buffer %lu: stride or step rate out of range", (unsigned long)b];
             p->layout[b] = (struct nvg_vertex_layout_desc){ (uint32_t)l.stride, (uint32_t)l.stepFunction, (uint32_t)l.stepRate };
         }
@@ -913,10 +917,26 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 {
     nvg_render_set_bytes(_c, NVG_RENDER_STAGE_FRAGMENT, (uint32_t)i, bytes, len);
 }
+/* dynamic strides (MTLBufferLayoutStrideDynamic in the pipeline's vertex descriptor): the stride rides with the buffer */
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
 {
-    (void)b; (void)o; (void)s;
-    [self refuse:[NSString stringWithFormat:@"setVertexBuffer:offset:attributeStride:atIndex: %lu: dynamic strides are not supported yet", (unsigned long)i]];
+    set_buf(self, NVG_RENDER_STAGE_VERTEX, b, o, i);
+    nvg_render_set_vertex_stride(_c, (uint32_t)i, s > UINT32_MAX ? UINT32_MAX : (uint32_t)s);
+}
+- (void)setVertexBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o attributeStrides:(const NSUInteger[])s
+               withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setVertexBuffer:b[k] offset:o[k] attributeStride:s[k] atIndex:r.location + k];
+}
+- (void)setVertexBufferOffset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
+{
+    nvg_render_set_offset(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, o);
+    nvg_render_set_vertex_stride(_c, (uint32_t)i, s > UINT32_MAX ? UINT32_MAX : (uint32_t)s);
+}
+- (void)setVertexBytes:(const void *)bytes length:(NSUInteger)len attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
+{
+    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
+    nvg_render_set_vertex_stride(_c, (uint32_t)i, s > UINT32_MAX ? UINT32_MAX : (uint32_t)s);
 }
 
 /* -- the mesh stage (Metal 3): its [[buffer(n)]] are set 0's, as the vertex stage's (the two never share a pipeline); object

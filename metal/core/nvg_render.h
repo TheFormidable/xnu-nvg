@@ -124,6 +124,7 @@ struct nvg_render_pipeline_desc {
     int has_vertex_descriptor;
     struct nvg_vertex_attribute_desc attr[31];
     struct nvg_vertex_layout_desc layout[31];
+    uint32_t dynamic_stride_mask;            /* bit b: buffer b's stride is MTLBufferLayoutStrideDynamic (the encoder's attributeStride:) */
     int per_sample;                          /* the fragment runs per sample (from its reflection; 0 when unknown) */
     uint32_t max_vertex_amplification;       /* 0 or 1 */
     int viewport_index;                      /* the vertex (or mesh) function writes [[viewport_array_index]] (air2nvvm_info) */
@@ -237,6 +238,9 @@ void nvg_render_set_stencil_ref(struct nvg_cmd *c, uint32_t front, uint32_t back
 /* per stage (NVG_RENDER_STAGE_VERTEX or _FRAGMENT): [[buffer(n)]], also a vertex buffer binding n when the pipeline's
  * vertex descriptor reads buffer n */
 void nvg_render_set_buffer(struct nvg_cmd *c, uint32_t stage, uint32_t index, const struct nvg_buffer *b, uint64_t offset);
+/* setVertexBuffer:offset:attributeStride:atIndex: (and the bytes/offset forms): the stride of vertex buffer index, read by
+ * pipelines whose vertex descriptor gives that buffer MTLBufferLayoutStrideDynamic */
+void nvg_render_set_vertex_stride(struct nvg_cmd *c, uint32_t index, uint32_t stride);
 void nvg_render_set_offset(struct nvg_cmd *c, uint32_t stage, uint32_t index, uint64_t offset);
 int nvg_render_set_bytes(struct nvg_cmd *c, uint32_t stage, uint32_t index, const void *data, size_t len);
 /* Textures and samplers of a stage are the textures package's (it binds them through the device's argument hooks,

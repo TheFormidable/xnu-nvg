@@ -98,6 +98,7 @@ struct rdev {
     PFN_vkCmdEndRendering CmdEndRendering;
     PFN_vkCmdExecuteCommands CmdExecuteCommands;
     PFN_vkCmdBindVertexBuffers CmdBindVertexBuffers;
+    PFN_vkCmdBindVertexBuffers2 CmdBindVertexBuffers2;
     PFN_vkCmdBindIndexBuffer CmdBindIndexBuffer;
     PFN_vkCmdDraw CmdDraw;
     PFN_vkCmdDrawIndexed CmdDrawIndexed;
@@ -139,7 +140,7 @@ static void *rdev_make(struct nvg_device *d)
     pthread_mutex_init(&r->mu, NULL);
     RPA(CreateCommandPool); RPA(DestroyCommandPool); RPA(ResetCommandPool); RPA(AllocateCommandBuffers);
     RPA(BeginCommandBuffer); RPA(EndCommandBuffer);
-    RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindIndexBuffer);
+    RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindVertexBuffers2); RPA(CmdBindIndexBuffer);
     RPA(CmdDraw); RPA(CmdDrawIndexed); RPA(CmdSetViewport); RPA(CmdSetScissor); RPA(CmdSetCullMode); RPA(CmdSetFrontFace);
     RPA(CmdSetDepthBias); RPA(CmdSetDepthBiasEnable); RPA(CmdSetBlendConstants); RPA(CmdSetStencilReference);
     RPA(CmdSetStencilCompareMask); RPA(CmdSetStencilWriteMask); RPA(CmdSetDepthTestEnable); RPA(CmdSetDepthWriteEnable);
@@ -440,11 +441,12 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     /* a patch list has its own topology class: the last two states (topology, restart) are not dynamic then */
     /* a pipeline that reads attachments takes the feedback loop as dynamic state (fetch without copies): the encoder turns it on
      * for its draws; the others keep the state list they were validated with */
-    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 1];
+    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 2];
     const int mesh = p->desc.mesh;
     uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess || mesh ? 2u : 0u);   /* a mesh pipeline has no input assembly either */
     memcpy(dynf, dyn, ndyn * sizeof *dyn);
     if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
+    if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
@@ -559,6 +561,7 @@ struct stage {
     uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
     VkBuffer bytes_buf[NVG_ADDRESS_TABLE_ENTRIES];   /* setBytes: the upload chunk and offset (vertex fetch) */
     uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
+    uint32_t vstride[NVG_ADDRESS_TABLE_ENTRIES];      /* attributeStride: of the vertex stage's buffers (dynamic-stride layouts) */
     int table_dirty, bind_dirty, uses_dirty;
     uint32_t lv_gen;                  /* the levels table's generation the table was written with (nvg_texture_levels_gen) */
     VkDescriptorSet set;              /* the table's set when no package binds anything in the stage */
@@ -1555,6 +1558,13 @@ void nvg_render_set_primitive_restart(struct nvg_cmd *c, int on)
     if (!x) return;
     x->restart_off = !on;
 }
+void nvg_render_set_vertex_stride(struct nvg_cmd *c, uint32_t index, uint32_t stride)
+{
+    struct rcmd *x = enc(c, "attributeStride");
+    if (!x) return;
+    if (index >= NVG_ADDRESS_TABLE_ENTRIES) { nvg_cmd_fail(c, -1, "attributeStride: buffer index %u", index); return; }
+    x->s[0].vstride[index] = stride;
+}
 void nvg_render_set_winding(struct nvg_cmd *c, uint32_t w)
 {
     struct rcmd *x = enc(c, "setFrontFacingWinding");
@@ -2090,7 +2100,14 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
         else if (vs->bytes_buf[b]) {
             vb = vs->bytes_buf[b]; off = vs->bytes_off[b];
         } else { nvg_cmd_fail(c, -1, "the vertex descriptor reads buffer %u, which is not set", b); return VK_NULL_HANDLE; }
-        if (nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
+        if (p->desc.dynamic_stride_mask) {   /* the state is dynamic for every binding: each takes its stride with it */
+            VkDeviceSize st = 0;
+            if (p->desc.dynamic_stride_mask & (1u << b)) st = vs->vstride[b];
+            else for (uint32_t k = 0; k < p->nvb; k++) if (p->vb[k].binding == b) st = p->vb[k].stride;
+            if (st % 4) { nvg_cmd_fail(c, -1, "vertex buffer %u: attributeStride %llu is not a multiple of 4", b, (unsigned long long)st); return VK_NULL_HANDLE; }
+            nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 1);
+            r->CmdBindVertexBuffers2(cb, b, 1, &vb, &off, NULL, &st);
+        } else if (nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
         else x->st.binds_skipped++;
         if (vs->buf[b]) {
             struct nvg_hz_use u = { vs->buf[b]->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_VERTEX_ATTRIBUTE_READ, 0 };
