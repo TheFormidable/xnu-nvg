@@ -54,6 +54,8 @@ static void w_swap(GLIContext ctx);
             nv_switch(cc_);                                                                                            \
     } while (0)
 #include "nvggl_dispatch.inc"
+#include "nvggl_ext_cmds.inc"
+#include "nvggl_ext.h"
 
 #define EXPORT __attribute__((visibility("default")))
 #define NVGGL_MAX_CTX 64
@@ -121,6 +123,8 @@ static EGLint (*p_get_error)(void);
 static void (*gl_read_pixels)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *);
 static void (*gl_bind_fb)(GLenum, GLuint);
 static void (*gl_get_integerv)(GLenum, GLint *);
+static const GLubyte *(*gl_get_string)(GLenum);
+static const GLubyte *(*gl_get_stringi)(GLenum, GLuint);
 static void (*gl_draw_buffer)(GLenum);
 static void (*gl_read_buffer)(GLenum);
 static void (*gl_draw_buffers)(GLsizei, const GLenum *);
@@ -181,6 +185,7 @@ static int nv_open(void)
     p_destroy_ctx = nvg_egl_proc(g_e, "eglDestroyContext");
     p_get_error = nvg_egl_proc(g_e, "eglGetError");
     NVP(gl_read_pixels, "glReadPixels") NVP(gl_bind_fb, "glBindFramebuffer") NVP(gl_get_integerv, "glGetIntegerv")
+    NVP(gl_get_string, "glGetString") NVP(gl_get_stringi, "glGetStringi")
     NVP(gl_draw_buffer, "glDrawBuffer") NVP(gl_read_buffer, "glReadBuffer") NVP(gl_draw_buffers, "glDrawBuffers")
     NVP(gl_gen_fb, "glGenFramebuffers") NVP(gl_gen_rb, "glGenRenderbuffers") NVP(gl_bind_rb, "glBindRenderbuffer")
     NVP(gl_rb_storage, "glRenderbufferStorage") NVP(gl_fb_rb, "glFramebufferRenderbuffer")
@@ -486,6 +491,69 @@ static void w_draw_buffers(GLIContext ctx, GLsizei n, const GLenum *bufs)
         m[i] = map_buffer(bufs[i]);
     gl_draw_buffers(n, m);
 }
+/* ---- the extensions an app can use (nvggl_ext.h): NVIDIA's list less those whose entry points macOS does not give ----
+ * One list per NVIDIA profile, made the first time an app asks, from that context's served slots and OpenGL.framework's
+ * exports (what the app's dlsym finds). */
+_Static_assert(SLOTS >= NVGGL_MEMBERS, "mine[] covers every member");
+static struct nvggl_ext_list g_ext[2];  /* [0] core, [1] compatibility */
+static int g_ext_made[2];
+static pthread_mutex_t g_ext_lock = PTHREAD_MUTEX_INITIALIZER;
+static void *g_ogl;
+static int ogl_exported(const char *name, size_t len)
+{
+    char k[128];
+    if (len >= sizeof k)
+        return 0;
+    memcpy(k, name, len);
+    k[len] = 0;
+    return dlsym(g_ogl, k) != NULL;
+}
+static const struct nvggl_ext_list *ext_list(const struct nv_ctx *c)
+{
+    const int p = c->legacy != 0;
+    pthread_mutex_lock(&g_ext_lock);
+    if (!g_ext_made[p]) {
+        g_ext_made[p] = 1;
+        GLint n = 0, k = 0;
+        gl_get_integerv(GL_NUM_EXTENSIONS, &n);
+        const char **in = calloc((size_t) (n > 0 ? n : 1), sizeof *in);
+        for (GLint i = 0; in && i < n; i++) {
+            const char *e = (const char *) gl_get_stringi(GL_EXTENSIONS, (GLuint) i);
+            if (e)
+                in[k++] = e;
+        }
+        if (!g_ogl)
+            g_ogl = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_LAZY | RTLD_NOLOAD);
+        if (in && g_ogl && !nvggl_ext_build(&g_ext[p], in, k, nvggl_member_gl, NVGGL_MEMBERS, c->mine, ogl_exported))
+            LOG("NVGGL NVIDIA %s extensions: %d of %d listed, %d left out for an entry point the app cannot get, %d unknown "
+                "to gl.xml; e.g. %s", p ? "compatibility" : "core", g_ext[p].n, k, g_ext[p].dropped, g_ext[p].unknown,
+                g_ext[p].why);
+        else
+            LOG("NVGGL NVIDIA FAIL %s extension list (%s): NVIDIA's own", p ? "compatibility" : "core",
+                g_ogl ? "no memory" : "OpenGL.framework not loaded");
+        free(in);
+    }
+    pthread_mutex_unlock(&g_ext_lock);
+    return g_ext[p].all ? &g_ext[p] : NULL;
+}
+static const GLubyte *w_get_string(GLIContext ctx, GLenum name)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    const struct nv_ctx *c = t_cur;
+    const struct nvggl_ext_list *L;
+    if (name == GL_EXTENSIONS && c && c->legacy && (L = ext_list(c)))   /* a core context has no such string */
+        return (const GLubyte *) L->all;
+    return gl_get_string(name);
+}
+static const GLubyte *w_get_stringi(GLIContext ctx, GLenum name, GLuint i)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    const struct nv_ctx *c = t_cur;
+    const struct nvggl_ext_list *L;
+    if (name == GL_EXTENSIONS && c && (L = ext_list(c)))
+        return i < (GLuint) L->n ? (const GLubyte *) L->v[i] : gl_get_stringi(name, 0xffffffffu);   /* NVIDIA's INVALID_VALUE */
+    return gl_get_stringi(name, i);
+}
 static void w_get_integerv(GLIContext ctx, GLenum pname, GLint *v)
 {
     NVGGL_THUNK_ENTER(ctx);
@@ -493,6 +561,11 @@ static void w_get_integerv(GLIContext ctx, GLenum pname, GLint *v)
     struct nv_ctx *c = t_cur;
     if (!c || !v)
         return;
+    const struct nvggl_ext_list *L;
+    if (pname == GL_NUM_EXTENSIONS && (L = ext_list(c))) {
+        v[0] = L->n;
+        return;
+    }
     if ((pname == GL_DRAW_FRAMEBUFFER_BINDING || pname == GL_READ_FRAMEBUFFER_BINDING) && (GLuint) v[0] == c->fbo)
         v[0] = 0;
     else if ((pname == GL_DRAW_BUFFER || pname == GL_DRAW_BUFFER0) && c->draw_default && v[0] == GL_COLOR_ATTACHMENT0)
@@ -1447,6 +1520,8 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         cgl->disp.read_buffer = w_read_buffer;
         cgl->disp.draw_buffers_ARB = w_draw_buffers;
         cgl->disp.get_integerv = w_get_integerv;
+        cgl->disp.get_string = w_get_string;
+        cgl->disp.get_stringi = w_get_stringi;
         cgl->disp.read_pixels = w_read_pixels;
         cgl->disp.bind_texture = w_bind_texture;
         cgl->disp.delete_textures = w_delete_textures;
