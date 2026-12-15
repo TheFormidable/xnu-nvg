@@ -10,6 +10,11 @@ timeout() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; loca
 uvm=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-uvm" = "\(.*\)"/\1/p' | head -1)
 [ "$uvm" = ready ] || { c SKIP uvm "xnvg-uvm=${uvm:-absent}: NVGRM sin --uvm en este arranque"; exit 0; }
 c PASS uvm "xnvg-uvm=ready"
+# Pánico cuc9/cuc11 (uvm_api_free -> mem_unmap_gpu -> ce_semaphore_release, push fuera de página): ningún proceso CUDA en GPU
+# hasta que Isaac valide un NVGRM con el arreglo. El OK es el UUID del NVGRM cargado escrito en /Users/Shared/xnu-nvg/cuda-gpu-ok.
+u=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' | head -1)
+ok=$(cat /Users/Shared/xnu-nvg/cuda-gpu-ok 2>/dev/null)
+[ -n "$u" ] && [ "$u" = "$ok" ] || { c SKIP gpu "bloqueado por el pánico de UVM FREE (NVGRM ${u:-?}; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)"; exit 0; }
 # build/ of this checkout, rebuilt only when HEAD changed (stamp build/.inproc-commit)
 h=$(git -C "$X" rev-parse HEAD)
 if [ ! -x "$X/build/test_rt_probe" ] || [ "$(cat "$X/build/.inproc-commit" 2>/dev/null)" != "$h" ]; then
