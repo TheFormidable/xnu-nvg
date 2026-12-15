@@ -1,0 +1,73 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 00:55:07.880 Df kernel[0:36c] [    2.880422]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-15 00:55:07.880 Df kernel[0:36c] [    2.880853]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-15 00:55:07.881 Df kernel[0:290] [    2.881974]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-15 00:55:07.882 Df kernel[0:2ed] [    2.882018]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-15 00:55:08.382 Df kernel[0:2ed] [    3.382294]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-15 00:55:08.382 Df kernel[0:2ed] [    3.382424]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-15 00:55:08.382 Df kernel[0:2ed] [    3.382445]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-15 00:55:09.914 Df displaypolicyd[140:2f2] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0xb2000020 (DG,published,quiet,pubSched,pubArmed) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000248 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000462     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000414     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003ff     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-15 00:55:09.946 Df kernel[0:765] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+2026-12-15 00:55:09.946 Df kernel[0:760] Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+2026-12-15 00:55:10.614 E  kernel[0:389] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-15 00:55:11.540 Df WindowServer[159:338] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000248 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000462     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000414     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003ff     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-15 00:55:12.291 E  kernel[0:7e5] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-15 00:55:32.177 Df SafeEjectGPUService[599:13e4] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000248 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000462     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000414     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003ff     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-15 01:05:24.841 Df kernel[0:758] [  620.998821]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-15 01:05:24.841 Df kernel[0:758] [  620.998830]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-15 01:05:24.841 Df kernel[0:758] [  620.998837]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdeec400000
+2026-12-15 01:05:26.307 Df kernel[0:758] [  622.469676]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-15 01:05:26.307 Df kernel[0:758] [  622.469685]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-15 01:05:26.307 Df kernel[0:758] [  622.469693]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdeec400000
+2026-12-15 01:06:04.816 Df kernel[0:758] [  660.943757]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-15 01:06:04.816 Df kernel[0:758] [  660.943765]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-15 01:06:04.816 Df kernel[0:758] [  660.943772]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf74000000
+2026-12-15 01:16:59.942 Df kernel[0:207] NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000088 with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041037]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041285]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000088 with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041288]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041726]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000089 with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041729]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041917]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000089 with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.041920]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042496]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008a with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042499]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042677]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008a with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.042680]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043034]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008b with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043037]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043279]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008b with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043283]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043975]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008c with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.043979]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044178]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008c with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044181]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044546]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008d with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044549]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044726]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008d with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.044729]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045433]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008e with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045435]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045612]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008e with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045615]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045965]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000008f with unbound allocations!
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.045967]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+2026-12-15 01:16:59.942 Df kernel[0:207] [ 1316.046146]: NVRM: GPU0 kchannelIsSchedula
