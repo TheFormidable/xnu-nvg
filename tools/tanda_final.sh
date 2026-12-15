@@ -5,7 +5,7 @@
 #        DIR/nvga/            NVGAccelerator (install_auxkc.sh OUT_DIR)
 #        DIR/nvgfb/NVGFramebuffer.kext
 #        DIR/nvgmetal/NVGMetal.bundle
-#        DIR/nvggl/NVGGL.bundle                (nvggl_install.sh; publishes at every boot)
+#        DIR/nvggl/NVGGL.bundle + its dylibs   (nvggl_install.sh install, then apps with no overrides; boot publish)
 #        DIR/vtplugin/NVGVideoDecoder.bundle   (/Library/Video/Plug-Ins, the old one kept)
 #        DIR/nvgrm/ [DIR/nvgdisplay/]          XnuNvgRM on the OpenCore stick (k1_usb.sh k1), K1 boot-args of K1-PLAN
 #      Each installer's restore line goes to DIR/vuelta-atras.txt; the log to DIR/instalar.log.
@@ -26,7 +26,11 @@ instalar)
   [ -d "$DIR/nvga" ] && step NVGA "$X/kernel/accel/kext/install_auxkc.sh" install "$DIR/nvga"
   [ -d "$DIR/nvgfb/NVGFramebuffer.kext" ] && step NVGFB bash "$X/kernel/nvgfb/mac/aux_nvgfb.sh" install "$DIR/nvgfb/NVGFramebuffer.kext"
   [ -d "$DIR/nvgmetal/NVGMetal.bundle" ] && step NVGMetal "$X/metal/install/nvgmetal_install.sh" install "$DIR/nvgmetal/NVGMetal.bundle"
-  [ -d "$DIR/nvggl/NVGGL.bundle" ] && step NVGGL "$X/gl/gld/nvggl/nvggl_install.sh" install "$DIR/nvggl/NVGGL.bundle"
+  if [ -d "$DIR/nvggl/NVGGL.bundle" ]; then   # with libnvggl_nv.dylib and libnvg_vulkan.dylib beside it (build_nvggl_macos.sh)
+    step NVGGL "$X/gl/gld/nvggl/nvggl_install.sh" install "$DIR/nvggl/NVGGL.bundle"
+    step NVGGL-apps "$X/gl/gld/nvggl/nvggl_install.sh" apps   # no overrides: NVIDIA's GL for every app but system processes
+    rm -f /Library/GPUBundles/Library/GPUBundles/libnvggl_nv-dev.dylib
+  fi
   if [ -d "$DIR/vtplugin/NVGVideoDecoder.bundle" ]; then
     P=/Library/Video/Plug-Ins; B="/Library/Application Support/xnu-nvg/vtplugin-$(date -u +%Y%m%dT%H%M%SZ)"
     mkdir -p "$P" "$B"; [ -d "$P/NVGVideoDecoder.bundle" ] && cp -R "$P/NVGVideoDecoder.bundle" "$B/"
