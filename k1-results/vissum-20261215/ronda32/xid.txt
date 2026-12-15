@@ -1,0 +1,3 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 17:24:25.955 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 144094 tx stats: # 1660 owait 45 916us finish 1664 bar2 1653 f 436 enter 17 fq 80 150 376us close 0us prep 63us flush 390us
+2026-12-15 17:24:31.291 Df kernel[0:75d] NVRM: Xid (PCI:0000:01:00): 109, pid=7783, name=nvgmetal_render, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x5c062
