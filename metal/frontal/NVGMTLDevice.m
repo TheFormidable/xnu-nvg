@@ -559,6 +559,9 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLLibrary>)newLibraryWithURL:(NSURL *)url error:(NSError **)error
 { if (error) *error = nil;
     NSError *e = nil;
+    /* a URL without a scheme (MetalFX: [NSURL URLWithString:path], description is the bare path) is a path to Apple's
+     * Metal; NSData cannot open it (NSCocoaErrorDomain 256), so read it as a file URL (K1 0652 MetalFX: M35) */
+    if (url && !url.scheme && url.path.length) url = [NSURL fileURLWithPath:url.path];
     NSData *d = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
     if (!d) { if (error) *error = e; return nil; }
     return [[NVGMTLLibrary alloc] initWithDevice:self data:d error:error];
@@ -629,6 +632,10 @@ static uint32_t storage_of(MTLResourceOptions o)
         *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)function, NULL);
     return p;
 }
+/* the two-argument form MetalFX's spatial scaler uses (MFX_Scale, MFX_Sharpen): MTLIOAccelDevice answers it with nil,
+ * which became "computeFunction must not be nil" in MetalTest metalfx_spatial (K1 0652, M35) */
+- (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)desc error:(NSError **)error
+{ return [self newComputePipelineStateWithDescriptor:desc options:MTLPipelineOptionNone reflection:NULL error:error]; }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)desc options:(MTLPipelineOption)options
                                                           reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                                error:(NSError **)error
