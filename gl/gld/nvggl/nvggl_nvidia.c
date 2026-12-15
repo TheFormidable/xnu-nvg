@@ -68,6 +68,10 @@ struct nv_ctx {
     int w, h, aw, ah, presents, cfg, failed, depth, draw_default, read_default;
     double scale;                       /* drawable pixels per CGS surface unit, 0 until known */
     GLuint fbo, rb_color, rb_depth;     /* NVIDIA side: framebuffer 0 */
+    int samples;                        /* the pixel format's (kCGLPFASamples): framebuffer 0 multisampled, resolved */
+    GLuint rsfbo, rs_color;             /* single-sample resolve target of a multisampled framebuffer 0 */
+    int size_age;                       /* presents since the drawable size was last asked (CGS is a WindowServer call) */
+    int apple_ok;                       /* Apple's present framebuffers checked complete at this size */
     GLIFunctionDispatch apple, ours;    /* Apple's table (kept current) and what we put in */
     unsigned char mine[SLOTS];          /* slots that are NVIDIA's */
     GLuint tex, afbo;                   /* Apple side: copy target */
@@ -121,6 +125,11 @@ static void (*gl_gen_fb)(GLsizei, GLuint *);
 static void (*gl_gen_rb)(GLsizei, GLuint *);
 static void (*gl_bind_rb)(GLenum, GLuint);
 static void (*gl_rb_storage)(GLenum, GLenum, GLsizei, GLsizei);
+static void (*gl_rb_storage_ms)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+static void (*gl_blit_fb)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+static GLboolean (*gl_is_enabled)(GLenum);
+static void (*gl_enable)(GLenum);
+static void (*gl_disable)(GLenum);
 static void (*gl_fb_rb)(GLenum, GLenum, GLenum, GLuint);
 static GLenum (*gl_check_fb)(GLenum);
 static GLenum (*gl_get_error)(void);
@@ -170,7 +179,9 @@ static int nv_open(void)
     NVP(gl_check_fb, "glCheckFramebufferStatus") NVP(gl_get_error, "glGetError") NVP(gl_viewport, "glViewport")
     NVP(gl_scissor, "glScissor") NVP(gl_bind_texture, "glBindTexture") NVP(gl_delete_textures, "glDeleteTextures")
     NVP(gl_tex_image2d, "glTexImage2D") NVP(gl_tex_sub_image2d, "glTexSubImage2D") NVP(gl_fb_tex2d, "glFramebufferTexture2D")
-    NVP(gl_flush, "glFlush")
+    NVP(gl_flush, "glFlush") NVP(gl_rb_storage_ms, "glRenderbufferStorageMultisample")
+    NVP(gl_blit_fb, "glBlitFramebuffer") NVP(gl_is_enabled, "glIsEnabled") NVP(gl_enable, "glEnable")
+    NVP(gl_disable, "glDisable")
     *(void **) &gl_create_mem = (void *) nvg_egl_resolve("glCreateMemoryObjectsEXT");
     *(void **) &gl_delete_mem = (void *) nvg_egl_resolve("glDeleteMemoryObjectsEXT");
     *(void **) &gl_import_fd = (void *) nvg_egl_resolve("glImportMemoryFdEXT");
@@ -251,6 +262,13 @@ static void drawable_size(struct nv_ctx *c, int *w, int *h, char *from, size_t n
 {
     int cid = 0, wid = 0, sid = 0, have = 0;
     nv_rect r = { 0, 0, 0, 0 };
+    GLint bs[2] = { 0, 0 }, on = 0;   /* an app that set its backing size (kCGLCPSurfaceBackingSize) said it exactly */
+    if (!CGLIsEnabled(c->cgl, kCGLCESurfaceBackingSize, &on) && on &&
+        !CGLGetParameter(c->cgl, kCGLCPSurfaceBackingSize, bs) && bs[0] > 0 && bs[1] > 0) {
+        *w = bs[0], *h = bs[1];
+        snprintf(from, n, "backing size");
+        return;
+    }
     if (p_cgl_get_surface && p_cgs_surface_bounds && !p_cgl_get_surface(c->cgl, &cid, &wid, &sid) && sid &&
         !p_cgs_surface_bounds(cid, wid, sid, &r) && r.w >= 1 && r.h >= 1)
         have = 1;
@@ -323,11 +341,33 @@ static int size_fbo(struct nv_ctx *c, int w, int h, const char *from)
     }
     while (gl_get_error())
         ;
+    GLenum es = 0;
+    if (c->samples > 1) {   /* the app asked for a multisampled drawable: framebuffer 0 is, resolved at present */
+        if (!c->rsfbo) {
+            gl_gen_fb(1, &c->rsfbo);
+            gl_gen_rb(1, &c->rs_color);
+        }
+        gl_bind_rb(GL_RENDERBUFFER, c->rs_color);
+        gl_rb_storage(GL_RENDERBUFFER, GL_RGBA8, w, h);
+        gl_bind_fb(GL_FRAMEBUFFER, c->rsfbo);
+        gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->rs_color);
+        if ((es = gl_get_error()) || gl_check_fb(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            LOG("NVGGL NVIDIA %p: resolve target refused (0x%x): single-sample framebuffer 0", (void *) c->cgl, es);
+            c->samples = 1;
+        }
+    }
+    const GLsizei ns = c->samples > 1 ? c->samples : 0;
     gl_bind_rb(GL_RENDERBUFFER, c->rb_color);
-    gl_rb_storage(GL_RENDERBUFFER, GL_RGBA8, w, h);
+    if (ns)
+        gl_rb_storage_ms(GL_RENDERBUFFER, ns, GL_RGBA8, w, h);
+    else
+        gl_rb_storage(GL_RENDERBUFFER, GL_RGBA8, w, h);
     GLenum ec = gl_get_error();
     gl_bind_rb(GL_RENDERBUFFER, c->rb_depth);
-    gl_rb_storage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+    if (ns)
+        gl_rb_storage_ms(GL_RENDERBUFFER, ns, GL_DEPTH24_STENCIL8, w, h);
+    else
+        gl_rb_storage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
     GLenum ed = gl_get_error();
     gl_bind_fb(GL_FRAMEBUFFER, c->fbo);
     gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->rb_color);
@@ -349,9 +389,10 @@ static int size_fbo(struct nv_ctx *c, int w, int h, const char *from)
         gl_bind_fb(GL_DRAW_FRAMEBUFFER, c->draw_default ? c->fbo : (GLuint) prev_draw);
         gl_bind_fb(GL_READ_FRAMEBUFFER, c->read_default ? c->fbo : (GLuint) prev_read);
     }
-    LOG("NVGGL NVIDIA framebuffer 0 of %p: %dx%d -> %dx%d (%s), color 0x%x, depth/stencil %s (0x%x, status with it 0x%x), "
-        "status 0x%x, error 0x%x", (void *) c->cgl, c->w, c->h, w, h, from, ec, c->depth ? "yes" : "none", ed, st_depth, st,
-        gl_get_error());
+    LOG("NVGGL NVIDIA framebuffer 0 of %p: %dx%d -> %dx%d (%s), %d samples, color 0x%x, depth/stencil %s (0x%x, status "
+        "with it 0x%x), status 0x%x, error 0x%x", (void *) c->cgl, c->w, c->h, w, h, from, c->samples > 1 ? c->samples : 1, ec,
+        c->depth ? "yes" : "none", ed, st_depth, st, gl_get_error());
+    c->apple_ok = 0;
     if (ec || st != GL_FRAMEBUFFER_COMPLETE)
         return 0;
     c->w = w, c->h = h;
@@ -416,6 +457,22 @@ static void w_get_integerv(GLIContext ctx, GLenum pname, GLint *v)
         v[0] = GL_BACK;
     else if (pname == GL_READ_BUFFER && c->read_default && v[0] == GL_COLOR_ATTACHMENT0)
         v[0] = GL_BACK;
+}
+
+static GLuint frame_source(struct nv_ctx *c);
+static void w_read_pixels(GLIContext ctx, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, GLvoid *px)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    struct nv_ctx *c = t_cur;
+    GLint rf = 0;
+    if (c && c->samples > 1 && c->read_default && c->fbo) {   /* a multisampled framebuffer 0 reads resolved */
+        gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
+        gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
+        gl_read_pixels(x, y, w, h, format, type, px);
+        gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
+        return;
+    }
+    gl_read_pixels(x, y, w, h, format, type, px);
 }
 
 /* ---- IOSurface textures (CGLTexImageIOSurface2D) in NVIDIA's contexts ----
@@ -1211,6 +1268,10 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         c->rend = cgl->rend;
         c->apple = cgl->disp;
         c->offscreen = !attach;
+        GLint ns = 0;
+        CGLPixelFormatObj pf = CGLGetPixelFormat(cgl);
+        if (pf && !CGLDescribePixelFormat(pf, 0, kCGLPFASamples, &ns) && ns > 1)
+            c->samples = ns > 16 ? 16 : ns;
         drawable_size(c, &w, &h, from, sizeof from);
         if (w <= 0 || h <= 0)
             w = h = 64, snprintf(from, sizeof from, "no drawable yet");
@@ -1232,6 +1293,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         cgl->disp.read_buffer = w_read_buffer;
         cgl->disp.draw_buffers_ARB = w_draw_buffers;
         cgl->disp.get_integerv = w_get_integerv;
+        cgl->disp.read_pixels = w_read_pixels;
         cgl->disp.bind_texture = w_bind_texture;
         cgl->disp.delete_textures = w_delete_textures;
         cgl->disp.framebuffer_texture2D_EXT = w_fb_tex2d;
@@ -1378,6 +1440,27 @@ fail:
     return 0;
 }
 
+/* the framebuffer to read the frame from: framebuffer 0, or its resolve (scissor off: it would clip the blit) */
+static GLuint frame_source(struct nv_ctx *c)
+{
+    if (c->samples <= 1)
+        return c->fbo;
+    GLint rf = 0, df = 0;
+    gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
+    gl_get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &df);
+    const GLboolean sc = gl_is_enabled(GL_SCISSOR_TEST);
+    if (sc)
+        gl_disable(GL_SCISSOR_TEST);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
+    gl_bind_fb(GL_DRAW_FRAMEBUFFER, c->rsfbo);
+    gl_blit_fb(0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (sc)
+        gl_enable(GL_SCISSOR_TEST);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
+    gl_bind_fb(GL_DRAW_FRAMEBUFFER, (GLuint) df);
+    return c->rsfbo;
+}
+
 /* NVIDIA's frame into the surface: the GPU copies framebuffer 0 into the pack buffer over its video memory */
 static GLenum zc_write(struct nv_ctx *c)
 {
@@ -1385,7 +1468,7 @@ static GLenum zc_write(struct nv_ctx *c)
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
     gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pb);
     gl_get_integerv(GL_PACK_ROW_LENGTH, &rl);
-    gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
+    gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
     gl_bind_buffer(GL_PIXEL_PACK_BUFFER, c->pbo);
     gl_pixel_storei(GL_PACK_ROW_LENGTH, (GLint) (c->zrow / 4));
     gl_read_pixels(0, 0, c->w, c->h, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
@@ -1411,9 +1494,11 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
         LOG("NVGGL NVIDIA present %p at %s (current CGL %p)", (void *) cgl, why_called, (void *) CGLGetCurrentContext());
     char from[64];
     int dw = 0, dh = 0;
-    drawable_size(c, &dw, &dh, from, sizeof from);
-    if (dw > 0 && dh > 0)
-        size_fbo(c, dw, dh, from);
+    if (c->size_age++ % 8 == 0) {   /* a WindowServer round trip: every 8th frame (resizes also come through the hooks) */
+        drawable_size(c, &dw, &dh, from, sizeof from);
+        if (dw > 0 && dh > 0)
+            size_fbo(c, dw, dh, from);
+    }
     GLIContext r = cgl->rend;
     GLIFunctionDispatch *a = &c->apple;
     const uint64_t t0 = mach_absolute_time();
@@ -1434,7 +1519,7 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     } else {
         GLint fb = 0;
         gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
-        gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
+        gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
         gl_read_pixels(0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
         gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
         ne = gl_get_error();
@@ -1462,9 +1547,13 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
         a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->afbo);
     }
     a->bind_framebuffer_EXT(r, GL_DRAW_FRAMEBUFFER, 0);
-    GLenum ds = a->check_framebuffer_status_EXT(r, GL_DRAW_FRAMEBUFFER);
-    GLenum rs = a->check_framebuffer_status_EXT(r, GL_READ_FRAMEBUFFER);
+    GLenum ds = GL_FRAMEBUFFER_COMPLETE, rs = GL_FRAMEBUFFER_COMPLETE;
+    if (c->apple_ok != 1 + zc) {   /* once per size and route: Apple validates on every status query */
+        ds = a->check_framebuffer_status_EXT(r, GL_DRAW_FRAMEBUFFER);
+        rs = a->check_framebuffer_status_EXT(r, GL_READ_FRAMEBUFFER);
+    }
     GLenum pe = a->get_error(r);
+    c->apple_ok = ds == GL_FRAMEBUFFER_COMPLETE && rs == GL_FRAMEBUFFER_COMPLETE && !pe ? 1 + zc : 0;
     /* Never blit unless Apple has both ends: no drawable behind its framebuffer 0, a copy source it could not back
      * (its renderer's memory refused: Chess crashed in gldBlitFramebufferData at 0x28), or any error Apple raised
      * while we set the source up. The frame is dropped, the app goes on. */
@@ -1477,6 +1566,8 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     }
     a->blit_framebuffer_EXT(r, 0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     GLenum ae = a->get_error(r);
+    if (ae)
+        c->apple_ok = 0;
     c->t_sum += mach_absolute_time() - t0, c->t_n++;
     if (c->presents++ < 3 || ae || ne) {
         /* what Apple's drawable holds now, at its centre (RGBA) */
