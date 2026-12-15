@@ -102,7 +102,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | M6 | Bibliotecas dinámicas (`newDynamicLibrary`, `MTLLibraryTypeDynamic`, `preloadedLibraries`) y binary functions | sí | Rechazadas | P2 | nube | — |
 | M7 | Strides de atributo dinámicos (`setVertexBuffer:offset:attributeStride:atIndex:`, `setVertexBytes:…attributeStride:`, en kernel e ICB) | sí | Rechazados | P1 | nube | **Hecho 15-dic** (9236583d): strides dinámicos en render (VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE); kernel stage-in e ICB siguen rechazados |
 | M8 | Stage-in en compute (`stageInputDescriptor`, `setStageInRegion`) | 2.9 | Rechazado | P2 | nube | — |
-| M9 | Posiciones de muestra programables (`setSamplePositions`, `MTLStoreActionOptionCustomSamplePositions`) | sí | Solo las estándar | P2 | nube | — |
+| M9 | Posiciones de muestra programables (`setSamplePositions`, `MTLStoreActionOptionCustomSamplePositions`) | sí | Solo las estándar | P2 | nube | **Hecho 15-dic** (bd8a069d): VK_EXT_sample_locations; claim SAMPLE_POSITIONS pendiente de GPU |
 | M10 | Amplificación de vértices (`supportsVertexAmplificationCount` >1, `setVertexAmplificationCount`) | `nvmtl_multiview.h` | Rechazada | P2 | nube | — |
 | M11 | Funciones object de Metal 3 y draws de malla indirectos; mesh en ICB | sí | Solo mesh+fragment con `NVG_MESH=1` | P1 | sí | **Parcial 15-dic** (c0fcc220…33b9b152): mesh con recursos (buffers, texturas, heap, escrituras) validado en GPU con `NVG_MESH=1`; object e indirectos pendientes |
 | M12 | ICB codificados por GPU y estado raster en ICB (`setCullMode`, `setDepthBias`, `setDepthClipMode`, `setTriangleFillMode`, depth-stencil) | sí (opt-in, rangos escritos por GPU 2.9) | Rechazados | P2 | sí | C7 |
@@ -143,11 +143,11 @@ Cada una rechaza el pipeline entero.
 |---|---|---|---|---|---|
 | S1 | `air.calculate_clamped_lod_texture_*` / `calculate_unclamped_lod_*` | Juegos (selección de mip manual), CoreImage | P1 | nube | Hecho 3831407a (TMML, igual que el oráculo) |
 | S2 | Interpolación por función (`interpolant<T>`: `air.interpolate_center/centroid/sample/offset_*`) | Juegos, WoW (centro → lectura simple, 3.2) | P1 | nube | Hecho 3831407a (IPA center/centroid/offset/sample) |
-| S3 | `air.stencil` (stencil export) y su caída a ruta sin export si no se puede | Juegos (#193) | P1 | nube | Pendiente |
-| S4 | `air.simdgroup_matrix_8x8_*` (load/store/mul-acc/init) sobre cooperative matrix | MPS, Core ML, llama.cpp-Metal | P1 | nube | Pendiente |
+| S3 | `air.stencil` (stencil export) y su caída a ruta sin export si no se puede | Juegos (#193) | P1 | nube | Hecho ebfa0173 (sin export en NVIDIA: pases por bit como la referencia; exacto con Always+Replace sin blending); GPU pendiente |
+| S4 | `air.simdgroup_matrix_8x8_*` (load/store/mul-acc/init) sobre cooperative matrix | MPS, Core ML, llama.cpp-Metal | P1 | nube | Hecho 68faf8fa/ccbd556f (matriz entera por hilo; correcto, lento); GPU pendiente |
 | S5 | Atómicos de textura (`air.atomic_fetch_*_texture_*`) y `air.fence_texture` | Metal 3.1, juegos modernos | P1 | nube | Hecho 3831407a (SUATOM, fence → membar) |
-| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube | Pendiente: hoy se ignora el atributo. AIR2NVVM-PORCENTAJE.md ya no lo da por traducido (comprobado 15-dic) |
-| S7 | `air.barycentric_coord` en fragment | barycentrics (claim pending) | P2 | nube | Pendiente |
+| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube | Traducido b70a22b1 (begin/end.psi, fsiMode como NVIDIA); pipeline rechazado hasta medir el estado del interlock (oráculo ofsi) |
+| S7 | `air.barycentric_coord` en fragment | barycentrics (claim pending) | P2 | nube | Hecho c913c308 (igual que NVIDIA en CPU); GPU pendiente |
 | S8 | `air.get_sample_position` | MSAA personalizado | P3 | nube | Hecho 3831407a |
 | S9 | Atómicos threadgroup float/64 bits y `atomic.global.add.f32`/`max.u.i64` | Compute moderno | P2 | nube | Hecho 3831407a (REDG F32 / MAX.64) |
 | S10 | Arreglos de traductor de la referencia a comprobar con nuestro corpus: valor guardado en una estructura local y leído en un helper (kernels RT de VFX: imagen de usuario del bloqueo de pantalla, 3.1), lecturas anchas no alineadas partidas (3.1), operando extra de atómicos AIR 2.9, tablas de samplers de ámbito de programa, samplers elegidos por condición/índice, arrays de samplers, textura en un campo de objeto local, texturas pasadas por entero de 64 bits (WebGPU), lectura LLVM de bibliotecas de una en una (Photoshop) | Lista de 2.9–3.2 | P1 | nube | Pendiente |
