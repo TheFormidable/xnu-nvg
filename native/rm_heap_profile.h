@@ -67,8 +67,10 @@ static inline int icd_heap_profile(const struct nvg_heap_alloc *a){
          * PHYSICALITY_NONCONTIGUOUS too (0x2a...), which the ICD asks for HOST_CACHED host-visible memory
          * (NVGMetal's Shared pool, 16 MiB observed); RM decides the pages, as for 0xaa. */
         return ((a->attr==0xa2000000u||a->attr==0xa2800000u||a->attr==0xaa000000u||a->attr==0xaa800000u)&&(a->attr2==4||a->attr2==8))||
+               /* final2 (K1 15-dic): once the ICD's NVOS02 WC NONCONTIGUOUS sysmem page goes to RM (X4), it asks its large
+                * host-visible buffers (16-96 MiB) in that family too (0x4a: WRITE_COMBINE|NONCONTIGUOUS|PCI), as 0x2a/0xaa */
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u||
-                 a->attr==0x2a000000u||a->attr==0x2a800000u)&&
+                 a->attr==0x2a000000u||a->attr==0x2a800000u||a->attr==0x4a000000u||a->attr==0x4a800000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4)||
                /* Stage 144: CPU-mappable VIDMEM with default page size
