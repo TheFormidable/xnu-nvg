@@ -1161,7 +1161,7 @@ int main(int argc, char **argv)
      * the module is mapped; the loader unloads it in vkDestroyInstance) */
     void *lvp = dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
     (void)lvp;
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_textures" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_textures", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) {
         printf("test_textures: no Vulkan 1.3 device here (%s): skipped\n", why);

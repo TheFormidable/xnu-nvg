@@ -572,7 +572,7 @@ int main(void)
 {
     conversion();
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0x10de, NVG_DEV_RAY_TRACING, "test_rt" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0x10de, NVG_DEV_RAY_TRACING, "test_rt", NULL, 0 };
     D = nvg_device_create(&info, why, sizeof why);
     if (getenv("NVG_TEST_ANY_VENDOR") || !D) {
         if (D) nvg_device_destroy(D);
@@ -594,7 +594,7 @@ int main(void)
     if (Q) { scene_tests(); nvg_cq_destroy(Q); }
     nvg_device_destroy(D);
     /* a device made without the flag has none of it, with the reason */
-    struct nvg_device_info off = { vkGetInstanceProcAddr, 0, 0, "test_rt" };
+    struct nvg_device_info off = { vkGetInstanceProcAddr, 0, 0, "test_rt", NULL, 0 };
     struct nvg_device *d2 = nvg_device_create(&off, why, sizeof why);
     if (d2) {
         CHECK(!nvg_rt_supported(d2) && !nvg_device_caps(d2)->accel_struct);

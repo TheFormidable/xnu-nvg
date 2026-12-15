@@ -54,7 +54,7 @@ int main(void)
     char why[256];
     void *lvp = dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
     (void)lvp;
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_texel" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_texel", NULL, 0 };
     /* 1. with NVG_TEXEL_BUFFER=0 (it is on by default since the K1 of 12-12): refused, with the reason */
     setenv("NVG_TEXEL_BUFFER", "0", 1);
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);

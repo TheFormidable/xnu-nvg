@@ -900,7 +900,7 @@ static void after_fn(void *ctx) { (void)ctx; g_after++; }
 static void buffer_view_test(void)
 {
     char why[600];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_bview" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_bview", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     CHECK(d != NULL);
     if (!d) return;
@@ -969,7 +969,7 @@ static void buffer_view_test(void)
 static void cpu_gpu_newer_test(void)
 {
     char why[600];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_gpu_newer" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_gpu_newer", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     CHECK(d != NULL);
     if (!d) return;
@@ -1022,7 +1022,7 @@ static void cpu_gpu_newer_test(void)
 static void cpu_route_tests(void)
 {
     char why[600];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_cpu" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_cpu", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     CHECK(d != NULL);
     if (!d) return;
@@ -1205,7 +1205,7 @@ int main(void)
     char why[256];
     /* Holds v1 (OPEN + CANCEL) do not need the physical timeline as an fd, and lavapipe does not always offer a
      * timeline semaphore exportable as OPAQUE_FD: asking for one there is a validation error, so do not ask. */
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d || !nvg_device_caps(d)->external_memory_fd) {
         printf("test_present: no Vulkan 1.3 device with VK_KHR_external_memory_fd here (%s): device tests skipped, %d checks, "

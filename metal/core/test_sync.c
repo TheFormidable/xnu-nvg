@@ -344,7 +344,7 @@ static void two_devices(struct nvg_device *d1, struct nvg_device *d2, struct nvg
 
 static struct nvg_device *open_dev(const char *app, char *why, size_t n)
 {
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, app };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, app, NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, n);
     if (d && nvg_sync_device_init(d, why, n)) { nvg_device_destroy(d); return NULL; }
     return d;

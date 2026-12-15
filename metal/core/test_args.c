@@ -642,7 +642,7 @@ int main(void)
 {
     pure_tests();
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_args" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_args", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) {
         printf("test_args: no Vulkan 1.3 device here (%s): device tests skipped, %d checks, %d failures\n", why, checks, failures);

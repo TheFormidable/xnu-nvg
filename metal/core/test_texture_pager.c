@@ -255,7 +255,7 @@ int main(void)
     void *lvp = dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
     (void)lvp;
     const int off = getenv("NVG_PAGER") == NULL;
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_texture_pager" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_texture_pager", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) { printf("test_texture_pager: no Vulkan 1.3 device here (%s): skipped\n", why); return 0; }
     VkResult vr;

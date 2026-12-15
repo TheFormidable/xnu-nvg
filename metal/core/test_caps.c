@@ -265,7 +265,7 @@ static void buffer_length(void)
 static void real_device(void)
 {
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_caps" };
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_caps", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) { printf("test_caps: no Vulkan 1.3 device here (%s): real device checks skipped\n", why); return; }
     const struct nvg_device_caps *c = nvg_device_caps(d);

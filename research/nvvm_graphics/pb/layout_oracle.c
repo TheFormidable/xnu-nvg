@@ -481,7 +481,7 @@ int main(int argc, char **argv) {
     const int probe = argc > 2 && (!strcmp(argv[2], "texel") || !strcmp(argv[2], "tess") || !strcmp(argv[2], "icb"));
     const int rq = argc > 2 && !strcmp(argv[2], "rq");
     struct nvg_device_info info = { (PFN_vkGetInstanceProcAddr)gipa, any ? 0 : 0x10de, (probe ? NVG_DEV_PROBE : 0) | (rq ? NVG_DEV_RAY_TRACING : 0),
-                                    "xnu-nvg-layout-oracle" };
+                                    "xnu-nvg-layout-oracle", NULL, 0 };
     char why[256];
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
     if (!d) FAIL("nvg_device_create: %s", why);
