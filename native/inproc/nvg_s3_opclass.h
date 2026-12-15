@@ -35,7 +35,10 @@
  * pipeline is refused until the interlock's state is measured, oracle ofsi) and 0x3a8 ATOMG.E.ADD, named by nvdisasm 13.5.
  * 2026-12-15 (MoltenVK fragment with explicit gradients, textureGrad -> sample(gradient2d)): 0xf6c, which nvdisasm 13.5.76
  * names TXD (0x10007f6c 0x20ff0800 0x0c1e0f02 0x00016400 = TXD.NODEP R2, R0, R16, R0, UR8, 2D); ptxas 13.5 tex.grad
- * 1d/2d/a2d for sm_120 emit the same opcode. Texture sample like TEX/TLD: class 0. */
+ * 1d/2d/a2d for sm_120 emit the same opcode. Texture sample like TEX/TLD: class 0.
+ * 2026-12-15 (K1 final3, S10 a_lod fragment, air.calculate_*_lod): 0xf69, which nvdisasm 13.5.76 names TMML with a
+ * uniform-register sampler (0x00037f69 0x200004ff 0x0c0032ff 0x000f6200 = TMML.LOD.DXY.NODEP RZ, R3, R0, UR4, 2D, 0x2):
+ * the LOD query of 0x36a, class 0. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -300,6 +303,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xf60, 0 },   /* TEX */
     { 0xf63, 0 },   /* TLD4 */
     { 0xf66, 0 },   /* TLD */
+    { 0xf69, 0 },   /* TMML (uniform-register operand) */
     { 0xf6c, 0 },   /* TXD */
     { 0xf6f, 0 },   /* TXQ */
     { 0xf89, 0 },   /* SHFL */
