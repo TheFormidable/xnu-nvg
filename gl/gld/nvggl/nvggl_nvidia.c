@@ -776,6 +776,7 @@ static void w_finish(GLIContext ctx)
  * gldUpdateDispatch comes only at the first draw (K1 15-dic, glff: 0x502 and an empty surface). So the app's own
  * CGLSetCurrentContext and -[NSOpenGLContext makeCurrentContext] decide it right after Apple's. */
 EXPORT void nvggl_nv_after_update(const char *why_called);
+static __thread int t_inner;   /* inside Apple's make current: its hooks decide nothing, the caller's frame will */
 static CGLError (*p_cgl_set_current)(CGLContextObj);
 static CGLError w_cgl_set_current(CGLContextObj ctx)
 {
@@ -787,7 +788,6 @@ static CGLError w_cgl_set_current(CGLContextObj ctx)
     return r;
 }
 static void (*p_nsgl_make_current)(id, SEL);
-static __thread int t_inner;   /* inside Apple's make current: its hooks decide nothing, the caller's frame will */
 static void w_nsgl_make_current(id self, SEL cmd)
 {
     t_inner++;
