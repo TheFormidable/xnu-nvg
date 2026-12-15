@@ -1,0 +1,106 @@
+  0 luma  160.5 negro   2.1% dif-ant  -1.00
+  1 luma  160.7 negro   2.1% dif-ant   0.19
+  2 luma  160.6 negro   2.1% dif-ant   0.10
+  3 luma  158.8 negro   2.1% dif-ant   1.96
+  4 luma  158.6 negro   2.1% dif-ant   1.19
+  5 luma  158.6 negro   2.1% dif-ant   0.02
+  6 luma  158.6 negro   2.1% dif-ant   0.03
+  7 luma  158.6 negro   2.1% dif-ant   0.05
+  8 luma  158.6 negro   2.1% dif-ant   0.00
+  9 luma  137.3 negro  37.1% dif-ant  27.38
+ 10 luma    5.4 negro  96.3% dif-ant 131.89
+ 11 luma    5.4 negro  96.3% dif-ant   0.00
+ 12 luma    5.4 negro  96.3% dif-ant   0.00
+ 13 luma    0.0 negro 100.0% dif-ant   5.38
+ 14 luma    6.6 negro  94.9% dif-ant   6.60
+ 15 luma    6.6 negro  94.9% dif-ant   0.00  repetido
+ 16 luma    6.6 negro  94.9% dif-ant   0.00  repetido
+ 17 luma    6.6 negro  94.9% dif-ant   0.00  repetido
+ 18 luma    6.6 negro  94.9% dif-ant   0.00  repetido
+ 19 luma    6.6 negro  94.9% dif-ant   0.05
+ 20 luma    0.0 negro 100.0% dif-ant   6.58
+ 21 luma    0.0 negro 100.0% dif-ant   0.00
+ 22 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 23 luma    0.0 negro 100.0% dif-ant   0.00
+ 24 luma    0.0 negro 100.0% dif-ant   0.00
+ 25 luma    0.0 negro 100.0% dif-ant   0.00
+ 26 luma    0.0 negro 100.0% dif-ant   0.00
+ 27 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 28 luma    0.0 negro 100.0% dif-ant   0.00
+ 29 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 30 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 31 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 32 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 33 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 34 luma   13.4 negro  99.5% dif-ant  13.38  PARPADEO
+ 35 luma    0.0 negro 100.0% dif-ant  13.38
+ 36 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 37 luma  139.5 negro   0.0% dif-ant 139.52
+ 38 luma  139.9 negro   0.0% dif-ant   2.94
+ 39 luma    0.0 negro 100.0% dif-ant 139.88  PARPADEO
+ 40 luma  140.6 negro   0.0% dif-ant 140.63
+ 41 luma  141.4 negro   0.0% dif-ant   2.34
+ 42 luma    0.0 negro 100.0% dif-ant 141.39  PARPADEO
+ 43 luma  141.4 negro   0.0% dif-ant 141.43  PARPADEO
+ 44 luma    0.0 negro 100.0% dif-ant 141.43
+ 45 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 46 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 47 luma  141.4 negro   0.0% dif-ant 141.42  PARPADEO
+ 48 luma    0.0 negro 100.0% dif-ant 141.42  PARPADEO
+ 49 luma  141.4 negro   0.0% dif-ant 141.43
+ 50 luma  141.4 negro   0.0% dif-ant   0.04
+ 51 luma    0.0 negro 100.0% dif-ant 141.43  PARPADEO
+ 52 luma  141.4 negro   0.0% dif-ant 141.43  PARPADEO
+ 53 luma    0.0 negro 100.0% dif-ant 141.43
+ 54 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 55 luma  141.4 negro   0.0% dif-ant 141.42
+ 56 luma   83.8 negro   0.0% dif-ant  57.58
+ 57 luma   17.5 negro  24.6% dif-ant  66.32
+ 58 luma    0.0 negro 100.0% dif-ant  17.53
+ 59 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 60 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 61 luma    1.3 negro  97.2% dif-ant   1.32
+ 62 luma    2.1 negro  97.0% dif-ant   0.75
+ 63 luma    2.6 negro  97.0% dif-ant   0.54
+ 64 luma    2.9 negro  96.9% dif-ant   0.24
+ 65 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 66 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 67 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 68 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 69 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 70 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 71 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 72 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 73 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 74 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 75 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 76 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 77 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 78 luma    2.9 negro  96.9% dif-ant   0.00  repetido
+ 79 luma    2.5 negro  97.0% dif-ant   0.34
+ 80 luma    1.6 negro  97.1% dif-ant   0.93
+ 81 luma    0.5 negro  98.2% dif-ant   1.12
+ 82 luma    0.0 negro 100.0% dif-ant   0.47
+ 83 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 84 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 85 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 86 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 87 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 88 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 89 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 90 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 91 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 92 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 93 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 94 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 95 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 96 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 97 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 98 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+ 99 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+100 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+101 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+102 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+103 luma    0.0 negro 100.0% dif-ant   0.00  repetido
+104 luma  115.0 negro   0.0% dif-ant 115.02
+TOTAL cuadros 105, parpadeos 8, repetidos 52, >50% negros 82
