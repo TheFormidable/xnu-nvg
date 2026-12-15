@@ -1,0 +1,8 @@
+import notail-task: TASK import 0: key 20 B, data 9020 B TASK import 1: key 20 B, data 6755 B TASK import 2: key 20 B, data 674 B 
+import notail-task-z: TASK import 0: key 20 B, data 9020 B TASK import 1: key 20 B, data 6755 B TASK import 2: key 20 B, data 653 B TASK import: pipeline from binaries ok TASK ubodyn: left 11 right 22 (want 11 22); 0 of 4096 wrong TASK PASS ubodyn 
+import notail-mesh: TASK import 0: key 20 B, data 608 B TASK import 1: key 20 B, data 6755 B TASK import 2: key 20 B, data 8896 B 
+import notail-frag: TASK import 0: key 20 B, data 9020 B TASK import 1: key 20 B, data 425 B TASK import 2: key 20 B, data 8896 B 
+import notail-all: TASK import 0: key 20 B, data 608 B TASK import 1: key 20 B, data 425 B TASK import 2: key 20 B, data 674 B TASK import: pipeline from binaries ok TASK ubodyn: left 11 right 22 (want 11 22); 0 of 4096 wrong TASK PASS ubodyn 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
