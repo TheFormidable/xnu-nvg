@@ -1,0 +1,50 @@
+#!/bin/bash
+# tools/nvg-smi (E2): a short nvidia-smi-style summary of the GPU from what the NVG kexts publish, without root.
+#   nvg-smi        once
+#   nvg-smi -l N   every N seconds (Ctrl-C ends)
+# Sources: NVGAccelerator's PerformanceStatistics (temperature, engine use, VRAM; read from the RM by the kext),
+# XnuNvgRM's xnvg-pcie / xnvg-state and NVGFramebuffer's current pixel clock. Power, clocks, P-state and fan are not
+# published by the kexts yet; they show as "-".
+set -u
+interval=0
+[ "${1:-}" = "-l" ] && interval="${2:-1}"
+
+num() {   # num <ioreg text> <key>: the number after "key" =
+  printf '%s\n' "$1" | sed -n "s/.*\"$2\"=\([0-9][0-9]*\).*/\1/p" | head -1
+}
+str() {
+  printf '%s\n' "$1" | sed -n "s/.*\"$2\" = \"\([^\"]*\)\".*/\1/p" | head -1
+}
+
+once() {
+  local acc rm fb ps t dev core mem venc vdec used free pclk
+  acc=$(ioreg -r -c NVGAccelerator -d 1 -w0 2>/dev/null)
+  rm=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null)
+  fb=$(ioreg -r -c NVGFramebuffer -d 1 -w0 2>/dev/null)
+  ps=$(printf '%s\n' "$acc" | grep '"PerformanceStatistics"' | head -1)
+  t=$(num "$ps" "Temperature(C)"); dev=$(num "$ps" "Device Utilization %"); core=$(num "$ps" "GPU Core Utilization %")
+  mem=$(num "$ps" "GPU Memory Utilization %"); venc=$(num "$ps" "GPU Video Engine Utilization %")
+  vdec=$(num "$ps" "GPU Video Decode Utilization %"); used=$(num "$ps" "vramUsedBytes"); free=$(num "$ps" "vramFreeBytes")
+  pclk=$(printf '%s\n' "$fb" | sed -n 's/.*"IOFBCurrentPixelClock" = \([0-9]*\).*/\1/p' | head -1)
+  echo "+--------------------------------------------------------------------------+"
+  printf "| nvg-smi  %-63s |\n" "$(date '+%Y-%m-%d %H:%M:%S')"
+  printf "| RM: %-68s |\n" "$(str "$rm" xnvg-state)"
+  printf "| PCIe: %-66s |\n" "$(str "$rm" xnvg-pcie)"
+  echo "+---------+---------+---------+---------+---------+------------------------+"
+  echo "|  Temp   | Device  |  Core   | Memory  | Video   | VRAM used / total      |"
+  local tot="-"
+  if [ -n "$used" ] && [ -n "$free" ]; then tot=$(( (used + free) / 1048576 )); used=$(( used / 1048576 )); fi
+  printf "| %5s C | %5s %% | %5s %% | %5s %% | %3s/%-3s | %8s / %-8s MiB |\n" "${t:--}" "${dev:--}" "${core:--}" \
+    "${mem:--}" "${venc:--}" "${vdec:--}" "${used:--}" "$tot"
+  echo "+---------+---------+---------+---------+---------+------------------------+"
+  printf "| Display pixel clock: %-10s  Power: -   Clocks: -   P-state: -   Fan: - |\n" \
+    "$([ -n "$pclk" ] && echo "$((pclk / 1000000)) MHz" || echo -)"
+  echo "+--------------------------------------------------------------------------+"
+  if [ -z "$ps" ]; then echo "(NVGAccelerator not loaded or no PerformanceStatistics yet)"; fi
+}
+
+if [ "$interval" -gt 0 ] 2>/dev/null; then
+  while :; do clear; once; sleep "$interval"; done
+else
+  once
+fi
