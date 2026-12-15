@@ -31,6 +31,9 @@ int main(int argc, char **argv) {
     else if (!strcmp(var, "ubodyn")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
     else if (!strcmp(var, "ssbo")) { tspv = t_ssbo_spv; tsize = sizeof t_ssbo_spv; }
     else if (!strcmp(var, "bda")) { tspv = t_bda_spv; tsize = sizeof t_bda_spv; }
+    /* inject (import only): the uniform buffers hold NVGMetal's address table, entry 0 = the buffer + 256, where the two
+     * float4 an object function reads by threadgroup carry the payload this mesh reads (code bits, x0) */
+    else if (!strcmp(var, "inject")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
     else FAIL("unknown variant");
     int any = getenv("NVG_PB_ANY_DEVICE") && atoi(getenv("NVG_PB_ANY_DEVICE"));
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
@@ -118,6 +121,12 @@ int main(int argc, char **argv) {
     ptr[1][0] = 11; ptr[1][4] = 22;
     VkBufferDeviceAddressInfo bda = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, bufs[1] };
     VkDeviceAddress addr = GetBufferDeviceAddress(dev, &bda);
+    if (!strcmp(var, "inject")) {
+        memset(ptr[1], 0, W * H * 4);
+        memcpy(ptr[1], &addr, 8); ptr[1][0] += 256; if (ptr[1][0] < 256) ptr[1][1]++;
+        const float m1 = -1.0f, z = 0.0f;
+        ptr[1][64] = 11; memcpy(&ptr[1][65], &m1, 4); ptr[1][68] = 22; memcpy(&ptr[1][69], &z, 4);
+    }
 
     VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R32_UINT, { W, H, 1 }, 1, 1,
         VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
