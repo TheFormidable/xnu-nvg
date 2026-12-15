@@ -3183,6 +3183,7 @@ static int run(int argc, const char *const *argv, Io *io) {
   std::string stageForJson;
   try {
     std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1, samples = 1;
+    bool infoLocal = false;
     std::string glvcPath; glvcw::Opts glvcOpts;
     uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
     for (int i = 1; i < argc; ++i) {
@@ -3193,6 +3194,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--link-auto") linkAuto = true;
       else if (a == "--entry") entryName = next();
       else if (a == "--local-size") localArg = next();
+      else if (a == "--info-local") infoLocal = true;   // reflection only (nvg_shader_function_info): a mesh/object size of 1,1,1
       else if (a == "--tg-len") tgArg = next();
       else if (a == "--fc") fcArg = next();
       else if (a == "--reflect") reflectPath = next();
@@ -3270,6 +3272,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
     if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh" && X.stage != "object")
       fail("stage", X.stage + " functions are not translated yet (intersection/visible)");
+    if ((X.stage == "mesh" || X.stage == "object") && localArg.empty() && infoLocal) { localArg = "1,1,1"; X.local[0] = X.local[1] = X.local[2] = 1; }
     if ((X.stage == "mesh" || X.stage == "object") && localArg.empty())  // Metal sets threadsPerMesh/ObjectThreadgroup at the draw, NVIDIA compiles it in
       fail("metadata", "a " + X.stage + " function needs --local-size (the pipeline's threads per " + X.stage + " threadgroup)");
     if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
