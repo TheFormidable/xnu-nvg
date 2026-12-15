@@ -1,0 +1,59 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Tanda final: everything that needs a reboot or a logout, in one go (Isaac 15-dic: one reboot, the other threads are not held).
+#   sudo tools/tanda_final.sh instalar [DIR]   installs every piece found in DIR (default build/final), then: reboot into K1
+#        DIR/nvga/            NVGAccelerator (install_auxkc.sh OUT_DIR)
+#        DIR/nvgfb/NVGFramebuffer.kext
+#        DIR/nvgmetal/NVGMetal.bundle
+#        DIR/nvggl/NVGGL.bundle                (nvggl_install.sh; publishes at every boot)
+#        DIR/vtplugin/NVGVideoDecoder.bundle   (/Library/Video/Plug-Ins, the old one kept)
+#        DIR/nvgrm/ [DIR/nvgdisplay/]          XnuNvgRM on the OpenCore stick (k1_usb.sh k1), K1 boot-args of K1-PLAN
+#      Each installer's restore line goes to DIR/vuelta-atras.txt; the log to DIR/instalar.log.
+#   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
+#        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
+#   sudo tools/tanda_final.sh vuelta-atras [DIR]   runs every restore of DIR/vuelta-atras.txt (reboot after)
+set -u
+X=$(cd "$(dirname "$0")/.." && pwd)
+DIR=${2:-$X/build/final}
+L=/Users/Shared/xnu-nvg/live
+case "${1:-}" in
+instalar)
+  [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
+  [ -d "$DIR" ] || { echo "no existe $DIR"; exit 2; }
+  LOG=$DIR/instalar.log; R=$DIR/vuelta-atras.txt; : > "$LOG"; : > "$R"
+  step() { echo "== $1"; shift; "$@" 2>&1 | tee -a "$LOG"; local rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || { echo "FALLO ($rc): nada más se instala; vuelta atrás: sudo $0 vuelta-atras $DIR"; exit 1; }; }
+  restores() { grep -Eo "(/Library/Application Support/[^\"' ]*restore\.sh)" "$LOG" | sort -u > "$R.tmp"; mv "$R.tmp" "$R"; }
+  [ -d "$DIR/nvga" ] && step NVGA "$X/kernel/accel/kext/install_auxkc.sh" install "$DIR/nvga"
+  [ -d "$DIR/nvgfb/NVGFramebuffer.kext" ] && step NVGFB bash "$X/kernel/nvgfb/mac/aux_nvgfb.sh" install "$DIR/nvgfb/NVGFramebuffer.kext"
+  [ -d "$DIR/nvgmetal/NVGMetal.bundle" ] && step NVGMetal "$X/metal/install/nvgmetal_install.sh" install "$DIR/nvgmetal/NVGMetal.bundle"
+  [ -d "$DIR/nvggl/NVGGL.bundle" ] && step NVGGL "$X/gl/gld/nvggl/nvggl_install.sh" install "$DIR/nvggl/NVGGL.bundle"
+  if [ -d "$DIR/vtplugin/NVGVideoDecoder.bundle" ]; then
+    P=/Library/Video/Plug-Ins; B="/Library/Application Support/xnu-nvg/vtplugin-$(date -u +%Y%m%dT%H%M%SZ)"
+    mkdir -p "$P" "$B"; [ -d "$P/NVGVideoDecoder.bundle" ] && cp -R "$P/NVGVideoDecoder.bundle" "$B/"
+    printf '#!/bin/sh\nrm -rf "%s/NVGVideoDecoder.bundle"; [ -d "%s/NVGVideoDecoder.bundle" ] && cp -R "%s/NVGVideoDecoder.bundle" "%s/"\n' "$P" "$B" "$B" "$P" > "$B/restore.sh"
+    chmod +x "$B/restore.sh"; echo "vtplugin backup: $B/restore.sh" >> "$LOG"
+    step NVGVideo cp -R "$DIR/vtplugin/NVGVideoDecoder.bundle" "$P/"
+    rm -rf "$P/NVGVideoDecoder.bundle.tmp"; [ -d "$P/NVGVideoDecoder.bundle" ] || { echo "FALLO vtplugin"; exit 1; }
+  fi
+  if [ -d "$DIR/nvgrm" ]; then
+    D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
+    diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
+    DSP=(); [ -d "$DIR/nvgdisplay" ] && DSP=(--display "$DIR/nvgdisplay")
+    step USB "$X/kernel/k1/k1_usb.sh" k1 "$DIR/nvgrm" "${DSP[@]}" --with "nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1" "$V"
+    "$X/kernel/k1/k1_usb.sh" status "$V" | tee -a "$LOG"
+    echo "USB: volver al anterior = $X/kernel/k1/k1_usb.sh k1 <nvgrm anterior> ... (copia de config.plist junto al original)" >> "$R"
+  fi
+  restores; mkdir -p "$L"; chmod 777 "$L" 2>/dev/null
+  echo; echo "TANDA INSTALADA. Reinicia y arranca la USB (F12). Vuelta atrás: sudo $0 vuelta-atras $DIR"; cat "$R" ;;
+parpadeo)
+  mkdir -p "$L" || exit 2
+  rm -f "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0"
+  case "${2:-}" in a) touch "$L/NVG_P3_GEN=0";; b) touch "$L/NVG_BRIDGE_AFTER_P3=0";; ab) touch "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0";; off) ;;
+    *) echo "parpadeo a|b|ab|off"; exit 2;; esac
+  echo "parpadeo ${2}: $(ls "$L" | tr '\n' ' ') (efecto en 1 s, sin cerrar sesión)" ;;
+vuelta-atras)
+  [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
+  grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
+  echo "Hecho. Reinicia." ;;
+*) sed -n '3,15p' "$0"; exit 2 ;;
+esac
