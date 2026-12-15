@@ -24,6 +24,7 @@
 #import <IOSurface/IOSurfaceRef.h>
 #import <objc/runtime.h>
 #include <errno.h>
+#include <os/lock.h>
 #include <stdatomic.h>
 #include <pthread.h>
 #include "nvg_present.h"
@@ -274,6 +275,7 @@ static void y422_refresh(void *arg) { [(__bridge NVGMTLY422SurfaceTexture *)arg 
     uint32_t _seed;
     BOOL _synced;
     os_unfair_lock _lock;
+    _Atomic(pthread_t) _owner;   /* the thread inside nvgRefresh: its own copy commits a command buffer, whose hook calls back */
 }
 - (instancetype)initWithDevice:(NVGMTLDevice *)device texture:(struct nvg_texture *)t descriptor:(MTLTextureDescriptor *)desc
                      iosurface:(IOSurfaceRef)surface plane:(NSUInteger)plane
@@ -292,7 +294,12 @@ static void y422_refresh(void *arg) { [(__bridge NVGMTLY422SurfaceTexture *)arg 
 - (NSUInteger)iosurfacePlane { return _plane; }
 - (void)nvgRefresh
 {
+    /* nvg_texture_replace copies through the GPU, and that command buffer's commit hook refreshes the CPU sources again:
+     * on this thread that is the copy being made now, not a new one (a second os_unfair_lock_lock here was SIGILL;
+     * yuv422.m 'yuvs', K1 M17) */
+    if (atomic_load(&_owner) == pthread_self()) return;
     os_unfair_lock_lock(&_lock);
+    atomic_store(&_owner, pthread_self());
     const uint32_t seed = IOSurfaceGetSeed(_surface);
     if (!_synced || seed != _seed) {
         if (IOSurfaceLock(_surface, kIOSurfaceLockReadOnly, NULL) == kIOReturnSuccess) {
@@ -308,6 +315,7 @@ static void y422_refresh(void *arg) { [(__bridge NVGMTLY422SurfaceTexture *)arg 
             IOSurfaceUnlock(_surface, kIOSurfaceLockReadOnly, NULL);
         }
     }
+    atomic_store(&_owner, (pthread_t)NULL);
     os_unfair_lock_unlock(&_lock);
 }
 - (void)destroyCore { nvg_present_cpu_source_remove(_ydev.core, _src); _src = NULL; [super destroyCore]; }

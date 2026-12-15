@@ -46,5 +46,9 @@ int main(int c,char**v){@autoreleasepool{ setvbuf(stdout,NULL,_IOLBF,0); id<MTLD
    MTLTextureDescriptor *td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:(MTLPixelFormat)sf[i].fmt width:W height:H mipmapped:NO]; td.usage=MTLTextureUsageShaderRead; td.storageMode=MTLStorageModeShared;
    id<MTLTexture> t=[d newTextureWithDescriptor:td iosurface:s plane:0]; char w[64]; snprintf(w,64,"IOSurface '%s' (pitch %zu) as %d",sf[i].cc,pitch,sf[i].fmt);
    if(!t){printf("%s: texture nil\n",w);bad=1;continue;}
-   IOSurfaceLock(s,kIOSurfaceLockReadOnly,NULL); bad|=run(d,ps,t,IOSurfaceGetBaseAddress(s),pitch,sf[i].fmt,w); IOSurfaceUnlock(s,kIOSurfaceLockReadOnly,NULL); }
+   IOSurfaceLock(s,kIOSurfaceLockReadOnly,NULL); bad|=run(d,ps,t,IOSurfaceGetBaseAddress(s),pitch,sf[i].fmt,w); IOSurfaceUnlock(s,kIOSurfaceLockReadOnly,NULL);
+   /* the CPU writes the surface again (its seed moves): the next command buffer must sample the new bytes */
+   IOSurfaceLock(s,0,NULL); m=IOSurfaceGetBaseAddress(s); for(int y=0;y<H;y++)for(int x=0;x<W*2;x++) m[y*pitch+x]=(uint8_t)(255-pat[y*W*2+x]); IOSurfaceUnlock(s,0,NULL);
+   char w2[80]; snprintf(w2,80,"%s, rewritten",w);
+   IOSurfaceLock(s,kIOSurfaceLockReadOnly,NULL); bad|=run(d,ps,t,IOSurfaceGetBaseAddress(s),pitch,sf[i].fmt,w2); IOSurfaceUnlock(s,kIOSurfaceLockReadOnly,NULL); }
  printf(bad?"YUV422 FAIL\n":"YUV422 PASS\n"); }}

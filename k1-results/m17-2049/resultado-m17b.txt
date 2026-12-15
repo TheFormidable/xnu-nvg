@@ -1,0 +1,15 @@
+format 240 replaceRegion getBytes: PASS (igual a lo escrito)
+format 240 replaceRegion nearest: max diff 0.0000 PASS
+format 240 replaceRegion linear: max diff 0.0000 PASS
+format 241 replaceRegion getBytes: PASS (igual a lo escrito)
+format 241 replaceRegion nearest: max diff 0.0000 PASS
+format 241 replaceRegion linear: max diff 0.0000 PASS
+IOSurface 'yuvs' (pitch 128) as 240 nearest: max diff 0.0000 PASS
+IOSurface 'yuvs' (pitch 128) as 240 linear: max diff 0.0000 PASS
+IOSurface 'yuvs' (pitch 128) as 240, rewritten nearest: max diff 0.0000 PASS
+IOSurface 'yuvs' (pitch 128) as 240, rewritten linear: max diff 0.0000 PASS
+IOSurface '2vuy' (pitch 128) as 241 nearest: max diff 0.0000 PASS
+IOSurface '2vuy' (pitch 128) as 241 linear: max diff 0.0000 PASS
+IOSurface '2vuy' (pitch 128) as 241, rewritten nearest: max diff 0.0000 PASS
+IOSurface '2vuy' (pitch 128) as 241, rewritten linear: max diff 0.0000 PASS
+YUV422 PASS
