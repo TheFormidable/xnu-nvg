@@ -271,7 +271,9 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     /* Stage 145: the VA of device-local memory RM placed noncontiguous (attr PAGE_SIZE_BIG|PHYSICALITY_NONCONTIGUOUS,
      * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. COMPR_ANY
      * (0x9002000) with the default ZBC (attr2 4): 16.5 MiB, K1 24H241 17:40, WindowServer; refused it spilled. */
-    if(a->flags==0xa0100u&&(a->attr==0x9000000u||a->attr==0x9002000u)&&(a->attr2==4||a->attr2==5||a->attr2==6)&&
+    /* B5 (K1 16-dic rebuild_core_probe): the exportable form of the same noncontiguous device-local memory (recover mode:
+     * every allocation is OPAQUE_FD exportable) maps with COMPR = REQUIRED (0x9001000), as 0x11001000 is to 0x11000000 */
+    if(a->flags==0xa0100u&&(a->attr==0x9000000u||a->attr==0x9002000u||a->attr==0x9001000u)&&(a->attr2==4||a->attr2==5||a->attr2==6)&&
        a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;

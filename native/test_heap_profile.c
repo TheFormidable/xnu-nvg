@@ -167,6 +167,13 @@ int main(void)
     CHECK(icd_heap_profile(&a) == 0);
     a = mk(0xc10du, 0xa3000000u, 4, 0x870000, 65536); a.range_begin = 1;
     CHECK(icd_heap_profile(&a) == 0);
+    /* B5 (K1 16-dic rebuild_core_probe): the VA of exportable noncontiguous device-local memory, COMPR = REQUIRED */
+    a = mk(0xa0100u, 0x9001000u, 6, 0x4000000, 65536); a.memory = 0; a.range_begin = 0xe000000000ull; a.range_end = 0xffffffffffull;
+    CHECK(heap_extra_profile(&a) == 2);
+    a.offset = 0xe004000000ull; a.flags = 0xa0110u;          /* and at its captured address */
+    CHECK(heap_fixed_va_profile(&a) == 1);
+    a = mk(0xa0100u, 0x9001000u, 6, 0x4000000, 512); a.memory = 0;   /* only 64 KiB pages */
+    CHECK(heap_extra_profile(&a) == 0);
     /* B5: the import VA at its captured address (FIXED_ADDRESS_ALLOCATE), K1 15-dic recover_probe */
     a = mk(0xa0110u, 0x1002000u, 4, 0x100000, 65536); a.memory = 0; a.offset = 0xe000100000ull;
     a.range_begin = 0xe000000000ull; a.range_end = 0xffffffffffull;
