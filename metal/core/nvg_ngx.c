@@ -78,6 +78,7 @@ int nvg_ngx_device_extensions(struct nvg_ngx *n, const char *const **exts, uint3
     return 0;
 }
 
+int nvg_ngx_started(const struct nvg_ngx *n) { return n && n->started; }
 int nvg_ngx_start(struct nvg_ngx *n, struct nvg_device *d, PFN_vkGetInstanceProcAddr gipa, const char *app_dir,
                   const char *snippet_dir, char *why, size_t why_len)
 {

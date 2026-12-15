@@ -34,6 +34,9 @@ struct nvg_s3_ctx;
 struct nvg_s3_ctx *nvg_s3_ctx_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceProperties *props,
                                      const char *cache_path);
 void nvg_s3_ctx_destroy(struct nvg_s3_ctx *c);
+/* B5: the context on a rebuilt device of the same GPU (its entry points and VkDevice); the key cache is kept when the
+ * driver's global key is the same, started again otherwise. 0, or -1 (the context is left as it was). */
+int nvg_s3_ctx_rebind(struct nvg_s3_ctx *c, VkDevice dev, PFN_vkGetDeviceProcAddr gdpa);
 
 struct nvg_s3_stats {
     unsigned donations;   /* keys donated in this context */

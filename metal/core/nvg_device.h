@@ -56,6 +56,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
  * set). The caller keeps other threads out of the device meanwhile; every command buffer must be committed (a
  * recording one: -1, try again later). 0 rebuilt, 1 nothing to do (not lost), -1 not possible (why: the device stays
  * lost as before). */
+/* B5: 1 while the device is lost (a fault ended it: every command buffer completes in error until a rebuild) */
+int nvg_device_lost(struct nvg_device *d);
+/* B5: the device counts as lost (a step after nvg_device_rebuild that cannot follow it: the device is not usable) */
+void nvg_device_mark_lost(struct nvg_device *d);
 int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len);
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t old, uint64_t now, uint64_t bytes));
 uint32_t nvg_device_generation(const struct nvg_device *d);
