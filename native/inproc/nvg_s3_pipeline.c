@@ -191,9 +191,10 @@ static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, i
         st = graphics ? nvg_s3_blob_build_graphics_state(nvuc, len, state, b, size)
                       : nvg_s3_blob_build(nvuc, len, state, local[0], local[1], local[2], tg, b, size);
         if (!st) {
-            /* diagnostics: NVG_S3_DUMP_ALL=<directory> keeps every blob handed to the driver (all-<pid>-<n>.blob), to diff
+            /* diagnostics: NVG_S3_DUMP_ALL=<directory> (or =1 with NVG_S3_DUMP_REFUSED's directory) keeps every blob handed to the driver (all-<pid>-<n>.blob), to diff
              * its state words with a driver export (pb oracles; pb51 ray query) */
             const char *dir = getenv("NVG_S3_DUMP_ALL");
+            if (dir && !strcmp(dir, "1")) dir = getenv("NVG_S3_DUMP_REFUSED");   /* =1 is the switch of the ok-* dump: same dir */
             if (dir && *dir) {
                 static unsigned n; char path[1024];
                 snprintf(path, sizeof path, "%s/all-%d-%u.blob", dir, (int)getpid(), n++);
