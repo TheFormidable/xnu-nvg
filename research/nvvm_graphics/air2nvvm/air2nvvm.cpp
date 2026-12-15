@@ -2028,9 +2028,9 @@ struct Lower {
     } else if (n.starts_with("air.simdgroup_matrix_8x8_")) {
       // simdgroup_matrix<T, 8, 8> (AIR: a <64 x T> value, row-major r * 8 + c). Correct first: every thread holds the
       // whole matrix (loads read all 64 elements, the product is the full 8x8x8 in the result's type), and a store writes
-      // the two elements of the thread's lane (2l, 2l + 1), so the simdgroup writes each element once. NVIDIA's
-      // cooperative matrices have no 8x8 shape (VK_KHR_cooperative_matrix on 620.70.06: 16x8 and larger), so this is the
-      // lowering until a distributed one is measured
+      // the two elements of the thread's lane (2l, 2l + 1), so the simdgroup writes each element once. The shapes of
+      // NVIDIA's cooperative matrices (VK_KHR_cooperative_matrix) were not read on 620.70.06: this is the lowering until
+      // a distributed one (or a cooperative matrix shape) is measured
       auto at = [&](Value *base, Value *stride, Value *origin, Value *tr, unsigned r, unsigned c) {
         Value *ox = B.CreateExtractElement(origin, uint64_t(0)), *oy = B.CreateExtractElement(origin, 1);
         Value *rr = B.CreateSelect(tr, B.getInt64(c), B.getInt64(r)), *cc = B.CreateSelect(tr, B.getInt64(r), B.getInt64(c));
