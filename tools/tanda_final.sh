@@ -59,6 +59,7 @@ parpadeo)
     *) echo "parpadeo a|b|ab|off"; exit 2;; esac
   echo "parpadeo ${2}: $(ls "$L" | tr '\n' ' ') (efecto en 1 s, sin cerrar sesión)" ;;
 pruebas)   # after the reboot: the whole K1 check (docs/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
+  git -C "$X" pull -q --ff-only origin claude/nvga-24H241 2>/dev/null || echo "(sin pull: se usan los scripts locales)"   # the threads' latest checks
   R=$X/k1-results/tanda-$(date +%Y%m%d-%H%M%S); mkdir -p "$R" || exit 2
   "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"
   for t in "$X"/tools/tanda/[0-9]*.sh; do
