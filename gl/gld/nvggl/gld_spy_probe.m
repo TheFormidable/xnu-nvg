@@ -5,6 +5,7 @@
 // With NVGGL published (sudo nvga_ctl publish nvgl), the GLD calls it causes are in the unified log (nvggl.c).
 //   gl/gld/nvggl/build/gld_spy_probe
 #import <Cocoa/Cocoa.h>
+#import <Metal/Metal.h>
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
 #include <mach-o/dyld.h>
@@ -15,7 +16,8 @@
 /* argv[3..] (K1 15-dic, Chess crashed on its first zero-copy present while this probe did not; one variable each):
  *   legacy  a legacy (2.1) pixel format drawn with fixed function, as Chess: NVIDIA's compatibility profile
  *   second  an offscreen CGL context made current from here first (Chess has two: NVIDIA's objects shared)
- *   depth   a 24-bit depth buffer in the pixel format, as Chess */
+ *   depth   a 24-bit depth buffer in the pixel format, as Chess
+ *   metal   a Metal device and a buffer before any GL (Chess maps NVGMetal; ronda 11: the probe did not) */
 static int has_opt(int argc, char **argv, const char *o)
 {
     for (int i = 3; i < argc; i++)
@@ -87,7 +89,21 @@ int main(int argc, char **argv)
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         const int legacy = has_opt(argc, argv, "legacy"), second = has_opt(argc, argv, "second"), depth = has_opt(argc, argv, "depth");
-        printf("GLD_SPY_PROBE options legacy=%d second=%d depth=%d\n", legacy, second, depth);
+        const int metal = has_opt(argc, argv, "metal");
+        printf("GLD_SPY_PROBE options legacy=%d second=%d depth=%d metal=%d\n", legacy, second, depth, metal);
+        if (metal) {
+            id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
+            id<MTLBuffer> mb = [dev newBufferWithLength:4 << 20 options:MTLResourceStorageModeShared];
+            id<MTLCommandQueue> q = [dev newCommandQueue];
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+            [bl fillBuffer:mb range:NSMakeRange(0, 4 << 20) value:7];
+            [bl endEncoding];
+            [cb commit];
+            [cb waitUntilCompleted];
+            printf("GLD_SPY_PROBE metal device \"%s\" buffer %s status %d\n", dev ? dev.name.UTF8String : "none",
+                   mb ? "ok" : "nil", (int) cb.status);
+        }
         NSOpenGLPixelFormatAttribute at[16] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
                                                 NSOpenGLPFAColorSize, 24, NSOpenGLPFAAlphaSize, 8 };
         int na = 7;
