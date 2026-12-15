@@ -712,7 +712,31 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
         if (r) { res = fail_with(error, &v, r); goto done; }
         if (object && (r = nvg_shader_stage_nvuc(s, object, AIR2NVVM_OBJECT, rs, NULL, NULL, &o))) { res = fail_with(error, &o, r); goto done; }
         nvg_shader_twin(&f.info, rs, &twin);
-        if (object) res = nvg_s3_task_pipeline(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
+        if (object && s->has_glayout) {
+            /* object + mesh + fragment: each stage's state words as for mesh + fragment; ronda 30 otask exports (LDG from the
+             * object's [[buffer]]) differ from the default only in +0x2dc = 5 */
+            struct nvg_s3_mem mo, mm, mf;
+            int a = nvg_s3_nvuc_memory(o.nvuc, o.nvuc_len, &mo), b = nvg_s3_nvuc_memory(v.nvuc, v.nvuc_len, &mm),
+                d = nvg_s3_nvuc_memory(f.nvuc, f.nvuc_len, &mf);
+            const char *why = a || b || d ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
+                            : mo.generic || mm.generic || mf.generic ? "generic memory instructions"
+                            : (mo.global_store || mo.surface_store) && !mo.global_load
+                                ? "an object stage that stores to device memory or storage textures without loading from device memory"
+                            : (mm.global_store || mm.surface_store) && !mm.global_load
+                                ? "a mesh stage that stores to device memory or storage textures without loading from device memory"
+                            : mf.global_store ? "a fragment stage that stores to device memory"
+                            : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+            if (why) {
+                if (error) *error = fmt("nvg_shader: no S3 export has shown the object pipeline state of %s", why);
+                res = VK_ERROR_FEATURE_NOT_PRESENT;
+                goto done;
+            }
+            uint8_t ost[NVG_S3_STATE_SIZE], mst[NVG_S3_STATE_SIZE], fst[NVG_S3_STATE_SIZE];
+            nvg_s3_state_graphics_mem(ost, 0, &mo);
+            nvg_s3_state_graphics_mem(mst, 0, &mm);
+            nvg_s3_state_graphics_mem(fst, 1, &mf);
+            res = nvg_s3_task_pipeline_state(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, ost, mst, fst, out);
+        } else if (object) res = nvg_s3_task_pipeline(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
         else if (s->has_glayout) {
             /* mesh + fragment: the state words as for vertex + fragment; pb41m omesh-1 (LDG, STG, SUST, SULD, TLD) exports
              * +0x2dc = 5 only (k1-results/pb41m-20261215/s3_states.txt) */

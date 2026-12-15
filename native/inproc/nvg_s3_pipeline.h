@@ -78,6 +78,12 @@ VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPi
 VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                               const uint8_t *ts_nvuc, size_t ts_len, const uint8_t *ms_nvuc, size_t ms_len,
                               const uint8_t *fs_nvuc, size_t fs_len, const struct nvg_s3_twin_spec *twin, VkPipeline *out);
+/* The same with each stage's state block (task, mesh, fragment; NULL: nvg_s3_state_graphics): ronda 30 otask exports differ from
+ * the default only in +0x2dc = 5 (a task stage that reads device memory), as nvg_s3_state_graphics_used gives it. */
+VkResult nvg_s3_task_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                                    const uint8_t *ts_nvuc, size_t ts_len, const uint8_t *ms_nvuc, size_t ms_len,
+                                    const uint8_t *fs_nvuc, size_t fs_len, const struct nvg_s3_twin_spec *twin,
+                                    const uint8_t *ts_state, const uint8_t *ms_state, const uint8_t *fs_state, VkPipeline *out);
 
 /* A tessellated pipeline (pNext as nvg_s3_graphics_pipeline): ci's stages exactly vertex, control, evaluation, fragment with a
  * tessellation state; the NVuc of the evaluation (stage word 7) and fragment, the interface in spec (nvg_s3_tess.h: the vertex and control
