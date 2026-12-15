@@ -333,7 +333,8 @@ int main(int argc, char **argv)
     VkResult rh = make_res(&v2, th, replay, fh, h1.mcap, h1.bcap, &h2); CHECK(!rh, "device 2 imports the host-visible memory (%d)", rh);
     r = make_res(&v2, tp, replay, fp, p1.mcap, p1.bcap, &p2); CHECK(!r, "device 2 imports the device-local memory (%d)", r);
     if (r || rh || !h2.map) { printf("recover_probe: %d failed: FAIL\n", fails); return 1; }
-    CHECK(h2.a == h1.a && p2.a == p1.a, "same GPU addresses on device 2 (host 0x%llx/0x%llx, private 0x%llx/0x%llx)%s",
+    if (!replay) printf("info no capture replay: GPU addresses not kept\n");
+    else CHECK(h2.a == h1.a && p2.a == p1.a, "same GPU addresses on device 2 (host 0x%llx/0x%llx, private 0x%llx/0x%llx)%s",
           (unsigned long long)h1.a, (unsigned long long)h2.a, (unsigned long long)p1.a, (unsigned long long)p2.a, replay ? "" : " [no capture replay]");
     int same = 1; for (uint32_t i = 0; i < 256; i++) same &= h2.map[i] == (0xa5000000u | i);
     CHECK(same, "device 2 maps the bytes device 1's CPU wrote");
