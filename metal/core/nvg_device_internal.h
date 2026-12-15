@@ -98,7 +98,8 @@ struct mapping { uint64_t memory; void *ptr; };
 /* B5 (device rebuild, NVG_RECOVER=1): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
  * bufferDeviceAddressCaptureReplay, at a captured GPU address. key: the handle the allocator and every nvg_allocation
  * keep (the memory's first handle); cur: the live one (another after a rebuild: nvg_dev_memory). */
-struct rmem { uint64_t key; VkDeviceMemory cur; uint32_t type; uint64_t size; void *map; uint64_t capture; };
+struct rmem { uint64_t key; VkDeviceMemory cur; uint32_t type; uint64_t size; void *map; uint64_t capture;
+              int fd;   /* the first export, kept: an import has no export info, so later rebuilds dup this */ };
 
 struct chunk {
     VkBuffer buffer;

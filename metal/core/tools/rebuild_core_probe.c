@@ -135,6 +135,18 @@ int main(int argc, char **argv)
     CHECK(run(c) && !memcmp(out->contents, pix, sizeof pix), "Private texture texels kept (GPU copy on the new device)");
     if (smp) CHECK(smp->sampler && smp->id == sid, "sampler made again, same heap index %llu", (unsigned long long)sid);
     CHECK(nvg_args_heap_set(d) != VK_NULL_HANDLE, "bindless heap made again");
+    /* a second loss: the imports are exported again */
+    nvg_device_mark_lost(d);
+    const int rb2 = nvg_device_rebuild(d, why, sizeof why);
+    CHECK(rb2 == 0 && nvg_device_generation(d) == 2, "second rebuild: %d (%s)", rb2, why);
+    good = 1;
+    for (uint32_t i = 0; i < N; i++) good &= ((uint32_t *)sh->contents)[i] == i * 2654435761u;
+    CHECK(good, "Shared bytes kept after the second rebuild");
+    memset(out->contents, 0, N * 4);
+    c = nvg_cmd_create(d, q);
+    good = c && !nvg_blit_copy_buffer(c, pv, 0, out, 0, N * 4) && run(c);
+    for (uint32_t i = 0; good && i < N; i++) good &= ((uint32_t *)out->contents)[i] == i * 2654435761u;
+    CHECK(good, "Private bytes kept after the second rebuild");
     nvg_sampler_destroy(d, smp);
     nvg_texture_destroy(d, ts); nvg_texture_destroy(d, tp);
     nvg_buffer_destroy(d, sh); nvg_buffer_destroy(d, pv); nvg_buffer_destroy(d, out);

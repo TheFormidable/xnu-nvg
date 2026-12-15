@@ -76,7 +76,12 @@ static VkDeviceMemory rmem_drop(struct nvg_device *d, uint64_t key)
     VkDeviceMemory m = (VkDeviceMemory)key;
     pthread_mutex_lock(&d->rmu);
     for (size_t i = 0; i < d->nrmem; i++)
-        if (d->rmem[i].key == key) { m = d->rmem[i].cur; d->rmem[i] = d->rmem[--d->nrmem]; break; }
+        if (d->rmem[i].key == key) {
+            m = d->rmem[i].cur;
+            if (d->rmem[i].fd >= 0) close(d->rmem[i].fd);
+            d->rmem[i] = d->rmem[--d->nrmem];
+            break;
+        }
     pthread_mutex_unlock(&d->rmu);
     return m;
 }
@@ -184,7 +189,7 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
     if (d->recover) {
         VkDeviceMemoryOpaqueCaptureAddressInfo ci = { VK_STRUCTURE_TYPE_DEVICE_MEMORY_OPAQUE_CAPTURE_ADDRESS_INFO, NULL, m };
         const uint64_t cap = d->recover == 1 && d->mem_capture ? d->mem_capture(d->dev, &ci) : 0;
-        if (rmem_put(d, (struct rmem){ (uint64_t)m, m, type, size, p, cap })) {
+        if (rmem_put(d, (struct rmem){ (uint64_t)m, m, type, size, p, cap, -1 })) {
             if (p) map_drop(d, (uint64_t)m);
             d->vk.FreeMemory(d->dev, m, NULL);
             return VK_ERROR_OUT_OF_HOST_MEMORY;
@@ -1233,6 +1238,7 @@ void nvg_device_destroy(struct nvg_device *d)
     free(d->pools); free(d->maps); free(d->def); free(d->ready); free(d->free_dpools);
     pthread_mutex_destroy(&d->mu);
     pthread_mutex_destroy(&d->rmu);
+    for (size_t i = 0; i < d->nrmem; i++) if (d->rmem[i].fd >= 0) close(d->rmem[i].fd);
     free(d->rmem); free(d->bufs); free(d->info_app);
     free(d);
 }
@@ -2190,7 +2196,8 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     for (size_t i = 0; i < nm && !bad; i++) {
         VkMemoryGetFdInfoKHR gi = { VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, NULL, d->rmem[i].cur, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
         fds[i] = -1;
-        if (get_fd(d->dev, &gi, &fds[i]) || fds[i] < 0) bad = 1;
+        if (d->rmem[i].fd >= 0) { if ((fds[i] = dup(d->rmem[i].fd)) < 0) bad = 1; }
+        else if (get_fd(d->dev, &gi, &fds[i]) || fds[i] < 0) bad = 1;
     }
     pthread_mutex_unlock(&d->rmu);
     if (bad) {
@@ -2234,8 +2241,11 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     pthread_mutex_lock(&d->rmu);
     for (size_t i = 0; i < nm && !bad; i++) {
         struct rmem *m = &d->rmem[i];
-        VkExportMemoryAllocateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
-        VkImportMemoryFdInfoKHR im = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, &ex, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fds[i] };
+        /* an import only: with VkExportMemoryAllocateInfo in the chain NVIDIA's driver made new memory at the captured
+         * address and left the fd unused (K1 16-dic rebuild_core_probe r2/r3: same addresses, the bytes gone). The import
+         * cannot be exported again (VUID-VkMemoryGetFdInfoKHR-handleType-00671): the first fd is kept and dup'd. */
+        if (m->fd < 0 && (m->fd = dup(fds[i])) < 0) { bad = 1; break; }
+        VkImportMemoryFdInfoKHR im = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fds[i] };
         VkMemoryOpaqueCaptureAddressAllocateInfo ca = { VK_STRUCTURE_TYPE_MEMORY_OPAQUE_CAPTURE_ADDRESS_ALLOCATE_INFO, &im, m->capture };
         VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, d->recover == 1 ? (void *)&ca : (void *)&im,
                                          VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT |
