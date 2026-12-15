@@ -274,6 +274,8 @@ int nvg_render_draw_patches(struct nvg_cmd *c, uint32_t patch_start, uint32_t pa
 /* drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: with a mesh pipeline (no object function):
  * groups[3] mesh threadgroups of mesh_local[3] threads. -1 when refused. */
 int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3]);
+/* drawMeshThreadgroupsWithIndirectBuffer: three uint32 threadgroup counts at off (M11) */
+int nvg_render_draw_mesh_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t mesh_local[3]);
 
 /* For the indirect draws of the arguments package: everything a draw binds (pipeline, state, tables, vertex and index
  * buffers, their uses), then the secondary command buffer to record the draw into; VK_NULL_HANDLE after nvg_cmd_fail.

@@ -29,7 +29,7 @@
  *             64x64 target takes the texel of that level (level k holds 40 + 50 k), red = 140/255
  *   vertex-writes  a vertex function stores 100 + vid into a device buffer and 200 + vid into a write texture
  *             (3 vertices, read back after the pass)
- *   mesh-resources  a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
+ *   mesh-resources  (drawn by drawMeshThreadgroupsWithIndirectBuffer, M11) a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
  *             (green 0.6) and a storage texture at level 2 (blue 140) and stores 300 + tid / 400 + tid into a buffer and
  *             a write texture; skipped where the device has no mesh shading
  *   stencil-export  a fragment writes [[stencil]] x / 4 into a Stencil8 attachment (Always, Replace, mask 0xff: the
@@ -744,7 +744,11 @@ int main(int argc, char **argv)
                 [e setRenderPipelineState:mp];
                 [e setMeshBuffer:col offset:0 atIndex:0]; [e setMeshBuffer:ob offset:0 atIndex:1]; [e setMeshBytes:&lod length:4 atIndex:2];
                 [e setMeshTexture:st atIndex:0]; [e setMeshTexture:lt atIndex:1]; [e setMeshTexture:wt atIndex:2];
-                [e drawMeshThreadgroups:MTLSizeMake(1, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1) threadsPerMeshThreadgroup:MTLSizeMake(32, 1, 1)];
+                /* the draw is an indirect one (M11): its threadgroup counts { 1, 1, 1 } come from a buffer */
+                const uint32_t ind[3] = { 1, 1, 1 };
+                id<MTLBuffer> ib = [d newBufferWithBytes:ind length:sizeof ind options:MTLResourceStorageModeShared];
+                [e drawMeshThreadgroupsWithIndirectBuffer:ib indirectBufferOffset:0 threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1)
+                                threadsPerMeshThreadgroup:MTLSizeMake(32, 1, 1)];
                 [e endEncoding];
                 bl = [cb blitCommandEncoder];
                 [bl copyFromTexture:wt sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(4, 1, 1)
