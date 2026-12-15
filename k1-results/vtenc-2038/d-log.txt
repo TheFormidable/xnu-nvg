@@ -1,0 +1,6 @@
+Filtering the log data using "subsystem == "org.xnu-nvg.nvgvideo""
+Timestamp               Ty Process[PID:TID]
+2026-12-14 20:37:29.639 Df vtenc[26218:39407] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-14 20:37:29.640 Df vtenc[26218:39407] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-14 20:37:29.640 Df vtenc[26218:39407] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-14 20:37:29.700 Df vtenc[26218:39407] [org.xnu-nvg.nvgvideo:encoder] avc1 1280x720 8-bit, 30.00 fps, VBR 4000000 bit/s (cap 0), QP 0, key every 60
