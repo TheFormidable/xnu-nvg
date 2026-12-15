@@ -2025,6 +2025,57 @@ struct Lower {
       if (n.starts_with("air.dfdx")) r = d("dfdx", v);
       else if (n.starts_with("air.dfdy")) r = d("dfdy", v);
       else r = B.CreateFAdd(B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdx", v)), B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdy", v)));
+    } else if (n.starts_with("air.simdgroup_matrix_8x8_")) {
+      // simdgroup_matrix<T, 8, 8> (AIR: a <64 x T> value, row-major r * 8 + c). Correct first: every thread holds the
+      // whole matrix (loads read all 64 elements, the product is the full 8x8x8 in the result's type), and a store writes
+      // the two elements of the thread's lane (2l, 2l + 1), so the simdgroup writes each element once. NVIDIA's
+      // cooperative matrices have no 8x8 shape (VK_KHR_cooperative_matrix on 620.70.06: 16x8 and larger), so this is the
+      // lowering until a distributed one is measured
+      auto at = [&](Value *base, Value *stride, Value *origin, Value *tr, unsigned r, unsigned c) {
+        Value *ox = B.CreateExtractElement(origin, uint64_t(0)), *oy = B.CreateExtractElement(origin, 1);
+        Value *rr = B.CreateSelect(tr, B.getInt64(c), B.getInt64(r)), *cc = B.CreateSelect(tr, B.getInt64(r), B.getInt64(c));
+        return B.CreateAdd(B.CreateMul(B.CreateAdd(oy, rr), stride), B.CreateAdd(ox, cc));
+      };
+      auto *vt = n.contains("_store.") ? cast<FixedVectorType>(ci->getArgOperand(0)->getType()) : dyn_cast<FixedVectorType>(ci->getType());
+      if (!vt || vt->getNumElements() != 64) fail("intrinsic", n.str() + ": not a 64-element matrix");
+      Type *et = vt->getElementType();
+      if (n.starts_with("air.simdgroup_matrix_8x8_init_filled.")) {
+        r = B.CreateVectorSplat(64, ci->getArgOperand(0));
+      } else if (n.starts_with("air.simdgroup_matrix_8x8_init_diag.")) {
+        Value *d = ci->getArgOperand(0), *z = Constant::getNullValue(et), *m = UndefValue::get(vt);
+        for (unsigned i = 0; i < 64; i++) m = B.CreateInsertElement(m, i / 8 == i % 8 ? d : z, uint64_t(i));
+        r = m;
+      } else if (n.starts_with("air.simdgroup_matrix_8x8_load.")) {
+        Value *p = ci->getArgOperand(0), *st = ci->getArgOperand(1), *o = ci->getArgOperand(2), *tr = ci->getArgOperand(3);
+        Value *m = UndefValue::get(vt);
+        for (unsigned i = 0; i < 64; i++)
+          m = B.CreateInsertElement(m, B.CreateLoad(et, B.CreateGEP(et, p, at(p, st, o, tr, i / 8, i % 8))), uint64_t(i));
+        r = m;
+      } else if (n.starts_with("air.simdgroup_matrix_8x8_store.")) {
+        Value *m = ci->getArgOperand(0), *p = ci->getArgOperand(1), *st = ci->getArgOperand(2), *o = ci->getArgOperand(3), *tr = ci->getArgOperand(4);
+        Value *lane = B.CreateZExt(X.sreg(12), B.getInt64Ty());
+        for (unsigned h = 0; h < 2; h++) {
+          Value *i = B.CreateAdd(B.CreateMul(lane, B.getInt64(2)), B.getInt64(h));   // this lane's element 2l + h
+          Value *rr = B.CreateUDiv(i, B.getInt64(8)), *cc = B.CreateURem(i, B.getInt64(8));
+          Value *ox = B.CreateExtractElement(o, uint64_t(0)), *oy = B.CreateExtractElement(o, 1);
+          Value *row = B.CreateSelect(tr, cc, rr), *col = B.CreateSelect(tr, rr, cc);
+          Value *off = B.CreateAdd(B.CreateMul(B.CreateAdd(oy, row), st), B.CreateAdd(ox, col));
+          B.CreateStore(B.CreateExtractElement(m, B.CreateTrunc(i, X.i32())), B.CreateGEP(et, p, off));
+        }
+      } else if (n.starts_with("air.simdgroup_matrix_8x8_multiply_accumulate.")) {
+        Value *a = ci->getArgOperand(0), *b = ci->getArgOperand(1), *c = ci->getArgOperand(2);
+        auto el = [&](Value *v, unsigned i) {
+          Value *e = B.CreateExtractElement(v, uint64_t(i));
+          return e->getType() == et ? e : (Value *)(et->getPrimitiveSizeInBits() > e->getType()->getPrimitiveSizeInBits() ? B.CreateFPExt(e, et) : B.CreateFPTrunc(e, et));
+        };
+        Value *m = UndefValue::get(vt);
+        for (unsigned i = 0; i < 64; i++) {
+          Value *acc = el(c, i);
+          for (unsigned k = 0; k < 8; k++) acc = B.CreateFAdd(B.CreateFMul(el(a, (i / 8) * 8 + k), el(b, k * 8 + i % 8)), acc);
+          m = B.CreateInsertElement(m, acc, uint64_t(i));
+        }
+        r = m;
+      } else fail("intrinsic", "AIR intrinsic not supported yet: " + n.str());
     } else if (n.starts_with("air.get_sample_position.")) {
       // get_sample_position(sample, i32): NVIDIA's lowering of gl_SamplePosition (CPU oracle 15-dic): the driver's
       // sample-position byte (constant bank 0, offset = the sample) xor 0x88, its nibbles x (low) and y (high) / 16
