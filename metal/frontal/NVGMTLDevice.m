@@ -178,6 +178,19 @@ static void nvg_res_wait(id self, SEL _cmd)
     struct nvg_pq *pq = nvg_res_queue(self);
     if (!pq) return;
     uint64_t want = nvg_pq_committed(pq);
+    /* woken by the completion that brings the queue there (Apple's OpenGL renderer's restoreData waits here from
+     * glDrawElements); NVG_GL_WAIT_EVENT=0 polls as before */
+    static int event = -1;
+    if (event < 0) {
+        const char *e = getenv("NVG_GL_WAIT_EVENT");
+        event = !(e && e[0] == '0');
+    }
+    if (event) {
+        if (nvg_pq_wait_retired(pq, want, 10000000000ull))
+            NVGMTLLog("-[%s waitUntilComplete]: queue not idle after 10 s (retired %llu of %llu)", object_getClassName(self),
+                      (unsigned long long)nvg_pq_retired(pq), (unsigned long long)want);
+        return;
+    }
     useconds_t us = 20;
     while (nvg_pq_retired(pq) < want && !nvg_pq_lost(pq)) { usleep(us); if (us < 1000) us *= 2; }
 }

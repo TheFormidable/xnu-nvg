@@ -419,6 +419,11 @@ int main(void)
     CHECK(nvg_cb_status(p1) == NVG_CB_COMMITTED && nvg_cb_status(p2) == NVG_CB_COMMITTED, "p1 held, p2 behind it");
     nvg_cb_wait_submitted(p1); nvg_cb_wait_submitted(p2);   /* commitAndWaitUntilSubmitted: does not wait for the event */
     CHECK(nvg_cb_status(p1) == NVG_CB_COMMITTED && nvg_cb_status(p2) == NVG_CB_COMMITTED, "held ones count as submitted");
+    nvg_cb_wait_placed(p1); nvg_cb_wait_placed(p2);         /* the OpenGL flush: on the submit list is enough */
+    CHECK(nvg_cb_status(p2) == NVG_CB_COMMITTED, "placed: returns for held ones too, without the event");
+    const uint64_t want_all = nvg_pq_committed(pq);
+    CHECK(nvg_pq_wait_retired(pq, want_all, 30000000ull) == -1 && nvg_pq_retired(pq) < want_all,
+          "idle wait: still pending while p1 is held, gives up at its limit");
     pthread_mutex_lock(&mu);
     int part1_sent = nsubs >= 2 && subs[0].nwaits == 0 && subs[0].pval == 0;
     int o1_at = nsubs - 1;
@@ -439,6 +444,8 @@ int main(void)
     CHECK(ok_order, "p1 part 2 (wait E=1, signals F=3,4), part 3 (timelines), then p2 (%d subs)", nsubs);
     CHECK(atomic_load(&F.pending) == 4, "F pending 4 (%llu)", (unsigned long long)atomic_load(&F.pending));
     CHECK(gpu_run() == nsubs, "the double's GPU runs everything");
+    CHECK(nvg_pq_wait_retired(pq, want_all, 5000000000ull) == 0 && nvg_pq_retired(pq) >= want_all,
+          "idle wait: woken once everything committed before it finished");
     nvg_cb_wait_completed(p1); nvg_cb_wait_completed(p2); nvg_cb_wait_completed(o1);
     uint64_t g0 = 0, g1 = 0;
     nvg_cb_kernel_ns(p1, &k0, &k1);

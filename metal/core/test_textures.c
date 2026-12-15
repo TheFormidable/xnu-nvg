@@ -1070,6 +1070,39 @@ static void refusals_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; refusa
 static void types_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; types_and_cpu(d); }
 static void samplers_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; samplers(d); }
 
+/* the recycle cache: a dead texture's image and dedicated memory go to the next texture of exactly that shape */
+static void recycle(struct nvg_device *d, struct nvg_cq *q)
+{
+    (void)q;
+    const struct nvg_texture_desc big = desc2(NVG_TEX_2D, RGBA8, 2048, 2048, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET,
+                                              NVG_STORAGE_PRIVATE);
+    struct nvg_texture *a = mk(d, big);
+    if (!a) return;
+    const VkImage ia = a->image;
+    const int dedicated = (int)a->al.dedicated;
+    nvg_texture_destroy(d, a);
+    nvg_device_collect(d);   /* nothing in flight: the deferred release runs */
+    struct nvg_texture *b = mk(d, big);
+    struct nvg_texture *c = mk(d, desc2(NVG_TEX_2D, RGBA8, 2048, 1024, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET,
+                                        NVG_STORAGE_PRIVATE));
+    const char *rc_env = getenv("NVG_TEX_RECYCLE");
+    if (dedicated && !(rc_env && rc_env[0] == '0')) {
+        CHECK(b && b->image == ia);           /* same shape: the parked image, still bound */
+        CHECK(c && c->image != ia);           /* another shape: its own */
+    } else
+        printf("test_textures: recycle: 16 MiB is not a dedicated allocation here, nothing to park\n");
+    struct nvg_texture *e = mk(d, desc2(NVG_TEX_2D, D32F, 512, 512, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE));
+    const VkImage ie = e ? e->image : VK_NULL_HANDLE;
+    if (e) nvg_texture_destroy(d, e);
+    nvg_device_collect(d);
+    struct nvg_texture *f = mk(d, desc2(NVG_TEX_2D, D32F, 512, 512, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE));
+    (void)ie;   /* depth is never parked: whatever handle the driver gives is its own (handles may repeat) */
+    if (b) nvg_texture_destroy(d, b);
+    if (c) nvg_texture_destroy(d, c);
+    if (f) nvg_texture_destroy(d, f);
+    nvg_device_collect(d);
+}
+
 int main(int argc, char **argv)
 {
     char why[256];
@@ -1096,7 +1129,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
-            { "constexpr", constexpr_samplers }, { "ws", ws } };
+            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);

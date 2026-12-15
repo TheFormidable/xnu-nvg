@@ -19,6 +19,7 @@
 #include "nvg_facade_flush.h"
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* package "argumentos" (nvg_args.h), weak: this package is also built without it */
 void nvg_args_attach(struct nvg_device *d) __attribute__((weak));
@@ -48,9 +49,11 @@ static void *td_make(struct nvg_device *d)
     nvg_tex_pager_init(d, td);
     return td;
 }
+static uint64_t rc_give_back(struct nvg_device *d, struct tdev *td);
 static void td_destroy(struct nvg_device *d, void *p)
 {
     struct tdev *td = p;
+    rc_give_back(d, td);
     nvg_pq_set_image_lookup(d->pq, NULL, NULL);
     if (td->cq) nvg_cq_destroy(td->cq);
     if (td->pcq) nvg_cq_destroy(td->pcq);
@@ -449,6 +452,82 @@ static void heap_index(struct nvg_device *d, struct nvg_texture *t)
 
 static void release_now(struct nvg_device *d, void *arg);
 
+/* ---- the recycle cache (reuse-own/nvmtl_texrc.h) ------------------------------------------------------------------
+ * Apple's OpenGL renderer makes and drops a texture for every glBlitFramebuffer: four kernel round trips each (memory,
+ * the image's virtual range, both frees). A dead image of its own dedicated VRAM, colour, optimal, one sample, nothing
+ * chained to its create info, is parked once the deferred release says the GPU is done with it, and the next texture
+ * with exactly that create info takes image and memory (Metal leaves a new texture's content undefined; the hazard
+ * tracker starts the new resource id at UNDEFINED). NVG_TEX_RECYCLE=0 frees as before; WindowServer never parks. */
+static uint64_t rc_now(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+static void rc_free(struct nvg_device *d, struct tdev *td, nvmtl_texrc_entry *e, uint32_t k)
+{
+    for (uint32_t i = 0; i < k; i++) {
+        td->vk.DestroyImage(d->dev, (VkImage)(uintptr_t)e[i].img, NULL);
+        nvg_dev_free_memory(d, (struct nvg_allocation *)e[i].mem);
+        free(e[i].mem);
+    }
+}
+static int rc_enabled(struct tdev *td)
+{
+    if (!td->rc_on) {
+#ifdef __APPLE__
+        const char *me = getprogname();
+#else
+        const char *me = NULL;
+#endif
+        td->rc_on = nvmtl_texrc_enabled(getenv("NVG_TEX_RECYCLE"), me) ? 1 : -1;
+    }
+    return td->rc_on > 0;
+}
+/* everything parked goes back (VRAM is short); returns the bytes given */
+static uint64_t rc_give_back(struct nvg_device *d, struct tdev *td)
+{
+    nvmtl_texrc_entry out[NVMTL_TEXRC_N];
+    pthread_mutex_lock(&td->mu);
+    const uint64_t bytes = td->rc.bytes;
+    uint32_t k = nvmtl_texrc_give_back(&td->rc, out);
+    pthread_mutex_unlock(&td->mu);
+    rc_free(d, td, out, k);
+    return k ? bytes : 0;
+}
+static int rc_take(struct nvg_device *d, struct tdev *td, const nvmtl_texrc_key *key, VkImage *img, struct nvg_allocation *al)
+{
+    nvmtl_texrc_entry e, out[NVMTL_TEXRC_N];
+    pthread_mutex_lock(&td->mu);
+    uint32_t k = nvmtl_texrc_age(&td->rc, rc_now(), out);
+    int got = nvmtl_texrc_take(&td->rc, key, &e);
+    pthread_mutex_unlock(&td->mu);
+    rc_free(d, td, out, k);
+    if (!got) return 0;
+    *img = (VkImage)(uintptr_t)e.img;
+    *al = *(struct nvg_allocation *)e.mem;
+    free(e.mem);
+    return 1;
+}
+/* release_now of a root: 1 when its image and memory were parked instead of freed */
+static int rc_park(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(t);
+    if (!p->rc_ok || td->rc_on <= 0 || !t->owns_memory || !atomic_load(&p->vram) ||
+        !nvmtl_texrc_eligible(1, 1, (void *)(uintptr_t)t->image, (void *)(uintptr_t)t->al.memory, (void *)(uintptr_t)p->rc_img,
+                              (void *)(uintptr_t)p->rc_mem, 0, !t->al.dedicated, 0, 0, p->bytes))
+        return 0;
+    struct nvg_allocation *al = malloc(sizeof *al);
+    if (!al) return 0;
+    *al = t->al;
+    nvmtl_texrc_entry e = { p->rc_key, (void *)(uintptr_t)t->image, al, p->bytes, 0 }, out[NVMTL_TEXRC_N];
+    pthread_mutex_lock(&td->mu);
+    uint32_t k = nvmtl_texrc_put(&td->rc, &e, rc_now(), out);
+    pthread_mutex_unlock(&td->mu);
+    rc_free(d, td, out, k);
+    return 1;
+}
+
 int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int own, VkDeviceMemory memory, uint64_t offset,
                 uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags ht, struct nvg_texture **out, char *why, size_t n)
 {
@@ -478,7 +557,26 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     p->linear = row_bytes != 0;
     atomic_init(&p->refs, 1);
     t->aspect = nvg_tex_aspect(t);
-    VkResult r = td->vk.CreateImage(d->dev, &ic.ci, NULL, &t->image);
+    /* recyclable: its own memory, optimal, one sample, colour, nothing chained to the create info */
+    /* nothing chained but the sRGB pair's format list, which goes into the key */
+    const int only_list = !ic.ci.pNext || (ic.ci.pNext == (const void *)&ic.list && !ic.list.pNext && ic.list.viewFormatCount == 2);
+    p->rc_ok = own && !row_bytes && !ht && only_list && ic.ci.samples == VK_SAMPLE_COUNT_1_BIT &&
+               ic.ci.tiling == VK_IMAGE_TILING_OPTIMAL && ic.ci.sharingMode == VK_SHARING_MODE_EXCLUSIVE &&
+               !(ic.fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && rc_enabled(td);
+    if (p->rc_ok)
+        p->rc_key = nvmtl_texrc_key_of(ic.ci.flags, (uint32_t)ic.ci.imageType | (ic.ci.pNext ? (uint32_t)ic.formats[1] << 8 : 0), ic.ci.format, ic.ci.extent.width, ic.ci.extent.height,
+                                       ic.ci.extent.depth, ic.ci.mipLevels, ic.ci.arrayLayers, ic.ci.usage);
+    VkResult r;
+    if (p->rc_ok && rc_take(d, td, &p->rc_key, &t->image, &t->al)) {
+        VkMemoryRequirements mr;
+        td->vk.GetImageMemoryRequirements(d->dev, t->image, &mr);
+        uint64_t g = td->granularity;
+        p->bytes = (mr.size + g - 1) / g * g;
+        atomic_store(&p->vram, 1);
+        p->rc_img = t->image, p->rc_mem = t->al.memory;
+        goto bound;   /* still bound to its memory */
+    }
+    r = td->vk.CreateImage(d->dev, &ic.ci, NULL, &t->image);
     if (r) { nvg_say(why, n, "vkCreateImage (%s %ux%ux%u): %d", ic.fmt.name, desc->width, desc->height, desc->depth, r); free(a); return r; }
     VkMemoryRequirements mr;
     td->vk.GetImageMemoryRequirements(d->dev, t->image, &mr);
@@ -489,8 +587,12 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         uint64_t size = (mr.size + g - 1) / g * g;
         /* the soft VRAM gate: the card is near full, so the image goes to system memory now, before the driver refuses
          * it and the frame that wanted it fails */
-        const int gated = type >= 0 && nvg_dev_vram_gate(d, (uint32_t)type, size);
+        int gated = type >= 0 && nvg_dev_vram_gate(d, (uint32_t)type, size);
+        if (gated && rc_give_back(d, td))   /* parked images are the first thing VRAM gets back */
+            gated = nvg_dev_vram_gate(d, (uint32_t)type, size);
         r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
+        if (r && !gated && type >= 0 && rc_give_back(d, td))   /* refused: try once more without what is parked */
+            r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
         if (r && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
             /* as the reference driver does when VRAM is full: the image goes to system memory (slower, still correct) and the
              * window keeps compositing instead of the texture failing. Collect+retry already ran in the allocator. */
@@ -533,6 +635,8 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         nvg_say(why, n, "vkBindImageMemory: %d", r);
         goto fail;
     }
+    if (p->rc_ok) p->rc_img = t->image, p->rc_mem = t->al.memory;
+bound:
     if (p->linear) {
         VkImageSubresource sr = { td->drm_modifier ? VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 0 };
         VkSubresourceLayout lay;
@@ -863,8 +967,10 @@ static void release_now(struct nvg_device *d, void *arg)
             pthread_mutex_unlock(&td->mu);
             pthread_mutex_lock(&d->mu); nvg_rid_free(d->rids, t->rid, 0); pthread_mutex_unlock(&d->mu);
         }
-        if (t->image) td->vk.DestroyImage(d->dev, t->image, NULL);
-        if (t->owns_memory && t->al.memory) nvg_dev_free_memory(d, &t->al);
+        if (!rc_park(d, td, t)) {
+            if (t->image) td->vk.DestroyImage(d->dev, t->image, NULL);
+            if (t->owns_memory && t->al.memory) nvg_dev_free_memory(d, &t->al);
+        }
         if (p->on_release) p->on_release(d, p->on_release_arg);
         free(t);   /* struct tex_all starts with the texture */
     } else {

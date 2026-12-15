@@ -4,6 +4,7 @@
  * "texturas". */
 #ifndef NVG_TEXTURE_PKG_H
 #define NVG_TEXTURE_PKG_H
+#include "../reuse-own/nvmtl_texrc.h"
 #include "nvg_device_internal.h"
 #include "nvg_texture_ext.h"
 #include "nvg_texture_fmt.h"
@@ -68,6 +69,9 @@ struct tdev {
     pthread_cond_t mvcv;              /* td->mu */
     int pager_on;
     _Atomic uint64_t pg_moves, pg_bytes, pg_refused, pg_failed;   /* statistics */
+    /* the recycle cache (reuse-own/nvmtl_texrc.h): dead images of a recurring shape keep their own memory, td->mu */
+    int rc_on;
+    nvmtl_texrc_state rc;
 };
 extern const struct nvg_args_hook nvg_tex_args_hook;
 
@@ -94,6 +98,10 @@ struct tpkg {
     void *on_release_arg;
     /* the pager (roots only) */
     int movable;                      /* own memory, optimal tiling, one sample, colour: the pager may move it */
+    int rc_ok;                        /* made recyclable: rc_key, and the image and memory it was made with */
+    nvmtl_texrc_key rc_key;
+    VkImage rc_img;
+    uint64_t rc_mem;
     _Atomic int vram;                         /* its memory is device-local */
     _Atomic int pins;                 /* command buffers that hold this image's handles (nvg_tex_pin) */
     _Atomic int moving;               /* a move is in progress: pins wait for it */

@@ -17,6 +17,7 @@
  * notifications run with no lock held. */
 #include "nvg_queue.h"
 #include <pthread.h>
+#include <sys/time.h>
 #include <stdio.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -57,6 +58,7 @@ struct nvg_cb {
     int run_prologue;                /* the submit thread's: run the prologue first */
     int settled;                     /* under pq->mu: completed handlers ran and the commit reference is dropped */
     int taken;                       /* under pq->mu: the submit thread has it (its place in the queue is fixed) */
+    int placed;                      /* under pq->mu: on the submit list, behind everything before it (order fixed) */
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
     struct nvg_hz *hz;               /* local tracker, created on first use */
@@ -1026,6 +1028,31 @@ uint64_t nvg_pq_retired(struct nvg_pq *pq)
     pthread_mutex_unlock(&pq->mu);
     return v;
 }
+/* every finish broadcasts pq->state after leaving the pending list: the waiter wakes on the completion that matters,
+ * never polls; the timed wait only bounds how late a lost queue is noticed (lost is set without a finish at times) */
+int nvg_pq_wait_retired(struct nvg_pq *pq, uint64_t want, uint64_t limit_ns)
+{
+    struct timespec now, end;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const uint64_t t_end = (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec + limit_ns;
+    int r = 0;
+    pthread_mutex_lock(&pq->mu);
+    for (;;) {
+        const uint64_t v = pq->pend_head ? pq->pend_head->seq - 1 : pq->commit_seq;
+        if (v >= want || pq->lost) break;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        const uint64_t t = (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+        if (t >= t_end) { r = -1; break; }
+        const uint64_t step = t_end - t < 100000000ull ? t_end - t : 100000000ull;
+        struct timeval tv;
+        gettimeofday(&tv, NULL);   /* pq->state uses the default (realtime) clock */
+        uint64_t abs_ns = (uint64_t)tv.tv_sec * 1000000000ull + (uint64_t)tv.tv_usec * 1000ull + step;
+        end.tv_sec = (time_t)(abs_ns / 1000000000ull), end.tv_nsec = (long)(abs_ns % 1000000000ull);
+        pthread_cond_timedwait(&pq->state, &pq->mu, &end);
+    }
+    pthread_mutex_unlock(&pq->mu);
+    return r;
+}
 int nvg_pq_lost(struct nvg_pq *pq)
 {
     pthread_mutex_lock(&pq->mu); int v = pq->lost; pthread_mutex_unlock(&pq->mu); return v;
@@ -1208,7 +1235,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     atomic_store(&cb->refs, 1);
     cb->error = VK_SUCCESS;
     cb->value = cb->pvalue = 0;
-    cb->committed = cb->run_prologue = cb->settled = cb->taken = 0;
+    cb->committed = cb->run_prologue = cb->settled = cb->taken = cb->placed = 0;
     cb->next = cb->inbatch = 0;
     cb->split = cb->ready0 = 0;
     cb->ticks_ok = 0;
@@ -1391,12 +1418,15 @@ int nvg_cb_commit(struct nvg_cb *cb)
     cb->pend_next = NULL; cb->pend_prev = pq->pend_tail;
     if (pq->pend_tail) pq->pend_tail->pend_next = cb; else pq->pend_head = cb;
     pq->pend_tail = cb;
+    int placed = 0;
     while (cq->enq_head && cq->enq_head->committed) {
         struct nvg_cb *h = cq->enq_head;
         cq->enq_head = h->next_cb;
         if (!cq->enq_head) cq->enq_tail = NULL;
+        h->placed = 1, placed = 1;
         push(&pq->sub_head, &pq->sub_tail, h);
     }
+    if (placed) pthread_cond_broadcast(&pq->state);   /* nvg_cb_wait_placed */
     WORK_WAKE(pq);
     pthread_mutex_unlock(&pq->mu);
     pthread_mutex_unlock(&cq->mu);
@@ -1421,6 +1451,13 @@ void nvg_cb_wait_submitted(struct nvg_cb *cb)
     struct nvg_pq *pq = cb->cq->pq;
     pthread_mutex_lock(&pq->mu);
     while (!cb->taken && atomic_load(&cb->status) < NVG_CB_SCHEDULED) pthread_cond_wait(&pq->state, &pq->mu);
+    pthread_mutex_unlock(&pq->mu);
+}
+void nvg_cb_wait_placed(struct nvg_cb *cb)
+{
+    struct nvg_pq *pq = cb->cq->pq;
+    pthread_mutex_lock(&pq->mu);
+    while (!cb->placed && !cb->taken && atomic_load(&cb->status) < NVG_CB_SCHEDULED) pthread_cond_wait(&pq->state, &pq->mu);
     pthread_mutex_unlock(&pq->mu);
 }
 void nvg_cb_wait_completed(struct nvg_cb *cb) { wait_for(cb, NVG_CB_COMPLETED); }
