@@ -16,11 +16,14 @@ static int run(id<MTLDevice> d,id<MTLComputePipelineState> ps,id<MTLTexture> t,c
   [ce dispatchThreads:MTLSizeMake(W,H,1) threadsPerThreadgroup:MTLSizeMake(8,8,1)]; [ce endEncoding]; [cb commit]; [cb waitUntilCompleted];
   if(cb.error){printf("%s %s: cb error %s\n",what,lin?"linear":"nearest",cb.error.localizedDescription.UTF8String);bad=1;continue;}
   float *o=ob.contents; double md=0; int wx=-1,wy=-1; float got[4]={0},exp_[4]={0};
-  for(int y=0;y<H;y++)for(int x=0;x<W;x++){ const uint8_t *b=mem+y*pitch+(x/2)*4; float G,Bc,Rc;
-    if(fmt==240){ G=b[(x&1)?2:0]; Bc=b[1]; Rc=b[3]; } else { Bc=b[0]; G=b[(x&1)?3:1]; Rc=b[2]; }
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){ int pp=x/2, q=(x&1)?pp+1:pp-1; if(q<0||q>=W/2) q=pp;
+    const uint8_t *b=mem+y*pitch+pp*4, *nb=mem+y*pitch+q*4; float G,Bc,Rc;
+    /* Metal's rule: G the pixel's own byte; R and B 3/4 of the own pair + 1/4 of the pair on its side, rounded up at the middle */
+    int ri=fmt==240?3:2, bi=fmt==240?1:0;
+    G=b[fmt==240?((x&1)?2:0):((x&1)?3:1)]; Rc=(3*b[ri]+nb[ri]+2)/4; Bc=(3*b[bi]+nb[bi]+2)/4;
     float e[4]={Rc/255.f,G/255.f,Bc/255.f,1}; float *p=o+(y*W+x)*4;
     for(int c=0;c<4;c++){ double dd=fabs(p[c]-e[c]); if(dd>md){md=dd;wx=x;wy=y;memcpy(got,p,16);memcpy(exp_,e,16);} } }
-  int ok=md<(lin?0.02:0.003); printf("%s %s: max diff %.4f%s", what, lin?"linear":"nearest", md, ok?" PASS\n":"");
+  int ok=md<0.003; printf("%s %s: max diff %.4f%s", what, lin?"linear":"nearest", md, ok?" PASS\n":"");
   if(!ok){ printf(" FAIL at (%d,%d): got %.3f %.3f %.3f %.3f, expected %.3f %.3f %.3f %.3f\n",wx,wy,got[0],got[1],got[2],got[3],exp_[0],exp_[1],exp_[2],exp_[3]); bad=1; } }
  return bad; }
 int main(int c,char**v){@autoreleasepool{ setvbuf(stdout,NULL,_IOLBF,0); id<MTLDevice> d;
@@ -32,7 +35,10 @@ int main(int c,char**v){@autoreleasepool{ setvbuf(stdout,NULL,_IOLBF,0); id<MTLD
  for(int f=240;f<=241;f++){ MTLTextureDescriptor *td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:(MTLPixelFormat)f width:W height:H mipmapped:NO]; td.usage=MTLTextureUsageShaderRead;
    id<MTLTexture> t=[d newTextureWithDescriptor:td]; char w[64]; snprintf(w,64,"format %d replaceRegion",f);
    if(!t){printf("%s: texture nil\n",w);bad=1;continue;}
-   [t replaceRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0 withBytes:pat bytesPerRow:W*2]; bad|=run(d,ps,t,pat,W*2,f,w); }
+   [t replaceRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0 withBytes:pat bytesPerRow:W*2];
+   uint8_t back[sizeof pat]; memset(back,0,sizeof back); [t getBytes:back bytesPerRow:W*2 fromRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0];
+   int gb=!memcmp(back,pat,sizeof pat); printf("%s getBytes: %s\n",w,gb?"PASS (igual a lo escrito)":"FAIL"); bad|=!gb;
+   bad|=run(d,ps,t,pat,W*2,f,w); }
  struct { const char *cc; uint32_t code; int fmt; } sf[2]={{"yuvs",'yuvs',240},{"2vuy",'2vuy',241}};
  for(int i=0;i<2;i++){ NSDictionary *pr=@{(id)kIOSurfaceWidth:@(W),(id)kIOSurfaceHeight:@(H),(id)kIOSurfaceBytesPerElement:@4,(id)kIOSurfaceElementWidth:@2,(id)kIOSurfacePixelFormat:@(sf[i].code)};
    IOSurfaceRef s=IOSurfaceCreate((__bridge CFDictionaryRef)pr); IOSurfaceLock(s,0,NULL); uint8_t *m=IOSurfaceGetBaseAddress(s); size_t pitch=IOSurfaceGetBytesPerRow(s);
