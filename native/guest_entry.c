@@ -825,6 +825,17 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
         }
         return rc;
     }
+    /* every refused NVOS02 says its class and flags, not only under NVG_IO_TRACE (K1 15-dic: each Metal process saw
+     * 4-6 of these refused with no word of what they were) */
+    if(request==NVG_IOCTL_ALLOC_MEMORY_FD){
+        static int said;
+        if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<16){
+            int saved=errno;
+            fprintf(stderr,"NVG_ALLOC_MEMORY_REFUSED class=0x%x flags=0x%x limit=0x%llx memory_present=%d map_fd=%d\n",
+                    p.a.cls,p.a.flags,(unsigned long long)p.a.limit,!!p.a.memory,p.a.fd);
+            fflush(stderr);errno=saved;
+        }
+    }
     *nvg_errno_location()=95;return -1;
 }
 /* An ioctl on /dev/nvidia-uvm: passed through to nvidia-uvm in NVGUVM.kext
