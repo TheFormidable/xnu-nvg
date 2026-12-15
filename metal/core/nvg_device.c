@@ -637,6 +637,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             memcpy(d->caps.max_mesh_groups, mp.maxMeshWorkGroupCount, sizeof d->caps.max_mesh_groups);
             d->caps.max_task_invocations = mp.maxTaskWorkGroupInvocations;
             memcpy(d->caps.max_task_groups, mp.maxTaskWorkGroupCount, sizeof d->caps.max_task_groups);
+            d->caps.max_task_shared = mp.maxTaskSharedMemorySize;
         }
     } else if (mesh_env && mesh_env[0] == '1') fprintf(stderr, "nvg: NVG_MESH=1 but the device lacks VK_EXT_mesh_shader or meshShader\n");
     struct { VkStructureType sType; void *pNext; VkBool32 on; } ebary = { (VkStructureType)1000203000, NULL, VK_TRUE };

@@ -92,6 +92,20 @@ struct probe_obj_payload { float4 color; float x0; };
         mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
     }
 }
+// mesh-object-tg (M11): probe_object with [[threadgroup(0)]] memory sized by setObjectThreadgroupMemoryLength: each of the 4
+// threads stores a quarter of the colour, thread 0 sums them after a barrier (the colour is right only if the memory is shared)
+[[object]] void probe_object_tg(object_data probe_obj_payload &pl [[payload]], mesh_grid_properties mgp,
+                                uint tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],
+                                const device float4 *col [[buffer(0)]], threadgroup float4 *sh [[threadgroup(0)]])
+{
+    sh[tid] = col[tg] * 0.25;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        pl.color = sh[0] + sh[1] + sh[2] + sh[3];
+        pl.x0 = tg ? 0.0 : -1.0;
+        mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
+    }
+}
 using probe_quad = metal::mesh<probe_mesh_v, void, 4, 2, metal::topology::triangle>;
 [[mesh]] void probe_object_mesh(probe_quad m, const object_data probe_obj_payload &pl [[payload]],
                                 uint tid [[thread_index_in_threadgroup]])
