@@ -37,6 +37,8 @@
  *   rog     a fragment adds 1 to an R32Uint storage texture in a raster order group, 8 overlapping instances: 8 everywhere
  *   barycentrics  a fragment returns its [[barycentric_coord]] over a triangle covering a 64x64 target: every pixel
  *             against the barycentrics of its centre (within 2/255)
+ *   sample-positions  a 4x target whose quad ends half way through column 32: with every sample at x = 0.25 (setSamplePositions)
+ *             column 32 resolves to all green, with every sample at 0.75 to the clear colour (M9)
  *   amplification  two amplified views into a 2-slice array (view i to slice i): slice 0 red, slice 1 green with blue
  *             0.5 (the view index in vertex and fragment)
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
@@ -643,6 +645,52 @@ int main(int argc, char **argv)
                     printf("barycentrics: %u of 4096 pixels wrong\n", bad);
                     check(rb && !bad, [NSString stringWithFormat:@"barycentrics: %u pixels wrong", bad]);
                 }
+            }
+        }
+        /* ---- sample-positions: MTLRenderPassDescriptor setSamplePositions (VK_EXT_sample_locations, M9) ---- */
+        {
+            MTLRenderPipelineDescriptor *sd = [MTLRenderPipelineDescriptor new];
+            sd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_pos"]; sd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_green"];
+            sd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm; sd.rasterSampleCount = 4;
+            id<MTLRenderPipelineState> sp = sd.vertexFunction ? [d newRenderPipelineStateWithDescriptor:sd error:&err] : nil;
+            printf("pipeline spos     %s (areProgrammableSamplePositionsSupported %d)\n", sp ? "ok" : err.localizedDescription.UTF8String,
+                   (int)d.areProgrammableSamplePositionsSupported);
+            check(sp != nil, @"pipeline sample-positions");
+            const float xr = 32.5f / 32.0f - 1.0f;   /* NDC of x = 32.5 pixels */
+            const float quad[12] = { -1, -1, xr, -1, -1, 1, xr, -1, xr, 1, -1, 1 };
+            id<MTLBuffer> qb = [d newBufferWithBytes:quad length:sizeof quad options:MTLResourceStorageModeShared];
+            for (int pass = 0; sp && pass < 2; pass++) {
+                MTLTextureDescriptor *md = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:64 height:64 mipmapped:NO];
+                md.textureType = MTLTextureType2DMultisample; md.sampleCount = 4; md.usage = MTLTextureUsageRenderTarget; md.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> ms = [d newTextureWithDescriptor:md];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = ms; rp.colorAttachments[0].resolveTexture = rt;
+                rp.colorAttachments[0].loadAction = MTLLoadActionClear; rp.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
+                rp.colorAttachments[0].storeAction = MTLStoreActionMultisampleResolve;
+                const float sx = pass ? 0.75f : 0.25f;
+                MTLSamplePosition pos[4] = { { sx, 0.125f }, { sx, 0.375f }, { sx, 0.625f }, { sx, 0.875f } };
+                [rp setSamplePositions:pos count:4];
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:sp]; [e setVertexBuffer:qb offset:0 atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+                [e endEncoding];
+                NSString *nm = pass ? @"sample-positions 0.75" : @"sample-positions 0.25";
+                if (!commit(cb, nm)) continue;
+                id<MTLBuffer> rb = readback(q, rt, nm);
+                const uint32_t *px = rb.contents;
+                unsigned bad = 0;
+                for (int y = 0; rb && y < 64; y++)
+                    for (int x = 30; x < 35; x++) {   /* 30, 31 green; 32 by the positions; 33, 34 clear */
+                        int green = x < 32 || (x == 32 && !pass);
+                        if (!near_rgba(px[y * 64 + x], 0, green ? 255 : 0, 0, 255)) {
+                            if (bad < 4) printf("  %s (%d,%d) = %08x, want %s\n", nm.UTF8String, x, y, px[y * 64 + x], green ? "green" : "black");
+                            bad++;
+                        }
+                    }
+                printf("%s: %u of 320 pixels wrong\n", nm.UTF8String, bad);
+                check(rb && !bad, [NSString stringWithFormat:@"%@: %u pixels wrong", nm, bad]);
             }
         }
         /* ---- amplification: setVertexAmplificationCount 2 as a multiview pass (M10) ---- */
