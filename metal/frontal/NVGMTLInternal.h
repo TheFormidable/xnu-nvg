@@ -44,6 +44,8 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 @end
 BOOL NVGMTLHangTrace(void);
 /* one traced command of a command buffer (blit, draw, event), formatted only when the trace is on */
+/* up to 16 little-endian 64-bit words of p (n bytes), hex, for a traced argument buffer or bytes */
+NSString *NVGMTLTraceWords(const void *p, NSUInteger n);
 #define NVGMTL_TRACE(cb, ...) do { if (NVGMTLHangTrace()) [(cb) nvgTrace:[NSString stringWithFormat:__VA_ARGS__]]; } while (0)
 /* package Sync (NVGMTLSync.m): the core fence of an MTLFence (NULL for one that is not NVGMetal's) */
 struct nvg_fence;

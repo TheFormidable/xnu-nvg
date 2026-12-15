@@ -802,6 +802,26 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     if (samples) NVGMTLSampleRenderPass(self, d, NO);   /* before the encoder opens: outside the pass */
     NVGMTLRenderCommandEncoder *e = [[NVGMTLRenderCommandEncoder alloc] initWithCommandBuffer:self];
     if (![self beginEncoder:e]) return nil;
+    if (NVGMTLHangTrace()) {
+        for (NSUInteger k = 0; k < 8; k++) {
+            MTLRenderPassColorAttachmentDescriptor *a = d.colorAttachments[k];
+            if (a.texture) NVGMTL_TRACE(self, @"pass color%lu fmt %lu %lux%lu x%lu type %lu storage %lu usage %lx io %d l%lu s%lu load %lu store %lu resolve %p",
+                                        (unsigned long)k, (unsigned long)a.texture.pixelFormat, (unsigned long)a.texture.width,
+                                        (unsigned long)a.texture.height, (unsigned long)a.texture.sampleCount,
+                                        (unsigned long)a.texture.textureType, (unsigned long)a.texture.storageMode,
+                                        (unsigned long)a.texture.usage, a.texture.iosurface != NULL, (unsigned long)a.level,
+                                        (unsigned long)a.slice, (unsigned long)a.loadAction, (unsigned long)a.storeAction,
+                                        (__bridge void *)a.resolveTexture);
+        }
+        id<MTLTexture> dt = d.depthAttachment.texture, st = d.stencilAttachment.texture;
+        if (dt) NVGMTL_TRACE(self, @"pass depth fmt %lu %lux%lu x%lu storage %lu load %lu store %lu clear %g", (unsigned long)dt.pixelFormat,
+                             (unsigned long)dt.width, (unsigned long)dt.height, (unsigned long)dt.sampleCount, (unsigned long)dt.storageMode,
+                             (unsigned long)d.depthAttachment.loadAction, (unsigned long)d.depthAttachment.storeAction, d.depthAttachment.clearDepth);
+        if (st) NVGMTL_TRACE(self, @"pass stencil fmt %lu load %lu store %lu", (unsigned long)st.pixelFormat,
+                             (unsigned long)d.stencilAttachment.loadAction, (unsigned long)d.stencilAttachment.storeAction);
+        NVGMTL_TRACE(self, @"pass %lux%lu layers %lu samples %lu vis %p", (unsigned long)d.renderTargetWidth, (unsigned long)d.renderTargetHeight,
+                     (unsigned long)d.renderTargetArrayLength, (unsigned long)d.defaultRasterSampleCount, (__bridge void *)d.visibilityResultBuffer);
+    }
     if (samples) [e nvgSampleAtEnd:[d copy]];
     char why[256];
     if (nvg_render_begin(self.cmd, &p, why, sizeof why)) {
@@ -938,6 +958,12 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer> b, NSUInteger off, NSUInteger i)
 {
     [e->_cb keep:b];
+    if (NVGMTLHangTrace() && b) {
+        const BOOL cpu = b.storageMode != MTLStorageModePrivate && b.storageMode != MTLStorageModeMemoryless && off < b.length;
+        NVGMTL_TRACE(e->_cb, @"%s buffer %lu off %lu of %lu storage %lu%s%@", stage == NVG_RENDER_STAGE_VERTEX ? "vertex" : "fragment",
+                     (unsigned long)i, (unsigned long)off, (unsigned long)b.length, (unsigned long)b.storageMode, cpu ? ": " : "",
+                     cpu ? NVGMTLTraceWords((const uint8_t *)b.contents + off, b.length - off) : @"");
+    }
     nvg_render_set_buffer(e->_c, stage, (uint32_t)i, b ? ((NVGMTLBuffer *)b).core : NULL, off);
 }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_VERTEX, b, o, i); }
@@ -954,10 +980,12 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 }
 - (void)setVertexBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
 {
+    NVGMTL_TRACE(_cb, @"vertex bytes %lu len %lu: %@", (unsigned long)i, (unsigned long)len, NVGMTLTraceWords(bytes, len));
     nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
 }
 - (void)setFragmentBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
 {
+    NVGMTL_TRACE(_cb, @"fragment bytes %lu len %lu: %@", (unsigned long)i, (unsigned long)len, NVGMTLTraceWords(bytes, len));
     nvg_render_set_bytes(_c, NVG_RENDER_STAGE_FRAGMENT, (uint32_t)i, bytes, len);
 }
 /* dynamic strides (MTLBufferLayoutStrideDynamic in the pipeline's vertex descriptor): the stride rides with the buffer */
