@@ -1,0 +1,4 @@
+Apple metal version 32023.864 (metalfe-32023.864)
+Target: air64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Users/ike/Library/Developer/DVTDownloads/MetalToolchain/mounts/058e1b31129b642e40598a87b55aa54b2a29e538/Metal.xctoolchain/usr/metal/current/bin
