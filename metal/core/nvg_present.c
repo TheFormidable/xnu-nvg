@@ -2,6 +2,7 @@
 /* nvg-core presentation (nvg_present.h): IOSurface textures over NVGA's video memory and the write holds. */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_present.h"
+#include "nvg_live.h"
 #include "nvg_device_internal.h"
 #include "nvg_present_records.h"
 #include "nvg_surface_rules.h"
@@ -1724,8 +1725,8 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         const int gpu_newer = !ste && ss.status == NVGA_ST_OK && (ss.valid & NVGA_VALID_VRAM) && !(ss.valid & NVGA_VALID_SYS);
         /* audit 14-dic: NVGA's write generation (ABI 1.5) moves with every write it hears of and never goes back, so a
          * write a third party's page-off made look old (both copies valid) is still seen */
-        static int gen_off = -1;   /* NVG_P3_GEN=0: the seed alone decides (as before ABI 1.5), to compare in a K1 */
-        if (gen_off < 0) { const char *ge = getenv("NVG_P3_GEN"); gen_off = ge && ge[0] == '0'; }
+        static struct nvg_live gen_live;   /* NVG_P3_GEN=0 (nvg_live.h, live): the seed alone decides (as before ABI 1.5) */
+        const int gen_off = nvg_live_off(&gen_live, "NVG_P3_GEN");
         /* K1 0648 (flicker in every window): gen moves when a writer's hold opens, before its GPU has written; read then,
          * the pages are the old frame and the image kept them. While a write is outstanding (ready 0) only the seed and
          * the residency decide, and gen is not taken as the image's: the next use after the write reads it in. */
