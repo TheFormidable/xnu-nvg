@@ -233,8 +233,15 @@ static void run_deallocator(void *x)
 - (void)setIndirectCommandBuffer:(id<MTLIndirectCommandBuffer>)b atIndex:(NSUInteger)i { (void)b; (void)i; log_once("an indirect command buffer in an argument buffer (encoding it from the GPU) is not supported", nil); }
 - (void)setIndirectCommandBuffers:(const id<MTLIndirectCommandBuffer> __unsafe_unretained *)b withRange:(NSRange)r { (void)b; (void)r; log_once("an indirect command buffer in an argument buffer (encoding it from the GPU) is not supported", nil); }
 - (void)setAccelerationStructure:(id<MTLAccelerationStructure>)a atIndex:(NSUInteger)i { (void)a; (void)i; log_once("acceleration structures in argument buffers are not supported", nil); }
-- (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atIndex:(NSUInteger)i { (void)t; (void)i; log_once("function tables are not supported (no function pointers)", nil); }
-- (void)setVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withRange:(NSRange)r { (void)t; (void)r; log_once("function tables are not supported (no function pointers)", nil); }
+/* M5: a table is its buffer's address (NVGMTLFunctionTables.m) */
+- (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atIndex:(NSUInteger)i
+{
+    [self setBuffer:[(id)t isKindOfClass:[NVGMTLVisibleFunctionTable class]] ? ((NVGMTLVisibleFunctionTable *)t).buffer : nil offset:0 atIndex:i];
+}
+- (void)setVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setVisibleFunctionTable:t ? t[k] : nil atIndex:r.location + k];
+}
 - (void)setIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atIndex:(NSUInteger)i { (void)t; (void)i; log_once("function tables are not supported (no function pointers)", nil); }
 - (void)setIntersectionFunctionTables:(const id<MTLIntersectionFunctionTable> __unsafe_unretained *)t withRange:(NSRange)r { (void)t; (void)r; log_once("function tables are not supported (no function pointers)", nil); }
 - (id<MTLArgumentEncoder>)newArgumentEncoderForBufferAtIndex:(NSUInteger)index
@@ -644,8 +651,7 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
 /* Tier 2 (gpuResourceID and gpuAddress written by the app) is implemented; it is announced once the GPU probe passes.
  * argumentBuffersSupport is package P6's (NVGMTLCaps.m): Tier 2 when the claim ARGBUF_TIER2 has that run. */
 /* supportsDynamicLibraries / supportsRenderDynamicLibraries: claim DYNAMIC_LIBRARIES (NVGMTLCaps.m) */
-- (BOOL)supportsFunctionPointers { return NO; }
-- (BOOL)supportsFunctionPointersFromRender { return NO; }
+/* supportsFunctionPointers / supportsFunctionPointersFromRender: claim FUNCTION_POINTERS (NVGMTLCaps.m) */
 - (BOOL)supportsRaytracing { return NO; }
 - (BOOL)supportsRaytracingFromRender { return NO; }
 - (BOOL)supportsPrimitiveMotionBlur { return NO; }
@@ -779,16 +785,7 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
     nvg_args_dispatch_indirect(self.core, ((NVGMTLBuffer *)b).core, o, t);
 }
 /* executeCommandsInBuffer: NVGMTLIndirect.m */
-- (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i
-{
-    (void)t; (void)i;
-    [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"function tables are not supported (no function pointers)")];
-}
-- (void)setVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withBufferRange:(NSRange)r
-{
-    (void)t; (void)r;
-    [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"function tables are not supported (no function pointers)")];
-}
+/* setVisibleFunctionTable(s):atBufferIndex: NVGMTLFunctionTables.m */
 @end
 
 /* ==== the render encoder (package "render", NVGMTLRender.h): its draws ask every hook, both stages ================= */

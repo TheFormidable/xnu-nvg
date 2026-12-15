@@ -105,8 +105,12 @@ static void pure_tests(void)
     CHECK(nvg_args_layout(&rp, 1, why, sizeof why) == NULL && strstr(why, "pipeline"));
     struct nvg_arg_desc as = { NVG_DT_INSTANCE_ACCELERATION_STRUCTURE, 0, 0, 0, 0, 0 };
     CHECK(nvg_args_layout(&as, 1, why, sizeof why) == NULL && strstr(why, "acceleration"));
-    struct nvg_arg_desc vft = { NVG_DT_VISIBLE_FUNCTION_TABLE, 0, 0, 0, 0, 0 };
-    CHECK(nvg_args_layout(&vft, 1, why, sizeof why) == NULL && strstr(why, "function"));
+    struct nvg_arg_desc vft = { NVG_DT_VISIBLE_FUNCTION_TABLE, 0, 0, 0, 0, 0 };   /* M5: the table's address, 8 bytes */
+    struct nvg_arg_layout *vl = nvg_args_layout(&vft, 1, why, sizeof why);
+    CHECK(vl && vl->length == 8 && nvg_args_find(vl, 0, NULL) && nvg_args_find(vl, 0, NULL)->data_type == NVG_DT_POINTER);
+    free(vl);
+    struct nvg_arg_desc ift = { NVG_DT_INTERSECTION_FUNCTION_TABLE, 0, 0, 0, 0, 0 };
+    CHECK(nvg_args_layout(&ift, 1, why, sizeof why) == NULL && strstr(why, "function"));
     struct nvg_arg_desc bad = { 57, 0, 0, 0, 0, 0 };
     CHECK(nvg_args_layout(&bad, 1, why, sizeof why) == NULL && strstr(why, "57"));
     CHECK(nvg_args_layout(a, 0, why, sizeof why) == NULL);

@@ -238,10 +238,11 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
 }
 - (BOOL)addFunctionWithDescriptor:(MTLFunctionDescriptor *)d library:(id<MTLLibrary>)library error:(NSError **)error
 { if (error) *error = nil;
+    /* M5: a binary function is linked into each pipeline that lists it (its AIR, NVGMTLLinkFunction): the archive keeps
+     * the pipelines, which hold it, and nothing for the function alone */
     (void)library;
-    if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"function %@: binary functions (function pointers, "
-                                      "visible functions) are not supported: supportsFunctionPointers is NO", d.name ?: @"");
-    return NO;
+    NVGMTLLog("binary archive: function %s kept as its AIR (linked at pipeline creation)", (d.name ?: @"").UTF8String);
+    return YES;
 }
 - (BOOL)addLibraryWithDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error
 { if (error) *error = nil;
@@ -333,11 +334,9 @@ void NVGMTLDeliver(dispatch_block_t handler)
 static NSString *linked_refusal(MTLLinkedFunctions *l, NSString *stage)
 {
     if (!l) return nil;
-    if (l.binaryFunctions.count || l.groups.count)
-        return [NSString stringWithFormat:@"%@linked functions (%lu binary, %lu groups) are not supported: they are called through "
-                                           "function pointers, and supportsFunctionPointers is NO",
-                                          stage, (unsigned long)l.binaryFunctions.count, (unsigned long)l.groups.count];
-    for (id<MTLFunction> f in [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
+    /* functions and binaryFunctions are linked in (table calls: NVGMTLFunctionTables.m); groups only say which of them a
+     * call site may reach, which the switch over all of them already covers */
+    for (id<MTLFunction> f in [[(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.binaryFunctions ?: @[]] arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
         if (![(id)f isKindOfClass:[NVGMTLFunction class]])
             return [NSString stringWithFormat:@"%@linked function %@ is not one of this device's", stage, f.name];
     return nil;
@@ -355,7 +354,8 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSA
 {
     if (!f) return f;
     NSMutableArray<NSData *> *air = [NSMutableArray array];
-    for (id<MTLFunction> g in [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
+    /* the order is the tables' ids (functions, then binaryFunctions: NVGMTLSetTableFunctions), then the private ones */
+    for (id<MTLFunction> g in [[(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.binaryFunctions ?: @[]] arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
         [air addObject:((NVGMTLFunction *)g).air];
     NSMutableArray *libs = [NSMutableArray arrayWithArray:preloaded ?: @[]];
     for (id d in f.nvgLibrary.dynamicLibraries) if (![libs containsObject:d]) [libs addObject:d];
@@ -381,8 +381,6 @@ NSString *NVGMTLComputeLinkingRefusal(MTLComputePipelineDescriptor *d)
 {
     NSString *r = linked_refusal(d.linkedFunctions, @"");
     if (!r) r = dylib_refusal(d.preloadedLibraries, @"");
-    if (!r && d.supportAddingBinaryFunctions)
-        r = @"supportAddingBinaryFunctions: binary functions are called through function pointers, which are not supported";
     return r;
 }
 
@@ -392,8 +390,6 @@ NSString *NVGMTLRenderLinkingRefusal(MTLRenderPipelineDescriptor *d)
     if (!r) r = linked_refusal(d.fragmentLinkedFunctions, @"fragment ");
     if (!r) r = dylib_refusal(d.vertexPreloadedLibraries, @"vertex ");
     if (!r) r = dylib_refusal(d.fragmentPreloadedLibraries, @"fragment ");
-    if (!r && (d.supportAddingVertexBinaryFunctions || d.supportAddingFragmentBinaryFunctions))
-        r = @"supportAdding{Vertex,Fragment}BinaryFunctions: binary functions are called through function pointers, which are not supported";
     return r;
 }
 

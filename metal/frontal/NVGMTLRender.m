@@ -367,6 +367,10 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
     NSError *e = nil;
     MTLRenderPipelineDescriptor *gd = NVGMTLGLRewriteDescriptor(device, d, &e);   /* Apple's GL functions, lowered */
     NVGMTLRenderPipelineState *p = gd ? make_render_exact(device, gd, options, &e) : nil;
+    if (p) {   /* M5: the functions its tables name, and its descriptor (additional binary functions) */
+        NVGMTLSetTableFunctions(p, 1, d.vertexLinkedFunctions); NVGMTLSetTableFunctions(p, 2, d.fragmentLinkedFunctions);
+        NVGMTLSetPipelineDescriptor(p, d, options);
+    }
     const char *env = getenv("NVG_PIPELINE_PLACEHOLDER");
     if (!p && !strcmp(getprogname(), "WindowServer") && !(env && env[0] == '0') && d.vertexFunction && d.fragmentFunction) {
         p = [NVGMTLRenderPipelineState new];

@@ -83,6 +83,15 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
 }
+/* M5: calls through visible function tables (a switch over the pipeline's linked functions, air2nvvm) */
+- (BOOL)supportsFunctionPointers
+{
+    return (BOOL)ws("supportsFunctionPointers", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_FUNCTION_POINTERS, NULL, 0));
+}
+- (BOOL)supportsFunctionPointersFromRender
+{
+    return (BOOL)ws("supportsFunctionPointersFromRender", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_FUNCTION_POINTERS, NULL, 0));
+}
 /* M10: vertex amplification as multiview, up to the device's maxMultiviewViewCount */
 - (BOOL)supportsVertexAmplificationCount:(NSUInteger)n
 {

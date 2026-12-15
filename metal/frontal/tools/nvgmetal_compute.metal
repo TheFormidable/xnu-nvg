@@ -84,3 +84,13 @@ kernel void probe_stagein(probe_si in [[stage_in]], device float4 *o [[buffer(3)
 {
     o[i] = in.a + float4(float(in.b.x), float(in.b.y), float(in.c.x), float(in.c.y));
 }
+
+// vft (nvgmetal_compute.m, M5): a kernel calls one of two visible functions through a visible function table, the
+// entry chosen per thread (i % 3: entry 2 is left empty)
+[[visible]] float probe_vis_twice(float x) { return 2.0f * x; }
+[[visible]] float probe_vis_plus(float x) { return x + 100.0f; }
+kernel void probe_vft(visible_function_table<float(float)> t [[buffer(0)]], device float *o [[buffer(1)]],
+                      uint i [[thread_position_in_grid]])
+{
+    o[i] = (i % 3) == 2 ? -1.0f : t[i % 3](float(i));
+}
