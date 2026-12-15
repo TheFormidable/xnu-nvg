@@ -1,0 +1,5 @@
+vissum ronda 14, 2026-12-15: HEAD f9ed358a (incluye ccbd556f), NVGMETAL_BUILD PASS 502aff8d94c1a88f, caché de render y compute vaciadas
+render sin NVG_MESH: stencil-export 0/4096, barycentrics 0/4096, NVGMETAL_RENDER PASS 251/251
+render NVG_MESH=1: stencil 0, bary 0, mesh-resources 0 wrong, NVGMETAL_RENDER PASS 255/255
+compute: pipeline probe_simdmat ok; simdmat: 0 of 64 wrong; NVGMETAL_COMPUTE PASS 29/29
+Xid 0; guard rc=0; WindowServer pid 159
