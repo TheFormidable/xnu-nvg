@@ -90,6 +90,7 @@ void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void
 @interface NVGMTLCommandQueue : NSObject <MTLCommandQueue>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n;
 - (dispatch_queue_t)nvgCompletionQueue;   /* MTLCommandQueueSPI completionQueue, or nil */
+- (NSArray *)nvgResidencySets;            /* addResidencySet(s), for each command buffer's commit */
 @end
 
 #endif
