@@ -45,7 +45,8 @@ static void note(const char *what, const char *why)
 @property (readwrite, nonatomic) NSUInteger inputContentWidth, inputContentHeight;
 @property (readwrite, nonatomic, retain) id<MTLTexture> colorTexture, depthTexture, motionTexture, outputTexture, exposureTexture, reactiveMaskTexture;
 @property (readwrite, nonatomic) float preExposure, jitterOffsetX, jitterOffsetY, motionVectorScaleX, motionVectorScaleY;
-@property (readwrite, nonatomic) BOOL reset, depthReversed;
+@property (readwrite, nonatomic) BOOL reset;
+@property (readwrite, nonatomic, getter=isDepthReversed) BOOL depthReversed;   /* the SDK's getter (MTLFXTemporalScalerBase) */
 @property (readwrite, nonatomic, retain) id<MTLFence> fence;
 @property (readonly, nonatomic) MTLTextureUsage colorTextureUsage, depthTextureUsage, motionTextureUsage, reactiveTextureUsage, outputTextureUsage;
 @property (readonly, nonatomic) MTLPixelFormat colorTextureFormat, depthTextureFormat, motionTextureFormat, reactiveMaskTextureFormat, outputTextureFormat;
