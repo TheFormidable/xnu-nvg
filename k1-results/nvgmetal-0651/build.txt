@@ -1,0 +1,15 @@
+NVGMetal 0651 (dir build/nvgmetal-0651b: build/nvgmetal-0651 ya existía del 14-dic) 2026-12-15T07:06:22Z
+cabeza: c37f9398 NVGMetal: NVG_HANG_TRACE, encoders y pipelines del command buffer que no completa en 2 s
+contiene: c37f939 16b6c79 0dd2f1c (merge-base OK)
+pasos: air2nvvm/build_macos.sh, native/build_inproc.sh, metal/frontal/build_macos.sh (VT plugin dentro), metal/install/make_bundle.sh; rc 0, 0 errores
+AIR2NVVM_FUNCTION_CONSTANT_VECTOR PASS: component vector, reordered vector and scalar splat produce distinct GLVCs
+INPROC_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_vulkan.dylib
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle normal driver 620.70.06 frontal df46d7d105a64732 1518 MiB
+NVGMETAL_BUILD PASS 3b091fc62b5faf8c /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+NVGMETAL_CHECK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle normal frontal df46d7d105a64732 1518 MiB
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle
+df46d7d105a64732075f38a5fd3c2e18f524e44647dee7c7fde1d004e602f87f  NVGMetal
+ac8089e22fea7fb012418871e7bba15f68a963b3f179e690be329485a54b16e0  NVGVideoDecoder
+15e27e73dfa785e93e1d50cf05cfb3ca15add92abcd96d43b05a26aa5fe01b8f  libnvg_vulkan.dylib
+c92bdf3b11c7d34ba0aa6ed93b40b3a0e8d95624bdb5b134012a8a1d6521413e  libnvg_abi.dylib
+instalar: sudo /Users/ike/xnu-nvg-work/wt-diario/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0651b/nvgmetal-build/install/NVGMetal.bundle
