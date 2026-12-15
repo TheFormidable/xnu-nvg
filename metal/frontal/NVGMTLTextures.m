@@ -43,7 +43,11 @@ static uint32_t storage_mode(MTLStorageMode m)
     case MTLStorageModeShared: return NVG_STORAGE_SHARED;
     case MTLStorageModeManaged: return NVG_STORAGE_MANAGED;
     case MTLStorageModePrivate: return NVG_STORAGE_PRIVATE;
-    default: return 3;   /* Memoryless: nvg_texfmt_check refuses it with the reason */
+    /* Memoryless (an app that asks for it where Apple GPUs keep it in tile memory): a Private image, as the reference does;
+     * its contents are never read back by a correct app, so nothing tells the two apart. supportsMemorylessRenderTargets
+     * stays NO (no tile memory to save) */
+    case MTLStorageModeMemoryless: return NVG_STORAGE_PRIVATE;
+    default: return 3;   /* unknown: nvg_texfmt_check refuses it with the reason */
     }
 }
 
