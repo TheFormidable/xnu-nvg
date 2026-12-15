@@ -32,6 +32,13 @@ struct present_dev {
     size_t nown, capown;
     struct nvg_cq *cq;                 /* the copy route's command buffers (copies in), made at the first one */
     struct nvg_buffer_view *views;     /* textures over a buffer by the copy route (nvg_present_buffer_view_create) */
+    struct nvg_cpu_source *cpu_sources;   /* textures the CPU fills from an IOSurface before each use (nvg_present_cpu_source_add) */
+};
+struct nvg_cpu_source {
+    struct nvg_texture *tex;           /* not owned */
+    void (*refresh)(void *);
+    void *arg;
+    struct nvg_cpu_source *next;
 };
 /* A texture over a buffer whose rows the driver cannot alias (row pitch other than its 128 B, or memory offset it cannot
  * bind: K1 0648, 159 refusals in WindowServer of pitch 32/64/192/1984): the image is the device's own and the buffer's
@@ -100,6 +107,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
     p3_free_all(d, pd);
     while (pd->list) st_destroy_now(d, pd->list);
     while (pd->views) { struct nvg_buffer_view *v = pd->views; pd->views = v->next; nvg_texture_destroy(d, v->tex); free(v); }
+    while (pd->cpu_sources) { struct nvg_cpu_source *c = pd->cpu_sources; pd->cpu_sources = c->next; free(c); }
     idle_trim(d, pd, 1);
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
@@ -939,6 +947,45 @@ int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_textur
     *out = v;
     return 0;
 }
+int nvg_present_cpu_source_add(struct nvg_device *d, struct nvg_texture *tex, void (*refresh)(void *), void *arg,
+                               struct nvg_cpu_source **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    struct present_dev *pd = pd_of(d, 0);
+    if (!pd || !pd->attached) { nvg_say(why, why_len, "presentation is not attached (no commit hook for the refresh)"); return -1; }
+    if (!tex || !refresh) { nvg_say(why, why_len, "no texture or no refresh"); return -1; }
+    struct nvg_cpu_source *c = calloc(1, sizeof *c);
+    if (!c) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    c->tex = tex; c->refresh = refresh; c->arg = arg;
+    pthread_mutex_lock(&pd->mu);
+    c->next = pd->cpu_sources; pd->cpu_sources = c;
+    pthread_mutex_unlock(&pd->mu);
+    *out = c;
+    return 0;
+}
+void nvg_present_cpu_source_remove(struct nvg_device *d, struct nvg_cpu_source *c)
+{
+    if (!c) return;
+    struct present_dev *pd = pd_of(d, 0);
+    if (pd) {
+        pthread_mutex_lock(&pd->mu);
+        for (struct nvg_cpu_source **pp = &pd->cpu_sources; *pp; pp = &(*pp)->next) if (*pp == c) { *pp = c->next; break; }
+        pthread_mutex_unlock(&pd->mu);
+    }
+    free(c);
+}
+/* the CPU-made textures this command buffer uses, brought up to date before it is committed (their replace waits for its
+ * own copy, so the image holds the samples before this command buffer's first use) */
+static void cpu_sources_refresh(struct present_dev *pd, struct nvg_hz *local)
+{
+    struct { void (*fn)(void *); void *arg; } q[32];
+    size_t n = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_cpu_source *c = pd->cpu_sources; c && n < sizeof q / sizeof *q; c = c->next)
+        if (nvg_hz_written(local, c->tex->rid) >= 0) { q[n].fn = c->refresh; q[n++].arg = c->arg; }
+    pthread_mutex_unlock(&pd->mu);
+    for (size_t i = 0; i < n; i++) q[i].fn(q[i].arg);
+}
 struct nvg_texture *nvg_present_buffer_view_texture(struct nvg_buffer_view *v) { return v ? v->tex : NULL; }
 void nvg_present_buffer_view_destroy(struct nvg_device *d, struct nvg_buffer_view *v)
 {
@@ -1209,6 +1256,7 @@ static int p2_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
 {
     struct nvg_device *d = c->d;
     struct p2_job *j = NULL; size_t n = 0, cap = 0;
+    cpu_sources_refresh(pd, local);
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
         if (!st->copy || st->stale) continue;
@@ -1819,7 +1867,7 @@ static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
     struct present_dev *pd = pd_of(d, 0);
     if (!pd) return 0;
     pthread_mutex_lock(&pd->mu);
-    const int any = pd->attached && (pd->list || pd->views);
+    const int any = pd->attached && (pd->list || pd->views || pd->cpu_sources);
     pthread_mutex_unlock(&pd->mu);
     if (!any) return 0;
     struct nvg_cb *cb = nvg_cmd_cb(c);
