@@ -691,6 +691,16 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         if(boost_foreign){b->count=1;b->groups[0].gpus=1;b->groups[0].ids[0]=0xdead;}
         q->status=0;return 0;
     }
+    if(q->cmd==NVG_SYSTEM_FEATURES){
+        assert(q->client==q->object&&q->size==4&&!*(uint32_t*)(uintptr_t)q->params);
+        *(uint32_t*)(uintptr_t)q->params=0x5;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX){   /* only our GPU against itself reaches RM, the rest zero */
+        uint32_t *p=(void*)(uintptr_t)q->params;assert(q->client==q->object&&q->size==1352);
+        assert(p[0]==1&&p[1]==1&&p[2]==0x100&&p[10]==0x100);
+        for(unsigned k=3;k<338;k++)if(k!=10)assert(!p[k]);
+        p[18]=0x1;p[18+64]=0x3;q->status=0;return 0;
+    }
     if(q->cmd==NVG_SYSTEM_CPU_INFO){
         assert(q->client==q->object&&q->size==108);
         struct nvg_cpu_info *p=(void*)(uintptr_t)q->params;
@@ -839,6 +849,13 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==0x20800131u){
         assert(q->object==0x789a&&q->size==4&&!*(uint32_t*)(uintptr_t)q->params);
         *(uint32_t*)(uintptr_t)q->params=gsp_unterminated?4:0;queries++;q->status=0;return 0;
+    }
+    if(q->cmd==0x2080019fu||q->cmd==0x208001a3u||q->cmd==0x2080182bu){   /* cuc10's output-only blocks */
+        const uint32_t n=q->cmd==0x2080019fu?688:q->cmd==0x208001a3u?320:28;
+        assert(q->object==0x789a&&q->size==n);
+        unsigned char *p=(void*)(uintptr_t)q->params;
+        for(unsigned k=0;k<n;k++)assert(!p[k]);
+        p[0]=0x2a;p[n-1]=0x2b;queries++;q->status=0;return 0;
     }
     if(q->cmd==0x20800111u){
         assert(q->object==0x789a&&q->size==64);
@@ -1145,6 +1162,16 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&queries==q0+1&&!strcmp((char*)sn,"GB207")&&!sn[63]);
                 gsp_unterminated=1;memset(sn,0xee,sizeof(sn));assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&sn[0]==0xee);gsp_unterminated=0;
                 cq.size=63;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
+                {   /* cuc10: SKYLINE_INFO, FABRIC_PROBE_INFO and C2C_INFO, exact sizes only, RM's answer unchanged */
+                    static const uint32_t cmds[3]={0x2080019fu,0x208001a3u,0x2080182bu},sizes[3]={688,320,28};
+                    static unsigned char blk[688];
+                    for(unsigned k=0;k<3;k++){
+                        memset(blk,0xee,sizeof(blk));cq.cmd=cmds[k];cq.size=sizes[k];cq.params=(uintptr_t)blk;const unsigned qk=queries;
+                        assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status&&queries==qk+1&&blk[0]==0x2a&&blk[sizes[k]-1]==0x2b&&!blk[1]);
+                        cq.size=sizes[k]-4;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
+                    }
+                    cq.params=(uintptr_t)sn;
+                }
                 uint32_t rules=0xeeee;cq.cmd=0x20800131u;cq.size=4;cq.params=(uintptr_t)&rules;
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&!rules);
                 gsp_unterminated=1;rules=0xeeee;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&rules==0xeeee);gsp_unterminated=0;
@@ -1352,6 +1379,17 @@ int main(void){
             struct nvg_cpu_info cpu={0};
             gsc.cmd=NVG_SYSTEM_CPU_INFO;gsc.params=(uintptr_t)&cpu;gsc.size=sizeof(cpu);
             assert(!nvg_guest_gpu_info(c,&gsc)&&!gsc.status&&cpu.logical==12&&cpu.physical==6&&cpu.cores==6);
+            {   /* SYSTEM_GET_FEATURES (u32 out) and GET_P2P_CAPS_MATRIX for our GPU against itself only */
+                uint32_t feat=0xeeee;struct nvg_rm_control fq={.client=a.object,.object=a.object,.cmd=NVG_SYSTEM_FEATURES,.params=(uintptr_t)&feat,.size=4};
+                fq.size=8;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==95);fq.size=4;
+                feat=0;assert(!nvg_guest_gpu_info(c,&fq)&&!fq.status&&feat==0x5);
+                static uint32_t m[338];memset(m,0,sizeof(m));m[0]=1;m[1]=1;m[2]=0x100;m[10]=0x100;m[5]=0x77;
+                fq.cmd=NVG_SYSTEM_P2P_CAPS_MATRIX;fq.params=(uintptr_t)m;fq.size=1352;
+                assert(!nvg_guest_gpu_info(c,&fq)&&!fq.status&&m[18]==1&&m[18+64]==3&&!m[5]);   /* unused ids never reach RM */
+                m[2]=0x200;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==22);m[2]=0x100;
+                m[0]=2;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==22);m[0]=1;
+                fq.size=1348;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==95);
+            }
             {   /* SYNC_GPU_BOOST_GROUP_INFO: exact size, root only; a group naming another GPU is a fault */
                 static struct nvg_sync_boost_info boost;memset(&boost,0x55,sizeof(boost));
                 struct nvg_rm_control bq={.client=a.object,.object=a.object,.cmd=NVG_SYNC_BOOST_GROUP_INFO,.params=(uintptr_t)&boost,.size=sizeof(boost)};
