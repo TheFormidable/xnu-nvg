@@ -78,8 +78,12 @@ static void table_as_shipped(void)
         bc.barycentrics = 0;
         CHECK(!nvg_caps_claim(&bc, &k, NVG_CLAIM_BARYCENTRICS, NULL, 0), "BARYCENTRICS follows the driver's extension");
     }
+    /* FUNCTION_POINTERS: vissum rondas 17 y 18 (15-dic), nvgmetal_compute vft 0/300 */
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS, NULL, 0), "FUNCTION_POINTERS validated in vissum rondas 17-18");
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0), "FUNCTION_POINTERS_RENDER pending");
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
-        int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS;
+        int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS ||
+                     i == NVG_CLAIM_FUNCTION_POINTERS;
         for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
         CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
     }

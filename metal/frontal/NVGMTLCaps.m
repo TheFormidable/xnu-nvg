@@ -90,7 +90,7 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 }
 - (BOOL)supportsFunctionPointersFromRender
 {
-    return (BOOL)ws("supportsFunctionPointersFromRender", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_FUNCTION_POINTERS, NULL, 0));
+    return (BOOL)ws("supportsFunctionPointersFromRender", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0));
 }
 /* M10: vertex amplification as multiview, up to the device's maxMultiviewViewCount */
 - (BOOL)supportsVertexAmplificationCount:(NSUInteger)n
