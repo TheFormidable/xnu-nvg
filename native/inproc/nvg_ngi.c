@@ -186,7 +186,15 @@ EXPORT nvg_result nvg_runtime_open(const nvg_runtime_open_info *info, nvg_runtim
     return NVG_OK;
 }
 
-EXPORT nvg_result nvg_runtime_vk(nvg_runtime *rt, nvg_vk_entry *out) {
+EXPORT void *nvg_runtime_backend_symbol(nvg_runtime *rt, const char *name)
+{
+    static const char *const ok[] = { "nvg_backend_guest_dlopen_v1", "nvg_backend_guest_dlsym_v1", "nvg_backend_driver_dir_v1" };
+    if (!rt || !rt->lib || !name) return NULL;
+    for (size_t i = 0; i < sizeof ok / sizeof *ok; i++) if (!strcmp(name, ok[i])) return dlsym(rt->lib, name);
+    return NULL;
+}
+
+nvg_result nvg_runtime_vk(nvg_runtime *rt, nvg_vk_entry *out) {
     if (!rt || !header_ok(out, NVG_STRUCT_VK_ENTRY, sizeof *out)) return -EINVAL;
     out->icd_interface_version = rt->icd_interface;
     out->get_instance_proc_addr = (void *(*)(nvg_vk_handle, const char *))(void *)rt->gipa;

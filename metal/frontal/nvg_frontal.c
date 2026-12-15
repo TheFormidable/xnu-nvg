@@ -7,7 +7,6 @@
 #include <unistd.h>
 #include "nvg_shader.h"
 #include "nvg_ngx.h"
-#include <dlfcn.h>
 #include <sys/stat.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -36,11 +35,11 @@ static void mkdir_p(char *path)
     mkdir(path, 0700);
 }
 #endif
-static struct nvg_ngx *ngx_load(void)
+static struct nvg_ngx *ngx_load(void *runtime)
 {
     if (!ngx_wanted()) return NULL;
-    nvg_ngx_dlopen_fn o = (nvg_ngx_dlopen_fn)dlsym(RTLD_DEFAULT, "nvg_backend_guest_dlopen_v1");
-    nvg_ngx_dlsym_fn s = (nvg_ngx_dlsym_fn)dlsym(RTLD_DEFAULT, "nvg_backend_guest_dlsym_v1");
+    nvg_ngx_dlopen_fn o = (nvg_ngx_dlopen_fn)nvg_frontal_runtime_symbol(runtime, "nvg_backend_guest_dlopen_v1");
+    nvg_ngx_dlsym_fn s = (nvg_ngx_dlsym_fn)nvg_frontal_runtime_symbol(runtime, "nvg_backend_guest_dlsym_v1");
     char why[200];
     struct nvg_ngx *n = nvg_ngx_load(o, s, why, sizeof why);
     if (!n) snprintf(ngx_why, sizeof ngx_why, "%s", why);
@@ -48,7 +47,7 @@ static struct nvg_ngx *ngx_load(void)
 }
 static void ngx_start(struct nvg_frontal *f, struct nvg_ngx *n, PFN_vkGetInstanceProcAddr gipa)
 {
-    const char *(*dir)(void) = (const char *(*)(void))dlsym(RTLD_DEFAULT, "nvg_backend_driver_dir_v1");
+    const char *(*dir)(void) = (const char *(*)(void))nvg_frontal_runtime_symbol(f->runtime, "nvg_backend_driver_dir_v1");
     const char *snip = dir ? dir() : NULL;
     char app[1024] = "";
 #ifdef __APPLE__
@@ -72,7 +71,7 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     const char *rt = getenv("NVGMETAL_RAYTRACING");
     struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0), app,
                                   NULL, 0 };
-    struct nvg_ngx *ngx = ngx_load();
+    struct nvg_ngx *ngx = ngx_load(f->runtime);
     if (ngx) nvg_ngx_device_extensions(ngx, &di.ngx_exts, &di.n_ngx_exts);
     if (!(f->device = nvg_device_create(&di, why, why_len))) { nvg_ngx_free(ngx); goto fail; }
     if (ngx && nvg_device_caps(f->device)->ngx) ngx_start(f, ngx, gipa);

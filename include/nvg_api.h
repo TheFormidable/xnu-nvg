@@ -98,6 +98,9 @@ nvg_result nvg_runtime_open(const nvg_runtime_open_info *info, nvg_runtime **out
 void       nvg_runtime_close(nvg_runtime *rt);
 const char *nvg_runtime_error(const nvg_runtime *rt);
 nvg_result nvg_runtime_vk(nvg_runtime *rt, nvg_vk_entry *out);
+/* One of the runtime's own nvg_backend_*_v1 exports (the runtime is loaded RTLD_LOCAL, so RTLD_DEFAULT does not see
+ * them): the guest dlopen/dlsym and the driver directory NGX needs (metal/core/nvg_ngx.h). NULL for any other name. */
+void *nvg_runtime_backend_symbol(nvg_runtime *rt, const char *name);
 nvg_result nvg_runtime_identity(nvg_runtime *rt, nvg_identity *out);
 nvg_result nvg_runtime_caps(nvg_runtime *rt, nvg_caps *out);
 
