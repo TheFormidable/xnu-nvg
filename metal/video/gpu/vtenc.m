@@ -66,8 +66,8 @@ int main(int c, char **a)
     @autoreleasepool {
         setvbuf(stdout, 0, _IOLBF, 0);
         FourCharCode codec = kCMVideoCodecType_H264; long bitrate = 0; int realtime = 0, i = 1;
-        const char *p = getenv("NVGVIDEO_PLUGIN");
-        if (p) { void *hd = dlopen(p, RTLD_NOW); OSStatus (*reg)(void) = hd ? dlsym(hd, "NVGVideoEncoder_Register") : NULL;
+        const char *p = getenv("NVGVIDEO_PLUGIN"); void *hd = NULL;
+        if (p) { hd = dlopen(p, RTLD_NOW); OSStatus (*reg)(void) = hd ? dlsym(hd, "NVGVideoEncoder_Register") : NULL;
                  printf("plugin: encoders %d\n", reg ? (int)reg() : -1); }
         for (; i < c && a[i][0] == '-'; i++) {
             if (!strcmp(a[i], "--codec") && i + 1 < c) { const char *s = a[++i]; codec = (FourCharCode)(s[0] << 24 | s[1] << 16 | s[2] << 8 | s[3]); }
@@ -129,6 +129,13 @@ int main(int c, char **a)
             NSDictionary *dspec = @{ (id)kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: @NO };
             VTDecompressionSessionRef d = NULL; VTDecompressionOutputCallbackRecord r = { dec_cb, NULL };
             OSStatus de = VTDecompressionSessionCreate(NULL, fd, (__bridge CFDictionaryRef)dspec, NULL, &r, &d);
+            if (de == kVTCouldNotFindVideoDecoderErr && fc == 'av01' && hd) {
+                /* macOS 15 has no software AV1 decoder; check the stream with NVGVideo's own AV1 decoder (not independent) */
+                OSStatus (*dreg)(void) = dlsym(hd, "NVGVideoDecoder_Register");
+                printf("decode session: %d, no software AV1 decoder; NVGVideo's AV1 decoder (register %d) checks it instead\n", (int)de,
+                       dreg ? (int)dreg() : -1);
+                de = VTDecompressionSessionCreate(NULL, fd, NULL, NULL, &r, &d);
+            }
             if (de) printf("decode session: %d (no software decoder for this codec here?)\n", (int)de);
             else {
                 for (id o in samples) VTDecompressionSessionDecodeFrame(d, (__bridge CMSampleBufferRef)o, 0, NULL, NULL);

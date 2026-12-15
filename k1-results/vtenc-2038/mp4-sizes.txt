@@ -1,0 +1,6 @@
+772068 /private/tmp/claude-501/s/065901278621/scratchpad/ve/out-av1.mp4
+2392320 /private/tmp/claude-501/s/065901278621/scratchpad/ve/out-d.mp4
+1616215 /private/tmp/claude-501/s/065901278621/scratchpad/ve/out-e.mp4
+8196776 /private/tmp/claude-501/s/065901278621/scratchpad/ve/out-f.mp4
+1586996 /private/tmp/claude-501/s/065901278621/scratchpad/ve/out-h264.mp4
+1669926 /private/tmp/claude-501/s/065901278621/scratchpad/ve/out-hevc.mp4
