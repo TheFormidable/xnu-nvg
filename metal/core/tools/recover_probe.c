@@ -59,6 +59,7 @@ static const uint32_t spv[] = {
  * contents pointer stays valid. 1 when the old address now shows the same pages. */
 #ifdef __APPLE__
 #include <mach/mach.h>
+#include <sys/mman.h>
 #include <mach/mach_vm.h>
 static int (*cpu_rebind)(uint64_t, uint64_t, uint64_t);
 static int (*cpu_unbind)(uint64_t, uint64_t);
@@ -74,6 +75,8 @@ static void region_info(void *p)
 static int remap_at(void *old, void *now, size_t size)
 {
     region_info(old);
+    printf("info old %p new %p%s\n", old, now, old == now ? " (same address)" : "");
+    if (old == now) return 2;
     if (cpu_rebind) {
         int rc = cpu_rebind((uint64_t)(uintptr_t)old, (uint64_t)(uintptr_t)now, size);
         printf("info facade cpu_rebind: %d\n", rc);
@@ -319,6 +322,12 @@ int main(int argc, char **argv)
     DestroyPipeline(v1.d, v1.pipe, NULL); DestroyPipelineLayout(v1.d, v1.pl, NULL); DestroyCommandPool(v1.d, v1.pool, NULL);
     v1.DestroyDevice(v1.d, NULL);
     printf("info device 1 destroyed%s\n", fault ? " (lost)" : "");
+#ifdef __APPLE__
+    /* keep device 2's mapping off the old address, so the alias path of cpu_rebind is what is measured */
+    void *hold = mmap((void *)h1.map, SIZE, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    printf("info old address held for the rebuild: %s\n", hold == (void *)h1.map ? "yes" : "no");
+    if (hold != MAP_FAILED && hold != (void *)h1.map) { munmap(hold, SIZE); hold = MAP_FAILED; }
+#endif
     if (make_dev(&v2, replay)) { printf("FAIL device 2\n"); return 1; }
     struct res h2, p2;
     VkResult rh = make_res(&v2, th, replay, fh, h1.mcap, h1.bcap, &h2); CHECK(!rh, "device 2 imports the host-visible memory (%d)", rh);
@@ -328,8 +337,11 @@ int main(int argc, char **argv)
           (unsigned long long)h1.a, (unsigned long long)h2.a, (unsigned long long)p1.a, (unsigned long long)p2.a, replay ? "" : " [no capture replay]");
     int same = 1; for (uint32_t i = 0; i < 256; i++) same &= h2.map[i] == (0xa5000000u | i);
     CHECK(same, "device 2 maps the bytes device 1's CPU wrote");
+#ifdef __APPLE__
+    if (hold != MAP_FAILED) munmap(hold, SIZE);
+#endif
     int at_old = remap_at(old_map, h2.map, SIZE);
-    if (at_old >= 0) CHECK(at_old, "device 2's mapping is also at device 1's old CPU address %p", (void *)old_map);
+    if (at_old >= 0) CHECK(at_old > 0, "device 2's mapping is also at device 1's old CPU address %p", (void *)old_map);
     if (at_old > 0) {
         CHECK(old_map[1] == (0xa5000000u | 1), "the old address reads the bytes");
         old_map[300] = 0x77777777u;
@@ -341,7 +353,7 @@ int main(int argc, char **argv)
     CHECK(h2.map[512 + 256] == 0x5678u, "device 2's GPU wrote at the preserved address (0x%x)", h2.map[512 + 256]);
     if (at_old > 0) CHECK(old_map[512 + 256] == 0x5678u, "the old address sees device 2's GPU write (0x%x)", old_map[512 + 256]);
 #ifdef __APPLE__
-    if (at_old > 0 && cpu_unbind) { int u = cpu_unbind((uint64_t)(uintptr_t)old_map, SIZE); CHECK(!u, "the old address alias ends (%d)", u); }
+    if (at_old == 1 && cpu_unbind) { int u = cpu_unbind((uint64_t)(uintptr_t)old_map, SIZE); CHECK(!u, "the old address alias ends (%d)", u); }
 #endif
     printf("recover_probe: %d failed: %s\n", fails, fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
