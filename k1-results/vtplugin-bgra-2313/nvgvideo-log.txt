@@ -1,0 +1,10 @@
+Filtering the log data using "subsystem == "org.xnu-nvg.nvgvideo""
+Timestamp               Ty Process[PID:TID]
+2026-12-14 23:11:21.797 Df bgra[11358:10685] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceProperties =     {     };     MetalCompatibility = 1;     PixelFormatType = 1111970369; }
+2026-12-14 23:11:21.798 Df bgra[11358:10685] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no
+2026-12-14 23:11:33.945 Df bgra[11367:1072a] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceProperties =     {     };     MetalCompatibility = 1;     PixelFormatType = 1111970369; }
+2026-12-14 23:11:33.946 Df bgra[11367:1072a] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 'BGRA' (client format BGRA only): own pool yes, 4:2:0 converted by the CPU (BT.709, video range)
+2026-12-14 23:11:46.148 Df bgra[11380:10862] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceProperties =     {     };     MetalCompatibility = 1;     PixelFormatType = 1111970369; }
+2026-12-14 23:11:46.149 Df bgra[11380:10862] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no
+2026-12-14 23:11:58.558 Df bgra[11392:10901] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceProperties =     {     };     MetalCompatibility = 1;     PixelFormatType = 1111970369; }
+2026-12-14 23:11:58.559 Df bgra[11392:10901] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 'BGRA' (client format BGRA only): own pool yes, 4:2:0 converted by the CPU (BT.709, video range)
