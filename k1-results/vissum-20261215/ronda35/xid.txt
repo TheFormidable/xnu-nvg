@@ -1,0 +1,11 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 17:38:18.500 Df kernel[0:75d] [ 3740.444605]: NVRM: Xid (PCI:0000:01:00): 109, pid=10351, name=nvgmetal_object, channel 0x00000068, errorString CTX SWITCH TIMEOUT, Info 0x5c06a
+2026-12-15 17:38:26.562 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 144454 tx stats: # 2020 owait 52 897us finish 2024 bar2 2013 f 563 enter 26 fq 65 93 552us close 0us prep 104us flush 411us
+2026-12-15 17:38:30.148 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 144474 tx stats: # 2040 owait 52 897us finish 2044 bar2 2033 f 567 enter 294 fq 31 40 168us close 0us prep 585us flush 697us
+2026-12-15 17:38:43.571 Df kernel[0:11a68] NVRM: Xid (PCI:0000:01:00): 109, pid=10451, name=nvgmetal_object, channel 0x00000080, errorString CTX SWITCH TIMEOUT, Info 0x7bc082
+2026-12-15 17:39:00.148 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 144494 tx stats: # 2060 owait 53 884us finish 2064 bar2 2053 f 576 enter 19 fq 82 349 440us close 0us prep 137us flush 440us
+2026-12-15 17:39:06.859 Df kernel[0:75d] [ 3788.804348]: NVRM: Xid (PCI:0000:01:00): 109, pid=10481, name=nvgmetal_object, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07b
+2026-12-15 17:39:31.143 Df kernel[0:75d] [ 3813.088243]: NVRM: Xid (PCI:0000:01:00): 109, pid=10494, name=nvgmetal_object, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07b
+2026-12-15 17:39:55.278 Df kernel[0:75d] [ 3837.222378]: NVRM: Xid (PCI:0000:01:00): 109, pid=10507, name=nvgmetal_object, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07b
+2026-12-15 17:40:04.289 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 144514 tx stats: # 2080 owait 54 883us finish 2084 bar2 2073 f 581 enter 52 fq 76 115 528us close 4us prep 241us flush 677us
+2026-12-15 17:40:19.411 Df kernel[0:75d] [ 3861.356373]: NVRM: Xid (PCI:0000:01:00): 109, pid=10519, name=nvgmetal_object, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07b
