@@ -1,0 +1,8 @@
+FAIL rog: 4096 texels wrong
+mesh-resources status 4 0.214 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+mesh-object    status 5 0.115 ms error: command buffer : render pipeline variant: probe_object + probe_object_mesh (8x1x1) + probe_mesh_fragment: nvg_shader: an object function needs the object layout (graphics-layout/object.txt, nvg_shader_
+FAIL mesh-object: command buffer status 5
+mesh-object-tg status 5 0.079 ms error: command buffer : render pipeline variant: probe_object_tg + probe_object_mesh (8x1x1) + probe_mesh_fragment: nvg_shader: an object function needs the object layout (graphics-layout/object.txt, nvg_shad
+FAIL mesh-object-tg: command buffer status 5
+NVGMETAL_RENDER FAIL 283/286

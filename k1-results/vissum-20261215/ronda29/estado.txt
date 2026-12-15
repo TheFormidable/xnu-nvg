@@ -1,0 +1,10 @@
+inicio 2026-12-15 17:08:22 commit b72fff6395a4855664724cf83df852d7398e8249 ws 159
+a2n rc=0
+bundle rc=0
+object.txt presente
+apartado pipelines
+apartado s3keys.bin
+render rc=1
+fin 2026-12-15 17:09:47 ws 159 s3dump       31
+restaurado pipelines
+restaurado s3keys.bin
