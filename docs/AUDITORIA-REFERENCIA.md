@@ -157,15 +157,15 @@ Cada una rechaza el pipeline entero.
 
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
 |---|---|---|---|---|---|---|
-| V1 | **Codificadores** H.264/HEVC (y AV1) registrados en VideoToolbox (`VTRegisterVideoEncoderWithInfo`) | 2.9, NVENC | `nvg_venc.c` existe (host), nunca registrado | P1 | sí | — |
-| V2 | Respuestas de `MaxDecoderPixelRate` / `MaxEncoderPixelRate` (Screen Sharing alto rendimiento) y `EnableLowLatencyRateControl` | 2.9 | Sin código | P2 | nube | — |
-| V3 | Fotograma clave sin la marca "not sync" (escritorio remoto) | 3.2 (#388) | Sin código (va con V1) | P2 | nube | — |
-| V4 | Decodificación en VTDecoderXPCService (Safari, Chromium con sandbox, QuickTime delegado) | sí | T12 listo sin probar en GPU | P1 | sí | T12 |
-| V5 | Decodificación en GPU de H.264/HEVC/AV1/VP9 de NVGVideo | sí | Solo host + Angry Birds en proceso | P1 | sí | PENDIENTES |
-| V6 | Retener 8 imágenes emitidas en procesos de Firefox; descriptores en el sandbox de Firefox | 3.0.5 (#487) | Sin código | P2 | sí | — |
-| V7 | Salida IOSurface sin copia (plano 1 de nv12) | sí | Arreglado 0.6.31 sin K1 | P2 | sí | PARIDAD |
-| V8 | Fuzzing de parsers HEVC/H.264/AV1 (flujos hostiles) | 2.9 | Sin fuzzing | P2 | nube | — |
-| V9 | IOSurface protegida (vídeo DRM) publicada en GPU | 3.0.5 | Sin código | P3 | sí | — |
+| V1 | **Codificadores** H.264/HEVC (y AV1) registrados en VideoToolbox (`VTRegisterVideoEncoderWithInfo`) | 2.9, NVENC | `nvg_venc.c` existe (host), nunca registrado | P1 | sí | **Hecho 15-dic** (9b80d246, dcc9a02a): vtplugin/NVGVideoEncoder.c sobre nvg_venc, registrado desde NVGMetal (no en VTDecoderXPCService); nvg_vtenc.c (parámetros, AVCC/HVCC, av1C igual que el muxer MP4 de FFmpeg). K1 (gpu/vtenc.m): H.264 720p 106 fps 51,7 dB, HEVC 55,4 dB, AV1 48,5 dB, HEVC 10 bits, VBR 4 Mbit/s y 1080p PASS (k1-results/vtenc-2038) |
+| V2 | Respuestas de `MaxDecoderPixelRate` / `MaxEncoderPixelRate` (Screen Sharing alto rendimiento) y `EnableLowLatencyRateControl` | 2.9 | Sin código | P2 | nube | **Hecho 15-dic** (9b80d246): MaxDecoderPixelRate 3840x2160x60 y MaxEncoderPixelRate 1920x1080x60 (NVGVIDEO_MAX_*_PIXEL_RATE), EnableLowLatencyRateControl en la lista de selección del codificador. Leído por VT en K1; Screen Sharing sin probar |
+| V3 | Fotograma clave sin la marca "not sync" (escritorio remoto) | 3.2 (#388) | Sin código (va con V1) | P2 | nube | **Hecho 15-dic** (9b80d246): NotSync=false en el clave y true + DependsOnOthers en el resto; K1: 0 claves con NotSync |
+| V4 | Decodificación en VTDecoderXPCService (Safari, Chromium con sandbox, QuickTime delegado) | sí | T12 listo sin probar en GPU | P1 | sí | **Hecho 14-dic** (133f6b2): constructor de NVGMTLVideo.m registra en VTDecoderXPCService (nvgvtxpc=0 lo apaga); K1: registro visto en el log del servicio (vmmap confirma el bundle). Safari/Chromium con sandbox sin medir |
+| V5 | Decodificación en GPU de H.264/HEVC/AV1/VP9 de NVGVideo | sí | Solo host + Angry Birds en proceso | P1 | sí | **Hecho 12-dic** (#231 247e3d0, #247, #250 609f4aa): 24/24 clips bit-exactos en la RTX 5050 y 30/30 vía VT (H.264/HEVC/AV1/VP9); 561ab64 arregla el gris del primer GOP de QuickTime (0 % gris en K1) |
+| V6 | Retener 8 imágenes emitidas en procesos de Firefox; descriptores en el sandbox de Firefox | 3.0.5 (#487) | Sin código | P2 | sí | **Hecho 15-dic** (6e40b477): NVGVIDEO_HOLD=0..16, 8 por defecto en plugin-container. Descriptores: no aplica (nuestro runtime no abre /dev/null). Sin probar en Firefox |
+| V7 | Salida IOSurface sin copia (plano 1 de nv12) | sí | Arreglado 0.6.31 sin K1 | P2 | sí | **Hecho 12-dic** (#238, NVGA 0.6.31): arranque 12-dic 20:17Z, plano perdido 0/10 en 4 tamaños, NVGVideoDecode=Yes |
+| V8 | Fuzzing de parsers HEVC/H.264/AV1 (flujos hostiles) | 2.9 | Sin fuzzing | P2 | nube | **Hecho 15-dic** (6e40b477): metal/video/fuzz_parsers.c en test_video.sh con ASan/UBSan; halló y arregló sub_layers=7 en VPS/SPS de HEVC (100k x 6 semillas PASS) |
+| V9 | IOSurface protegida (vídeo DRM) publicada en GPU | 3.0.5 | Sin código | P3 | sí | **Hecho 15-dic** (6e40b477): sin mapeo de CPU (IOSurfaceGetBaseAddress NULL) va por su VRAM, con el rango comprobado por la concesión de NVGA; por la ruta de CPU el registro la nombra como protegida (test_present). Sin vídeo DRM real que probar |
 
 ## OpenGL, WebGL y Vulkan para apps
 
