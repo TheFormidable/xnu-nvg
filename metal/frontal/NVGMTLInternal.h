@@ -39,7 +39,10 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 - (NVGMTLDevice *)nvgDevice;
 /* the queue's command buffer: status, waits and handlers; valid for the object's life, also after commit */
 - (struct nvg_cb *)queueCB;
+/* NVG_HANG_TRACE=1 (NVGMTLHangTrace): an encoder or pipeline of this command buffer, for the hang report */
+- (void)nvgTrace:(NSString *)what;
 @end
+BOOL NVGMTLHangTrace(void);
 /* package Sync (NVGMTLSync.m): the core fence of an MTLFence (NULL for one that is not NVGMetal's) */
 struct nvg_fence;
 struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);

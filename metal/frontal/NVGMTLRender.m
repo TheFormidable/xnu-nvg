@@ -848,6 +848,10 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
     _pipeline = state;
     _skip = state && ((NVGMTLRenderPipelineState *)state)->_skip;
+    if (state && NVGMTLHangTrace()) {
+        NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)state;
+        [_cb nvgTrace:[NSString stringWithFormat:@"render %@ v:%@ f:%@", p->_label ?: @"", p->_vertex.name ?: @"-", p->_fragment.name ?: @"-"]];
+    }
     [_cb keep:state];
     nvg_render_set_pipeline(_c, state ? ((NVGMTLRenderPipelineState *)state).core : NULL);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_VERTEX, state);
