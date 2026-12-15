@@ -27,11 +27,15 @@ echo "$d" > "$R/fbr-dpms.txt"
 if printf '%s' "$d" | grep -q "DPMS off: ok" && printf '%s' "$d" | grep -q "DPMS on: ok"; then check PASS FBR "DPMS" "off and on ok"
 elif printf '%s' "$d" | grep -q DPMS; then check FAIL FBR "DPMS" "$(echo "$d" | grep DPMS | tail -1 | cut -c40-190)"
 else check SKIP FBR "DPMS" "pmset displaysleepnow left no DPMS line"; fi
-acc=$(ior NVGAccelerator); ce=$(prop "$acc" nvga-ce-state); cs=$(printf '%s\n' "$acc" | grep '"nvga-copy-stats"' | cut -c1-200)
-echo "$ce $cs" > "$R/fbr-ce.txt"
+# nvga-ce-state is published by NVGAControl (the CE test kext), not by NVGAccelerator; NVGAccelerator's CE work shows in
+# nvga-copy-stats. The VRAM clear on free is the RM's PMA scrubber: no user-visible counter, so only its errors are looked for.
+acc=$(ior NVGAccelerator); ce=$(prop "$(ior NVGAControl)" nvga-ce-state); cs=$(printf '%s\n' "$acc" | grep -o '"nvga-copy-stats" = {[^}]*}' | head -1)
+echo "ce-state=${ce:-} $cs" > "$R/fbr-ce.txt"
 c=$(lastboot 'eventMessage CONTAINS[c] "scrub" OR (eventMessage CONTAINS "XnuNvgRM" AND eventMessage CONTAINS[c] "clear")' | grep -ciE 'fail|error')
-if [ -n "$ce" ] && [ "$c" = 0 ]; then check PASS FBR "Cola de bloques VRAM por clase y borrado por CE" "nvga-ce-state $ce, 0 scrub/clear errors this boot"
-else check FAIL FBR "Cola de bloques VRAM por clase y borrado por CE" "ce-state '${ce:-missing}', $c scrub/clear errors"; fi
+pf=$(printf '%s\n' "$cs" | sed -nE 's/.*"page-on-failed"=(0x[0-9a-f]+|[0-9]+).*/\1/p'); of=$(printf '%s\n' "$cs" | sed -nE 's/.*"page-off-failed"=(0x[0-9a-f]+|[0-9]+).*/\1/p')
+if [ "$c" != 0 ]; then check FAIL FBR "Cola de bloques VRAM por clase y borrado por CE" "$c scrub/clear errors this boot"
+elif [ -n "$cs" ] && [ "$(( ${pf:-0} + ${of:-0} ))" = 0 ]; then check SKIP FBR "Cola de bloques VRAM por clase y borrado por CE" "no direct test of the RM scrub; CE copies with 0 failures (${cs:0:120}), 0 scrub/clear errors this boot"
+else check SKIP FBR "Cola de bloques VRAM por clase y borrado por CE" "no nvga-copy-stats and no CE test kext: ${ce:-no ce-state}"; fi
 a=$(prop "$fb" nvg-audio); ap=$(num "$fb" nvg-audio-ports)
 if [ "$ap" -gt 0 ]; then check PASS FBR "Audio HDMI/DP (publicación de puertos/ELD)" "$ap port(s): $a"; else check SKIP FBR "Audio HDMI/DP (publicación de puertos/ELD)" "no audio port published: ${a:-none}"; fi
 check SKIP FBR "Multi-head" "one monitor"

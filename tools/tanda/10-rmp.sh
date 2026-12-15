@@ -10,6 +10,7 @@ a=$(prop "$rm" xnvg-aspm)
 case "$a" in
   *"L1 on"*) check PASS RMP "ASPM L1" "$a" ;;
   *firmware*) check SKIP RMP "ASPM L1" "nvgaspm=1 not in boot-args: $a" ;;
+  *"does not support L1"*) check SKIP RMP "ASPM L1" "hardware: $a (the RM leaves it off, as it must)" ;;
   *) check FAIL RMP "ASPM L1" "${a:-xnvg-aspm missing}" ;;
 esac
 if printf '%s' "$ba" | grep -q xnvgbar1; then check SKIP RMP "Política de BAR1 grande arranque/apagado" "xnvgbar1 in boot-args: the _CRS path is not used"
