@@ -1,0 +1,24 @@
+#version 450
+// M11 oracle: the mesh stage of otask's pipeline: omesh's resources (set 0) and the object's payload
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x = 4) in;
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(buffer_reference, scalar) buffer P { vec4 v[]; };
+struct Pay { vec4 c; uint n; };
+taskPayloadSharedEXT Pay pay;
+layout(location = 0) out vec4 col[];
+void main() {
+    uint i = gl_LocalInvocationIndex;
+    SetMeshOutputsEXT(3, 1);
+    if (i < 3) {
+        P p = P(t[0]);
+        vec4 q = p.v[i];
+        col[i] = pay.c * float(pay.n);
+        gl_MeshVerticesEXT[i].gl_Position = vec4(q.xy, 0.0, 1.0);
+    }
+    if (i == 0) gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0, 1, 2);
+}
