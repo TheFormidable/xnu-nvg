@@ -175,7 +175,7 @@ Cada una rechaza el pipeline entero.
 | G2 | GL: Retina, 59 entradas sin servir, MSAA, coste del present (3,4 ms) | — | Pendiente | P1 | sí | gl-apps |
 | G3 | GL de Apple sobre NVGMetal (respaldo): flush sin salto de hilo, CB baratos, esperas por evento, reciclado de texturas, caché de binds | 3.0.6 | Sin medir | P2 | sí | — |
 | G4 | WebGL en Brave (VSBM) | ANGLE Metal | Causas sucesivas arregladas, sin confirmar | P1 | sí | C4 |
-| G5 | **Vulkan para apps de terceros**: manifiesto ICD instalable + `VK_EXT_metal_surface` (presentación en `CAMetalLayer`) | 2.9 `vulkan-for-apps.sh` | Sin manifiesto ni `metal_surface` | P1 | nube+sí | — |
+| G5 | **Vulkan para apps de terceros**: manifiesto ICD instalable + `VK_EXT_metal_surface` (presentación en `CAMetalLayer`) | 2.9 `vulkan-for-apps.sh` | Sin manifiesto ni `metal_surface` | P1 | nube+sí | Código hecho (native/wsi/nvg_vkapps.m, tools/vulkan-apps.sh; copia por CPU como la referencia, solo FIFO); sin probar en GPU |
 | G6 | Safari WebGL/WebGPU | software (igual) | Descartado (sandbox/SSV) | — | — | WEBGL |
 
 ## Audio HDMI/DP
