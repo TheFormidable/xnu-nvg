@@ -44,6 +44,8 @@ instalar)
     echo "USB: volver al anterior = $X/kernel/k1/k1_usb.sh k1 <nvgrm anterior> ... (copia de config.plist junto al original)" >> "$R"
   fi
   restores; mkdir -p "$L"; chmod 777 "$L" 2>/dev/null
+  E=/Users/Shared/xnu-nvg/env.txt   # an env NAME=0 holds a live switch on for good: the flicker switches go live only
+  [ -f "$E" ] && { sed -i '' -e '/^NVG_P3_GEN=/d' -e '/^NVG_BRIDGE_AFTER_P3=/d' "$E"; echo "env.txt: $(tr '\n' ' ' < "$E")"; }
   echo; echo "TANDA INSTALADA. Reinicia y arranca la USB (F12). Vuelta atrás: sudo $0 vuelta-atras $DIR"; cat "$R" ;;
 parpadeo)
   mkdir -p "$L" || exit 2
