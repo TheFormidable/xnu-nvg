@@ -1,0 +1,6 @@
+declare float @air.convert.f.f32.u.i32
+declare i32 @air.atomic.global.cmpxchg.weak.i32
+declare i32 @air.atomic.global.max.u.i32
+declare i32 @air.atomic.global.min.s.i32
+declare { <4 x float>, i8 } @air.read_texture_2d.v4f32
+declare { <4 x float>, i8 } @air.sample_texture_2d.v4f32
