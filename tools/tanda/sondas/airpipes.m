@@ -19,9 +19,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     id<MTLLibrary> lib = [d newLibraryWithSource:src options:nil error:&e];
     if (!lib) { printf("AIRPIPES FAIL library: %s\n", e.localizedDescription.UTF8String); return 1; }
     id<MTLLibrary> vl = [d newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal;\n"
-                         "vertex float4 airpipes_vs(uint v [[vertex_id]]) [[position]] { return float4(float2((v << 1) & 2, v & 2) * 2.0 - 1.0, 0.5, 1); }"
+                         "vertex float4 airpipes_vs(uint v [[vertex_id]]) { return float4(float2((v << 1) & 2, v & 2) * 2.0 - 1.0, 0.5, 1); }"
                                          options:nil error:&e];
     id<MTLFunction> vs = [vl newFunctionWithName:@"airpipes_vs"];
+    if (!vs) printf("airpipes: the full-screen vertex function did not build: %s\n", e.localizedDescription.UTF8String ?: "?");
     int n = 0, ok = 0;
     for (NSString *name in [lib.functionNames sortedArrayUsingSelector:@selector(compare:)]) {
         id<MTLFunction> f = [lib newFunctionWithName:name];
