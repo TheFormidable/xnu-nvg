@@ -1,0 +1,5 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 18:02:00.239 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145014 tx stats: # 2580 owait 59 857us finish 2585 bar2 2573 f 783 enter 349 fq 17 25 211us close 0us prep 684us flush 705us
+2026-12-15 18:02:35.169 Df kernel[0:218] [ 5197.113723]: NVRM: Xid (PCI:0000:01:00): 109, pid=13223, name=task_baseline, channel 0x00000073, errorString CTX SWITCH TIMEOUT, Info 0x33c074
+2026-12-15 18:03:09.071 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145034 tx stats: # 2600 owait 61 839us finish 2605 bar2 2593 f 788 enter 144 fq 43 1241 424us close 0us prep 302us flush 575us
+2026-12-15 18:04:05.966 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145054 tx stats: # 2620 owait 61 839us finish 2625 bar2 2613 f 796 enter 23 fq 39 61 340us close 0us prep 115us flush 419us

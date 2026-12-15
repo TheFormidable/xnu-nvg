@@ -1,0 +1,6 @@
+cerrojo tomado 18:01:56 ws 159
+b0 rc=10
+b3 rc=0
+dyn rc=0
+fin 18:05:31 ws 159
+cerrojo soltado 18:05:31
