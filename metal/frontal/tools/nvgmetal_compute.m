@@ -7,6 +7,7 @@
  *   copy    65536 threads through two buffers
  *   shared  4096 threads, groups of 64, own threadgroup array + [[threadgroup(0)]] of 256 B
  *   fc      function constants 0 and 1 by index, then by name
+ *   simdmat simdgroup_float8x8: C = A * B + I and transpose(A) * B by one simdgroup (S4)
  * Last line: NVGMETAL_COMPUTE PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -177,6 +178,32 @@ int main(int argc, char **argv)
             printf("%s: read back %u wrong, blit %u wrong (of 340)\n", ab ? "levels-ab" : "levels", bad_r, bad_b);
             check(!bad_r && !bad_b, [NSString stringWithFormat:@"%@: %u read, %u blit wrong", fname, bad_r, bad_b]);
         }
+        }
+        {   /* simdmat: simdgroup_matrix 8x8 (the translator's whole-matrix lowering, S4) */
+            id<MTLComputePipelineState> pm = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_simdmat"] error:&err];
+            printf("pipeline %-12s %s\n", "probe_simdmat", pm ? "ok" : err.localizedDescription.UTF8String);
+            check(pm != nil, @"pipeline probe_simdmat");
+            if (pm) {
+                id<MTLBuffer> A = buf(d, 128), Bm = buf(d, 64), C = buf(d, 64), D = buf(d, 64);
+                float *a = A.contents, *b = Bm.contents;
+                for (int i = 0; i < 128; i++) a[i] = (float)((i * 7) % 13) - 6;
+                for (int i = 0; i < 64; i++) b[i] = (float)((i * 5) % 11) - 5;
+                if (run(q, pm, @[ A, Bm, C, D ], NULL, 0, 0, 0, MTLSizeMake(32, 1, 1), MTLSizeMake(32, 1, 1), @"simdmat")) {
+                    unsigned bad = 0;
+                    const float *c = C.contents, *dd = D.contents;
+                    for (int r = 0; r < 8; r++)
+                        for (int k = 0; k < 8; k++) {
+                            float wc = r == k ? 1.0f : 0.0f, wd = 0;
+                            for (int j = 0; j < 8; j++) { wc += a[r * 16 + j] * b[j * 8 + k]; wd += a[j * 16 + r] * b[j * 8 + k]; }
+                            if (c[r * 8 + k] != wc || dd[r * 8 + k] != wd) {
+                                if (bad < 4) printf("  simdmat [%d][%d]: C %g (want %g), D %g (want %g)\n", r, k, c[r * 8 + k], wc, dd[r * 8 + k], wd);
+                                bad++;
+                            }
+                        }
+                    printf("simdmat: %u of 64 wrong\n", bad);
+                    check(!bad, [NSString stringWithFormat:@"simdmat: %u wrong", bad]);
+                }
+            }
         }
         printf("NVGMETAL_COMPUTE %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed ? 1 : 0;

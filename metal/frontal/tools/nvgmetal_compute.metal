@@ -62,3 +62,17 @@ kernel void probe_levels_ab(device const LevelsArgs &a [[buffer(2)]], device con
         if (g.x < w && g.y < w) out[k * 256 + g.y * 16 + g.x] = a.t.read(g, l).x + 1u;
     }
 }
+
+// simdmat (nvgmetal_compute.m): simdgroup_float8x8 load, multiply_accumulate and store, and a transposed load, by one
+// simdgroup: C = A * B + diag(1), D = transpose(A) * B (A at origin (0, 0) of a 16-wide matrix)
+kernel void probe_simdmat(device const float *A [[buffer(0)]], device const float *B [[buffer(1)]], device float *C [[buffer(2)]],
+                          device float *D [[buffer(3)]])
+{
+    simdgroup_float8x8 a, b, c = simdgroup_float8x8(1.0f), d;
+    simdgroup_load(a, A, 16); simdgroup_load(b, B, 8);
+    simdgroup_multiply_accumulate(c, a, b, c);
+    simdgroup_store(c, C, 8);
+    simdgroup_load(a, A, 16, ulong2(0, 0), true);
+    simdgroup_multiply(d, a, b);
+    simdgroup_store(d, D, 8);
+}
