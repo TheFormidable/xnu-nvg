@@ -1,0 +1,15 @@
+// object_core (M11): the object stage reads set 3's table: entry 0 -> uint[2] = { mesh groups, code }
+#version 460
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 1) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer U32 { uint v[]; };
+layout(set = 3, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+struct Pay { uint code; };
+taskPayloadSharedEXT Pay pay;
+void main() {
+    U32 t = U32(packUint2x32(table.a[0].xy));
+    pay.code = t.v[1];
+    EmitMeshTasksEXT(t.v[0], 1, 1);
+}

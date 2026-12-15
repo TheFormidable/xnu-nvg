@@ -1,0 +1,17 @@
+// object_core (M11): the mesh stage stores 0xC0DE0000 + its workgroup's payload (the task's code) at [[buffer(0)]][group]
+// of set 0's table; no primitives (rasterization off).
+#version 460
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 1) in;
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v[]; };
+layout(set = 0, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+struct Pay { uint code; };
+taskPayloadSharedEXT Pay pay;
+void main() {
+    SetMeshOutputsEXT(0, 0);
+    U32 t = U32(packUint2x32(table.a[0].xy));
+    t.v[gl_WorkGroupID.x] = 0xC0DE0000u + pay.code;
+}
