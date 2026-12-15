@@ -1,0 +1,5 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-14 22:01:25.881 Df nvgmetal_render[41138:50991] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)
+2026-12-14 22:01:26.301 Df nvgmetal_render[41138:50991] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)
+2026-12-14 22:01:26.301 Df nvgmetal_render[41138:50991] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)
+2026-12-14 22:05:40.366 Df nvgmetal_render[41260:51470] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: pending: not validated on the GPU (test metaltest:mesh)

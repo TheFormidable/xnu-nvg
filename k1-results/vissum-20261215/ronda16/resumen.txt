@@ -1,0 +1,6 @@
+vissum ronda 16, 2026-12-15: HEAD 13d27dcc (incluye a571be78, f78d25ca), NVGMETAL_BUILD PASS 006f48044ce2ce8c, caché vaciada
+rog: FAIL pipeline rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+amplification: pipeline amp ok (supportsVertexAmplificationCount:2 0); 4096 of 8192 pixels wrong (slice 1 = ff0000ff)
+render sin NVG_MESH: FAIL 254/256; NVG_MESH=1: FAIL 258/260 (rog y amplification)
+compute: FAIL pipeline probe_stagein: air2nvvm: [stage] kernel [[stage_in]] attribute 0 has no stageInputDescriptor attribute; simdmat 0/64; dylib @executable_path/nvgmetal_probe_dylib.metallib y luego abort: -[MTLComputePipelineDescriptorInternal setComputeFunction:withType:]:800: failed assertion computeFunction must not be nil. Sin línea NVGMETAL_COMPUTE
+Xid 0; guard rc=0; WindowServer pid 159
