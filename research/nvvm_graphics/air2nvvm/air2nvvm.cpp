@@ -240,7 +240,8 @@ struct Res {
 // dyn: a texture or sampler handle loaded from memory (an argument buffer): its heap index is read at run time from
 // the low word the handle was loaded from (MetalTest's argument-buffer ABI, n7g argumentOracle)
 struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false, null = false; unsigned slot = 0; Value *handleGlobal = nullptr;
-                 LoadInst *dyn = nullptr; };
+                 LoadInst *dyn = nullptr;
+                 SelectInst *sel = nullptr; TexInfo *selT = nullptr, *selF = nullptr; };   // a sampler picked by a condition (S10)
 
 struct Ctx {
   Module &M; LLVMContext &C; IRBuilder<> B;
@@ -321,6 +322,7 @@ struct Ctx {
     B.CreateCall(wt, {B.getInt32(8), x}); B.CreateCall(wt, {B.getInt32(12), y}); B.CreateCall(wt, {B.getInt32(16), z});
   }
   std::vector<std::string> notes;
+  std::vector<std::pair<AllocaInst *, std::vector<Value *>>> smpArrays;   // array<sampler, n> arguments: their entries
 
   Ctx(Module &m) : M(m), C(m.getContext()), B(m.getContext()) {}
   Type *i32() { return B.getInt32Ty(); }
@@ -853,6 +855,7 @@ struct Lower {
 
   std::map<Value *, TexInfo> dyn;      // handles loaded from an argument buffer
   std::vector<LoadInst *> dynLoads;    // erased once the calls that used them are lowered
+  std::map<Value *, TexInfo> selInfo;  // samplers picked by a select
   // texture: the AIR function's name for a handle loaded from memory (air.sample_texture_2d.v4f32 ...): it gives the
   // image type an argument-buffer member has (the load itself is an opaque ptr); sampler: no name
   TexInfo &texOf(Value *v, const char *what, StringRef fn = "", bool sampler = false) {
@@ -860,6 +863,15 @@ struct Lower {
     if (auto *ci = dyn_cast<CallInst>(v))
       if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
         return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
+    // a sampler chosen by a condition between samplers this function resolves (constexpr ones, a table entry, its
+    // arguments): each arm's handle, selected (S10: the reference driver accepts it)
+    if (auto *si = dyn_cast<SelectInst>(v); si && sampler) {
+      auto it = selInfo.find(si);
+      if (it != selInfo.end()) return it->second;
+      TexInfo t; t.dim = "sampler"; t.sel = si;
+      t.selT = &texOf(si->getTrueValue(), what, fn, true); t.selF = &texOf(si->getFalseValue(), what, fn, true);
+      return selInfo[si] = t;
+    }
     // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
     // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
     // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
@@ -909,6 +921,7 @@ struct Lower {
   Value *handle(TexInfo &t) {
     // Metal's null texture (texture2d<T>()): what a null descriptor's handle is on NVIDIA has not been measured
     if (t.null) fail("resource", "a null texture (air.get_null_texture_*) used for more than is_null_texture: the null-descriptor handle is not measured yet");
+    if (t.sel) return B.CreateSelect(t.sel->getCondition(), handle(*t.selT), handle(*t.selF));
     if (t.dyn) return X.dynHandle(t);
     if (t.heap) return X.heapHandle(t);
     auto *g = cast<GlobalVariable>(t.handleGlobal);
@@ -1628,7 +1641,8 @@ struct Lower {
       auto *cx = B.CreateAtomicCmpXchg(ptr, exp, des, MaybeAlign(), AtomicOrdering::Monotonic, AtomicOrdering::Monotonic, ss);
       cx->setWeak(name.contains(".weak"));
       B.CreateStore(B.CreateExtractValue(cx, 0), expP);
-      return B.CreateExtractValue(cx, 1);
+      // Metal 3.2's AIR returns the value it read (i32, as the reference driver lowers it); older AIR the success (i1)
+      return ci->getType() == des->getType() ? B.CreateExtractValue(cx, 0) : B.CreateExtractValue(cx, 1);
     }
     bool fp = ci->getArgOperand(1)->getType()->isFloatingPointTy();
     AtomicRMWInst::BinOp bo;
@@ -4012,9 +4026,28 @@ static int run(int argc, const char *const *argv, Io *io) {
       } else if (kind == "air.sampler") {
         int sloc = (int)after(n, "air.location_index");
         if (sloc < 0) fail("metadata", "sampler without a constant location_index");
+        int64_t cnt = 1;   // array<sampler, n>: air.location_index L n
+        for (unsigned q = 0; q + 2 < n->getNumOperands(); ++q)
+          if (mdstr(n->getOperand(q)) == "air.location_index") { int64_t c; if (intValue(n->getOperand(q + 2), c)) cnt = c; }
+        if (cnt > 1) {
+          // its samplers are slots L..L+n-1, held in an array the function indexes (S10, audit3 s10_samplers)
+          Type *et = PointerType::get(C, 2);
+          auto *A = B.CreateAlloca(ArrayType::get(et, (uint64_t)cnt), nullptr, "nvmtl.smparr");
+          std::vector<Value *> el;
+          for (int64_t k = 0; k < cnt; ++k) {
+            TexInfo s; s.slot = (unsigned)(sloc + k); s.dim = "sampler";
+            s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
+            X.resById[nextId] = s; Value *ph = X.placeholderFor(nextId++, et);
+            B.CreateStore(ph, B.CreateConstInBoundsGEP2_64(A->getAllocatedType(), A, 0, (uint64_t)k));
+            el.push_back(ph);
+          }
+          X.smpArrays.push_back({A, el});
+          v = A;
+        } else {
         TexInfo s; s.slot = sloc; s.dim = "sampler";
         s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
         X.resById[nextId] = s; v = X.placeholderFor(nextId++, ty);
+        }
       } else if (tgArg) {
         int loc = after(n, "air.location_index");
         unsigned bytes = X.tgLen.count(loc) ? X.tgLen[loc] : 0;
@@ -4423,11 +4456,58 @@ static int run(int argc, const char *const *argv, Io *io) {
     for (Function &F : M) if (&F != entry && !F.isDeclaration()) F.dropAllReferences();
     for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration() && F.use_empty()) F.eraseFromParent();
     for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration()) { F.deleteBody(); }
+    // a program-scope table of constexpr samplers (constant sampler t[n] = {...}): each load of an entry becomes the
+    // selection of its sampler state by the index, so every use below is an instruction (S10, audit3 s10_samplers)
+    for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+      if (g.getAddressSpace() != 2 || !g.hasInitializer() || g.getName().starts_with("__air_sampler_state")) continue;
+      auto *ca = dyn_cast<ConstantArray>(g.getInitializer());
+      if (!ca || !ca->getNumOperands()) continue;
+      std::vector<Constant *> st;   // each entry's sampler state
+      for (Use &e : ca->operands()) {
+        Constant *c = cast<Constant>(e.get());
+        if (auto *cs = dyn_cast<ConstantStruct>(c); cs && cs->getNumOperands() == 1) c = cs->getOperand(0);
+        auto *sg = dyn_cast<GlobalVariable>(c->stripPointerCasts());
+        if (!sg || !sg->getName().starts_with("__air_sampler_state")) { st.clear(); break; }
+        st.push_back(sg);
+      }
+      if (st.empty()) continue;
+      std::vector<GetElementPtrInst *> geps;
+      for (User *u : make_early_inc_range(g.users())) {
+        if (auto *ce = dyn_cast<ConstantExpr>(u))
+          for (User *cu : make_early_inc_range(ce->users()))
+            if (auto *ci = dyn_cast<Instruction>(cu)) {
+              Instruction *ni = ce->getAsInstruction(); ni->insertBefore(ci); ci->replaceUsesOfWith(ce, ni);
+              if (auto *gi = dyn_cast<GetElementPtrInst>(ni)) geps.push_back(gi);
+            }
+        if (auto *gi = dyn_cast<GetElementPtrInst>(u)) geps.push_back(gi);
+      }
+      for (GetElementPtrInst *gi : geps) {
+        if (gi->getPointerOperand() != &g) continue;
+        // [n x {ptr}] at (0, i[, 0]) or [n x ptr] at (0, i)
+        if (gi->getNumIndices() < 2 || gi->getNumIndices() > 3 || !isa<ConstantInt>(gi->getOperand(1)) || !cast<ConstantInt>(gi->getOperand(1))->isZero()) continue;
+        if (gi->getNumIndices() == 3 && (!isa<ConstantInt>(gi->getOperand(3)) || !cast<ConstantInt>(gi->getOperand(3))->isZero())) continue;
+        Value *idx = gi->getOperand(2);
+        for (User *lu : make_early_inc_range(gi->users())) {
+          auto *li = dyn_cast<LoadInst>(lu);
+          if (!li || !li->getType()->isPointerTy()) fail("legalization", "a constexpr sampler table entry used other than loaded");
+          IRBuilder<> lb(li);
+          Value *v = ConstantExpr::getPointerCast(st.back(), li->getType());
+          for (size_t k = st.size() - 1; k-- > 0;)
+            v = lb.CreateSelect(lb.CreateICmpEQ(idx, ConstantInt::get(idx->getType(), k)),
+                                ConstantExpr::getPointerCast(st[k], li->getType()), v);
+          li->replaceAllUsesWith(v); li->eraseFromParent();
+        }
+        if (gi->use_empty()) gi->eraseFromParent();
+      }
+      g.removeDeadConstantUsers();
+      if (g.use_empty()) g.eraseFromParent();
+    }
     // constexpr samplers: each __air_sampler_state global becomes a static sampler slot
     {
       unsigned k = 0;
       for (GlobalVariable &g : make_early_inc_range(M.globals())) {
         if (!g.getName().starts_with("__air_sampler_state")) continue;
+        g.removeDeadConstantUsers();   // the entries of a sampler table erased above
         bool inEntry = false;
         for (User *u : g.users()) if (auto *ui = dyn_cast<Instruction>(u); ui && ui->getFunction() == entry) inEntry = true;
         if (!inEntry) continue;
@@ -4517,11 +4597,70 @@ static int run(int argc, const char *const *argv, Io *io) {
     if (X.metalMath && !X.mathKeep.count("div")) preciseDiv(X, entry);
     {
       Lower L(X);
+      // array<sampler, n> arguments: a copy of one (memcpy into a local) reads the argument's array, and each load of an
+      // entry becomes the selection of its sampler by the index
+      for (auto &sa : X.smpArrays) {
+        AllocaInst *A = sa.first; const std::vector<Value *> &el = sa.second;
+        for (bool again = true; again;) {
+          again = false;
+          for (User *u : make_early_inc_range(A->users()))
+            if (auto *mc = dyn_cast<MemCpyInst>(u); mc && mc->getRawSource()->stripPointerCasts() == A)
+              if (auto *dst = dyn_cast<AllocaInst>(mc->getRawDest()->stripPointerCasts())) {
+                mc->eraseFromParent(); dst->replaceAllUsesWith(A); dst->eraseFromParent(); again = true; break;
+              }
+        }
+        std::vector<std::pair<Value *, Value *>> work{{A, nullptr}};   // (pointer, entry index or null for entry 0)
+        for (size_t w = 0; w < work.size(); ++w) {
+          auto [ptr, idx] = work[w];
+          for (User *u : make_early_inc_range(ptr->users())) {
+            if (auto *c = dyn_cast<CastInst>(u)) { work.push_back({c, idx}); continue; }
+            if (auto *g = dyn_cast<GetElementPtrInst>(u); g && g->getPointerOperand() == ptr && !idx) {
+              // (0, i[, 0]) over [n x ptr] or [n x {ptr}]
+              auto zero = [&](unsigned o) { auto *c = dyn_cast<ConstantInt>(g->getOperand(o)); return c && c->isZero(); };
+              if (g->getNumIndices() >= 2 && g->getNumIndices() <= 3 && zero(1) && (g->getNumIndices() == 2 || zero(3))) work.push_back({g, g->getOperand(2)});
+              else if (g->getNumIndices() == 2 && zero(1) && zero(2)) work.push_back({g, nullptr});
+              continue;
+            }
+            if (auto *li = dyn_cast<LoadInst>(u); li && li->getType()->isPointerTy()) {
+              IRBuilder<> lb(li);
+              Value *r = el.back();
+              if (!idx) r = el[0];
+              else for (size_t k = el.size() - 1; k-- > 0;)
+                r = lb.CreateSelect(lb.CreateICmpEQ(idx, ConstantInt::get(idx->getType(), k)), el[k], r);
+              if (r->getType() != li->getType()) r = lb.CreatePointerCast(r, li->getType());
+              li->replaceAllUsesWith(r); li->eraseFromParent();
+            }
+          }
+        }
+      }
       std::vector<CallInst *> calls;
       for (Instruction &I : instructions(entry)) if (auto *ci = dyn_cast<CallInst>(&I)) calls.push_back(ci);
       std::vector<std::string> pending;
       for (CallInst *ci : calls) {
         try { L.call(ci); } catch (Fail &f) { if (f.cat != "intrinsic") throw; pending.push_back(f.msg); }
+      }
+      for (bool again = true; again;) {   // the samplers' selects, now without users (nested ones last)
+        again = false;
+        for (auto &kv : L.selInfo)
+          if (auto *si = dyn_cast_or_null<SelectInst>(kv.second.sel); si && si->getParent() && si->use_empty()) {
+            si->eraseFromParent(); kv.second.sel = nullptr; again = true;
+          }
+      }
+      for (auto &sa : X.smpArrays) {   // the arrays, only written now
+        std::vector<Instruction *> dead;
+        std::vector<Value *> ws{sa.first};
+        bool other = false;
+        for (size_t w = 0; w < ws.size(); ++w)
+          for (User *u : ws[w]->users()) {
+            auto *I = cast<Instruction>(u);
+            if (isa<StoreInst>(I) && cast<StoreInst>(I)->getPointerOperand() == ws[w]) dead.push_back(I);
+            else if (isa<GetElementPtrInst>(I) || isa<CastInst>(I)) { ws.push_back(I); dead.push_back(I); }
+            else if (!isa<IntrinsicInst>(I)) other = true;
+            else dead.push_back(I);   // lifetime markers
+          }
+        if (other) fail("resource", "an array<sampler, n> argument used other than to pick a sampler");
+        for (auto it = dead.rbegin(); it != dead.rend(); ++it) (*it)->eraseFromParent();
+        sa.first->eraseFromParent();
       }
       for (LoadInst *ld : L.dynLoads) {
         if (!ld->use_empty()) fail("resource", "a texture or sampler handle from an argument buffer used other than to sample");
