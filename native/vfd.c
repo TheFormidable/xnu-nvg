@@ -146,7 +146,7 @@ static int va_takes_channels(const struct discovery_root *r){
     return 0;
 }
 static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
-struct object {struct discovery_root *roots;   /* empty_roots until the object makes its first root */uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;uint32_t export_gpu;uint64_t export_size;int surf_token;uint32_t surf_id,surf_plane;uint64_t surf_size;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
+struct object {struct discovery_root *roots;   /* empty_roots until the object makes its first root */uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;uint32_t export_gpu;uint64_t export_size,export_map_bytes;int surf_token;uint32_t surf_id,surf_plane;uint64_t surf_size;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct discovery_root empty_roots[DISCOVERY_ROOT_MAX];   /* stays all-zero: read by objects that have no roots */
 static struct object objects[OBJECT_MAX]={[0 ... OBJECT_MAX-1]={.roots=empty_roots}};
@@ -4426,7 +4426,9 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
                 else{
                     if(!q.status){d->export_state=1;d->export_gpu=s->gpu_id;
                         struct discovery_heap_extra *x=find_extra_heap(r,input->object);
-                        d->export_size=x?x->size:0;}
+                        d->export_size=x?x->size:0;
+                        /* B5 (device rebuild): a host-visible heap the CPU maps plainly stays mappable once imported */
+                        d->export_map_bytes=x&&x->mapping.cls==NVG_HEAP_MAP_KIND&&!x->mapping.map.request_flags?x->mapping.map.bytes:0;}
                     arg->status=q.status;
                 }
             }
@@ -4609,6 +4611,11 @@ int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const
                     else{
                         if(!q.status){
                             r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=e->export_size};
+                            /* B5: the import of a plainly mappable heap of this process maps as the heap did (the same
+                             * pages: a device made again after a GPU fault reads the old device's host-visible memory) */
+                            if(e->export_map_bytes)
+                                r->heaps[k].mapping=(struct discovery_subres){.guest=input->object,.native=input->object,
+                                    .cls=NVG_HEAP_MAP_KIND,.map={.bytes=e->export_map_bytes}};
                             if(k>=r->heaps_hw)r->heaps_hw=k+1;
                         }
                         arg->status=q.status;
@@ -4735,7 +4742,12 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     const int notifier=kind==1&&cuda_notifier_profile(in);
     const int gl_typed=kind==1&&gl_phys_profile(in);
     if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_typed)NVG_EXTRA_REFUSE(95,"type_attr");
-    if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||in->offset||in->limit)NVG_EXTRA_REFUSE(95,"field");
+    /* B5: a VA at the address the guest names (FIXED_ADDRESS_ALLOCATE: bufferDeviceAddressCaptureReplay) only for a
+     * VA profile, 64 KiB aligned, inside its own range and the owned VASPACE */
+    const int fixed=kind==2&&(in->flags&NVG_NVOS32_FIXED_ADDRESS)&&heap_fixed_va_profile(in);
+    if(fixed&&(!in->alignment||(in->offset&(in->alignment-1))||!in->range_end||in->offset<in->range_begin||in->offset>in->range_end||
+       in->range_end-in->offset<in->size-1))NVG_EXTRA_REFUSE(95,"fixed_range");
+    if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||(in->offset&&!fixed)||in->limit)NVG_EXTRA_REFUSE(95,"field");
     if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
     if(sparse&&!in->range_end&&!gl_sparse_va_profile(in))NVG_EXTRA_REFUSE(22,"no_range_end");   /* GL asks for no range */
     if(sparse&&(root_guest_used(r,in->memory)||root_native_used(r,in->memory)))NVG_EXTRA_REFUSE(22,"name_in_use");
@@ -4756,6 +4768,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     q.data.alloc.owner=notifier?r->device_native:in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
     q.data.alloc.attr2=in->attr2;q.data.alloc.size=in->size;q.data.alloc.alignment=in->alignment;
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
+    if(fixed)q.data.alloc.offset=in->offset;
     if(dims){q.data.alloc.width=in->width;q.data.alloc.height=in->height;}
     int rc=heap_query(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?r->va_native:0)||q.ivc||
@@ -4787,7 +4800,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
             /* K1 24H241 (16:03): a VA reservation is rounded the same way. RM answered 0xa00000 for the 0x870000 reservation of
              * a system-memory image (attr 0xa2020004, 2 MiB VA alignment); bounding a VA by size + 64 KiB took that for a
              * protocol error and marked the root uncertain, after which every call of WindowServer's device failed. */
-            if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>most||
+            if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>most||(fixed&&q.data.alloc.offset!=in->offset)||
                 (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
                 (virt&&(in->range_begin||in->range_end)&&
                  (q.data.alloc.offset<in->range_begin||q.data.alloc.offset>in->range_end||
@@ -4930,6 +4943,7 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
             }
         }else if(arg->function==NVG_HEAP32_ALLOC_OS_DESCRIPTOR)rc=alloc_os_descriptor(o,r,arg);
         else if(heap_extra_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,heap_extra_profile(&arg->data.alloc));
+        else if(heap_fixed_va_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,2);
         else{
             const struct nvg_heap_alloc *in=&arg->data.alloc;
             int virt=in->flags==0x80110u;

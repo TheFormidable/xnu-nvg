@@ -200,6 +200,17 @@ static inline int cuda_cached_sysmem_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
 }
 static inline int cuda_client_sysmem_profile(const struct nvg_heap_alloc *a){return cuda_sysmem_profile(a)||cuda_cached_sysmem_profile(a);}
+static inline int heap_extra_profile(const struct nvg_heap_alloc *a);
+#define NVG_NVOS32_FIXED_ADDRESS 0x10u   /* NVOS32_ALLOC_FLAGS_FIXED_ADDRESS_ALLOCATE (nvos.h 620.70.06) */
+/* B5 (device rebuild after a GPU fault, bufferDeviceAddressCaptureReplay): the ICD asks for the VA of a replayed or
+ * imported allocation at its captured address, FIXED_ADDRESS_ALLOCATE with offset = that address (K1 15-dic recover_probe:
+ * flags 0xa0110, attr 0x1002000, attr2 4, 64 KiB alignment, begin 0xe000000000). Admitted when the same request without
+ * the flag and the address is one of the VA profiles (kind 2); alloc_extra_heap checks the address against the range. */
+static inline int heap_fixed_va_profile(const struct nvg_heap_alloc *a){
+    if(!(a->flags&NVG_NVOS32_FIXED_ADDRESS)||!(a->flags&0x80000u)||!a->offset)return 0;
+    struct nvg_heap_alloc b=*a;b.flags&=~NVG_NVOS32_FIXED_ADDRESS;b.offset=0;
+    return heap_extra_profile(&b)==2;
+}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a)||gl_phys_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_client_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
