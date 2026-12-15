@@ -1,0 +1,3 @@
+pipeline ob_buf ok
+NVGMETAL_OBJECT FAIL shared hang (command buffer not done after 20 s, status 3)
+rc=3
