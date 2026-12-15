@@ -1,0 +1,10 @@
+Wall Clock adjustment detected - results might be strange while using --end
+Timestamp               Ty Process[PID:TID]
+2026-12-15 18:33:11.304 Df log[15582:1c194] [com.apple.log:] log run noninteractively, parent: 15581 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 18:33:27.470 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145594 tx stats: # 3160 owait 62 833us finish 3165 bar2 3153 f 1001 enter 32 fq 23 30 122us close 0us prep 155us flush 451us
+2026-12-15 18:34:07.315 Df kernel[0:75d] [ 7089.259341]: NVRM: Xid (PCI:0000:01:00): 109, pid=15635, name=object_core, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x5c062
+2026-12-15 18:34:31.145 Df kernel[0:75d] NVRM: Xid (PCI:0000:01:00): 109, pid=15651, name=object_core, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x5c062
+2026-12-15 18:35:03.028 Df kernel[0:75d] [ 7144.972700]: NVRM: Xid (PCI:0000:01:00): 109, pid=15690, name=object_core, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x5c062
+2026-12-15 18:35:21.787 Df log[15711:1c6b4] [com.apple.log:] log run noninteractively, parent: 15710 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 18:35:24.766 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145614 tx stats: # 3180 owait 62 833us finish 3185 bar2 3173 f 1009 enter 424 fq 59 103 307us close 0us prep 645us flush 751us
+2026-12-15 18:35:55.137 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145634 tx stats: # 3200 owait 63 982us finish 3202 bar2 3190 f 1018 enter 1111 fq 38 52 336us close 0us prep 2980us flush 1400us

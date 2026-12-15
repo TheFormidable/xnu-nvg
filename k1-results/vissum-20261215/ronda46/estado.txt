@@ -1,0 +1,4 @@
+cerrojo tomado 18:33:08 ws 159
+run rc=10
+fin 18:36:03 ws 159
+cerrojo soltado 18:36:03

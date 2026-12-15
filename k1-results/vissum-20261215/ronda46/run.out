@@ -1,0 +1,12 @@
+OBJCORE_BUILD PASS /Users/ike/xnu-nvg-work/wt-pb41sto/build/object_core bccb14d3b000f479
+[const] OBJCORE committed const (builds 1) OBJCORE const status 4 out c0de0007 c0de0007 00000000 (want c0de0007 c0de0007 0) OBJCORE PASS const 
+[table0] OBJCORE committed table0 (builds 1) OBJCORE table0 status 4 out c0de0009 c0de0009 00000000 (want 00000000 00000000 0) OBJCORE FAIL table0 
+[table] OBJCORE committed table (builds 1) OBJCORE table status 4 out c0de0009 c0de0009 00000000 (want c0de0005 c0de0005 0) OBJCORE FAIL table 
+[tablevt] OBJCORE committed table (builds 1) OBJCORE FAIL hang: not completed after 20 s 
+[table0vt] OBJCORE committed table0 (builds 1) OBJCORE FAIL hang: not completed after 20 s 
+[constvt] OBJCORE committed const (builds 1) OBJCORE const status 4 out c0de0007 c0de0007 00000000 (want c0de0007 c0de0007 0) OBJCORE PASS const 
+[tableom] OBJCORE committed table (builds 1) OBJCORE table status 4 out c0de0009 c0de0009 00000000 (want c0de0005 c0de0005 0) OBJCORE FAIL table 
+[tablevt_om] OBJCORE committed table (builds 1) OBJCORE FAIL hang: not completed after 20 s 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+GUARD FAIL: k1_xid_assert_lines rose 23 -> 26
