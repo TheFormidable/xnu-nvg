@@ -1,0 +1,63 @@
+HEAD 13d27dcc
+a2n=0
+NVGMETAL_BUILD PASS 006f48044ce2ce8c ~/xnu-nvg-work/wt-vissum/build/vissum/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+guard rc=0
+xid=0 ws=159
+guard rc=0
+xid=0 ws=159
+== render
+pipeline stencil  ok
+stencil-export status 4 0.143 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 0)
+barycentrics   status 4 0.132 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline amp      ok (supportsVertexAmplificationCount:2 0)
+amplification  status 4 0.141 ms
+amplification readback status 4 0.061 ms
+  amplification slice 1 pixel 0 = ff0000ff
+  amplification slice 1 pixel 1 = ff0000ff
+  amplification slice 1 pixel 2 = ff0000ff
+  amplification slice 1 pixel 3 = ff0000ff
+amplification: 4096 of 8192 pixels wrong
+FAIL amplification: 4096 pixels wrong
+NVGMETAL_RENDER FAIL 254/256
+== render-mesh
+pipeline stencil  ok
+stencil-export status 4 0.079 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 0)
+barycentrics   status 4 0.070 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline amp      ok (supportsVertexAmplificationCount:2 0)
+amplification  status 4 0.090 ms
+amplification readback status 4 0.050 ms
+  amplification slice 1 pixel 0 = ff0000ff
+  amplification slice 1 pixel 1 = ff0000ff
+  amplification slice 1 pixel 2 = ff0000ff
+  amplification slice 1 pixel 3 = ff0000ff
+amplification: 4096 of 8192 pixels wrong
+FAIL amplification: 4096 pixels wrong
+pipeline mesh     ok
+mesh-resources status 4 0.108 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+NVGMETAL_RENDER FAIL 258/260
+guard rc=0
+xid=0 ws=159
+NVG_INPROC optional libnvidia-ml.so.1 (xnu-nvg NVML ~/xnu-nvg-work/wt-vissum/build/libnvg_nvml.dylib) deferred until the vendor closure dlopen()s it, sha256=7fae66eb28143190
+pipeline probe_stagein probe_stagein: air2nvvm: [stage] kernel [[stage_in]] attribute 0 has no stageInputDescriptor attribute
+FAIL pipeline probe_stagein
+pipeline probe_simdmat ok
+simdmat  status 4 0.128 ms
+simdmat: 0 of 64 wrong
+dylib @executable_path/nvgmetal_probe_dylib.metallib
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pb HEAD f97148d3
+oracle rc=0 xid=0 ws=159
