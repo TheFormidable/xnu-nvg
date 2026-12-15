@@ -135,6 +135,7 @@ struct nvg_buffer {
     struct nvg_allocation al;
     uint32_t foreign;             /* on the caller's memory (nvg_buffer_create_on_memory): al is not the device's */
     uint32_t accel;               /* the storage of an acceleration structure (nvg_rt.h): shaders read it with AS read access */
+    uint64_t capture;             /* B5: opaque capture address (recover mode), to make it again at `address` */
 };
 /* length > 0. Shared and Managed contents start zeroed (the range may be reused within the process); Private contents
  * are undefined, as in Metal, never another process's. 0, or a VkResult (< 0) from the driver, or -1 for a bad

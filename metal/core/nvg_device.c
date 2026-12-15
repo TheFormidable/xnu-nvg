@@ -62,6 +62,40 @@ static void map_drop(struct nvg_device *d, uint64_t memory)
     for (size_t i = 0; i < d->nmaps; i++)
         if (d->maps[i].memory == memory) { d->maps[i] = d->maps[--d->nmaps]; return; }
 }
+static int rmem_put(struct nvg_device *d, struct rmem x)
+{
+    pthread_mutex_lock(&d->rmu);
+    int e = nvg_grow((void **)&d->rmem, &d->caprmem, d->nrmem + 1, sizeof *d->rmem);
+    if (!e) d->rmem[d->nrmem++] = x;
+    pthread_mutex_unlock(&d->rmu);
+    return e;
+}
+static VkDeviceMemory rmem_drop(struct nvg_device *d, uint64_t key)
+{
+    VkDeviceMemory m = (VkDeviceMemory)key;
+    pthread_mutex_lock(&d->rmu);
+    for (size_t i = 0; i < d->nrmem; i++)
+        if (d->rmem[i].key == key) { m = d->rmem[i].cur; d->rmem[i] = d->rmem[--d->nrmem]; break; }
+    pthread_mutex_unlock(&d->rmu);
+    return m;
+}
+static int rmem_has(struct nvg_device *d, uint64_t key)
+{
+    int found = 0;
+    pthread_mutex_lock(&d->rmu);
+    for (size_t i = 0; i < d->nrmem && !found; i++) found = d->rmem[i].key == key || (uint64_t)d->rmem[i].cur == key;
+    pthread_mutex_unlock(&d->rmu);
+    return found;
+}
+VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key)
+{
+    if (!d->generation) return (VkDeviceMemory)key;
+    VkDeviceMemory m = VK_NULL_HANDLE;
+    pthread_mutex_lock(&d->rmu);
+    for (size_t i = 0; i < d->nrmem; i++) if (d->rmem[i].key == key) { m = d->rmem[i].cur; break; }
+    pthread_mutex_unlock(&d->rmu);
+    return m ? m : (VkDeviceMemory)key;   /* not the allocator's (a package's own memory): its own handle */
+}
 static int host_visible(const struct nvg_device *d, uint32_t type)
 {
     return (d->mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
@@ -121,7 +155,10 @@ static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, Vk
 static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
 {
     struct nvg_device *d = ctx;
-    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, NULL, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
+    VkExportMemoryAllocateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, d->recover ? &ex : NULL,
+                                     VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT |
+                                     (d->recover == 1 ? VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT : 0), 0 };
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, size, type };
     VkDeviceMemory m;
     VkResult r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
@@ -135,11 +172,20 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
         r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
     }
     if (r) { block_refused(d, type, size, r); return r; }
+    void *p = NULL;
     if (host_visible(d, type)) {
-        void *p = NULL;
         if ((r = d->vk.MapMemory(d->dev, m, 0, VK_WHOLE_SIZE, 0, &p)) || map_put(d, (uint64_t)m, p)) {
             d->vk.FreeMemory(d->dev, m, NULL);
             return r ? r : VK_ERROR_OUT_OF_HOST_MEMORY;
+        }
+    }
+    if (d->recover) {
+        VkDeviceMemoryOpaqueCaptureAddressInfo ci = { VK_STRUCTURE_TYPE_DEVICE_MEMORY_OPAQUE_CAPTURE_ADDRESS_INFO, NULL, m };
+        const uint64_t cap = d->recover == 1 && d->mem_capture ? d->mem_capture(d->dev, &ci) : 0;
+        if (rmem_put(d, (struct rmem){ (uint64_t)m, m, type, size, p, cap })) {
+            if (p) map_drop(d, (uint64_t)m);
+            d->vk.FreeMemory(d->dev, m, NULL);
+            return VK_ERROR_OUT_OF_HOST_MEMORY;
         }
     }
     *out = (uint64_t)m;
@@ -150,7 +196,7 @@ static void block_free(void *ctx, uint32_t type, uint64_t h)
     struct nvg_device *d = ctx;
     (void)type;
     map_drop(d, h);
-    d->vk.FreeMemory(d->dev, (VkDeviceMemory)h, NULL);   /* unmaps */
+    d->vk.FreeMemory(d->dev, d->recover ? rmem_drop(d, h) : (VkDeviceMemory)h, NULL);   /* unmaps */
 }
 /* the lowest-numbered type in bits with all of want; prefer one that also has pref */
 int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
@@ -223,7 +269,7 @@ void nvg_dev_memory_priority(struct nvg_device *d, const struct nvg_allocation *
     if (!d->caps.pageable || !al->dedicated || !al->memory || !nvg_dev_type_device_local(d, al->memory_type)) return;
     if (!d->set_priority)
         d->set_priority = (PFN_vkSetDeviceMemoryPriorityEXT)d->gdpa(d->dev, "vkSetDeviceMemoryPriorityEXT");
-    if (d->set_priority) d->set_priority(d->dev, (VkDeviceMemory)al->memory, priority);
+    if (d->set_priority) d->set_priority(d->dev, nvg_dev_memory(d, al->memory), priority);
 }
 
 /* ---- the unified memory manager (nvg_memmgr.h): what the driver says is free decides, not a fixed share ------------------ */
@@ -295,6 +341,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     struct nvg_device *d = calloc(1, sizeof *d);
     if (!d) { nvg_say(why, why_len, "out of memory"); return NULL; }
     pthread_mutex_init(&d->mu, NULL);
+    pthread_mutex_init(&d->rmu, NULL);
     d->gipa = info->gipa;
     PFN_vkCreateInstance CreateInstance = (PFN_vkCreateInstance)info->gipa(NULL, "vkCreateInstance");
     PFN_vkEnumerateInstanceVersion EnumerateInstanceVersion =
@@ -676,6 +723,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         ebary.pNext = e13.pNext; e13.pNext = &ebary;
         want[nw++] = "VK_KHR_fragment_shader_barycentric";
     }
+    /* B5: device rebuild after a loss (opt-in until validated on the GPU): every allocation exportable as OPAQUE_FD
+     * and, with bufferDeviceAddressCaptureReplay, made again at the same GPU addresses. NVG_RECOVER_TEST=1 (host tests:
+     * lavapipe has no capture replay) rebuilds with moved addresses. */
+    {
+        const char *rec = getenv("NVG_RECOVER"), *rtest = getenv("NVG_RECOVER_TEST");
+        if (rec && rec[0] == '1' && d->caps.external_memory_fd)
+            d->recover = f12.bufferDeviceAddressCaptureReplay ? 1 : rtest && rtest[0] == '1' ? 2 : 0;
+    }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
@@ -692,6 +747,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                              /* [[render_target_array_index]] and [[viewport_array_index]] from a vertex function */
                                              .shaderOutputViewportIndex = f12.shaderOutputViewportIndex,
                                              .shaderOutputLayer = f12.shaderOutputLayer };
+    e12.bufferDeviceAddressCaptureReplay = d->recover == 1;
     /* VkPhysicalDevicePipelineBinaryFeaturesKHR, spelled out so older headers build it too */
     struct { VkStructureType sType; void *pNext; VkBool32 pipelineBinaries; } epb = {
         (VkStructureType)1000483000 /* VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR */, &e12, VK_TRUE };
@@ -739,6 +795,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
+    if (d->recover) {
+        d->mem_capture = (PFN_vkGetDeviceMemoryOpaqueCaptureAddress)d->gdpa(d->dev, "vkGetDeviceMemoryOpaqueCaptureAddress");
+        d->buf_capture = (PFN_vkGetBufferOpaqueCaptureAddress)d->gdpa(d->dev, "vkGetBufferOpaqueCaptureAddress");
+        if (d->recover == 1 && (!d->mem_capture || !d->buf_capture)) d->recover = 0;
+        fprintf(stderr, "nvg: device rebuild armed (%s)\n", d->recover == 1 ? "same GPU addresses" : d->recover ? "test: addresses move" : "off: no capture entry points");
+    }
     {   /* A8Unorm natively once VK_KHR_maintenance5 is on (queried after: the format is the extension's) */
         int on = 0; uint32_t feats = 0;
         PFN_vkGetPhysicalDeviceFormatProperties gfp = m5_on && want_a8
@@ -1147,6 +1209,8 @@ void nvg_device_destroy(struct nvg_device *d)
     if (d->instance) d->vk.DestroyInstance(d->instance, NULL);
     free(d->pools); free(d->maps); free(d->def); free(d->ready); free(d->free_dpools);
     pthread_mutex_destroy(&d->mu);
+    pthread_mutex_destroy(&d->rmu);
+    free(d->rmem);
     free(d);
 }
 
@@ -1187,11 +1251,30 @@ VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stag
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
 static uint32_t args_null_writes(struct nvg_device *d, VkDescriptorSet set, VkWriteDescriptorSet w[3],
                                  VkDescriptorImageInfo tex[NVG_BIND_TEXTURE_COUNT], VkDescriptorImageInfo smp[NVG_BIND_SAMPLER_COUNT]);
+/* B5: a buffer of the recover mode can be bound to exported memory and made again at its address (capture: 0 for a new
+ * one, its opaque capture address to make it again) */
+struct buf_ci { VkBufferCreateInfo bi; VkExternalMemoryBufferCreateInfo ext; VkBufferOpaqueCaptureAddressCreateInfo cap; };
+static void buffer_info(const struct nvg_device *d, uint64_t length, VkBufferUsageFlags usage, uint64_t capture, struct buf_ci *c)
+{
+    c->bi = (VkBufferCreateInfo){ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, usage, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    if (!d->recover) return;
+    c->cap = (VkBufferOpaqueCaptureAddressCreateInfo){ VK_STRUCTURE_TYPE_BUFFER_OPAQUE_CAPTURE_ADDRESS_CREATE_INFO, NULL, capture };
+    c->ext = (VkExternalMemoryBufferCreateInfo){ VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, capture ? &c->cap : NULL,
+                                                 VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+    c->bi.pNext = &c->ext;
+    if (d->recover == 1) c->bi.flags |= VK_BUFFER_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT;
+}
+static uint64_t buffer_capture(const struct nvg_device *d, VkBuffer b)
+{
+    if (d->recover != 1) return 0;
+    VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b };
+    return d->buf_capture(d->dev, &ai);
+}
 static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type, VkBufferUsageFlags usage, VkBuffer *buf,
                             struct nvg_allocation *al, void **map, VkDeviceAddress *addr)
 {
-    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, usage, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
-    VkResult r = d->vk.CreateBuffer(d->dev, &bi, NULL, buf);
+    struct buf_ci ci; buffer_info(d, length, usage, 0, &ci);
+    VkResult r = d->vk.CreateBuffer(d->dev, &ci.bi, NULL, buf);
     if (r) return r;
     VkMemoryRequirements mr;
     d->vk.GetBufferMemoryRequirements(d->dev, *buf, &mr);
@@ -1199,7 +1282,7 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
     uint8_t *base = NULL;
     int e = alloc_retry(d, type, mr.size, mr.alignment, al, &base);
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
-    if ((r = d->vk.BindBufferMemory(d->dev, *buf, (VkDeviceMemory)al->memory, al->offset))) {
+    if ((r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset))) {
         d->vk.DestroyBuffer(d->dev, *buf, NULL);
         pthread_mutex_lock(&d->mu); nvg_free(d->alloc, al); pthread_mutex_unlock(&d->mu);
         return r;
@@ -1239,6 +1322,7 @@ static int buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage
     uint32_t type = storage == NVG_STORAGE_PRIVATE ? d->type_private : d->type_shared;
     VkResult r = make_buffer(d, length, type, BUFFER_USAGE | d->extra_usage, &b->buffer, &b->al, &b->contents, &b->address);
     if (r) { free(b); return r; }
+    b->capture = buffer_capture(d, b->buffer);
     if (storage == NVG_STORAGE_PRIVATE) b->contents = NULL;   /* mapped on a unified-memory device; Metal gives none */
     if (zero && b->contents) memset(b->contents, 0, length);   /* suballocated: an earlier buffer's bytes may be there */
     if ((r = nvg_dev_buffer_register(d, b))) return r;
@@ -1283,18 +1367,21 @@ int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uin
     if (!b) return VK_ERROR_OUT_OF_HOST_MEMORY;
     b->length = length; b->storage = storage; b->foreign = 1;
     b->al.memory = (uint64_t)memory; b->al.offset = offset; b->al.size = length;
-    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE | d->extra_usage, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
-    VkResult r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer);
+    /* B5: rebuildable only on the allocator's memory (a heap's); an import (IOSurface, host pointer) is its owner's */
+    struct buf_ci ci; buffer_info(d, length, BUFFER_USAGE | d->extra_usage, 0, &ci);
+    if (d->recover && !rmem_has(d, (uint64_t)memory)) { ci.bi.pNext = NULL; ci.bi.flags = 0; }
+    VkResult r = d->vk.CreateBuffer(d->dev, &ci.bi, NULL, &b->buffer);
     if (r) { free(b); return r; }
     VkMemoryRequirements mr;
     d->vk.GetBufferMemoryRequirements(d->dev, b->buffer, &mr);
-    if ((mr.alignment && offset % mr.alignment) || (r = d->vk.BindBufferMemory(d->dev, b->buffer, memory, offset))) {
+    if ((mr.alignment && offset % mr.alignment) || (r = d->vk.BindBufferMemory(d->dev, b->buffer, nvg_dev_memory(d, (uint64_t)memory), offset))) {
         d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(b);
         return r ? r : -1;
     }
     VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
     b->address = d->vk.GetBufferDeviceAddress(d->dev, &ai);
     b->contents = storage == NVG_STORAGE_PRIVATE ? NULL : map;
+    b->capture = ci.bi.flags ? buffer_capture(d, b->buffer) : 0;
     if ((r = nvg_dev_buffer_register(d, b))) return r;
     *out = b;
     return 0;
@@ -1312,8 +1399,8 @@ void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
 int nvg_buffer_requirements(struct nvg_device *d, uint64_t length, uint64_t *size, uint64_t *align)
 {
     if (!length) return -1;
-    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE | d->extra_usage, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
-    VkDeviceBufferMemoryRequirements q = { VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS, NULL, &bi };
+    struct buf_ci ci; buffer_info(d, length, BUFFER_USAGE | d->extra_usage, 0, &ci);
+    VkDeviceBufferMemoryRequirements q = { VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS, NULL, &ci.bi };
     VkMemoryRequirements2 r = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, NULL, { 0, 0, 0 } };
     d->vk.GetDeviceBufferMemoryRequirements(d->dev, &q, &r);
     *size = r.memoryRequirements.size; *align = r.memoryRequirements.alignment;

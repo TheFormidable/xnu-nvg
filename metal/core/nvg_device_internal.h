@@ -92,6 +92,10 @@ struct vkd {
 };
 
 struct mapping { uint64_t memory; void *ptr; };
+/* B5 (device rebuild, NVG_RECOVER=1): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
+ * bufferDeviceAddressCaptureReplay, at a captured GPU address. key: the handle the allocator and every nvg_allocation
+ * keep (the memory's first handle); cur: the live one (another after a rebuild: nvg_dev_memory). */
+struct rmem { uint64_t key; VkDeviceMemory cur; uint32_t type; uint64_t size; void *map; uint64_t capture; };
 
 struct chunk {
     VkBuffer buffer;
@@ -179,6 +183,14 @@ struct nvg_device {
      * deferred release ran */
     void *ext[NVG_EXT_SLOTS];
     void (*ext_destroy[NVG_EXT_SLOTS])(struct nvg_device *, void *);
+    /* B5: 0 off; 1 rebuildable with the same GPU addresses (capture replay); 2 host tests only (NVG_RECOVER_TEST=1, no
+     * capture replay: addresses move). rmem: under rmu (taken alone or under d->mu, never the other way). */
+    int recover;
+    uint32_t generation;              /* rebuilds done */
+    pthread_mutex_t rmu;
+    struct rmem *rmem; size_t nrmem, caprmem;
+    PFN_vkGetDeviceMemoryOpaqueCaptureAddress mem_capture;
+    PFN_vkGetBufferOpaqueCaptureAddress buf_capture;
 };
 
 struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
@@ -227,6 +239,9 @@ void nvg_say(char *why, size_t n, const char *fmt, ...) __attribute__((format(pr
 /* the command buffer's first error (later ones are dropped): it ends in MTLCommandBufferStatusError with this text */
 void nvg_cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 int nvg_grow(void **p, size_t *cap, size_t need, size_t elem);
+/* the live VkDeviceMemory of an allocation's memory (al->memory, or any handle nvg_dev_alloc_memory gave): the same
+ * handle until the device is rebuilt (B5), the new device's afterwards. Use it for every Vulkan call on that memory. */
+VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key);
 /* a Vulkan device entry point (NULL when the driver has none) */
 PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
 /* registers a buffer the caller made and bound itself (buffer, address, length, storage, contents, foreign = 1 and al
