@@ -17,10 +17,18 @@ así que se rehace por encima.
 | Etapa | Qué | Estado |
 |---|---|---|
 | C1 | Modo recover: memoria del asignador exportable + capture replay, tabla `rmem` (clave = primer handle → handle vivo, `nvg_dev_memory`), buffers con captura | hecho (nube) |
-| C2 | `nvg_device_rebuild`: puerta (sin envíos), fds, destruir viejo, dispositivo nuevo, layouts/pools, reimportar `rmem`, buffers por rid, chunks, kernels (variantes se rehacen), pq/cq con timelines que siguen | pendiente |
-| P1-P7 | Paquetes: callback `rebuild` por ranura NVG_EXT_*; ranura con estado y sin callback ⇒ el dispositivo sigue perdido como hoy | pendiente |
-| F1 | Frontal: CB en error DeviceRemoved, el siguiente commit dispara el rebuild | pendiente |
-| G1 | GPU: sonda con Xid provocado (`--fault`) y app Metal real | pendiente |
+| C2 | `nvg_device_rebuild`: puerta (sin command buffers abiertos, `can` de cada paquete), fds, destruir viejo, dispositivo nuevo, reimportar `rmem`, buffers, chunks, kernels (variantes se rehacen al usarse), pq/cq con timelines que siguen | hecho (nube, test_device) |
+| P sync | Eventos/contadores rehechos en su valor; evento compartido con otro proceso ⇒ sigue perdido | hecho (test_sync) |
+| P texturas | Imágenes propias rehechas sobre la memoria importada (vistas, texel, lineales sobre buffer); importes ⇒ su dueño (`nvg_tex_rebind`); paginador activo ⇒ rechazo | hecho (test_textures) |
+| P samplers/heap | Samplers con el mismo índice; heap set 2 rehecho con los mismos índices (libres con placeholders); buffers sin copia de la app ⇒ rechazo | hecho (test_textures) |
+| P render | Pipelines registradas (variantes se rehacen en el siguiente draw), pools de segmentos y consultas de CB retenidos | hecho (test_render, también NVG_MESH=1) |
+| P present | Planos IOSurface reimportados (nueva concesión NVGA, misma reserva), imagen exacta rehecha; ruta de copia rehecha; cachés y páginas de la ruta CPU sueltas; buffer de la app sobre un plano ⇒ rechazo | hecho (test_present, memoria NVGA en 2.º dispositivo) |
+| P rt | Estructuras de aceleración vivas ⇒ rechazo (builds del dispositivo perdido); pools de CB retenidos | hecho (test_rt) |
+| F1 | Frontal: `nvgRecoverIfLost` al crear cada command buffer → `nvg_frontal_recover` (rebuild + `nvg_s3_ctx_rebind`); NGX arrancado ⇒ rechazo | hecho (sin compilar en Mac aún) |
+| G0 | GPU sin Xid: `tools/rebuild_core_probe.c` (`nvg_device_mark_lost` + rebuild en el driver real) | en curso |
+| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | espera el reinicio único (arreglo 8da6b47 del pánico NVGRM) |
 
-Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728): va con P1.
+Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728).
 Un buffer sobre memoria importada (IOSurface, puntero host) no es reconstruible por el núcleo: lo rehace su dueño.
+La puerta de concurrencia es parcial: el rebuild comprueba que no haya command buffers abiertos, pero otro hilo podría
+crear uno durante el rebuild (documentado; el frontal lo llama al crear el command buffer, bajo el cerrojo de compilación).
