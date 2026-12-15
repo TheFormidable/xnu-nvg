@@ -936,6 +936,18 @@ __attribute__((noinline)) static void uvm_backtrace(uint32_t cmd){
     }
     fputc('\n',stderr);fflush(stderr);
 }
+/* Offset of rmStatus in each nvidia-uvm 620.70.06 parameter block (x86_64 Linux layout of uvm_ioctl.h), for NVG_UVM
+ * trace lines only; -1 for commands not listed. */
+static int uvm_status_offset(uint32_t cmd){
+    switch(cmd){
+    case 25:return 28; case 26:return 16; case 27:return 48; case 28:return 8; case 33:return 9260; case 34:return 8;
+    case 35:return 16; case 37:return 36; case 38:return 16; case 39:return 4; case 42:return 36; case 43:return 16;
+    case 46:return 32; case 47:return 32; case 51:return 72; case 65:return 32; case 66:return 32; case 68:return 9240;
+    case 69:return 0; case 70:return 20; case 72:return 16; case 73:return 16; case 74:return 32; case 75:return 4;
+    case 82:return 4; case 2047:return 4;
+    default:return -1;
+    }
+}
 static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     const uint32_t cmd=(uint32_t)request;   /* Linux's ioctl command is an unsigned int */
     struct nvg_uvm_xlat x;int rc;
@@ -944,7 +956,12 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     if(!nvg_uvm_xlat(cmd,&x))rc=uvm_translated(token,cmd,arg,&x);
     else{
         rc=nvg_uvm_call(token,cmd,arg);
-        if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);fflush(stderr);}
+        if(uvm_trace()){   /* rmStatus of the untranslated calls too: read only, offset from Linux's uvm_ioctl.h layout */
+            const int off=uvm_status_offset(cmd);uint32_t st=0;
+            if(!rc&&off>=0&&arg&&!uvm_copy(&st,(const char*)arg+off,4,1))fprintf(stderr,"NVG_UVM request=0x%x rc=%d rmStatus=0x%x\n",cmd,rc,st);
+            else fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);
+            fflush(stderr);
+        }
         /* UVM_CREATE_EXTERNAL_RANGE {base,length,rmStatus}: recorded once nvidia-uvm said NV_OK. UVM_FREE {base,rmStatus}
          * and UVM_UNMAP_EXTERNAL {base,length,gpuUuid,rmStatus} drop records whatever the outcome (only ever narrower). */
         if((cmd==0x49u||cmd==0x22u||cmd==0x42u)&&arg){
