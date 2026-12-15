@@ -92,7 +92,7 @@ struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};
 struct discovery_channel {uint32_t guest,native,cls,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 /* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
 #define DISCOVERY_CTX_MAX 4
-struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt,engine;unsigned zcull_set,scheduled,own_va;};
+struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],ctx_va[DISCOVERY_CTX_MAX],zcull_virt,engine,va;unsigned zcull_set,scheduled,own_va;};
 static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
     if(guest)for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c]&&t->ctx_guest[c]==guest)return (int)c;
     return -1;
@@ -1148,7 +1148,37 @@ static int worker_engine_query(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* X5/R2: NV2081 (BINAPI, the unprivileged class; 2082 is the privileged one) controls on this client's own BINAPI
+ * object. On Linux they go to RM untouched (escape.c), and the reference forwards RM_CONTROL with only the client's
+ * ownership checked. Its layout is private, so only payloads too short to carry a handle (under 4 bytes: every ICD
+ * process sends 0x20810107 with 2) go, as a bounded local copy, with the object translated; RM validates the rest. */
+static struct discovery_subres *find_subres(struct discovery_root *r,uint32_t guest);
+static int worker_binapi_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    unsigned char local[3]={0};const uint32_t size=arg->size;
+    if(arg->flags||!size||size>=4)return 95;
+    if(!arg->params)return 14;
+    int rc=caps_copyin(local,arg->params,size);if(rc)return rc;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_subres *b=r?find_subres(r,arg->object):NULL;
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!b||b->cls!=NVG_RM_BINAPI)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=b->native,.cmd=arg->cmd,.params=(uintptr_t)local,.size=size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=b->native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)local||q.size!=size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status)rc=caps_copyout(arg->params,local,size);
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_BINAPI_NATIVE cmd=0x%x size=%u rc=%d status=0x%x\n",arg->cmd,size,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    if((arg->cmd>>16)==0x2081u)return worker_binapi_query(fd,arg);
     if(arg->cmd==NVG_ENGINE_PARTNERS||arg->cmd==NVG_CE_CAPS_V2||arg->cmd==NVG_CE_PCE_MASK||arg->cmd==NVG_VIDMEM_PERSISTENCE)return worker_engine_query(fd,arg);
     if(worker_extended_command(arg->cmd))return worker_extended_query(fd,arg);
     if(worker_caps_command(arg->cmd))return worker_device_caps(fd,arg);
@@ -2769,6 +2799,13 @@ static int free_discovery_legacy(struct object *o,struct discovery_root *r,struc
  * handles and the client's already owned VA. No channel scheduling here. */
 /* Every refusal names its reason and, once read, the parameters (unbudgeted: libcuda's TSG, k1cuctx4, was refused
  * with no trace of which check). Observation only: the checks are the same. */
+static int xva_slot(const struct discovery_root *r,uint32_t guest);
+/* R4: the native VA space a guest hVASpace names, the primary or a second one (xva), 0 when it is neither */
+static uint32_t va_native_for(const struct discovery_root *r,uint32_t guest){
+    if(!guest)return 0;
+    if(guest==r->va_guest)return r->va_native;
+    int k=xva_slot(r,guest);return k>=0?r->xva[k].native:0;
+}
 static int tsg_refused(const struct discovery_root *r,const struct nvg_rm_alloc *arg,const char *why,const struct nvg_tsg_params *in,int rc){
     if(in)fprintf(stderr,"NVG_TSG_REFUSED client=0x%x parent=0x%x object=0x%x reason=%s rc=%d error=0x%x ecc=0x%x vaspace=0x%x engine=0x%x vgpu=%u reserved=0x%x reserved2=0x%x internal_flags=0x%x own_va=0x%x second_va=0x%x\n",
         arg->root,arg->parent,arg->object,why,rc,in->error,in->ecc,in->vaspace,in->engine,in->vgpu,in->reserved,in->reserved2,in->internal_flags,
@@ -2797,17 +2834,19 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     /* libcuda's second TSG (cuc5) is for a copy engine (COPY4, 0xd on the 5050): a copy engine this GPU lists for the
      * client (NV2080_CTRL_CMD_GPU_GET_ENGINES_V2, engine_ids) is admitted and sent to RM as asked; RM checks it again. */
     const int engine_ok=in.engine==NVG_ENGINE_GRAPHICS||(NVG_ENGINE_IS_COPY(in.engine)&&worker_engine_known(r,in.engine));
-    if(in.error||in.ecc||(in.vaspace!=r->va_guest&&!no_va)||!engine_ok||
+    /* R4: hVASpace is any VA space of this client (primary or second): RM checks it belongs to the device */
+    const uint32_t tsg_va=no_va?0:va_native_for(r,in.vaspace);
+    if(in.error||in.ecc||(!tsg_va&&!no_va)||!engine_ok||
        in.vgpu||in.reserved||in.reserved2||in.internal_flags)return tsg_refused(r,arg,"params",&in,95);
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(!r->tsg[k].native)break;
     if(k==DISCOVERY_TSG_MAX)return 28;
-    struct nvg_tsg_params p={.vaspace=no_va?0:r->va_native,.engine=in.engine};
+    struct nvg_tsg_params p={.vaspace=tsg_va,.engine=in.engine};
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)NVG_UNCERTAIN(o);
-    else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object,.engine=in.engine,.own_va=!no_va};arg->status=q.status;}
+    else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object,.engine=in.engine,.own_va=!no_va,.va=tsg_va};arg->status=q.status;}
     fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s engine=0x%x\n",rc,q.status,no_va?"per-subcontext":"own",in.engine);
     return rc;
 }
@@ -3008,6 +3047,9 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         const int bare=t&&!in.context&&t->own_va&&NVG_ENGINE_IS_COPY(t->engine)&&!tsg_has_ctx(t);
         int ci=t&&!bare?tsg_ctx(t,in.context):-1;
         if(ci<0&&!bare)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
+        /* the channel's VA spans are checked against the primary VA; a TSG or subcontext on a second VA keeps the
+         * channel refused until those spans are tracked per VA */
+        if((t->va&&t->va!=r->va_native)||(!bare&&t->ctx_va[ci]&&t->ctx_va[ci]!=r->va_native))CHANNEL_REFUSE(95,"second_va_channel");
         parent=t->native;ctx=bare?0:t->ctx_native[ci];
     }else if(in.context)CHANNEL_REFUSE(95,"context_without_tsg");
     if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))CHANNEL_REFUSE(22,"vaspace");
@@ -3756,10 +3798,11 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
     /* flags: SUBCONTEXT_SYNC (0) or ASYNC (1) with an RM-picked id, or
      * SPECIFIED (2) with an id below 64 that RM validates against the TSG. */
-    if(p.vaspace!=r->va_guest||p.flags>2||(p.flags<2&&p.subctx)||p.subctx>=64||p.reserved){
+    const uint32_t ctx_va=va_native_for(r,p.vaspace);   /* R4: primary or second VA; RM checks it against the TSG */
+    if(!ctx_va||p.flags>2||(p.flags<2&&p.subctx)||p.subctx>=64||p.reserved){
         fprintf(stderr,"NVG_CTXSHARE_REFUSED vaspace=0x%x flags=0x%x subctx=%u reserved=0x%x\n",p.vaspace,p.flags,p.subctx,p.reserved);return 95;
     }
-    p.vaspace=r->va_native;
+    p.vaspace=ctx_va;
     struct nvg_rm_alloc q={.root=r->handle,.parent=t->native,.cls=NVG_RM_CTXSHARE,
         .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
@@ -3767,7 +3810,7 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)NVG_UNCERTAIN(o);
-    else{if(!q.status){t->ctx_guest[slot]=arg->object;t->ctx_native[slot]=q.object;}arg->status=q.status;}
+    else{if(!q.status){t->ctx_guest[slot]=arg->object;t->ctx_native[slot]=q.object;t->ctx_va[slot]=ctx_va;}arg->status=q.status;}
     fprintf(stderr,"NVG_CTXSHARE_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
@@ -3780,7 +3823,7 @@ static int free_discovery_ctx(struct object *o,struct discovery_root *r,struct d
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.object!=t->ctx_native[c]||q.status==UINT32_MAX))rc=5;
     if(rc)NVG_UNCERTAIN(o);
-    else{if(!q.status)t->ctx_guest[c]=t->ctx_native[c]=0;arg->status=q.status;}
+    else{if(!q.status)t->ctx_guest[c]=t->ctx_native[c]=t->ctx_va[c]=0;arg->status=q.status;}
     return rc;
 }
 static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
@@ -3883,6 +3926,11 @@ static int free_discovery_xva(struct object *o,struct discovery_root *r,struct n
     int k=xva_slot(r,arg->object);
     if(k<0||arg->parent!=r->device_guest)return 22;
     if(r->xva[k].res_native)return 16;
+    /* a TSG or subcontext still on it goes first (RM would take it with the VA, leaving them stale here) */
+    for(unsigned t=0;t<DISCOVERY_TSG_MAX;t++)if(r->tsg[t].native){
+        if(r->tsg[t].va==r->xva[k].native)return 16;
+        for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[t].ctx_native[c]&&r->tsg[t].ctx_va[c]==r->xva[k].native)return 16;
+    }
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
         .object=r->xva[k].native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
