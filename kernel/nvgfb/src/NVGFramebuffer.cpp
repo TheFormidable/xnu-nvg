@@ -160,6 +160,14 @@ class NVGFramebuffer : public IOFramebuffer {
     thread_call_t fRotCall = nullptr;               /* retries the publication while IOGraphics rebuilds the display */
     thread_call_t fWakeCall = nullptr;              /* F2: the head again after a wake the display stack refused */
     UInt32 fWakeTries = 0;
+    UInt32 fBootLooks = 0;                          /* F3: rescans after an enable that found no display */
+    bool fEverLit = false;
+    void bootLookAgain() {
+        if (fBootLooks >= 6 || !fHotplugCall || fStopping) return;
+        fBootLooks++;
+        uint64_t dl; clock_interval_to_deadline(3000, kMillisecondScale, &dl);
+        retain(); if (thread_call_enter_delayed(fHotplugCall, dl)) release();
+    }
     static void wakeFire(thread_call_param_t p, thread_call_param_t);
     static IOReturn gWakeRetry(OSObject *o, void *, void *, void *, void *);
     void wakeRetryArm();
@@ -869,7 +877,9 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *notification, void *, void 
     }
     if (!fb->fLit) {                             /* dark (unplugged, or nothing connected at enable): light what is there */
         NvU32 di = nvgfb_pick_display(fb->fD);
+        if (di == NVGFB_NO_INDEX && fb->fBootLooks && !fb->fEverLit) fb->bootLookAgain();   /* F3: still nothing since boot */
         if (di != NVGFB_NO_INDEX && fb->lightMode(di, nvgfb_start_mode(&fb->fD->disp[di], nvgfbHz())) == kIOReturnSuccess) changed |= NVGFB_CHANGED_ACTIVE;
+        else if (di != NVGFB_NO_INDEX && !fb->fEverLit) fb->bootLookAgain();   /* F18: the first mode set refused again */
     }
     if (changed && notification) *static_cast<bool *>(notification) = true;
     return kIOReturnSuccess;
@@ -1226,8 +1236,21 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     }
     fb->publishAudio();
     NvU32 di = nvgfb_pick_display(fb->fD);
-    if (di == NVGFB_NO_INDEX) { FBLOG("no connected display with a mode: staying dark, waiting for hotplug"); return kIOReturnSuccess; }
-    return fb->lightMode(di, nvgfb_start_mode(&fb->fD->disp[di], nvgfbHz()));
+    if (di == NVGFB_NO_INDEX) {
+        /* F3: a monitor NVKMS had not finished identifying at enable sends no hotplug event of its own: look again
+         * 6 times, 3 s apart (the hotplug path lights whatever is there once it shows up) */
+        fb->bootLookAgain();
+        FBLOG("no connected display with a mode: staying dark, looking again in 3 s (%u of 6) and on hotplug", fb->fBootLooks);
+        return kIOReturnSuccess;
+    }
+    /* F18: a refused first mode set leaves the framebuffer up and dark, not failed: the rescans and the hotplug path
+     * light it later (IOFramebuffer would otherwise never open, and nothing relights a framebuffer that failed) */
+    IOReturn r = fb->lightMode(di, nvgfb_start_mode(&fb->fD->disp[di], nvgfbHz()));
+    if (r != kIOReturnSuccess) {
+        FBLOG("first mode set refused (0x%x): dark for now, trying again in 3 s", r);
+        fb->bootLookAgain();
+    }
+    return kIOReturnSuccess;
 }
 
 /* As the reference driver's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
@@ -1300,6 +1323,7 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
         return kIOReturnError;
     }
     const struct nvgfb_mode *m = &fD->disp[di].modes[mi];
+    fEverLit = true;
     FBLOG("lit: dpy %u head %u %ux%u @ %u.%03u Hz, pitch %u, %llu bytes",
           di, fD->head, m->width, m->height, m->refresh_mhz / 1000, m->refresh_mhz % 1000, fD->buf[0].pitch, fD->buf[0].size);
     fHead = (SInt32)fD->head;
