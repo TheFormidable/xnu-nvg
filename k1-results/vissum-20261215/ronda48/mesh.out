@@ -1,0 +1,38 @@
+ORACLE_BUILD PASS /Users/ike/xnu-nvg-work/wt-pb41sto/build/layout_oracle d58a2c172b2c1a8c
+0000000000000650 T _nvg_interpose_v1
+HOOK_BUILD PASS /Users/ike/xnu-nvg-work/wt-pb41sto/build/libair2nvvm_hook.dylib c84a35a84a6df8b5
+== o1 rc=0
+ORACLE device NVIDIA GeForce RTX 5050 vendor 0x10de id 0x2d83 pipeline_binary 1
+ORACLE layout compute id 0d61686aa4a7473312492344e0313f6d
+ORACLE layout graphics id 791a3a1549699204f5a95af91d47ef86
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE mesh: mesh_layout 1 vertex_stores 1
+ORACLE graphics omesh mesh+fragment
+ORACLE omesh created
+ORACLE omesh-0 exported 9173 bytes key bfe0df518f3b7d8e959aec78e78feb3f01000000
+ORACLE omesh-1 exported 11639 bytes key e5d6b00208b5d2cb6ec1052c33fcc2f907000000
+ORACLE graphics omesh32 mesh+fragment
+ORACLE omesh32 created
+ORACLE omesh32-0 exported 9222 bytes key bfe0df518f3b7d8e959aec78e78feb3f01000000
+ORACLE omesh32-1 exported 11634 bytes key 5ad21840f78012d6ed7d86dfc129d7b207000000
+ORACLE graphics ovst_m vertex+fragment
+ORACLE ovst_m created
+ORACLE ovst_m-0 exported 10648 bytes key 656c7351e89df7532c2e29cec9f5f21c00000000
+ORACLE ovst_m-1 exported 9222 bytes key bfe0df518f3b7d8e959aec78e78feb3f01000000
+ORACLE layout object id e411b2ca1036d61f7a92046b68f4ee33
+ORACLE graphics otask task+mesh+fragment
+ORACLE otask created
+ORACLE otask-0 exported 9222 bytes key bfe0df518f3b7d8e295069f4f8b8088501000000
+ORACLE otask-1 exported 9834 bytes key ee8912100fd1e58ebfaa75c1129a7deb06000000
+ORACLE otask-2 exported 9737 bytes key 2bc85676b3ffbaa3062e1e183e023fef07000000
+ORACLE graphics omesh_o mesh+fragment
+ORACLE omesh_o created
+ORACLE omesh_o-0 exported 9222 bytes key bfe0df518f3b7d8e295069f4f8b8088501000000
+ORACLE omesh_o-1 exported 11639 bytes key e5d6b00208b5d2cb247bd3355949a35d07000000
+ORACLE PASS
+o1: 11 layout dumps, 11 exports
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
