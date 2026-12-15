@@ -1,0 +1,7 @@
+// object_core (M11): the object stage reads nothing: 2 mesh groups, code 7
+#version 460
+#extension GL_EXT_mesh_shader : require
+layout(local_size_x = 1) in;
+struct Pay { uint code; };
+taskPayloadSharedEXT Pay pay;
+void main() { pay.code = 7u; EmitMeshTasksEXT(2, 1, 1); }
