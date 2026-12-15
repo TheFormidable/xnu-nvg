@@ -1519,7 +1519,14 @@ static IOSurfaceRef make_surface(int w, int h, size_t row)
  * surface; 0 (and zc -1: the CPU copy from then on) when any step is refused. NVIDIA's context is current. */
 static int zc_setup(struct nv_ctx *c, GLIContext r)
 {
-    if (!g_have_se || c->zc < 0)
+    static int off = -1;   /* NVGGL_ZC=0: the CPU copy for every present (diagnosis, and a way out while zc is broken) */
+    if (off < 0) {
+        const char *e = getenv("NVGGL_ZC");
+        off = e && e[0] == '0';
+        if (off)
+            LOG("NVGGL NVIDIA NVGGL_ZC=0: presents by CPU copy");
+    }
+    if (off || !g_have_se || c->zc < 0)
         return 0;
     if (c->zc > 0 && c->zw == c->w && c->zh == c->h)
         return 1;
@@ -1541,6 +1548,20 @@ static int zc_setup(struct nv_ctx *c, GLIContext r)
     if (!c->surf)
         goto fail;
     id = IOSurfaceGetID(c->surf);
+    /* NVGGL_ZC_REFRESH_FIRST=1 (diagnosis, K1 15-dic Chess crash): the kernel's grant before the import, so the import
+     * names video memory that already holds the plane */
+    static int refresh_first = -1;
+    if (refresh_first < 0) {
+        const char *e = getenv("NVGGL_ZC_REFRESH_FIRST");
+        refresh_first = e && e[0] == '1';
+    }
+    if (refresh_first) {
+        step = "refresh_first";
+        if (g_se.refresh(id, 0, bytes, &st, &c->block) || st || !c->block) {
+            err = (int) st;
+            goto fail;
+        }
+    }
     step = "vram_fd";
     if ((fd = g_se.vram_fd(id, 0, bytes)) < 0) {
         err = g_se.error();

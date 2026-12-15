@@ -125,16 +125,19 @@ int main(int argc, char **argv)
         glEnableVertexAttribArray(0);
         int good = 0, frames = argc > 1 ? atoi(argv[1]) : 120;   /* show.sh: 600 (10 s at 60 Hz) */
         if (frames < 2) frames = 2;
+        int rw = 384, rh = 320;   /* argv[2] "WxH": the size of the resize half way (K1 15-dic: Chess crashed at 1081x828) */
+        if (argc > 2 && sscanf(argv[2], "%dx%d", &rw, &rh) != 2)
+            rw = 384, rh = 320;
         GLint vp[4];
         for (int f = 0; f < frames; f++) {
             NSEvent *ev;
             while ((ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES]))
                 [NSApp sendEvent:ev];
             if (f == frames / 2) {   /* a window resize half way, as an app's reshape handles it */
-                [w setContentSize:NSMakeSize(384, 320)];
+                [w setContentSize:NSMakeSize(rw, rh)];
                 [ctx update];
-                glViewport(0, 0, 384, 320);
-                printf("GLD_SPY_PROBE resize at frame %d to 384x320\n", f);
+                glViewport(0, 0, rw, rh);
+                printf("GLD_SPY_PROBE resize at frame %d to %dx%d\n", f, rw, rh);
             }
             [ctx update];
             glGetIntegerv(GL_VIEWPORT, vp);
