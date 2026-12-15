@@ -1779,7 +1779,13 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         struct nvg_hz_use *u = nvg_cmd_uses(c);
         int n = u ? nvg_cmd_args_uses(c, L, u, 0, NVG_CMD_USES) : -1;
         if (n < 0) return -1;
-        for (int i = 0; i < n; i++) if (use_add(x, &u[i])) goto oom;
+        /* a mesh pipeline reads set 0 in its mesh stage: the packages say vertex (K1 15-dic, mesh-resources: a texture the
+         * mesh function wrote read back before the write, the barrier waited on the vertex stage) */
+        const int mesh = !s && x->pipe && x->pipe->desc.mesh;
+        for (int i = 0; i < n; i++) {
+            if (mesh && (u[i].stages & NVG_STAGE_VERTEX_SHADER)) u[i].stages = (u[i].stages & ~NVG_STAGE_VERTEX_SHADER) | NVG_STAGE_MESH_SHADER;
+            if (use_add(x, &u[i])) goto oom;
+        }
     }
     return 0;
 oom:
