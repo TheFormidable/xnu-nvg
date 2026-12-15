@@ -161,8 +161,9 @@
     "VK_KHR_fragment_shader_barycentric"
    ],
    "test": "nvgmetal_render:barycentrics",
-   "state": "pending",
-   "reference": "reference (proprietary route): present. 15-dic: air.barycentric_coord (centre, perspective or not) translated as NVIDIA lowers gl_BaryCoordEXT (CPU oracle: IPA a[0x3a8..0x3bc]), twin with BaryCoordKHR, extension enabled; GPU run pending"
+   "state": "on",
+   "reference": "reference (proprietary route): present. 15-dic: air.barycentric_coord (centre, perspective or not) translated as NVIDIA lowers gl_BaryCoordEXT (CPU oracle: IPA a[0x3a8..0x3bc]), twin with BaryCoordKHR, extension enabled; GPU run pending",
+   "evidence": "vissum ronda 12 15-dic (k1-results/vissum-20261215/ronda12): nvgmetal_render barycentrics 0 of 4096 pixels wrong, NVGMETAL_RENDER PASS 246/246 (250/250 NVG_MESH=1), 0 Xid"
   },
   {
    "metal": "supportsFunctionPointers",

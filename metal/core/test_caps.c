@@ -70,8 +70,16 @@ static void table_as_shipped(void)
                                       NVG_CLAIM_BC, NVG_CLAIM_SAMPLES_4 };
     for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++)
         CHECK(nvg_caps_claim(&c, &k, on_k1_0645[j], NULL, 0), "%s validated in K1 0645", nvg_claim_row(on_k1_0645[j])->id);
+    /* BARYCENTRICS: vissum ronda 12 (15-dic), nvgmetal_render barycentrics 0/4096 on the RTX 5050 */
+    {
+        struct nvg_device_caps bc = c;
+        bc.barycentrics = 1;
+        CHECK(nvg_caps_claim(&bc, &k, NVG_CLAIM_BARYCENTRICS, NULL, 0), "BARYCENTRICS validated in vissum ronda 12");
+        bc.barycentrics = 0;
+        CHECK(!nvg_caps_claim(&bc, &k, NVG_CLAIM_BARYCENTRICS, NULL, 0), "BARYCENTRICS follows the driver's extension");
+    }
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
-        int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2;
+        int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS;
         for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
         CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
     }
