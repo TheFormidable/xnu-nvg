@@ -260,6 +260,7 @@ struct nvg_present_stats {
     uint64_t reader_waits;         /* planes a commit waited for: another task's write was still out (app -> WindowServer) */
     uint64_t reader_wait_ns;       /* total time those waits took */
     uint64_t reader_timeouts;      /* waits that expired at reader_timeout_ns (read as it was) */
+    uint64_t alias_barriers;       /* barriers between two textures of one IOSurface plane (a write of this device still out) */
     uint32_t last_status;          /* the last NVGA status that was not OK */
 };
 struct nvg_present_stats nvg_present_stats(struct nvg_device *d);
