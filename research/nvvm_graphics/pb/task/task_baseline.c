@@ -34,6 +34,9 @@ int main(int argc, char **argv) {
     /* inject (import only): the uniform buffers hold NVGMetal's address table, entry 0 = the buffer + 256, where the two
      * float4 an object function reads by threadgroup carry the payload this mesh reads (code bits, x0) */
     else if (!strcmp(var, "inject")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
+    /* inject-b0 / inject-b3: the table only behind binding 0 / binding 3 (the other one zeros): which binding bank 2 is;
+     * inject-dyn: the table behind binding 3 at dynamic offset 256 (NVGMetal binds its table at an upload offset) */
+    else if (!strcmp(var, "inject-b0") || !strcmp(var, "inject-b3") || !strcmp(var, "inject-dyn")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
     else FAIL("unknown variant");
     int any = getenv("NVG_PB_ANY_DEVICE") && atoi(getenv("NVG_PB_ANY_DEVICE"));
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
@@ -121,11 +124,17 @@ int main(int argc, char **argv) {
     ptr[1][0] = 11; ptr[1][4] = 22;
     VkBufferDeviceAddressInfo bda = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, bufs[1] };
     VkDeviceAddress addr = GetBufferDeviceAddress(dev, &bda);
-    if (!strcmp(var, "inject")) {
+    const int inj = !strncmp(var, "inject", 6);
+    uint32_t off0 = 0, off3 = 0, dyn = 0;   /* binding 0's and 3's descriptor offsets, binding 3's dynamic offset */
+    if (inj) {
         memset(ptr[1], 0, W * H * 4);
-        memcpy(ptr[1], &addr, 8); ptr[1][0] += 256; if (ptr[1][0] < 256) ptr[1][1]++;
+        uint64_t colors = addr + 4096; uint32_t tab = 0;
+        if (!strcmp(var, "inject-b0")) off3 = 8192;               /* 8192: zeros */
+        if (!strcmp(var, "inject-b3")) off0 = 8192;
+        if (!strcmp(var, "inject-dyn")) { off0 = 8192; dyn = 256; tab = 256; }
+        memcpy((uint8_t *)ptr[1] + tab, &colors, 8);
         const float m1 = -1.0f, z = 0.0f;
-        ptr[1][64] = 11; memcpy(&ptr[1][65], &m1, 4); ptr[1][68] = 22; memcpy(&ptr[1][69], &z, 4);
+        ptr[1][1024] = 11; memcpy(&ptr[1][1025], &m1, 4); ptr[1][1028] = 22; memcpy(&ptr[1][1029], &z, 4);
     }
 
     VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R32_UINT, { W, H, 1 }, 1, 1,
@@ -161,13 +170,13 @@ int main(int argc, char **argv) {
     VkDescriptorPool dp; if (CreateDescriptorPool(dev, &dpci, NULL, &dp)) FAIL("descriptor pool");
     VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dp, 1, &sl };
     VkDescriptorSet ds; if (AllocateDescriptorSets(dev, &dsai, &ds)) FAIL("descriptor set");
-    VkDescriptorBufferInfo dbi = { bufs[1], 0, 256 };
+    VkDescriptorBufferInfo dbi = { bufs[1], off0, 256 }, dbi3 = { bufs[1], off3, 256 };
     VkDescriptorImageInfo dii = { VK_NULL_HANDLE, iv, VK_IMAGE_LAYOUT_GENERAL };
     VkWriteDescriptorSet wds[4] = {
         { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds, 0, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, NULL, &dbi, NULL },
         { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds, 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &dbi, NULL },
         { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds, 2, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &dii, NULL, NULL },
-        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds, 3, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &dbi, NULL } };
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds, 3, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &dbi3, NULL } };
     UpdateDescriptorSets(dev, 4, wds, 0, NULL);
     VkPushConstantRange pcr = { VK_SHADER_STAGE_TASK_BIT_EXT, 0, 8 };
     VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &sl, 1, &pcr };
@@ -266,7 +275,6 @@ int main(int argc, char **argv) {
     VkRenderPassBeginInfo rbi = { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, NULL, rp, fb, { { 0, 0 }, { W, H } }, 0, NULL };
     CmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
     CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    uint32_t dyn = 0;
     CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pl, 0, 1, &ds, 1, &dyn);
     CmdPushConstants(cmd, pl, VK_SHADER_STAGE_TASK_BIT_EXT, 0, 8, &addr);
     CmdDrawMeshTasksEXT(cmd, 2, 1, 1);
