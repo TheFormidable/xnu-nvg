@@ -4774,7 +4774,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     int rc=heap_query(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?r->va_native:0)||q.ivc||
         q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||((!virt||sparse)&&q.data.alloc.memory!=in->memory)))||
-        (q.status&&q.data.alloc.memory!=in->memory)))rc=5;
+        (q.status&&q.data.alloc.memory!=in->memory&&!(fixed&&!in->memory))))rc=5;   /* B5: a refused fixed VA may echo a name RM never made */
     if(!rc&&!q.status){
         uint32_t obj=q.data.alloc.memory;
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;

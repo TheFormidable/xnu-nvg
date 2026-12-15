@@ -177,6 +177,9 @@ int main(void)
     CHECK(heap_fixed_va_profile(&a) == 0);
     a = mk(0xc11du, 0xa3000000u, 4, 0x870000, 65536); a.offset = 0xe000100000ull;   /* physical memory never at a fixed address */
     CHECK(heap_fixed_va_profile(&a) == 0);
+    a = mk(0xa0010u, 0xa2800000u, 4, 0x100000, 0); a.memory = 0; a.offset = 0xe000000000ull;   /* the imported host-visible VA, fixed */
+    a.range_begin = 0xe000000000ull; a.range_end = 0xffffffffffull;
+    CHECK(heap_fixed_va_profile(&a) == 1);
     printf("test_heap_profile: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

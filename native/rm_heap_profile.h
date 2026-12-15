@@ -238,6 +238,9 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
          * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
          * OS descriptor's pages with the coherency it records for them. */
         if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
+        /* B5 (K1 15-dic recover_probe): the VA of an imported host-visible export (OPAQUE_FD of a 0x400d heap): the same
+         * family with the default physicality (0xa2800000: PAGE_SIZE_4KB|LOCATION_PCI|WRITE_BACK), which the ICD cannot know */
+        if(a->attr2==4&&a->attr==0xa2800000u)return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
