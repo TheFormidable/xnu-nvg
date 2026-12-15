@@ -1,0 +1,40 @@
+HEAD 15afd80b
+a2n=0
+NVGMETAL_BUILD PASS 1c340bc138cb32ea ~/xnu-nvg-work/wt-vissum/build/vissum/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+guard rc=0
+xid=0 ws=159
+guard rc=0
+xid=0 ws=159
+== render
+pipeline stencil  ok
+stencil-export status 4 0.096 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0x985 stage=fragment words=01007985,00000006,0810e906,0003e600 (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 0)
+barycentrics   status 4 0.091 ms
+barycentrics: 0 of 4096 pixels wrong
+NVGMETAL_RENDER FAIL 251/252
+== render-mesh
+pipeline stencil  ok
+stencil-export status 4 0.089 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0x985 stage=fragment words=01007985,00000006,0810e906,0003e600 (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 0)
+barycentrics   status 4 0.066 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline mesh     ok
+mesh-resources status 4 0.127 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+NVGMETAL_RENDER FAIL 255/256
+guard rc=0
+xid=0 ws=159
+pipeline probe_simdmat ok
+simdmat  status 4 0.131 ms
+simdmat: 0 of 64 wrong
+NVGMETAL_COMPUTE PASS 29/29
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0x985 stage=fragment words=01007985,00000006,0810e906,0003e600 (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0x985 stage=fragment words=01007985,00000006,0810e906,0003e600 (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog

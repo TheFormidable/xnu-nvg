@@ -1,0 +1,5 @@
+vissum ronda 15, 2026-12-15: HEAD 15afd80b, NVGMETAL_BUILD PASS 1c340bc138cb32ea, caché vaciada
+render: FAIL pipeline rog: probe_vertex_big + probe_fragment_rog: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0x985 stage=fragment words=01007985,00000006,0810e906,0003e600 (-8) (areRasterOrderGroupsSupported 0)
+sin NVG_MESH: NVGMETAL_RENDER FAIL 251/252; NVG_MESH=1: FAIL 255/256 (solo rog)
+compute: simdmat 0 of 64 wrong; NVGMETAL_COMPUTE PASS 29/29
+Xid 0; guard rc=0; WindowServer pid 159
