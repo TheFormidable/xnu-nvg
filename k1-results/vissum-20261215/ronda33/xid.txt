@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 17:28:51.321 Df kernel[0:75d] [ 3173.380651]: NVRM: Xid (PCI:0000:01:00): 109, pid=8436, name=nvgmetal_render, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x33c062
