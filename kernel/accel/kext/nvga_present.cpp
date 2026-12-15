@@ -1334,6 +1334,29 @@ static OSObject *ps_txn_find(const void *txn, uint32_t *plane, bool *by_resource
     return found;
 }
 
+// 0.6.42 (gamma by the pipe): with the AGDC route CoreDisplay sends the LUT in display-pipe transactions, never through
+// IOFramebuffer::setGammaTable (K1 15-dic: gamma-commits 0 with nvgfbgamma=1). Where in IOAccelDisplayPipeTransaction2
+// (0x1b8 bytes on 24H241, interop/iofam2-24H241.json; IOAccelDisplayPipeGammaTable2 is 0x20) the table hangs is not known:
+// the first few transactions of each kind are logged raw, once per boot, so a K1 can find the field. Only the
+// transaction's own bytes are read; nothing it points to.
+#define PS_TXN_BYTES 0x1b8u
+static void ps_txn_dump(const void *txn, bool with_surface)
+{
+    static uint32_t dumped[2];
+    const uint32_t k = with_surface ? 1 : 0;
+    const uint32_t n = __atomic_fetch_add(&dumped[k], 1u, __ATOMIC_RELAXED);
+    if (n >= (with_surface ? 2u : 6u))
+        return;
+    const uint64_t *w = (const uint64_t *) txn;
+    for (uint32_t i = 0; i < PS_TXN_BYTES / 8; i += 4) {
+        uint64_t v[4] = { 0, 0, 0, 0 };
+        for (uint32_t j = 0; j < 4 && i + j < PS_TXN_BYTES / 8; j++)
+            v[j] = w[i + j];
+        IOLog("NVGA: txn-dump %s #%u +0x%03x: %016llx %016llx %016llx %016llx\n", with_surface ? "surface" : "no-surface", n,
+              i * 8, (unsigned long long) v[0], (unsigned long long) v[1], (unsigned long long) v[2], (unsigned long long) v[3]);
+    }
+}
+
 // A transaction NVGA cannot show is completed at once: answered with an error, the family keeps it in flight and the
 // pipe, and WindowServer behind it, waits on it for ever (K1 12-11: 8 transactions, then none).
 static nvga_ret_t ps_complete_now(struct nvga_pipe_state *s, const void *txn)
@@ -1385,6 +1408,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
                   slots, (unsigned) g_plane_pick, (unsigned long long) n);
     }
     s->last_slots = slots;
+    ps_txn_dump(txn, surf != nullptr);
     if (!surf) {   // nothing to scan out
         s->no_surface++;
         s->last_planes = seen;
