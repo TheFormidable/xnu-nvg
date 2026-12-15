@@ -1,0 +1,21 @@
+2026-12-15 16:19:30.905 Df WindowServer[159:fda3] [com.apple.xpc:connection] [0x7fb1baceb080] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-15 16:19:30.905 E  WindowServer[159:fda3] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-15 16:19:30.905 E  WindowServer[159:fda3] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-15 16:19:30.905 Df WindowServer[159:fda3] [com.apple.xpc:connection] [0x7fb1baceb080] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-15 16:19:30.905 Df WindowServer[159:fda3] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600003b719e0 event:2 result:0
+2026-12-15 16:19:31.941 Df WindowServer[159:fda3] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-15 16:19:31.941 Df WindowServer[159:fda3] [com.apple.xpc:connection] [0x7fb19b48aaa0] activating connection: mach=true listener=false peer=false name=com.apple.server.bluetooth.general.xpc
+2026-12-15 16:19:31.941 Df WindowServer[159:fda3] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600003b3afa0 event:0 result:0
+2026-12-15 16:19:38.953 A  WindowServer[159:ff98] (TCC) TCCAccessRequest() IPC
+2026-12-15 16:19:38.953 Df WindowServer[159:ff98] [com.apple.xpc:connection] [0x6000020094a0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-15 16:19:38.953 A  WindowServer[159:333] (TCC) TCCAccessRequest() IPC
+2026-12-15 16:19:38.957 Df WindowServer[159:ff98] [com.apple.xpc:connection] [0x6000020094a0] invalidated after the last release of the connection object
+2026-12-15 16:19:38.957 Df WindowServer[159:333] [com.apple.xpc:connection] [0x6000020794a0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-15 16:19:38.960 Df WindowServer[159:333] [com.apple.xpc:connection] [0x6000020794a0] invalidated after the last release of the connection object
+2026-12-15 16:19:51.680 A  WindowServer[159:1066b] (TCC) TCCAccessRequest() IPC
+2026-12-15 16:19:51.680 Df WindowServer[159:1066b] [com.apple.xpc:connection] [0x600002043de0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-15 16:19:51.681 A  WindowServer[159:333] (TCC) TCCAccessRequest() IPC
+2026-12-15 16:19:54.561 Df kernel[0:106f8] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3200000000 0x2
+2026-12-15 16:19:56.453 Df kernel[0:10724] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3300000000 0x2
+2026-12-15 16:19:57.622 Df kernel[0:10724] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3500000000 0x2
+2026-12-15 16:20:00.064 Df kernel[0:4bc5] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado

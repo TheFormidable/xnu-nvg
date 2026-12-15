@@ -1,0 +1,82 @@
+panic(cpu 0 caller 0xffffff801f937bda): Kernel trap at 0xffffff8023bca9af, type = 14=page fault, registers:
+CR0: 0x000000008001003b, CR2: 0x0000000000000000, CR3: 0x000000002f6c2000, CR4: 0x00000000003406e0
+RAX: 0xffffff908c93b718, RBX: 0xffffffd3dfbd7920, RCX: 0xffffff908c93b770, RDX: 0x0000000000000000
+RSP: 0xffffffd3dfbd78f0, RBP: 0xffffffd3dfbd78f0, RSI: 0x0000000000d5f150, RDI: 0xffffff908c93b718
+R8:  0x0000000000000008, R9:  0xffffff80246c5070, R10: 0x0000000000f8f965, R11: 0x0000000000000000
+R12: 0xffffffd7ef7d6010, R13: 0xffffff80246ae310, R14: 0xffffff908c93b718, R15: 0xffffff9a1c8e1128
+RFL: 0x0000000000010286, RIP: 0xffffff8023bca9af, CS:  0x0000000000000008, SS:  0x0000000000000010
+Fault CR2: 0x0000000000000000, Error code: 0x0000000000000000, Fault CPU: 0x0, PL: 0, VF: 1
+
+Panicked task 0xffffff9089c53980: 227 threads: pid 0: kernel_task
+Backtrace (CPU 0), panicked thread: 0xffffff8bbd575598, Frame : Return Address
+0xffffffd3dfbd7190 : 0xffffff801f7d18a1 mach_kernel : _handle_debugger_trap + 0x4c1
+0xffffffd3dfbd71e0 : 0xffffff801f948426 mach_kernel : _kdp_i386_trap + 0x126
+0xffffffd3dfbd7220 : 0xffffff801f93757c mach_kernel : _kernel_trap + 0x75c
+0xffffffd3dfbd72e0 : 0xffffff801f766971 mach_kernel : _return_from_trap + 0xc1
+0xffffffd3dfbd7300 : 0xffffff801f7d1b97 mach_kernel : _DebuggerTrapWithState + 0x67
+0xffffffd3dfbd7400 : 0xffffff801f7d121b mach_kernel : _panic_trap_to_debugger + 0x1fb
+0xffffffd3dfbd7470 : 0xffffff801ffd0c2d mach_kernel : _panic + 0x81
+0xffffffd3dfbd7560 : 0xffffff801f937bda mach_kernel : _sync_iss_to_iks + 0x3fa
+0xffffffd3dfbd7720 : 0xffffff801f937789 mach_kernel : _kernel_trap + 0x969
+0xffffffd3dfbd77e0 : 0xffffff801f766971 mach_kernel : _return_from_trap + 0xc1
+0xffffffd3dfbd7800 : 0xffffff8023bca9af com.theformidable.xnu-nvg.NVGRM : _objDynamicCastById_IMPL + 0xf
+0xffffffd3dfbd78f0 : 0xffffff8023bda91e com.theformidable.xnu-nvg.NVGRM : _serverShareIterNext + 0x3e
+0xffffffd3dfbd7910 : 0xffffff80239aab88 com.theformidable.xnu-nvg.NVGRM : _kdispNotifyEvent_IMPL + 0x98
+0xffffffd3dfbd7990 : 0xffffff80239a7b49 com.theformidable.xnu-nvg.NVGRM : _kheadHandleRgSemIntr_v04_01 + 0xe9
+0xffffffd3dfbd7a00 : 0xffffff80239ab45b com.theformidable.xnu-nvg.NVGRM : _kdispServiceLowLatencyIntrs_KERNEL + 0x1eb
+0xffffffd3dfbd7aa0 : 0xffffff80237e95ea com.theformidable.xnu-nvg.NVGRM : _osInterruptPending + 0x26a
+0xffffffd3dfbd7e10 : 0xffffff80237e9336 com.theformidable.xnu-nvg.NVGRM : _osIsr + 0x66
+0xffffffd3dfbd7e50 : 0xffffff80237e9d55 com.theformidable.xnu-nvg.NVGRM : _rm_isr + 0x35
+0xffffffd3dfbd7e70 : 0xffffff8023bdea66 com.theformidable.xnu-nvg.NVGRM : _gpu_interrupt + 0x56
+0xffffffd3dfbd7ea0 : 0xffffff8023be2219 com.theformidable.xnu-nvg.NVGRM : __ZL10irq_actionP8OSObjectP22IOInterruptEventSourcei + 0x39
+0xffffffd3dfbd7ed0 : 0xffffff801fefb6a2 mach_kernel : __ZN22IOInterruptEventSource12checkForWorkEv + 0x122
+0xffffffd3dfbd7f20 : 0xffffff801fef9ebe mach_kernel : __ZN10IOWorkLoop15runEventSourcesEv + 0xee
+0xffffffd3dfbd7f60 : 0xffffff801fef9517 mach_kernel : __ZN10IOWorkLoop10threadMainEv + 0x47
+0xffffffd3dfbd7fa0 : 0xffffff801f76619e mach_kernel : _call_continuation + 0x2e
+      Kernel Extensions in backtrace:
+         com.theformidable.xnu-nvg.NVGRM(620.70.6)[72E9FCBD-2F5F-3533-A06A-C33230CEAA65]@0xffffff80237ce000->0xffffff8024942fff
+            dependency: com.apple.iokit.IOPCIFamily(2.9)[D246EB6B-D3B9-3332-BE4F-1BB29123D2FD]@0xffffff8021c88000->0xffffff8021cbcfff
+
+Process name corresponding to current thread (0xffffff8bbd575598): kernel_task
+Boot args: -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 
+
+Mac OS version:
+24H241
+
+Kernel version:
+Darwin Kernel Version 24.6.0: Sun Oct 11 23:36:58 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_X86_64
+Kernel UUID: 747934E9-FD01-36AB-8E97-06A578AB22F9
+roots installed: 0
+KernelCache slide: 0x000000001f400000
+KernelCache base:  0xffffff801f600000
+Kernel slide:      0x000000001f4e8000
+Kernel text base:  0xffffff801f6e8000
+__HIB  text base: 0xffffff801f500000
+System model name: MacPro7,1 (Mac-27AD2F918AE68F61)
+System shutdown begun: NO
+Panic diags file available: YES (0x0)
+Hibernation exit count: 0
+
+System uptime in nanoseconds: 2195968992631
+Last Sleep:           absolute           base_tsc          base_nano
+  Uptime  : 0x000001ff49f3a87b
+  Sleep   : 0x0000000000000000 0x0000000000000000 0x0000000000000000
+  Wake    : 0x0000000000000000 0x000000115371ef64 0x0000000000000000
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Zone info:
+  Zone map: 0xffffff8087c2e000 - 0xffffffa087c2e000
+  . PGZ   : 0xffffff8087c2e000 - 0xffffff808bc2f000
+  . VM    : 0xffffff808bc2f000 - 0xffffff8557f61000
+  . RO    : 0xffffff8557f61000 - 0xffffff86f15d1000
+  . GEN0  : 0xffffff86f15d1000 - 0xffffff8bbd903000
+  . GEN1  : 0xffffff8bbd903000 - 0xffffff9089c35000
+  . GEN2  : 0xffffff9089c35000 - 0xffffff9555f67000
+  . GEN3  : 0xffffff9555f67000 - 0xffffff9a2229a000
+  . DATA  : 0xffffff9a2229a000 - 0xffffffa087c2e000
+  Metadata: 0xffffffc08807e000 - 0xffffffc0a807e000
+  Bitmaps : 0xffffffc0a807e000 - 0xffffffc0ae07e000
+  Extra   : 0 - 0
+
+
+
+

@@ -1,0 +1,13 @@
+CHECK SKIP AIR S6 — rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): rog: 3840 of 4096 texels not 8 (first 6)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein: 0 of 1024 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 44/44)
+CHECK FAIL AIR S10 — audit.metal rc=1: AIRPIPES FAIL 8/10; a_lod            fragment refused: render pipeline : airpipes_vs + a_lod: nvg_shader: graphics S3 state: an opcode no disassembled NVuc has shown (nvg_s3_opclass.h), 0xf69 stage=fragment words=00037f6
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 5/5
+CHECK FAIL AIR M36 — rc=1: NVGMETAL_RT FAIL 15/16

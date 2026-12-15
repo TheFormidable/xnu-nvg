@@ -1,0 +1,400 @@
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107c4] [com.apple.bluetooth:PacketLogger.HCI] Watch for calendar changes
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] loading fENAppHasLoggingEntitlement:0 fRequireENLoggingProfileOnInternal:0 fInsecureDatabasePath:0
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107ca] [com.apple.xpc:connection] [0x7fa6a8910060] activating connection: mach=true listener=false peer=false name=com.apple.corewlan-xpc
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Core] liveTracing:disabled fileTracing:disabled hciLiteLogging:disabled
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Core] Set HCI config raw:0 HID:0 developerEnableHIDLogging:0 size:4997400 files:3 liveTracing:0 fileTracing:0 timesync:0 logENPackets:0 hciLiteLogging:0
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107cc] [com.apple.bluetooth:PacketLogger.HCI] Change HCI config settings to rawAudio:disabled->disabled HID:disabled->disabled fileSize:4MB->4MB #ofTraces:3->3 liveHCI:disabled->disabled fileHCI:disabled->disabled audioTimeSync:disabled->disabled gEnableENPacketLogging:disabled->disabled hciLiteLogging:disabled->disabled
+2026-12-15 16:20:02.931 Df bluetoothd[13485:107cc] [com.apple.bluetooth:PacketLogger.HCI] Setting skipAuth 0->0
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] check Vendor build (null) Vendor 0 0
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107cc] [com.apple.bluetooth:PacketLogger.HCI] Stop and rotate logging
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Core] Successfully stopped HCI tracing
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] BT chip support for Controller Scan Rx Stats : disabled
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] support for Get Scan Stats is disabled
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.BTDaemon] Identification - OS build last <private>, current <private>
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8b0af90] activating connection: mach=true listener=false peer=false name=com.apple.WirelessCoexManager
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.HID] void BT::HIDProfile::processPendingTrustedPairings() - user not logged in, aborting
+2026-12-15 16:20:02.933 Df bluetoothd[13485:107c4] (MobileKeyBag) <private>
+2026-12-15 16:20:02.933 A  airportd[173:10784] (Security) SecKeyVerifySignature
+2026-12-15 16:20:02.933 A  bluetoothd[13485:107c4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-15 16:20:02.934 A  airportd[173:10784] (Security) SecTrustEvaluateIfNecessary
+2026-12-15 16:20:02.934 A  bluetoothd[13485:107c4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-15 16:20:02.934 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] No keys in device cache, creating a new directory for CFPrefs for com.apple.MobileBluetooth.devices
+2026-12-15 16:20:02.934 A  bluetoothd[13485:107c4] (CoreFoundation) Flushing Cached Preferences Data
+2026-12-15 16:20:02.934 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Accessory] getCrashAnalyticsSamplingRate: Returning 0.100000
+2026-12-15 16:20:02.934 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Accessory] setW1Logging: isTimeStampPeriodicallyEnabled = 0, isDisableDiagnosticsPeriodicallyEnabled = 0, module = 1023, level = 8, log_interval = 100000, power_logging_interval = 0, isCrashLoggingDisabled = 0
+2026-12-15 16:20:02.934 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] DeviceManager init, system already unlocked, allow read/write device settings
+2026-12-15 16:20:02.934 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Device Database has been updated, update device info for all paired devices
+2026-12-15 16:20:02.934 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Accessory] setAccessoryLogging: module = 255, level = 2, submodule = 0, device = 255
+2026-12-15 16:20:02.934 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.FastconnectACL] BBFC TimeLogging is disabled
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Model: x86_64, Version: Versión 15.8.3 (Compilación 24H241), Manufacturer: Apple Inc.
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] /AppleInternal/Library/BuildRoots/4~CcKzugCkrD3AS4xOOTywT_77T7-chOQcl_kOE-U/Library/Caches/com.apple.xbs/Sources/MobileBluetooth/Server/core/LocalDevice.mm
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Creating XPCServiceConnection to com.apple.BTServer.cloudpairing
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] User ID for service com.apple.BTServer.cloudpairing is 501
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Setting up SCDynamic User event listener for service com.apple.BTServer.cloudpairing
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] About to set UID 501 to connection com.apple.BTServer.cloudpairing is connection status close
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Successfully set UID 501 to connection com.apple.BTServer.cloudpairing
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Master Key Root with localAddress 0x0
+2026-12-15 16:20:02.935 Df airportd[173:10784] [com.apple.xpc:connection] [0x7fa55b80bf30] activating connection: mach=false listener=false peer=true name=com.apple.corewlan-xpc.peer[13485].0x7fa55b80bf30
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Master Key Root
+2026-12-15 16:20:02.935 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.935 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.securityd:secitemratelimit] Not internal release, disabling SIRL
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.securityd:thread-local-client-debug] SecSecurityClientGet new thread!
+2026-12-15 16:20:02.935 Df airportd[173:107a1] [com.apple.WiFiManager:] [corewifi] BEGIN REQ [GET INTF NAMES] (pid=13485 proc=bluetoothd bundleID=com.apple.bluetoothd codesignID=com.apple.bluetoothd service=com.apple.corewlan-xpc qos=25 intf=(null) uuid=A0942 info=(null))
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.securityd:keychain] Enabling System Keychain Always due to platform
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a88101b0] activating connection: mach=true listener=false peer=false name=com.apple.securityd.xpc
+2026-12-15 16:20:02.935 Df airportd[173:107a1] [com.apple.WiFiManager:] [corewifi] @[2176.787197] -[CWFXPCRequestProxy __apple80211WithVirtualInterfaceRole:parentInterfaceName:] (CWFXPCRequestProxy.m:4044) Failed to match cached interface (role=undefined/infra parent=(null))
+2026-12-15 16:20:02.935 Df airportd[173:107a1] [com.apple.WiFiManager:] [corewifi] @[2176.787203] -[CWFXPCRequestProxy __apple80211WithVirtualInterfaceRole:parentInterfaceName:] (CWFXPCRequestProxy.m:4044) Failed to match cached interface (role=undefined/infra parent=(null))
+2026-12-15 16:20:02.935 Df airportd[173:107a1] [com.apple.WiFiManager:] [corewifi] @[2176.787204] [iflist] No WiFi matching interface exists, refreshing interface list (name=(null), role=undefined/infra, uuid=A0942)
+2026-12-15 16:20:02.935 Df launchd[1:f5c8] [system:] failed lookup: name = com.apple.securityd.xpc, requestor = bluetoothd[13485], error = 3: No such process
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a88101b0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a88101b0] invalidated after a failed init
+2026-12-15 16:20:02.935 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) Apple80211GetIfListCopy: @[2176.787298] enter
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) _getIfListCopy: enter @[2176.787300]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) _getIfListCopy/  7909: @[2176.787367] getifaddrs nInterfaces[ 20], count[  0]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) _getIfListCopy: @[2176.787370] exit -3903/0xfffff0c1, total time [0.000070], ifCount[0]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) Apple80211GetIfListCopy: @[2176.787371] exit -3903/0xfffff0c1, ifCount[0]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) Apple80211GetVirtualIfListCopy: @[2176.787372] enter
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) _getIfListCopy: enter @[2176.787373]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) _getIfListCopy/  7909: @[2176.787419] getifaddrs nInterfaces[ 20], count[  0]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) _getIfListCopy: @[2176.787421] exit -3903/0xfffff0c1, total time [0.000048], ifCount[0]
+2026-12-15 16:20:02.935 Df airportd[173:10784] (IO80211) Apple80211GetVirtualIfListCopy: @[2176.787422] exit -3903/0xfffff0c1, ifCount[0]
+2026-12-15 16:20:02.936 Df bluetoothd[13485:107c4] [com.apple.securityd:storagemgr] using system preferences
+2026-12-15 16:20:02.936 Df bluetoothd[13485:107c4] [com.apple.securityd:storagemgr] using system preferences
+2026-12-15 16:20:02.936 A  bluetoothd[13485:107c4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-15 16:20:02.936 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.Coex] Setting up ReTry Timer to ensure WiFi is up
+2026-12-15 16:20:02.936 Df bluetoothd[13485:107c4] [com.apple.securityd:MDSStaticDatabase] [updateDataBases]: Databases already exist; Nothing to Update
+2026-12-15 16:20:02.940 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] _BTKCGetDataCopy returned -25300
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] readCloudMasterKeys res = -65004, 0
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.MagicPairing] Cloud master keys are not available in storage
+2026-12-15 16:20:02.940 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.940 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.MagicPairing] read device list result 0, pairedDev list size = 0
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud FC IRK with localAddress 0x0
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud FC IRK
+2026-12-15 16:20:02.940 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.940 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.940 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] _BTKCGetDataCopy returned -25300
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.MagicPairing] Cloud master IRK and address are not available in storage
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.MagicPairing] statedump: ----------------- Magic Pairing Manager ------------------
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.MagicPairing] statedump: Magic Paired devices:
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.MagicPairing] statedump: MagicPairingManager: SignedIn: 0, loginID: <mask.hash: 'Zh5Bdq1X3yFppTDf2SDW4A=='>
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.CloudPairing] Registered listener = 0x7fa6a8a04ec8
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service handsfree
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "Handsfree Gateway" profile in HandsfreeService
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service HID
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "HID Host" profile in HidService
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service A2DP
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "A2DP Source" profile in A2DPService
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service Remote
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "AVRCP Target" profile in RemoteService
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service Braille
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "Braille" profile in BrailleService
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service LE Audio
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "LE Audio" profile in LEAService
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service AACP Client
+2026-12-15 16:20:02.940 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] PurpleLocation::useRegulatoryDomainForCountryCode() -- enabled = TRUE -- overrideEnabled = FALSE -- returning TRUE
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "AACP Client" profile in AACPService
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service GATT
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.XPC] Creating XPCServiceConnection to com.apple.BTServer.cloudpairing
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "GATT" profile in GATTService
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Supporting service Serial Port
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.XPC] User ID for service com.apple.BTServer.cloudpairing is 501
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.XPC] Setting up SCDynamic User event listener for service com.apple.BTServer.cloudpairing
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.SerialPort] Registering Serial Port Service
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registering "Serial Port" profile in SerialPortService
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][start] -- entering -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][Setup] -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.XPC] About to set UID 501 to connection com.apple.BTServer.cloudpairing is connection status close
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.XPC] Successfully set UID 501 to connection com.apple.BTServer.cloudpairing
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] bluetoothd: calling IOServiceOpen() -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] bluetoothd created a UserClient to IOBluetoothHCIController successfully
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] bluetoothd set up asynchronous notification from Bluetooth kernel (IOBluetoothHCIController) successfully
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Stack.UNKNOWN] [GetPrintDebugNvramSetting] Unable to get DebugBluetoothHIDShim from nvram
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Setting up SCDynamicStore
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Registered notification keys for PAN preferences
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [setupDynamicStoreLink] gConsoleUserID = 501
+2026-12-15 16:20:02.941 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] SystemSettings::isROMBoot false
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Stack.UNKNOWN] OI_HCI_SetIsROMBoot 0
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTRBOffTrap] -- entering -- HIDShim
+2026-12-15 16:20:02.941 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTRBOffTrap] -- IOConnectTrap0 (kSetBTRBOffTrapID) returned 0xE00002C7 error -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTRBOffTrap] -- exiting -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTLPOffTrap] -- entering -- HIDShim
+2026-12-15 16:20:02.941 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][kSetBTLPOffTrapID] -- IOConnectTrap0 (kSetBTLPOffTrapID) returned 0xE00002C7 error -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTLPOffTrap] -- exiting -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTRSTrap] -- entering -- HIDShim
+2026-12-15 16:20:02.941 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTRSTrap] -- IOConnectTrap0 (kSetBTRSTrapID) returned 0xE00002C7 error -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [MacUserClient][SetBTRSTrap] -- exiting -- HIDShim
+2026-12-15 16:20:02.941 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] [StackManager][initialize] -- Start IOBluetoothFamily's 30 seconds heart beat notification
+2026-12-15 16:20:02.942 E  bluetoothd[13485:107c4] [com.apple.libsqlite3:logging] volume does not support data protection, stripping SQLITE_OPEN_FILEPROTECTION_* flags
+2026-12-15 16:20:02.942 E  bluetoothd[13485:107c4] [com.apple.libsqlite3:logging] volume does not support data protection, stripping SQLITE_OPEN_FILEPROTECTION_* flags
+2026-12-15 16:20:02.943 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE] Current 'paired devices' cache version is: up-to-date (v2)
+2026-12-15 16:20:02.943 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE] Successfully loaded 'paired devices' cache from disk
+2026-12-15 16:20:02.943 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE] Paired device cache contains 0 device(s)
+2026-12-15 16:20:02.943 E  bluetoothd[13485:107c4] [com.apple.libsqlite3:logging] volume does not support data protection, stripping SQLITE_OPEN_FILEPROTECTION_* flags
+2026-12-15 16:20:02.943 E  bluetoothd[13485:107c4] [com.apple.libsqlite3:logging] volume does not support data protection, stripping SQLITE_OPEN_FILEPROTECTION_* flags
+2026-12-15 16:20:02.943 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE] Current 'other devices' cache version is: up-to-date (v2)
+2026-12-15 16:20:02.943 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE] Successfully loaded 'other devices' cache from disk
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE] Unpaired device cache contains 0 connected device(s) and 0 seen device(s)
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Creating XPCServiceConnection to com.apple.BTServer.le
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Creating XPCServiceConnection to com.apple.BTServer.le.agent
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Opening connection to com.apple.BTServer.le for UID 0
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a892cec0] activating connection: mach=true listener=false peer=false name=com.apple.BTServer.le
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] User ID for service com.apple.BTServer.le.agent is 501
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Setting up SCDynamic User event listener for service com.apple.BTServer.le.agent
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] About to set UID 501 to connection com.apple.BTServer.le.agent is connection status close
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Successfully set UID 501 to connection com.apple.BTServer.le.agent
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] We can have up to 475 paired devices, 100 synced LE devices
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Setting diagnositcs mode to 0
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] readRootKeys diagnostics mode:0
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Identity Root with localAddress 0x0
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Identity Root
+2026-12-15 16:20:02.944 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.944 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.944 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.948 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8a0a910] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-15 16:20:02.948 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Encryption Root with localAddress 0x0
+2026-12-15 16:20:02.948 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Encryption Root
+2026-12-15 16:20:02.948 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.948 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.948 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.948 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.948 Df bluetoothd[13485:107cb] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-15 16:20:02.949 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Private Key Root with localAddress 0x0
+2026-12-15 16:20:02.949 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Private Key Root
+2026-12-15 16:20:02.949 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.949 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.949 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.949 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.950 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Public Key Root with localAddress 0x0
+2026-12-15 16:20:02.950 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Public Key Root
+2026-12-15 16:20:02.950 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.950 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.950 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.950 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Nonce Root with localAddress 0x0
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Nonce Root
+2026-12-15 16:20:02.951 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.951 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Identity Root Key with localAddress 0x0
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCSetData final cfstring Identity Root Key
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] updating keychain data for device Identity Root Key
+2026-12-15 16:20:02.951 A  bluetoothd[13485:107c4] (Security) SecItemUpdate
+2026-12-15 16:20:02.951 A  bluetoothd[13485:107c4] (Security) SecItemUpdate_ios
+2026-12-15 16:20:02.951 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.953 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.954 Df bluetoothd[13485:107c4] [com.apple.securityd:atomicfile] 0x7fa6a8a0d5e0 commited /Library/Keychains/System.keychain.sb-a643c6fe-4iyNPe to /Library/Keychains/System.keychain
+2026-12-15 16:20:02.955 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Local Device Static Random Address with localAddress 0x0
+2026-12-15 16:20:02.955 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Local Device Static Random Address
+2026-12-15 16:20:02.955 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.955 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.955 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.956 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] _BTKCGetDataCopy returned -25300
+2026-12-15 16:20:02.956 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] Generating new local static random
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Non Connectable identity address with localAddress 0x0
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Non Connectable identity address
+2026-12-15 16:20:02.956 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.956 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Non Connectable identity root with localAddress 0x0
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Non Connectable identity root
+2026-12-15 16:20:02.956 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.956 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.956 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.957 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.957 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] IRK=<private> DHK=<private> IR=<private> ER=<private> fLocalStaticRandomAddress:<private>
+2026-12-15 16:20:02.957 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses CT TKPeriod with localAddress 0x0
+2026-12-15 16:20:02.957 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring CT TKPeriod
+2026-12-15 16:20:02.957 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.957 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.957 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.957 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.958 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses CT TEK BUFF V2 LEN with localAddress 0x0
+2026-12-15 16:20:02.958 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring CT TEK BUFF V2 LEN
+2026-12-15 16:20:02.958 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.958 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.958 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.958 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.959 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.959 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] Failed to query keychain with result -25300
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] Found 0 paired LE devices in local keychain
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] Found 0 paired LE devices in synced keychain, total paired LE devices 0
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] skipping synchronized keychain read since this is not a phone.
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Support for Adjusting LE Instant Factor is enabled: No (hw No override No)
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] support for Get Scan Stats is disabled
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Support for LE Connection Prioritization is disabled (hw capability NO)
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] ScanAllowList is disabled
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] ScanDenyList is disabled
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8a0c7f0] activating connection: mach=true listener=true peer=false name=com.apple.alarm
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Scan] Reset BLE Scan Configuration Stat
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Scan] Reset BLE Scan Stat
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Scan] Reset ScanCore BLE Connection Scan Stat
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] BT chip support for Low Power Scan with Limited RSSI Reading: disabled
+2026-12-15 16:20:02.959 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] support for Low Power Scan with Limited RSSI Reading disabled
+2026-12-15 16:20:02.960 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.GATT] Creating real DIS entry
+2026-12-15 16:20:02.960 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.App] System Keybag was unlocked, boot time is 2176 sec
+2026-12-15 16:20:02.960 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.AppRestoration] Reading state restoration data after unlock at <private>
+2026-12-15 16:20:02.961 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.AppRestoration] No restoration data to read
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] ConnectionScanAllowList is disabled
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] ConnectionScanDenyList is disabled
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.App] AppRestorationEnable is Enabled
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:SensorTracking] LeSensorTrackingManager: initialize
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Sending 'session attached' event for session "com.apple.bluetooth.Server.FastconnectACL"
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Attached session for "com.apple.bluetooth.Server.FastconnectACL" with session: 0x7fa6a893c030, session handle: 0xcde50000
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.FastConnect] Source supported profiles = 180019
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a891c9b0] activating connection: mach=true listener=true peer=false name=com.apple.BTAudioHALPlugin.xpc
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107ca] [com.apple.xpc:connection] [0x7fa6a8810470] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.bluetooth:Server.Audio] AudioDeviceManager received new xpc connection from 0x7fa6a8a0b000
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc:connection] [0x7fa6a8a0b000] activating connection: mach=false listener=false peer=true name=com.apple.BTAudioHALPlugin.xpc.peer[188].0x7fa6a8a0b000
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] TTRUIDisabledByUser 0
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.xpc.activity:Client] xpc_activity_register: com.apple.Bluetooth.Analytics, criteria: dictionary
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8a0bf20] activating connection: mach=true listener=true peer=false name=com.apple.xpc.activity
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107ca] [com.apple.xpc:connection] [0x7fa6a8b18d70] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107ca] [com.apple.xpc:connection] [0x7fa6a8b18d70] Channel could not return listener port.
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc:connection] [0x7fa6a8810830] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7fa6a8b18d70.peer[132].0x7fa6a8810830
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107ca] [com.apple.bluetooth:Server.BandSwitchManager] void BT::BandSwitchManager::addEventListener(BandSwitchManagerListener *)
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.xpc.activity:Client] _xpc_activity_register: com.apple.Bluetooth.Analytics (0x7fa6a8a10a90), 0
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.xpc.activity:Client] xpc_activity_set_criteria: com.apple.Bluetooth.Analytics (0x7fa6a8a10a90), dict
+2026-12-15 16:20:02.961 E  bluetoothd[13485:107ca] [com.apple.bluetooth:Server.Audio] Stack not started, cannot register for role change callbacks
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc.activity:Client] xpc_activity_set_criteria, lower half: com.apple.Bluetooth.Analytics (0x7fa6a8a10a90), dict
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc.activity:Client] _xpc_activity_set_criteria: com.apple.Bluetooth.Analytics (0x7fa6a8a10a90), dict
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] HID latency anomaly threshold bin index is 7 for <private>
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc.activity:Client] _xpc_activity_set_criteria: xpc_set_event com.apple.Bluetooth.Analytics, 1
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] readBTPowerStateMonitorNumOfDays : numOfDays = 0
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Core] Beginning asynchronous power init
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Core] Booting chipset
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.XPC] Creating XPCServiceConnection to com.apple.BlueTool
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.PipeMgr] Creating nexus with NEXUS_ATTR_SLOT_BUF_SIZE: 2048, NEXUS_ATTR_RX_RINGS: 1, NEXUS_ATTR_TX_RINGS: 1, NEXUS_ATTR_TX_SLOTS: 32, NEXUS_ATTR_RX_SLOTS: 32
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Creating XPCServiceConnection to com.apple.bluetoothUIServer
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] User ID for service com.apple.bluetoothUIServer is 501
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Setting up SCDynamic User event listener for service com.apple.bluetoothUIServer
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc.activity:Client] xpc_activity_set_criteria: com.apple.Bluetooth.Analytics (0x7fa6a8a10a90), setting state now to 1
+2026-12-15 16:20:02.961 Df bluetoothd[13485:107cb] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.Bluetooth.Analytics (0x7fa6a8a10a90), 1
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] About to set UID 501 to connection com.apple.bluetoothUIServer is connection status close
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Successfully set UID 501 to connection com.apple.bluetoothUIServer
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Coex] Checking in with WCM
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.BTDaemon] Bluetooth Daemon: Country code changed: XZ
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Coex] Bandwidth: Sending 32bit hex value 0x00000000 to UCM. ActiveNonAudioTasks 0x00000000, ActiveAudioTask is 0x0000, BTLoadValue sent was 0x00 actual decimal btload value 0, HighConnections bits 20-21 value 0, IrregularConnections bits 22-23 value 0, NormalConnection bits 24-25 0, numLeConnections = 0, numClassicHids = 0
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.BandSwitchManager] EnableHRB 1, forceSupportHRB 0
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.BandSwitchManager] BandSwitchManager: Did not init as Chipset isn't supported
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] readRootKeys diagnostics mode:0
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Identity Root with localAddress 0x0
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Identity Root
+2026-12-15 16:20:02.962 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.962 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.Core] PowerAssertionHistory push time:819062402.92 source:BLUETOOL event:Create com.apple.bluetooth.bluetool.script ID:000083EE
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.TimeLine.Power] Creating com.apple.bluetooth.bluetool.script
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107cc] [com.apple.bluetooth:Server.XPC] Opening connection to com.apple.BlueTool for UID 0
+2026-12-15 16:20:02.962 Df bluetoothd[13485:107cc] [com.apple.xpc:connection] [0x7fa6a7f2c530] activating connection: mach=true listener=false peer=false name=com.apple.BlueTool
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool:] internal event: WILL_SPAWN, code = 0
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool:] service state: spawn scheduled
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool:] service state: spawning
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool:] launching: ipc (mach)
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool [13488]:] xpcproxy spawned with pid 13488
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool [13488]:] internal event: SPAWNED, code = 0
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool [13488]:] service state: xpcproxy
+2026-12-15 16:20:02.962 Df launchd[1:10579] [system/com.apple.BlueTool [13488]:] internal event: SOURCE_ATTACH, code = 0
+2026-12-15 16:20:02.963 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Encryption Root with localAddress 0x0
+2026-12-15 16:20:02.963 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Encryption Root
+2026-12-15 16:20:02.963 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.963 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.963 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.963 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.963 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Private Key Root with localAddress 0x0
+2026-12-15 16:20:02.963 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Private Key Root
+2026-12-15 16:20:02.964 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.964 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.964 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.964 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.964 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Public Key Root with localAddress 0x0
+2026-12-15 16:20:02.964 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Public Key Root
+2026-12-15 16:20:02.964 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.964 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.964 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.965 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.965 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Cloud Nonce Root with localAddress 0x0
+2026-12-15 16:20:02.965 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Cloud Nonce Root
+2026-12-15 16:20:02.965 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.965 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.965 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.965 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.966 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Identity Root Key with localAddress 0x0
+2026-12-15 16:20:02.966 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCSetData final cfstring Identity Root Key
+2026-12-15 16:20:02.966 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] updating keychain data for device Identity Root Key
+2026-12-15 16:20:02.966 A  bluetoothd[13485:107c4] (Security) SecItemUpdate
+2026-12-15 16:20:02.966 A  bluetoothd[13485:107c4] (Security) SecItemUpdate_ios
+2026-12-15 16:20:02.966 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.966 Df launchd[1:f5c8] [system/com.apple.BlueTool [13488]:] service state: running
+2026-12-15 16:20:02.966 Df launchd[1:f5c8] [system/com.apple.BlueTool [13488]:] internal event: INIT, code = 0
+2026-12-15 16:20:02.966 Df launchd[1:f5c8] [system/com.apple.BlueTool [13488]:] Successfully spawned BlueTool[13488] because ipc (mach)
+2026-12-15 16:20:02.967 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.968 Df launchd[1:10579] [pid/13488 [BlueTool]:] uncorking exec source upfront
+2026-12-15 16:20:02.968 Df launchd[1:10579] [pid/13488 [BlueTool]:] created
+2026-12-15 16:20:02.969 Df bluetoothd[13485:107c4] [com.apple.securityd:atomicfile] 0x7fa6a893b4b0 commited /Library/Keychains/System.keychain.sb-a643c6fe-Q9V1hR to /Library/Keychains/System.keychain
+2026-12-15 16:20:02.970 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Local Device Static Random Address with localAddress 0x0
+2026-12-15 16:20:02.970 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Local Device Static Random Address
+2026-12-15 16:20:02.970 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.970 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.970 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.970 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] _BTKCGetDataCopy returned -25300
+2026-12-15 16:20:02.970 E  bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] Generating new local static random
+2026-12-15 16:20:02.970 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Non Connectable identity address with localAddress 0x0
+2026-12-15 16:20:02.970 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Non Connectable identity address
+2026-12-15 16:20:02.970 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.970 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.971 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.971 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.971 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses Non Connectable identity root with localAddress 0x0
+2026-12-15 16:20:02.971 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring Non Connectable identity root
+2026-12-15 16:20:02.971 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.971 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.971 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.971 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.972 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.LE.Security] IRK=<private> DHK=<private> IR=<private> ER=<private> fLocalStaticRandomAddress:<private>
+2026-12-15 16:20:02.972 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses CT TKPeriod with localAddress 0x0
+2026-12-15 16:20:02.972 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring CT TKPeriod
+2026-12-15 16:20:02.972 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.972 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.972 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.972 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.973 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _concateBTAddresses CT TEK BUFF V2 LEN with localAddress 0x0
+2026-12-15 16:20:02.973 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Security] MUC - _BTKCGetDataCopy final cfstring CT TEK BUFF V2 LEN
+2026-12-15 16:20:02.973 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching
+2026-12-15 16:20:02.973 A  bluetoothd[13485:107c4] (Security) SecItemCopyMatching_ios
+2026-12-15 16:20:02.973 Df bluetoothd[13485:107c4] [com.apple.securityd:SecCritical] Failed to talk to secd after 4 attempts.
+2026-12-15 16:20:02.973 Df bluetoothd[13485:107c4] [com.apple.securityd:integrity] keychain blob version does not support integrity
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Registering XPC service "com.apple.server.bluetooth.le.att.xpc"
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8810db0] activating connection: mach=true listener=true peer=false name=com.apple.server.bluetooth.le.att.xpc
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Registering XPC service "com.apple.server.bluetooth.le.pipe.xpc"
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8c0dc60] activating connection: mach=true listener=true peer=false name=com.apple.server.bluetooth.le.pipe.xpc
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Registering XPC service "com.apple.server.bluetooth.general.xpc"
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a0804320] activating connection: mach=true listener=true peer=false name=com.apple.server.bluetooth.general.xpc
+2026-12-15 16:20:02.974 A  bluetoothd[13485:107cb] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.XPC] Registering XPC service "com.apple.server.bluetooth.classic.xpc"
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.xpc:connection] [0x7fa6a8b2e4a0] activating connection: mach=true listener=true peer=false name=com.apple.server.bluetooth.classic.xpc
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.bluetooth:WirelessProximity] STARTED WIPROX DAEMON
+2026-12-15 16:20:02.974 Df bluetoothd[13485:107c4] [com.apple.bluetooth:WirelessProximity] WPDaemon macOS 15.8 (24H232) (WirelessProximity-186.4.0.8) (Release) built on 2026-11-02 21:23:55
+2026-12-15 16:20:02.974 Df bluetoothd[13485:1080d] [com.apple.bluetooth:CBDaemonServer] Activate
+2026-12-15 16:20:02.974 Df bluetoothd[13485:1080d] [com.apple.bluetooth:CBDaemonServer] Stack controller start
+2026-12-15 16:20:02.974 Df bluetoothd[13485:1080d] [com.apple.bluetooth:CBStackController] Activate
+2026-12-15 16:20:02.974 Df bluetoothd[13485:1080d] [com.apple.bluetooth:Server.Core] Sending 'session attached' event for session "CBDaemon"
+2026-12-15 16:20:02.974 Df bluetoothd[13485:1080d] [com.apple.bluetooth:Server.Core] Attached session for "CBDaemon" with session: 0x7fa6a893ff10, session handle: 0xb1a10000
+2026-12-15 16:20:02.974 Df bluetoothd[13485:1080d] [com.apple.bluetooth:CBStackController] Add listeners
+2026-12-15 16:20:02.975 Df bluetoothd[13485:1080d] [com.apple.xpc:connection] [0x7fa6a8943330] activating connection: mach=true listener=true peer=false name=com.apple.bluetooth.xpc
+2026-12-15 16:20:02.975 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Sending 'session attached' event for session "com.apple.bluetoothd"
+2026-12-15 16:20:02.975 Df bluetoothd[13485:107c4] [com.apple.bluetooth:Server.Core] Attached session for "com.apple.bluetoothd" with session: 0x7fa6a8b2e260, session handle: 0xddd00000
+2026-12-15 16:20:02.975 Df bluetoothd[13485:1080e] [com.apple.bluetooth:WirelessProximity] WPDManager _isInternalBuild: 0
+2026-12-15 16:20:02.975 Df bluetoothd[13485:107cb] [com.apple.xpc:connection] [0x7fa6a8811b40] activating connection: mach=false listener=false peer=true name=com.apple.server.bluetooth.le.att.xpc.peer[372].0x7fa6a8811b40
+2026-12-15 16:20:02.975 A  bluetoothd[13485:107ca] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-15 16:20:02.975 Df bluetoothd[13485:107cb] [com.apple.bluetooth:Server.XPC] Received XPC message "CBMsgIdCheckIn" from session ""
