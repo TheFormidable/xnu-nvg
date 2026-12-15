@@ -54,6 +54,31 @@ static const uint32_t spv[] = {
 
 };
 
+
+/* device 2's CPU mapping also at the address device 1's had (free again once device 1 freed its memory): the app's
+ * contents pointer stays valid. 1 when the old address now shows the same pages. */
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+static int remap_at(void *old, void *now, size_t size)
+{
+    mach_vm_address_t at = (mach_vm_address_t)(uintptr_t)old;
+    vm_prot_t cur = 0, max = 0;
+    kern_return_t kr = mach_vm_remap(mach_task_self(), &at, size, 0, VM_FLAGS_FIXED, mach_task_self(),
+                                     (mach_vm_address_t)(uintptr_t)now, FALSE, &cur, &max, VM_INHERIT_NONE);
+    if (kr) printf("info mach_vm_remap at %p: kr %d\n", old, kr);
+    return !kr && at == (mach_vm_address_t)(uintptr_t)old;
+}
+#else
+#include <sys/mman.h>
+static int remap_at(void *old, void *now, size_t size)
+{
+    (void)old; (void)now; (void)size;
+    printf("info remap at the old address: macOS only\n");
+    return -1;
+}
+#endif
+
 static PFN_vkGetInstanceProcAddr gipa;
 static VkInstance inst;
 static VkPhysicalDevice phys;
@@ -262,6 +287,17 @@ int main(int argc, char **argv)
     gi.memory = p1.m;
     r = v1.GetMemoryFdKHR(v1.d, &gi, &fp); CHECK(!r && fp >= 0, "export of the device-local memory%s (%d)", fault ? " from the lost device" : "", r);
     if (fh < 0 || fp < 0) return 1;
+    /* the rebuild's order: device 1 goes entirely (its VA reservations with it, so the captured addresses are free), the
+     * fds keep the pages, device 2 imports them at the captured addresses and its CPU mapping is put where device 1's was */
+    uint32_t *old_map = h1.map;
+    PFN_vkDestroyPipeline DestroyPipeline = (PFN_vkDestroyPipeline)v1.gdpa(v1.d, "vkDestroyPipeline");
+    PFN_vkDestroyPipelineLayout DestroyPipelineLayout = (PFN_vkDestroyPipelineLayout)v1.gdpa(v1.d, "vkDestroyPipelineLayout");
+    PFN_vkDestroyCommandPool DestroyCommandPool = (PFN_vkDestroyCommandPool)v1.gdpa(v1.d, "vkDestroyCommandPool");
+    v1.DestroyBuffer(v1.d, h1.b, NULL); v1.DestroyBuffer(v1.d, p1.b, NULL);
+    v1.FreeMemory(v1.d, h1.m, NULL); v1.FreeMemory(v1.d, p1.m, NULL);
+    DestroyPipeline(v1.d, v1.pipe, NULL); DestroyPipelineLayout(v1.d, v1.pl, NULL); DestroyCommandPool(v1.d, v1.pool, NULL);
+    v1.DestroyDevice(v1.d, NULL);
+    printf("info device 1 destroyed%s\n", fault ? " (lost)" : "");
     if (make_dev(&v2, replay)) { printf("FAIL device 2\n"); return 1; }
     struct res h2, p2;
     r = make_res(&v2, th, replay, fh, h1.mcap, h1.bcap, &h2); CHECK(!r, "device 2 imports the host-visible memory (%d)", r);
@@ -271,17 +307,18 @@ int main(int argc, char **argv)
           (unsigned long long)h1.a, (unsigned long long)h2.a, (unsigned long long)p1.a, (unsigned long long)p2.a, replay ? "" : " [no capture replay]");
     int same = 1; for (uint32_t i = 0; i < 256; i++) same &= h2.map[i] == (0xa5000000u | i);
     CHECK(same, "device 2 maps the bytes device 1's CPU wrote");
-    h1.map[300] = 0x77777777u;
-    CHECK(h2.map[300] == 0x77777777u, "a write through device 1's old mapping is seen through device 2's");
+    int at_old = remap_at(old_map, h2.map, SIZE);
+    if (at_old >= 0) CHECK(at_old, "device 2's mapping is also at device 1's old CPU address %p", (void *)old_map);
+    if (at_old > 0) {
+        CHECK(old_map[1] == (0xa5000000u | 1), "the old address reads the bytes");
+        old_map[300] = 0x77777777u;
+        CHECK(h2.map[300] == 0x77777777u, "a write through the old address is seen through device 2's mapping");
+    }
     r = gpu_write(&v2, p2.a + 1024, 0x5678u, p2.b, h2.b, 2048);
     CHECK(!r, "device 2 GPU write and copy (%d)", r);
     CHECK(h2.map[512 + 16] == 0x1234abcdu, "device-local bytes device 1's GPU wrote survive the rebuild (0x%x)", h2.map[512 + 16]);
     CHECK(h2.map[512 + 256] == 0x5678u, "device 2's GPU wrote at the preserved address (0x%x)", h2.map[512 + 256]);
-    CHECK(h1.map[512 + 256] == 0x5678u, "device 1's old mapping sees device 2's GPU write (0x%x)", h1.map[512 + 256]);
-    v1.DestroyDevice(v1.d, NULL);   /* its memory objects too: device 2's imports keep the pages */
-    CHECK(h2.map[300] == 0x77777777u && h2.map[0] == 0xa5000000u, "device 2 still reads its memory after device 1 is destroyed");
-    r = gpu_write(&v2, p2.a + 4, 9, p2.b, h2.b, 4096);
-    CHECK(!r && h2.map[1024 + 1] == 9, "device 2's GPU still works after device 1 is destroyed (%d)", r);
+    if (at_old > 0) CHECK(old_map[512 + 256] == 0x5678u, "the old address sees device 2's GPU write (0x%x)", old_map[512 + 256]);
     printf("recover_probe: %d failed: %s\n", fails, fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
 }
