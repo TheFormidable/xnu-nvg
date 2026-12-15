@@ -114,6 +114,8 @@ typedef struct {
     CVPixelBufferPoolRef own_pool;                      /* made from the client's destination attributes, when they fit */
     CFDictionaryRef colour;                             /* the format description's colour, attached to every picture */
     int full;                                           /* full-range samples (the format description says so): 420f/xf20 */
+    int bgra;                                           /* the client takes only BGRA: our own BGRA pool, converted at deliver */
+    int bt601;                                          /* the stream's matrix is BT.601 (else BT.709) */
     CVPixelBufferRef held[16]; unsigned held_next, hold; /* V6: the last pictures emitted, still referenced here */
     pthread_mutex_t held_lock;
 } NVGDecoder;
@@ -187,6 +189,44 @@ static int set_pool(NVGDecoder *s, uint32_t pf, uint32_t w, uint32_t h)
         os_log(lg(), "destination attributes: %{public}s", t);
     }
     const int takes = dst_takes(dst, pf);
+    /* A client that names only BGRA (Unity's Apple Arcade intro, K1 15-dic: BGRA + MetalCompatibility) got our 4:2:0 converted
+     * by VideoToolbox into its own pool, and WindowServer showed a whole black frame now and then. The reference driver writes
+     * the client's own format into a pool of its own: so do we, converting on the CPU at deliver (8-bit 4:2:0 only).
+     * NVGVIDEO_BGRA=0 leaves it to VideoToolbox as before. */
+    const char *bo = getenv("NVGVIDEO_BGRA");
+    const uint32_t bgra_pf = kCVPixelFormatType_32BGRA;
+    const int bgra = !takes && dst && CFDictionaryGetValue(dst, kCVPixelBufferPixelFormatTypeKey) && dst_takes(dst, bgra_pf) &&
+                     (pf == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange) &&
+                     !(bo && bo[0] == '0');
+    if (bgra) {
+        CFMutableDictionaryRef ab = CFDictionaryCreateMutableCopy(NULL, 0, dst);
+        if (!ab) return -1;
+        CFNumberRef bpf = num((int32_t)bgra_pf), bw = num((int32_t)w), bh = num((int32_t)h);
+        CFDictionarySetValue(ab, kCVPixelBufferPixelFormatTypeKey, bpf);
+        CFDictionarySetValue(ab, kCVPixelBufferWidthKey, bw);
+        CFDictionarySetValue(ab, kCVPixelBufferHeightKey, bh);
+        if (!CFDictionaryContainsKey(ab, kCVPixelBufferIOSurfacePropertiesKey)) {
+            CFDictionaryRef ios = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+            if (ios) { CFDictionarySetValue(ab, kCVPixelBufferIOSurfacePropertiesKey, ios); CFRelease(ios); }
+        }
+        CFDictionarySetValue(ab, kCVPixelBufferMetalCompatibilityKey, kCFBooleanTrue);
+        CFRelease(bpf); CFRelease(bw); CFRelease(bh);
+        if (s->own_pool) { CVPixelBufferPoolRelease(s->own_pool); s->own_pool = NULL; }
+        OSStatus eb = VTDecoderSessionSetPixelBufferAttributes(s->session, ab);
+        if (!eb && CVPixelBufferPoolCreate(NULL, NULL, ab, &s->own_pool) != kCVReturnSuccess) s->own_pool = NULL;
+        CFRelease(ab);
+        if (!eb && s->own_pool) {
+            CFTypeRef m = s->colour ? CFDictionaryGetValue(s->colour, kCVImageBufferYCbCrMatrixKey) : NULL;
+            s->bt601 = m && CFGetTypeID(m) == CFStringGetTypeID() &&
+                       (CFEqual(m, kCVImageBufferYCbCrMatrix_ITU_R_601_4) || CFEqual(m, kCVImageBufferYCbCrMatrix_SMPTE_240M_1995));
+            os_log(lg(), "pool %ux%u 'BGRA' (client format BGRA only): own pool yes, 4:2:0 converted by the CPU (%s, %s range)", w, h,
+                   s->bt601 ? "BT.601" : "BT.709", pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? "full" : "video");
+            s->bgra = 1; s->pf = pf; s->w = w; s->h = h;
+            return 0;
+        }
+        os_log(lg(), "pool %ux%u 'BGRA': no own pool (%d): VideoToolbox converts", w, h, (int)eb);
+    }
+    s->bgra = 0;
     CFMutableDictionaryRef a = takes ? CFDictionaryCreateMutableCopy(NULL, 0, dst)
                                      : CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     if (!a) return -1;
@@ -241,17 +281,58 @@ static int acquire(void *ctx, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b
     CVPixelBufferPoolRef pool = s->own_pool ? s->own_pool : VTDecoderSessionGetPixelBufferPool(s->session);
     CVPixelBufferRef pb = NULL;
     if (!pool || CVPixelBufferPoolCreatePixelBuffer(NULL, pool, &pb) || !pb) return -1;
+    if (s->bgra) {   /* the decoder writes 4:2:0 into a block of ours; deliver converts it into pb and frees it */
+        const size_t yw = ((size_t)w + 63) & ~(size_t)63, ch = ((size_t)h + 1) / 2;
+        uint8_t *blk = malloc(yw * h + yw * ch);
+        if (!blk) { CFRelease(pb); return -1; }
+        b->plane[0] = blk; b->stride[0] = yw; b->plane[1] = blk + yw * h; b->stride[1] = yw;
+        b->handle = pb;
+        return 0;
+    }
     if (CVPixelBufferLockBaseAddress(pb, 0)) { CFRelease(pb); return -1; }
     for (int p = 0; p < 2; p++) { b->plane[p] = CVPixelBufferGetBaseAddressOfPlane(pb, (size_t)p); b->stride[p] = CVPixelBufferGetBytesPerRowOfPlane(pb, (size_t)p); }
     b->handle = pb;
     return 0;
 }
 
+/* 8-bit 4:2:0 bi-planar to BGRA (alpha 255), 16.16 fixed point; chroma taken from the 2x2 block of each pixel */
+static void nv12_to_bgra(const nvg_vt_buf *b, uint8_t *dst, size_t dstride, uint32_t w, uint32_t h, int full, int bt601)
+{
+    const int32_t ky = full ? 65536 : 76309;                                   /* 1, 255/219 */
+    const int32_t kc = full ? 65536 : 74711;                                   /* 1, 255/224 */
+    const int32_t rv = bt601 ? 91881 : 103206, gu = bt601 ? 22554 : 12276, gv = bt601 ? 46802 : 30679, bu = bt601 ? 116130 : 121609;
+    const int32_t y0 = full ? 0 : 16;
+    for (uint32_t y = 0; y < h; y++) {
+        const uint8_t *yl = b->plane[0] + (size_t)y * b->stride[0], *cl = b->plane[1] + (size_t)(y / 2) * b->stride[1];
+        uint8_t *o = dst + (size_t)y * dstride;
+        for (uint32_t x = 0; x < w; x++) {
+            const int32_t Y = ((int32_t)yl[x] - y0) * ky;
+            const int32_t U = (((int32_t)cl[x & ~1u] - 128) * kc) >> 16, V = (((int32_t)cl[(x & ~1u) + 1] - 128) * kc) >> 16;
+            int32_t r = (Y + rv * V + 32768) >> 16, g = (Y - gu * U - gv * V + 32768) >> 16, bl = (Y + bu * U + 32768) >> 16;
+            o[4 * x + 0] = (uint8_t)(bl < 0 ? 0 : bl > 255 ? 255 : bl);
+            o[4 * x + 1] = (uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g);
+            o[4 * x + 2] = (uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r);
+            o[4 * x + 3] = 255;
+        }
+    }
+}
+
 static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
 {
     NVGDecoder *s = ctx;
     CVPixelBufferRef pb = b->handle;
-    if (pb) CVPixelBufferUnlockBaseAddress(pb, 0);
+    const int conv = pb && CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_32BGRA;   /* acquired by the BGRA path */
+    if (conv) {
+        if (!status) {
+            if (CVPixelBufferLockBaseAddress(pb, 0)) status = NVG_VT_ERR_ALLOCATION;
+            else {
+                nv12_to_bgra(b, CVPixelBufferGetBaseAddress(pb), CVPixelBufferGetBytesPerRow(pb), (uint32_t)CVPixelBufferGetWidth(pb),
+                             (uint32_t)CVPixelBufferGetHeight(pb), s->pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, s->bt601);
+                CVPixelBufferUnlockBaseAddress(pb, 0);
+            }
+        }
+        free(b->plane[0]); b->plane[0] = b->plane[1] = NULL;
+    } else if (pb) CVPixelBufferUnlockBaseAddress(pb, 0);
     if (pb && !status && s->colour) CVBufferSetAttachments(pb, s->colour, kCVAttachmentMode_ShouldPropagate);
     VTDecoderSessionEmitDecodedFrame(s->session, (NVGFrameRef)(uintptr_t)user, status, 0, status ? NULL : pb);
     if (!status) hold_picture(s, pb);
