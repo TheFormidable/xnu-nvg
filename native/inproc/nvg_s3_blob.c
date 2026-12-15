@@ -52,7 +52,9 @@ static int kind_known(uint32_t stage, uint32_t k) {
      * lowered to an indirect branch). pb46 (K1 24H241, layout_oracle switch): the driver's own export of such a
      * fragment carries both sections and the state nvg_s3_state_graphics builds, no word changed (s3_states.py: none) */
     case NVG_S3_STAGE_FRAGMENT: return k == 16 || k == 0x1210u || k == 44 || k == 45 || k == 53;
-    case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
+    /* 0x4b in a mesh stage carries the threads per mesh threadgroup in its high half (pb41m omesh: 0x4004b at 4 threads,
+     * NVGMetal's probe mesh-resources: 0x20004b at 32; omesh32 exports the state at 32) */
+    case NVG_S3_STAGE_MESH: return (k & 0xffffu) == 0x4bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
                                    k == 83;
     /* pb35 ctask's export: the mesh kinds with 0x2004c in place of 0x4004b */
     case NVG_S3_STAGE_TASK: return k == 0x2004cu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;

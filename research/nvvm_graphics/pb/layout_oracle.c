@@ -515,6 +515,7 @@ int main(int argc, char **argv) {
         printf("ORACLE mesh: mesh_layout %u vertex_stores %u\n", caps->mesh_layout, caps->vertex_stores);
         if (!caps->mesh_layout) { nvg_device_destroy(d); printf("ORACLE FAIL no mesh layout (NVG_MESH=1?)\n"); return 3; }
         bad |= graphics_mesh(gl, "omesh", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);
+        bad |= graphics_mesh(gl, "omesh32", or_omesh32_mesh, sizeof or_omesh32_mesh, or_otab_frag, sizeof or_otab_frag);
         if (caps->vertex_stores) bad |= graphics(gl, "ovst_m", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
