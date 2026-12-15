@@ -1,0 +1,12 @@
+// task_pair: the task reads { groups, code } = { 2, 5 } from its uniform buffer at (TSET, TBIND), or push constants (PUSH)
+#version 460
+#extension GL_EXT_mesh_shader : require
+layout(local_size_x = 1) in;
+#ifdef PUSH
+layout(push_constant) uniform P { uvec4 t; };
+#else
+layout(set = TSET, binding = TBIND, std140) uniform T { uvec4 t; };
+#endif
+struct Pay { uint code; };
+taskPayloadSharedEXT Pay pay;
+void main() { pay.code = t.y; EmitMeshTasksEXT(min(t.x, 4u), 1, 1); }
