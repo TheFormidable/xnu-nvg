@@ -76,6 +76,10 @@ struct nvg_device_caps {
     uint32_t dgc;                                 /* NVG_DEV_PROBE only: VK_EXT_device_generated_commands enabled (ICB by GPU oracle, pb54) */
     uint32_t tessellation, mutable_descriptors;   /* NVG_DEV_PROBE (or NVG_TEXEL_BUFFER=1 for the second): enabled features (tessellationShader, VK_EXT_mutable_descriptor_type) */
     uint32_t tess_layout;              /* NVG_TESSELLATION=1 and the device has tessellationShader: the graphics layout carries the control and evaluation stages (rules for its fingerprint come from pb50) */
+    uint32_t mesh_layout;              /* NVG_MESH=1 and the device took VK_EXT_mesh_shader (meshShader): set 0 and the push range carry the mesh stage
+                                          (Metal 3 mesh pipelines: mesh + fragment); the layout's fingerprint changes, so opt-in until a K1 measures it */
+    uint32_t max_mesh_invocations;     /* maxMeshWorkGroupInvocations (0 without mesh_layout) */
+    uint32_t max_mesh_groups[3];       /* maxMeshWorkGroupCount */
     uint32_t texel_buffers;            /* NVG_TEXEL_BUFFER=1 and the device took VK_EXT_mutable_descriptor_type: MTLTextureTypeTextureBuffer works (set 0's texture and storage bands take texel buffer views too) */
     uint32_t fetch_local;              /* NVG_FETCH_LOCAL=1 and the device took the feedback loop layout, its dynamic state and dynamic_rendering_local_read:
                                           [[color(n)]] reads the attachment itself (nvg_render.c fetch_prepare), no copies */
@@ -182,6 +186,10 @@ void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k);
  * none. VK_ERROR_FEATURE_NOT_PRESENT when the size or the threadgroup memory exceeds the device's limits. */
 VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const uint32_t *tg_len, VkPipeline *out);
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k);
+/* The kernel the render encoder dispatches to add a visibility offset used more than once in a pass when the result
+ * buffer is Private (nvg_vis_sum: buffer 0 the query results, 1 the result buffer, 2 the groups; one thread per group).
+ * The caller keeps it until the device is destroyed; NULL leaves that case refused. */
+void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k);
 
 /* ---- regions of a dispatch ----------------------------------------------------------------------------------------- */
 struct nvg_region {

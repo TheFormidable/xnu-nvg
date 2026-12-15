@@ -22,6 +22,16 @@
  *             The same at 128x128 and 256x256 (name@128, name@256), and at 128x128 with cube's BGRA8 pipeline (name@128bgra);
  *             cube-* also print what their depth attachment holds after the draw; cube-zwrite is cube-cull with depth
  *             writes (Always): the depth the GPU computes for the faces (0.5 - 0.5 z, between 0.07 and 0.93 here).
+ *   visibility-private  64x64, two full-target quads under Counting at offset 0 (accumulated: the core's nvg_vis_sum
+ *             kernel on the GPU) and one at 8, into a Private buffer read back by a blit: 2*4096 and 4096 samples;
+ *             visibility-shared is the same into a Shared buffer (the CPU sum), for comparison
+ *   vertex-levels  a vertex function reads a read_write R32Uint texture at level 2 (a buffer gives it): the whole
+ *             64x64 target takes the texel of that level (level k holds 40 + 50 k), red = 140/255
+ *   vertex-writes  a vertex function stores 100 + vid into a device buffer and 200 + vid into a write texture
+ *             (3 vertices, read back after the pass)
+ *   mesh-resources  a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
+ *             (green 0.6) and a storage texture at level 2 (blue 140) and stores 300 + tid / 400 + tid into a buffer and
+ *             a write texture; skipped where the device has no mesh shading
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -411,6 +421,193 @@ int main(int argc, char **argv)
             depth_sections(d, q, zp, 256, 0);
         }
         if (cube) depth_sections(d, q, cube, 128, 1);   /* cube's own pipeline: BGRA8 + Depth32Float */
+        /* ---- vertex-levels: the heap's storage images in a vertex function, at a level chosen at run time ---- */
+        {
+            MTLRenderPipelineDescriptor *vd = [MTLRenderPipelineDescriptor new];
+            vd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_levels"]; vd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_pass"];
+            vd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> vp = vd.vertexFunction ? [d newRenderPipelineStateWithDescriptor:vd error:&err] : nil;
+            printf("pipeline vlevels  %s\n", vp ? "ok" : err.localizedDescription.UTF8String);
+            check(vp != nil, @"pipeline vertex-levels");
+            if (vp) {
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:16 height:16 mipmapped:YES];
+                td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> t = [d newTextureWithDescriptor:td];
+                /* each level from its own buffer: value 40 + 50 l in every texel */
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+                for (NSUInteger l = 0; l < 5; l++) {
+                    NSUInteger w = 16 >> l;
+                    id<MTLBuffer> lb = [d newBufferWithLength:w * w * 4 options:MTLResourceStorageModeShared];
+                    for (NSUInteger i = 0; i < w * w; i++) ((uint32_t *)lb.contents)[i] = (uint32_t)(40 + 50 * l);
+                    [bl copyFromBuffer:lb sourceOffset:0 sourceBytesPerRow:w * 4 sourceBytesPerImage:w * w * 4 sourceSize:MTLSizeMake(w, w, 1)
+                             toTexture:t destinationSlice:0 destinationLevel:l destinationOrigin:MTLOriginMake(0, 0, 0)];
+                }
+                [bl endEncoding];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                const uint32_t lod = 2;
+                [e setRenderPipelineState:vp]; [e setVertexTexture:t atIndex:0]; [e setVertexBytes:&lod length:4 atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                if (commit(cb, @"vertex-levels")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"vertex-levels");
+                    unsigned bad = 0;
+                    const uint32_t *px = rb.contents;
+                    for (int i = 0; rb && i < 64 * 64; i++) bad += (px[i] & 0xff) != 140;
+                    printf("vertex-levels: %u of 4096 pixels not red 140 (first 0x%08x)\n", bad, rb ? px[0] : 0);
+                    check(rb && !bad, [NSString stringWithFormat:@"vertex-levels: %u pixels wrong", bad]);
+                }
+            }
+        }
+        /* ---- vertex-writes: stores to a device buffer and a write texture from a vertex function ---- */
+        {
+            MTLRenderPipelineDescriptor *vd = [MTLRenderPipelineDescriptor new];
+            vd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_writes"]; vd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_pass"];
+            vd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> vp = vd.vertexFunction ? [d newRenderPipelineStateWithDescriptor:vd error:&err] : nil;
+            printf("pipeline vwrites  %s\n", vp ? "ok" : err.localizedDescription.UTF8String);
+            check(vp != nil, @"pipeline vertex-writes");
+            if (vp) {
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:4 height:1 mipmapped:NO];
+                td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> t = [d newTextureWithDescriptor:td];
+                id<MTLBuffer> ob = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                memset(ob.contents, 0, 16);
+                id<MTLBuffer> tb = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 16, 16);
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                const uint32_t base = 100;
+                [e setRenderPipelineState:vp]; [e setVertexBuffer:ob offset:0 atIndex:0]; [e setVertexBytes:&base length:4 atIndex:1];
+                [e setVertexTexture:t atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+                [bl copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(4, 1, 1)
+                           toBuffer:tb destinationOffset:0 destinationBytesPerRow:16 destinationBytesPerImage:16];
+                [bl endEncoding];
+                if (commit(cb, @"vertex-writes")) {
+                    const uint32_t *b = ob.contents, *x = tb.contents;
+                    unsigned bad = 0;
+                    for (uint32_t v = 0; v < 3; v++) bad += (b[v] != 100 + v) + (x[v] != 200 + v);
+                    printf("vertex-writes: buffer %u %u %u, texture %u %u %u (want 100 101 102, 200 201 202)\n",
+                           b[0], b[1], b[2], x[0], x[1], x[2]);
+                    check(!bad, [NSString stringWithFormat:@"vertex-writes: %u values wrong", bad]);
+                }
+            }
+        }
+        /* ---- mesh-resources: buffers and textures (sampled, heap storage at a level, write) in a mesh function ---- */
+        /* mesh pipelines exist without the Metal 3 family (object functions and indirect mesh draws are missing): tried
+         * whenever the device answers the selector; a device made without the mesh stage refuses the pipeline: skipped */
+        if ([d respondsToSelector:@selector(newRenderPipelineStateWithMeshDescriptor:options:reflection:error:)]) {
+            MTLMeshRenderPipelineDescriptor *md = [MTLMeshRenderPipelineDescriptor new];
+            md.meshFunction = [lib newFunctionWithName:@"probe_mesh_resources"]; md.fragmentFunction = [lib newFunctionWithName:@"probe_mesh_fragment"];
+            md.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> mp = md.meshFunction ? [d newRenderPipelineStateWithMeshDescriptor:md options:MTLPipelineOptionNone
+                                                                                                 reflection:nil error:&err] : nil;
+            printf("pipeline mesh     %s\n", mp ? "ok" : err.localizedDescription.UTF8String);
+            if (!mp && [err.localizedDescription containsString:@"mesh stage (NVG_MESH=1"]) printf("mesh-resources: skipped (device without the mesh stage: NVG_MESH=1)\n");
+            else check(mp != nil, @"pipeline mesh-resources");
+            if (mp) {
+                id<MTLBuffer> col = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                ((float *)col.contents)[0] = 0.2f;
+                id<MTLBuffer> ob = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                memset(ob.contents, 0, 16);
+                MTLTextureDescriptor *sd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:4 height:4 mipmapped:NO];
+                sd.storageMode = MTLStorageModeManaged;
+                id<MTLTexture> st = [d newTextureWithDescriptor:sd];
+                uint32_t px16[16]; for (int i = 0; i < 16; i++) px16[i] = 0xff009900u;   /* green 0x99 = 0.6 */
+                [st replaceRegion:MTLRegionMake2D(0, 0, 4, 4) mipmapLevel:0 withBytes:px16 bytesPerRow:16];
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:16 height:16 mipmapped:YES];
+                td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> lt = [d newTextureWithDescriptor:td];
+                MTLTextureDescriptor *wd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:4 height:1 mipmapped:NO];
+                wd.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; wd.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> wt = [d newTextureWithDescriptor:wd];
+                id<MTLBuffer> tb = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+                for (NSUInteger l = 0; l < 5; l++) {
+                    NSUInteger w = 16 >> l;
+                    id<MTLBuffer> lb = [d newBufferWithLength:w * w * 4 options:MTLResourceStorageModeShared];
+                    for (NSUInteger i = 0; i < w * w; i++) ((uint32_t *)lb.contents)[i] = (uint32_t)(40 + 50 * l);
+                    [bl copyFromBuffer:lb sourceOffset:0 sourceBytesPerRow:w * 4 sourceBytesPerImage:w * w * 4 sourceSize:MTLSizeMake(w, w, 1)
+                             toTexture:lt destinationSlice:0 destinationLevel:l destinationOrigin:MTLOriginMake(0, 0, 0)];
+                }
+                [bl endEncoding];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                const uint32_t lod = 2;
+                [e setRenderPipelineState:mp];
+                [e setMeshBuffer:col offset:0 atIndex:0]; [e setMeshBuffer:ob offset:0 atIndex:1]; [e setMeshBytes:&lod length:4 atIndex:2];
+                [e setMeshTexture:st atIndex:0]; [e setMeshTexture:lt atIndex:1]; [e setMeshTexture:wt atIndex:2];
+                [e drawMeshThreadgroups:MTLSizeMake(1, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1) threadsPerMeshThreadgroup:MTLSizeMake(32, 1, 1)];
+                [e endEncoding];
+                bl = [cb blitCommandEncoder];
+                [bl copyFromTexture:wt sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(4, 1, 1)
+                           toBuffer:tb destinationOffset:0 destinationBytesPerRow:16 destinationBytesPerImage:16];
+                [bl endEncoding];
+                if (commit(cb, @"mesh-resources")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"mesh-resources");
+                    const uint32_t *px = rb.contents, *b = ob.contents, *x = tb.contents;
+                    unsigned bad = 0;
+                    for (int i = 0; rb && i < 64 * 64; i++) {
+                        int r = px[i] & 0xff, g = (px[i] >> 8) & 0xff, bl2 = (px[i] >> 16) & 0xff;
+                        bad += abs(r - 51) > 1 || abs(g - 153) > 1 || bl2 != 140;
+                    }
+                    for (uint32_t v = 0; v < 3; v++) bad += (b[v] != 300 + v) + (x[v] != 400 + v);
+                    printf("mesh-resources: first pixel 0x%08x (want ff8c9933), buffer %u %u %u, texture %u %u %u; %u wrong\n",
+                           rb ? px[0] : 0, b[0], b[1], b[2], x[0], x[1], x[2], bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"mesh-resources: %u wrong", bad]);
+                }
+            }
+        }
+        /* ---- visibility: an offset used twice accumulates, in a Private and in a Shared buffer ---- */
+        for (int shared = 0; tri && shared < 2; shared++) {
+            NSString *name = shared ? @"visibility-shared" : @"visibility-private";
+            const struct vtx Q[6] = { { -1, -1, 0.5f, 1, 1, 0, 0, 1 }, { 1, -1, 0.5f, 1, 1, 0, 0, 1 }, { -1, 1, 0.5f, 1, 1, 0, 0, 1 },
+                                      { -1, 1, 0.5f, 1, 1, 0, 0, 1 }, { 1, -1, 0.5f, 1, 1, 0, 0, 1 }, { 1, 1, 0.5f, 1, 1, 0, 0, 1 } };
+            id<MTLBuffer> vb = [d newBufferWithBytes:Q length:sizeof Q options:MTLResourceStorageModeShared];
+            id<MTLBuffer> vis = [d newBufferWithLength:16 options:shared ? MTLResourceStorageModeShared : MTLResourceStorageModePrivate];
+            id<MTLBuffer> out = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+            id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+            MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+            rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+            rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+            rp.visibilityResultBuffer = vis;
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+            [e setRenderPipelineState:tri];
+            [e setVertexBuffer:vb offset:0 atIndex:0];
+            [e setVertexBytes:identity length:sizeof identity atIndex:1];
+            [e setFragmentBytes:white length:sizeof white atIndex:0];
+            [e setVisibilityResultMode:MTLVisibilityResultModeCounting offset:0];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            [e setVisibilityResultMode:MTLVisibilityResultModeCounting offset:8];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            [e setVisibilityResultMode:MTLVisibilityResultModeCounting offset:0];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            [e setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+            [e endEncoding];
+            id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
+            [b copyFromBuffer:vis sourceOffset:0 toBuffer:out destinationOffset:0 size:16];
+            [b endEncoding];
+            if (!commit(cb, name)) continue;
+            const uint64_t *r = out.contents;
+            printf("%s: offset 0 = %llu (want 8192), offset 8 = %llu (want 4096)\n", name.UTF8String,
+                   (unsigned long long)r[0], (unsigned long long)r[1]);
+            check(r[0] == 8192 && r[1] == 4096, [NSString stringWithFormat:@"%@: %llu %llu", name, (unsigned long long)r[0], (unsigned long long)r[1]]);
+        }
         printf("NVGMETAL_RENDER %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed ? 1 : 0;
     }

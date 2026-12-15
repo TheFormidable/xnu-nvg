@@ -21,7 +21,7 @@ compressed path.
 | (part of Common3) | ICB: indirect command buffers encoded by the CPU | (its test) | **ON** (nvgm14-35) |
 | (part of Common3) | ICB_GPU: encoded by the GPU + executeCommandsInBuffer:indirectBuffer:, needs ICB | (its test; the table requires VK_EXT_device_generated_commands) | NO (pending) |
 | Mac2 (also Mac1, MacCatalyst1/2) | FAMILY_MAC2, needs Common3 + BC | (its test) | NO |
-| Metal3 | FAMILY_METAL3, needs Mac2 | nvg_device does not enable VK_EXT_mesh_shader | NO |
+| Metal3 | FAMILY_METAL3, needs Mac2 | mesh + fragment with NVG_MESH=1; object functions and indirect mesh draws missing | NO |
 | Apple1–10, Metal4, others | none | never | NO |
 | `argumentBuffersSupport` | ARGBUF_TIER2 | update-after-bind limits of the set 2 heap | Tier1 (floor) |
 | `readWriteTextureSupport` | RW_TEXTURE_TIER1, RW_TEXTURE_TIER2 (needs Tier1) | fragmentStoresAndAtomics, storage read/write without format | **Tier2** (nvgm14-44) |

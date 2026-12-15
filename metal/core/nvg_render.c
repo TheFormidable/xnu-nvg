@@ -23,10 +23,15 @@ int nvg_texture_create_view(struct nvg_device *, struct nvg_texture *, uint32_t,
 VkImageView nvg_texture_sampled_view(const struct nvg_texture *) __attribute__((weak));
 void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
 int nvg_texture_is_linear(const struct nvg_texture *) __attribute__((weak));
+uint32_t nvg_texture_levels_gen(struct nvg_cmd *, int) __attribute__((weak));
+int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((weak));
+void nvg_blit_copy_aspect(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, struct nvg_texture *, uint32_t, uint32_t, int,
+                          uint32_t, uint32_t, const struct nvg_buffer *) __attribute__((weak));
 
 #define NSTAGES 2
 #define NVG_STAGE_TESS_CONTROL_SHADER 0x00000010ull   /* VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT */
 #define NVG_STAGE_TESS_EVAL_SHADER    0x00000020ull   /* ... _TESSELLATION_EVALUATION_SHADER_BIT: Metal's vertex function of a tessellated pipeline */
+#define NVG_STAGE_MESH_SHADER         0x00100000ull   /* VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT: Metal's mesh function */
 #define MAX_RVARIANTS 12u
 #define VIS_QUERIES_PER_POOL 64u
 static const int stage_layout[NSTAGES] = { NVG_LAYOUT_VERTEX, NVG_LAYOUT_FRAGMENT };
@@ -93,6 +98,7 @@ struct rdev {
     PFN_vkCmdEndRendering CmdEndRendering;
     PFN_vkCmdExecuteCommands CmdExecuteCommands;
     PFN_vkCmdBindVertexBuffers CmdBindVertexBuffers;
+    PFN_vkCmdBindVertexBuffers2 CmdBindVertexBuffers2;
     PFN_vkCmdBindIndexBuffer CmdBindIndexBuffer;
     PFN_vkCmdDraw CmdDraw;
     PFN_vkCmdDrawIndexed CmdDrawIndexed;
@@ -122,6 +128,7 @@ struct rdev {
     /* framebuffer fetch without copies (caps.fetch_local): spelled out, local_read is newer than some headers */
     void (*CmdSetAttachmentFeedbackLoopEnableEXT)(VkCommandBuffer, VkImageAspectFlags);
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
+    PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT;   /* caps.mesh_layout */
 };
 
 #define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
@@ -133,7 +140,7 @@ static void *rdev_make(struct nvg_device *d)
     pthread_mutex_init(&r->mu, NULL);
     RPA(CreateCommandPool); RPA(DestroyCommandPool); RPA(ResetCommandPool); RPA(AllocateCommandBuffers);
     RPA(BeginCommandBuffer); RPA(EndCommandBuffer);
-    RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindIndexBuffer);
+    RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindVertexBuffers2); RPA(CmdBindIndexBuffer);
     RPA(CmdDraw); RPA(CmdDrawIndexed); RPA(CmdSetViewport); RPA(CmdSetScissor); RPA(CmdSetCullMode); RPA(CmdSetFrontFace);
     RPA(CmdSetDepthBias); RPA(CmdSetDepthBiasEnable); RPA(CmdSetBlendConstants); RPA(CmdSetStencilReference);
     RPA(CmdSetStencilCompareMask); RPA(CmdSetStencilWriteMask); RPA(CmdSetDepthTestEnable); RPA(CmdSetDepthWriteEnable);
@@ -144,6 +151,7 @@ static void *rdev_make(struct nvg_device *d)
     RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
     RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
+    if (d->caps.mesh_layout) RPA(CmdDrawMeshTasksEXT);
     if (d->caps.fetch_local)
         r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
     r->family = d->caps.queue_family;
@@ -188,6 +196,8 @@ struct rvariant { uint32_t key; VkPipeline pipe; };
 struct nvg_render_pipeline {
     struct nvg_device *d;
     nvg_render_build_fn build;
+    nvg_render_mesh_build_fn mbuild;   /* mesh pipelines */
+    uint32_t ml[MAX_RVARIANTS][3]; unsigned nml;   /* the threadsPerMeshThreadgroup each mesh variant is built for (key >> 4, from 1) */
     void *ctx;
     struct nvg_render_pipeline_desc desc;
     struct nvg_render_state rs;
@@ -282,8 +292,21 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
         if (!(f.features & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) REFUSE("stencil format %s is not renderable on this device", f.name);
         p->stencil_vk = (VkFormat)f.vk;
     }
-    if (p->depth_vk && p->stencil_vk && p->depth_vk != p->stencil_vk)
-        REFUSE("separate depth and stencil formats: Vulkan renders depth and stencil from one image");
+    /* Depth32Float with Stencil8 in two textures: the pass draws both through one Depth32Float_Stencil8 stand-in
+     * (nvg_render_begin), which is the format the pipeline renders to */
+    if (p->depth_vk && p->stencil_vk && p->depth_vk != p->stencil_vk) {
+        struct nvg_render_format f;
+        if (ds->depth_format != 252 || ds->stencil_format != 253)
+            REFUSE("separate depth and stencil formats other than Depth32Float with Stencil8: Vulkan renders depth and stencil from one image");
+        if (nvg_render_pixel_format(260, &f) || !f.vk || !(f.features & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))
+            REFUSE("Depth32Float with Stencil8: the device cannot render Depth32Float_Stencil8, which draws them as one image");
+        p->depth_vk = p->stencil_vk = (VkFormat)f.vk;
+    }
+    if (ds->mesh) {
+        if (!cp->mesh_layout) REFUSE("mesh pipeline: the device was made without the mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)");
+        if (ds->tess.control_points) REFUSE("mesh pipeline: tessellation");
+        if (ds->has_vertex_descriptor) REFUSE("mesh pipeline: a vertex descriptor");
+    }
     /* tessellation */
     const int tess = ds->tess.control_points != 0;
     if (tess) {
@@ -376,6 +399,13 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     return 0;
 }
 
+static uint32_t pipeline_viewports(const struct nvg_render_pipeline *p)
+{
+    if (!p->desc.viewport_index || !p->d->caps.multi_viewport) return 1;
+    uint32_t m = p->d->caps.props.limits.maxViewports;
+    return m > NVG_RENDER_VIEWPORTS ? NVG_RENDER_VIEWPORTS : m ? m : 1;
+}
+
 /* key: topology class (1-3) | fill << 2 | clamp << 3 */
 static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline *out, char *why, size_t why_len)
 {
@@ -389,7 +419,10 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
                                                   tess ? VK_PRIMITIVE_TOPOLOGY_PATCH_LIST : topo[key & 3], VK_FALSE };
     VkPipelineTessellationStateCreateInfo ts = { VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO, NULL, 0, p->desc.tess.control_points };
-    VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
+    /* a vertex (or mesh) function that writes [[viewport_array_index]] picks one of setViewports' viewports: its pipeline has as
+     * many as the device takes (Metal's 16 at most, multiViewport); the others have one, the state they were validated with */
+    const uint32_t nvp = pipeline_viewports(p);
+    VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, nvp, NULL, nvp, NULL };
     VkPipelineRasterizationStateCreateInfo rz = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, NULL, 0,
         key >> 3 & 1 ? VK_TRUE : VK_FALSE, p->desc.rasterization ? VK_FALSE : VK_TRUE, key >> 2 & 1 ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL,
         VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE, VK_FALSE, 0, 0, 0, 1.0f };
@@ -408,17 +441,25 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     /* a patch list has its own topology class: the last two states (topology, restart) are not dynamic then */
     /* a pipeline that reads attachments takes the feedback loop as dynamic state (fetch without copies): the encoder turns it on
      * for its draws; the others keep the state list they were validated with */
-    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 1];
-    uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess ? 2u : 0u);
+    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 2];
+    const int mesh = p->desc.mesh;
+    uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess || mesh ? 2u : 0u);   /* a mesh pipeline has no input assembly either */
     memcpy(dynf, dyn, ndyn * sizeof *dyn);
     if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
+    if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
-    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, &vi, &ia, tess ? &ts : NULL, &vp, &rz, &ms,
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, mesh ? NULL : &vi, mesh ? NULL : &ia,
+                                        tess ? &ts : NULL, &vp, &rz, &ms,
                                         (p->depth_vk || p->stencil_vk) ? &dss : NULL, &cb, &dy, r->layout, VK_NULL_HANDLE, 0,
                                         VK_NULL_HANDLE, -1 };
     nvg_say(why, why_len, "ok");
+    if (mesh) {
+        const uint32_t i = key >> 4;
+        if (!i || i > p->nml) { nvg_say(why, why_len, "mesh variant %u has no threadgroup size", i); return VK_ERROR_INITIALIZATION_FAILED; }
+        return p->mbuild(p->ctx, &ci, &p->rs, p->ml[i - 1], out, why, why_len);
+    }
     return p->build(p->ctx, &ci, &p->rs, out, why, why_len);
 }
 
@@ -451,6 +492,34 @@ int nvg_render_pipeline_create(struct nvg_device *d, const struct nvg_render_pip
     if (r) { pthread_mutex_destroy(&p->mu); free(p); return r; }
     *out = p;
     return 0;
+}
+
+int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_render_pipeline_desc *desc, nvg_render_mesh_build_fn build,
+                                    void *ctx, struct nvg_render_pipeline **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    nvg_say(why, why_len, "ok");
+    if (!desc || !build || !desc->mesh) REFUSE("no mesh descriptor or build callback");
+    if (!rdev(d)) REFUSE("the graphics layout could not be made (a Vulkan 1.3 entry point is missing, or no memory)");
+    struct nvg_render_pipeline *p = calloc(1, sizeof *p);
+    if (!p) REFUSE("out of memory");
+    p->d = d; p->mbuild = build; p->ctx = ctx; p->desc = *desc;
+    pthread_mutex_init(&p->mu, NULL);
+    if (pipeline_check(d, p, why, why_len)) { pthread_mutex_destroy(&p->mu); free(p); return -1; }
+    *out = p;
+    return 0;
+}
+
+/* the variant key of a mesh draw's threadgroup size: its index in p->ml, from 1, in bits 4 and up (0: no room) */
+static uint32_t mesh_key(struct nvg_render_pipeline *p, const uint32_t l[3])
+{
+    pthread_mutex_lock(&p->mu);
+    unsigned i = 0;
+    while (i < p->nml && memcmp(p->ml[i], l, sizeof p->ml[i])) i++;
+    if (i == p->nml && p->nml < MAX_RVARIANTS) memcpy(p->ml[p->nml++], l, sizeof p->ml[i]);
+    uint32_t k = i < p->nml ? (i + 1) << 4 : 0;
+    pthread_mutex_unlock(&p->mu);
+    return k;
 }
 
 struct pipes { size_t n; VkPipeline v[MAX_RVARIANTS]; };
@@ -492,7 +561,9 @@ struct stage {
     uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
     VkBuffer bytes_buf[NVG_ADDRESS_TABLE_ENTRIES];   /* setBytes: the upload chunk and offset (vertex fetch) */
     uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
+    uint32_t vstride[NVG_ADDRESS_TABLE_ENTRIES];      /* attributeStride: of the vertex stage's buffers (dynamic-stride layouts) */
     int table_dirty, bind_dirty, uses_dirty;
+    uint32_t lv_gen;                  /* the levels table's generation the table was written with (nvg_texture_levels_gen) */
     VkDescriptorSet set;              /* the table's set when no package binds anything in the stage */
     VkBuffer set_buffer;              /* the chunk that set points at */
     uint32_t dyn_off;
@@ -516,10 +587,15 @@ struct att {   /* one attachment of the pass as Vulkan begins it */
     uint32_t level, base, nlay;   /* the level and slices of the texture the pass renders to (framebuffer fetch copies them) */
     /* a linear colour attachment or resolve target drawn through a stand-in (tex / res): the texture to copy back to */
     struct nvg_texture *linear, *res_linear;
+    /* depth or stencil of a pass with both in different textures (split_ds): the texture, level and slice the stand-in
+     * takes the aspect from (load) and gives it back to (store) */
+    struct nvg_texture *split; uint32_t split_level, split_slice;
 };
 struct standin { struct nvg_texture *t; unsigned pass; };
 struct use_slot { uint64_t key; uint32_t index; };
 struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
+struct vis_gpu;
+static void vis_gpu_free(struct vis_gpu *g);
 struct rcmd {
     struct nvg_cmd *c;
     struct rdev *r;
@@ -536,11 +612,16 @@ struct rcmd {
     VkCommandBuffer seg;
     unsigned segment;
     struct standin *standins; size_t nstandins, capstandins;   /* optimal-tiled, destroyed with the command buffer */
+    struct nvg_buffer **vias; size_t nvias, capvias;           /* split depth/stencil copies' buffers, destroyed with it too */
+    struct nvg_buffer *via;                                     /* this pass's (split_ds_begin) */
     unsigned pass;
     const struct nvg_buffer *vis_buffer;
+    struct vis_gpu *vis_gpu;         /* a Private buffer's accumulated offsets: summed by a kernel once the encoder ends */
     struct vis_query *vis; size_t nvis, capvis, vis_pass, vis_segment;
     VkQueryPool *vis_pools; size_t npools, cappools;
-    int vp_empty;                    /* the last setViewport had a zero width or height */
+    uint32_t vp_empty;               /* bit i: viewport i had a zero width or height (its draws get an empty scissor) */
+    uint32_t nvp, nsc;               /* how many viewports and scissor rectangles the encoder set (setViewports / setScissorRects) */
+    uint32_t vp_recorded;            /* how many the segment's command buffer has (the bound pipeline's count) */
     int vis_active, vis_resume;      /* vis_resume: a query was open when a segment broke; the next segment reopens it */
     uint64_t vis_cur; uint32_t vis_flags;
     struct nvg_hz_use *uses; size_t nuses, capuses;
@@ -555,8 +636,9 @@ struct rcmd {
     int fetch_valid;                   /* the copies hold what the attachments hold now: no draw has been recorded since */
     int floop_valid;                   /* without copies: no draw recorded since the last by-region barrier of the segment */
     struct nvg_depth_stencil_desc ds;
-    VkViewport viewport; VkRect2D scissor;
+    VkViewport viewport[NVG_RENDER_VIEWPORTS]; VkRect2D scissor[NVG_RENDER_VIEWPORTS];
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
+    int restart_off;            /* setPrimitiveRestartEnabled:NO (GL): strips do not restart */
     float bias, slope, bias_clamp, blend[4];
     uint32_t dyn_dirty;   /* DYN_*: the groups of dynamic state to record before the next draw */
     struct nvg_draw_cache dc;
@@ -593,6 +675,9 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     for (int i = 0; i < 8; i++) if (x->fview[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fview[i]);
     for (size_t i = 0; i < x->nstandins; i++) nvg_texture_destroy(d, x->standins[i].t);
     free(x->standins);
+    for (size_t i = 0; i < x->nvias; i++) nvg_buffer_destroy(d, x->vias[i]);
+    free(x->vias);
+    vis_gpu_free(x->vis_gpu);
     free(x->uses); free(x->hash);
     free(x);
 }
@@ -766,31 +851,77 @@ static void state_defaults(struct rcmd *x)
 {
     x->pipe = NULL; x->pipe_checked = 0; x->fetch_valid = 0; x->floop_valid = 0;
     nvg_depth_stencil_default(&x->ds);
-    x->viewport = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
-    x->scissor = (VkRect2D){ { 0, 0 }, x->extent }; x->vp_empty = 0;
-    x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP;
+    x->viewport[0] = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
+    x->scissor[0] = (VkRect2D){ { 0, 0 }, x->extent }; x->vp_empty = 0; x->nvp = 1; x->nsc = 1;
+    x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP; x->restart_off = 0;
     x->bias = x->slope = x->bias_clamp = 0; x->ref_front = x->ref_back = 0;
     memset(x->blend, 0, sizeof x->blend);
     memset(x->s, 0, sizeof x->s);
     for (int s = 0; s < NSTAGES; s++) x->s[s].table_dirty = x->s[s].uses_dirty = 1;
 }
 
-/* an optimal-tiled 2D image of t's size and format that no other attachment of this pass has */
-static struct nvg_texture *standin_get(struct rcmd *x, const struct nvg_texture *t)
+/* an optimal-tiled 2D image of the given size and format that no other attachment of this pass has */
+static struct nvg_texture *standin_make(struct rcmd *x, uint32_t pixel_format, uint32_t width, uint32_t height)
 {
     for (size_t i = 0; i < x->nstandins; i++) {
         struct standin *s = &x->standins[i];
-        if (s->pass != x->pass && s->t->desc.width == t->desc.width && s->t->desc.height == t->desc.height &&
-            s->t->desc.pixel_format == t->desc.pixel_format) { s->pass = x->pass; return s->t; }
+        if (s->pass != x->pass && s->t->desc.width == width && s->t->desc.height == height &&
+            s->t->desc.pixel_format == pixel_format) { s->pass = x->pass; return s->t; }
     }
     if (nvg_grow((void **)&x->standins, &x->capstandins, x->nstandins + 1, sizeof *x->standins)) return NULL;
-    struct nvg_texture_desc td = { NVG_TEX_2D, t->desc.pixel_format, t->desc.width, t->desc.height, 1, 1, 1, 1,
+    struct nvg_texture_desc td = { NVG_TEX_2D, pixel_format, width, height, 1, 1, 1, 1,
                                    NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
     struct nvg_texture *n = NULL;
     char why[160];
     if (nvg_texture_create(x->c->d, &td, &n, why, sizeof why)) return NULL;
     x->standins[x->nstandins++] = (struct standin){ n, x->pass };
     return n;
+}
+static struct nvg_texture *standin_get(struct rcmd *x, const struct nvg_texture *t)
+{
+    return standin_make(x, t->desc.pixel_format, t->desc.width, t->desc.height);
+}
+
+/* Depth and stencil in different textures (Depth32Float + Stencil8, which Metal allows): Vulkan renders both from one image,
+ * so the pass draws to a Depth32Float_Stencil8 stand-in of the attachments' size; each aspect is copied in when its
+ * attachment loads and back when it stores, so both textures end as Metal leaves them. */
+static uint32_t lvl_dim(uint32_t base, uint32_t mip) { uint32_t v = mip < 32 ? base >> mip : 0; return v ? v : 1; }
+static int split_ds_begin(struct rcmd *x, const struct nvg_render_pass_desc *p, char *why, size_t why_len)
+{
+    struct nvg_texture *dt = p->depth.texture, *st = p->stencil.texture;
+    if (!nvg_texture_create || !nvg_blit_copy_aspect)
+        REFUSE("depth and stencil attachments are different textures: the textures package is not linked");
+    if (dt->desc.pixel_format != 252 || st->desc.pixel_format != 253)
+        REFUSE("depth and stencil attachments are different textures (%u and %u): only Depth32Float with Stencil8 is drawn through one stand-in",
+               dt->desc.pixel_format, st->desc.pixel_format);
+    if (dt->desc.sample_count > 1 || st->desc.sample_count > 1 || p->depth.resolve || p->stencil.resolve)
+        REFUSE("depth and stencil attachments are different multisampled or resolved textures: not drawn through a stand-in yet");
+    if ((p->layers ? p->layers : 1) > 1 || dt->desc.type == NVG_TEX_3D || st->desc.type == NVG_TEX_3D)
+        REFUSE("depth and stencil attachments are different textures in a layered pass: not drawn through a stand-in yet");
+    const uint32_t w = lvl_dim(dt->desc.width, p->depth.level), h = lvl_dim(dt->desc.height, p->depth.level);
+    if (w != lvl_dim(st->desc.width, p->stencil.level) || h != lvl_dim(st->desc.height, p->stencil.level))
+        REFUSE("depth and stencil attachments of different sizes");
+    struct nvg_texture *s = standin_make(x, 260, w, h);
+    if (!s) REFUSE("depth and stencil attachments are different textures: no Depth32Float_Stencil8 stand-in");
+    VkImageView v = nvg_texture_attachment_view(x->c->d, s, 0, 0, 1);
+    if (!v) REFUSE("depth and stencil attachments are different textures: no view of the stand-in");
+    x->via = NULL;
+    if (p->depth.load == NVG_LOAD_LOAD || p->stencil.load == NVG_LOAD_LOAD || p->depth.store == NVG_STORE_STORE ||
+        p->stencil.store == NVG_STORE_STORE || p->depth.store == NVG_STORE_UNKNOWN || p->stencil.store == NVG_STORE_UNKNOWN) {
+        if (nvg_grow((void **)&x->vias, &x->capvias, x->nvias + 1, sizeof *x->vias) ||
+            nvg_buffer_create(x->c->d, (uint64_t)w * h * 4, NVG_STORAGE_PRIVATE, &x->via))
+            REFUSE("depth and stencil attachments are different textures: no memory for the copies");
+        x->vias[x->nvias++] = x->via;
+    }
+    struct nvg_hz_use u = nvg_texture_use(s, 0, 1, 0, 1, x->depth.use.stages | x->stencil.use.stages,
+                                          x->depth.use.access | x->stencil.use.access, x->depth.use.layout);
+    x->depth.split = dt; x->depth.split_level = p->depth.level; x->depth.split_slice = p->depth.slice;
+    x->stencil.split = st; x->stencil.split_level = p->stencil.level; x->stencil.split_slice = p->stencil.slice;
+    x->depth.tex = x->stencil.tex = s; x->depth.view = x->stencil.view = v; x->depth.use = x->stencil.use = u;
+    x->depth.level = x->stencil.level = 0; x->depth.base = x->stencil.base = 0;
+    x->ds_combined = 1;
+    x->depth_vk = x->stencil_vk = s->format;
+    return 0;
 }
 
 static int standin_swap(struct rcmd *x, struct nvg_texture **tex, VkImageView *view, struct nvg_hz_use *use,
@@ -857,7 +988,6 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
         x->ncolor = i + 1;
     }
     struct nvg_texture *dt = p->depth.texture, *st = p->stencil.texture;
-    if (dt && st && dt != st) REFUSE("depth and stencil attachments are different textures: Vulkan renders both from one image");
     if (dt) {
         struct nvg_render_format f;
         if (nvg_render_pixel_format(dt->desc.pixel_format, &f) || !f.depth) REFUSE("depth attachment: the texture has no depth");
@@ -867,13 +997,16 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     if (st) {
         struct nvg_render_format f;
         if (nvg_render_pixel_format(st->desc.pixel_format, &f) || !f.stencil) REFUSE("stencil attachment: the texture has no stencil");
-        if (dt) {   /* one image: the stencil's load, store and clear join the depth's view */
+        if (dt && dt != st) {   /* two textures: one stand-in (split_ds_begin) */
+            if (att_setup(x, &p->stencil, &x->stencil, 2, layers, &ext, &samples, why, why_len)) return -1;
+        } else if (dt) {   /* one image: the stencil's load, store and clear join the depth's view */
             if (p->stencil.level != p->depth.level || p->stencil.slice != p->depth.slice) REFUSE("depth and stencil attachments name different levels or slices");
             struct att tmp;
             if (att_setup(x, &p->stencil, &tmp, 2, layers, &ext, &samples, why, why_len)) return -1;
             x->stencil = tmp; x->stencil.view = x->depth.view; x->ds_combined = 1;
         } else if (att_setup(x, &p->stencil, &x->stencil, 2, layers, &ext, &samples, why, why_len)) return -1;
         x->stencil_vk = st->format; x->pass_stencil_fmt = st->desc.pixel_format;
+        if (dt && dt != st && split_ds_begin(x, p, why, why_len)) return -1;
     }
     if (!x->ncolor && !dt && !st) {
         if (!p->width || !p->height) REFUSE("a render pass without attachments needs renderTargetWidth and renderTargetHeight");
@@ -897,6 +1030,11 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
         if (!a->linear || a->load != NVG_LOAD_LOAD) continue;
         const uint32_t origin[3] = { 0, 0, 0 }, size[3] = { a->linear->desc.width, a->linear->desc.height, 1 };
         nvg_blit_copy_texture(c, a->linear, 0, 0, origin, size, a->tex, 0, 0, origin);
+    }
+    for (int k = 0; k < 2; k++) {   /* depth and stencil in two textures: what each loads goes into the stand-in */
+        const struct att *a = k ? &x->stencil : &x->depth;
+        if (a->split && a->load == NVG_LOAD_LOAD)
+            nvg_blit_copy_aspect(c, a->split, a->split_slice, a->split_level, a->tex, 0, 0, k, x->extent.width, x->extent.height, x->via);
     }
     return 0;
 }
@@ -1020,6 +1158,18 @@ void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset
     visibility_begin(x, offset, flags);
 }
 
+/* Private result buffer: the queries go to a GPU-only scratch buffer and nvg_vis_sum (the kernel the frontal registers,
+ * AIR through the same compiler as any Metal kernel) writes each group's sum after the encoder ends. desc: the group
+ * count, then per group the result's uint64 index, its first scratch slot and its query count. */
+struct vis_gpu { struct nvg_device *d; struct nvg_buffer *scratch, *desc; const struct nvg_buffer *vis_dst; uint32_t n; };
+static void vis_gpu_free(struct vis_gpu *g)
+{
+    if (!g) return;
+    nvg_buffer_destroy(g->d, g->scratch); nvg_buffer_destroy(g->d, g->desc);
+    free(g);
+}
+static void vis_gpu_done(void *ctx, struct nvg_cb *cb) { (void)cb; vis_gpu_free(ctx); }
+
 struct vis_sum { struct nvg_device *d; struct nvg_buffer *scratch; uint8_t *dst; uint64_t dst_len; size_t n;
                  struct { uint64_t off; uint32_t first, count; } g[]; };
 static void vis_sum_done(void *ctx, struct nvg_cb *cb)
@@ -1041,8 +1191,9 @@ static void vis_sum_done(void *ctx, struct nvg_cb *cb)
 /* The pass's results go to the visibility buffer once its last segment ended (on the primary, outside rendering). An
  * offset with one query gets it copied in place; an offset with several gets each copied to a staging buffer and their
  * sum written by the CPU when the command buffer completes, before the app's completion handlers and before
- * waitUntilCompleted returns. That needs a CPU view of the buffer (Shared or Managed); a Private buffer with an
- * accumulated offset stays refused with the reason. */
+ * waitUntilCompleted returns, when the device has no nvg_vis_sum kernel. With it (the frontal registers it), every
+ * buffer gets the sums from that kernel dispatched after the encoder ends (struct vis_gpu), so a blit or a pass later
+ * in the same command buffer reads them, as in Metal; a Private buffer without it is refused with the reason. */
 static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
 {
     struct nvg_cmd *c = x->c;
@@ -1057,21 +1208,36 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
         if (seen > 1) { nextra++; if (!before) ngroups++; }
     }
     struct vis_sum *sum = NULL;
+    struct vis_gpu *gpu = NULL;
     if (ngroups) {
-        if (!x->vis_buffer->contents) {
+        if (!x->vis_buffer->contents && !c->d->vis_sum_kernel) {
             nvg_cmd_fail(c, -1, "visibility: an offset used more than once in a pass accumulates; with a Private result "
-                                "buffer that sum needs a GPU pass NVGMetal does not have (use Shared or Managed)");
+                                "buffer that sum needs the nvg_vis_sum kernel, which this device has not (use Shared or Managed)");
             return;
         }
         sum = calloc(1, sizeof *sum + ngroups * sizeof sum->g[0]);
-        if (!sum || nvg_buffer_create_staging(c->d, nextra * 8, &sum->scratch)) {
+        if (!sum) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation"); return; }
+        /* the kernel whenever the device has it: Metal's sums are in the buffer when the pass ends, so a blit or a draw
+         * later in the same command buffer reads them; the CPU sum at completion is only the fallback without it */
+        if (c->d->vis_sum_kernel) {
+            if (!(gpu = calloc(1, sizeof *gpu))) { free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation"); return; }
+            gpu->d = c->d; gpu->vis_dst = x->vis_buffer;
+            if (nvg_buffer_create(c->d, nextra * 8, NVG_STORAGE_PRIVATE, &gpu->scratch) ||
+                nvg_buffer_create_staging(c->d, 4 + 12 * (uint64_t)ngroups, &gpu->desc)) {
+                vis_gpu_free(gpu); free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation scratch"); return;
+            }
+            sum->scratch = gpu->scratch;
+        } else if (nvg_buffer_create_staging(c->d, nextra * 8, &sum->scratch)) {
             free(sum); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation staging"); return;
         }
         sum->d = c->d; sum->dst = x->vis_buffer->contents; sum->dst_len = x->vis_buffer->length;
     }
     struct nvg_hz_use u[2] = { { x->vis_buffer->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 },
                                { sum ? sum->scratch->rid : 0, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
-    if (nvg_cmd_point(c, u, sum ? 2 : 1)) { if (sum) { nvg_buffer_destroy(c->d, sum->scratch); free(sum); } return; }
+    if (nvg_cmd_point(c, u, sum ? 2 : 1)) {
+        if (gpu) vis_gpu_free(gpu); else if (sum) nvg_buffer_destroy(c->d, sum->scratch);
+        free(sum); return;
+    }
     if (sum) {   /* the staging buffer may be a recycled one whose last reads the tracker no longer knows (new rid) */
         VkMemoryBarrier2 wb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
                                 VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT };
@@ -1102,6 +1268,17 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
             slot++; sum->g[g].count++;
         }
     }
+    if (gpu) {   /* the kernel reads the scratch slots after the encoder ends; the tracker orders the copies before it */
+        uint32_t *w = gpu->desc->contents;
+        w[0] = gpu->n = (uint32_t)sum->n;
+        for (size_t g = 0; g < sum->n; g++) {
+            w[1 + 3 * g] = (uint32_t)(sum->g[g].off / 8); w[2 + 3 * g] = sum->g[g].first; w[3 + 3 * g] = sum->g[g].count;
+        }
+        free(sum);
+        vis_gpu_free(x->vis_gpu);
+        x->vis_gpu = gpu;
+        return;
+    }
     if (sum) {
         VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                                 VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT };
@@ -1111,6 +1288,23 @@ static void visibility_copy(struct rcmd *x, VkCommandBuffer pcb)
             nvg_buffer_destroy(c->d, sum->scratch); free(sum);
             nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility accumulation handler");
         }
+    }
+}
+
+/* after the encoder: one thread per accumulated offset, in a compute encoder of NVGMetal's own */
+static void visibility_gpu_sum(struct nvg_cmd *c, struct vis_gpu *g)
+{
+    if (c->error || nvg_compute_begin(c)) { vis_gpu_free(g); if (!c->error) nvg_cmd_fail(c, -1, "visibility sum: an encoder is open"); return; }
+    nvg_compute_set_kernel(c, c->d->vis_sum_kernel);
+    nvg_compute_set_buffer(c, 0, g->scratch, 0);
+    nvg_compute_set_buffer(c, 1, g->vis_dst, 0);
+    nvg_compute_set_buffer(c, 2, g->desc, 0);
+    const uint32_t threads[3] = { g->n, 1, 1 }, tg[3] = { 32, 1, 1 };
+    int r = nvg_compute_dispatch_threads(c, threads, tg);
+    nvg_compute_end(c);
+    if (r || c->error || nvg_cb_on_completed(c->cb, vis_gpu_done, g)) {
+        vis_gpu_free(g);   /* deferred destroy: the GPU may still read them */
+        if (!c->error) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "visibility sum");
     }
 }
 
@@ -1223,6 +1417,11 @@ static void segment_end(struct rcmd *x, int last)
         if (a->res_linear && resolves(a))
             nvg_blit_copy_texture(c, a->res, 0, 0, origin, size, a->res_linear, 0, 0, origin);
     }
+    for (int k = 0; last && k < 2; k++) {   /* and each aspect the pass stores goes back to its own texture */
+        const struct att *a = k ? &x->stencil : &x->depth;
+        if (a->split && (a->store == NVG_STORE_STORE || a->store == NVG_STORE_UNKNOWN))
+            nvg_blit_copy_aspect(c, a->tex, 0, 0, a->split, a->split_slice, a->split_level, k, x->extent.width, x->extent.height, x->via);
+    }
     return;
 oom:
     uses_reset(x);
@@ -1268,6 +1467,9 @@ void nvg_render_end(struct nvg_cmd *c)
     x->active = 0;
     x->pipe = NULL;
     nvg_cmd_args_encoder_end(c);
+    struct vis_gpu *g = x->vis_gpu;
+    x->vis_gpu = NULL;
+    if (g) visibility_gpu_sum(c, g);
 }
 
 /* ---- state -------------------------------------------------------------------------------------------------------------- */
@@ -1285,9 +1487,9 @@ void nvg_render_set_depth_stencil(struct nvg_cmd *c, const struct nvg_depth_sten
     if (ds) x->ds = *ds; else nvg_depth_stencil_default(&x->ds);
     x->dyn_dirty |= DYN_DS;
 }
-void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, double h, double zn, double zf)
+void nvg_render_set_viewports(struct nvg_cmd *c, const double *v, uint32_t n)
 {
-    struct rcmd *x = enc(c, "setViewport");
+    struct rcmd *x = enc(c, "setViewports");
     if (!x) return;
     /* Metal takes a negative height (Apple's GL renderer flips y with it, Chess on K1 12-dic): its mapping
      * y = originY + (1 - ndc) * height / 2 holds for either sign, and the record's flip below (y + height, -height) gives
@@ -1295,30 +1497,51 @@ void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, 
      * A zero width or height is legal in Metal and draws nothing; Vulkan wants width > 0 and height != 0, so a 1x1
      * viewport is recorded and the draws get an empty scissor (vp_empty) until a real viewport comes. znear/zfar outside
      * [0, 1] (Apple GPUs take any value) are clamped as Vulkan requires; NaN takes Metal's defaults (0, 1). Negative
-     * widths (a mirrored x, which Vulkan cannot express) and non-finite values are still refused with the reason. */
-    if (!(w >= 0) || !isfinite(w) || !isfinite(h) || !isfinite(vx) || !isfinite(vy)) {
-        nvg_cmd_fail(c, -1, "setViewport with width %g and height %g", w, h); return;
+     * widths (a mirrored x, which Vulkan cannot express) and non-finite values are still refused with the reason.
+     * Several viewports (setViewports:count:) go to the pipelines whose vertex function picks one ([[viewport_array_index]]);
+     * the others draw with the first, as on Apple's GPUs. */
+    if (!n || n > NVG_RENDER_VIEWPORTS) { nvg_cmd_fail(c, -1, "setViewports with %u viewports (Metal takes 1 to %u)", n, NVG_RENDER_VIEWPORTS); return; }
+    VkViewport nv[NVG_RENDER_VIEWPORTS]; uint32_t empty = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        double vx = v[6 * i], vy = v[6 * i + 1], w = v[6 * i + 2], h = v[6 * i + 3], zn = v[6 * i + 4], zf = v[6 * i + 5];
+        if (!(w >= 0) || !isfinite(w) || !isfinite(h) || !isfinite(vx) || !isfinite(vy)) {
+            nvg_cmd_fail(c, -1, "setViewport %u with width %g and height %g", i, w, h); return;
+        }
+        if (w == 0 || h == 0) { w = 1; h = 1; empty |= 1u << i; }
+        if (!(zn >= 0)) zn = 0; else if (zn > 1) zn = 1;
+        if (!(zf >= 0)) zf = isnan(zf) ? 1 : 0; else if (zf > 1) zf = 1;
+        nv[i] = (VkViewport){ (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
     }
-    int empty = w == 0 || h == 0;
-    if (empty) { w = 1; h = 1; }
-    if (!(zn >= 0)) zn = 0; else if (zn > 1) zn = 1;
-    if (!(zf >= 0)) zf = isnan(zf) ? 1 : 0; else if (zf > 1) zf = 1;
     if (empty != x->vp_empty) { x->vp_empty = empty; x->dyn_dirty |= DYN_SCISSOR; }
-    VkViewport v = { (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
-    if (memcmp(&v, &x->viewport, sizeof v)) { x->viewport = v; x->dyn_dirty |= DYN_VIEWPORT; }
+    if (n != x->nvp || memcmp(nv, x->viewport, n * sizeof *nv)) { memcpy(x->viewport, nv, n * sizeof *nv); x->nvp = n; x->dyn_dirty |= DYN_VIEWPORT; }
 }
-void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t sx, uint32_t sy, uint32_t w, uint32_t h)
+void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, double h, double zn, double zf)
 {
-    struct rcmd *x = enc(c, "setScissorRect");
+    const double v[6] = { vx, vy, w, h, zn, zf };
+    nvg_render_set_viewports(c, v, 1);
+}
+void nvg_render_set_scissors(struct nvg_cmd *c, const uint32_t *r, uint32_t n)
+{
+    struct rcmd *x = enc(c, "setScissorRects");
     if (!x) return;
     /* Metal's validation layer refuses a rectangle that leaves the render target; its drivers, without the layer, keep
      * the part inside, which is what the draws get here (an empty rectangle when nothing is inside). */
-    if (sx > x->extent.width) sx = x->extent.width;
-    if (sy > x->extent.height) sy = x->extent.height;
-    if ((uint64_t)sx + w > x->extent.width) w = x->extent.width - sx;
-    if ((uint64_t)sy + h > x->extent.height) h = x->extent.height - sy;
-    VkRect2D sc = { { (int32_t)sx, (int32_t)sy }, { w, h } };
-    if (memcmp(&sc, &x->scissor, sizeof sc)) { x->scissor = sc; x->dyn_dirty |= DYN_SCISSOR; }
+    if (!n || n > NVG_RENDER_VIEWPORTS) { nvg_cmd_fail(c, -1, "setScissorRects with %u rectangles (Metal takes 1 to %u)", n, NVG_RENDER_VIEWPORTS); return; }
+    VkRect2D ns[NVG_RENDER_VIEWPORTS];
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t sx = r[4 * i], sy = r[4 * i + 1], w = r[4 * i + 2], h = r[4 * i + 3];
+        if (sx > x->extent.width) sx = x->extent.width;
+        if (sy > x->extent.height) sy = x->extent.height;
+        if ((uint64_t)sx + w > x->extent.width) w = x->extent.width - sx;
+        if ((uint64_t)sy + h > x->extent.height) h = x->extent.height - sy;
+        ns[i] = (VkRect2D){ { (int32_t)sx, (int32_t)sy }, { w, h } };
+    }
+    if (n != x->nsc || memcmp(ns, x->scissor, n * sizeof *ns)) { memcpy(x->scissor, ns, n * sizeof *ns); x->nsc = n; x->dyn_dirty |= DYN_SCISSOR; }
+}
+void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t sx, uint32_t sy, uint32_t w, uint32_t h)
+{
+    const uint32_t r[4] = { sx, sy, w, h };
+    nvg_render_set_scissors(c, r, 1);
 }
 void nvg_render_set_cull(struct nvg_cmd *c, uint32_t m)
 {
@@ -1326,6 +1549,21 @@ void nvg_render_set_cull(struct nvg_cmd *c, uint32_t m)
     if (!x) return;
     if (m > NVG_CULL_BACK) { nvg_cmd_fail(c, -1, "setCullMode %u", m); return; }
     x->cull = m; x->dyn_dirty |= DYN_RASTER;
+}
+/* MTLRenderCommandEncoderSPI setPrimitiveRestartEnabled:index: (Apple's GL renderer: off, GL's default, at each pass):
+ * Metal restarts strips at the all-ones index always; Vulkan only at that index too, so the index itself is not ours */
+void nvg_render_set_primitive_restart(struct nvg_cmd *c, int on)
+{
+    struct rcmd *x = enc(c, "setPrimitiveRestartEnabled");
+    if (!x) return;
+    x->restart_off = !on;
+}
+void nvg_render_set_vertex_stride(struct nvg_cmd *c, uint32_t index, uint32_t stride)
+{
+    struct rcmd *x = enc(c, "attributeStride");
+    if (!x) return;
+    if (index >= NVG_ADDRESS_TABLE_ENTRIES) { nvg_cmd_fail(c, -1, "attributeStride: buffer index %u", index); return; }
+    x->s[0].vstride[index] = stride;
 }
 void nvg_render_set_winding(struct nvg_cmd *c, uint32_t w)
 {
@@ -1515,11 +1753,15 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     struct stage *st = &x->s[s];
     int L = stage_layout[s];
     int extra = nvg_cmd_args_bound(c, L);   /* textures, samplers ... that another package keeps for this stage */
+    const uint32_t lv = nvg_texture_levels_gen ? nvg_texture_levels_gen(c, L) : 0;
+    if (lv != st->lv_gen) { st->lv_gen = lv; st->table_dirty = 1; }
     if (st->table_dirty) {
-        void *cpu; VkBuffer buf; uint64_t off;
+        void *cpu; VkBuffer buf; uint64_t off, lva = 0;
+        if (lv && nvg_texture_levels_table(c, L, &lva)) return -1;
         int r = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &buf, &off, NULL);
         if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
         memcpy(cpu, st->addr, sizeof st->addr);
+        ((uint64_t *)cpu)[NVG_ADDRESS_TABLE_ENTRIES] = lva;   /* entry 31: the levels table, or 0 */
         if (buf != st->set_buffer) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
         st->dyn_off = (uint32_t)off;
         st->table_dirty = 0; st->bind_dirty = 1;
@@ -1544,6 +1786,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     if (st->uses_dirty) {   /* what the stage's shader may touch through its table */
         uint64_t stage_bit = s ? NVG_STAGE_FRAGMENT_SHADER : NVG_STAGE_VERTEX_SHADER;
         if (!s && x->pipe && x->pipe->desc.tess.control_points) stage_bit |= NVG_STAGE_TESS_EVAL_SHADER;
+        if (!s && x->pipe && x->pipe->desc.mesh) stage_bit = NVG_STAGE_MESH_SHADER;
         for (uint32_t i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) {
             if (!st->buf[i]) continue;
             struct nvg_hz_use u = { st->buf[i]->rid, 0, 0, 0, 0, stage_bit, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE | (st->buf[i]->accel ? NVG_ACCESS_AS_READ : 0), 0 };
@@ -1555,7 +1798,13 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         struct nvg_hz_use *u = nvg_cmd_uses(c);
         int n = u ? nvg_cmd_args_uses(c, L, u, 0, NVG_CMD_USES) : -1;
         if (n < 0) return -1;
-        for (int i = 0; i < n; i++) if (use_add(x, &u[i])) goto oom;
+        /* a mesh pipeline reads set 0 in its mesh stage: the packages say vertex (K1 15-dic, mesh-resources: a texture the
+         * mesh function wrote read back before the write, the barrier waited on the vertex stage) */
+        const int mesh = !s && x->pipe && x->pipe->desc.mesh;
+        for (int i = 0; i < n; i++) {
+            if (mesh && (u[i].stages & NVG_STAGE_VERTEX_SHADER)) u[i].stages = (u[i].stages & ~NVG_STAGE_VERTEX_SHADER) | NVG_STAGE_MESH_SHADER;
+            if (use_add(x, &u[i])) goto oom;
+        }
     }
     return 0;
 oom:
@@ -1567,16 +1816,27 @@ static void dynamic_state(struct rcmd *x, VkCommandBuffer cb)
 {
     struct rdev *r = x->r;
     uint32_t g = x->dyn_dirty;
+    /* the bound pipeline's count (pipeline_viewports): viewports past the ones set repeat the first, scissor rectangles past
+     * the ones set are the whole target (Metal's default); a shader index past the count is undefined in Metal too */
+    const uint32_t n = x->vp_recorded;
     if (g & DYN_VIEWPORT) {
         /* Metal's clip space has y up: the viewport is flipped (negative height, Vulkan 1.1) so the image is Metal's */
-        VkViewport v = x->viewport;
-        v.y = x->viewport.y + x->viewport.height;
-        v.height = -x->viewport.height;
-        r->CmdSetViewport(cb, 0, 1, &v);
+        VkViewport v[NVG_RENDER_VIEWPORTS];
+        for (uint32_t i = 0; i < n; i++) {
+            v[i] = x->viewport[i < x->nvp ? i : 0];
+            v[i].y += v[i].height;
+            v[i].height = -v[i].height;
+        }
+        r->CmdSetViewport(cb, 0, n, v);
     }
     if (g & DYN_SCISSOR) {
-        static const VkRect2D none = { { 0, 0 }, { 0, 0 } };   /* a zero-size viewport draws nothing (setViewport) */
-        r->CmdSetScissor(cb, 0, 1, x->vp_empty ? &none : &x->scissor);
+        VkRect2D sc[NVG_RENDER_VIEWPORTS];
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t vi = i < x->nvp ? i : 0;
+            if (x->vp_empty >> vi & 1) sc[i] = (VkRect2D){ { 0, 0 }, { 0, 0 } };   /* a zero-size viewport draws nothing */
+            else sc[i] = i < x->nsc ? x->scissor[i] : (VkRect2D){ { 0, 0 }, x->extent };
+        }
+        r->CmdSetScissor(cb, 0, n, sc);
     }
     if (g & DYN_RASTER) {
         r->CmdSetCullMode(cb, (VkCullModeFlags)x->cull);
@@ -1736,12 +1996,27 @@ static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
     return c->error ? -1 : 0;
 }
 
+static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype,
+                               const uint32_t *mesh_local);
 VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype)
+{
+    return prepare(c, prim, ib, ib_off, itype, NULL);
+}
+
+/* mesh_local: a mesh draw's threadsPerMeshThreadgroup (prim and the index buffer unused), NULL for the other draws */
+static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype,
+                               const uint32_t *mesh_local)
 {
     struct rcmd *x = enc(c, "draw");
     if (!x || c->error) return VK_NULL_HANDLE;
     struct nvg_render_pipeline *p = x->pipe;
     if (!p) { nvg_cmd_fail(c, -1, "draw with no render pipeline"); return VK_NULL_HANDLE; }
+    const int mesh = mesh_local != NULL;
+    if (mesh != (p->desc.mesh != 0)) {
+        nvg_cmd_fail(c, -1, mesh ? "drawMeshThreadgroups with a pipeline that has no mesh function" : "a vertex draw with a mesh pipeline (drawMeshThreadgroups draws it)");
+        return VK_NULL_HANDLE;
+    }
+    if (mesh) prim = NVG_PRIM_TRIANGLE;
     if (prim > NVG_PRIM_PATCH) { nvg_cmd_fail(c, -1, "draw with primitive type %u", prim); return VK_NULL_HANDLE; }
     const int tess = p->desc.tess.control_points != 0;
     if (tess != (prim == NVG_PRIM_PATCH)) {
@@ -1767,14 +2042,16 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
         x->pipe_checked = 1;
     }
-    uint32_t cls = tess ? NVG_TOPO_TRIANGLE : prim_class[prim];
-    if (!tess && p->desc.topology_class && p->desc.topology_class != cls) {
+    uint32_t cls = tess || mesh ? NVG_TOPO_TRIANGLE : prim_class[prim];
+    uint32_t mk = 0;
+    if (mesh && !(mk = mesh_key(p, mesh_local))) { nvg_cmd_fail(c, VK_ERROR_TOO_MANY_OBJECTS, "mesh pipeline: too many threadgroup sizes"); return VK_NULL_HANDLE; }
+    if (!tess && !mesh && p->desc.topology_class && p->desc.topology_class != cls) {
         nvg_cmd_fail(c, -1, "primitive type %u is not of the pipeline's topology class %u", prim, p->desc.topology_class);
         return VK_NULL_HANDLE;
     }
     char why[160];
     VkPipeline vp;
-    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3, &vp, why, sizeof why);
+    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3 | mk, &vp, why, sizeof why);
     if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
     int local = 0;
     if (p->desc.fetch_mask) {
@@ -1789,6 +2066,10 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
     struct nvg_device *d = c->d;
     struct rdev *r = x->r;
     if (vp != x->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vp); x->bound = vp; }
+    {   /* a pipeline with another viewport count needs them all again */
+        uint32_t n = pipeline_viewports(p);
+        if (n != x->vp_recorded) { x->vp_recorded = n; x->dyn_dirty |= DYN_VIEWPORT | DYN_SCISSOR; }
+    }
     if (x->dyn_dirty) dynamic_state(x, cb);
     if (tess) {   /* topology and restart are the pipeline's; the control stage gets the factors' address and the scale by push words */
         const VkPushConstantRange *pr = NULL;
@@ -1802,9 +2083,9 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         d->vk.CmdPushConstants(cb, x->r->layout, pr->stageFlags, 0, sizeof w, w);
         struct nvg_hz_use fu = { x->tess_buf->rid, 0, 0, 0, 0, NVG_STAGE_TESS_CONTROL_SHADER, NVG_ACCESS_SHADER_READ, 0 };
         if (use_add(x, &fu)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }
-    } else {
+    } else if (!mesh) {
     int er;
-    uint32_t restart = ib && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
+    uint32_t restart = ib && !x->restart_off && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
     if (nvg_draw_cache_topology(&x->dc, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
     else x->st.binds_skipped++;
     if (er) r->CmdSetPrimitiveRestartEnable(cb, restart ? VK_TRUE : VK_FALSE);
@@ -1819,7 +2100,14 @@ VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const 
         else if (vs->bytes_buf[b]) {
             vb = vs->bytes_buf[b]; off = vs->bytes_off[b];
         } else { nvg_cmd_fail(c, -1, "the vertex descriptor reads buffer %u, which is not set", b); return VK_NULL_HANDLE; }
-        if (nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
+        if (p->desc.dynamic_stride_mask) {   /* the state is dynamic for every binding: each takes its stride with it */
+            VkDeviceSize st = 0;
+            if (p->desc.dynamic_stride_mask & (1u << b)) st = vs->vstride[b];
+            else for (uint32_t k = 0; k < p->nvb; k++) if (p->vb[k].binding == b) st = p->vb[k].stride;
+            if (st % 4) { nvg_cmd_fail(c, -1, "vertex buffer %u: attributeStride %llu is not a multiple of 4", b, (unsigned long long)st); return VK_NULL_HANDLE; }
+            nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 1);
+            r->CmdBindVertexBuffers2(cb, b, 1, &vb, &off, NULL, &st);
+        } else if (nvg_draw_cache_vertex(&x->dc, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
         else x->st.binds_skipped++;
         if (vs->buf[b]) {
             struct nvg_hz_use u = { vs->buf[b]->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_VERTEX_ATTRIBUTE_READ, 0 };
@@ -1844,6 +2132,24 @@ int nvg_render_draw(struct nvg_cmd *c, uint32_t prim, uint32_t start, uint32_t c
     if (!cb) return -1;
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
     x->r->CmdDraw(cb, count, instances, start, base_instance);
+    return 0;
+}
+
+int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3])
+{
+    if (!groups[0] || !groups[1] || !groups[2]) return 0;   /* Metal draws nothing */
+    const uint32_t l[3] = { mesh_local[0] ? mesh_local[0] : 1, mesh_local[1] ? mesh_local[1] : 1, mesh_local[2] ? mesh_local[2] : 1 };
+    const struct nvg_device_caps *cp = &c->d->caps;
+    if ((uint64_t)l[0] * l[1] * l[2] > cp->max_mesh_invocations) {
+        nvg_cmd_fail(c, -1, "threadsPerMeshThreadgroup %ux%ux%u past the device's %u threads", l[0], l[1], l[2], cp->max_mesh_invocations);
+        return -1;
+    }
+    for (int i = 0; i < 3; i++)
+        if (groups[i] > cp->max_mesh_groups[i]) { nvg_cmd_fail(c, -1, "%u mesh threadgroups in dimension %d past the device's %u", groups[i], i, cp->max_mesh_groups[i]); return -1; }
+    VkCommandBuffer cb = prepare(c, 0, NULL, 0, 0, l);
+    if (!cb) return -1;
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    x->r->CmdDrawMeshTasksEXT(cb, groups[0], groups[1], groups[2]);
     return 0;
 }
 

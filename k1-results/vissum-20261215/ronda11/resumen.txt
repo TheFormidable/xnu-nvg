@@ -1,0 +1,4 @@
+vissum ronda 11, 2026-12-15: HEAD 33b9b152, NVGMETAL_BUILD PASS aa9be7bf3f47e463, caché de pipelines de nvgmetal_render vaciada antes
+sin NVG_MESH: NVGMETAL_RENDER PASS 242/242
+NVG_MESH=1: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong -> NVGMETAL_RENDER PASS 246/246
+Xid 0; guard rc=0; WindowServer pid 159

@@ -78,7 +78,8 @@ struct tpkg {
     struct nvg_texfmt fmt;            /* of this texture's pixel format (a view's own) */
     VkImageUsageFlags usage;          /* the image's */
     VkImageView storage;              /* identity view for storage, or the main view, or VK_NULL_HANDLE */
-    int storage_own;                  /* storage is a view of its own (the main one has a swizzle) */
+    int storage_own;                  /* storage is a view of its own (the main one has a swizzle, or several levels) */
+    VkImageView *slv; uint32_t nslv;  /* the storage views of levels 1..nslv (owned): heap indices heap_index + 1.. */
     uint32_t base_mip, base_layer;    /* where this texture starts in its root's image (views) */
     struct nvg_texture *root;         /* the texture that owns the image (itself when not a view) */
     atomic_int refs;                  /* 1 + the views made of it */

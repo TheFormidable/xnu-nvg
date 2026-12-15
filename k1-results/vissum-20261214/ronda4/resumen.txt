@@ -1,0 +1,4 @@
+vissum ronda 4, 2026-12-14: HEAD 88418c81, NVGMETAL_BUILD PASS a94a2289cb250092
+pipeline vlevels ok; vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+NVGMETAL_RENDER PASS 239/239
+Xid 0; guard rc=0; WindowServer pid 159

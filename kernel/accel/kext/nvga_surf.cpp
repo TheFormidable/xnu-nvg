@@ -110,6 +110,9 @@ struct nvga_a4 {
 
 // A4 2b: NVGA's own paths pin the lock (nvga_lock_owner.h): a page-off they cause (a device cache let go) waits with
 // it held rather than let it go under them. Only the page-off itself takes it unpinned (nvga_cache.cpp).
+static struct nvgak::fam_wait_stats g_fam_wait;
+const struct nvgak::fam_wait_stats *nvgak::fam_wait() { return &g_fam_wait; }
+
 static bool family_lock_(NVGAccelerator *a, bool pin)
 {
     if (!a) return false;
@@ -118,7 +121,19 @@ static bool family_lock_(NVGAccelerator *a, bool pin)
     if (!lk)
         return false;
     OSIncrementAtomic((volatile SInt32 *) (b + 0x90));
-    IOLockLock(lk);
+    if (!IOLockTryLock(lk)) {   // A7: contended; how long it waited is what a stutter report needs
+        uint64_t t0, t1;
+        absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+        IOLockLock(lk);
+        absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
+        const uint64_t w = t1 - t0;
+        __atomic_add_fetch(&g_fam_wait.waits, 1, __ATOMIC_RELAXED);
+        __atomic_add_fetch(&g_fam_wait.ns, w, __ATOMIC_RELAXED);
+        uint64_t m = __atomic_load_n(&g_fam_wait.max_ns, __ATOMIC_RELAXED);
+        while (w > m && !__atomic_compare_exchange_n(&g_fam_wait.max_ns, &m, w, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+        if (w > 100000000ull) __atomic_add_fetch(&g_fam_wait.over100ms, 1, __ATOMIC_RELAXED);
+    }
+    __atomic_add_fetch(&g_fam_wait.locks, 1, __ATOMIC_RELAXED);
     OSDecrementAtomic((volatile SInt32 *) (b + 0x90));
     nvga_fam_lock_busy(a);
     a->acceleratorDidLock("NVGA", 0);
@@ -585,7 +600,12 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force, bool grants_too 
         if (!nvga_ready(&s->core, p->surface, p->plane))
             return;
     }
-    if (p->rm_memory && !(p->valid & NVGA_VALID_SYS)) {
+    /* Nobody but this table holds the IOSurface any more (its last task closed, as WindowServer at shutdown): its
+     * content can never be read again, so it is not paged off. Copying every such plane back through BAR1 under the
+     * family's and the CPU lock is what held WindowServer's exit for minutes (shutdown_stall 11-dic 01:33, 15:15,
+     * 13-dic 13:18: clientClose -> a4_sweep -> pageoff -> bcopy, ps_run and a4_reap_detached waiting behind). */
+    const bool orphan = s->side[k].surface && s->side[k].surface->getRetainCount() <= 1;
+    if (p->rm_memory && !(p->valid & NVGA_VALID_SYS) && !orphan) {
         uint32_t st = nvga_cpu_lock(&s->core, p->surface, p->plane, 0);
         if (st == NVGA_ST_OK)
             nvga_cpu_unlock(&s->core, p->surface, p->plane);
@@ -654,8 +674,13 @@ static void a4_task_gone(NVGAccelerator *a, task_t task)
         return;
     if (s->rm_open) {
         nvga_task_gone(&s->core, (uint64_t) (uintptr_t) task);
+        /* Not swept here: a sweep pages each plane's newest VRAM content off through the CPU under the family's lock,
+         * and here that held the closing task (WindowServer at shutdown) for minutes. The planes it leaves are
+         * handed to the publisher's reaper (a4_reap_detached), one sweep per plane outside this close; by then the
+         * IOSurfaces nobody else holds are gone and skip the copy (orphan, a4_sweep). */
         for (uint32_t k = 0; k < s->cap; k++)
-            a4_sweep(s, k, false);
+            if (s->planes[k].surface && !s->side[k].res)
+                s->side[k].detached = true;
     }
     family_unlock(a);
     a4_drain(a);

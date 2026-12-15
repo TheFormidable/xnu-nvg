@@ -169,6 +169,7 @@
      * monitor while it waits for it (Unity: @synchronized(cb) { addCompletedHandler; commit; waitUntilCompleted }),
      * and the submit and completion threads take this lock, so the wait never ended (Angry Birds, black window). */
     os_unfair_lock _hlock;
+    NSMutableArray *_residency;   /* useResidencySet(s): pinned at commit with the queue's sets */
 }
 @synthesize label = _label;
 
@@ -176,7 +177,7 @@
 {
     if (!(self = [super init])) return nil;
     _device = device; _queue = queue; _retained = retained;
-    if (!(_nvcmd = nvg_cmd_create(device.core, cq))) { NVGMTLLog("command buffer: the queue refused (device lost or no memory)"); return nil; }
+    if (!(_nvcmd = nvg_cmd_create(device.core, cq))) { NVGMTLLog("command buffer: the queue refused (no memory)"); return nil; }
     _cb = nvg_cmd_cb(_nvcmd);
     nvg_cb_retain(_cb);
     _kept = [NSMutableArray new];
@@ -326,7 +327,9 @@ static void on_scheduled(void *ctx, struct nvg_cb *cb)
 static void on_completed(void *ctx, struct nvg_cb *cb)
 {
     NVGMTLCommandBuffer *me = (__bridge_transfer NVGMTLCommandBuffer *)ctx;   /* the reference commit took */
-    if (nvg_cb_status(cb) == NVG_CB_ERROR) log_cb_failure("the GPU or the queue failed it (status Error)", me->_label);
+    if (nvg_cb_status(cb) == NVG_CB_ERROR)
+        log_cb_failure(nvg_cb_error(cb) == VK_ERROR_DEVICE_LOST ? "device lost (GPU fault): command buffer completes as device removed"
+                                                                : "the GPU or the queue failed it (status Error)", me->_label);
     dispatch_queue_t q = [me->_queue nvgCompletionQueue];
     NSArray *hs = take_handlers(me, me->_completed);
     if (!q) { for (MTLCommandBufferHandler h in hs) h(me); [me->_kept removeAllObjects]; return; }
@@ -353,6 +356,16 @@ static void log_cb_failure(const char *why, NSString *label)
 }
 
 - (void)enqueue { if (!_committed) nvg_cb_enqueue(_cb); }
+- (void)useResidencySet:(id<MTLResidencySet>)set
+{
+    if (!set) return;
+    if (!_residency) _residency = [NSMutableArray new];
+    [_residency addObject:set];
+}
+- (void)useResidencySets:(const id<MTLResidencySet> __unsafe_unretained *)sets count:(NSUInteger)n
+{
+    for (NSUInteger i = 0; sets && i < n; i++) [self useResidencySet:sets[i]];
+}
 - (void)commit
 {
     os_unfair_lock_lock(&_hlock);
@@ -361,6 +374,8 @@ static void log_cb_failure(const char *why, NSString *label)
     os_unfair_lock_unlock(&_hlock);
     if (again) { NVGMTLLog("commit of a committed command buffer"); return; }
     if (_encoder) { NVGMTLLog("commit with an open encoder: ended"); [_encoder endEncoding]; }
+    NVGMTLResidencyPin(_nvcmd, _residency);
+    NVGMTLResidencyPin(_nvcmd, [_queue nvgResidencySets]);
     nvg_cmd_commit_hooks(_nvcmd);   /* the packages' last work before submission (a failure is the command buffer's error) */
     NVGMTLBridgeCommit(self, _nvcmd);   /* shared events signaled after the CPU route's copies out (audit 14-dic) */
     if (nvg_cmd_error(_nvcmd) && !_encodeError)
@@ -419,10 +434,18 @@ static void log_cb_failure(const char *why, NSString *label)
 - (NSError *)error
 {
     if (_encodeError) return [self withInfos:_encodeError driver:NO];
-    if (nvg_cb_status(_cb) == NVG_CB_ERROR)
-        return [self withInfos:[NSError errorWithDomain:MTLCommandBufferErrorDomain code:MTLCommandBufferErrorInternal
-                                               userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"the driver reported %d", nvg_cb_error(_cb)] }]
+    if (nvg_cb_status(_cb) == NVG_CB_ERROR) {
+        /* A lost Vulkan device (a GPU fault, Xid, that ended this process's channel) is Metal's "device removed", as
+         * Apple's drivers report it; anything else the driver failed is internal. */
+        int vr = nvg_cb_error(_cb);
+        BOOL lost = vr == VK_ERROR_DEVICE_LOST;
+        NSString *d = lost ? @"the GPU device was lost (a GPU fault ended this process's channel; see the kernel log for the Xid)"
+                           : [NSString stringWithFormat:@"the driver reported %d", vr];
+        return [self withInfos:[NSError errorWithDomain:MTLCommandBufferErrorDomain
+                                                   code:lost ? MTLCommandBufferErrorDeviceRemoved : MTLCommandBufferErrorInternal
+                                               userInfo:@{ NSLocalizedDescriptionKey: d }]
                         driver:YES];
+    }
     return nil;
 }
 @end
@@ -440,8 +463,31 @@ static void log_cb_failure(const char *why, NSString *label)
     unsigned long long _qosLevel;
     int _backgroundTrackingPID;
     BOOL _openGLQueue;
+    NSArray *_residencySets;   /* addResidencySet(s): every command buffer of the queue uses them (under _qlock) */
 }
 @synthesize label = _label;
+- (NSArray *)nvgResidencySets
+{
+    os_unfair_lock_lock(&_qlock); NSArray *r = _residencySets; os_unfair_lock_unlock(&_qlock); return r;
+}
+- (void)addResidencySet:(id<MTLResidencySet>)set { if (set) [self addResidencySets:&set count:1]; }
+- (void)addResidencySets:(const id<MTLResidencySet> __unsafe_unretained *)sets count:(NSUInteger)n
+{
+    os_unfair_lock_lock(&_qlock);
+    NSMutableArray *m = _residencySets ? [_residencySets mutableCopy] : [NSMutableArray new];
+    for (NSUInteger i = 0; sets && i < n; i++) if (sets[i] && ![m containsObject:sets[i]]) [m addObject:sets[i]];
+    _residencySets = [m copy];
+    os_unfair_lock_unlock(&_qlock);
+}
+- (void)removeResidencySet:(id<MTLResidencySet>)set { if (set) [self removeResidencySets:&set count:1]; }
+- (void)removeResidencySets:(const id<MTLResidencySet> __unsafe_unretained *)sets count:(NSUInteger)n
+{
+    os_unfair_lock_lock(&_qlock);
+    NSMutableArray *m = [_residencySets mutableCopy];
+    for (NSUInteger i = 0; sets && i < n; i++) [m removeObjectIdenticalTo:sets[i]];
+    _residencySets = [m copy];
+    os_unfair_lock_unlock(&_qlock);
+}
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n
 {
     if (!(self = [super init])) return nil;

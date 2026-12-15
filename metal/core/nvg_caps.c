@@ -88,7 +88,10 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
     case NVG_CLAIM_ICB_GPU:   /* encoded by the GPU (phase 2): its test proves it; the table requires the driver's DGC */
         return 1;
     case NVG_CLAIM_FAMILY_METAL3:
-        say(why, why_len, "nvg_device does not enable VK_EXT_mesh_shader (Metal 3 mesh shaders)");
+        /* mesh + fragment pipelines exist with NVG_MESH=1 (the device's VK_EXT_mesh_shader); object functions and indirect mesh
+         * draws do not yet, so the family stays unclaimed */
+        say(why, why_len, c->mesh_layout ? "Metal 3: mesh pipelines work (NVG_MESH=1) but object functions and indirect mesh draws do not yet"
+                                         : "Metal 3: the device was made without the mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)");
         return 0;
     case NVG_CLAIM_ARGBUF_TIER2:
         if (!c->uab_sampled_images || !c->uab_storage_images || !c->uab_samplers) {

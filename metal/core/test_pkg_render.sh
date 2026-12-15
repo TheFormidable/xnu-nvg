@@ -23,6 +23,14 @@ if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; th
         cat "$out.log"; echo "test_render FAIL: validation errors"; exit 1
     fi
     grep "test_render" "$out.log"; echo "test_render: validation and synchronization validation clean"
+    # again with the mesh stage in the graphics layout (Metal 3 mesh pipelines)
+    NVG_MESH=1 LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
+    VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
+        "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_render (NVG_MESH=1) FAIL"; exit 1; }
+    if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -v "04611" | grep -v "SYNC-HAZARD-WRITE-AFTER-READ.*vkCmdEndRendering(): pColorAttachments.*prior_usage: SYNC_FRAGMENT_SHADER_SHADER_SAMPLED_READ" | grep -q .; then
+        cat "$out.log"; echo "test_render (NVG_MESH=1) FAIL: validation errors"; exit 1
+    fi
+    grep "test_render: mesh\|checks," "$out.log" | sed "s/^/NVG_MESH=1 /"
 else
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out"
 fi

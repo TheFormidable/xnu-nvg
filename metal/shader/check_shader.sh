@@ -11,6 +11,9 @@ L=$1; P=$2; LC=${3:-${LLVM_CONFIG:-llvm-config-18}}
 here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/research/nvvm_graphics
 A2=$R/air2nvvm; TPL=$A2/templates; DPT=$R/interpose/dp-templates; BL=$R/pb/payload/blobs; F=$A2/fixtures
 VK=${VULKAN_INCLUDE:-/usr/include}
+# nvg_s3_pipeline.c needs VK_KHR_pipeline_binary (Vulkan-Headers 1.4.290 or later; Ubuntu 24.04 has 1.3.275), as the CI clones
+grep -q PFN_vkCreatePipelineBinariesKHR "$VK/vulkan/vulkan_core.h" 2>/dev/null || {
+  echo "check_shader: $VK/vulkan has no VK_KHR_pipeline_binary: git clone -b v1.4.309 https://github.com/KhronosGroup/Vulkan-Headers and pass VULKAN_INCLUDE=<it>/include" >&2; exit 2; }
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 LLVM_CONFIG=$LC sh "$A2/build.sh" "$t/air2nvvm" 2> /dev/null
 LLVM_CONFIG=$LC sh "$A2/build.sh" --lib "$t" 2> /dev/null

@@ -47,6 +47,7 @@ int nvg_texfmt_get(uint32_t mtl, struct nvg_texfmt *out)
     if (f->flags & NVG_FMT_HAS_STENCIL) out->flags |= NVG_TEXFMT_STENCIL;
     if (f->flags & NVG_FMT_STENCIL_VIEW) out->flags |= NVG_TEXFMT_STENCIL_VIEW;
     if (f->flags & NVG_FMT_SRGB) out->flags |= NVG_TEXFMT_SRGB;
+    if (f->flags & NVG_FMT_STORED_AS) out->flags |= NVG_TEXFMT_STORED_AS;
     if (f->cls == NVG_FMT_BC) out->flags |= NVG_TEXFMT_COMPRESSED;
     if (is_integer(f->name) || (f->flags & NVG_FMT_STENCIL_VIEW) || f->mtl == 253 /* Stencil8 */) out->flags |= NVG_TEXFMT_INTEGER;
     if (mtl == 1 && a8_on(&out->features)) {

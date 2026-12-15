@@ -1,0 +1,6 @@
+vissum 2026-12-14 (2do intento): HEAD 7d1e6fbf, NVGMETAL_BUILD PASS 1edc0e4d4169934a (0 errores ObjC)
+runtime: build/libnvg_vulkan.dylib + libnvg_tls/abi/nvml + manifests de wt-diario/build (enlaces)
+visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)  -> PASS
+visibility-shared:  offset 0 = 0 (want 8192), offset 8 = 4096 (want 4096)     -> FAIL
+NVGMETAL_RENDER FAIL 234/235 (único fallo: visibility-shared)
+Xid: 0 (log show, process != log); guard rc=0, k1_xid_assert_lines 0->0; WindowServer pid 159 antes y después

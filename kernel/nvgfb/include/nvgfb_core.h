@@ -276,6 +276,9 @@ NvU32 nvgfb_pick_head(NvU32 head_mask, NvU32 num_heads);
 int  nvgfb_mode_add(struct nvgfb_display *p, const struct NvKmsKapiDisplayMode *m, NvBool preferred);
 /* Sorts (area, then refresh, descending) and marks the native mode: EDID preferred, else the largest. */
 void nvgfb_modes_finish(struct nvgfb_display *p);
+/* The mode a display is lit with at boot and on a reconnect: the native one, or with hz (boot-arg nvgfbhz) 1 the
+ * fastest refresh NVKMS validated at the native raster, N the fastest at most N Hz there. */
+NvU32 nvgfb_start_mode(const struct nvgfb_display *p, NvU32 hz);
 NvU32 nvgfb_refresh_mhz(const struct NvKmsKapiDisplayModeTimings *t);
 
 /* ---- surfaces (pure helpers) ------------------------------------------------------------------------------- */

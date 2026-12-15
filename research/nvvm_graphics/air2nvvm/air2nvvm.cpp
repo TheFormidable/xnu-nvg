@@ -231,7 +231,7 @@ struct Res {
   bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "payload" || kind == "texheap" || kind == "smpheap" ? 2 : 1;
+    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "payload" || kind == "texheap" || kind == "smpheap" || kind == "imgheap" ? 2 : 1;
   }
 };
 
@@ -267,6 +267,8 @@ struct Ctx {
   bool allSsbo = false; std::set<unsigned> ssboIdx;
   std::map<unsigned, GlobalVariable *> ssboG;
   std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
+  std::map<std::string, GlobalVariable *> sheapG;   // storage heaps (set 2 binding 2) by image type
+  bool viewportIndex = false;  // the function writes [[viewport_array_index]] (its pipeline takes setViewports' array)
   unsigned fetchBase = 0, fetchMask = 0, fetchSlot[8] = {};  // [[color(n)]] reads: their texture slots start at fetchBase
   // --tex-heap: MetalTest's sampled-texture ABI. A [[texture(n)]] read without write access is a descriptor of the
   // bindless heap at set 2 binding 0 (one image[] variable per image type), indexed by the low 17 bits of address-table
@@ -457,7 +459,7 @@ struct Ctx {
   // value it was loaded from is the heap index, as MetalTest's SPIR-V translator reads it (n7g argumentOracle): a
   // texture's low 17 bits (0 selects 1) in the image heap at set 2 binding 0, a sampler's low 11 bits in the sampler
   // heap at set 2 binding 1. The driver's SASS reads the latter from constant bank 3 (record word 28 = 3).
-  Value *dynHandle(const TexInfo &t) {
+  Value *dynHandle(const TexInfo &t, Value *lod = nullptr) {
     Value *w = B.CreateLoad(i32(), t.dyn->getPointerOperand());
     if (t.dim == "sampler") {
       if (!smpHeap) {
@@ -469,8 +471,40 @@ struct Ctx {
       return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
     }
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
+    if (t.storage) return heapAt(storageHeap(t), lod ? B.CreateAdd(idx, B.CreateZExtOrTrunc(lod, i32())) : idx);
     if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapAt(heapGlobal(t), idx);
+  }
+  // a write / read_write texture's descriptor at level lod: its level-0 storage view sits at heap index idx (set 2
+  // binding 2) and level k at idx + k (nvg_args_heap_texture_levels); idx is word [slot] of the levels table that
+  // entry 31 of the address table points to. The record words of that heap binding are resolved by the measured
+  // rules (desc kind 0x30, layout word 19/20 = 0x82000: pb41sto, 14-dic).
+  GlobalVariable *storageHeap(const TexInfo &t) {
+    if (!heapRaw) fail("resource", "the heap's storage images need NVGMetal's heap (--heap-index raw)");
+    // vertex: pb41v (GPU, 14-dic) measured word 42 = 0x82000 there too, the layout's word 15 (rule "layout f")
+    // mesh: pb41m (GPU, 15-dic) measured the same words (model 5268 rules, the vertex ones on the same layout)
+    if (stage == "object")
+      fail("resource", "the heap's storage images in an object function: no record rules are measured for that stage");
+    std::string key = t.dim + t.comp;
+    GlobalVariable *&g = sheapG[key];
+    if (!g) {
+      auto *ty = ArrayType::get(i32(), 0);
+      g = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.sheap." + key, nullptr,
+                             GlobalValue::NotThreadLocal, 4);
+      Res r; r.kind = "imgheap"; r.glob = g->getName().str(); r.set = 2; r.binding = 2; r.slot = t.slot;
+      r.dim = t.dim; r.comp = t.comp; res.push_back(r);
+    }
+    return g;
+  }
+  Value *storageLevelHandle(const TexInfo &t, Value *lod) {
+    if (t.dyn) return dynHandle(t, lod);   // an argument buffer's texture: its heap index + lod
+    GlobalVariable *g = storageHeap(t);
+    if (tableN <= kTableEntries) fail("resource", "levels table: the address table was sized before the level access was seen");
+    ensureTable();
+    Value *a = ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(kTableEntries)));
+    Value *p = B.CreateIntToPtr(a, PointerType::get(C, 1));
+    Value *idx = B.CreateLoad(i32(), B.CreateInBoundsGEP(i32(), p, B.getInt32(t.slot)));
+    return heapAt(g, B.CreateAdd(idx, B.CreateZExtOrTrunc(lod, i32())));
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
@@ -531,6 +565,9 @@ static TexInfo parseTexType(const std::string &tn) {
       {"texture1d", "1d"}, {"texture1d_array", "1darray"}, {"texture2d", "2d"}, {"texture2d_array", "2darray"},
       {"texture3d", "3d"}, {"texturecube", "cube"}, {"texturecube_array", "cubearray"}, {"texture2d_ms", "2dms"},
       {"texture2d_ms_array", "2dmsarray"}, {"texture_buffer", "buffer"}};
+  // texture buffers are spelled texture_buffer<T> in Metal source, but the runtime compiler of macOS 15 names the
+  // argument texturebuffer_1d<T> (MoltenVK's texel buffers, Minecraft 26.4 terrain, K1 14-dic): the same resource
+  if (base == "texturebuffer_1d" || base == "texture_buffer_1d" || base == "texturebuffer") base = "texture_buffer";
   auto it = dims.find(base);
   if (it == dims.end()) fail("resource", "texture type " + tn);
   t.dim = it->second;
@@ -723,11 +760,29 @@ struct Lower {
     // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
     // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
     // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
-    // here; read / write of one still stop below, never read binding 0 as a storage image.
+    // here; a write or storage read of one goes to the heap's storage images (binding 2), never binding 0.
+    // A write, a storage read or a size query passes no name: the handle's other uses give its type, and any write or
+    // read with a storage access (2 or 3) makes it a storage texture, read from the heap's storage images (binding 2,
+    // the same index: nvg_args_heap_texture puts both views of a texture there).
+    bool storage = false;
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && !sampler && (X.heapRaw || X.reflectOnly)) {
+      SmallVector<Value *, 8> work{ld};
+      for (size_t i = 0; i < work.size(); ++i)
+        for (User *u : work[i]->users()) {
+          if (isa<CastInst>(u)) { work.push_back(u); continue; }
+          auto *c = dyn_cast<CallInst>(u);
+          if (!c || !c->getCalledFunction() || c->getArgOperand(0)->stripPointerCasts() != ld) continue;
+          StringRef nm = c->getCalledFunction()->getName();
+          bool wr = nm.starts_with("air.write_texture_"), rd = nm.starts_with("air.read_texture_");
+          auto *acc = (wr || rd) ? dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)) : nullptr;
+          if (wr || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
+          if (fn.empty() && (wr || rd || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
+        }
+    }
     if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw || X.reflectOnly)) {
       auto it = dyn.find(ld);
       if (it != dyn.end()) return it->second;
-      TexInfo t; t.dyn = ld; t.heap = !sampler;
+      TexInfo t; t.dyn = ld; t.heap = !sampler; t.storage = storage;
       if (sampler) t.dim = "sampler";
       else {
         // air.<op>_<texture_2d|depth_2d|texture_cube_array...>.<v4f32|v4i32|v4u32|f32>
@@ -863,8 +918,7 @@ struct Lower {
       // (texture, coord, [layer,] texel, [lod,] access)
       unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr, *texel = arg(at++);
       Value *lod = at + 1 < n ? arg(at) : nullptr;
-      if (lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms"))
-        fail("resource", "write to a mip level other than 0");
+      bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms");
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
       Value *x2 = spatial(t.dim) > 2 ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
@@ -872,7 +926,7 @@ struct Lower {
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
       B.CreateCall(X.decl(std::string("llvm.nvvm.surface.store.") + (f ? "v4f32" : "v4i32"), B.getVoidTy(), {I64, I64, I32, I32, I32, I32, vt}),
-                   {B.getInt64(0xd40 | dimCode(t.dim)), B.CreateZExt(handle(t), I64), x0, x1, x2, l, v});
+                   {B.getInt64(0xd40 | dimCode(t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l, v});
       return nullptr;
     }
     if (name.starts_with("air.read_texture_")) {
@@ -894,9 +948,9 @@ struct Lower {
       std::string sfx = t.comp == "f" ? "v4f32" : "v4i32";
       Value *r;
       if (t.storage) {
-        if (lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero())) fail("resource", "read of a storage texture at a level other than 0");
+        bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
-                         {B.getInt64(0x540 | dimCode(t.dim)), B.CreateZExt(handle(t), I64), x0, x1, x2, l});
+                         {B.getInt64(0x540 | dimCode(t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
         bool ms = StringRef(t.dim).starts_with("2dms");
         unsigned mode = ms ? 256 | dimCode(t.dim) : t.dim == "buffer" ? dimCode(t.dim) : 32 | dimCode(t.dim);
@@ -964,29 +1018,36 @@ struct Lower {
         if (offset) {
           // NVIDIA's own lowering of textureGatherOffset (CPU oracle, 2026-12-04: a constant and a run-time offset
           // alike): llvm.nvvm.tex.gather.offset.<ty>(mode, h, 0, u, v, w, layer, ox, oy, oz, component)
-          if (ref) fail("intrinsic", "compare gather with an offset");
+          // with a reference (textureGatherOffset of a shadow sampler, CPU oracle 14-dic): gather.compare.offset
+          // (mode, h, 0, u, v, w, layer, ox, oy, oz, component 0, ref)
+          Value *rf = ref ? a.back() : nullptr;
+          if (ref) { a.pop_back(); ty.pop_back(); }
           a.pop_back(); ty.pop_back();
           for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
-          a.push_back(B.getInt32(gatherComp)); ty.push_back(I32);
+          a.push_back(B.getInt32(ref ? 0 : gatherComp)); ty.push_back(I32);
           fn = "llvm.nvvm.tex.gather.offset." + sfx;
+          if (ref) { a.push_back(rf); ty.push_back(F32); fn = "llvm.nvvm.tex.gather.compare.offset." + sfx; }
         }
         r = B.CreateCall(X.decl(fn, rt, ty), a);
       } else if (grad) {
         std::vector<Value *> a = {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, li};
         std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32};
         for (Value *d : {ddx, ddy}) for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? fcomp(d, c) : UndefValue::get(F32)); ty.push_back(F32); }
-        if (offset || ref) fail("intrinsic", "gradient sample with an offset or a reference");
-        r = B.CreateCall(X.decl("llvm.nvvm.tex.fetch.grad." + sfx, rt, ty), a);
+        // NVIDIA's lowering of textureGrad{,Offset} on plain and shadow samplers (CPU oracle 14-dic): offsets after the
+        // gradients, the reference last: tex.fetch[.compare].grad[.offset]
+        if (offset) for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
+        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); }
+        r = B.CreateCall(X.decl(std::string("llvm.nvvm.tex.fetch.") + (ref ? "compare." : "") + "grad" + (offset ? ".offset." : ".") + sfx, rt, ty), a);
       } else {
         std::vector<Value *> a = {B.getInt32(mode), h, B.getInt64(0), u, v, w, li, lf};
         std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32, F32};
         std::string fn = "llvm.nvvm.tex.fetch." + sfx;
         if (offset) {
-          if (ref) fail("intrinsic", "compare sample with an offset");
           for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
           fn = "llvm.nvvm.tex.fetch.offset." + sfx;
         }
-        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = "llvm.nvvm.tex.fetch.compare." + sfx; }
+        // the reference goes last, after the offsets when there are some (CPU oracle 14-dic: tex.fetch.compare.offset)
+        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = std::string("llvm.nvvm.tex.fetch.compare.") + (offset ? "offset." : "") + sfx; }
         r = B.CreateCall(X.decl(fn, rt, ty), a);
       }
       return texResult(ci, r);
@@ -1133,8 +1194,16 @@ struct Lower {
       if (quad) b = B.CreateAnd(B.CreateLShr(b, B.CreateAnd(X.sreg(12), B.getInt32(~3u))), B.getInt32(0xf));
       return B.CreateZExt(b, ci->getType());
     }
-    if (op == "all") return quad ? fail("intrinsic", "quad_all"), nullptr : vote(0, arg(0));
-    if (op == "any") return quad ? fail("intrinsic", "quad_any"), nullptr : vote(1, arg(0));
+    if ((op == "all" || op == "any") && quad) {
+      // the lanes of this thread's quad in the warp ballot: any = some active lane of the quad has it, all = every
+      // active lane of the quad has it (the active ones are the quad's lanes of ballot(true))
+      auto q = [&](Value *p) { return B.CreateAnd(B.CreateLShr(ballot(p), B.CreateAnd(X.sreg(12), B.getInt32(~3u))), B.getInt32(0xf)); };
+      Value *p = B.CreateICmpNE(B.CreateZExt(arg(0), X.i32()), B.getInt32(0));
+      Value *r = op == "any" ? B.CreateICmpNE(q(p), B.getInt32(0)) : B.CreateICmpEQ(q(p), q(B.getTrue()));
+      return B.CreateZExtOrTrunc(r, ci->getType());
+    }
+    if (op == "all") return vote(0, arg(0));
+    if (op == "any") return vote(1, arg(0));
     if (op == "is_first") {
       Value *first = B.CreateBinaryIntrinsic(Intrinsic::cttz, ballot(B.getTrue()), B.getTrue());
       return B.CreateICmpEQ(X.sreg(12), first);
@@ -1773,6 +1842,7 @@ struct Lower {
   //   set_vertex_data_mesh(m, member, vertex, v) the member's slot (19 + location), per vertex
   //   set_primitive_data_mesh(m, member, prim, v) the member's slot, per primitive
   //   set_render_target_array_index_mesh(m, prim, v)  slot 4 (Layer), per primitive
+  //   set_viewport_array_index_mesh(m, prim, v)  slot 5 (ViewportIndex), per primitive
   //   set_primitive_id_mesh(m, prim, v)          slot 2 (PrimitiveID), per primitive (pb35 cprim)
   //   set_clip_distance_mesh(m, i, vertex, v)    write.attribute.f32 at slot 8 + i, per vertex (pb35 cclip: clip
   //                                              distance i is slot 8 + i, component 0); i must be a constant
@@ -1800,6 +1870,10 @@ struct Lower {
     else if (n.starts_with("air.set_primitive_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshPrimSlot), ci->getArgOperand(2));
     else if (n.starts_with("air.set_render_target_array_index_mesh."))
       X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 4, ci->getArgOperand(1));
+    else if (n.starts_with("air.set_viewport_array_index_mesh.")) {   // slot 5 (ViewportIndex), per primitive, as the Layer above
+      X.viewportIndex = true;
+      X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 5, ci->getArgOperand(1));
+    }
     else if (n == "air.set_primitive_id_mesh")
       X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 2, ci->getArgOperand(1));
     else if (n == "air.set_clip_distance_mesh") {
@@ -2878,6 +2952,13 @@ struct Records {
   void handle(uint32_t ty, uint32_t set, uint32_t binding) {
     Rec w = blank(); w[2] = VAR | USED | CLS_HANDLE; w[12] = binding; w[21] = set; w[22] = 4; w[23] = 4; w[34] = ty; add(w, true);
   }
+  // the storage heap (set 2 binding 2) as the ICD's lowering of `uimage2D hi[]` writes it (pb41sto, GPU, 14-dic): the
+  // sampled heap's records with word 30 = 0x82000 (the storage descriptors' offset, layout word 19) and no word 32
+  void storageHeap(uint32_t ty, uint32_t set, uint32_t binding) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | 0x40 | CLS_HANDLE; a[12] = binding; a[21] = set; a[22] = 4; a[26] = 1; a[30] = 1; add(a, true);
+    Rec e = blank(); e[2] = USED | CLS_HANDLE; e[12] = binding; e[21] = set; e[22] = 4; e[23] = 4; e[34] = ty;
+    e[30] = 0x82000; e[37] = 0x100; add(e, false);
+  }
   void heap(uint32_t ty, uint32_t set, uint32_t binding, bool image, bool compute) {
     Rec a = blank(); a[1] = 2; a[2] = VAR | USED | 0x40 | CLS_HANDLE; a[12] = binding; a[21] = set; a[22] = 4; a[26] = 1; a[30] = 1; add(a, true);
     Rec e = blank(); e[2] = USED | CLS_HANDLE; e[12] = binding; e[21] = set; e[22] = 4; e[23] = 4; e[34] = ty;
@@ -2903,6 +2984,7 @@ static Records records(const std::vector<Res> &res, const std::string &stage) {
     if (k == "table") r.u64Table(x.set, x.binding, x.bytes / 8 ? x.bytes / 8 : 31);
     else if (k == "texheap") r.heap(x.depth ? depthType(x.dim) : textureType(x.dim, x.comp), x.set, x.binding, true, stage == "kernel");
     else if (k == "smpheap") r.heap(TY_SAMPLER, x.set, x.binding, false, false);
+    else if (k == "imgheap") r.storageHeap(imageType(x.dim, x.comp), x.set, x.binding);
     else if (k == "ssbo") r.ssboWords(x.set, x.binding, x.readonly, x.comp == "f16");
     else if (k == "push") r.pushStruct(x.bytes / 4, x.slot);
     else if (k == "texture") r.handle(x.depth ? depthType(x.dim) : textureType(x.dim, x.comp), x.set, x.binding);
@@ -3101,6 +3183,7 @@ static int run(int argc, const char *const *argv, Io *io) {
   std::string stageForJson;
   try {
     std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1, samples = 1;
+    bool infoLocal = false;
     std::string glvcPath; glvcw::Opts glvcOpts;
     uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
     for (int i = 1; i < argc; ++i) {
@@ -3111,6 +3194,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--link-auto") linkAuto = true;
       else if (a == "--entry") entryName = next();
       else if (a == "--local-size") localArg = next();
+      else if (a == "--info-local") infoLocal = true;   // reflection only (nvg_shader_function_info): a mesh/object size of 1,1,1
       else if (a == "--tg-len") tgArg = next();
       else if (a == "--fc") fcArg = next();
       else if (a == "--reflect") reflectPath = next();
@@ -3188,6 +3272,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
     if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh" && X.stage != "object")
       fail("stage", X.stage + " functions are not translated yet (intersection/visible)");
+    if ((X.stage == "mesh" || X.stage == "object") && localArg.empty() && infoLocal) { localArg = "1,1,1"; X.local[0] = X.local[1] = X.local[2] = 1; }
     if ((X.stage == "mesh" || X.stage == "object") && localArg.empty())  // Metal sets threadsPerMesh/ObjectThreadgroup at the draw, NVIDIA compiles it in
       fail("metadata", "a " + X.stage + " function needs --local-size (the pipeline's threads per " + X.stage + " threadgroup)");
     if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
@@ -3225,6 +3310,22 @@ static int run(int argc, const char *const *argv, Io *io) {
         }
         if (tex && !wr && loc >= 0) X.tableN = std::max(X.tableN, 64u + (unsigned)loc + 1);
       }
+    // a write / read_write texture accessed at a level the shader chooses (a lod operand other than constant 0) reads
+    // its level's heap index from the levels table, entry 31 of the address table (nvg_texture_levels_table)
+    for (Function &fn : M)
+      for (Instruction &I : instructions(fn))
+        if (auto *c = dyn_cast<CallInst>(&I); c && c->getCalledFunction()) {
+          StringRef nm = c->getCalledFunction()->getName();
+          bool w = nm.starts_with("air.write_texture_"), r = nm.starts_with("air.read_texture_");
+          if ((!w && !r) || nm.contains("buffer") || nm.contains("2d_ms") || c->arg_size() < 3) continue;
+          if (r) { auto *acc = dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)); if (!acc || acc->getZExtValue() <= 1) continue; }
+          for (unsigned i = 1; i + 1 < c->arg_size(); ++i) {
+            Value *v = c->getArgOperand(i);
+            if (!v->getType()->isIntegerTy() || i == 1) continue;
+            if (auto *k = dyn_cast<ConstantInt>(v); k && k->isZero()) continue;
+            X.tableN = std::max(X.tableN, kTableEntries + 1);
+          }
+        }
 
     // ---- function constants: the value replaces every load of its initializer global ----
     // a name given to --fc is the constant's name in air.function_constants (operand 2; operand 3 is its index)
@@ -3937,6 +4038,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         } else if (kind == "air.render_target_array_index" && vs) {
           X.writeAttr(B.CreateZExtOrTrunc(field(i), X.i32()), 0, 4);
         } else if (kind == "air.viewport_array_index" && vs) {
+          X.viewportIndex = true;
           X.writeAttr(B.CreateZExtOrTrunc(field(i), X.i32()), 0, 5);
         } else if (kind == "air.depth" && fs) {
           B.CreateCall(X.decl("llvm.nvvm.write.frag.depth", B.getVoidTy(), {X.f32()}), {to32(field(i))});
@@ -4285,6 +4387,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       io->info.own_shared_bytes = ownShared;
       io->info.max_total_threads = maxTotalThreads;
       io->info.fetch_mask = (uint8_t)X.fetchMask;
+      io->info.viewport_index = X.viewportIndex;
       for (unsigned i = 0; i < 8; ++i) io->info.fetch_slot[i] = (uint8_t)X.fetchSlot[i];
     }
     js << ",\"notes\":[";

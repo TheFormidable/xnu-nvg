@@ -35,7 +35,7 @@
  *
  * nvg-core never adds CPU waits of its own: frames in flight are bounded by the app and its drawables. A device loss
  * (VK_ERROR_DEVICE_LOST from submit or wait) completes every pending command buffer with NVG_CB_ERROR; nothing is
- * retried on another path. Vulkan entry points come from the caller (nvg_runtime_vk), never from a loader. */
+ * retried on another path. Command buffers made after the loss still exist and complete with the same error at commit. Vulkan entry points come from the caller (nvg_runtime_vk), never from a loader. */
 #ifndef NVG_QUEUE_H
 #define NVG_QUEUE_H
 #include <stdint.h>

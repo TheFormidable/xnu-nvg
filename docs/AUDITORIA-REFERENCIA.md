@@ -1,0 +1,223 @@
+# Auditoría completa frente al driver de referencia (15-dic-2026)
+
+Pedido de Isaac (15-dic 01:15Z): comparar todo lo actual con la referencia y dejar **una sola lista de lo que falta por
+arreglar** para tener el driver completo. Esta lista sustituye como índice a las de `PENDIENTES.md`, `TANDA-FUNCIONAL.md`,
+`RECHAZOS.md` y `PARIDAD-PORCENTAJE.md`: cada fila dice si ya estaba en alguna (columna "Ya en") para no duplicar trabajo.
+
+**Referencia comparada (solo como guía, licencia PolyForm-Noncommercial: no se copia código):**
+- rama `fable` del fork de Isaac, commit `7ae653d` (3.0.20), y
+- `main` de la referencia original, commit `680aeb0` (3.4.1 + "Unreleased", 14-dic-2026). Es **más nueva** que la que
+  usaban nuestros documentos (3.0.20): aporta 3.1, 3.2, 3.3, 3.4 y 3.4.1.
+
+**Lo nuestro:** `claude/nvga-24H241` en `b09955b` (Sequoia 15.8.3, RTX 5050, Vulkan 620.70.06 propietario).
+
+**Método.** (1) Todas las entradas de los CHANGELOG de ambas ramas (3.0 → 3.4.1, unas 420 entradas) y los documentos
+`MAC-PARITY.md`, `WINDOWS-PARITY.md`, `TROUBLESHOOTING.md`; (2) diff de selectores Objective-C del plugin de referencia
+(859) contra nuestro frontal (657); (3) diff de familias de intrínsecos AIR de su traductor (660) contra `air2nvvm.cpp`;
+(4) diff de interruptores, atributos de IOFramebuffer y métodos de `nvrm-fb.cpp` contra `NVGFramebuffer.cpp`; (5) todas
+las cadenas de rechazo de `metal/frontal` y `metal/core`. Cada fila se comprobó con `grep` en nuestro árbol; lo que no se
+pudo confirmar sin GPU dice "verificar".
+
+Leyenda. **Prio**: P0 = rompe apps o el escritorio hoy; P1 = función que usan apps/juegos comunes; P2 = paridad completa;
+P3 = largo plazo. **K1**: sí = solo se cierra en un arranque; nube = se puede hacer y probar sin GPU.
+Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
+
+---
+
+## Resumen: lo que más pesa (en orden de ataque)
+
+| # | Fallo | Por qué primero | Fila |
+|---|---|---|---|
+| 1 | Un fallo de GPU (Xid) mata para siempre el dispositivo Metal del proceso (y WindowServer → cierre de sesión) | La referencia recupera el canal y el command buffer acaba con error; nosotros marcamos la cola `lost` sin vuelta | M1 |
+| 2 | Selectores públicos de macOS 15 que devuelven nil o se pierden en la red de reenvío | Apps de Sequoia los llaman sin comprobar: `newResidencySetWithDescriptor`, `newSharedTextureHandle`, `functionHandleWithFunction:` | M2–M6 |
+| 3 | Intrínsecos AIR sin traducir que usan juegos y frameworks: `calculate_lod`, interpolación por función, `stencil` de salida, `simdgroup_matrix` (MPS/Core ML), atómicos de textura, `raster_order_group`, `barycentric_coord` | Cada uno rechaza el pipeline entero | S1–S9 |
+| 4 | `presentedTime` = 0 y sin `addPresentScheduledHandler` en drawables propios | Ritmo de cuadros de juegos y CA | M20 |
+| 5 | Codificación de vídeo por VideoToolbox (Screen Sharing, FaceTime, OBS, AirPlay) | No registramos codificadores; la referencia sí | V1 |
+| 6 | Pantalla: arranque a la tasa preferida, reintento al despertar, monitor conectado tras arrancar sin ninguno, DSC, latch del flip a ≥143 Hz | Casos que dejan la pantalla negra o en 60 Hz | F1–F6 |
+| 7 | Vulkan para apps de terceros (manifiesto ICD + `VK_EXT_metal_surface`) | Minecraft, MPV, juegos Vulkan/MoltenVK no usan nuestro ICD | G5 |
+
+---
+
+## RMP (NVGRM)
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
+|---|---|---|---|---|---|---|
+| R1 | Detach/apagado colgado ("stalling for detach") sin causa | 2.9: GPU en reposo y BAR devuelta al firmware al apagar; 3.0: cierre acotado del camino de interrupciones | `nvxnu_device_shutdown` deshace BAR1/PAT/ASPM; T11 (42ad68a2) sin validar; falta `spindump` en el cuelgue | P1 | sí | PENDIENTES 5, T11 · 42ad68a2 (planos al reaper, sin copia si huérfana); validar en K1 |
+| R2 | Recuperación de canal tras Xid (RC recovery) visible a NVGA/MTL | 3.0: "A GPU fault on one channel no longer ends the application's Metal device" | El RM propietario hace RC; nuestra capa no avisa a NVGMetal ni reabre (ver M1) | P0 | sí | — |
+| R3 | Contadores de Xid y bugchecks del RM publicados (`xnvg-xid-count`, último Xid) | 3.0 `debug.nvrm_xid_count`, `nvrm_bugchecks` | Solo `nvga_ctl_all` los cuenta leyendo el log | P2 | nube | **Hecho 15-dic**: `xnvg-xid` (count, last, last-uptime-ns) en XnuNvgRM; `host/test_lograte.c` |
+| R4 | Límite de líneas de log del kernel (p. ej. 200/s con recuento de descartes) | 3.2 `nvrm_lograte.h`, `-nvaccelverbose` | Sin límite en NVGRM/NVGA/NVGFB | P2 | nube | **Hecho 15-dic**: 200 líneas/s a IOLog, Xid nunca se descarta, resto en `xnvg-log` (`nvxnu_lograte.h`) |
+| R5 | Llamada GSP atascada: fallar en el primer timeout en vez de retener el sistema | 2.9 | Sin revisar en nuestra capa (`os_*` de espera del RM) — verificar | P2 | nube | pendiente: lo gestiona el RM propietario (timeout GSP); revisar con log K1 |
+| R6 | Seguridad: mapear BAR0/BAR completa y ver detalles de la tarjeta solo root/WindowServer; tope de páginas fijadas por proceso; `IOSurface` import cookies aleatorias; tabla de tokens que crece | 3.2/3.3 `nvrm_root_owner.h`, `nvrmpincap`, `nvrmbarmap` | RMT abierto a cualquier proceso (como `/dev/nvidiactl`), argumento ≤16 KiB ya; el resto sin auditar | P2 | nube | pendiente: exige reglas de entitlement del user client; siguiente tanda |
+| R7 | Bus mastering apagado hasta que arranca el RM | 2.9 | `nvxnu_pci.c` lo toca en apagado; al probe — verificar | P3 | nube | 8a82fa68 |
+| R8 | ASPM: el puerto superior no admite L1; PCIe a x8 8 GT/s | — (BIOS/ranura) | Leído en K1 13-dic | P3 | sí | PENDIENTES · hardware (BIOS/ranura), no hay código que hacer |
+| R9 | DMA/IOMMU con AMD-Vi | 3.0 (VT-d) | Sin IOMMU en AMD; la capa ya usa `nv_dma_map_alloc` | P3 | sí | PENDIENTES 5 · pendiente: sin IOMMU en el Ryzen; nada que validar |
+
+## FBR (NVGFramebuffer)
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
+|---|---|---|---|---|---|---|
+| F1 | Arrancar en la tasa preferida del monitor (>60 Hz) y `nvgfbhz=N` | 3.2 `nvrmfb_start_rate.h`, `nvfbhz` | Sin código | P1 | nube+sí | 8e75d41e (por defecto la más rápida en la trama nativa; nvgfbhz=0 apaga, =N tope) |
+| F2 | Reintento de encendido al despertar (250 ms–2 s, hasta 8 veces) si la pila de pantalla aún está reanudando | 3.2/3.0.5 `wakeRetry` | Sueño validado (#266) pero sin reintento | P1 | nube | aaa86c71 |
+| F3 | Monitor conectado después de arrancar sin ninguno; arranque sin monitor que vuelve a mirar (6×3 s) | 2.9/3.2 `nvfbbootretry`, `hotplugKick` | Hotplug con un solo monitor; T8 sin validar | P1 | sí | T8 · 3819cb8a |
+| F4 | DSC/ancho de banda: decir a macOS los modos que necesitan compresión (negro/parpadeo a 100–240 Hz) y DSC según el conector | 1.14/2.9 | Sin código (NVKMS decide, pero no publicamos límites de timing) | P1 | sí | pendiente: necesita modos >100 Hz en un monitor que pida DSC (el MP242L no) |
+| F5 | Latch del flip diferido a ≥143 Hz (se perdía medio cuadro) | 3.2 `debug.nvrmfb_flip_latch_auto` | Sin código | P2 | sí | pendiente: solo ≥143 Hz; el MP242L llega a 100 |
+| F6 | Rango de timing publicado con 10 bpc cuando hay HDR10/30 bits, y republicarlo al llegar el EDID; `kConnectionColorDepthsSupported`/`ColorModesSupported`/`ControllerColorDepth` | 3.2, `nvfb10bit`, `nvfbbpc` | No respondemos esos atributos de conexión; HDR solo opt-in | P2 | sí | pendiente: depende de HDR validado en K1 |
+| F7 | HiDPI ofrecido sobre la trama completa del panel, no sobre el modo del firmware; `scale-resolutions` de 16 B en macOS 26 | 3.2 `nvrmfb_scaled_desktop.h`, `nvfbhidpi` | Solo rotación usa tamaños escalados | P2 | sí | pendiente K1: scale-resolutions con rotación (#281) aún sin foto |
+| F8 | Reserva de scanout según tamaño de BAR1 y nº de monitores | 3.2 `nvrmfb_scanout_reserve.h` | Fija | P3 | nube | pendiente: un solo monitor, reserva fija suficiente |
+| F9 | Monitor que manda un EDID provisional 1920x1080 al despertar: la memoria de scanout no debe depender de la primera identificación | 3.0 | Sin código | P2 | sí | pendiente K1: necesita el EDID provisional real |
+| F10 | Dos monitores iguales con ubicaciones de registro distintas (perfiles de color separados) | 2.9 | Un solo cabezal probado | P2 | sí | pendiente: dos monitores |
+| F11 | Multi-head real (2+ monitores), surround | `nvfbheads`, `nvfbsurround` | 0,5 (solo HDMI) | P2 | sí | PARIDAD-PORCENTAJE · pendiente: dos monitores |
+| F12 | Gamma de la ventana de inicio de sesión antes del login | 2.9 | Gamma solo tras WS | P3 | sí | pendiente K1 |
+| F13 | Controles de color: profundidad, formato (RGB/4:2:2/4:4:4), rango, vibrance; YUV 4:2:0 para 4K por adaptador DP→HDMI | 2.9 `nvfbbpc/format/range/vib` | Sin código | P3 | sí | pendiente K1 |
+| F14 | DDC/CI (brillo y entrada del monitor) con bus I2C publicado con el id de interfaz que pide macOS | 3.2 `nvrm_ddc.cpp`, `publishDdcBus` | "No lo expone la KAPI" — la referencia lo hace por el RM (I2C del RM), no por NVKMS: **revisar la conclusión** | P2 | sí | PENDIENTES 1 · pendiente K1 (I2C por NVKMS) |
+| F15 | Tasas derivadas (mitad/cuarto) para paneles ≥240 Hz | 2.9/3.2 `nvfbderived` | Sin código (MP242L no lo necesita) | P3 | — | no aplica al MP242L |
+| F16 | DSR por escalador del cabezal (aprende el límite) | `nvfbdsr`, `probeScalerLimit` | NVKMS rechazó 1,5x/2x; la referencia aprende el límite desde 1,095 | P3 | sí | PARIDAD-100 · retirado (#264): NVKMS rechaza el escalador |
+| F17 | Mantener el cuadro en pantalla al cambiar de modo (`nvfbkeepfront`), sondeo de hotplug para tarjetas sin evento | 2.9 | Sin código | P3 | sí | 5262c8df (espera del flip antes del modeset); keepfront pendiente |
+| F18 | Un modeset fallido en el arranque no mata el framebuffer; espera acotada en cambios de modo | 2.9 | #261/#263 arreglan el negro; espera acotada — verificar | P2 | sí | 3819cb8a (+ #261/#263) |
+| F19 | Pantalla de DPMS apagada de verdad (no imagen congelada) | 1.14 | DPMS sin validar | P2 | sí | PENDIENTES 1 · pendiente K1 |
+| F20 | Rotación 90/270 | `kIOScaleCanRotate` + timings | #265 hecho, confirmación visual pendiente | P2 | sí | T9 · 9c759ba2, 4d8b7c75, 2be98b41 (validado en driver 0646, falta foto) |
+
+## ACC (NVGA)
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
+|---|---|---|---|---|---|---|
+| A1 | Page-off sin el cerrojo del acelerador (capturas de pantalla leídas por CPU: Firefox, OBS, Zoom) | 3.0.20 `nvPoCopyUnlocked` | Page-off bajo `fam_lock` | P1 | sí | parcial: 42ad68a2 quita la copia en el cierre; page-off sin cerrojo necesita cerrojo propio del CE |
+| A2 | WindowServer no sube superficies cuyas páginas son todas cero mientras se comparte pantalla | 3.0.1 | Sin código | P2 | nube | pendiente K1 (compartir pantalla) |
+| A3 | Marcar cada plano de superficie una vez por commit, no por textura/pasada (vídeo) | 2.9/3.0 | Sin medir | P2 | sí | pendiente: medir en K1 |
+| A4 | Captura / screen sharing medida (ScreenCaptureKit, Meet, Discord) | 3.0 | Sin medir | P1 | sí | PARIDAD-PORCENTAJE · pendiente: medir en K1 |
+| A5 | Xid 69 de Control Center / SecurityAgent | — | Abierto, #217 sin validar | P1 | sí | PENDIENTES 0.5 · pendiente K1 (#217) |
+| A6 | Desalojo de residencia | `res2_evict` | Adaptador `NVG_PAGEABLE=1`, falta reserva de VA | P2 | sí | PARIDAD · pendiente K1 (reserva de VA) |
+| A7 | `NVAccelSurfaceWait` y contadores de espera del cerrojo (diagnóstico de tirones) | 3.0 | Sin código | P3 | nube | da0f5955 (ioreg nvga-lock-waits) |
+| A8 | Multi-GPU (una tarjeta por proceso) | `nvmultigpu=1` | gpusel solo host | P3 | sí | PARIDAD · pendiente: una sola GPU |
+
+## MTL (NVGMetal): API y rechazos
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
+|---|---|---|---|---|---|---|
+| M1 | **Pérdida de dispositivo**: tras `VK_ERROR_DEVICE_LOST` la cola queda `lost` para siempre; recrear `VkDevice`/cola y completar los CB afectados con `MTLCommandBufferErrorDeviceRemoved` (o `PageFault`) con causa en el log | 2.9/3.0 (`nvmtl_loss.h`, recuperación en el plugin) | `nvg_queue.c` `pq->lost = 1` sin vuelta; "reconstrucción transparente pospuesta" (decisión 3-dic) | P0 | nube+sí | **Paso 1 hecho (15-dic, sin compilar en Mac)**: tras la pérdida se siguen creando CB y acaban con `MTLCommandBufferErrorDeviceRemoved` (antes nil → WS abortaba); falta recrear el dispositivo |
+| M2 | `newResidencySetWithDescriptor:` y `MTLResidencySet` (macOS 15, residencia implícita) + `useResidencySet(s)`/`addResidencySet` en cola y CB | `NVMTLDevice.m` (objeto que guarda asignaciones) | No existe: cae en la red de reenvío y devuelve nil | P0 | nube | **Hecho 15-dic** (`NVGMTLResidency.m`, sin compilar en Mac): conjunto real, cola y CB, fija las texturas al commit |
+| M3 | `sampleTimestamps:gpuTimestamp:` y `counterSets`/muestreo de timestamps real | `NVMTLDevice.m` | `sampleTimestamps` no existe | P1 | nube | **No es fallo**: `sampleTimestamps:gpuTimestamp:` ya existe (`NVGMTLSync.m`); falso positivo del grep |
+| M4 | `newSharedTextureHandle` / `newSharedTextureWithHandle:` (texturas entre procesos) | sí | Devuelve nil | P1 | nube+sí | **Hecho 15-dic** (sin compilar en Mac): textura sobre IOSurface + handle `initWithIOSurface:label:` |
+| M5 | Funciones visibles y tablas (`functionHandleWithFunction:`, `newVisibleFunctionTable`, `set*VisibleFunctionTable`), `supportsFunctionPointers` | sí (2.7-2.8) | Rechazadas; claim pending | P1 | nube+sí | claims |
+| M6 | Bibliotecas dinámicas (`newDynamicLibrary`, `MTLLibraryTypeDynamic`, `preloadedLibraries`) y binary functions | sí | Rechazadas | P2 | nube | — |
+| M7 | Strides de atributo dinámicos (`setVertexBuffer:offset:attributeStride:atIndex:`, `setVertexBytes:…attributeStride:`, en kernel e ICB) | sí | Rechazados | P1 | nube | — |
+| M8 | Stage-in en compute (`stageInputDescriptor`, `setStageInRegion`) | 2.9 | Rechazado | P2 | nube | — |
+| M9 | Posiciones de muestra programables (`setSamplePositions`, `MTLStoreActionOptionCustomSamplePositions`) | sí | Solo las estándar | P2 | nube | — |
+| M10 | Amplificación de vértices (`supportsVertexAmplificationCount` >1, `setVertexAmplificationCount`) | `nvmtl_multiview.h` | Rechazada | P2 | nube | — |
+| M11 | Funciones object de Metal 3 y draws de malla indirectos; mesh en ICB | sí | Solo mesh+fragment con `NVG_MESH=1` | P1 | sí | C6 |
+| M12 | ICB codificados por GPU y estado raster en ICB (`setCullMode`, `setDepthBias`, `setDepthClipMode`, `setTriangleFillMode`, depth-stencil) | sí (opt-in, rangos escritos por GPU 2.9) | Rechazados | P2 | sí | C7 |
+| M13 | Texturas dispersas (`MTLHeapTypeSparse`, `updateTextureMapping(s)`, `sparseTileSize*`) | `nvmtl_sparse_map.h` | Binds existen, cola sin `vkQueueBindSparse`; `sparseTileSizeInBytes` = 0 | P2 | nube+sí | claims |
+| M14 | Tile shading / imageblocks emulados (`dispatchThreadsPerTile`, `setTile*`, `setImageblockWidth`, `setThreadgroupMemoryLength:offset:`) | sí (emulación por compute, `nvmtl_tile_on`) | Rechazados ("necesitan memoria tile") | P3 | nube | RECHAZOS |
+| M15 | Memoryless (como Private) | lo acepta | Rechazado | P2 | nube | RECHAZOS |
+| M16 | `newBufferWithBytes` con almacenamiento Private | sí | Devuelve nil — verificar contra Apple | P1 | nube | **Hecho 15-dic** (sin compilar en Mac): copia por buffer Shared + blit esperado |
+| M17 | Texturas 4:2:2 (`GBGR422`/`BGRG422`) por defecto (vistas previas de cámara, Photo Booth) | 3.0 `nvmtl_yuv422.h` | Formatos en la tabla; uso real sin verificar | P1 | sí | — |
+| M18 | Contadores (counter sample buffers con timestamps de etapa) | sí; MTL4 counter heaps | Parcial | P2 | nube | — |
+| M19 | `MTLSharedEvent` en proceso y `newSharedEventHandle` entre procesos en GPU | PASS | Claims pending | P1 | sí | claims |
+| M20 | `presentedTime` real y `addPresentScheduledHandler:` en drawables propios; `presentAfterMinimumDuration`/`presentAtTime` | 3.0 | `presentedTime` = 0 | P1 | sí | C11 |
+| M21 | Mapas de tasa de rasterización | devuelve nil (igual) | Igual que la referencia | — | — | — |
+| M22 | `setPrimitiveRestartEnabled`, `setProvokingVertexMode` (stubs) | sí | Stubs | P2 | nube | WEBGL |
+| M23 | Copia de buffer a imagen multisample: rechazo con nombre | 3.0 | `nvg_texture_blit.c` — verificar que no llega a Vulkan | P3 | nube | — |
+| M24 | Apps compiladas con SDK < 11 (versión "10.16") y dispositivo rechazado sin cerrar la app | 3.0 `nvmtl_osver*` | Sin código — verificar | P2 | nube | — |
+| M25 | Apps que cargan muchas clases ObjC (Mensajes) no deben caer por recorrer la lista de clases | 3.4 (#708) | Comprobado: `nvg_name_missing_selectors` solo recorre las clases de nuestra imagen (`objc_copyClassNamesForImage`): no aplica | — | — | — |
+| M26 | ANGLE con Metal en todo Chromium/Electron/CEF detectado por el contenido del bundle | Unreleased (14-dic) | 8fe12a5 hace `disableMetalOnNvidia` en todo proceso: equivalente, validar en Brave | P1 | sí | WEBGL |
+| M27 | Calentamiento de shaders: traducir en segundo plano las bibliotecas nuevas, dos hilos para WS, el hilo principal de WS no espera variantes no empezadas; caché de WS persistente entre reinicios | 2.9/3.0.2/3.2 `nvmtl_pretranslate.h` | Caché S3/pipelines por app; sin pretraducción ni hilos | P1 | nube | — |
+| M28 | Subidas de textura asíncronas (`replaceRegion`) fuera de WS; reciclado de texturas; espera por evento (no sondeo 50 µs) | 3.0.1/3.0.6 `nvmtl_tex_upload.h` | Sin código — verificar | P2 | nube | — |
+| M29 | Buffer Shared escrito por GPU: copia de trabajo en VRAM | `nvmtl_shared_wc.h` (186x) | Toda la VRAM es host-visible (tipo 4): verificar dónde vive un Shared | P2 | sí | — |
+| M30 | Liberar una textura solo cuando ningún CB en vuelo la usa (grace) | 3.0 | Pins por CB (#185) — verificar en liberación | P2 | nube | — |
+| M31 | Paso a GPU de "hilos que esperan > 1 ms duermen en la finalización" | 3.0 | Sin medir | P3 | sí | — |
+| M32 | Límite de FPS por app, profundidad de cola (baja latencia), perfiles por app genéricos, tamaño máximo de caché de shaders | 2.9 `nvmtl_fps_limit.h`, `NVMTL_GSUB_INFLIGHT`, `NVMTL_SPVCACHE_MAX_MB` | Sin código | P3 | nube | — |
+| M33 | Game Mode (prioridad GPU del juego en primer plano) | 2.9 `nvmtl_game_priority.h` | Sin código | P3 | sí | — |
+| M34 | Metal 4 (cola, CB, encoders, compilador, counter heaps) | completo | Solo allocator y argument table; **no aplica en Sequoia** | P3 | — | PENDIENTES 3.2 |
+| M35 | MetalFX: espacial aborta (`computeFunction must not be nil`), temporal y DLSS | DLSS por defecto en Blackwell | Pausa (Isaac) pero el aborto de MetalFX espacial tumba apps | P1 | sí | C8 |
+| M36 | Ray tracing en GPU, funciones de intersección, estructuras en heap/argument buffers | parcial | Pausa (Isaac) | P3 | sí | — |
+| M37 | Familias/claims pendientes: ARGBUF Tier2, SAMPLES_2/8, barycentrics, ROG, `recommendedMaxWorkingSetSize` | YES | pending | P1 | sí | C3 |
+| M38 | Selectores CoreImage SPI de iconservicesagent; MPS con textura nil (mediaanalysisd) | 1.14 (doble liberación en mediaanalysisd) | Red SPI-STUB registra, sin responder | P1 | sí | PENDIENTES 3.2 |
+| M39 | Fallos visuales abiertos del 14-dic: parpadeo global (C1), app de Claude en blanco (C2), texturas sobre buffer con pitch no alineado (C9) | — | Arreglos sin confirmar | P0 | sí | C1, C2, C9 |
+
+## AIR → NVVM (shaders)
+
+Familias de intrínsecos que el traductor de la referencia maneja y `air2nvvm.cpp` no nombra (comprobado con `grep`).
+Cada una rechaza el pipeline entero.
+
+| ID | Qué falta | Quién lo usa | Prio | K1 |
+|---|---|---|---|---|
+| S1 | `air.calculate_clamped_lod_texture_*` / `calculate_unclamped_lod_*` | Juegos (selección de mip manual), CoreImage | P1 | nube |
+| S2 | Interpolación por función (`interpolant<T>`: `air.interpolate_center/centroid/sample/offset_*`) | Juegos, WoW (centro → lectura simple, 3.2) | P1 | nube |
+| S3 | `air.stencil` (stencil export) y su caída a ruta sin export si no se puede | Juegos (#193) | P1 | nube |
+| S4 | `air.simdgroup_matrix_8x8_*` (load/store/mul-acc/init) sobre cooperative matrix | MPS, Core ML, llama.cpp-Metal | P1 | nube |
+| S5 | Atómicos de textura (`air.atomic_fetch_*_texture_*`) y `air.fence_texture` | Metal 3.1, juegos modernos | P1 | nube |
+| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube |
+| S7 | `air.barycentric_coord` en fragment | barycentrics (claim pending) | P2 | nube |
+| S8 | `air.get_sample_position` | MSAA personalizado | P3 | nube |
+| S9 | Atómicos threadgroup float/64 bits y `atomic.global.add.f32`/`max.u.i64` | Compute moderno | P2 | nube |
+| S10 | Arreglos de traductor de la referencia a comprobar con nuestro corpus: valor guardado en una estructura local y leído en un helper (kernels RT de VFX: imagen de usuario del bloqueo de pantalla, 3.1), lecturas anchas no alineadas partidas (3.1), operando extra de atómicos AIR 2.9, tablas de samplers de ámbito de programa, samplers elegidos por condición/índice, arrays de samplers, textura en un campo de objeto local, texturas pasadas por entero de 64 bits (WebGPU), lectura LLVM de bibliotecas de una en una (Photoshop) | Lista de 2.9–3.2 | P1 | nube |
+| S11 | Imageblocks/tile (`air.imageblock*`, `get_imageblock_*`) | Juegos iOS portados | P3 | nube |
+
+## Vídeo (VideoToolbox)
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
+|---|---|---|---|---|---|---|
+| V1 | **Codificadores** H.264/HEVC (y AV1) registrados en VideoToolbox (`VTRegisterVideoEncoderWithInfo`) | 2.9, NVENC | `nvg_venc.c` existe (host), nunca registrado | P1 | sí | — |
+| V2 | Respuestas de `MaxDecoderPixelRate` / `MaxEncoderPixelRate` (Screen Sharing alto rendimiento) y `EnableLowLatencyRateControl` | 2.9 | Sin código | P2 | nube | — |
+| V3 | Fotograma clave sin la marca "not sync" (escritorio remoto) | 3.2 (#388) | Sin código (va con V1) | P2 | nube | — |
+| V4 | Decodificación en VTDecoderXPCService (Safari, Chromium con sandbox, QuickTime delegado) | sí | T12 listo sin probar en GPU | P1 | sí | T12 |
+| V5 | Decodificación en GPU de H.264/HEVC/AV1/VP9 de NVGVideo | sí | Solo host + Angry Birds en proceso | P1 | sí | PENDIENTES |
+| V6 | Retener 8 imágenes emitidas en procesos de Firefox; descriptores en el sandbox de Firefox | 3.0.5 (#487) | Sin código | P2 | sí | — |
+| V7 | Salida IOSurface sin copia (plano 1 de nv12) | sí | Arreglado 0.6.31 sin K1 | P2 | sí | PARIDAD |
+| V8 | Fuzzing de parsers HEVC/H.264/AV1 (flujos hostiles) | 2.9 | Sin fuzzing | P2 | nube | — |
+| V9 | IOSurface protegida (vídeo DRM) publicada en GPU | 3.0.5 | Sin código | P3 | sí | — |
+
+## OpenGL, WebGL y Vulkan para apps
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
+|---|---|---|---|---|---|---|
+| G1 | GL propietario en todo el sistema (contextos de frameworks, CGLTexImageIOSurface2D, Firefox) | Zink + GL sobre Metal | GL-S 2ac9980 sin probar en GPU | P0 | sí | C13 |
+| G2 | GL: Retina, 59 entradas sin servir, MSAA, coste del present (3,4 ms) | — | Pendiente | P1 | sí | gl-apps |
+| G3 | GL de Apple sobre NVGMetal (respaldo): flush sin salto de hilo, CB baratos, esperas por evento, reciclado de texturas, caché de binds | 3.0.6 | Sin medir | P2 | sí | — |
+| G4 | WebGL en Brave (VSBM) | ANGLE Metal | Causas sucesivas arregladas, sin confirmar | P1 | sí | C4 |
+| G5 | **Vulkan para apps de terceros**: manifiesto ICD instalable + `VK_EXT_metal_surface` (presentación en `CAMetalLayer`) | 2.9 `vulkan-for-apps.sh` | Sin manifiesto ni `metal_surface` | P1 | nube+sí | — |
+| G6 | Safari WebGL/WebGPU | software (igual) | Descartado (sandbox/SSV) | — | — | WEBGL |
+
+## Audio HDMI/DP
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 |
+|---|---|---|---|---|---|
+| U1 | Sonido real por HDMI/DP (pin HDA ↔ conector, ELD) | Apple HDA en 15 + mapa de pines | Núcleo y publicación hechos, nunca oído | P1 | sí · pendiente K1 (audio HDMI) |
+| U2 | Un monitor externo sin ELD: tomar el pin que informa pantalla | 3.3 | Sin código | P2 | sí · pendiente K1 |
+| U3 | Volumen y silencio de audio de pantalla | `nmhdavol=1` | Sin código | P3 | sí · pendiente K1 |
+
+## Energía, herramientas y estabilidad
+
+| ID | Qué falta | Referencia | Nuestro estado | Prio | K1 |
+|---|---|---|---|---|---|
+| E1 | Boost por ráfagas de trabajo (no toda la vida de la app) | 2.9/3.0.1 | DVFS ok; boost bajo carga sin medir | P2 | sí · pendiente: medir en K1 |
+| E2 | Lector tipo `nvidia-smi` (potencia, relojes, temperatura, pstate, ventilador) sobre `libnvg_nvml` | `nvmtl-smi` | NVML propio sin herramienta | P3 | nube · 4667b506 (tools/nvg-smi) |
+| E3 | Guardia de arranque: apagar el driver tras un arranque fallido (contador persistente) | 2.9 | K1 desde USB lo sustituye | P3 | — |
+| E4 | Lecturas de utilización lentas pausan el muestreo (apagado colgado) | 3.0 | Hecho (11-dic) | — | — |
+
+---
+
+## No aplica (con motivo)
+
+- Kits de macOS 10.7–14, Kepler/Maxwell/Pascal/Volta, AMD (GCN, RDNA, APUs), Intel (HD/Xe/Rocket Lake), portátiles
+  híbridos, retroiluminación eDP/teclado, RTD3, TGP/NVPCF/GPS: otro hardware.
+- Metal 4 y todo `MTL4*`: solo macOS 26; el Mac está en Sequoia 15.8.3 (se retoma si pasa a Tahoe).
+- Zink/NVK/NAK (present-ahead, ZCULL, NAK_STATS, subdata staging, memoria de comandos sin caché de GPU, `map_memory_placed`):
+  contratos de NVK; nuestro Vulkan y GL son los propietarios de NVIDIA, que ya resuelven esto.
+- `fence_table`/`evwait` del kext de la referencia: contrato con NVK; equivalentes propios (holds/eventos de NVGA).
+- Instalador, 1401, NMTrust/AMFIAnchor, firma, IA local (llama.cpp/CUDA sobre NVK), traductor ARM, ipa2mac, Continuity.
+- CUDA: la referencia no lo ofrece sobre RM propio; nuestro trabajo CUDA sigue en su rama (pausa).
+
+## Errores encontrados en nuestros documentos
+
+- `AIR2NVVM-PORCENTAJE.md` da "Raster order groups" como traducido (1/1); `air2nvvm.cpp` no contiene `raster_order_group`.
+- `PARIDAD-REFERENCIA.md` y `TANDA-FUNCIONAL.md` comparan con 3.0.20; la referencia vigente es 3.4.1+ (este documento).
+- `PENDIENTES.md` §1: "DDC/I2C no lo expone la KAPI de NVKMS"; la referencia lo hace por el RM (`nvrm_ddc.cpp`).
+- `PARIDAD-PORCENTAJE.md` cuenta NVG-MTL al 92 % de código; con M1–M20 y S1–S11 abiertos la cifra real es menor
+  (recalcular `tools/paridad_pct.py` añadiendo estas filas).
+
+## Cómo seguir
+
+Orden propuesto (todo en `claude/nvga-24H241`, sin ramas sueltas): **M1 + R2**, **M2–M4, M16** (nube, rápidos),
+**S1–S5 + S10** (nube con el compilador NVIDIA), **M5, M7, M11, M27**, **V1–V3**, **F1–F4**, **G5**; lo marcado K1 se junta
+en la siguiente tanda con `tools/k1_todo.sh`. Al cerrar una fila, marcarla aquí con el commit.

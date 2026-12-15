@@ -1,0 +1,35 @@
+declare <2 x float> @air.get_sample_position.v2f32
+declare <2 x float> @air.interpolate_center_no_perspective.v2f32
+declare <2 x i32> @air.convert.u.v2i32.f.v2f32
+declare <4 x float> @air.interpolate_center_perspective.v4f32
+declare <4 x float> @air.interpolate_centroid_perspective.v4f32
+declare <4 x float> @air.interpolate_offset_perspective.v4f32
+declare <4 x float> @air.interpolate_sample_perspective.v4f32
+declare <4 x float> @air.load.implicit_imageblock.v4f32
+declare <4 x i32> @air.atomic_exchange_explicit_texture_2d.u.v4i32
+declare <4 x i32> @air.atomic_fetch_add_explicit_texture_2d.u.v4i32
+declare <4 x i32> @air.atomic_fetch_max_explicit_texture_2d.u.v4i32
+declare <4 x i32> @air.atomic_fetch_min_explicit_texture_2d.s.v4i32
+declare <4 x i32> @air.atomic_load_explicit_texture_2d.u.v4i32
+declare <64 x float> @air.simdgroup_matrix_8x8_init_filled.v64f32.f32
+declare <64 x float> @air.simdgroup_matrix_8x8_load.v64f32.p1f32
+declare <64 x float> @air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32
+declare <64 x half> @air.simdgroup_matrix_8x8_load.v64f16.p1f16
+declare <64 x half> @air.simdgroup_matrix_8x8_multiply_accumulate.v64f16.v64f16.v64f16.v64f16
+declare float @air.atomic.global.add.f32
+declare float @air.calculate_clamped_lod_texture_2d
+declare float @air.calculate_unclamped_lod_texture_2d
+declare i1 @air.atomic_compare_exchange_weak_explicit_texture_2d.u.v4i32
+declare i32 @air.atomic.local.add.u.i32
+declare i32 @air.atomic.local.load.i32
+declare i32 @air.convert.u.i32.f.f32
+declare void @air.atomic.global.max.u.i64
+declare void @air.atomic.local.store.i32
+declare void @air.atomic_store_explicit_texture_2d.u.v4i32
+declare void @air.fence_texture_2d
+declare void @air.simdgroup_matrix_8x8_store.v64f16.p1f16
+declare void @air.simdgroup_matrix_8x8_store.v64f32.p1f32
+declare void @air.store.implicit_imageblock.v4f32
+declare void @air.wg.barrier
+declare void @air.write_texture_2d.v4f32
+declare { <4 x float>, i8 } @air.read_texture_2d.v4f32
