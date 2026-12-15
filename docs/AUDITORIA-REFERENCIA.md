@@ -29,7 +29,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | # | Fallo | Por qué primero | Fila |
 |---|---|---|---|
 | 1 | Un fallo de GPU (Xid) mata para siempre el dispositivo Metal del proceso (y WindowServer → cierre de sesión) | La referencia recupera el canal y el command buffer acaba con error; nosotros marcamos la cola `lost` sin vuelta | M1 |
-| 2 | Selectores públicos de macOS 15 que devuelven nil o se pierden en la red de reenvío | Apps de Sequoia los llaman sin comprobar: `newResidencySetWithDescriptor`, `sampleTimestamps:gpuTimestamp:`, `newSharedTextureHandle`, `functionHandleWithFunction:` | M2–M6 |
+| 2 | Selectores públicos de macOS 15 que devuelven nil o se pierden en la red de reenvío | Apps de Sequoia los llaman sin comprobar: `newResidencySetWithDescriptor`, `newSharedTextureHandle`, `functionHandleWithFunction:` | M2–M6 |
 | 3 | Intrínsecos AIR sin traducir que usan juegos y frameworks: `calculate_lod`, interpolación por función, `stencil` de salida, `simdgroup_matrix` (MPS/Core ML), atómicos de textura, `raster_order_group`, `barycentric_coord` | Cada uno rechaza el pipeline entero | S1–S9 |
 | 4 | `presentedTime` = 0 y sin `addPresentScheduledHandler` en drawables propios | Ritmo de cuadros de juegos y CA | M20 |
 | 5 | Codificación de vídeo por VideoToolbox (Screen Sharing, FaceTime, OBS, AirPlay) | No registramos codificadores; la referencia sí | V1 |
@@ -94,10 +94,10 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
 |---|---|---|---|---|---|---|
-| M1 | **Pérdida de dispositivo**: tras `VK_ERROR_DEVICE_LOST` la cola queda `lost` para siempre; recrear `VkDevice`/cola y completar los CB afectados con `MTLCommandBufferErrorDeviceRemoved` (o `PageFault`) con causa en el log | 2.9/3.0 (`nvmtl_loss.h`, recuperación en el plugin) | `nvg_queue.c` `pq->lost = 1` sin vuelta; "reconstrucción transparente pospuesta" (decisión 3-dic) | P0 | nube+sí | — |
-| M2 | `newResidencySetWithDescriptor:` y `MTLResidencySet` (macOS 15, residencia implícita) + `useResidencySet(s)`/`addResidencySet` en cola y CB | `NVMTLDevice.m` (objeto que guarda asignaciones) | No existe: cae en la red de reenvío y devuelve nil | P0 | nube | — |
-| M3 | `sampleTimestamps:gpuTimestamp:` y `counterSets`/muestreo de timestamps real | `NVMTLDevice.m` | `sampleTimestamps` no existe | P1 | nube | — |
-| M4 | `newSharedTextureHandle` / `newSharedTextureWithHandle:` (texturas entre procesos) | sí | Devuelve nil | P1 | nube+sí | — |
+| M1 | **Pérdida de dispositivo**: tras `VK_ERROR_DEVICE_LOST` la cola queda `lost` para siempre; recrear `VkDevice`/cola y completar los CB afectados con `MTLCommandBufferErrorDeviceRemoved` (o `PageFault`) con causa en el log | 2.9/3.0 (`nvmtl_loss.h`, recuperación en el plugin) | `nvg_queue.c` `pq->lost = 1` sin vuelta; "reconstrucción transparente pospuesta" (decisión 3-dic) | P0 | nube+sí | **Paso 1 hecho (15-dic, sin compilar en Mac)**: tras la pérdida se siguen creando CB y acaban con `MTLCommandBufferErrorDeviceRemoved` (antes nil → WS abortaba); falta recrear el dispositivo |
+| M2 | `newResidencySetWithDescriptor:` y `MTLResidencySet` (macOS 15, residencia implícita) + `useResidencySet(s)`/`addResidencySet` en cola y CB | `NVMTLDevice.m` (objeto que guarda asignaciones) | No existe: cae en la red de reenvío y devuelve nil | P0 | nube | **Hecho 15-dic** (`NVGMTLResidency.m`, sin compilar en Mac): conjunto real, cola y CB, fija las texturas al commit |
+| M3 | `sampleTimestamps:gpuTimestamp:` y `counterSets`/muestreo de timestamps real | `NVMTLDevice.m` | `sampleTimestamps` no existe | P1 | nube | **No es fallo**: `sampleTimestamps:gpuTimestamp:` ya existe (`NVGMTLSync.m`); falso positivo del grep |
+| M4 | `newSharedTextureHandle` / `newSharedTextureWithHandle:` (texturas entre procesos) | sí | Devuelve nil | P1 | nube+sí | **Hecho 15-dic** (sin compilar en Mac): textura sobre IOSurface + handle `initWithIOSurface:label:` |
 | M5 | Funciones visibles y tablas (`functionHandleWithFunction:`, `newVisibleFunctionTable`, `set*VisibleFunctionTable`), `supportsFunctionPointers` | sí (2.7-2.8) | Rechazadas; claim pending | P1 | nube+sí | claims |
 | M6 | Bibliotecas dinámicas (`newDynamicLibrary`, `MTLLibraryTypeDynamic`, `preloadedLibraries`) y binary functions | sí | Rechazadas | P2 | nube | — |
 | M7 | Strides de atributo dinámicos (`setVertexBuffer:offset:attributeStride:atIndex:`, `setVertexBytes:…attributeStride:`, en kernel e ICB) | sí | Rechazados | P1 | nube | — |
@@ -109,7 +109,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | M13 | Texturas dispersas (`MTLHeapTypeSparse`, `updateTextureMapping(s)`, `sparseTileSize*`) | `nvmtl_sparse_map.h` | Binds existen, cola sin `vkQueueBindSparse`; `sparseTileSizeInBytes` = 0 | P2 | nube+sí | claims |
 | M14 | Tile shading / imageblocks emulados (`dispatchThreadsPerTile`, `setTile*`, `setImageblockWidth`, `setThreadgroupMemoryLength:offset:`) | sí (emulación por compute, `nvmtl_tile_on`) | Rechazados ("necesitan memoria tile") | P3 | nube | RECHAZOS |
 | M15 | Memoryless (como Private) | lo acepta | Rechazado | P2 | nube | RECHAZOS |
-| M16 | `newBufferWithBytes` con almacenamiento Private | sí | Devuelve nil — verificar contra Apple | P1 | nube | — |
+| M16 | `newBufferWithBytes` con almacenamiento Private | sí | Devuelve nil — verificar contra Apple | P1 | nube | **Hecho 15-dic** (sin compilar en Mac): copia por buffer Shared + blit esperado |
 | M17 | Texturas 4:2:2 (`GBGR422`/`BGRG422`) por defecto (vistas previas de cámara, Photo Booth) | 3.0 `nvmtl_yuv422.h` | Formatos en la tabla; uso real sin verificar | P1 | sí | — |
 | M18 | Contadores (counter sample buffers con timestamps de etapa) | sí; MTL4 counter heaps | Parcial | P2 | nube | — |
 | M19 | `MTLSharedEvent` en proceso y `newSharedEventHandle` entre procesos en GPU | PASS | Claims pending | P1 | sí | claims |

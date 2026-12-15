@@ -540,9 +540,29 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options
 {
     uint32_t st = storage_of(options);
-    if (st == NVG_STORAGE_PRIVATE) {   /* Metal allows it; the copy needs a GPU transfer, which M3 does not do here */
-        NVGMTLLog("newBufferWithBytes into a Private buffer is not supported yet");
-        return nil;
+    if (st == NVG_STORAGE_PRIVATE) {
+        /* Metal allows it (audit 15-dic M16): the bytes go through a Shared staging buffer and one blit on a queue of
+         * the device's own, waited here, so the buffer holds them when it is returned, as on Apple's drivers */
+        if (!bytes || !length) return nil;
+        id<MTLBuffer> dst = [self newBufferWithLength:length options:options];
+        id<MTLBuffer> src = dst ? [self newBufferWithBytes:bytes length:length options:MTLResourceStorageModeShared] : nil;
+        if (!src) { NVGMTLLog("newBufferWithBytes (Private, %lu B): no buffer", (unsigned long)length); return nil; }
+        static id<MTLCommandQueue> q; static dispatch_once_t once; static NVGMTLDevice *qdev;
+        dispatch_once(&once, ^{ q = [self newCommandQueue]; qdev = self; });
+        id<MTLCommandQueue> use = qdev == self ? q : [self newCommandQueue];
+        id<MTLCommandBuffer> cb = [use commandBuffer];
+        id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
+        if (!cb || !e) { NVGMTLLog("newBufferWithBytes (Private): no command buffer"); return nil; }
+        [e copyFromBuffer:src sourceOffset:0 toBuffer:dst destinationOffset:0 size:length];
+        [e endEncoding];
+        [cb commit];
+        [cb waitUntilCompleted];
+        if (cb.status != MTLCommandBufferStatusCompleted) {
+            NVGMTLLog("newBufferWithBytes (Private, %lu B): the copy failed: %s", (unsigned long)length,
+                      cb.error.localizedDescription.UTF8String ?: "?");
+            return nil;
+        }
+        return dst;
     }
     NVGMTLBuffer *b = (NVGMTLBuffer *)[self newBufferWithLength:length options:options];
     if (b) memcpy(b.contents, bytes, length);

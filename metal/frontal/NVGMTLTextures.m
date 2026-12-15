@@ -11,6 +11,14 @@
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
 #include "nvg_texture_fmt.h"
+#import <IOSurface/IOSurface.h>
+
+/* MTLSharedTextureHandle SPI (as Apple's drivers use it): made over an IOSurface, read back from it */
+@interface MTLSharedTextureHandle (NVGMTLSPI)
+- (instancetype)initWithIOSurface:(IOSurfaceRef)surface label:(NSString *)label;
+- (IOSurfaceRef)ioSurface;
+- (MTLPixelFormat)pixelFormat;
+@end
 #if defined(__has_include)
 #if __has_include("NVGMTLRender.h")
 #import "NVGMTLRender.h"
@@ -234,7 +242,15 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
     return [self newTextureViewWithPixelFormat:pf textureType:_desc.textureType levels:NSMakeRange(0, _desc.mipmapLevelCount)
                                         slices:NSMakeRange(0, slices)];
 }
-- (MTLSharedTextureHandle *)newSharedTextureHandle { NVGMTLLog("shared texture handles are not supported"); return nil; }
+- (MTLSharedTextureHandle *)newSharedTextureHandle
+{
+    /* only a texture over an IOSurface can be shared (newSharedTextureWithDescriptor: makes them so) */
+    IOSurfaceRef s = [self iosurface];   /* NULL here; the IOSurface subclass (NVGMTLSurfaceTexture) answers its own */
+    if (!s || self.parentTexture) { NVGMTLLog("newSharedTextureHandle: not a shared texture (no IOSurface of its own)"); return nil; }
+    if (![MTLSharedTextureHandle instancesRespondToSelector:@selector(initWithIOSurface:label:)]) {
+        NVGMTLLog("newSharedTextureHandle: this Metal has no -[MTLSharedTextureHandle initWithIOSurface:label:]"); return nil; }
+    return [[MTLSharedTextureHandle alloc] initWithIOSurface:s label:self.label];
+}
 - (id<MTLTexture>)remoteStorageTexture { return nil; }
 - (id<MTLTexture>)newRemoteTextureViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 @end
@@ -470,13 +486,53 @@ static id<MTLTexture> texture_on_buffer(id<MTLBuffer> buffer, struct nvg_buffer 
              return nil; }
     return [[NVGMTLTexture alloc] initWithDevice:self texture:t descriptor:d];
 }
+/* Shared textures (cross-process, audit 15-dic M4): as on Apple's drivers, the texture lives in an IOSurface (the
+ * surface's VRAM through NVGA, the same import as WindowServer's textures), and its handle carries the surface. Only
+ * 2D, one level, one slice, one sample, uncompressed formats: what an IOSurface can describe. */
+static NSDictionary *shared_surface_props(MTLTextureDescriptor *d, const char **why)
+{
+    struct nvg_texfmt f;
+    if (d.textureType != MTLTextureType2D || d.mipmapLevelCount != 1 || d.arrayLength != 1 || d.sampleCount != 1 ||
+        d.depth != 1) { *why = "only 2D, one level, one slice, one sample"; return nil; }
+    if (nvg_texfmt_get((uint32_t)d.pixelFormat, &f) || f.block_w != 1 || f.block_h != 1 || !f.bytes_per_block ||
+        (f.flags & (NVG_TEXFMT_COMPRESSED | NVG_TEXFMT_STORED_AS))) { *why = "a pixel format an IOSurface cannot hold"; return nil; }
+    if (!d.width || !d.height || d.width > 16384 || d.height > 16384) { *why = "size"; return nil; }
+    size_t row = IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, (size_t)d.width * f.bytes_per_block);
+    size_t alloc = IOSurfaceAlignProperty(kIOSurfaceAllocSize, row * (size_t)d.height);
+    return @{ (__bridge NSString *)kIOSurfaceWidth: @(d.width), (__bridge NSString *)kIOSurfaceHeight: @(d.height),
+              (__bridge NSString *)kIOSurfaceBytesPerElement: @(f.bytes_per_block), (__bridge NSString *)kIOSurfaceBytesPerRow: @(row),
+              (__bridge NSString *)kIOSurfaceAllocSize: @(alloc) };
+}
+- (NSDictionary *)copyIOSurfaceSharedTextureProperties:(MTLTextureDescriptor *)d
+{
+    const char *why = "";
+    NSDictionary *p = d ? shared_surface_props(d, &why) : nil;
+    if (!p) NVGMTLLog("copyIOSurfaceSharedTextureProperties: %s", why);
+    return p;
+}
 - (id<MTLTexture>)newSharedTextureWithDescriptor:(MTLTextureDescriptor *)d
 {
-    (void)d; NVGMTLLog("shared textures (cross-process) are not supported"); return nil;
+    const char *why = "no descriptor";
+    NSDictionary *p = d ? shared_surface_props(d, &why) : nil;
+    if (!p) { NVGMTLLog("newSharedTextureWithDescriptor refused: %s", why); return nil; }
+    IOSurfaceRef s = IOSurfaceCreate((__bridge CFDictionaryRef)p);
+    if (!s) { NVGMTLLog("newSharedTextureWithDescriptor: IOSurfaceCreate failed"); return nil; }
+    id<MTLTexture> t = [self newTextureWithDescriptor:d iosurface:s plane:0];
+    CFRelease(s);
+    return t;
 }
 - (id<MTLTexture>)newSharedTextureWithHandle:(MTLSharedTextureHandle *)h
 {
-    (void)h; NVGMTLLog("shared texture handles are not supported"); return nil;
+    IOSurfaceRef s = NULL;
+    if (h && [h respondsToSelector:@selector(ioSurface)]) s = [h ioSurface];
+    if (!s) { NVGMTLLog("newSharedTextureWithHandle: the handle carries no IOSurface"); return nil; }
+    MTLPixelFormat pf = MTLPixelFormatBGRA8Unorm;
+    if ([h respondsToSelector:@selector(pixelFormat)]) pf = [h pixelFormat];
+    MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:pf width:IOSurfaceGetWidth(s)
+                                                                                height:IOSurfaceGetHeight(s) mipmapped:NO];
+    d.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget;
+    d.storageMode = MTLStorageModeShared;
+    return [self newTextureWithDescriptor:d iosurface:s plane:0];
 }
 
 - (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)m

@@ -1157,7 +1157,9 @@ static int parts_reset(struct nvg_cb *cb)
 struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
 {
     struct nvg_pq *pq = cq->pq;
-    if (nvg_pq_lost(pq)) return NULL;
+    /* A lost device still makes command buffers (Vulkan allows recording after a loss): each one completes with
+     * VK_ERROR_DEVICE_LOST at commit without reaching the GPU, so Metal's caller gets a command buffer whose error says
+     * the device was removed instead of nil, which WindowServer and apps did not expect (they aborted). */
     pthread_mutex_lock(&cq->mu);
     while (cq->alive >= cq->max_alive) pthread_cond_wait(&cq->room, &cq->mu);
     cq->alive++;

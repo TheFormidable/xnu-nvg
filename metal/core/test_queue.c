@@ -351,7 +351,19 @@ int main(void)
     pthread_mutex_lock(&mu); wait_result = VK_ERROR_DEVICE_LOST; pthread_cond_broadcast(&cv); pthread_mutex_unlock(&mu);
     nvg_cb_wait_completed(l1); nvg_cb_wait_completed(l2);
     CHECK(nvg_cb_status(l1) == NVG_CB_ERROR && nvg_cb_error(l2) == VK_ERROR_DEVICE_LOST, "lost");
-    CHECK(nvg_pq_lost(pq) && !nvg_cb_create(cq), "no new command buffers on a lost device");
+    CHECK(nvg_pq_lost(pq), "queue marked lost");
+    {   /* after the loss a command buffer is still made and completes with the error, never reaching the GPU */
+        int before = submitted_count();
+        struct nvg_cb *l3 = nvg_cb_create(cq);
+        CHECK(l3 != NULL, "a command buffer is made on a lost device");
+        if (l3) {
+            nvg_cb_commit(l3);
+            nvg_cb_wait_completed(l3);
+            CHECK(nvg_cb_status(l3) == NVG_CB_ERROR && nvg_cb_error(l3) == VK_ERROR_DEVICE_LOST && submitted_count() == before,
+                  "post-loss command buffer: error DEVICE_LOST, nothing submitted");
+            nvg_cb_release(l3);
+        }
+    }
     nvg_cb_release(l1); nvg_cb_release(l2);
 
     nvg_cq_destroy(cq);
