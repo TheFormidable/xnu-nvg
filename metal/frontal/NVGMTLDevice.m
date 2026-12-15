@@ -494,7 +494,7 @@ static void nvg_crash_log(void)
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
 /* SPI that new_compositor reads (P6, README-caps.md): answered here instead of from Apple's featureProfile/initLimits
  * tables, so nothing the base class assumes for its own GPUs reaches WindowServer */
-- (BOOL)supportsMemorylessRenderTargets { return NO; }   /* claim MEMORYLESS is OFF; nvg_texfmt_check refuses it */
+- (BOOL)supportsMemorylessRenderTargets { return NO; }   /* claim MEMORYLESS is OFF; such textures and heaps are Private (NVGMTLTextures.m storage_mode) */
 - (BOOL)supportsYCBCRFormats12 { return NO; }            /* the textures package imports 8-bit 420v/420f planes only */
 - (BOOL)supportPriorityBand { return NO; }               /* no queue priority bands on the NVGA command path */
 - (uint64_t)peerGroupID { return 0; }                    /* no peer group: one discrete GPU */
