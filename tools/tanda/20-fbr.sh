@@ -20,10 +20,13 @@ h=$(prop "$fb" nvg-hdr)
 if [ -n "$h" ]; then check PASS FBR "HDR: leer capacidad" "nvg-hdr = $h"; else check FAIL FBR "HDR: leer capacidad" "nvg-hdr missing"; fi
 t=$(printf '%s\n' "$fb" | grep -E '"IOFBTransform"|"IOFBScalerInfo"|"IOFBProbeOptions"' | cut -c1-120 | tr '\n' ' ')
 check SKIP FBR "Rotación y DSR" "visual (Isaac's list: k1_auto.sh rotation); published: ${t:-none}"
+# DPMS without hands: the display sleeps 5 s and a user-activity assertion wakes it (the screen goes black ~5 s)
+pmset displaysleepnow >/dev/null 2>&1 && sleep 5 && caffeinate -u -t 2 >/dev/null 2>&1; sleep 3
 d=$(lastboot 'eventMessage CONTAINS "NVGFB" AND (eventMessage CONTAINS "DPMS" OR eventMessage CONTAINS "power state")' | tail -4 | cut -c1-200)
 echo "$d" > "$R/fbr-dpms.txt"
-if printf '%s' "$d" | grep -q DPMS; then check PASS FBR "DPMS" "$(echo "$d" | grep DPMS | tail -1 | cut -c40-190)"
-else check SKIP FBR "DPMS" "no display sleep this boot yet (Isaac's list: pmset displaysleepnow, then a key)"; fi
+if printf '%s' "$d" | grep -q "DPMS off: ok" && printf '%s' "$d" | grep -q "DPMS on: ok"; then check PASS FBR "DPMS" "off and on ok"
+elif printf '%s' "$d" | grep -q DPMS; then check FAIL FBR "DPMS" "$(echo "$d" | grep DPMS | tail -1 | cut -c40-190)"
+else check SKIP FBR "DPMS" "pmset displaysleepnow left no DPMS line"; fi
 acc=$(ior NVGAccelerator); ce=$(prop "$acc" nvga-ce-state); cs=$(printf '%s\n' "$acc" | grep '"nvga-copy-stats"' | cut -c1-200)
 echo "$ce $cs" > "$R/fbr-ce.txt"
 c=$(lastboot 'eventMessage CONTAINS[c] "scrub" OR (eventMessage CONTAINS "XnuNvgRM" AND eventMessage CONTAINS[c] "clear")' | grep -ciE 'fail|error')
