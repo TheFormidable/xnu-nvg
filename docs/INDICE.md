@@ -1,4 +1,4 @@
-# Índice de documentación (12-dic-2026)
+# Índice de documentación (15-dic-2026)
 
 Empezar por el [README](../README.md): cómo funciona la pila, cómo se construye y cómo se arranca.
 
@@ -10,8 +10,13 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
 | [PENDIENTES.md](PENDIENTES.md) | inventario único de lo que falta, por componente y prioridad |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente a la referencia vigente (3.4.1+, 15-dic): RMP, FBR, ACC, MTL, AIR, vídeo, GL, audio |
+| [PARIDAD-PORCENTAJE.md](PARIDAD-PORCENTAJE.md) | % de código, activo y validado en GPU por kext (generado por `tools/paridad_pct.py`; K1 15-dic) |
+| [TANDA-SIGUIENTE.md](TANDA-SIGUIENTE.md) | lo que entra en el próximo reinicio único (`tools/tanda_final.sh`) y cómo se comprueba |
+| [RECHAZOS.md](RECHAZOS.md) | rechazos de NVGMetal quitados y oráculos CPU/GPU que los respaldan |
+| [WEBGL.md](WEBGL.md) | WebGL en navegadores (VSBM): causas y arreglos |
+| [AIR2NVVM-PORCENTAJE.md](AIR2NVVM-PORCENTAJE.md) | cobertura de intrínsecos AIR traducidos |
 | [AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md) | auditoría 14-dic de fallos visuales frente a la referencia: 12 hallazgos y orden de arreglo |
-| [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) | tanda única "driver funcional" (14-dic): reparto por hilo, referencia frente a K1 0642, orden del próximo arranque |
+| [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) | (superado por TANDA-SIGUIENTE) tanda única "driver funcional" (14-dic): reparto por hilo, referencia frente a K1 0642, orden del próximo arranque |
 | [PARIDAD-REFERENCIA.md](PARIDAD-REFERENCIA.md) | comparación funcional con el driver de referencia, por familias |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) | qué se integró de cada rama y qué se descartó |
@@ -35,7 +40,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 
 ## Datos de hardware
 
-`k1-results/`: salidas de los arranques K1 (MetalTest, oráculos pb47–pb49, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
+`k1-results/`: salidas de los arranques K1 (`tanda-<fecha>/checks.txt` con una línea PASS/FAIL/SKIP por función desde el 15-dic, MetalTest, oráculos, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
 
 ## Histórico (docs/historico/)
 
