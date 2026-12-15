@@ -1,0 +1,4 @@
+vissum ronda 9, 2026-12-15: HEAD 0cd89d7a, NVGMETAL_BUILD PASS 8b3e034edf69dfdf
+sin NVG_MESH: mesh-resources skipped; NVGMETAL_RENDER PASS 242/242
+NVG_MESH=1: pipeline mesh ok; mesh-resources status 4; first pixel 0xff8c9933 (ok), buffer 300 301 302 (ok), texture 4278255360 x3 = 0xff00ff00 (want 400 401 402): 3 wrong; NVGMETAL_RENDER FAIL 245/246
+Xid 0 en ambas; guard rc=0; WindowServer pid 159
