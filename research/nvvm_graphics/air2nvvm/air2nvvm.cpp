@@ -252,6 +252,7 @@ struct Ctx {
   // buffer -> stride, step function, step rate; the index buffer of the Indexed steps (buffer, MTLIndexType)
   struct StageAttr { unsigned fmt, off, buf; }; struct StageLayout { unsigned stride, step, rate; };
   std::map<unsigned, StageAttr> stageAttr; std::map<unsigned, StageLayout> stageLayout; int stageIndexBuf = -1; unsigned stageIndexType = 0;
+  bool stageInAny = false;   // reflection only (--info-local without --stage-in): a [[stage_in]] attribute reads as 0, its code is never run
   std::map<unsigned, std::string> fcVal;
   unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
   unsigned samples = 1;        // --samples: the pipeline's rasterSampleCount (get_num_samples() in a fragment)
@@ -539,6 +540,7 @@ struct Ctx {
       if (auto *s = dyn_cast<MDString>(n->getOperand(i)); s && s->getString() == "air.location_index")
         if (auto *c = mdconst::dyn_extract<ConstantInt>(n->getOperand(i + 1))) loc = (int)c->getZExtValue();
     auto at = stageAttr.find((unsigned)loc);
+    if (stageInAny && loc >= 0 && at == stageAttr.end()) return Constant::getNullValue(ty);
     if (loc < 0 || at == stageAttr.end()) fail("stage", "kernel [[stage_in]] attribute " + Twine(loc) + " has no stageInputDescriptor attribute");
     auto ly = stageLayout.find(at->second.buf);
     if (ly == stageLayout.end()) fail("stage", "stageInputDescriptor buffer " + Twine(at->second.buf) + " has no layout");
@@ -3542,6 +3544,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
     if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh" && X.stage != "object")
       fail("stage", X.stage + " functions are not translated yet (intersection/visible)");
+    X.stageInAny = infoLocal && stageInArg.empty();
     if ((X.stage == "mesh" || X.stage == "object") && localArg.empty() && infoLocal) { localArg = "1,1,1"; X.local[0] = X.local[1] = X.local[2] = 1; }
     if ((X.stage == "mesh" || X.stage == "object") && localArg.empty())  // Metal sets threadsPerMesh/ObjectThreadgroup at the draw, NVIDIA compiles it in
       fail("metadata", "a " + X.stage + " function needs --local-size (the pipeline's threads per " + X.stage + " threadgroup)");
@@ -4151,10 +4154,10 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (fs && kind == "air.viewport_array_index") v = asTy(X.readAttr(X.i32(), 2, 5));
       else if ((vs || fs) && kind == "air.amplification_count") v = asTy(B.getInt32(X.amplification));
       else if ((vs || fs) && kind == "air.amplification_id")
-        // the view index of the multiview pass an amplified pipeline runs as (NVIDIA: driver constant bank 0, offset 4)
-        v = asTy(X.amplification > 1 ? B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
-                                                    {B.getInt32(0), B.getInt32(0), B.getInt32(4)})
-                                      : (Value *)B.getInt32(0));
+        // the view index of the multiview pass an amplified pipeline runs as: sreg 11, as NVIDIA's own lowering of
+        // gl_ViewIndex (oracle omv, k1-results/vissum-20261215/omv); with the GLVC keys multiviewInShaderViewInstancing and
+        // multiviewMask (nvg_glvc_with_state) its compiler instances the views in the shader (one position per view)
+        v = asTy(X.amplification > 1 ? X.sreg(11) : (Value *)B.getInt32(0));
       else if (fs && kind == "air.point_coord") v = X.readAttr(FixedVectorType::get(X.f32(), 2), 4, 7);
       else if (fs && kind == "air.barycentric_coord") {
         // VK_KHR_fragment_shader_barycentric as NVIDIA lowers it (CPU oracle 15-dic, bary.frag): one f32 centre read per
