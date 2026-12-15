@@ -504,14 +504,17 @@ int main(int argc, char **argv)
             }
         }
         /* ---- mesh-resources: buffers and textures (sampled, heap storage at a level, write) in a mesh function ---- */
-        if ([d supportsFamily:MTLGPUFamilyMetal3]) {
+        /* mesh pipelines exist without the Metal 3 family (object functions and indirect mesh draws are missing): tried
+         * whenever the device answers the selector; a device made without the mesh stage refuses the pipeline: skipped */
+        if ([d respondsToSelector:@selector(newRenderPipelineStateWithMeshDescriptor:options:reflection:error:)]) {
             MTLMeshRenderPipelineDescriptor *md = [MTLMeshRenderPipelineDescriptor new];
             md.meshFunction = [lib newFunctionWithName:@"probe_mesh_resources"]; md.fragmentFunction = [lib newFunctionWithName:@"probe_mesh_fragment"];
             md.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
             id<MTLRenderPipelineState> mp = md.meshFunction ? [d newRenderPipelineStateWithMeshDescriptor:md options:MTLPipelineOptionNone
                                                                                                  reflection:nil error:&err] : nil;
             printf("pipeline mesh     %s\n", mp ? "ok" : err.localizedDescription.UTF8String);
-            check(mp != nil, @"pipeline mesh-resources");
+            if (!mp && [err.localizedDescription containsString:@"without the mesh stage"]) printf("mesh-resources: skipped (device without the mesh stage: NVG_MESH=1)\n");
+            else check(mp != nil, @"pipeline mesh-resources");
             if (mp) {
                 id<MTLBuffer> col = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
                 ((float *)col.contents)[0] = 0.2f;
@@ -568,7 +571,7 @@ int main(int argc, char **argv)
                     check(rb && !bad, [NSString stringWithFormat:@"mesh-resources: %u wrong", bad]);
                 }
             }
-        } else printf("mesh-resources: skipped (no Metal 3 family)\n");
+        }
         /* ---- visibility: an offset used twice accumulates, in a Private and in a Shared buffer ---- */
         for (int shared = 0; tri && shared < 2; shared++) {
             NSString *name = shared ? @"visibility-shared" : @"visibility-private";

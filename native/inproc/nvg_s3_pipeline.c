@@ -285,7 +285,9 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
     /* keys another binary already holds would run that binary in place of this one (nvgm-c3): refused, never used */
     for (size_t i = 0; i < c->kc.n; i++) {
         const struct nvg_s3_kc_entry *o = &c->kc.e[i];
-        if (o->kind == want->kind && !memcmp(&o->layout, &want->layout, sizeof o->layout) && !memcmp(&o->twin, &want->twin, sizeof o->twin))
+        /* the same binaries (twin id, salted by them) under another layout id: the driver would run the same binaries,
+         * so the shared key is not another binary's (K1 15-dic, NVG_MESH=1: nvg_vis_sum refused against itself) */
+        if (o->kind == want->kind && !memcmp(&o->twin, &want->twin, sizeof o->twin))
             continue;
         for (uint32_t a = 0; a < n; a++)
             for (uint32_t b = 0; b < 3; b++)
