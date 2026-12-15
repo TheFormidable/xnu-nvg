@@ -52,6 +52,7 @@
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
 #include <math.h>
+#include <unistd.h>
 
 static int checks, failed;
 static void check(int ok, NSString *what)
@@ -100,8 +101,16 @@ static id<MTLBuffer> readback(id<MTLCommandQueue> q, id<MTLTexture> t, NSString 
 static int commit(id<MTLCommandBuffer> cb, NSString *name)
 {
     double t0 = CFAbsoluteTimeGetCurrent();
+    /* a GPU or driver hang must name its test (stdout to a file is buffered) and end the run, not hold it until a kill */
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> b) { (void)b; dispatch_semaphore_signal(done); }];
+    fprintf(stderr, "nvgmetal_render: commit %s\n", name.UTF8String);
     [cb commit];
-    [cb waitUntilCompleted];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC))) {
+        printf("FAIL %s: command buffer not completed after 20 s (status %ld)\nNVGMETAL_RENDER FAIL (hang in %s)\n",
+               name.UTF8String, (long)cb.status, name.UTF8String);
+        fflush(stdout); _exit(3);
+    }
     printf("%-14s status %ld %.3f ms%s%s\n", name.UTF8String, (long)cb.status, (CFAbsoluteTimeGetCurrent() - t0) * 1e3,
            cb.error ? " error: " : "", cb.error ? cb.error.localizedDescription.UTF8String : "");
     check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"%@: command buffer status %ld", name, (long)cb.status]);
@@ -230,6 +239,7 @@ static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderP
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);
     @autoreleasepool {
         if (argc < 3) { fprintf(stderr, "usage: %s NVGMetal.bundle probe.metallib [service]\n", argv[0]); return 2; }
         const char *svc_name = argc > 3 ? argv[3] : "NVGAccelerator";
