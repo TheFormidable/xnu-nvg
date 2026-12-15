@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define NVG_NGX_PROBE_API_VERSION 2
+#define NVG_NGX_PROBE_API_VERSION 3
 
 /* ------------------------------------------------------------------------------------------ v1 */
 int nvg_ngx_probe_init(VkInstance instance, VkPhysicalDevice pd, VkDevice device,
@@ -173,6 +173,40 @@ int nvg_ngx_probe_fg_eval(VkCommandBuffer cmd, int prev_shift_px, int cur_shift_
                           unsigned multi_frame_count, unsigned multi_frame_index, int reset);
 int nvg_ngx_probe_fg_stats(nvg_ngx_probe_stats *out);
 int nvg_ngx_probe_fg_release(void);
+
+/* ------------------------------------------------------------------------------------------ v3 */
+/* Lo que usa NVGMetal para servir MetalFX con DLSS (metal/docs/13): features por handle (varios a la vez, uno por
+ * escalador de la app) sobre las imágenes de la app, sin imágenes propias ni readback. Mismas reglas que v1/v2:
+ * graban en el VkCommandBuffer del llamante, nunca envían. El llamante deja cada imagen en VK_IMAGE_LAYOUT_GENERAL y
+ * pone las barreras antes y después (NGX lee en compute y escribe la salida en compute). Thread-safe: un mutex
+ * propio serializa todas las llamadas de v3. */
+typedef struct nvg_ngx_res {
+    VkImage image; VkImageView view; VkFormat format; uint32_t width, height;  /* image == 0: ausente */
+} nvg_ngx_res;
+typedef struct nvg_ngx_create {
+    uint32_t in_w, in_h, out_w, out_h;
+    int perf_quality, flags;                       /* NVSDK_NGX_PerfQuality_Value, NVSDK_NGX_DLSS_Feature_Flags */
+    int rr;                                        /* 1: Ray Reconstruction (DLSS-D); 0: SR/DLAA */
+    int roughness_mode, depth_type, denoise_mode;  /* solo RR */
+} nvg_ngx_create;
+typedef struct nvg_ngx_eval {
+    nvg_ngx_res color, depth, motion, output, exposure, bias;   /* exposure y bias opcionales */
+    nvg_ngx_res normals, diffuse_albedo, specular_albedo, roughness, specular_hit_distance;   /* solo RR */
+    float jitter_x, jitter_y, mv_scale_x, mv_scale_y, pre_exposure, exposure_scale;
+    uint32_t subrect_w, subrect_h;
+    int reset;
+    float world_to_view[16], view_to_clip[16];     /* solo RR: fila mayor, v * M */
+    float frame_time_ms;                           /* solo RR: 0 = no se pasa */
+} nvg_ngx_eval;
+/* Disponibilidad tras init: sr/rr = *_Available && FeatureInitResult de éxito. 0 o NVSDK_NGX_Result. */
+int nvg_ngx_probe_mfx_available(int *sr, int *rr);
+/* NGX_DLSS(D)_GET_OPTIMAL_SETTINGS para out_w x out_h y un PerfQuality; rr elige la tabla de DLSS-D. */
+int nvg_ngx_probe_mfx_optimal(int rr, unsigned out_w, unsigned out_h, int perf_quality, unsigned *opt_w, unsigned *opt_h,
+                              unsigned *min_w, unsigned *min_h, unsigned *max_w, unsigned *max_h);
+int nvg_ngx_probe_mfx_create(VkCommandBuffer cmd, const nvg_ngx_create *c, void **feature);
+int nvg_ngx_probe_mfx_evaluate(VkCommandBuffer cmd, void *feature, const nvg_ngx_eval *e);
+/* Después de que la GPU termine con todo lo grabado para el feature. */
+int nvg_ngx_probe_mfx_release(void *feature);
 
 #ifdef __cplusplus
 }

@@ -8,6 +8,7 @@
 #include "nvg_device.h"
 
 struct nvg_shader;
+struct nvg_ngx;
 struct nvg_s3_ctx;
 struct nvg_s3_compiler;
 
@@ -19,6 +20,7 @@ struct nvg_frontal {
     struct nvg_s3_ctx *s3;
     int compute_layout;                /* 1 once nvg_shader has the measured words of the compute layout: until then no
                                           kernel can reach a buffer, so compute pipelines are refused */
+    struct nvg_ngx *ngx;               /* NGX (DLSS) for MetalFX, started on this device, or NULL (nvg_frontal_ngx_why) */
     int graphics_layout;               /* 1 once nvg_shader has the measured words of the graphics layout (vertex and
                                           fragment): until then a vertex stage compiles without its table, so render
                                           pipelines are refused */
@@ -32,6 +34,8 @@ struct nvg_frontal {
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *out, char *why, size_t why_len);
 void nvg_frontal_close(struct nvg_frontal *f);
+/* why f->ngx is NULL (or "started"), for the MetalFX log */
+const char *nvg_frontal_ngx_why(void);
 /* The packages' per-device start, called by NVGMTLDevice right after nvg_frontal_open; a failure refuses the device.
  * nvg_frontal.c has a weak one that does nothing: the package's own (nvg-core) replaces it when it is linked. */
 int nvg_sync_device_init(struct nvg_device *d, char *why, size_t why_len);

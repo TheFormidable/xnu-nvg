@@ -24,6 +24,8 @@
 #include <sys/syscall.h>
 #include <string>
 #include <vector>
+#include <new>
+#include <pthread.h>
 
 #include "nvsdk_ngx.h"
 #include "nvsdk_ngx_vk.h"
@@ -1351,3 +1353,174 @@ API int nvg_ngx_probe_fg_eval(VkCommandBuffer cmd, int prev_shift_px, int cur_sh
 API int nvg_ngx_probe_fg_stats(nvg_ngx_probe_stats *out) { return computeStats(K_FG, g.run[K_FG], out); }
 
 API int nvg_ngx_probe_fg_release(void) { return releaseRun(K_FG, "DLSS FG"); }
+
+// =========================================================================================== v3 (NVGMetal MetalFX)
+
+namespace {
+pthread_mutex_t mfxMu = PTHREAD_MUTEX_INITIALIZER;
+struct MfxLock { MfxLock() { pthread_mutex_lock(&mfxMu); } ~MfxLock() { pthread_mutex_unlock(&mfxMu); } };
+struct MfxFeature { NVSDK_NGX_Handle *h = nullptr; NVSDK_NGX_Parameter *params = nullptr; nvg_ngx_create c; };
+
+NVSDK_NGX_Resource_VK mfxRes(const nvg_ngx_res &r, bool rw) {
+    VkImageSubresourceRange rng = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    if (r.format == VK_FORMAT_D32_SFLOAT || r.format == VK_FORMAT_D16_UNORM || r.format == VK_FORMAT_X8_D24_UNORM_PACK32 ||
+        r.format == VK_FORMAT_D24_UNORM_S8_UINT || r.format == VK_FORMAT_D32_SFLOAT_S8_UINT)
+        rng.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;   // the view of a depth image is of its depth aspect
+    return NVSDK_NGX_Create_ImageView_Resource_VK(r.view, r.image, rng, r.format, r.width, r.height, rw);
+}
+// DLSS-D's optimal settings: the same steps as the SDK's NGX_DLSSD_GET_OPTIMAL_SETTINGS (CUDA/D3D helpers), with the
+// DLSS-D callback; the Vulkan helpers do not have it.
+NVSDK_NGX_Result rrOptimal(NVSDK_NGX_Parameter *p, unsigned w, unsigned h, int pq, unsigned *ow, unsigned *oh,
+                           unsigned *mxw, unsigned *mxh, unsigned *mnw, unsigned *mnh) {
+    void *cb = nullptr;
+    NVSDK_NGX_Parameter_GetVoidPointer(p, NVSDK_NGX_Parameter_DLSSDOptimalSettingsCallback, &cb);
+    if (!cb) return NVSDK_NGX_Result_FAIL_OutOfDate;
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_Parameter_Width, w);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_Parameter_Height, h);
+    NVSDK_NGX_Parameter_SetI(p, NVSDK_NGX_Parameter_PerfQualityValue, pq);
+    NVSDK_NGX_Parameter_SetI(p, NVSDK_NGX_Parameter_RTXValue, false);
+    NVSDK_NGX_Result r = ((PFN_NVSDK_NGX_DLSS_GetOptimalSettingsCallback)cb)(p);
+    if (NVSDK_NGX_FAILED(r)) return r;
+    NVSDK_NGX_Parameter_GetUI(p, NVSDK_NGX_Parameter_OutWidth, ow);
+    NVSDK_NGX_Parameter_GetUI(p, NVSDK_NGX_Parameter_OutHeight, oh);
+    *mxw = *mnw = *ow; *mxh = *mnh = *oh;
+    NVSDK_NGX_Parameter_GetUI(p, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Width, mxw);
+    NVSDK_NGX_Parameter_GetUI(p, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Height, mxh);
+    NVSDK_NGX_Parameter_GetUI(p, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Width, mnw);
+    NVSDK_NGX_Parameter_GetUI(p, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Height, mnh);
+    return r;
+}
+} // namespace
+
+API int nvg_ngx_probe_mfx_available(int *sr, int *rr) {
+    MfxLock l;
+    if (!g.inited) return (int)NVSDK_NGX_Result_FAIL_NotInitialized;
+    NVSDK_NGX_Result r0 = ensureCaps();
+    if (NVSDK_NGX_FAILED(r0)) return (int)r0;
+    int a = 0, ir = 0;
+    if (sr) {
+        NVSDK_NGX_Parameter_GetI(g.caps, NVSDK_NGX_Parameter_SuperSampling_Available, &a);
+        NVSDK_NGX_Parameter_GetI(g.caps, NVSDK_NGX_Parameter_SuperSampling_FeatureInitResult, &ir);
+        *sr = a == 1 && NVSDK_NGX_SUCCEED((NVSDK_NGX_Result)ir);
+    }
+    if (rr) {
+        a = 0; ir = 0;
+        NVSDK_NGX_Parameter_GetI(g.caps, NVSDK_NGX_Parameter_SuperSamplingDenoising_Available, &a);
+        NVSDK_NGX_Parameter_GetI(g.caps, NVSDK_NGX_Parameter_SuperSamplingDenoising_FeatureInitResult, &ir);
+        *rr = a == 1 && NVSDK_NGX_SUCCEED((NVSDK_NGX_Result)ir);
+    }
+    return 0;
+}
+
+API int nvg_ngx_probe_mfx_optimal(int rr, unsigned out_w, unsigned out_h, int pq, unsigned *opt_w, unsigned *opt_h,
+                                  unsigned *min_w, unsigned *min_h, unsigned *max_w, unsigned *max_h) {
+    MfxLock l;
+    if (!g.inited) return (int)NVSDK_NGX_Result_FAIL_NotInitialized;
+    NVSDK_NGX_Result r0 = ensureCaps();
+    if (NVSDK_NGX_FAILED(r0)) return (int)r0;
+    unsigned ow = 0, oh = 0, mxw = 0, mxh = 0, mnw = 0, mnh = 0; float sharp = 0.f;
+    NVSDK_NGX_Result r = rr ? rrOptimal(g.caps, out_w, out_h, pq, &ow, &oh, &mxw, &mxh, &mnw, &mnh)
+                            : NGX_DLSS_GET_OPTIMAL_SETTINGS(g.caps, out_w, out_h, (NVSDK_NGX_PerfQuality_Value)pq,
+                                                            &ow, &oh, &mxw, &mxh, &mnw, &mnh, &sharp);
+    if (opt_w) *opt_w = ow;
+    if (opt_h) *opt_h = oh;
+    if (min_w) *min_w = mnw;
+    if (min_h) *min_h = mnh;
+    if (max_w) *max_w = mxw;
+    if (max_h) *max_h = mxh;
+    return (int)r;
+}
+
+API int nvg_ngx_probe_mfx_create(VkCommandBuffer cmd, const nvg_ngx_create *c, void **feature) {
+    MfxLock l;
+    if (!feature || !c) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    *feature = nullptr;
+    if (!g.inited) return (int)NVSDK_NGX_Result_FAIL_NotInitialized;
+    if (!validDims(c->in_w, c->in_h, c->out_w, c->out_h, c->perf_quality)) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    MfxFeature *f = new (std::nothrow) MfxFeature;
+    if (!f) return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+    f->c = *c;
+    NVSDK_NGX_Result r = NVSDK_NGX_VULKAN_AllocateParameters(&f->params);
+    if (NVSDK_NGX_FAILED(r)) { delete f; return (int)r; }
+    if (c->rr) {
+        NVSDK_NGX_DLSSD_Create_Params cp;
+        memset(&cp, 0, sizeof(cp));
+        cp.InDenoiseMode = (NVSDK_NGX_DLSS_Denoise_Mode)c->denoise_mode;
+        cp.InRoughnessMode = (NVSDK_NGX_DLSS_Roughness_Mode)c->roughness_mode;
+        cp.InUseHWDepth = (NVSDK_NGX_DLSS_Depth_Type)c->depth_type;
+        cp.InWidth = c->in_w; cp.InHeight = c->in_h; cp.InTargetWidth = c->out_w; cp.InTargetHeight = c->out_h;
+        cp.InPerfQualityValue = (NVSDK_NGX_PerfQuality_Value)c->perf_quality;
+        cp.InFeatureCreateFlags = c->flags;
+        cp.InEnableOutputSubrects = false;
+        r = NGX_VULKAN_CREATE_DLSSD_EXT1(g.dev, cmd, 1, 1, &f->h, f->params, &cp);
+    } else {
+        NVSDK_NGX_DLSS_Create_Params cp;
+        memset(&cp, 0, sizeof(cp));
+        cp.Feature.InWidth = c->in_w; cp.Feature.InHeight = c->in_h;
+        cp.Feature.InTargetWidth = c->out_w; cp.Feature.InTargetHeight = c->out_h;
+        cp.Feature.InPerfQualityValue = (NVSDK_NGX_PerfQuality_Value)c->perf_quality;
+        cp.InFeatureCreateFlags = c->flags;
+        r = NGX_VULKAN_CREATE_DLSS_EXT1(g.dev, cmd, 1, 1, &f->h, f->params, &cp);
+    }
+    fprintf(stderr, "[nvg_ngx_probe] mfx create %s %ux%u -> %ux%u pq %d flags 0x%x -> 0x%08x\n", c->rr ? "RR" : "SR",
+            c->in_w, c->in_h, c->out_w, c->out_h, c->perf_quality, (unsigned)c->flags, (unsigned)r);
+    if (NVSDK_NGX_FAILED(r)) { NVSDK_NGX_VULKAN_DestroyParameters(f->params); delete f; return (int)r; }
+    *feature = f;
+    return (int)r;
+}
+
+API int nvg_ngx_probe_mfx_evaluate(VkCommandBuffer cmd, void *feature, const nvg_ngx_eval *e) {
+    MfxLock l;
+    MfxFeature *f = (MfxFeature *)feature;
+    if (!f || !f->h || !e || !e->color.image || !e->motion.image || !e->depth.image || !e->output.image)
+        return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    NVSDK_NGX_Resource_VK color = mfxRes(e->color, false), depth = mfxRes(e->depth, false), mv = mfxRes(e->motion, false);
+    NVSDK_NGX_Resource_VK out = mfxRes(e->output, true), expo = mfxRes(e->exposure, false), bias = mfxRes(e->bias, false);
+    NVSDK_NGX_Result r;
+    if (f->c.rr) {
+        if (!e->normals.image || !e->diffuse_albedo.image || !e->specular_albedo.image || !e->roughness.image)
+            return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+        NVSDK_NGX_Resource_VK nrm = mfxRes(e->normals, false), dif = mfxRes(e->diffuse_albedo, false);
+        NVSDK_NGX_Resource_VK spe = mfxRes(e->specular_albedo, false), rou = mfxRes(e->roughness, false);
+        NVSDK_NGX_Resource_VK hit = mfxRes(e->specular_hit_distance, false);
+        float w2v[16], v2c[16];
+        memcpy(w2v, e->world_to_view, sizeof w2v); memcpy(v2c, e->view_to_clip, sizeof v2c);
+        NVSDK_NGX_VK_DLSSD_Eval_Params ep;
+        memset(&ep, 0, sizeof(ep));
+        ep.pInColor = &color; ep.pInOutput = &out; ep.pInDepth = &depth; ep.pInMotionVectors = &mv;
+        ep.pInNormals = &nrm; ep.pInDiffuseAlbedo = &dif; ep.pInSpecularAlbedo = &spe; ep.pInRoughness = &rou;
+        if (e->specular_hit_distance.image) ep.pInSpecularHitDistance = &hit;
+        if (e->exposure.image) ep.pInExposureTexture = &expo;
+        if (e->bias.image) ep.pInBiasCurrentColorMask = &bias;
+        ep.pInWorldToViewMatrix = w2v; ep.pInViewToClipMatrix = v2c;
+        ep.InJitterOffsetX = e->jitter_x; ep.InJitterOffsetY = e->jitter_y;
+        ep.InRenderSubrectDimensions.Width = e->subrect_w; ep.InRenderSubrectDimensions.Height = e->subrect_h;
+        ep.InReset = e->reset; ep.InMVScaleX = e->mv_scale_x; ep.InMVScaleY = e->mv_scale_y;
+        ep.InPreExposure = e->pre_exposure; ep.InExposureScale = e->exposure_scale;
+        ep.InFrameTimeDeltaInMsec = e->frame_time_ms;
+        r = NGX_VULKAN_EVALUATE_DLSSD_EXT(cmd, f->h, f->params, &ep);
+    } else {
+        NVSDK_NGX_VK_DLSS_Eval_Params ep;
+        memset(&ep, 0, sizeof(ep));
+        ep.Feature.pInColor = &color; ep.Feature.pInOutput = &out; ep.pInDepth = &depth; ep.pInMotionVectors = &mv;
+        if (e->exposure.image) ep.pInExposureTexture = &expo;
+        if (e->bias.image) ep.pInBiasCurrentColorMask = &bias;
+        ep.InJitterOffsetX = e->jitter_x; ep.InJitterOffsetY = e->jitter_y;
+        ep.InRenderSubrectDimensions.Width = e->subrect_w; ep.InRenderSubrectDimensions.Height = e->subrect_h;
+        ep.InReset = e->reset; ep.InMVScaleX = e->mv_scale_x; ep.InMVScaleY = e->mv_scale_y;
+        ep.InPreExposure = e->pre_exposure; ep.InExposureScale = e->exposure_scale;
+        r = NGX_VULKAN_EVALUATE_DLSS_EXT(cmd, f->h, f->params, &ep);
+    }
+    if (NVSDK_NGX_FAILED(r)) fprintf(stderr, "[nvg_ngx_probe] mfx evaluate %s -> 0x%08x\n", f->c.rr ? "RR" : "SR", (unsigned)r);
+    return (int)r;
+}
+
+API int nvg_ngx_probe_mfx_release(void *feature) {
+    MfxLock l;
+    MfxFeature *f = (MfxFeature *)feature;
+    if (!f) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    NVSDK_NGX_Result r = f->h ? NVSDK_NGX_VULKAN_ReleaseFeature(f->h) : NVSDK_NGX_Result_Success;
+    if (f->params) NVSDK_NGX_VULKAN_DestroyParameters(f->params);
+    delete f;
+    return (int)r;
+}

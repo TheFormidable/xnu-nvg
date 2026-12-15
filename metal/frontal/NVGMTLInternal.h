@@ -13,6 +13,7 @@
  *   NVGMTLParallelRender.m  the parallel render encoder: sub-encoders recorded on the app's threads, replayed into one
  *                      render encoder (package Angry Birds)
  *   NVGMTLMetal4.m     Metal 4 allocator and argument-table objects (not advertised as Metal 4 family support yet)
+ *   NVGMTLMetalFX.m    MetalFX temporal scalers served by DLSS on NVGMetal's devices (metal/docs/13, D-MFX1)
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
  * another file (Objective-C would pick one of them silently). */
@@ -71,4 +72,8 @@ void NVGMTLVideoStart(mach_port_t accelerator);
 /* a function the compositor asked a library for, with its function constants (air2nvvm --fc text, nil for none): logged
  * once per name and values, only in the compositor */
 void NVGMTLNoteFunction(NSString *name, NSString *fc, BOOL found);
+/* NVGMTLMetalFX.m: routes MetalFX's temporal scaler factory through NVGMetal once per process (device has NGX) */
+void NVGMTLMetalFXInstall(NVGMTLDevice *device);
+/* nvg_frontal.c: why the device has no NGX ("started" when it has) */
+const char *nvg_frontal_ngx_why(void);
 #endif
