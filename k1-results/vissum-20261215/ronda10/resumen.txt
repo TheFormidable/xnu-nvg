@@ -1,0 +1,8 @@
+vissum ronda 10, 2026-12-15: HEAD b09955b0, NVGMETAL_BUILD PASS 34b4155f22ed9230
+sin NVG_MESH: NVGMETAL_RENDER PASS 242/242
+NVG_MESH=1: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 4278255360 x3 (0xff00ff00; want 400 401 402); 3 wrong -> FAIL 245/246
+pasada con volcado (render-mesh-dump.log, mismo resultado): NVG_MESH=1 NVG_S3_DUMP_ALL=dir NVG_S3_DUMP_REFUSED=dir + hook air2nvvm (NVG_LINK_INTERPOSE, NVG_AIR2NVVM_DIR, LOWERDUMP=1) con la caché de pipelines de nvgmetal_render vaciada
+  dump/s3all: 15 blobs (cada blob que NVGMetal da al driver: NVuc+estado), en orden de creación
+  hook: 0 ficheros (el hook no ve las compilaciones de NVGMetal: la ruta S3 no pasa por el compilador del driver), s3 refused: 0
+  GLVC del mesh no queda volcado; va dump/nvgmetal_render.metallib (AIR de probe_mesh_resources) para sacarlo con air2nvvm --local-size 32,1,1
+Xid 0; guard rc=0; WindowServer pid 159
