@@ -1,0 +1,4 @@
+cerrojo tomado 17:43:36 ws 159
+task-run rc=0
+fin 17:44:53 ws 159
+cerrojo soltado 17:44:53
