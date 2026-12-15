@@ -552,6 +552,15 @@ static struct nvg_event *event_core(NVGMTLCommandBuffer *cb, id<MTLEvent> event,
 {
     [self commit];
     struct nvg_cb *q = self.queueCB;
-    if (q && nvg_cb_status(q) >= NVG_CB_COMMITTED) nvg_cb_wait_submitted(q);
+    if (!q || nvg_cb_status(q) < NVG_CB_COMMITTED) return;
+    /* outside WindowServer (Apple's OpenGL renderer flushes ~100 times a frame) the place on the submit list is enough:
+     * no sleep until the submit thread wakes; NVG_GL_FAST_FLUSH=0 waits for the submit thread as before */
+    static int fast = -1;
+    if (fast < 0) {
+        const char *e = getenv("NVG_GL_FAST_FLUSH");
+        fast = !NVGMTLIsCompositor() && !(e && e[0] == '0');
+    }
+    if (fast) nvg_cb_wait_placed(q);
+    else nvg_cb_wait_submitted(q);
 }
 @end

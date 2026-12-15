@@ -150,6 +150,8 @@ uint64_t nvg_pq_submitted(struct nvg_pq *pq);
  * held behind cq's enqueue order or an event, and physical values do not follow commit order then). */
 uint64_t nvg_pq_committed(struct nvg_pq *pq);
 uint64_t nvg_pq_retired(struct nvg_pq *pq);
+/* waits, woken by completions (no polling), until nvg_pq_retired reaches want or the queue is lost; -1 past limit_ns */
+int nvg_pq_wait_retired(struct nvg_pq *pq, uint64_t want, uint64_t limit_ns);
 int nvg_pq_lost(struct nvg_pq *pq);
 /* Hazard tracking of this queue (nvg_exec.h). Resources are registered and removed under nvg_pq_hazards_lock; a
  * command buffer's first uses are resolved against it by the submit thread, in submission order, and run as a
@@ -214,6 +216,11 @@ void nvg_cb_wait_scheduled(struct nvg_cb *cb);
  * queue is fixed; it does not wait for its event waits (a held command buffer counts as submitted, as in Metal, where
  * the kernel holds it). Only after nvg_cb_commit. */
 void nvg_cb_wait_submitted(struct nvg_cb *cb);
+/* Apple's OpenGL renderer's flush (commitAndWaitUntilSubmitted, ~100 a frame): returns once the command buffer is on the
+ * device queue's submit list behind everything committed before it, without waiting for the submit thread to take
+ * it (no thread hop). Its place in the device's order is as fixed as after nvg_cb_wait_submitted; what differs is only
+ * that the submit thread may not have run its hazard tracking yet (which later command buffers see in order anyway). */
+void nvg_cb_wait_placed(struct nvg_cb *cb);
 /* returns after the completed handlers ran (inside one of them, as soon as the status is final); the scheduled handlers
  * of a submission all run before any of its command buffers completes */
 void nvg_cb_wait_completed(struct nvg_cb *cb);
