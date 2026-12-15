@@ -1241,6 +1241,44 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
     return 0;
 }
 
+/* Two textures of one IOSurface plane in this process are two images over the same memory, which the queue's tracker knows
+ * by their own ids, so nothing orders a command buffer that uses the plane after an earlier one of this device that wrote
+ * it through another texture (VideoToolbox's conversion into a pool surface, then Unity sampling it through
+ * CVMetalTextureCache: K1 15-dic, whole black frames in Angry Birds' Apple Arcade intro). Apple's driver orders IOSurface
+ * users; here a command buffer with only a global memory barrier is submitted before this one whenever a plane it uses
+ * has a write of this device still out: one queue, so the barrier orders everything submitted before it with everything
+ * after. NVG_ALIAS_BARRIER=0 (nvg_live.h, live) leaves it out. 0, or -1 (why). */
+static int alias_barrier(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *local, char *why, size_t why_len)
+{
+    static struct nvg_live off;
+    if (nvg_live_off(&off, "NVG_ALIAS_BARRIER")) return 0;
+    int need = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st && !need; st = st->next) {
+        if (st->cpu || st->stale || nvg_hz_written(local, rid_of(st)) < 0) continue;
+        const uint32_t *own = own_slot(pd, st->surface, st->plane, 0);
+        need = own && *own;
+    }
+    if (need && !pd->cq) { VkResult vr = VK_SUCCESS; pd->cq = nvg_cq_create(nvg_device_queue(c->d), 0, &vr); }
+    struct nvg_cq *cq = pd->cq;
+    if (need) pd->st.alias_barriers++;
+    pthread_mutex_unlock(&pd->mu);
+    if (!need) return 0;
+    PFN_vkCmdPipelineBarrier bar = (PFN_vkCmdPipelineBarrier)nvg_dev_proc(c->d, "vkCmdPipelineBarrier");
+    struct nvg_cmd *cb = cq && bar ? nvg_cmd_create(c->d, cq) : NULL;
+    if (!cb) { nvg_say(why, why_len, "no command buffer for the barrier between two textures of one IOSurface plane"); return -1; }
+    const VkMemoryBarrier mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT,
+                                 VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT };
+    bar(nvg_cb_vk(nvg_cmd_cb(cb)), VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    struct nvg_cb *b = nvg_cmd_cb(cb);
+    nvg_cb_retain(b);
+    const int r = nvg_cb_commit(b);
+    nvg_cmd_release(cb);
+    nvg_cb_release(b);
+    if (r) { nvg_say(why, why_len, "the barrier between two textures of one IOSurface plane could not be submitted"); return -1; }
+    return 0;
+}
+
 /* ---- the copy route (P2) at commit ------------------------------------------------------------------------------ */
 struct p2_job { nvg_rid img, buf; VkImage image; VkBuffer buffer; uint32_t w, h, row; int written; uint64_t off; };
 
@@ -1905,6 +1943,7 @@ static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
         nvg_say(why, why_len, "no memory to wait for the IOSurface writers");
         return wr;
     }
+    if (alias_barrier(pd, c, local, why, why_len)) return -2;
     if (p2_copies(pd, c, local, why, why_len)) return -2;   /* the hook fails the command buffer with why */
     if (p3_copies(pd, c, local, why, why_len)) return -2;
     struct nvg_present_record *recs = NULL; size_t nrecs = 0, n = 0;
