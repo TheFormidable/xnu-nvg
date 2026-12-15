@@ -306,11 +306,17 @@ int main(int argc, char **argv)
                 MTLCompileOptions *uo = [MTLCompileOptions new];
                 if (!way) uo.libraries = @[ dl ];
                 id<MTLLibrary> ul = [d newLibraryWithSource:user options:uo error:&err];
+                const char *wn = way ? "preloaded" : "linked";
+                id<MTLFunction> uf = ul ? [ul newFunctionWithName:@"probe_dyn"] : nil;
+                if (!uf) {
+                    printf("pipeline probe_dyn %-9s %s\n", wn, ul ? "library has no probe_dyn" : err.localizedDescription.UTF8String);
+                    check(0, [NSString stringWithFormat:@"dylib %s: user library", wn]);
+                    continue;
+                }
                 MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
-                cd.computeFunction = [ul newFunctionWithName:@"probe_dyn"];
+                cd.computeFunction = uf;
                 if (way) cd.preloadedLibraries = @[ dl2 ];
                 id<MTLComputePipelineState> pd = ul ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:NULL error:&err] : nil;
-                const char *wn = way ? "preloaded" : "linked";
                 printf("pipeline probe_dyn %-9s %s\n", wn, pd ? "ok" : err.localizedDescription.UTF8String);
                 check(pd != nil, [NSString stringWithFormat:@"pipeline probe_dyn %s", wn]);
                 id<MTLBuffer> o = buf(d, 1024);
