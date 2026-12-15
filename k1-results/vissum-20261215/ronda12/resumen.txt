@@ -1,0 +1,4 @@
+vissum ronda 12, 2026-12-15: HEAD 903d34ae (incluye c913c308), NVGMETAL_BUILD PASS 124eb085698f851c, caché de pipelines vaciada
+sin NVG_MESH: pipeline bary ok (supportsShaderBarycentricCoordinates 0); barycentrics: 0 of 4096 pixels wrong; NVGMETAL_RENDER PASS 246/246
+NVG_MESH=1: barycentrics 0 of 4096 wrong; mesh-resources 0 wrong; NVGMETAL_RENDER PASS 250/250
+Xid 0; guard rc=0; WindowServer pid 159
