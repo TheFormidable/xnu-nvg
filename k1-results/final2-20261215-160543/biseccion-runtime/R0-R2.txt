@@ -1,0 +1,25 @@
+### R0 (8f0de6fa) rc=0 NVGMETAL_COMPUTE PASS 44/44
+   1 NVG_CONTROL_REFUSED client=0xc1d00278 object=0xbeef0032 cmd=0x20810107 errno=95
+   1 NVG_BINAPI_REFUSED_INPUT client=0xc1d00278 object=0xbeef0032 cmd=0x20810107 bytes=0000 diagnostic_only=1
+   1 NVG_ALLOC_MEMORY_REFUSED class=0x3e flags=0x2010 memory_present=0 map_fd=13
+   1 NVG_ALLOC_MEMORY_REFUSED class=0x3e flags=0x1010 memory_present=0 map_fd=13
+/private/tmp/claude-501/s/043404651837/scratchpad/bis.sh: line 5: 10866 Segmentation fault: 11  perl -e 'alarm shift; exec @ARGV' 120 $P/nvgmetal_compute $B $P/nvgmetal_compute.metallib > $OUT/$n-compute.log 2>&1
+### R1 (161ab35c) rc=139 
+ 141 NVG_HEAP32_REFUSED function=2 root=0xc1d0027d parent=0xbeef0003 ivc=0 errno=95
+ 137 NVG_HEAP_REFUSED rc=95 root=0xc1d0027d parent=0xbeef0003 owner=0x474c0000 memory=0x4b type=0 flags=0x400d attr=0x4a000000 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 hei
+   3 NVG_HEAP_REFUSED rc=95 root=0xc1d0027d parent=0xbeef0003 owner=0x474c0000 memory=0x4b type=0 flags=0xc10d attr=0x4b000000 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 hei
+   1 NVG_SYSMEM_RESULT rc=0 object=0xbeef0014 flags=0x2010 mapped=1 status=0x0
+   1 NVG_SYSMEM_NATIVE rc=0 status=0x0 flags=0x40002010
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+/private/tmp/claude-501/s/043404651837/scratchpad/bis.sh: line 5: 11064 Segmentation fault: 11  perl -e 'alarm shift; exec @ARGV' 120 $P/nvgmetal_compute $B $P/nvgmetal_compute.metallib > $OUT/$n-compute.log 2>&1
+### R2 (161ab35c) rc=139 
+ 141 NVG_HEAP32_REFUSED function=2 root=0xc1d00282 parent=0xbeef0003 ivc=0 errno=95
+ 137 NVG_HEAP_REFUSED rc=95 root=0xc1d00282 parent=0xbeef0003 owner=0x474c0000 memory=0x4b type=0 flags=0x400d attr=0x4a000000 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 hei
+   3 NVG_HEAP_REFUSED rc=95 root=0xc1d00282 parent=0xbeef0003 owner=0x474c0000 memory=0x4b type=0 flags=0xc10d attr=0x4b000000 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 hei
+   1 NVG_SYSMEM_RESULT rc=0 object=0xbeef0014 flags=0x2010 mapped=1 status=0x0
+   1 NVG_SYSMEM_NATIVE rc=0 status=0x0 flags=0x40002010
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+R3 BUILD FAIL 1 error generated.
+WT_BORRADO
+
+[exited with code 0]
