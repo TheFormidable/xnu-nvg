@@ -304,7 +304,7 @@ int main(int argc, char **argv)
                               "kernel void probe_dyn(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = probe_dyn_scale(float(i)); }\n";
             for (int way = 0; dl && dl2 && way < 2; way++) {
                 MTLCompileOptions *uo = [MTLCompileOptions new];
-                if (!way) uo.libraries = @[ dl ];
+                uo.libraries = @[ way ? dl2 : dl ];   /* Apple's compiler resolves the extern function from it (both ways) */
                 id<MTLLibrary> ul = [d newLibraryWithSource:user options:uo error:&err];
                 const char *wn = way ? "preloaded" : "linked";
                 id<MTLFunction> uf = ul ? [ul newFunctionWithName:@"probe_dyn"] : nil;

@@ -624,13 +624,18 @@ static uint32_t storage_of(MTLResourceOptions o)
 { if (error) *error = nil;
     NSString *refused = NVGMTLCompileOptionsRefusal(options);
     if (refused) { if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithSource: %@", refused); return nil; }
-    /* the dynamic libraries it links (M6) are not handed to Apple's compiler: their functions stay extern declarations
-     * (as MTLLinkedFunctions' are) and are linked in at pipeline creation (NVGMTLLinkFunction) */
+    /* the dynamic libraries it links (M6) go to Apple's compiler, which resolves the source's extern functions from
+     * each one's -airData (it refuses undefined symbols: vissum ronda 17); their code is linked in again at pipeline
+     * creation (NVGMTLLinkFunction) */
     NSArray *dylibs = options.libraries;
-    MTLCompileOptions *o = options;
-    if (dylibs.count) { o = [options copy]; o.libraries = nil; }
     struct objc_super sup = { self, [MTLIOAccelDevice class] };
-    id apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, source, o, error);
+    id apple = nil;
+    @try {
+        apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, source, options, error);
+    } @catch (NSException *x) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"newLibraryWithSource: Apple's compiler did not take the dynamic libraries: %@", x.reason);
+        return nil;
+    }
     if (!apple) return nil;
     SEL s = sel_registerName("libraryDataContents");
     if (![apple respondsToSelector:s]) {
