@@ -4,6 +4,7 @@
  * handlers, waits, recycling and device loss; it says nothing about the GPU itself (that is the job of MetalTest on
  * the RTX 5050). */
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -210,6 +211,9 @@ static void note(void *ctx, int status)
 static void note_lost(void *ctx, int status) { (void)ctx; if (status == -1) notes_lost++; }
 static int notes_seen(struct log *l) { pthread_mutex_lock(&l->mu); int n = l->n; pthread_mutex_unlock(&l->mu); return n; }
 static void on_done(void *ctx, struct nvg_cb *cb) { logit(ctx, "C", cb); }
+
+struct maker { struct nvg_cq *cq; struct nvg_cb *cb; atomic_int done; };
+static void *make_cb(void *a) { struct maker *m = a; m->cb = nvg_cb_create(m->cq); atomic_store(&m->done, 1); return NULL; }
 
 int main(void)
 {
@@ -544,6 +548,40 @@ int main(void)
     CHECK(last_status == NVG_CB_ERROR, "held work ends in error at destroy (%d)", last_status);
     CHECK(notes_lost == 1, "pending notification: -1");
     CHECK(qpools_made == 1 && qpools_destroyed == 1, "one query pool (%d made, %d destroyed)", qpools_made, qpools_destroyed);
+
+    /* 9. Metal's maxCommandBufferCount counts command buffers that are not completed: completed ones the app still
+     * holds (autoreleased, its pool not drained yet) give their slot back, so the next create does not wait */
+    {
+        submit_result = VK_SUCCESS; wait_result = VK_SUCCESS;
+        pthread_mutex_lock(&mu); nsubs = 0; memset(sem_val, 0, sizeof sem_val); nsem = 0; pthread_mutex_unlock(&mu);
+        pq = nvg_pq_create(dev, &fns, q, 0, 0, &vr);
+        cq = nvg_cq_create(pq, 2, &vr);
+        struct nvg_cb *h1 = nvg_cb_create(cq), *h2 = nvg_cb_create(cq);
+        CHECK(h1 && h2 && nvg_cb_commit(h1) == 0 && nvg_cb_commit(h2) == 0, "two committed in a queue of 2");
+        spin_until_submitted(2);
+        reach(2);
+        nvg_cb_wait_completed(h1); nvg_cb_wait_completed(h2);
+        struct maker mk = { cq, NULL, 0 };
+        pthread_t th;
+        pthread_create(&th, NULL, make_cb, &mk);
+        for (int i = 0; i < 2000 && !atomic_load(&mk.done); i++) { struct timespec t = { 0, 1000000 }; nanosleep(&t, NULL); }
+        CHECK(atomic_load(&mk.done), "a third create with two completed command buffers still held does not wait");
+        nvg_cb_release(h1);   /* if it waited, this lets it go so the test ends */
+        pthread_join(th, NULL);
+        /* a slot that is not completed is still taken: with mk's and h3 open (never committed), a queue of 2 is full */
+        CHECK(mk.cb != NULL, "third command buffer");
+        struct nvg_cb *h3 = nvg_cb_create(cq);
+        struct maker mk2 = { cq, NULL, 0 };
+        pthread_create(&th, NULL, make_cb, &mk2);
+        { struct timespec t = { 0, 30000000 }; nanosleep(&t, NULL); }
+        CHECK(!atomic_load(&mk2.done), "a create waits while two command buffers are not completed");
+        nvg_cb_release(mk.cb);   /* never committed: its slot goes back when it is released */
+        pthread_join(th, NULL);
+        CHECK(atomic_load(&mk2.done) && mk2.cb, "released uncommitted command buffer frees its slot");
+        nvg_cb_release(mk2.cb); nvg_cb_release(h2); nvg_cb_release(h3);
+        nvg_cq_destroy(cq);
+        nvg_pq_destroy(pq);
+    }
 
     printf("nvg_queue: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
