@@ -146,6 +146,11 @@ static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
  * MAP_FIXED). RM gets the reviewed heap request (flags 0); the guest's MAP_FIXED mmap aliases the mapping at its address,
  * inside a range it holds, and RESERVE_ON_UNMAP keeps that range reserved when the mapping ends. */
 #define NVG_MAP_FIXED_CUDA_FLAGS 0xc0000u
+/* and its 2 MiB CACHED sysmem (cuda_cached_sysmem_profile) the same way plus MAPPING_DIRECT (bits 16:15 = 1, cuc3
+ * 2026-12-12): RM is sent MAPPING_DIRECT alone (0x8000, the documented input the ICD's heaps already use); the MAP_FIXED
+ * and RESERVE_ON_UNMAP bits stay on the CPU side as above. Only on a heap that RM placed in system memory (device_ok). */
+#define NVG_MAP_FIXED_DIRECT_CUDA_FLAGS 0xc8000u
+static inline int nvg_map_cuda_fixed_flags(uint32_t f){return f==NVG_MAP_FIXED_CUDA_FLAGS||f==NVG_MAP_FIXED_DIRECT_CUDA_FLAGS;}
 /* and its RUSD page READ_ONLY|RESERVE_ON_UNMAP: RM gets the reviewed RUSD request (flags 1) */
 #define NVG_MAP_RUSD_CUDA_FLAGS 0x80001u
 struct nvg_persistent_map {

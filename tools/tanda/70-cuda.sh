@@ -1,0 +1,39 @@
+#!/bin/bash
+# tools/tanda/70-cuda.sh OUT : CUDA (libcuda 620.70.06 in-process over NVGRM + its UVM), cuc10 of the CUDA thread.
+# No sudo, no windows: phase c of rt_probe offscreen (cuInit, primary context, cuMemAlloc, sm_120 cubin launched with
+# AUTO and BLOCKING_SYNC, 1024 words checked by CPU), via s148/k1-cuinit.sh with cudaboost,cubin,curep=4.
+# CUDA is not a row of tools/paridad_pct.py (the reference offers none): the row field is "-".
+set -u
+X=$(cd "$(dirname "$0")/../.." && pwd); O=${1:?out}; mkdir -p "$O" || exit 2
+c() { echo "CHECK $1 CUDA $2 - $3"; }
+uvm=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-uvm" = "\(.*\)"/\1/p' | head -1)
+[ "$uvm" = ready ] || { c SKIP uvm "xnvg-uvm=${uvm:-absent}: NVGRM sin --uvm en este arranque"; exit 0; }
+c PASS uvm "xnvg-uvm=ready"
+# build/ of this checkout, rebuilt only when HEAD changed (stamp build/.inproc-commit)
+h=$(git -C "$X" rev-parse HEAD)
+if [ ! -x "$X/build/test_rt_probe" ] || [ "$(cat "$X/build/.inproc-commit" 2>/dev/null)" != "$h" ]; then
+  if timeout 150 bash "$X/native/build_inproc.sh" > "$O/build.txt" 2>&1; then echo "$h" > "$X/build/.inproc-commit"
+  else c FAIL build "build_inproc (ver build.txt)"; exit 0; fi
+fi
+T=tanda-$(date +%Y%m%d-%H%M%S)
+timeout 200 "$X/s148/k1-cuinit.sh" "$T" c cudaboost,cubin,curep=4 > "$O/cuinit.txt" 2>&1; rc=$?
+D=$X/s148/runs/$T; P=$X/s146/runs/s148-$T/probe.log
+cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
+[ "$rc" = 3 ] && { c SKIP rm "XnuNvgRM no ready"; exit 0; }
+[ "$rc" = 124 ] && c FAIL tiempo "k1-cuinit.sh pasó de 200 s"
+g() { grep -E "$1" "$O/probe.log" 2>/dev/null | head -1 | cut -c1-200; }
+l=$(g 'cuInit\(0\) in'); [ -n "$l" ] && c PASS cuInit "$l" || c FAIL cuInit "$(g 'CUDA_(REFUSED|FAIL)')"
+l=$(g 'CUDA_(REFUSED|FAIL)'); [ -z "$l" ] && grep -q 'module+function (cubin' "$O/probe.log" 2>/dev/null && c PASS contexto "primary ctx + cuMemAlloc + cubin sm_120" || c FAIL contexto "${l:-sin module+function}"
+for m in auto blocking; do
+  l=$(grep -E "RT_PROBE CUDA_LATENCY [a-z_-]*$m" "$O/probe.log" 2>/dev/null | head -1 | cut -c1-200)
+  case "$l" in *" PASS words 1024/1024"*) c PASS "kernel-$m" "${l#RT_PROBE CUDA_LATENCY }";; "") c FAIL "kernel-$m" "sin CUDA_LATENCY";; *) c FAIL "kernel-$m" "${l#RT_PROBE CUDA_LATENCY }";; esac
+done
+# kernel guard: Xid and RM asserts that this run added, apart from the known channel-creation one (kchannelIsSchedulable)
+n() { grep -iE 'Xid|assert' "$1" 2>/dev/null | grep -v 'log run noninteractively' | grep -vc 'kchannelIsSchedulable' ; }
+x0=$(n "$O/kernel-before.log"); x1=$(n "$O/kernel-after.log")
+k=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-after.log" 2>/dev/null); k0=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-before.log" 2>/dev/null)
+[ "$x0" = "$x1" ] && c PASS kernel "sin Xid/assert nuevos (kchannelIsSchedulable conocidos +$(( ${k:-0} - ${k0:-0} )))" || c FAIL kernel "Xid/assert $x0 -> $x1"
+grep -q 'pages freed with' "$O/kernel-after.log" 2>/dev/null && c FAIL kmap "NVRM-xnu: páginas liberadas con mapeo de kernel vivo (firma cuc9)"
+l=$(grep -E '^(\[[0-9]\] )?RES ' "$O/probe.log" 2>/dev/null | tail -1 | cut -c1-200)
+case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac
+exit 0
