@@ -1,0 +1,16 @@
+PAIR PASS dd-push code 5 out c0de0005 c0de0005 00000000
+PAIR PASS pp-s1 code 5 out c0de0005 c0de0005 00000000
+PAIR FAIL dd-s1 code 9 out c0de0009 c0de0009 00000000
+PAIR FAIL dd-s1-one code 9 out c0de0009 c0de0009 00000000
+PAIR PASS dp-s1 code 5 out c0de0005 c0de0005 00000000
+PAIR PASS pd-s1 code 5 out c0de0005 c0de0005 00000000
+PAIR PASS pp-s0b1 code 5 out c0de0005 c0de0005 00000000
+PAIR FAIL dd-s0b1 code 9 out c0de0009 c0de0009 00000000
+PAIR PASS pp-s3 code 5 out c0de0005 c0de0005 00000000
+PAIR FAIL dd-s3 code 9 out c0de0009 c0de0009 00000000
+PAIR FAIL dd-s3-one code 9 out c0de0009 c0de0009 00000000
+PAIR PASS dp-s3 code 5 out c0de0005 c0de0005 00000000
+PAIR PASS pd-s3 code 5 out c0de0005 c0de0005 00000000
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
