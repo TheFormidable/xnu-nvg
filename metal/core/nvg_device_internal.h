@@ -92,6 +92,9 @@ struct vkd {
 };
 
 struct mapping { uint64_t memory; void *ptr; };
+/* nvg_device_info.flags of the device a rebuild makes (B5): its recover mode */
+#define NVG_DEV_REBUILT_SAME  0x40000000u
+#define NVG_DEV_REBUILT_MOVED 0x20000000u
 /* B5 (device rebuild, NVG_RECOVER=1): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
  * bufferDeviceAddressCaptureReplay, at a captured GPU address. key: the handle the allocator and every nvg_allocation
  * keep (the memory's first handle); cur: the live one (another after a rebuild: nvg_dev_memory). */
@@ -105,6 +108,7 @@ struct chunk {
     VkDescriptorSet set;
     uint32_t used;
     int nulls;                     /* set's texture, sampler and storage bindings hold the null descriptors */
+    int dead;                      /* B5: its buffer and memory went with a lost device (a live command buffer's) */
     struct chunk *next;
 };
 
@@ -191,6 +195,17 @@ struct nvg_device {
     struct rmem *rmem; size_t nrmem, caprmem;
     PFN_vkGetDeviceMemoryOpaqueCaptureAddress mem_capture;
     PFN_vkGetBufferOpaqueCaptureAddress buf_capture;
+    struct nvg_buffer **bufs; size_t nbufs, capbufs;   /* under mu: every registered buffer (nvg_buffer.reg) */
+    struct nvg_kernel *kernels;       /* under mu: every kernel (B5: their variants go with a lost device) */
+    struct nvg_cmd *cmds;             /* under mu: every command buffer not freed yet */
+    struct nvg_device_info info;      /* how it was made (B5: the new device is made the same way) */
+    char *info_app;
+    /* B5 package hooks: detach destroys the package's objects of the lost device (the state stays), attach makes them on
+     * the new one (nvg_dev_ext_rebuild). A slot with state and no hooks keeps the device lost. */
+    void (*ext_detach[NVG_EXT_SLOTS])(struct nvg_device *, void *);
+    int (*ext_attach[NVG_EXT_SLOTS])(struct nvg_device *, void *);
+    /* the new mapping of host-visible memory at the app's old CPU address (nvg_device_set_cpu_rebind) */
+    int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
 };
 
 struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
@@ -202,6 +217,7 @@ struct nvg_kernel {
     pthread_mutex_t mu;
     struct variant v[MAX_VARIANTS];
     unsigned n;
+    struct nvg_kernel *knext, *kprev;   /* d->kernels */
 };
 
 struct nvg_cmd {
@@ -232,6 +248,7 @@ struct nvg_cmd {
     /* the packages' own state of this command buffer (nvg_cmd_ext_set): freed with the command buffer */
     void *ext[NVG_EXT_SLOTS];
     void (*ext_free[NVG_EXT_SLOTS])(struct nvg_cmd *, void *);
+    struct nvg_cmd *cnext, *cprev;    /* d->cmds */
 };
 
 /* ---- helpers (nvg_device.c) ----------------------------------------------------------------------------------------- */
@@ -273,6 +290,10 @@ int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void 
  * nvg_dev_alloc_memory; NULL: no memory); destroy runs at device destruction, without d->mu, after the GPU is idle and
  * every deferred release ran. Returns the slot's state. */
 void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *));
+/* B5: a package's rebuild hooks for its slot (nvg_device_rebuild): detach(d, state) with the lost device still there,
+ * destroys every Vulkan object the package made on it, keeping its own structs; attach(d, state) on the new device makes
+ * them again (0, or -1: the device stays lost). Registered once, with the state. */
+void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, void (*detach)(struct nvg_device *, void *), int (*attach)(struct nvg_device *, void *));
 /* a package's per-command-buffer state (no lock: a command buffer is encoded by one thread at a time) */
 void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), void (*release)(struct nvg_cmd *, void *));
 /* size bytes of this command buffer's upload memory (host visible, coherent, kept until it completes; usable as uniform, storage, vertex, index, indirect and transfer source/destination), aligned to align

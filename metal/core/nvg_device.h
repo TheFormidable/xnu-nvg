@@ -51,6 +51,14 @@ struct nvg_device_info {
 };
 /* NULL on failure, with the reason in why (always written, NUL-terminated). */
 struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *why, size_t why_len);
+/* B5 (NVG_RECOVER=1): after a device loss, a new VkDevice with every buffer, kernel and package object made again in place
+ * (same GPU addresses with capture replay; host-visible memory at the app's old CPU address through cpu_rebind when
+ * set). The caller keeps other threads out of the device meanwhile; every command buffer must be committed (a
+ * recording one: -1, try again later). 0 rebuilt, 1 nothing to do (not lost), -1 not possible (why: the device stays
+ * lost as before). */
+int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len);
+void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t old, uint64_t now, uint64_t bytes));
+uint32_t nvg_device_generation(const struct nvg_device *d);
 /* Waits for the GPU, then frees everything. Buffers, kernels and command buffers must be gone. */
 void nvg_device_destroy(struct nvg_device *d);
 
@@ -136,6 +144,7 @@ struct nvg_buffer {
     uint32_t foreign;             /* on the caller's memory (nvg_buffer_create_on_memory): al is not the device's */
     uint32_t accel;               /* the storage of an acceleration structure (nvg_rt.h): shaders read it with AS read access */
     uint64_t capture;             /* B5: opaque capture address (recover mode), to make it again at `address` */
+    uint32_t reg;                 /* index in the device's buffer list */
 };
 /* length > 0. Shared and Managed contents start zeroed (the range may be reused within the process); Private contents
  * are undefined, as in Metal, never another process's. 0, or a VkResult (< 0) from the driver, or -1 for a bad
