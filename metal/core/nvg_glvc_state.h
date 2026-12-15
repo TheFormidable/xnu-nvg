@@ -86,6 +86,8 @@ struct nvg_glvc_state {
     uint8_t blend_mode[8], blend_format[8];
     uint32_t dead_output[8];
     int mesh_uses_task_shader;
+    uint32_t view_mask;      /* vertex amplification (multiview): the pass's view mask, 0 none (oracle omv: both stages
+                                multiviewInShaderViewInstancing, the pre-raster stage multiviewMask) */
     int unmeasured;          /* an input outside the measured rules was met; the keys are the conservative ones */
 };
 
@@ -104,7 +106,8 @@ void nvg_glvc_object_state(struct nvg_glvc_state *out);
  * indent, a newline at the end (the extent of the hook's key_block, which splices it). The section is dp or cgopts. */
 enum { NVG_GLVC_PER_SAMPLE_SHADING, NVG_GLVC_FRAGMENT_OUTPUT_MASK, NVG_GLVC_NUM_DEAD_OUTPUT_MASK, NVG_GLVC_DEAD_OUTPUT_MASK,
        NVG_GLVC_BLEND_OPT_MODE, NVG_GLVC_BLEND_OPT_EPSILON, NVG_GLVC_BLEND_OPT_NUM_PARAMS, NVG_GLVC_BLEND_OPT_PARAMS,
-       NVG_GLVC_BLEND_OPT_HAS_DS_WRITES, NVG_GLVC_VERTEX_MODE, NVG_GLVC_MESH_USES_TASK_SHADER, NVG_GLVC_NKEYS };
+       NVG_GLVC_BLEND_OPT_HAS_DS_WRITES, NVG_GLVC_VERTEX_MODE, NVG_GLVC_MESH_USES_TASK_SHADER,
+       NVG_GLVC_MULTIVIEW_IN_SHADER, NVG_GLVC_MULTIVIEW_MASK, NVG_GLVC_NKEYS };
 const char *nvg_glvc_key_section(int key);
 const char *nvg_glvc_key_name(int key);
 /* the text of one key for a stage (NVG_GLVC_FRAGMENT or NVG_GLVC_PRE_RASTER); returns its length as snprintf does
