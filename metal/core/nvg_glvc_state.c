@@ -150,7 +150,7 @@ static const char *const key_names[NVG_GLVC_NKEYS][2] = {
     { "dp", "perSampleShading" }, { "dp", "fragmentOutputMask" }, { "dp", "numDeadOutputMask" }, { "dp", "deadOutputMask" },
     { "dp", "blendOptMode" }, { "dp", "blendOptEpsilon" }, { "dp", "blendOptNumParams" }, { "dp", "blendOptParams" },
     { "dp", "blendOptHasDepthStencilWrites" }, { "cgopts", "vertexMode" }, { "dp", "meshUsesTaskShader" },
-    { "dp", "multiviewInShaderViewInstancing" }, { "cgopts", "multiviewMask" } };
+    { "dp", "multiviewInShaderViewInstancing" }, { "cgopts", "multiviewMask" }, { "dp", "multiviewViewIndexFromLayer" } };
 const char *nvg_glvc_key_section(int k) { return k >= 0 && k < NVG_GLVC_NKEYS ? key_names[k][0] : NULL; }
 const char *nvg_glvc_key_name(int k) { return k >= 0 && k < NVG_GLVC_NKEYS ? key_names[k][1] : NULL; }
 
@@ -202,6 +202,8 @@ size_t nvg_glvc_state_block(const struct nvg_glvc_state *s, int stage, int k, ch
         key(&w, 2, "multiviewInShaderViewInstancing"); put(&w, "%s\n", s->view_mask ? "true" : "false"); break;
     case NVG_GLVC_MULTIVIEW_MASK:
         key(&w, 2, "multiviewMask"); put(&w, "0x%08X\n", frag ? 0u : s->view_mask); break;
+    case NVG_GLVC_VIEW_INDEX_FROM_LAYER:   /* the driver's fragments of an instanced multiview pass (oracle omvf): view index = layer input */
+        key(&w, 2, "multiviewViewIndexFromLayer"); put(&w, "%s\n", frag && s->view_mask ? "true" : "false"); break;
     default:
         return 0;
     }

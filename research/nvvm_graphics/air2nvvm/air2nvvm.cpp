@@ -4190,12 +4190,12 @@ static int run(int argc, const char *const *argv, Io *io) {
         // the view index of the multiview pass an amplified pipeline runs as: sreg 11, as NVIDIA's own lowering of
         // gl_ViewIndex (oracle omv, k1-results/vissum-20261215/omv); with the GLVC keys multiviewInShaderViewInstancing and
         // multiviewMask (nvg_glvc_with_state) its compiler instances the views in the shader (one position per view)
-        // A fragment reads it as NVIDIA lowers a fragment's gl_ViewIndex, driver constant bank 0 offset 4: sreg 11 in a
-        // fragment stage stops NVIDIA's compiler (SIGILL, vissum ronda 17; reproduced on the CPU oracle)
-        v = asTy(X.amplification <= 1 ? (Value *)B.getInt32(0)
-                 : vs ? X.sreg(11)
-                      : B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
-                                     {B.getInt32(0), B.getInt32(0), B.getInt32(4)}));
+        // A fragment reads it as the driver's own fragment of an in-shader-instanced multiview pipeline does (oracle omvf,
+        // k1-results/vissum-20261215/omvf hook 014: GLVC key multiviewViewIndexFromLayer, IPA.CONSTANT a[0x64]): the layer
+        // input, which the compiler fills with the view index under that key. c[0][4] (the CPU oracle's lowering without
+        // the pipeline's state) stays 0 when the views are instanced in the shader (ronda 19-20: slice 1 had view 0's
+        // colour); sreg 11 in a fragment stops NVIDIA's compiler (SIGILL, ronda 17)
+        v = asTy(X.amplification <= 1 ? (Value *)B.getInt32(0) : vs ? X.sreg(11) : X.readAttr(X.i32(), 2, 4));
       else if (fs && kind == "air.point_coord") v = X.readAttr(FixedVectorType::get(X.f32(), 2), 4, 7);
       else if (fs && kind == "air.barycentric_coord") {
         // VK_KHR_fragment_shader_barycentric as NVIDIA lowers it (CPU oracle 15-dic, bary.frag): one f32 centre read per
