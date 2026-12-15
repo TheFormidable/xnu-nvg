@@ -593,6 +593,24 @@ int main(void)
     CHECK(Q != NULL);
     if (Q) { scene_tests(); nvg_cq_destroy(Q); }
     nvg_device_destroy(D);
+    {   /* B5: an acceleration structure alive keeps a lost device lost (its bytes are the old device's build) */
+        setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+        struct nvg_device *r = nvg_device_create(&info, why, sizeof why);
+        unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+        if (r && r->recover) {
+            struct nvg_as *as = NULL;
+            CHECK(nvg_as_create(r, 4096, &as, why, sizeof why) == 0 && as);
+            nvg_pq_test_lose(nvg_device_queue(r));
+            CHECK(nvg_device_rebuild(r, why, sizeof why) == -1 && strstr(why, "acceleration structures"));
+            nvg_as_destroy(r, as);
+            nvg_device_collect(r);
+            CHECK(nvg_device_rebuild(r, why, sizeof why) == 0);
+            if (strcmp(why, "ok")) fprintf(stderr, "  rebuild: %s\n", why);
+            CHECK(nvg_as_create(r, 4096, &as, why, sizeof why) == 0 && as);   /* the package works on the new device */
+            nvg_as_destroy(r, as);
+        } else printf("test_rt: rebuild skipped\n");
+        if (r) nvg_device_destroy(r);
+    }
     /* a device made without the flag has none of it, with the reason */
     struct nvg_device_info off = { vkGetInstanceProcAddr, 0, 0, "test_rt", NULL, 0 };
     struct nvg_device *d2 = nvg_device_create(&off, why, sizeof why);

@@ -3,6 +3,8 @@
 #include "nvg_rt.h"
 #include "nvg_device_internal.h"
 #include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,6 +23,8 @@ struct rt_dev {                     /* the device's entry points, loaded once */
     PFN_vkDestroyQueryPool DestroyPool;
     PFN_vkCmdResetQueryPool ResetPool;
     PFN_vkCmdCopyQueryPoolResults CopyResults;
+    atomic_uint live;               /* acceleration structures alive (B5: their bytes are the lost device's builds) */
+    atomic_int hooked;
 };
 
 struct nvg_as {
@@ -41,10 +45,8 @@ struct nvg_as {
     struct nvg_buffer *wrap_scratch;
 };
 
-static void *rt_make(struct nvg_device *d)
+static int rt_fns(struct nvg_device *d, struct rt_dev *r)
 {
-    struct rt_dev *r = calloc(1, sizeof *r);
-    if (!r) return NULL;
 #define L(f, n) (r->f = (PFN_vk##n)nvg_dev_proc(d, "vk" #n))
     L(Create, CreateAccelerationStructureKHR); L(Destroy, DestroyAccelerationStructureKHR);
     L(Sizes, GetAccelerationStructureBuildSizesKHR); L(Address, GetAccelerationStructureDeviceAddressKHR);
@@ -53,14 +55,36 @@ static void *rt_make(struct nvg_device *d)
     L(DestroyPool, DestroyQueryPool); L(ResetPool, CmdResetQueryPool); L(CopyResults, CmdCopyQueryPoolResults);
 #undef L
     if (!r->Create || !r->Destroy || !r->Sizes || !r->Address || !r->Build || !r->Copy || !r->WriteProps || !r->CreatePool ||
-        !r->DestroyPool || !r->ResetPool || !r->CopyResults) { free(r); return NULL; }
+        !r->DestroyPool || !r->ResetPool || !r->CopyResults) return -1;
+    return 0;
+}
+static void *rt_make(struct nvg_device *d)
+{
+    struct rt_dev *r = calloc(1, sizeof *r);
+    if (!r) return NULL;
+    if (rt_fns(d, r)) { free(r); return NULL; }
+    atomic_init(&r->live, 0); atomic_init(&r->hooked, 0);
     return r;
 }
+/* ---- B5: an acceleration structure is a build of the lost device (its layout in memory is the driver's, and Vulkan
+ * gives no promise for another device's): a rebuild with one alive is refused, never assumed to work */
+static int rb_can(struct nvg_device *d, void *p, char *why, size_t n)
+{
+    (void)d;
+    struct rt_dev *r = p;
+    unsigned k = atomic_load(&r->live);
+    if (k) { snprintf(why, n, "%u acceleration structures (builds of the lost device)", k); return 0; }
+    return 1;
+}
+static void rb_detach(struct nvg_device *d, void *p);
+static int rb_attach(struct nvg_device *d, void *p) { return rt_fns(d, p); }
 static void rt_free(struct nvg_device *d, void *p) { (void)d; free(p); }
 static struct rt_dev *rt_get(struct nvg_device *d)
 {
     if (!d->caps.accel_struct) return NULL;
-    return nvg_dev_ext(d, NVG_EXT_RT, rt_make, rt_free);
+    struct rt_dev *r = nvg_dev_ext(d, NVG_EXT_RT, rt_make, rt_free);
+    if (r && !atomic_load(&r->hooked) && !atomic_exchange(&r->hooked, 1)) nvg_dev_ext_rebuild(d, NVG_EXT_RT, rb_can, rb_detach, rb_attach);
+    return r;
 }
 int nvg_rt_supported(const struct nvg_device *d) { return d && d->caps.accel_struct && d->caps.ray_query; }
 
@@ -152,6 +176,18 @@ static int commit_fixups(struct nvg_cmd *c, void *arg)
         }
     }
     return 0;
+}
+static void rb_detach(struct nvg_device *d, void *p)
+{
+    (void)p;
+    pthread_mutex_lock(&d->mu);
+    for (struct nvg_cmd *c = d->cmds; c; c = c->cnext) {   /* query pools of command buffers held across the loss */
+        struct rt_cmd *x = c->ext[NVG_EXT_RT];
+        if (!x) continue;
+        for (unsigned i = 0; x->rt && i < x->npools; i++) x->rt->DestroyPool(d->dev, x->pool[i], NULL);
+        x->npools = 0; x->used = 0;
+    }
+    pthread_mutex_unlock(&d->mu);
 }
 static void *rtc_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct rt_cmd)); }
 static void rtc_release(struct nvg_cmd *c, void *p)
@@ -379,6 +415,7 @@ int nvg_as_create(struct nvg_device *d, uint64_t size, struct nvg_as **out, char
     if (r) { free(a); nvg_say(why, n, "storage for %llu bytes: %d", (unsigned long long)size, r); return r; }
     a->storage->accel = 1;
     a->d = d; a->size = size;
+    atomic_fetch_add(&rt->live, 1);
     pthread_mutex_init(&a->mu, NULL);
     *out = a;
     return 0;
@@ -398,6 +435,7 @@ static void as_dead_fn(struct nvg_device *d, void *p)
     struct as_dead *x = p;
     struct rt_dev *rt = rt_get(d);
     if (rt && x->h) rt->Destroy(d->dev, x->h, NULL);
+    if (rt) atomic_fetch_sub(&rt->live, 1);
     nvg_buffer_destroy(d, x->a->storage);
     pthread_mutex_destroy(&x->a->mu);
     free(x->a); free(x);
@@ -412,6 +450,7 @@ void nvg_as_destroy(struct nvg_device *d, struct nvg_as *a)
     /* no memory to defer it: the handle is destroyed now (the caller's rule: no GPU work in flight uses it) */
     struct rt_dev *rt = rt_get(d);
     if (rt && a->handle) rt->Destroy(d->dev, a->handle, NULL);
+    if (rt) atomic_fetch_sub(&rt->live, 1);
     nvg_buffer_destroy(d, a->storage);
     pthread_mutex_destroy(&a->mu);
     free(a); free(x);

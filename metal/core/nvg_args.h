@@ -153,6 +153,8 @@ int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const 
  * p and length multiples of the driver's minImportedHostPointerAlignment (a page). 0, or a VkResult, or -1 with the
  * reason; *nc is the import, given back to nvg_args_nocopy_destroy. */
 struct nvg_nocopy;
+/* B5: the nocopy is a package's own (dropped and made again by it on a rebuild), not the app's */
+void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc);
 int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
                            char *why, size_t why_len);
 /* Destroys the buffer, then, once the GPU finished with it, frees the import and runs done(ctx) (Metal's deallocator,
