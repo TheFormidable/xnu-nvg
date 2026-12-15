@@ -41,7 +41,8 @@ sed -n '/^== XnuNvgRM/,/^== log/p' "$D/paridad.out" | head -20 >> "$P"; grep -E 
 note "5/7 a mano (anota nada: el script guarda la hora)"
 hand "Abre y cierra Launchpad 3 veces"
 hand "Abre el Centro de Control 3 veces (Xid 69)"
-hand "Abre Ajedrez, juega 30 s, ciérralo (GL de NVIDIA)"
+hand "Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)"
+hand "Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)"
 hand "Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)"
 hand "Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)"
 
