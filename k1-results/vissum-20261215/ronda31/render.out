@@ -1,0 +1,62 @@
+device NVIDIA GeForce RTX 5050 on NVGAccelerator
+pipeline triangle ok 103.2 ms
+pipeline blend    ok 9.7 ms
+pipeline cube     ok 8.6 ms
+triangle       status 4 0.170 ms
+triangle       0 wrong, 392 inside
+triangle-blend status 4 0.076 ms
+triangle-blend 0 wrong, 392 inside
+triangle-blend status 4 0.064 ms
+triangle-blend 0 wrong, 392 inside
+cube-depth     status 4 0.065 ms
+cube-depth     0 wrong of 15343 compared; faces seen 0 2752 2357 0 4094 0
+cube-depth     depth: min 0.0804471 max 1, 6492 texels at 1, centre 0.167651, corner 1
+cube-cull      status 4 0.068 ms
+cube-cull      0 wrong of 15343 compared; faces seen 0 2752 2357 0 4094 0
+cube-cull      depth: min 1 max 1, 16384 texels at 1, centre 1, corner 1
+cube-zwrite    status 4 0.071 ms
+cube-zwrite    0 wrong of 15343 compared; faces seen 0 2752 2357 0 4094 0
+cube-zwrite    depth: min 0.0804471 max 1, 6492 texels at 1, centre 0.167651, corner 1
+pipeline depth    ok
+depth-clear    status 4 0.060 ms
+depth-clear          colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 4096
+depth-always-w status 4 0.076 ms
+depth-always-w       colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 4096
+depth-less-pass status 4 0.067 ms
+depth-less-pass      colour ff0000ff (want ff0000ff), depth 1 (want 1); 0 colour and 0 depth texels wrong of 4096
+depth-less-fail status 4 0.065 ms
+depth-less-fail      colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 4096
+depth-greater  status 4 0.064 ms
+depth-greater        colour ff0000ff (want ff0000ff), depth 0 (want 0); 0 colour and 0 depth texels wrong of 4096
+depth-lequal   status 4 0.073 ms
+depth-lequal         colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 4096
+depth-never    status 4 0.062 ms
+depth-never          colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 4096
+depth-order    status 4 0.072 ms
+depth-order          colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 4096
+depth-clear@128 status 4 0.061 ms
+depth-clear@128      colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 16384
+depth-always-w@128 status 4 0.066 ms
+depth-always-w@128   colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-less-pass@128 status 4 0.067 ms
+depth-less-pass@128  colour ff0000ff (want ff0000ff), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-less-fail@128 status 4 0.063 ms
+depth-less-fail@128  colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-greater@128 status 4 0.062 ms
+depth-greater@128    colour ff0000ff (want ff0000ff), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-lequal@128 status 4 0.068 ms
+depth-lequal@128     colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-never@128 status 4 0.059 ms
+depth-never@128      colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-order@128 status 4 0.065 ms
+depth-order@128      colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-clear@256 status 4 0.055 ms
+depth-clear@256      colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 65536
+depth-always-w@256 status 4 0.066 ms
+depth-always-w@256   colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 65536
+depth-less-pass@256 status 4 0.062 ms
+depth-less-pass@256  colour ff0000ff (want ff0000ff), depth 1 (want 1); 0 colour and 0 depth texels wrong of 65536
+depth-less-fail@256 status 4 0.060 ms
+depth-less-fail@256  colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 65536
+depth-greater@256 status 4 0.066 ms
+depth-greater@256    colour ff0000ff (want ff0000ff), depth 0 (want 0); 0 colour and 0 
