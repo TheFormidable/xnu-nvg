@@ -1,0 +1,76 @@
+#!/bin/bash
+# tools/tanda/50-mtl-sondas.sh RESULTADOS: sondas offscreen de Metal (NVGMetal instalado) y de vídeo (NVGVideoDecoder por VideoToolbox).
+# Sin sudo, sin ventanas: compila tools/tanda/sondas/*.m y metal/video/gpu/vtref.m y los ejecuta con timeout.
+# Salida: CHECK PASS|FAIL|SKIP MTL|VID <fila> — detalle (fila = fila M de docs/AUDITORIA-REFERENCIA.md o la función probada).
+R=${1:?carpeta de resultados}; mkdir -p "$R/bin" || exit 2
+X=$(cd "$(dirname "$0")/../.." && pwd); S=$X/tools/tanda/sondas
+B=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}; PL=$B/Contents/MacOS/NVGVideoDecoder
+AB=/Applications/AngryBirdsReloaded.app/Contents/Resources/Data/StreamingAssets/Videos   # solo se leen sus MP4, el juego no se abre
+MP4S=${NVG_TANDA_MP4:-"$AB/RELOADED_Tutorial_Wingman_1920x1080_30fps_h264_2mbit.mp4 $X/../vt-census/qt/iuno.mp4"}
+FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics -framework MetalFX
+    -framework AVFoundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo"
+to() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }   # timeout de macOS: rc 142 = colgado
+chk() { echo "CHECK $1 $2 $3 — $4"; }
+[ -d "$B" ] || { chk SKIP MTL bundle "$B no existe"; exit 0; }
+
+# name comp fila marca-PASS segundos args...
+sonda() {
+  local n=$1 c=$2 f=$3 ok=$4 t=$5; shift 5
+  local src=$S/$n.m; [ $n = vtref ] && src=$X/metal/video/gpu/vtref.m
+  if ! xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$n" > "$R/$n.build.txt" 2>&1; then
+    chk FAIL $c $f "$n no compila: $(head -1 "$R/$n.build.txt")"; return; fi
+  to $t "$R/bin/$n" "$@" > "$R/$n.txt" 2>&1; local rc=$?
+  local last; last=$(grep -a -- "$ok" "$R/$n.txt" | tail -1); [ -n "$last" ] || last=$(grep -av '^NVG_\|^nvg:\|JIT session' "$R/$n.txt" | grep -aiE 'fail|nil|error' | head -2 | tr '\n' ';')
+  [ -n "$last" ] || last=$(grep -av '^NVG_' "$R/$n.txt" | tail -1); last=$(echo "$last" | cut -c1-220)
+  if [ $rc = 142 ]; then chk FAIL $c $f "$n COLGADO (>${t}s)"
+  elif grep -aq -- "$ok" "$R/$n.txt"; then chk PASS $c $f "$n: $last"
+  else chk FAIL $c $f "$n rc=$rc: $last"; fi
+}
+
+sonda lanczos MTL M38 'LANCZOS PASS' 90 "$B"
+sonda bc3     MTL 'copyFromBuffer:toTexture:(BC3,mips_2x2/1x1)' 'BC3 PASS' 30 "$B"
+sonda tgmem   MTL M14 'TGMEM PASS' 60 "$B"
+sonda fcx     MTL M26 'FCX PASS' 30 "$B"
+sonda buftex  MTL M39 'BUFTEX PASS' 30 "$B"
+sonda binst   MTL '[[base_instance]]' 'BINST PASS' 30 "$B"
+sonda mfxrun  MTL M35 'MFX PASS' 60 "$B"
+sonda yuv422  MTL M17 'YUV422 PASS' 30 "$B"
+grep -q "IOSurface '2vuy'.*rewritten linear.*PASS" "$R/yuv422.txt" 2>/dev/null \
+  && chk PASS MTL 'M17(IOSurface)' "yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS" \
+  || chk FAIL MTL 'M17(IOSurface)' "$(grep -a "IOSurface" "$R/yuv422.txt" 2>/dev/null | grep -av PASS | head -1 | cut -c1-200)"
+
+# cigris: kernel CI y Lanczos; centro esperado ~128 255 64 255 en las dos imágenes
+sonda cigris  MTL M38 'centro RGBA' 60 "$B" > /dev/null
+if awk '/centro RGBA/{n++; if($6<124||$6>132||$7<251||$8<60||$8>68||$9<251) bad=1} END{exit !(n==2&&!bad)}' "$R/cigris.txt" 2>/dev/null; then
+  chk PASS MTL 'M38(CIColorKernel)' "$(grep -a 'centro RGBA' "$R/cigris.txt" | cut -d'(' -f1 | tr '\n' ';')"
+else chk FAIL MTL 'M38(CIColorKernel)' "$(grep -av '^NVG_INPROC' "$R/cigris.txt" 2>/dev/null | tail -2 | tr '\n' ';' | cut -c1-220)"; fi
+
+# vídeo: el decodificador del bundle instalado contra el de Apple en CPU
+[ -f "$PL" ] || { chk SKIP VID NVGVideoDecoder "$PL no existe"; exit 0; }
+for m in $MP4S; do
+  [ -f "$m" ] || { chk SKIP VID 'VTDecompressionSession' "falta $m"; continue; }
+  k=$(basename "$m" .mp4 | cut -c1-40)
+  # bgra: destino BGRA + MetalCompatibility (como Angry Birds), hw contra sw, cuenta negros y repetidos
+  if [ ! -x "$R/bin/bgra" ]; then xcrun clang -fobjc-arc -O1 -w $FW "$S/bgra.m" -o "$R/bin/bgra" > "$R/bgra.build.txt" 2>&1; fi
+  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/bgra" "$m" 90 > "$R/bgra-$k.txt" 2>&1; rc=$?
+  l=$(grep -a 'BGRA hw vs sw' "$R/bgra-$k.txt" | cut -c1-220)
+  if [ $rc = 142 ]; then chk FAIL VID 'VTDecompressionSession(BGRA)' "$k COLGADO"
+  elif [[ $l == *'-> PASS' ]]; then chk PASS VID 'VTDecompressionSession(BGRA)' "$k: $l"
+  else chk FAIL VID 'VTDecompressionSession(BGRA)' "$k rc=$rc: ${l:-$(tail -1 "$R/bgra-$k.txt" | cut -c1-200)}"; fi
+  # vtref: framemd5 de 60 cuadros, --sw (oráculo) contra --hw (NVGVideoDecoder)
+  [ -x "$R/bin/vtref" ] || xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$X/metal/video/gpu/vtref.m" -o "$R/bin/vtref" > "$R/vtref.build.txt" 2>&1
+  to 120 "$R/bin/vtref" --sw --frames 60 "$m" "$R/$k-sw.md5" > "$R/vtref-$k-sw.txt" 2>&1
+  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/vtref" --hw --frames 60 "$m" "$R/$k-hw.md5" > "$R/vtref-$k-hw.txt" 2>&1; rc=$?
+  r=$(python3 -I - "$R/$k-sw.md5" "$R/$k-hw.md5" <<'PY'
+import sys
+def L(p):
+    try: return [l.split(',')[-1].strip() for l in open(p) if l.strip() and not l.startswith('#')]
+    except OSError: return []
+s,h=L(sys.argv[1]),L(sys.argv[2]); bad=[i for i in range(len(s)) if i>=len(h) or h[i]!=s[i]]
+print("%s %d/%d cuadros iguales (hw %d); distintos: %s" % ("PASS" if s and not bad and len(h)==len(s) else "FAIL", len(s)-len(bad), len(s), len(h), bad[:10]))
+PY
+)
+  [ $rc = 142 ] && r="FAIL hw COLGADO"
+  chk "${r%% *}" VID 'VTDecompressionSession(hw,framemd5)' "$k: ${r#* }; $(grep -a "$k" "$R/vtref-$k-hw.txt" | tail -1 | cut -d, -f2- | sed "s/ ->.*//" | cut -c1-100)"
+done
+exit 0
