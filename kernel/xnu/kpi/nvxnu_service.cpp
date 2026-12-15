@@ -105,6 +105,22 @@ bool XnuNvgRM::serializeProperties(OSSerialize *s) const
         self->setProperty("xnvg-log", buf);
         IOFree(buf, NVXNU_LOG_RING + 1);
     }
+    {   /* audit 15-dic R3: the Xids the RM reported, without reading the log */
+        unsigned long long total = 0, last_ns = 0, dropped = 0;
+        unsigned int last = 0;
+        nvxnu_log_xid(&total, &last, &last_ns, &dropped);
+        OSDictionary *d = OSDictionary::withCapacity(4);
+        if (d != nullptr) {
+            OSNumber *a = OSNumber::withNumber(total, 64), *b = OSNumber::withNumber(last, 32),
+                     *c = OSNumber::withNumber(last_ns, 64), *e = OSNumber::withNumber(dropped, 64);
+            if (a) { d->setObject("count", a); a->release(); }
+            if (b) { d->setObject("last", b); b->release(); }
+            if (c) { d->setObject("last-uptime-ns", c); c->release(); }
+            if (e) { d->setObject("log-lines-not-printed", e); e->release(); }
+            self->setProperty("xnvg-xid", d);
+            d->release();
+        }
+    }
     return IOService::serializeProperties(s);
 }
 

@@ -18,6 +18,7 @@
 #include "nv.h"
 #include "nvxnu_internal.h"
 #include "nvxnu_glue.h"
+#include "nvxnu_lograte.h"
 
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *, nv_state_t *, const char *, NvU32 *);
 
@@ -26,6 +27,7 @@ NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *, nv_state_t *, con
 static NvU32 cur_debuglevel = 0xffffffff;
 static char  log_buffer[NVXNU_LOG_BUFFER];
 static void *log_lock;
+static struct nvxnu_lograte lograte;   /* under log_lock: pacing of IOLog and the Xid totals (nvxnu_lograte.h) */
 
 static struct {
     void         *lock;   /* NULL before nvxnu_log_init: the single-threaded load path */
@@ -128,7 +130,18 @@ int nvxnu_vlogf(const char *prefix, const char *fmt, __builtin_va_list ap)
         log_buffer[used] = '\0';
     }
     n = nvxnu_kpi_vsnprintf(log_buffer + used, NVXNU_LOG_BUFFER - used, fmt, ap);
-    nvxnu_kpi_log(log_buffer);
+    unsigned int dropped = 0;
+    if (nvxnu_lograte_admit(&lograte, log_buffer, nvxnu_kpi_uptime_ns(), &dropped)) {
+        if (dropped) {
+            char note[96];
+            os_snprintf(note, sizeof note, "NVRM-xnu: %u log lines not printed (more than %u a second; all are in xnvg-log)\n",
+                               dropped, NVXNU_LOG_PER_S);
+            nvxnu_kpi_log(note);
+        }
+        nvxnu_kpi_log(log_buffer);
+    } else {
+        nvxnu_log_ring_put(log_buffer);   /* not printed, still kept for ioreg */
+    }
     log_lock_drop(prev);
     return n;
 }
@@ -242,4 +255,12 @@ void NV_API_CALL os_add_record_for_crashLog(void *pbuffer, NvU32 size)
 void NV_API_CALL os_delete_record_for_crashLog(void *pbuffer)
 {
     (void)pbuffer;
+}
+
+/* Xid totals for the GPU service's xnvg-xid property (audit 15-dic R3) */
+void nvxnu_log_xid(unsigned long long *total, unsigned int *last, unsigned long long *last_ns, unsigned long long *dropped)
+{
+    int prev = log_lock_take();
+    *total = lograte.xid_total; *last = lograte.xid_last; *last_ns = lograte.xid_last_ns; *dropped = lograte.dropped_total;
+    log_lock_drop(prev);
 }
