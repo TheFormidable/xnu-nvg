@@ -53,6 +53,10 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
   esac
 done
+case $PH in *c*)  # pánico cuc9/cuc11 en UVM FREE: la fase c solo con el OK de Isaac para el NVGRM cargado (tools/tanda/70-cuda.sh)
+  u=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' | head -1)
+  [ -n "$u" ] && [ "$u" = "$(cat /Users/Shared/xnu-nvg/cuda-gpu-ok 2>/dev/null)" ] || { echo "STOP: fase c bloqueada (pánico UVM FREE); NVGRM ${u:-?} sin OK en /Users/Shared/xnu-nvg/cuda-gpu-ok"; exit 4; } ;;
+esac
 [ -e "$D" ] && { echo "k1-cuinit.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
 
