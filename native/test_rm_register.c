@@ -117,7 +117,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==0xfeu){
         const uint32_t *m=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24&&m[0]==0xbee06000u&&m[1]==8192&&m[2]==1&&!m[3]&&m[4]==0x100&&!m[5]);
-        mapper_allocs++;a->object=0xbee09000u;a->status=0;return 0;
+        a->object=0xbee09000u+mapper_allocs++;a->status=0;return 0;
     }
     if(a->cls==0xdau){
         const uint32_t *p=(const void*)(uintptr_t)a->params;
@@ -228,7 +228,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         assert(a->parent==(a->object==0xbee04000u?0xbee03000u:0x6789u));channel_frees++;a->status=0;return 0;
     }
     if(a->object==0xbee06000u){assert(a->parent==0x789a);sem_frees++;a->status=0;return 0;}
-    if(a->object==0xbee09000u){assert(a->parent==0x789a);mapper_frees++;a->status=0;return 0;}
+    if(a->object>=0xbee09000u&&a->object<0xbee09040u){assert(a->parent==0x789a);mapper_frees++;a->status=0;return 0;}
     if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u||a->object==0xbee03002u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
@@ -2600,6 +2600,19 @@ int main(void){
             mapper_p[0]=0xfade1102;mapper_p[4]=0x40000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
             mapper_p[4]=0x100;mapper_a.parent=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22&&!mapper_allocs);
             mapper_a.parent=osa.object;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)&&!mapper_a.status&&mapper_allocs==1);
+            {
+                /* NVIDIA's GL creates more than four mappers per client (six in one context): RM has no
+                 * cap of four, so every mapper up to DISCOVERY_MAPPER_MAX is admitted, the next one is
+                 * refused with ENOSPC before RM, and each frees on its own. */
+                struct nvg_rm_alloc64 more[32];
+                for(unsigned i=0;i<31;i++){more[i]=mapper_a;more[i].object=0xfade1140+i;more[i].status=0;
+                    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&more[i])&&!more[i].status&&mapper_allocs==2+i);}
+                more[31]=mapper_a;more[31].object=0xfade1140+31;more[31].status=0;
+                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&more[31])==-1&&*e==28&&mapper_allocs==32);
+                for(unsigned i=0;i<31;i++){struct nvg_rm_free f={.root=oroot.object,.parent=osa.object,.object=0xfade1140+i};
+                    assert(!nvg_guest_root_free(oc,&f)&&!f.status&&mapper_frees==1+i);}
+                mapper_frees=0;
+            }
             {
                 /* vkQueueBindSparse through NV00FE_CTRL_CMD_SUBMIT_OPERATIONS (sparse probe, window 2):
                  * owned reservation and physical memory, 64 KiB pages at nonzero physical offsets, union
