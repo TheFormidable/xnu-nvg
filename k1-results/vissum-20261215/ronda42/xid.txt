@@ -1,0 +1,15 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 18:10:21.090 Df mds_stores[290:1844d] [com.apple.spotlightindex:CI] index[0] indexID: 363 for 0 update: yes
+2026-12-15 18:10:21.090 Df mds_stores[290:1844d] [com.apple.spotlightindex:CI] create indexid 363 <private>
+2026-12-15 18:10:21.092 Df mds_stores[290:1844d] [com.apple.spotlightindex:CI] create vector index for indexid 363
+2026-12-15 18:10:21.093 Df mds_stores[290:1844d] [com.apple.spotlightindex:IVFVectorIndex] [<private>] create 0x7f7cad01b3b8 with prefix <private> indexId: 363
+2026-12-15 18:10:21.244 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145154 tx stats: # 2720 owait 61 839us finish 2725 bar2 2713 f 833 enter 10 fq 67 558 411us close 0us prep 86us flush 408us
+2026-12-15 18:10:28.915 Df kernel[0:75d] [ 5670.859204]: NVRM: Xid (PCI:0000:01:00): 109, pid=14052, name=nvgmetal_object, channel 0x00000073, errorString CTX SWITCH TIMEOUT, Info 0x5c074
+2026-12-15 18:10:30.206 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145174 tx stats: # 2740 owait 61 839us finish 2745 bar2 2733 f 833 enter 933 fq 152 398 950us close 0us prep 258us flush 586us
+2026-12-15 18:10:53.708 Df kernel[0:75d] [ 5695.651932]: NVRM: Xid (PCI:0000:01:00): 109, pid=14061, name=nvgmetal_object, channel 0x00000073, errorString CTX SWITCH TIMEOUT, Info 0x33c074
+2026-12-15 18:11:17.400 Df kernel[0:75d] [ 5719.343913]: NVRM: Xid (PCI:0000:01:00): 109, pid=14070, name=nvgmetal_object, channel 0x00000073, errorString CTX SWITCH TIMEOUT, Info 0x5c074
+2026-12-15 18:11:41.655 Df kernel[0:75d] [ 5743.599558]: NVRM: Xid (PCI:0000:01:00): 109, pid=14081, name=nvgmetal_object, channel 0x00000073, errorString CTX SWITCH TIMEOUT, Info 0x5c074
+2026-12-15 18:12:05.833 Df kernel[0:75d] [ 5767.777741]: NVRM: Xid (PCI:0000:01:00): 109, pid=14091, name=nvgmetal_object, channel 0x00000073, errorString CTX SWITCH TIMEOUT, Info 0x5c074
+2026-12-15 18:12:18.678 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 145194 tx stats: # 2760 owait 61 839us finish 2765 bar2 2753 f 838 enter 664 fq 33 52 364us close 0us prep 401us flush 595us
+2026-12-15 18:12:29.988 Df kernel[0:75d] NVRM: Xid (PCI:0000:01:00): 109, pid=14110, name=nvgmetal_object, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x5c062
+2026-12-15 18:12:57.863 Df kernel[0:170ab] [ 5819.807454]: NVRM: Xid (PCI:0000:01:00): 109, pid=14129, name=nvgmetal_render, channel 0x00000061, errorString CTX SWITCH TIMEOUT, Info 0x33c062

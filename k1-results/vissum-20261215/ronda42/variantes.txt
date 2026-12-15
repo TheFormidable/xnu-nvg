@@ -1,0 +1,8 @@
+const: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS const
+NVGMETAL_OBJECT FAIL nogrid hang (command buffer not done after 20 s, status 3)
+NVGMETAL_OBJECT FAIL bytes hang (command buffer not done after 20 s, status 3)
+NVGMETAL_OBJECT FAIL cbuf hang (command buffer not done after 20 s, status 3)
+NVGMETAL_OBJECT FAIL idx0 hang (command buffer not done after 20 s, status 3)
+NVGMETAL_OBJECT FAIL private hang (command buffer not done after 20 s, status 3)
+NVGMETAL_OBJECT FAIL shared hang (command buffer not done after 20 s, status 3)
