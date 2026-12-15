@@ -9,3 +9,14 @@ xcrun --sdk macosx metal -std=metal3.1 -c audit-src/audit.metal -o "$out/audit.a
 "$dis" "$out/audit.air" -o "$out/audit.ll"
 grep -o 'declare [^(]*@air\.[a-z0-9_.]*' "$out/audit.ll" | sort -u > "$out/air-decls.txt"
 echo "audit: $(wc -l < "$out/air-decls.txt") AIR declarations"
+# second part (M5 visible functions, M8 stage-in, M10 amplification) and M6 (a dynamic library and its user)
+xcrun --sdk macosx metal -std=metal3.1 -c audit-src/audit2.metal -o "$out/audit2.air" 2> "$out/audit2.err" || { cat "$out/audit2.err"; exit 1; }
+"$dis" "$out/audit2.air" -o "$out/audit2.ll"
+for f in audit2-dylib audit2-user; do
+  xcrun --sdk macosx metal -std=metal3.1 -c audit-src/$f.metal -o "$out/$f.air" 2> "$out/$f.err" || { cat "$out/$f.err"; exit 1; }
+  "$dis" "$out/$f.air" -o "$out/$f.ll"
+done
+xcrun --sdk macosx metallib -dynamiclib -install_name @executable_path/audit2-dylib.metallib "$out/audit2-dylib.air" -o "$out/audit2-dylib.metallib" 2> "$out/dylib.err" || cat "$out/dylib.err"
+xcrun --sdk macosx metallib "$out/audit2-user.air" -o "$out/audit2-user.metallib" 2> "$out/user.err" || cat "$out/user.err"
+grep -o 'declare [^(]*@air\.[a-z0-9_.]*' "$out/audit2.ll" | sort -u > "$out/air-decls2.txt"
+echo "audit2: $(wc -l < "$out/air-decls2.txt") AIR declarations"
