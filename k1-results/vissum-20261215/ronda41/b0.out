@@ -1,0 +1,4 @@
+import-inject-b0 inj-ours: TASK import 0: key 20 B, data 608 B TASK import 1: key 20 B, data 425 B TASK import 2: key 20 B, data 6660 B TASK import: pipeline from binaries ok TASK FAIL inject-b0 hang (fence -4) 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+GUARD FAIL: k1_xid_assert_lines rose 15 -> 16
