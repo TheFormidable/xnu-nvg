@@ -1,0 +1,1 @@
+INCOMPLETA: el run murió a las 15:48:51 durante airpipes audit.metal (40-air S10); 46-mtl-rechazos no llegó a ejecutarse. Panic posterior (~16:20, NVGRM serverShareIterNext en ISR) con reinicio a las 16:35.
