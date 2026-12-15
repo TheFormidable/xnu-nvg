@@ -151,6 +151,10 @@ bool XnuNvgRM::start(IOService *provider)
         return false;
     }
     pci = d;
+    /* R7: the firmware leaves bus mastering on for the card it used as console. Off until the probe (nvxnu_device.c,
+     * as nv_pci_probe's pci_set_master) turns it on: nothing the card might still write reaches memory the kernel
+     * is handing out meanwhile. */
+    (void)d->setBusMasterEnable(false);
     k1_service = this;
     setProperty("xnvg-level", (unsigned long long)nvxnu_kpi_k1_level(), 32);
     snapshotBootScreen();
