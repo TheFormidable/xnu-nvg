@@ -171,6 +171,8 @@ typedef int (*nvg_pmap_update_fn)(void *,uintptr_t,uint32_t,uint32_t,uint32_t,st
 typedef int (*nvg_pmap_end_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,int,uint32_t *);
 #define NVG_GSYNC_ATTACHED_IDS 0x301u
 #define NVG_SYSTEM_CPU_INFO 0x102u
+#define NVG_SYSTEM_FEATURES 0x1f0u          /* NV0000_CTRL_CMD_SYSTEM_GET_FEATURES: u32 featuresMask, output only */
+#define NVG_SYSTEM_P2P_CAPS_MATRIX 0x13au   /* NV0000_CTRL_CMD_SYSTEM_GET_P2P_CAPS_MATRIX: 1352 bytes, GPU ids in */
 struct nvg_gsync_ids {uint32_t ids[4];};
 struct nvg_cpu_info {
     uint32_t type,caps,clock,l1,l2,line,logical,physical;

@@ -495,6 +495,10 @@ static const struct {uint32_t cmd,size,device;} worker_readonly[]={
     {0x20803601u,72,0},  /* GSP_GET_FEATURES (cuInit): feature mask, two bools, firmware version string, output only */
     {0x20800131u,4,0},   /* GPU_QUERY_COMPUTE_MODE_RULES (cuInit, 2026-12-04): u32 rules 0..3, output only */
     {0x20800111u,64,0},  /* GPU_GET_SHORT_NAME_STRING (cuInit, 2026-12-04): NUL-terminated ASCII short name, output only */
+    /* libcuda before cuInit (cuc10, 2026-12-15), plain output-only blocks of 620.70.06 (sizes checked against its headers) */
+    {0x2080019fu,688,0}, /* GPU_GET_SKYLINE_INFO: skyline table and validEntries */
+    {0x208001a3u,320,0}, /* GET_GPU_FABRIC_PROBE_INFO: fabric state, status, cluster UUID, cliques, health */
+    {0x2080182bu,28,0},  /* BUS_GET_C2C_INFO: link up/HS/encryption, link counts, mask, bandwidth */
 };
 static int worker_readonly_slot(uint32_t cmd){
     for(unsigned k=0;k<sizeof(worker_readonly)/sizeof(worker_readonly[0]);k++)
@@ -632,7 +636,7 @@ static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
 static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
     if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
     if(!arg->params)return 14;
-    union {uint64_t align;uint32_t words[50];unsigned char bytes[200];} local={0};
+    union {uint64_t align;uint32_t words[172];unsigned char bytes[688];} local={0};
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
@@ -1447,7 +1451,7 @@ static struct discovery_root *find_discovery_root(struct object *o,uint32_t hand
 }
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;struct nvg_sync_boost_info boost;uint32_t memop;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;struct nvg_sync_boost_info boost;uint32_t memop;uint32_t features;uint32_t p2p[338];} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -1465,6 +1469,8 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_SYSTEM_CPU_INFO:bytes=sizeof(data.cpu);break;
         case NVG_SYNC_BOOST_GROUP_INFO:bytes=sizeof(data.boost);break;
         case NVG_GPU_MEMOP_ENABLE:bytes=sizeof(data.memop);break;
+        case NVG_SYSTEM_FEATURES:bytes=sizeof(data.features);break;
+        case NVG_SYSTEM_P2P_CAPS_MATRIX:bytes=sizeof(data.p2p);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -1508,6 +1514,12 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                 if(!root_access(root)||in[0]!=o->gpu_id)rc=22;
                 else if(in[1]!=0&&in[1]!=2&&in[1]!=4&&in[1]!=6)rc=95;
                 else{data.uuid.gpu_id=in[0];data.uuid.flags=in[1];}
+            }
+            if(arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX){
+                /* {grpACount, grpBCount, gpuIdGrpA[8], gpuIdGrpB[8], 5 x u32[8][8] out}: only our GPU against itself */
+                uint32_t in[18];memcpy(in,(const void*)(uintptr_t)arg->params,sizeof(in));
+                if(in[0]!=1||in[1]!=1||in[2]!=o->gpu_id||in[10]!=o->gpu_id)rc=22;
+                else{data.p2p[0]=1;data.p2p[1]=1;data.p2p[2]=o->gpu_id;data.p2p[10]=o->gpu_id;}
             }
             if(arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ID_INFO||arg->cmd==NVG_GPU_INIT_STATUS){
                 uint32_t id;memcpy(&id,(const void*)(uintptr_t)arg->params,sizeof(id));
@@ -1555,6 +1567,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     else if(arg->cmd==NVG_GPU_ID_INFO&&data.info.gpu_id!=o->gpu_id)rc=5;
                     else if(arg->cmd==NVG_GPU_INIT_STATUS&&data.init.gpu_id!=o->gpu_id)rc=5;
                     else if(arg->cmd==NVG_GPU_DEVICE_IDS&&(data.devices.mask&(data.devices.mask-1u)))rc=5;
+                    else if(arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX&&(data.p2p[0]!=1||data.p2p[1]!=1||data.p2p[2]!=o->gpu_id||data.p2p[10]!=o->gpu_id))rc=5;
                     if(!rc&&arg->cmd==NVG_GPU_UUID_FROM_ID){
                         uint32_t in[2];memcpy(in,(const void*)(uintptr_t)arg->params,sizeof(in));
                         if(data.uuid.gpu_id!=in[0]||data.uuid.flags!=in[1]||
@@ -1586,7 +1599,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     }
                     if(!rc&&arg->cmd==NVG_GPU_MEMOP_ENABLE&&(data.memop&~1u))rc=5;
                     if(!rc&&!transition){
-                        if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE)
+                        if(arg->cmd==NVG_SYSTEM_FEATURES||arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX||arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE)
                             rc=caps_copyout(arg->params,&data,bytes);
                         else memcpy((void*)(uintptr_t)arg->params,&data,bytes);
                     }
@@ -2151,7 +2164,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==NVG_SYSTEM_BUILD_VERSION)return root_build_version(fd,arg);
     if(arg->cmd==NVG_CLIENT_INHERITED_SHARE)return root_share_policy(fd,arg);
     if((arg->cmd>>16)==0xcb33u)return cc_control(fd,arg);
-    if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
+    if(arg->cmd==NVG_SYSTEM_FEATURES||arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX||arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
