@@ -1,0 +1,12 @@
+inicio 2026-12-15 17:47:32 commit c866f0d29dce3a07b5b31c03702ad2efceb15acf ws 159
+a2n rc=0
+bundle rc=0
+object.txt presente
+cerrojo tomado 17:48:47
+apartado pipelines
+apartado s3keys.bin
+bancos rc=0
+fin 2026-12-15 17:50:25 ws 159 s3dump        0
+restaurado pipelines
+restaurado s3keys.bin
+cerrojo soltado 17:50:25

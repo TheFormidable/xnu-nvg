@@ -1,0 +1,4 @@
+banks 1: NVGMETAL_OBJECT FAIL shared hang (command buffer not done after 20 s, status 3) 
+banks 3: NVGMETAL_OBJECT FAIL shared hang (command buffer not done after 20 s, status 3) 
+banks 7: NVGMETAL_OBJECT FAIL shared hang (command buffer not done after 20 s, status 3) 
+banks 0: NVGMETAL_OBJECT FAIL shared hang (command buffer not done after 20 s, status 3) 
