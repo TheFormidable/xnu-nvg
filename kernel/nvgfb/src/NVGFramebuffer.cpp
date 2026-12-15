@@ -158,6 +158,11 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fRotSizesOurs = false;                     /* the display's scale-resolutions were put there by us */
     bool publishRotatedSizes();                     /* false: the display (AppleDisplay) is not there yet */
     thread_call_t fRotCall = nullptr;               /* retries the publication while IOGraphics rebuilds the display */
+    thread_call_t fWakeCall = nullptr;              /* F2: the head again after a wake the display stack refused */
+    UInt32 fWakeTries = 0;
+    static void wakeFire(thread_call_param_t p, thread_call_param_t);
+    static IOReturn gWakeRetry(OSObject *o, void *, void *, void *, void *);
+    void wakeRetryArm();
     unsigned fRotTries = 0;
     bool fRotProbed = true;                         /* the re-probe after a publication was asked (once per change) */
     static void rotFire(thread_call_param_t p, thread_call_param_t);
@@ -475,6 +480,7 @@ bool NVGFramebuffer::start(IOService *provider)
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     fRotCall = thread_call_allocate(rotFire, this);
+    fWakeCall = thread_call_allocate(wakeFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
     fWait = (args & NVGFB_ARG_WAIT) != 0;
     FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
@@ -538,7 +544,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall); uncall(fRotCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall); uncall(fRotCall); uncall(fWakeCall);
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
     if (started) IOFramebuffer::stop(provider);
     else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
@@ -639,6 +645,7 @@ void NVGFramebuffer::free()
     if (fAudio) { IOFree(fAudio, sizeof *fAudio); fAudio = nullptr; }
     if (fCurCall) { thread_call_free(fCurCall); fCurCall = nullptr; }
     if (fRotCall) { thread_call_free(fRotCall); fRotCall = nullptr; }
+    if (fWakeCall) { thread_call_free(fWakeCall); fWakeCall = nullptr; }
     if (fGc) { IOFree(fGc, sizeof *fGc); fGc = nullptr; }
     if (fCurLock) { IOSimpleLockFree(fCurLock); fCurLock = nullptr; }
     if (fGate) { if (getWorkLoop()) getWorkLoop()->removeEventSource(fGate); fGate->release(); fGate = nullptr; }
@@ -2204,7 +2211,40 @@ IOReturn NVGFramebuffer::gSysSleep(OSObject *o, void *wake, void *ok, void *, vo
     if (!ok) { FBLOG("system wake: the GPU did not come back; head left dark"); return kIOReturnSuccess; }
     enum nvgfb_status s = nvgfb_wake(fb->fD);
     FBLOG("system wake: %s", nvgfb_status_name(s));
+    fb->fWakeTries = 0;
+    if (s != NVGFB_OK) fb->wakeRetryArm();   /* the display stack may still be resuming: try again shortly */
     return s == NVGFB_OK ? kIOReturnSuccess : kIOReturnError;
+}
+
+/* F2: up to 8 more tries, 250 ms then doubling to 2 s, while the GPU is awake and the head is still dark */
+void NVGFramebuffer::wakeRetryArm()
+{
+    if (!fWakeCall || fStopping || fWakeTries >= 8) {
+        if (fWakeTries >= 8) FBLOG("system wake: the head stayed dark after %u tries", fWakeTries);
+        return;
+    }
+    const UInt32 ms = fWakeTries < 3 ? 250u << fWakeTries : 2000u;
+    fWakeTries++;
+    uint64_t dl; clock_interval_to_deadline(ms, kMillisecondScale, &dl);
+    retain(); if (thread_call_enter_delayed(fWakeCall, dl)) release();
+}
+
+void NVGFramebuffer::wakeFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gWakeRetry);
+    fb->release();
+}
+
+IOReturn NVGFramebuffer::gWakeRetry(OSObject *o, void *, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fD || !fb->fOpened || fb->fStopping) return kIOReturnSuccess;
+    if (!fb->fD->asleep && fb->fD->head_on) return kIOReturnSuccess;   /* lit meanwhile (a hotplug, a mode set) */
+    enum nvgfb_status s = nvgfb_wake(fb->fD);
+    FBLOG("system wake: retry %u: %s", fb->fWakeTries, nvgfb_status_name(s));
+    if (s != NVGFB_OK) fb->wakeRetryArm();
+    return kIOReturnSuccess;
 }
 
 IOReturn NVGFramebuffer::gPower(OSObject *o, void *st, void *, void *, void *)
