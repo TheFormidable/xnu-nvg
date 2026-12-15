@@ -1,0 +1,9 @@
+Grabación desde Terminal (con permiso), capturas jpg ~0,12 s durante 12 s desde open, modo puesto 2 s antes. fan.m: luma media a 192x108;
+PARPADEO = cuadro que difiere >6 de sus dos vecinos mientras los vecinos se parecen entre sí.
+Secuencia del arranque: escritorio -> negro -> vídeo de Apple Arcade (luma ~141) -> negro -> logo Rovio (luma ~3) -> negro -> menú (~114).
+off: 105 cuadros, 8 parpadeos; el vídeo Arcade alterna cuadro completo NEGRO con el del vídeo (0/141/0/141...); Rovio estable.
+a (NVG_P3_GEN=0): 95 cuadros, 3 parpadeos; vídeo Arcade estable (1 caída a negro); pero el logo Rovio no aparece (~5 s de negro).
+b (NVG_BRIDGE_AFTER_P3=0): 92 cuadros, 7 parpadeos; Arcade alterna negro como off; el logo Rovio también parpadea (0/3).
+ab: 91 cuadros, 11 parpadeos; igual que b, el peor.
+Los cuadros malos son negros por completo (no son viejos ni basura).
+Aparte: cada proceso que usa ImageIO/CoreGraphics (sips, fan) carga el GL de NVIDIA e imprime NVG_INPROC ... por stdout.
