@@ -23,14 +23,18 @@ struct sdev {
     pthread_mutex_t mu;              /* the calibration */
     struct nvg_sync_clock clk;
     uint64_t gpu0, host0, when;      /* the pairing: device tick gpu0 is host ns host0, made at host ns `when` */
+    /* B5: the live events and counter buffers (lmu), to make them again on a rebuilt device */
+    pthread_mutex_t lmu;
+    struct nvg_event *events;
+    struct nvg_counter_buffer *counters;
 };
+static int sdev_can(struct nvg_device *d, void *p, char *why, size_t n);
+static void sdev_detach(struct nvg_device *d, void *p);
+static int sdev_attach(struct nvg_device *d, void *p);
 
-static void *sdev_make(struct nvg_device *d)
+static void sdev_load(struct nvg_device *d, struct sdev *s)
 {
-    struct sdev *s = calloc(1, sizeof *s);
-    if (!s) return NULL;
-    s->d = d;
-    pthread_mutex_init(&s->mu, NULL);
+    s->GetSemaphoreFd = NULL; s->ImportSemaphoreFd = NULL; s->GetCalibratedTimestamps = NULL;
     s->f.SignalSemaphore = (PFN_vkSignalSemaphore)nvg_dev_proc(d, "vkSignalSemaphore");
     s->f.CreateQueryPool = (PFN_vkCreateQueryPool)nvg_dev_proc(d, "vkCreateQueryPool");
     s->f.DestroyQueryPool = (PFN_vkDestroyQueryPool)nvg_dev_proc(d, "vkDestroyQueryPool");
@@ -56,6 +60,15 @@ static void *sdev_make(struct nvg_device *d)
     if (d->caps.calibrated_timestamps)
         s->GetCalibratedTimestamps = (PFN_vkGetCalibratedTimestampsKHR)nvg_dev_proc(d,
             d->caps.calibrated_timestamps == 1 ? "vkGetCalibratedTimestampsKHR" : "vkGetCalibratedTimestampsEXT");
+}
+static void *sdev_make(struct nvg_device *d)
+{
+    struct sdev *s = calloc(1, sizeof *s);
+    if (!s) return NULL;
+    s->d = d;
+    pthread_mutex_init(&s->mu, NULL);
+    pthread_mutex_init(&s->lmu, NULL);
+    sdev_load(d, s);
     s->clk.period_ns = d->caps.props.limits.timestampPeriod;
     snprintf(s->clk.why, sizeof s->clk.why, "not calibrated yet");
     return s;
@@ -65,6 +78,7 @@ static void sdev_destroy(struct nvg_device *d, void *p)
     (void)d;
     struct sdev *s = p;
     pthread_mutex_destroy(&s->mu);
+    pthread_mutex_destroy(&s->lmu);
     free(s);
 }
 
@@ -73,6 +87,7 @@ static struct sdev *sdev(struct nvg_device *d)
 {
     struct sdev *s = nvg_dev_ext(d, NVG_EXT_SYNC, sdev_make, sdev_destroy);
     if (!s) return NULL;
+    if (!d->ext_attach[NVG_EXT_SYNC]) nvg_dev_ext_rebuild(d, NVG_EXT_SYNC, sdev_can, sdev_detach, sdev_attach);
     pthread_mutex_lock(&s->mu);
     if (!s->queue_ready) {
         uint32_t n = 0, bits = 0;
@@ -230,7 +245,21 @@ struct nvg_event {
     struct nvg_device *d;
     atomic_int refs;
     int exportable;
+    int shared_out;                  /* B5: its fd was given out (another process may hold the payload) */
+    struct nvg_event *enext, *eprev; /* sdev.events */
 };
+static void event_list(struct nvg_device *d, struct nvg_event *e, int add)
+{
+    struct sdev *s = nvg_dev_ext(d, NVG_EXT_SYNC, NULL, NULL);
+    if (!s) return;
+    pthread_mutex_lock(&s->lmu);
+    if (add) { e->enext = s->events; e->eprev = NULL; if (s->events) s->events->eprev = e; s->events = e; }
+    else {
+        if (e->eprev) e->eprev->enext = e->enext; else if (s->events == e) s->events = e->enext;
+        if (e->enext) e->enext->eprev = e->eprev;
+    }
+    pthread_mutex_unlock(&s->lmu);
+}
 
 static struct nvg_event *event_new(struct nvg_device *d, VkSemaphore sem, int exportable, int foreign)
 {
@@ -242,6 +271,7 @@ static struct nvg_event *event_new(struct nvg_device *d, VkSemaphore sem, int ex
     e->d = d;
     e->exportable = exportable;
     atomic_init(&e->refs, 1);
+    event_list(d, e, 1);
     return e;
 }
 
@@ -303,6 +333,7 @@ VkResult nvg_event_export_fd(struct nvg_event *e, int *fd)
     if (!e->exportable || !s || !s->GetSemaphoreFd) return VK_ERROR_FEATURE_NOT_PRESENT;
     VkSemaphoreGetFdInfoKHR gi = { VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR, NULL, e->tl.sem,
                                    VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+    e->shared_out = 1;
     return s->GetSemaphoreFd(e->d->dev, &gi, fd);
 }
 int nvg_event_exportable(const struct nvg_event *e) { return e->exportable; }
@@ -312,6 +343,7 @@ void nvg_event_retain(struct nvg_event *e) { atomic_fetch_add(&e->refs, 1); }
 void nvg_event_release(struct nvg_event *e)
 {
     if (!e || atomic_fetch_sub(&e->refs, 1) != 1) return;
+    event_list(e->d, e, 0);
     nvg_pq_destroy_timeline(e->d->pq, e->tl.sem);
     free(e);
 }
@@ -453,6 +485,7 @@ int nvg_cmd_fence_wait(struct nvg_cmd *c, struct nvg_fence *f, VkPipelineStageFl
 struct nvg_counter_buffer {
     VkQueryPool pool;
     uint32_t count;
+    struct nvg_counter_buffer *bnext, *bprev;   /* sdev.counters */
     _Atomic uint8_t *reset;          /* a reset of the slot was recorded: it may be read (Vulkan: never uninitialized) */
     _Atomic uint64_t *writer;        /* the serial of the command buffer whose last reset of the slot it also wrote */
 };
@@ -474,6 +507,9 @@ struct nvg_counter_buffer *nvg_counter_buffer_create(struct nvg_device *d, uint3
     VkResult r = s->f.CreateQueryPool(d->dev, &ci, NULL, &b->pool);
     if (r != VK_SUCCESS) { free((void *)b->reset); free((void *)b->writer); free(b); nvg_say(why, why_len, "vkCreateQueryPool: %d", r); return NULL; }
     b->count = count;
+    pthread_mutex_lock(&s->lmu);
+    b->bnext = s->counters; if (s->counters) s->counters->bprev = b; s->counters = b;
+    pthread_mutex_unlock(&s->lmu);
     nvg_say(why, why_len, "ok");
     return b;
 }
@@ -483,7 +519,13 @@ static void counter_free(struct nvg_device *d, void *p)
 {
     struct nvg_counter_buffer *b = p;
     struct sdev *s = sdev(d);
-    if (s) s->f.DestroyQueryPool(d->dev, b->pool, NULL);
+    if (s) {
+        s->f.DestroyQueryPool(d->dev, b->pool, NULL);
+        pthread_mutex_lock(&s->lmu);
+        if (b->bprev) b->bprev->bnext = b->bnext; else if (s->counters == b) s->counters = b->bnext;
+        if (b->bnext) b->bnext->bprev = b->bprev;
+        pthread_mutex_unlock(&s->lmu);
+    }
     free((void *)b->reset);
     free((void *)b->writer);
     free(b);
@@ -575,4 +617,62 @@ int nvg_counter_buffer_read(struct nvg_device *d, struct nvg_counter_buffer *b, 
         if (v[1]) out[i] = v[0] & mask_of(s->valid_bits ? s->valid_bits : 64);
     }
     return 0;
+}
+
+/* ---- B5: rebuild (nvg_device_rebuild) -------------------------------------------------------------------------------- */
+/* An event shared with another process (imported, or its fd given out) names a payload that process also holds: a new
+ * semaphore here would no longer be the one it signals or waits on. Such a device stays lost. */
+static int sdev_can(struct nvg_device *d, void *p, char *why, size_t n)
+{
+    (void)d;
+    struct sdev *s = p;
+    int ok = 1;
+    pthread_mutex_lock(&s->lmu);
+    for (struct nvg_event *e = s->events; e && ok; e = e->enext) ok = !e->tl.foreign && !e->shared_out;
+    pthread_mutex_unlock(&s->lmu);
+    if (!ok) nvg_say(why, n, "an event is shared with another process");
+    return ok;
+}
+static void sdev_detach(struct nvg_device *d, void *p)
+{
+    struct sdev *s = p;
+    pthread_mutex_lock(&s->lmu);
+    for (struct nvg_event *e = s->events; e; e = e->enext) {
+        /* the value it will have again: what was signaled (a command buffer that the loss ended never signals in
+         * Metal either; waiters on it would wait forever on the new device too, so the largest value given wins) */
+        uint64_t v = 0;
+        if (d->qf.GetSemaphoreCounterValue(d->dev, e->tl.sem, &v)) v = 0;
+        uint64_t pend = atomic_load(&e->tl.pending);
+        atomic_store(&e->tl.pending, v > pend ? v : pend);
+        d->qf.DestroySemaphore(d->dev, e->tl.sem, NULL);
+        e->tl.sem = VK_NULL_HANDLE;
+    }
+    for (struct nvg_counter_buffer *b = s->counters; b; b = b->bnext) { s->f.DestroyQueryPool(d->dev, b->pool, NULL); b->pool = VK_NULL_HANDLE; }
+    pthread_mutex_unlock(&s->lmu);
+    pthread_mutex_lock(&s->mu);
+    s->queue_ready = 0;              /* nvg_pq_set_sync again on the new device */
+    s->clk.calibrated = 0;
+    pthread_mutex_unlock(&s->mu);
+}
+static int sdev_attach(struct nvg_device *d, void *p)
+{
+    struct sdev *s = p;
+    sdev_load(d, s);
+    int bad = 0;
+    pthread_mutex_lock(&s->lmu);
+    for (struct nvg_event *e = s->events; e && !bad; e = e->enext) {
+        VkExportSemaphoreCreateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO, NULL, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkSemaphoreTypeCreateInfo t = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, e->exportable ? &ex : NULL,
+                                        VK_SEMAPHORE_TYPE_TIMELINE, atomic_load(&e->tl.pending) };
+        VkSemaphoreCreateInfo ci = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &t, 0 };
+        if (d->qf.CreateSemaphore(d->dev, &ci, NULL, &e->tl.sem)) { e->tl.sem = VK_NULL_HANDLE; bad = 1; }
+    }
+    for (struct nvg_counter_buffer *b = s->counters; b && !bad; b = b->bnext) {
+        VkQueryPoolCreateInfo ci = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, b->count, 0 };
+        if (s->f.CreateQueryPool(d->dev, &ci, NULL, &b->pool)) { b->pool = VK_NULL_HANDLE; bad = 1; break; }
+        for (uint32_t i = 0; i < b->count; i++) { atomic_store(&b->reset[i], 0); atomic_store(&b->writer[i], 0); }   /* never written on this device */
+    }
+    pthread_mutex_unlock(&s->lmu);
+    if (bad) return -1;
+    return sdev(d) ? 0 : -1;         /* the queue's sync functions on the new device */
 }

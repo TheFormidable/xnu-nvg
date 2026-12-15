@@ -2092,11 +2092,12 @@ int nvg_blit_fill_buffer(struct nvg_cmd *c, const struct nvg_buffer *dst, uint64
 }
 
 /* ---- B5: rebuild after a device loss (nvg_device.h) ------------------------------------------------------------------ */
-void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, void (*detach)(struct nvg_device *, void *), int (*attach)(struct nvg_device *, void *))
+void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, int (*can)(struct nvg_device *, void *, char *, size_t),
+                         void (*detach)(struct nvg_device *, void *), int (*attach)(struct nvg_device *, void *))
 {
     if (slot < 0 || slot >= NVG_EXT_SLOTS) return;
     pthread_mutex_lock(&d->mu);
-    d->ext_detach[slot] = detach; d->ext_attach[slot] = attach;
+    d->ext_can[slot] = can; d->ext_detach[slot] = detach; d->ext_attach[slot] = attach;
     pthread_mutex_unlock(&d->mu);
 }
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t, uint64_t, uint64_t)) { d->cpu_rebind = fn; }
@@ -2135,6 +2136,8 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     pthread_mutex_unlock(&d->mu);
     if (open) { nvg_say(why, why_len, "a command buffer is still being recorded"); return -1; }
     if (slot >= 0) { nvg_say(why, why_len, "package slot %d cannot be rebuilt", slot); return -1; }
+    for (int i = 0; i < NVG_EXT_SLOTS; i++)
+        if (d->ext[i] && d->ext_can[i] && !d->ext_can[i](d, d->ext[i], why, why_len)) return -1;
     PFN_vkGetMemoryFdKHR get_fd = (PFN_vkGetMemoryFdKHR)d->gdpa(d->dev, "vkGetMemoryFdKHR");
     if (!get_fd) { nvg_say(why, why_len, "no vkGetMemoryFdKHR"); return -1; }
     /* 1. what is still queued ends in error; every deferred release runs (they name objects of the lost device) */

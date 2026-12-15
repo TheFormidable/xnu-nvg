@@ -204,6 +204,7 @@ struct nvg_device {
      * the new one (nvg_dev_ext_rebuild). A slot with state and no hooks keeps the device lost. */
     void (*ext_detach[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     int (*ext_attach[NVG_EXT_SLOTS])(struct nvg_device *, void *);
+    int (*ext_can[NVG_EXT_SLOTS])(struct nvg_device *, void *, char *, size_t);
     /* the new mapping of host-visible memory at the app's old CPU address (nvg_device_set_cpu_rebind) */
     int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
 };
@@ -292,8 +293,10 @@ int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void 
 void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *));
 /* B5: a package's rebuild hooks for its slot (nvg_device_rebuild): detach(d, state) with the lost device still there,
  * destroys every Vulkan object the package made on it, keeping its own structs; attach(d, state) on the new device makes
- * them again (0, or -1: the device stays lost). Registered once, with the state. */
-void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, void (*detach)(struct nvg_device *, void *), int (*attach)(struct nvg_device *, void *));
+ * them again (0, or -1: the device stays lost); can (optional), asked before anything is destroyed: 0 when the state
+ * cannot be made again honestly (why says what), the device then stays lost as it is. Registered once, with the state. */
+void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, int (*can)(struct nvg_device *, void *, char *, size_t),
+                         void (*detach)(struct nvg_device *, void *), int (*attach)(struct nvg_device *, void *));
 /* a package's per-command-buffer state (no lock: a command buffer is encoded by one thread at a time) */
 void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), void (*release)(struct nvg_cmd *, void *));
 /* size bytes of this command buffer's upload memory (host visible, coherent, kept until it completes; usable as uniform, storage, vertex, index, indirect and transfer source/destination), aligned to align
