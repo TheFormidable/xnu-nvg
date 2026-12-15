@@ -1,0 +1,2469 @@
+{
+  "air_to_nir_route" : "UNVERIFIED: run with --driver-log (the plugin's per-function log)",
+  "argument_buffer_tier" : 0,
+  "complete" : true,
+  "counters_end" : {
+
+  },
+  "device" : {
+    "argument_buffer_tier" : 0,
+    "barycentric_coords" : true,
+    "bc_textures" : true,
+    "counter_sampling" : {
+      "blit" : true,
+      "dispatch" : true,
+      "draw" : true,
+      "stage" : false,
+      "tile" : false
+    },
+    "counter_sets" : [
+      "timestamp"
+    ],
+    "current_allocated_bytes_start" : 0,
+    "depth24_stencil8" : false,
+    "dynamic_libraries" : false,
+    "families" : [
+      "Mac2",
+      "Common1",
+      "Common2",
+      "Common3"
+    ],
+    "float32_filtering" : false,
+    "function_pointers" : true,
+    "headless" : false,
+    "location" : 0,
+    "location_number" : 1,
+    "low_power" : false,
+    "max_buffer_length" : 1610612733,
+    "max_threadgroup_memory" : 49152,
+    "max_threads_per_threadgroup" : [
+      1024,
+      1024,
+      64
+    ],
+    "max_transfer_rate" : 0,
+    "msaa4" : true,
+    "name" : "NVIDIA GeForce RTX 5050",
+    "programmable_sample_positions" : false,
+    "pull_model_interpolation" : false,
+    "query_texture_lod" : false,
+    "raster_order_groups" : false,
+    "raytracing" : false,
+    "read_write_texture_tier" : 2,
+    "recommended_working_set_bytes" : 6004585268,
+    "registry_id" : "0x100000414",
+    "removable" : false,
+    "unified_memory" : false,
+    "vertex_amplification_2" : false
+  },
+  "driver" : {
+    "boot_args" : "-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 ",
+    "counters_at_start" : {
+
+    },
+    "device_class" : "NVGMTLDevice",
+    "device_class_image" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/NVGMetal",
+    "ioreg" : {
+      "IOClass" : "NVGAccelerator",
+      "IOGLBundleName" : "..\/..\/..\/Library\/GPUBundles\/NVGGL",
+      "MetalPluginClassName" : "NVGMTLDevice",
+      "MetalPluginName" : "..\/..\/..\/Library\/GPUBundles\/NVGMetal",
+      "NVAccelPrimary" : true,
+      "nvga-boot-hold" : "display and Metal armed",
+      "nvga-copy-mode" : "auto",
+      "nvga-copy-stats" : {
+        "page-off-calls" : 13,
+        "page-off-failed" : 0,
+        "page-off-max-ms" : 11,
+        "page-off-mib" : 140,
+        "page-off-ms" : 32,
+        "page-on-calls" : 685,
+        "page-on-failed" : 0,
+        "page-on-max-ms" : 12,
+        "page-on-mib" : 5843,
+        "page-on-ms" : 1670
+      },
+      "nvga-desk" : "display registered before Metal (nvgadesk=1)",
+      "nvga-enable-count" : 5,
+      "nvga-enabled-from" : "displayModeDidChange",
+      "nvga-events" : {
+        "abandoned" : 0,
+        "advanced" : 0,
+        "arm-failed" : 0,
+        "arms" : 0,
+        "bind-failed" : 0,
+        "binds" : 0,
+        "family-writes-refused" : 0,
+        "holds-merged" : 0,
+        "holds-seen" : 0,
+        "map-commits" : 18,
+        "map-failed" : 0,
+        "map-refused-no-plane" : 0,
+        "map-refused-sysmem" : 0,
+        "map-releases" : 14,
+        "map-remaps" : 0,
+        "map-updates" : 0,
+        "merge-full" : 0,
+        "merged" : 0,
+        "mirrors-bound" : 0,
+        "no-event-machine" : 0,
+        "no-resource" : 0,
+        "pairs" : 0,
+        "pump-failed" : 0,
+        "pump-passes" : 0,
+        "reached" : 0,
+        "refused-far" : 0,
+        "refused-full" : 0,
+        "refused-slots" : 0,
+        "retain-failed" : 0,
+        "signals" : 0,
+        "unbinds" : 0,
+        "va-bytes" : 0,
+        "va-map-failed" : 0,
+        "va-maps" : 0,
+        "va-refused" : 0,
+        "va-unmap-failed" : 0,
+        "va-unmaps" : 0,
+        "va-window-failed" : 0,
+        "va-windows" : 0
+      },
+      "nvga-fbreg" : {
+        "again" : 0,
+        "armed" : true,
+        "arms" : 1,
+        "bad-levels" : 0,
+        "count-after" : 1,
+        "count-before" : 1,
+        "duplicates" : 0,
+        "family-fields" : "known",
+        "found-calls" : 1,
+        "heads-piped" : 1,
+        "heads-published" : 1,
+        "heads-registered" : 1,
+        "jumps" : 0,
+        "level" : 3,
+        "levels" : 2,
+        "machine" : true,
+        "other-fb" : 0,
+        "out-of-range" : 0,
+        "pipe-null" : 0,
+        "piped" : 1,
+        "poisoned" : false,
+        "publications" : 1,
+        "redeliveries" : 1,
+        "registered" : 1,
+        "rescans" : 0,
+        "rollback-refused" : 0,
+        "rollbacks" : 0,
+        "status" : "done",
+        "stuck" : 0,
+        "unknown" : 0,
+        "walks" : 2
+      },
+      "nvga-gl" : "nvgl",
+      "nvga-gpu-count" : 1,
+      "nvga-gpu-primary" : true,
+      "nvga-gpu-why" : "only",
+      "nvga-gpusel" : "primary=0x100000414(only) 0x100000414:primary,screen,integrated",
+      "nvga-hold-wakeups" : "callback",
+      "nvga-layout" : "ok: 27 classes, 0 vtables; macOS 24H241 (Darwin 24.6.0)",
+      "nvga-lock-waits" : "locks 23144 contended 343 wait 345 ms longest 23 ms over-100ms 0",
+      "nvga-metal" : true,
+      "nvga-metal-plugin" : "nvgmetal",
+      "nvga-perf" : {
+        "merges" : 371,
+        "merges-written" : 100,
+        "pace-skipped" : 0,
+        "pace-slow-reads" : 0,
+        "pace-stopped" : 0,
+        "rm" : "open",
+        "rm-open-status" : 0,
+        "temperature" : "ok",
+        "temperature-reads" : 369,
+        "temperature-rm-status" : 0,
+        "thermal-discoveries" : 1,
+        "thermal-sensor" : 0,
+        "utilization" : "bad-ring",
+        "utilization-reads" : 93,
+        "utilization-rm-status" : 0,
+        "utilization-samples-averaged" : 0,
+        "vram" : "ok",
+        "vram-reads" : 93,
+        "vram-rm-status" : 0
+      },
+      "nvga-phase" : "A3m",
+      "nvga-present" : {
+        "accel-path" : "IOService:\/AppleACPIPlatformExpert\/PCI0@0\/AppleACPIPCI\/GPP0@1,1\/IOPP\/VGA@0\/NVGAccelerator",
+        "armed" : 1,
+        "armed-by" : "kernel_task (pid 0)",
+        "arms" : 1,
+        "bind-status" : 0,
+        "binds" : 1,
+        "device" : 1,
+        "disarms" : 0,
+        "done-abandoned" : 0,
+        "done-ok" : 714,
+        "flip-not-scanout" : 0,
+        "flip-wait-not-ready" : 0,
+        "flip-waits" : 0,
+        "flip-wrong-size" : 0,
+        "flips" : 714,
+        "forget-retried" : 26,
+        "forget-waits" : 13,
+        "formats" : 42949668863,
+        "head" : 0,
+        "head-ok" : 1,
+        "height" : 1080,
+        "invalidations" : 0,
+        "kapi-import-failed" : 0,
+        "kapi-imports" : 0,
+        "nvgfb-dones" : 714,
+        "nvgfb-flip-cancel-failed" : 0,
+        "nvgfb-flip-cancels" : 0,
+        "nvgfb-flip-refused" : 0,
+        "nvgfb-flips" : 714,
+        "nvgfb-forget-busy" : 0,
+        "nvgfb-forget-parked" : 0,
+        "nvgfb-forgets" : 13,
+        "nvgfb-homes" : 0,
+        "nvgfb-last-flip-status" : 0,
+        "pipe-active" : 1,
+        "pipe-base" : 0,
+        "pipe-from-resource" : 0,
+        "pipe-full" : 0,
+        "pipe-last-refusal" : 0,
+        "pipe-lock-timeouts" : 0,
+        "pipe-no-surface" : 0,
+        "pipe-refused" : 1,
+        "pipe-transactions" : 714,
+        "pipe-txn-mask" : 0,
+        "pipe-txn-multi" : 0,
+        "pipe-txn-p1" : 0,
+        "pipe-txn-planes" : 0,
+        "pipe-txn-slots" : 1,
+        "pipe-wsaa-deferred" : 0,
+        "pipes" : [
+
+        ],
+        "pitch-align" : 256,
+        "plain-allocs" : 175,
+        "plane-pick" : 0,
+        "pool-dropped" : 0,
+        "pool-failed" : 0,
+        "pool-made" : 22,
+        "pool-misses" : 0,
+        "rgb10a2-fourcc" : 0,
+        "root-submits" : 0,
+        "scan-alloc-failed" : 0,
+        "scan-allocs" : 18,
+        "scan-table-full" : 0,
+        "scanout-fourccs" : [
+          "BGRA",
+          "RGBA",
+          "RGhA"
+        ],
+        "sem-import-failed" : 0,
+        "sem-imports" : 0,
+        "swap-presented" : 0,
+        "swap-refused" : 0,
+        "table" : 1,
+        "width" : 1920,
+        "wl-gen-sleeps" : 0,
+        "wl-gen-wakes" : 0,
+        "wl-kicks" : 2194,
+        "wl-passes" : 3079,
+        "wl-timer" : 885
+      },
+      "nvga-present-armed" : true,
+      "nvga-rm" : "open",
+      "nvga-rm-open-status" : 0,
+      "nvga-rm-version" : "620.70.06",
+      "nvga-rmc-carriers" : 32,
+      "nvga-rmc-rm" : "nvgRmNewClient",
+      "nvga-selectors" : {
+        "avconferenced Device2 0" : {
+          "calls" : 1
+        },
+        "avconferenced Device2 2" : {
+          "calls" : 1
+        },
+        "avconferenced Device2 7" : {
+          "calls" : 1
+        },
+        "avconferenced Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "avconferenced open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "avconferenced open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "avconferenced open type 5" : {
+          "calls" : 1
+        },
+        "avconferenced open type 6" : {
+          "calls" : 1
+        },
+        "avconferenced Shared2 9" : {
+          "calls" : 1
+        },
+        "avconferenced Shared2 10" : {
+          "calls" : 1
+        },
+        "Claude Device2 0" : {
+          "calls" : 1
+        },
+        "Claude Device2 2" : {
+          "calls" : 1
+        },
+        "Claude Device2 7" : {
+          "calls" : 1
+        },
+        "Claude Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Claude Helper Device2 0" : {
+          "calls" : 1
+        },
+        "Claude Helper Device2 2" : {
+          "calls" : 1
+        },
+        "Claude Helper Device2 7" : {
+          "calls" : 1
+        },
+        "Claude Helper Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Claude Helper NVGA 1" : {
+          "calls" : 548
+        },
+        "Claude Helper NVGA 2" : {
+          "calls" : 313
+        },
+        "Claude Helper NVGA 3" : {
+          "calls" : 626
+        },
+        "Claude Helper NVGA 4" : {
+          "calls" : 687
+        },
+        "Claude Helper open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "Claude Helper open type 0x4e470100" : {
+          "calls" : 244
+        },
+        "Claude Helper open type 0x4e470101" : {
+          "calls" : 392
+        },
+        "Claude Helper open type 5" : {
+          "calls" : 1
+        },
+        "Claude Helper open type 6" : {
+          "calls" : 1
+        },
+        "Claude Helper Shared2 9" : {
+          "calls" : 1
+        },
+        "Claude Helper Shared2 10" : {
+          "calls" : 1
+        },
+        "Claude open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "Claude open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "Claude open type 5" : {
+          "calls" : 1
+        },
+        "Claude open type 6" : {
+          "calls" : 1
+        },
+        "Claude Shared2 9" : {
+          "calls" : 1
+        },
+        "Claude Shared2 10" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 0" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 2" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 7" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "com.apple.appkit.xp open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "com.apple.appkit.xp open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "com.apple.appkit.xp open type 5" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp open type 6" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Shared2 9" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Shared2 10" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 0" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 2" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 7" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "com.apple.dock.extr open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "com.apple.dock.extr open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "com.apple.dock.extr open type 5" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr open type 6" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Shared2 9" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Shared2 10" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 0" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 2" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 7" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "ControlCenter NVGA 1" : {
+          "calls" : 2
+        },
+        "ControlCenter NVGA 2" : {
+          "calls" : 1
+        },
+        "ControlCenter NVGA 3" : {
+          "calls" : 2
+        },
+        "ControlCenter NVGA 4" : {
+          "calls" : 3
+        },
+        "ControlCenter open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "ControlCenter open type 0x4e470100" : {
+          "calls" : 108
+        },
+        "ControlCenter open type 0x4e470101" : {
+          "calls" : 54
+        },
+        "ControlCenter open type 5" : {
+          "calls" : 1
+        },
+        "ControlCenter open type 6" : {
+          "calls" : 1
+        },
+        "ControlCenter Shared2 9" : {
+          "calls" : 1
+        },
+        "ControlCenter Shared2 10" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 0" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 2" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 7" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "CursorUIViewService open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "CursorUIViewService open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "CursorUIViewService open type 5" : {
+          "calls" : 1
+        },
+        "CursorUIViewService open type 6" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Shared2 9" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Shared2 10" : {
+          "calls" : 1
+        },
+        "Finder Device2 0" : {
+          "calls" : 1
+        },
+        "Finder Device2 2" : {
+          "calls" : 1
+        },
+        "Finder Device2 7" : {
+          "calls" : 1
+        },
+        "Finder Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Finder open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "Finder open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "Finder open type 5" : {
+          "calls" : 1
+        },
+        "Finder open type 6" : {
+          "calls" : 1
+        },
+        "Finder Shared2 9" : {
+          "calls" : 1
+        },
+        "Finder Shared2 10" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 0" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 2" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 7" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Installer Progress open type 5" : {
+          "calls" : 1
+        },
+        "Installer Progress open type 6" : {
+          "calls" : 1
+        },
+        "Installer Progress Shared2 9" : {
+          "calls" : 1
+        },
+        "Installer Progress Shared2 10" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 0" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 2" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 7" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "loginwindow open type 5" : {
+          "calls" : 1
+        },
+        "loginwindow open type 6" : {
+          "calls" : 1
+        },
+        "loginwindow Shared2 9" : {
+          "calls" : 1
+        },
+        "loginwindow Shared2 10" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 0" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 2" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 7" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "mediaanalysisd NVGA 1" : {
+          "calls" : 2
+        },
+        "mediaanalysisd NVGA 4" : {
+          "calls" : 5
+        },
+        "mediaanalysisd open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "mediaanalysisd open type 0x4e470100" : {
+          "calls" : 108
+        },
+        "mediaanalysisd open type 0x4e470101" : {
+          "calls" : 58
+        },
+        "mediaanalysisd open type 5" : {
+          "calls" : 1
+        },
+        "mediaanalysisd open type 6" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Shared2 9" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Shared2 10" : {
+          "calls" : 1
+        },
+        "MetalTest Device2 0" : {
+          "calls" : 2
+        },
+        "MetalTest Device2 2" : {
+          "calls" : 2
+        },
+        "MetalTest Device2 7" : {
+          "calls" : 2
+        },
+        "MetalTest Device2 9" : {
+          "0x00000001" : 2,
+          "calls" : 2
+        },
+        "MetalTest open type 5" : {
+          "calls" : 2
+        },
+        "MetalTest open type 6" : {
+          "calls" : 2
+        },
+        "NotificationCenter Device2 0" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 2" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 7" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "NotificationCenter open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "NotificationCenter open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "NotificationCenter open type 5" : {
+          "calls" : 1
+        },
+        "NotificationCenter open type 6" : {
+          "calls" : 1
+        },
+        "NotificationCenter Shared2 9" : {
+          "calls" : 1
+        },
+        "NotificationCenter Shared2 10" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 0" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 2" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 7" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "SafeEjectGPUService open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "SafeEjectGPUService open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "SafeEjectGPUService open type 5" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService open type 6" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Shared2 9" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Shared2 10" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 0" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 2" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 7" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "SecurityAgent NVGA 1" : {
+          "calls" : 30
+        },
+        "SecurityAgent NVGA 2" : {
+          "calls" : 27
+        },
+        "SecurityAgent NVGA 3" : {
+          "calls" : 54
+        },
+        "SecurityAgent NVGA 4" : {
+          "calls" : 33
+        },
+        "SecurityAgent open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "SecurityAgent open type 0x4e470100" : {
+          "calls" : 98
+        },
+        "SecurityAgent open type 0x4e470101" : {
+          "calls" : 51
+        },
+        "SecurityAgent open type 5" : {
+          "calls" : 1
+        },
+        "SecurityAgent open type 6" : {
+          "calls" : 1
+        },
+        "SecurityAgent Shared2 9" : {
+          "calls" : 1
+        },
+        "SecurityAgent Shared2 10" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 0" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 2" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 7" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Spotlight open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "Spotlight open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "Spotlight open type 5" : {
+          "calls" : 1
+        },
+        "Spotlight open type 6" : {
+          "calls" : 1
+        },
+        "Spotlight Shared2 9" : {
+          "calls" : 1
+        },
+        "Spotlight Shared2 10" : {
+          "calls" : 1
+        },
+        "systemstats open type 33" : {
+          "calls" : 1
+        },
+        "Terminal Device2 0" : {
+          "calls" : 1
+        },
+        "Terminal Device2 2" : {
+          "calls" : 1
+        },
+        "Terminal Device2 7" : {
+          "calls" : 1
+        },
+        "Terminal Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Terminal NVGA 1" : {
+          "calls" : 16
+        },
+        "Terminal NVGA 2" : {
+          "calls" : 12
+        },
+        "Terminal NVGA 3" : {
+          "calls" : 24
+        },
+        "Terminal NVGA 4" : {
+          "calls" : 26
+        },
+        "Terminal open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "Terminal open type 0x4e470100" : {
+          "calls" : 111
+        },
+        "Terminal open type 0x4e470101" : {
+          "calls" : 55
+        },
+        "Terminal open type 5" : {
+          "calls" : 1
+        },
+        "Terminal open type 6" : {
+          "calls" : 1
+        },
+        "Terminal Shared2 9" : {
+          "calls" : 1
+        },
+        "Terminal Shared2 10" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 0" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 2" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 7" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "TextInputMenuAgent open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "TextInputMenuAgent open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "TextInputMenuAgent open type 5" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent open type 6" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Shared2 9" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Shared2 10" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 0" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 2" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 7" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "TextInputSwitcher open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "TextInputSwitcher open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "TextInputSwitcher open type 5" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher open type 6" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Shared2 9" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Shared2 10" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 0" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 2" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 7" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "VTDecoderXPCService open type 0x4e470100" : {
+          "calls" : 67
+        },
+        "VTDecoderXPCService open type 0x4e470101" : {
+          "calls" : 37
+        },
+        "VTDecoderXPCService open type 5" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService open type 6" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Shared2 9" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Shared2 10" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 0" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 2" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 7" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "WallpaperVideoExten NVGA 1" : {
+          "calls" : 5
+        },
+        "WallpaperVideoExten NVGA 2" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten NVGA 3" : {
+          "calls" : 2
+        },
+        "WallpaperVideoExten NVGA 4" : {
+          "calls" : 9
+        },
+        "WallpaperVideoExten open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "WallpaperVideoExten open type 0x4e470100" : {
+          "calls" : 114
+        },
+        "WallpaperVideoExten open type 0x4e470101" : {
+          "calls" : 56
+        },
+        "WallpaperVideoExten open type 5" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten open type 6" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Shared2 9" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Shared2 10" : {
+          "calls" : 1
+        },
+        "WindowServer 2DContext 256" : {
+          "calls" : 8
+        },
+        "WindowServer 2DContext 257" : {
+          "calls" : 14
+        },
+        "WindowServer 2DContext 258" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 0" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 2" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 7" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "WindowServer NVGA 1" : {
+          "calls" : 5755
+        },
+        "WindowServer NVGA 2" : {
+          "calls" : 2084
+        },
+        "WindowServer NVGA 3" : {
+          "calls" : 4168
+        },
+        "WindowServer NVGA 4" : {
+          "calls" : 5944
+        },
+        "WindowServer open type 0" : {
+          "calls" : 12
+        },
+        "WindowServer open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "WindowServer open type 0x4e470100" : {
+          "calls" : 256
+        },
+        "WindowServer open type 0x4e470101" : {
+          "calls" : 40
+        },
+        "WindowServer open type 2" : {
+          "calls" : 1
+        },
+        "WindowServer open type 4" : {
+          "calls" : 2
+        },
+        "WindowServer open type 5" : {
+          "calls" : 1
+        },
+        "WindowServer open type 6" : {
+          "calls" : 1
+        },
+        "WindowServer Shared2 9" : {
+          "calls" : 1
+        },
+        "WindowServer Shared2 10" : {
+          "calls" : 1
+        },
+        "WindowServer Surface 3" : {
+          "calls" : 1
+        },
+        "WindowServer Surface 4" : {
+          "0xe00002cc" : 1,
+          "calls" : 1
+        },
+        "WindowServer Surface 7" : {
+          "0xe00002c2" : 4,
+          "calls" : 12
+        },
+        "WindowServer Surface 17" : {
+          "calls" : 16
+        }
+      },
+      "nvga-selectors-dropped" : 358,
+      "nvga-selectors-total" : 24576,
+      "nvga-slots" : {
+        "cache: bind at grant\/export refused" : 1,
+        "cache: bound at grant\/export" : 193,
+        "cache: deviceCacheForIOSurface" : 6358,
+        "cache: IOSurfaceDeviceCache::setCurrent" : 8795,
+        "cache: only +0x10 moved (an unlock), no page-on" : 6156,
+        "cache: setCurrent's own counter bump absorbed" : 8794,
+        "cache: the device cache's resource is not bound to this plane" : 1,
+        "cache: wired at grant\/export" : 201,
+        "NVGA2DContext::blitCopy" : 1,
+        "NVGAccelerator::configureDevice" : 1,
+        "NVGAccelerator::createKernelGPUTask" : 1,
+        "NVGAccelerator::createUserGPUTask" : 23,
+        "NVGAccelerator::getStampMemory" : 23,
+        "NVGAccelerator::new2DContext" : 1,
+        "NVGAccelerator::newDevice" : 23,
+        "NVGAccelerator::newDisplayMachine" : 1,
+        "NVGAccelerator::newDisplayPipe" : 1,
+        "NVGAccelerator::newEventMachine" : 1,
+        "NVGAccelerator::newMemoryMap" : 16,
+        "NVGAccelerator::newResource" : 204,
+        "NVGAccelerator::newSharedUserClient" : 23,
+        "NVGAccelerator::newSurface" : 12,
+        "NVGAccelerator::newSysMemory" : 205,
+        "NVGAccelerator::newVidMemory" : 207,
+        "NVGAccelerator::populateAccelConfig" : 1,
+        "NVGADisplayMachine::displayModeDidChange" : 4,
+        "NVGADisplayMachine::displayModeWillChange" : 4,
+        "NVGADisplayPipe::displayModeWillChange" : 4,
+        "NVGADisplayPipe::init" : 1,
+        "NVGADisplayPipe::initFramebufferResource" : 4,
+        "NVGADisplayPipe::isTransactionComplete" : 1429,
+        "NVGADisplayPipe::performTransaction" : 715,
+        "NVGAEventMachine::init" : 1,
+        "NVGAMemoryMap::commitIntoGPUPageTable" : 18,
+        "NVGAMemoryMap::releaseFromGPUPageTable" : 14,
+        "NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes" : 193,
+        "NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes refused (a plane NVGA cannot use)" : 1,
+        "NVGAResource::free (bound plane dropped)" : 86,
+        "NVGAResource::pageoff" : 13,
+        "NVGAResource::pageoff: copied" : 13,
+        "NVGAResource::pageoff: waited for the holds with the family's lock let go (2 s at most)" : 2,
+        "NVGAResource::rebuildPagingBuffer (nothing to rebuild: NVGA copies on its own channel)" : 11,
+        "NVGASurface::getDirtyBufferBitsFromPrivateModeBits (0, spec 08 §10)" : 17,
+        "NVGASurface::shapeSurface (spec 08 §10)" : 9,
+        "NVGAVidMemory::allocPhysical (framebuffer resource)" : 4,
+        "NVGAVidMemory::allocPhysical (IOSurface plane)" : 201,
+        "NVGAVidMemory::allocPhysical refused (not an IOSurface plane: no family GPU work, A3m §4)" : 1,
+        "NVGAVidMemory::deallocPhysical" : 97,
+        "rmc: RMT client opened through NVGARMTClient" : 3930,
+        "rmc: RMT client under a carrier" : 3930
+      },
+      "nvga-state" : "started",
+      "nvga-stay-loaded" : "held",
+      "nvga-wsurf" : {
+        "blit-access" : 0,
+        "blit-busy" : 0,
+        "blit-clipped" : 0,
+        "blit-copy" : 1,
+        "blit-copy-rects" : 1,
+        "blit-done" : 0,
+        "blit-done-rects" : 0,
+        "blit-dst-type" : 197184,
+        "blit-empty" : 0,
+        "blit-failed" : 0,
+        "blit-fill" : 0,
+        "blit-fill-rects" : 0,
+        "blit-format" : 0,
+        "blit-geometry" : 0,
+        "blit-last-access" : 0,
+        "blit-last-rm" : 0,
+        "blit-no-core" : 0,
+        "blit-rect0" : 0,
+        "blit-rects-max" : 1,
+        "blit-src-type" : 197184,
+        "blit-unbound" : 0,
+        "blit-unlocked" : 0,
+        "blits" : "off",
+        "copy-from-buffer" : 0,
+        "copy-to-buffer" : 0,
+        "dirty-bits" : 17,
+        "fill-color" : 0,
+        "shape" : 17,
+        "shape-h" : 1,
+        "shape-mask" : 1,
+        "shape-w" : 1,
+        "slot327" : 0,
+        "slot327-presented" : 0,
+        "slot333" : 0,
+        "swap" : 0,
+        "swap-no-resource" : 0,
+        "swap-no-sink" : 0,
+        "swap-presented" : 0,
+        "swap-refused" : 0
+      },
+      "NVGVideoDecode" : true,
+      "pci.device-id" : "0x832d0000",
+      "pci.IOName" : "display",
+      "pci.revision-id" : "0xa1000000",
+      "pci.subsystem-id" : "0x3f8a0000",
+      "pci.vendor-id" : "0xde100000",
+      "PerformanceStatistics" : {
+        "Temperature(C)" : 51,
+        "vramFreeBytes" : 6582632448,
+        "vramUsedBytes" : 1553661952
+      }
+    },
+    "loaded_images" : [
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/NVGMetal",
+        "uuid" : "EC367E19-A479-3606-B89F-756C0B94600D"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/libnvg_vulkan.dylib",
+        "uuid" : "E24930BD-34F6-38CD-9FBB-5EFCFE569CB0"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/libnvg_abi.dylib",
+        "uuid" : "A992AB48-BC55-3848-8F0D-F501E2CAF95F"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/libnvg_tls.dylib",
+        "uuid" : "E14328C4-5456-33CA-9CE8-8E856E6394DC"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/NVGVideoDecoder",
+        "uuid" : "846913C3-8F22-3E1E-B065-32973F8F4FE5"
+      }
+    ],
+    "plugin_build" : "3",
+    "plugin_bundle" : "\/Library\/GPUBundles\/NVGMetal.bundle",
+    "plugin_identifier" : "com.theformidable.xnu-nvg.NVGMetal",
+    "plugin_sha256" : {
+      "libnvg_abi.dylib" : "8f34603419ce07b50d7127c3c18b960fdc96cac43810e5a67597fe4710f54558",
+      "libnvg_nvml.dylib" : "a68c52a0502b963918b2bf189d52ee5893d46f13e721c24d07c55efffa82c137",
+      "libnvg_tls.dylib" : "51b77088e2efaa6ea41ee64f6901989a5318831945000b3048f3408558b15eb9",
+      "libnvg_vulkan.dylib" : "a302b07697392577464ce45929706ce19f1034319ee3aed3419cc924e88a1feb",
+      "nvg-closure-620.70.06.manifest" : "37408c06eda5702bd96b91986498729054b07e1e5d4aa71fe65e487211b13b65",
+      "nvg-optional-builtindlssd.manifest" : "2d024696d07f938ae21fae58ecd3dbde41ce242c8358cabc666b648710994a9d",
+      "nvg-optional-libcuda.manifest" : "0e60eabde6ef9bf38ccfadeaf4178b72de3ae47f9c0453a4fd9397fcea36e37b",
+      "nvg-optional-ngx.manifest" : "d8fb047343a273df0d0b00165550d332eb4cab5e3c8750e617802ee59c9179dc",
+      "nvg-optional-ptxjit.manifest" : "c9ce3c5eea38a1798b4bec7c4626e1bb86077250161360f1257db3f62364bb97",
+      "nvg-optional-rtcore.manifest" : "be8c17f94ebba07a4e8820bd442d791cea45a63eef20e90e9b0fc90293bc2e7d",
+      "NVGMetal" : "1cafefa49bc30ef6648c8f22d72b1c54b2f9d9c2d4a92752256594490fa972d8",
+      "NVGVideoDecoder" : "ac8089e22fea7fb012418871e7bba15f68a963b3f179e690be329485a54b16e0"
+    },
+    "plugin_version" : "0.3"
+  },
+  "driver_env" : {
+    "applied_by_relaunch" : false,
+    "requested" : {
+
+    },
+    "running_as_root" : false,
+    "seen_by_process" : {
+
+    }
+  },
+  "finished" : "2026-12-15T05:56:53Z",
+  "gpu" : "NVIDIA GeForce RTX 5050",
+  "libraries" : {
+    "micro" : {
+      "first_test" : "micro_cb_roundtrip",
+      "functions" : 14,
+      "load_ms" : 0.57240399999136571
+    }
+  },
+  "metal3" : false,
+  "name" : "MetalTest",
+  "options" : {
+    "driver_log" : false,
+    "micro_quick" : false,
+    "only" : [
+
+    ],
+    "require_air_nir" : false,
+    "seed" : null,
+    "suites" : [
+      "micro"
+    ],
+    "test_repeat" : 1,
+    "timeout_ms" : 10000
+  },
+  "os" : "Version 15.8.3 (Build 24H241)",
+  "pipelines" : [
+    {
+      "functions" : [
+        "microNop"
+      ],
+      "kind" : "compute",
+      "ms" : 15.563609999997425,
+      "test" : "micro_cb_roundtrip"
+    },
+    {
+      "functions" : [
+        "microNop"
+      ],
+      "kind" : "compute",
+      "ms" : 0.69915100000798702,
+      "test" : "micro_cb_throughput"
+    },
+    {
+      "functions" : [
+        "microNop"
+      ],
+      "kind" : "compute",
+      "ms" : 0.68714900000486523,
+      "test" : "micro_dispatch_overhead"
+    },
+    {
+      "functions" : [
+        "microVert",
+        "microFrag"
+      ],
+      "kind" : "render",
+      "ms" : 19.816225000002305,
+      "test" : "micro_draw_overhead"
+    },
+    {
+      "functions" : [
+        "microVert",
+        "microFrag"
+      ],
+      "kind" : "render",
+      "ms" : 7.2179170000017621,
+      "test" : "micro_draw_overhead"
+    },
+    {
+      "functions" : [
+        "microVert",
+        "microFragTex"
+      ],
+      "kind" : "render",
+      "ms" : 7.6156130000017583,
+      "test" : "micro_draw_overhead"
+    },
+    {
+      "functions" : [
+        "microCopy4"
+      ],
+      "kind" : "compute",
+      "ms" : 8.7518240000063088,
+      "test" : "micro_bandwidth"
+    },
+    {
+      "functions" : [
+        "microFma32"
+      ],
+      "kind" : "compute",
+      "ms" : 13.615646999998717,
+      "test" : "micro_alu"
+    },
+    {
+      "functions" : [
+        "microFma16"
+      ],
+      "kind" : "compute",
+      "ms" : 21.051401999997324,
+      "test" : "micro_alu"
+    },
+    {
+      "functions" : [
+        "microInt32"
+      ],
+      "kind" : "compute",
+      "ms" : 11.946154999997816,
+      "test" : "micro_alu"
+    },
+    {
+      "functions" : [
+        "microSample"
+      ],
+      "kind" : "compute",
+      "ms" : 26.25370900001144,
+      "test" : "micro_texture_sample"
+    },
+    {
+      "functions" : [
+        "microFull",
+        "microSolid"
+      ],
+      "kind" : "render",
+      "ms" : 11.297288000001572,
+      "test" : "micro_fillrate"
+    },
+    {
+      "functions" : [
+        "microFull",
+        "microSolid"
+      ],
+      "kind" : "render",
+      "ms" : 7.8621549999952549,
+      "test" : "micro_fillrate"
+    },
+    {
+      "functions" : [
+        "microFull",
+        "microSolid"
+      ],
+      "kind" : "render",
+      "ms" : 1.5437050000036834,
+      "test" : "micro_fillrate"
+    },
+    {
+      "functions" : [
+        "microFull",
+        "microSolid"
+      ],
+      "kind" : "render",
+      "ms" : 1.3795569999929285,
+      "test" : "micro_fillrate"
+    },
+    {
+      "functions" : [
+        "microTg"
+      ],
+      "kind" : "compute",
+      "ms" : 12.38977700000396,
+      "test" : "micro_threadgroup_memory"
+    },
+    {
+      "functions" : [
+        "microAtomic"
+      ],
+      "kind" : "compute",
+      "ms" : 7.9714509999903385,
+      "test" : "micro_atomics"
+    },
+    {
+      "functions" : [
+        "microSum"
+      ],
+      "kind" : "compute",
+      "ms" : 10.078512000007322,
+      "test" : "micro_shared_roundtrip"
+    }
+  ],
+  "pipelines_total" : {
+    "count" : 18,
+    "ms" : 185.74084700002277
+  },
+  "raytracing_advertised" : false,
+  "recommended_working_set_bytes" : 6004585268,
+  "registry_id" : "0x100000414",
+  "schema" : 2,
+  "started" : "2026-12-15T05:56:48Z",
+  "summary" : {
+    "fail" : 0,
+    "pass" : 12,
+    "unsupported" : 0
+  },
+  "system" : {
+    "argv" : [
+      "\/Users\/ike\/xnu-nvg-work\/k1\/metaltest-src\/build\/MetalTest",
+      "--libs",
+      "\/Users\/ike\/xnu-nvg-work\/k1\/metaltest-src\/build",
+      "--output",
+      "\/Users\/ike\/xnu-nvg-work\/wt-diario\/k1-results\/todo-20261215-005614\/micro.json",
+      "--micro-only"
+    ],
+    "cpu" : "AMD Ryzen 5 5500                               ",
+    "cpu_cores" : 12,
+    "hw_model" : "MacPro7,1",
+    "low_power_mode" : false,
+    "memory_bytes" : 34359738368,
+    "metaltest" : "0.3",
+    "os" : "Version 15.8.3 (Build 24H241)",
+    "os_build" : "24H241",
+    "thermal_state_start" : 0
+  },
+  "tests" : [
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 4040,
+      "compile_ms" : 16.142675999988569,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 225.58099999999996,
+      "cpu_user_ms" : 288.846,
+      "detail" : "commit to completion handler: empty 58.1 us, one dispatch 68.3 us (p50 of 2000)",
+      "footprint_bytes_delta" : 278110208,
+      "functions" : [
+        "microNop"
+      ],
+      "gpu_ms" : 1.6850879997178936,
+      "metrics" : {
+        "empty_cb_roundtrip_us" : {
+          "ci95_mean" : [
+            58.626861750110585,
+            60.089939087484346
+          ],
+          "ci95_median" : [
+            57.467999999062158,
+            58.610750006846501
+          ],
+          "cv" : 0.26955365416577753,
+          "histogram" : [
+            {
+              "count" : 0,
+              "le_ms" : 0.5
+            },
+            {
+              "count" : 0,
+              "le_ms" : 1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 2
+            },
+            {
+              "count" : 0,
+              "le_ms" : 4
+            },
+            {
+              "count" : 0,
+              "le_ms" : 6.9400000000000004
+            },
+            {
+              "count" : 0,
+              "le_ms" : 8.3300000000000001
+            },
+            {
+              "count" : 0,
+              "le_ms" : 11.1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 16.699999999999999
+            },
+            {
+              "count" : 0,
+              "le_ms" : 25
+            },
+            {
+              "count" : 5,
+              "le_ms" : 33.299999999999997
+            },
+            {
+              "count" : 391,
+              "le_ms" : 50
+            },
+            {
+              "count" : 1599,
+              "le_ms" : 100
+            },
+            {
+              "count" : 5,
+              "le_ms" : "inf"
+            }
+          ],
+          "low1_mean" : 119.9498499991023,
+          "low01_mean" : 350.85249999974621,
+          "max" : 585.74799999769311,
+          "mean" : 59.273628499999177,
+          "min" : 27.281000002403744,
+          "n" : 2000,
+          "over_2x_median" : 1,
+          "over_3x_median" : 1,
+          "p50" : 58.084000003873371,
+          "p90" : 73.188099998515113,
+          "p95" : 77.594050006155143,
+          "p99" : 89.395309993124101,
+          "p999" : 110.21275000517184,
+          "stdev" : 15.977423157839553
+        },
+        "empty_cb_roundtrip_us_p50" : 58.084000003873371,
+        "one_dispatch_gpu_us" : {
+          "ci95_mean" : [
+            0.80510359985872526,
+            0.80620799974173707
+          ],
+          "ci95_median" : [
+            0.79999999513802322,
+            0.79999999513802322
+          ],
+          "cv" : 0.016412868526676685,
+          "histogram" : [
+            {
+              "count" : 0,
+              "le_ms" : 0.5
+            },
+            {
+              "count" : 2000,
+              "le_ms" : 1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 2
+            },
+            {
+              "count" : 0,
+              "le_ms" : 4
+            },
+            {
+              "count" : 0,
+              "le_ms" : 6.9400000000000004
+            },
+            {
+              "count" : 0,
+              "le_ms" : 8.3300000000000001
+            },
+            {
+              "count" : 0,
+              "le_ms" : 11.1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 16.699999999999999
+            },
+            {
+              "count" : 0,
+              "le_ms" : 25
+            },
+            {
+              "count" : 0,
+              "le_ms" : 33.299999999999997
+            },
+            {
+              "count" : 0,
+              "le_ms" : 50
+            },
+            {
+              "count" : 0,
+              "le_ms" : 100
+            },
+            {
+              "count" : 0,
+              "le_ms" : "inf"
+            }
+          ],
+          "low1_mean" : 0.83520001155079626,
+          "low01_mean" : 0.86400000753883432,
+          "max" : 0.89600000308109884,
+          "mean" : 0.80566399994097537,
+          "min" : 0.76799999249033135,
+          "n" : 2000,
+          "over_2x_median" : 0,
+          "over_3x_median" : 0,
+          "p50" : 0.79999999513802322,
+          "p90" : 0.8319999977857151,
+          "p95" : 0.8319999977857151,
+          "p99" : 0.83200001199656981,
+          "p999" : 0.83200001199656981,
+          "stdev" : 0.013223257307707681
+        },
+        "one_dispatch_roundtrip_us" : {
+          "ci95_mean" : [
+            68.64962111231435,
+            69.748251099908884
+          ],
+          "ci95_median" : [
+            67.456999997375533,
+            68.999249995613354
+          ],
+          "cv" : 0.18223202141188097,
+          "histogram" : [
+            {
+              "count" : 0,
+              "le_ms" : 0.5
+            },
+            {
+              "count" : 0,
+              "le_ms" : 1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 2
+            },
+            {
+              "count" : 0,
+              "le_ms" : 4
+            },
+            {
+              "count" : 0,
+              "le_ms" : 6.9400000000000004
+            },
+            {
+              "count" : 0,
+              "le_ms" : 8.3300000000000001
+            },
+            {
+              "count" : 0,
+              "le_ms" : 11.1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 16.699999999999999
+            },
+            {
+              "count" : 0,
+              "le_ms" : 25
+            },
+            {
+              "count" : 0,
+              "le_ms" : 33.299999999999997
+            },
+            {
+              "count" : 73,
+              "le_ms" : 50
+            },
+            {
+              "count" : 1894,
+              "le_ms" : 100
+            },
+            {
+              "count" : 33,
+              "le_ms" : "inf"
+            }
+          ],
+          "low1_mean" : 114.45315000091796,
+          "low01_mean" : 134.45250000950182,
+          "max" : 140.00300000770949,
+          "mean" : 69.184760499832919,
+          "min" : 34.765000003972091,
+          "n" : 2000,
+          "over_2x_median" : 1,
+          "over_3x_median" : 0,
+          "p50" : 68.303500003821682,
+          "p90" : 85.17200000496814,
+          "p95" : 90.063500008545816,
+          "p99" : 104.0905400100746,
+          "p999" : 127.5103930126497,
+          "stdev" : 12.607678756781409
+        },
+        "one_dispatch_roundtrip_us_p50" : 68.303500003821682
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microNop"
+          ],
+          "kind" : "compute",
+          "ms" : 15.563609999997425,
+          "test" : "micro_cb_roundtrip"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_cb_roundtrip",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 388.08898299999419
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 3,
+      "compile_ms" : 0.70321900001727045,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 152.23000000000002,
+      "cpu_user_ms" : 470.23799999999994,
+      "detail" : "69214 command buffers\/s (one small dispatch each, 5000 per run, median of 3)",
+      "footprint_bytes_delta" : 11497472,
+      "functions" : [
+        "microNop"
+      ],
+      "gpu_ms" : 0.0024640000049203081,
+      "metrics" : {
+        "command_buffers_per_s" : 69214.244596088727,
+        "command_buffers_per_s_runs" : [
+          62556.100310759284,
+          69214.244596088727,
+          69240.363282022663
+        ]
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microNop"
+          ],
+          "kind" : "compute",
+          "ms" : 0.69915100000798702,
+          "test" : "micro_cb_throughput"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_cb_throughput",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 225.29094399999303
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 12,
+      "compile_ms" : 0.6939120000024559,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 20.466999999999985,
+      "cpu_user_ms" : 480.32799999999997,
+      "detail" : "20000 dispatches of 64 threads: serial: GPU 1.21 us, CPU encode 1.94 us per dispatch; concurrent: GPU 1.22 us, CPU encode 1.91 us per dispatch",
+      "footprint_bytes_delta" : 41529344,
+      "functions" : [
+        "microNop"
+      ],
+      "gpu_ms" : 291.83417600002315,
+      "metrics" : {
+        "concurrent_cpu_encode_us_per_dispatch" : 1.9106875249999575,
+        "concurrent_gpu_us_per_dispatch" : 1.215420800000544,
+        "serial_cpu_encode_us_per_dispatch" : 1.9394376500004,
+        "serial_gpu_us_per_dispatch" : 1.2141120000002559
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microNop"
+          ],
+          "kind" : "compute",
+          "ms" : 0.68714900000486523,
+          "test" : "micro_dispatch_overhead"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_dispatch_overhead",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 780.4432259999885
+    },
+    {
+      "allocated_bytes_delta" : 1048576,
+      "command_buffers" : 18,
+      "compile_ms" : 34.664540999991004,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 18.992999999999938,
+      "cpu_user_ms" : 265.75799999999981,
+      "detail" : "20000 small triangles per pass: same_pso: GPU 0.15 us, CPU 0.33 us; pso_switch: GPU 0.17 us, CPU 0.94 us; texture_switch: GPU 0.15 us, CPU 0.60 us",
+      "footprint_bytes_delta" : 36286464,
+      "functions" : [
+        "microFrag",
+        "microFragTex",
+        "microVert"
+      ],
+      "gpu_ms" : 56.134528000029604,
+      "metrics" : {
+        "pso_switch_cpu_encode_us_per_draw" : 0.93558067499980102,
+        "pso_switch_gpu_us_per_draw" : 0.17097759999984419,
+        "same_pso_cpu_encode_us_per_draw" : 0.33476987499998356,
+        "same_pso_gpu_us_per_draw" : 0.14542720000036979,
+        "texture_switch_cpu_encode_us_per_draw" : 0.59695507500036915,
+        "texture_switch_gpu_us_per_draw" : 0.15135680000000207
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microVert",
+            "microFrag"
+          ],
+          "kind" : "render",
+          "ms" : 19.816225000002305,
+          "test" : "micro_draw_overhead"
+        },
+        {
+          "functions" : [
+            "microVert",
+            "microFrag"
+          ],
+          "kind" : "render",
+          "ms" : 7.2179170000017621,
+          "test" : "micro_draw_overhead"
+        },
+        {
+          "functions" : [
+            "microVert",
+            "microFragTex"
+          ],
+          "kind" : "render",
+          "ms" : 7.6156130000017583,
+          "test" : "micro_draw_overhead"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_draw_overhead",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 332.34914299999946
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 46,
+      "compile_ms" : 8.7561020000139251,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 350.80900000000008,
+      "cpu_user_ms" : 129.94100000000026,
+      "detail" : "256 MB: upload 6.7 GB\/s, readback 6.6, VRAM copy 295.6 (read+write), fill 311.8, compute copy 300.2",
+      "footprint_bytes_delta" : 163840,
+      "functions" : [
+        "microCopy4"
+      ],
+      "gpu_ms" : 809.34332800008235,
+      "metrics" : {
+        "blit_copy_vram_gbps_read_plus_write" : 295.60250898588021,
+        "blit_fill_vram_gbps" : 311.79779958312815,
+        "compute_copy_vram_gbps_read_plus_write" : 300.24725294416237,
+        "readback_vram_to_host_gbps" : 6.5965030373319333,
+        "upload_host_to_vram_gbps" : 6.6703970896654861
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microCopy4"
+          ],
+          "kind" : "compute",
+          "ms" : 8.7518240000063088,
+          "test" : "micro_bandwidth"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_bandwidth",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 1279.1012110000011
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 12,
+      "compile_ms" : 46.62599699999555,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 10.592000000000098,
+      "cpu_user_ms" : 216.81200000000035,
+      "detail" : "FP32 14727 GFLOPS (fma fused, bit-exact), FP16 673 GFLOPS, INT32 30248 G mad\/s",
+      "footprint_bytes_delta" : 3989504,
+      "functions" : [
+        "microFma16",
+        "microFma32",
+        "microInt32"
+      ],
+      "gpu_ms" : 431.17094400001577,
+      "metrics" : {
+        "fp16_gflops" : 673.33209838524022,
+        "fp32_fma_exact_fraction" : 1,
+        "fp32_gflops" : 14727.150612405252,
+        "int32_gmads_per_s" : 30247.95267346533
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microFma32"
+          ],
+          "kind" : "compute",
+          "ms" : 13.615646999998717,
+          "test" : "micro_alu"
+        },
+        {
+          "functions" : [
+            "microFma16"
+          ],
+          "kind" : "compute",
+          "ms" : 21.051401999997324,
+          "test" : "micro_alu"
+        },
+        {
+          "functions" : [
+            "microInt32"
+          ],
+          "kind" : "compute",
+          "ms" : 11.946154999997816,
+          "test" : "micro_alu"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_alu",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 540.15960300000734
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 7,
+      "compile_ms" : 26.256775000016205,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 11.801999999999907,
+      "cpu_user_ms" : 53.560999999999694,
+      "detail" : "18.3 G bilinear RGBA8 samples\/s (2048x2048, 16 per thread)",
+      "footprint_bytes_delta" : 72445952,
+      "functions" : [
+        "microSample"
+      ],
+      "gpu_ms" : 24.50774400000455,
+      "metrics" : {
+        "bilinear_gsamples_per_s" : 18.324059835080416
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microSample"
+          ],
+          "kind" : "compute",
+          "ms" : 26.25370900001144,
+          "test" : "micro_texture_sample"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_texture_sample",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 89.338374999992084
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 16,
+      "compile_ms" : 22.102853999982472,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 7.0750000000000455,
+      "cpu_user_ms" : 24.572000000000116,
+      "detail" : "Gpixels\/s at 3840x2160, 100 full-screen layers: rgba8 94.1, rgba8+blend 94.1, rgba16f 47.1, rgba16f+blend 47.1",
+      "footprint_bytes_delta" : 901120,
+      "functions" : [
+        "microFull",
+        "microSolid"
+      ],
+      "gpu_ms" : 211.44441600003461,
+      "metrics" : {
+        "rgba8_blend_gpixels_per_s" : 94.134737606717778,
+        "rgba8_gpixels_per_s" : 94.140207892991597,
+        "rgba16f_blend_gpixels_per_s" : 47.079080868129196,
+        "rgba16f_gpixels_per_s" : 47.078054760922463
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microFull",
+            "microSolid"
+          ],
+          "kind" : "render",
+          "ms" : 11.297288000001572,
+          "test" : "micro_fillrate"
+        },
+        {
+          "functions" : [
+            "microFull",
+            "microSolid"
+          ],
+          "kind" : "render",
+          "ms" : 7.8621549999952549,
+          "test" : "micro_fillrate"
+        },
+        {
+          "functions" : [
+            "microFull",
+            "microSolid"
+          ],
+          "kind" : "render",
+          "ms" : 1.5437050000036834,
+          "test" : "micro_fillrate"
+        },
+        {
+          "functions" : [
+            "microFull",
+            "microSolid"
+          ],
+          "kind" : "render",
+          "ms" : 1.3795569999929285,
+          "test" : "micro_fillrate"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_fillrate",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 240.88847700000042
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 4,
+      "compile_ms" : 12.392812999998569,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 3.8179999999999836,
+      "cpu_user_ms" : 24.317000000000007,
+      "detail" : "949 G threadgroup float reads\/s",
+      "footprint_bytes_delta" : 16789504,
+      "functions" : [
+        "microTg"
+      ],
+      "gpu_ms" : 9.0479039999991073,
+      "metrics" : {
+        "threadgroup_greads_per_s" : 949.46115646406668
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microTg"
+          ],
+          "kind" : "compute",
+          "ms" : 12.38977700000396,
+          "test" : "micro_threadgroup_memory"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_threadgroup_memory",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 36.940601999987848
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 12,
+      "compile_ms" : 7.9747069999866653,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.5650000000000546,
+      "cpu_user_ms" : 16.035999999999603,
+      "detail" : "G atomic adds\/s: 1 address 0.84, 32 addresses 0.60, 1024 addresses 1.66",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "microAtomic"
+      ],
+      "gpu_ms" : 58.227295999984108,
+      "metrics" : {
+        "atomic_add_g_per_s_spread_1" : 0.83529509231006094,
+        "atomic_add_g_per_s_spread_32" : 0.6015567631079598,
+        "atomic_add_g_per_s_spread_1024" : 1.6555766073050273
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microAtomic"
+          ],
+          "kind" : "compute",
+          "ms" : 7.9714509999903385,
+          "test" : "micro_atomics"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_atomics",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 75.909017999991192
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 159,
+      "compile_ms" : 10.081958000009763,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 10.616999999999962,
+      "cpu_user_ms" : 86.233999999999924,
+      "detail" : "CPU writes, GPU sums, CPU reads (p50): 64 KB 0.118 ms, 1024 KB 0.353 ms, 16384 KB 3.589 ms",
+      "footprint_bytes_delta" : 1433600,
+      "functions" : [
+        "microSum"
+      ],
+      "gpu_ms" : 143.21689600001264,
+      "metrics" : {
+        "roundtrip_64KB_ms" : {
+          "ci95_mean" : [
+            0.11828984349938401,
+            0.12653820750098385
+          ],
+          "ci95_median" : [
+            0.11510600001201965,
+            0.12236000000848435
+          ],
+          "cv" : 0.12356055243455877,
+          "histogram" : [
+            {
+              "count" : 50,
+              "le_ms" : 0.5
+            },
+            {
+              "count" : 0,
+              "le_ms" : 1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 2
+            },
+            {
+              "count" : 0,
+              "le_ms" : 4
+            },
+            {
+              "count" : 0,
+              "le_ms" : 6.9400000000000004
+            },
+            {
+              "count" : 0,
+              "le_ms" : 8.3300000000000001
+            },
+            {
+              "count" : 0,
+              "le_ms" : 11.1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 16.699999999999999
+            },
+            {
+              "count" : 0,
+              "le_ms" : 25
+            },
+            {
+              "count" : 0,
+              "le_ms" : 33.299999999999997
+            },
+            {
+              "count" : 0,
+              "le_ms" : 50
+            },
+            {
+              "count" : 0,
+              "le_ms" : 100
+            },
+            {
+              "count" : 0,
+              "le_ms" : "inf"
+            }
+          ],
+          "low1_mean" : 0.15558199999213684,
+          "low01_mean" : 0.15558199999213684,
+          "max" : 0.15558199999213684,
+          "mean" : 0.1222794400001294,
+          "min" : 0.10163099999772385,
+          "n" : 50,
+          "over_2x_median" : 0,
+          "over_3x_median" : 0,
+          "p50" : 0.11769050000293646,
+          "p90" : 0.14580260000075215,
+          "p95" : 0.15239604999442233,
+          "p99" : 0.1555378999914683,
+          "p999" : 0.15557758999207,
+          "stdev" : 0.015108915157804471
+        },
+        "roundtrip_1024KB_ms" : {
+          "ci95_mean" : [
+            0.35189379699972051,
+            0.36096890500056905
+          ],
+          "ci95_median" : [
+            0.3493060000037076,
+            0.35715999999956694
+          ],
+          "cv" : 0.045661133526352329,
+          "histogram" : [
+            {
+              "count" : 50,
+              "le_ms" : 0.5
+            },
+            {
+              "count" : 0,
+              "le_ms" : 1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 2
+            },
+            {
+              "count" : 0,
+              "le_ms" : 4
+            },
+            {
+              "count" : 0,
+              "le_ms" : 6.9400000000000004
+            },
+            {
+              "count" : 0,
+              "le_ms" : 8.3300000000000001
+            },
+            {
+              "count" : 0,
+              "le_ms" : 11.1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 16.699999999999999
+            },
+            {
+              "count" : 0,
+              "le_ms" : 25
+            },
+            {
+              "count" : 0,
+              "le_ms" : 33.299999999999997
+            },
+            {
+              "count" : 0,
+              "le_ms" : 50
+            },
+            {
+              "count" : 0,
+              "le_ms" : 100
+            },
+            {
+              "count" : 0,
+              "le_ms" : "inf"
+            }
+          ],
+          "low1_mean" : 0.41139100000145845,
+          "low01_mean" : 0.41139100000145845,
+          "max" : 0.41139100000145845,
+          "mean" : 0.35614780000003521,
+          "min" : 0.32804599999508355,
+          "n" : 50,
+          "over_2x_median" : 0,
+          "over_3x_median" : 0,
+          "p50" : 0.35299200000008568,
+          "p90" : 0.37676929999579445,
+          "p95" : 0.38568560000567226,
+          "p99" : 0.40485684999628574,
+          "p999" : 0.41073758500094121,
+          "stdev" : 0.016262112250918233
+        },
+        "roundtrip_16384KB_ms" : {
+          "ci95_mean" : [
+            3.592568135999791,
+            3.6248103745005644
+          ],
+          "ci95_median" : [
+            3.5730309999926249,
+            3.604760999995051
+          ],
+          "cv" : 0.017045039701351572,
+          "histogram" : [
+            {
+              "count" : 0,
+              "le_ms" : 0.5
+            },
+            {
+              "count" : 0,
+              "le_ms" : 1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 2
+            },
+            {
+              "count" : 50,
+              "le_ms" : 4
+            },
+            {
+              "count" : 0,
+              "le_ms" : 6.9400000000000004
+            },
+            {
+              "count" : 0,
+              "le_ms" : 8.3300000000000001
+            },
+            {
+              "count" : 0,
+              "le_ms" : 11.1
+            },
+            {
+              "count" : 0,
+              "le_ms" : 16.699999999999999
+            },
+            {
+              "count" : 0,
+              "le_ms" : 25
+            },
+            {
+              "count" : 0,
+              "le_ms" : 33.299999999999997
+            },
+            {
+              "count" : 0,
+              "le_ms" : 50
+            },
+            {
+              "count" : 0,
+              "le_ms" : 100
+            },
+            {
+              "count" : 0,
+              "le_ms" : "inf"
+            }
+          ],
+          "low1_mean" : 3.7664130000048317,
+          "low01_mean" : 3.7664130000048317,
+          "max" : 3.7664130000048317,
+          "mean" : 3.6078547800000522,
+          "min" : 3.5270349999918835,
+          "n" : 50,
+          "over_2x_median" : 0,
+          "over_3x_median" : 0,
+          "p50" : 3.5893269999942277,
+          "p90" : 3.7190535000030649,
+          "p95" : 3.7484937000008358,
+          "p99" : 3.7626728300043033,
+          "p999" : 3.7660389830047789,
+          "stdev" : 0.061496027961811937
+        }
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "microSum"
+          ],
+          "kind" : "compute",
+          "ms" : 10.078512000007322,
+          "test" : "micro_shared_roundtrip"
+        }
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_shared_roundtrip",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 238.45184799999697
+    },
+    {
+      "allocated_bytes_delta" : 7340032,
+      "command_buffers" : 7,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 63.253999999999905,
+      "cpu_user_ms" : 89.595999999999549,
+      "detail" : "4096x4096 RGBA8: replaceRegion 6.37 GB\/s (CPU time), buffer-to-texture blit 6.68 GB\/s (GPU time)",
+      "footprint_bytes_delta" : 201338880,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 69.650655999993205,
+      "metrics" : {
+        "blit_buffer_to_texture_gbps" : 6.6792960016332081,
+        "replace_region_gbps_cpu" : 6.3666366275692337
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "micro",
+      "test" : "micro_texture_upload",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 240.47254799999064
+    }
+  ],
+  "version" : "0.3"
+}

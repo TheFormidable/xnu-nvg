@@ -1,0 +1,6 @@
+funciones:      221
+run OK sin fallos: 206  con fallo de ejecución: 0  sin pipeline: 14  otros/skip: 1
+Xid durante la prueba: 0
+WindowServer 159 -> 159
+reinicios del arnés: 0
+/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261215-005837

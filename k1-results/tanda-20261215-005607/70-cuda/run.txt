@@ -1,0 +1,13 @@
+rc=4
+WindowServer before: 159 Tue Dec 15 00:55:07 2026    
+WindowServer after:  159 Tue Dec 15 00:55:07 2026    
+gauges before: nvrm_kmap_live=absent nvrm_dma_live_bytes=absent nvrmfb_vram_mapped_bytes=absent nvrm_fence_live=absent nvaccel_res_new=absent nvaccel_res_free=absent 
+gauges after:  nvrm_kmap_live=absent nvrm_dma_live_bytes=absent nvrmfb_vram_mapped_bytes=absent nvrm_fence_live=absent nvaccel_res_new=absent nvaccel_res_free=absent 
+OPTIONAL P0_loaded {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"deferred","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x0","load_ms":0.0,"triggers":0,"refused_calls":{},"error":""},{"slot":"rtcore","name":"libnvidia-rtcore.so.620.70.06","s
+OPTIONAL after_cuda_dlopen {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11e5c7000","load_ms":245.3,"triggers":1,"refused_calls":{},"error":""},{"slot":"rtcore","name":"libnvidia-rtcore.
+NVG_OPTIONAL_REFUSED shm_open
+NVG_OPTIONAL_REFUSED timerfd_create
+OPTIONAL after_cuInit {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11e5c7000","load_ms":245.3,"triggers":1,"refused_calls":{"timerfd_create":1,"shm_open":1},"error":""},{"slot":"rtcore"
+RT_PROBE CUDA_REFUSED cuDevicePrimaryCtxRetain(&ctx, dev) = 801 (CUDA_ERROR_NOT_SUPPORTED)
+OPTIONAL final {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11e5c7000","load_ms":245.3,"triggers":1,"refused_calls":{"timerfd_create":1,"shm_open":1},"error":""},{"slot":"rtcore","name"
+RT_PROBE DONE rc=4

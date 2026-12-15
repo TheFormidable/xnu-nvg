@@ -1,0 +1,4036 @@
+{
+  "air_to_nir_counts" : {
+    "air_nir" : 0,
+    "spirv" : 0,
+    "unknown" : 53
+  },
+  "air_to_nir_route" : "UNVERIFIED: the driver log was not found (release plugin without NVMTL_PROCESS_ENV=1, or a root process)",
+  "argument_buffer_tier" : 0,
+  "complete" : true,
+  "counters_end" : {
+
+  },
+  "device" : {
+    "argument_buffer_tier" : 0,
+    "barycentric_coords" : true,
+    "bc_textures" : true,
+    "counter_sampling" : {
+      "blit" : true,
+      "dispatch" : true,
+      "draw" : true,
+      "stage" : false,
+      "tile" : false
+    },
+    "counter_sets" : [
+      "timestamp"
+    ],
+    "current_allocated_bytes_start" : 0,
+    "depth24_stencil8" : false,
+    "dynamic_libraries" : false,
+    "families" : [
+      "Mac2",
+      "Common1",
+      "Common2",
+      "Common3"
+    ],
+    "float32_filtering" : false,
+    "function_pointers" : true,
+    "headless" : false,
+    "location" : 0,
+    "location_number" : 1,
+    "low_power" : false,
+    "max_buffer_length" : 1610612733,
+    "max_threadgroup_memory" : 49152,
+    "max_threads_per_threadgroup" : [
+      1024,
+      1024,
+      64
+    ],
+    "max_transfer_rate" : 0,
+    "msaa4" : true,
+    "name" : "NVIDIA GeForce RTX 5050",
+    "programmable_sample_positions" : false,
+    "pull_model_interpolation" : false,
+    "query_texture_lod" : false,
+    "raster_order_groups" : false,
+    "raytracing" : false,
+    "read_write_texture_tier" : 2,
+    "recommended_working_set_bytes" : 6003759514,
+    "registry_id" : "0x100000414",
+    "removable" : false,
+    "unified_memory" : false,
+    "vertex_amplification_2" : false
+  },
+  "driver" : {
+    "boot_args" : "-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 ",
+    "counters_at_start" : {
+
+    },
+    "device_class" : "NVGMTLDevice",
+    "device_class_image" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/NVGMetal",
+    "ioreg" : {
+      "IOClass" : "NVGAccelerator",
+      "IOGLBundleName" : "..\/..\/..\/Library\/GPUBundles\/NVGGL",
+      "MetalPluginClassName" : "NVGMTLDevice",
+      "MetalPluginName" : "..\/..\/..\/Library\/GPUBundles\/NVGMetal",
+      "NVAccelPrimary" : true,
+      "nvga-boot-hold" : "display and Metal armed",
+      "nvga-copy-mode" : "auto",
+      "nvga-copy-stats" : {
+        "page-off-calls" : 13,
+        "page-off-failed" : 0,
+        "page-off-max-ms" : 11,
+        "page-off-mib" : 140,
+        "page-off-ms" : 32,
+        "page-on-calls" : 685,
+        "page-on-failed" : 0,
+        "page-on-max-ms" : 12,
+        "page-on-mib" : 5843,
+        "page-on-ms" : 1670
+      },
+      "nvga-desk" : "display registered before Metal (nvgadesk=1)",
+      "nvga-enable-count" : 5,
+      "nvga-enabled-from" : "displayModeDidChange",
+      "nvga-events" : {
+        "abandoned" : 0,
+        "advanced" : 0,
+        "arm-failed" : 0,
+        "arms" : 0,
+        "bind-failed" : 0,
+        "binds" : 0,
+        "family-writes-refused" : 0,
+        "holds-merged" : 0,
+        "holds-seen" : 0,
+        "map-commits" : 18,
+        "map-failed" : 0,
+        "map-refused-no-plane" : 0,
+        "map-refused-sysmem" : 0,
+        "map-releases" : 14,
+        "map-remaps" : 0,
+        "map-updates" : 0,
+        "merge-full" : 0,
+        "merged" : 0,
+        "mirrors-bound" : 0,
+        "no-event-machine" : 0,
+        "no-resource" : 0,
+        "pairs" : 0,
+        "pump-failed" : 0,
+        "pump-passes" : 0,
+        "reached" : 0,
+        "refused-far" : 0,
+        "refused-full" : 0,
+        "refused-slots" : 0,
+        "retain-failed" : 0,
+        "signals" : 0,
+        "unbinds" : 0,
+        "va-bytes" : 0,
+        "va-map-failed" : 0,
+        "va-maps" : 0,
+        "va-refused" : 0,
+        "va-unmap-failed" : 0,
+        "va-unmaps" : 0,
+        "va-window-failed" : 0,
+        "va-windows" : 0
+      },
+      "nvga-fbreg" : {
+        "again" : 0,
+        "armed" : true,
+        "arms" : 1,
+        "bad-levels" : 0,
+        "count-after" : 1,
+        "count-before" : 1,
+        "duplicates" : 0,
+        "family-fields" : "known",
+        "found-calls" : 1,
+        "heads-piped" : 1,
+        "heads-published" : 1,
+        "heads-registered" : 1,
+        "jumps" : 0,
+        "level" : 3,
+        "levels" : 2,
+        "machine" : true,
+        "other-fb" : 0,
+        "out-of-range" : 0,
+        "pipe-null" : 0,
+        "piped" : 1,
+        "poisoned" : false,
+        "publications" : 1,
+        "redeliveries" : 1,
+        "registered" : 1,
+        "rescans" : 0,
+        "rollback-refused" : 0,
+        "rollbacks" : 0,
+        "status" : "done",
+        "stuck" : 0,
+        "unknown" : 0,
+        "walks" : 2
+      },
+      "nvga-gl" : "nvgl",
+      "nvga-gpu-count" : 1,
+      "nvga-gpu-primary" : true,
+      "nvga-gpu-why" : "only",
+      "nvga-gpusel" : "primary=0x100000414(only) 0x100000414:primary,screen,integrated",
+      "nvga-hold-wakeups" : "callback",
+      "nvga-layout" : "ok: 27 classes, 0 vtables; macOS 24H241 (Darwin 24.6.0)",
+      "nvga-lock-waits" : "locks 23144 contended 343 wait 345 ms longest 23 ms over-100ms 0",
+      "nvga-metal" : true,
+      "nvga-metal-plugin" : "nvgmetal",
+      "nvga-perf" : {
+        "merges" : 311,
+        "merges-written" : 81,
+        "pace-skipped" : 0,
+        "pace-slow-reads" : 0,
+        "pace-stopped" : 0,
+        "rm" : "open",
+        "rm-open-status" : 0,
+        "temperature" : "ok",
+        "temperature-reads" : 309,
+        "temperature-rm-status" : 0,
+        "thermal-discoveries" : 1,
+        "thermal-sensor" : 0,
+        "utilization" : "bad-ring",
+        "utilization-reads" : 78,
+        "utilization-rm-status" : 0,
+        "utilization-samples-averaged" : 0,
+        "vram" : "ok",
+        "vram-reads" : 78,
+        "vram-rm-status" : 0
+      },
+      "nvga-phase" : "A3m",
+      "nvga-present" : {
+        "accel-path" : "IOService:\/AppleACPIPlatformExpert\/PCI0@0\/AppleACPIPCI\/GPP0@1,1\/IOPP\/VGA@0\/NVGAccelerator",
+        "armed" : 1,
+        "armed-by" : "kernel_task (pid 0)",
+        "arms" : 1,
+        "bind-status" : 0,
+        "binds" : 1,
+        "device" : 1,
+        "disarms" : 0,
+        "done-abandoned" : 0,
+        "done-ok" : 714,
+        "flip-not-scanout" : 0,
+        "flip-wait-not-ready" : 0,
+        "flip-waits" : 0,
+        "flip-wrong-size" : 0,
+        "flips" : 714,
+        "forget-retried" : 26,
+        "forget-waits" : 13,
+        "formats" : 42949668863,
+        "head" : 0,
+        "head-ok" : 1,
+        "height" : 1080,
+        "invalidations" : 0,
+        "kapi-import-failed" : 0,
+        "kapi-imports" : 0,
+        "nvgfb-dones" : 714,
+        "nvgfb-flip-cancel-failed" : 0,
+        "nvgfb-flip-cancels" : 0,
+        "nvgfb-flip-refused" : 0,
+        "nvgfb-flips" : 714,
+        "nvgfb-forget-busy" : 0,
+        "nvgfb-forget-parked" : 0,
+        "nvgfb-forgets" : 13,
+        "nvgfb-homes" : 0,
+        "nvgfb-last-flip-status" : 0,
+        "pipe-active" : 1,
+        "pipe-base" : 0,
+        "pipe-from-resource" : 0,
+        "pipe-full" : 0,
+        "pipe-last-refusal" : 0,
+        "pipe-lock-timeouts" : 0,
+        "pipe-no-surface" : 0,
+        "pipe-refused" : 1,
+        "pipe-transactions" : 714,
+        "pipe-txn-mask" : 0,
+        "pipe-txn-multi" : 0,
+        "pipe-txn-p1" : 0,
+        "pipe-txn-planes" : 0,
+        "pipe-txn-slots" : 1,
+        "pipe-wsaa-deferred" : 0,
+        "pipes" : [
+
+        ],
+        "pitch-align" : 256,
+        "plain-allocs" : 175,
+        "plane-pick" : 0,
+        "pool-dropped" : 0,
+        "pool-failed" : 0,
+        "pool-made" : 22,
+        "pool-misses" : 0,
+        "rgb10a2-fourcc" : 0,
+        "root-submits" : 0,
+        "scan-alloc-failed" : 0,
+        "scan-allocs" : 18,
+        "scan-table-full" : 0,
+        "scanout-fourccs" : [
+          "BGRA",
+          "RGBA",
+          "RGhA"
+        ],
+        "sem-import-failed" : 0,
+        "sem-imports" : 0,
+        "swap-presented" : 0,
+        "swap-refused" : 0,
+        "table" : 1,
+        "width" : 1920,
+        "wl-gen-sleeps" : 0,
+        "wl-gen-wakes" : 0,
+        "wl-kicks" : 2194,
+        "wl-passes" : 3079,
+        "wl-timer" : 885
+      },
+      "nvga-present-armed" : true,
+      "nvga-rm" : "open",
+      "nvga-rm-open-status" : 0,
+      "nvga-rm-version" : "620.70.06",
+      "nvga-rmc-carriers" : 32,
+      "nvga-rmc-rm" : "nvgRmNewClient",
+      "nvga-selectors" : {
+        "avconferenced Device2 0" : {
+          "calls" : 1
+        },
+        "avconferenced Device2 2" : {
+          "calls" : 1
+        },
+        "avconferenced Device2 7" : {
+          "calls" : 1
+        },
+        "avconferenced Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "avconferenced open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "avconferenced open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "avconferenced open type 5" : {
+          "calls" : 1
+        },
+        "avconferenced open type 6" : {
+          "calls" : 1
+        },
+        "avconferenced Shared2 9" : {
+          "calls" : 1
+        },
+        "avconferenced Shared2 10" : {
+          "calls" : 1
+        },
+        "Claude Device2 0" : {
+          "calls" : 1
+        },
+        "Claude Device2 2" : {
+          "calls" : 1
+        },
+        "Claude Device2 7" : {
+          "calls" : 1
+        },
+        "Claude Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Claude Helper Device2 0" : {
+          "calls" : 1
+        },
+        "Claude Helper Device2 2" : {
+          "calls" : 1
+        },
+        "Claude Helper Device2 7" : {
+          "calls" : 1
+        },
+        "Claude Helper Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Claude Helper NVGA 1" : {
+          "calls" : 548
+        },
+        "Claude Helper NVGA 2" : {
+          "calls" : 313
+        },
+        "Claude Helper NVGA 3" : {
+          "calls" : 626
+        },
+        "Claude Helper NVGA 4" : {
+          "calls" : 683
+        },
+        "Claude Helper open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "Claude Helper open type 0x4e470100" : {
+          "calls" : 243
+        },
+        "Claude Helper open type 0x4e470101" : {
+          "calls" : 391
+        },
+        "Claude Helper open type 5" : {
+          "calls" : 1
+        },
+        "Claude Helper open type 6" : {
+          "calls" : 1
+        },
+        "Claude Helper Shared2 9" : {
+          "calls" : 1
+        },
+        "Claude Helper Shared2 10" : {
+          "calls" : 1
+        },
+        "Claude open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "Claude open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "Claude open type 5" : {
+          "calls" : 1
+        },
+        "Claude open type 6" : {
+          "calls" : 1
+        },
+        "Claude Shared2 9" : {
+          "calls" : 1
+        },
+        "Claude Shared2 10" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 0" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 2" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 7" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "com.apple.appkit.xp open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "com.apple.appkit.xp open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "com.apple.appkit.xp open type 5" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp open type 6" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Shared2 9" : {
+          "calls" : 1
+        },
+        "com.apple.appkit.xp Shared2 10" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 0" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 2" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 7" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "com.apple.dock.extr open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "com.apple.dock.extr open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "com.apple.dock.extr open type 5" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr open type 6" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Shared2 9" : {
+          "calls" : 1
+        },
+        "com.apple.dock.extr Shared2 10" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 0" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 2" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 7" : {
+          "calls" : 1
+        },
+        "ControlCenter Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "ControlCenter NVGA 1" : {
+          "calls" : 2
+        },
+        "ControlCenter NVGA 2" : {
+          "calls" : 1
+        },
+        "ControlCenter NVGA 3" : {
+          "calls" : 2
+        },
+        "ControlCenter NVGA 4" : {
+          "calls" : 3
+        },
+        "ControlCenter open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "ControlCenter open type 0x4e470100" : {
+          "calls" : 108
+        },
+        "ControlCenter open type 0x4e470101" : {
+          "calls" : 54
+        },
+        "ControlCenter open type 5" : {
+          "calls" : 1
+        },
+        "ControlCenter open type 6" : {
+          "calls" : 1
+        },
+        "ControlCenter Shared2 9" : {
+          "calls" : 1
+        },
+        "ControlCenter Shared2 10" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 0" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 2" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 7" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "CursorUIViewService open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "CursorUIViewService open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "CursorUIViewService open type 5" : {
+          "calls" : 1
+        },
+        "CursorUIViewService open type 6" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Shared2 9" : {
+          "calls" : 1
+        },
+        "CursorUIViewService Shared2 10" : {
+          "calls" : 1
+        },
+        "Finder Device2 0" : {
+          "calls" : 1
+        },
+        "Finder Device2 2" : {
+          "calls" : 1
+        },
+        "Finder Device2 7" : {
+          "calls" : 1
+        },
+        "Finder Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Finder open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "Finder open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "Finder open type 5" : {
+          "calls" : 1
+        },
+        "Finder open type 6" : {
+          "calls" : 1
+        },
+        "Finder Shared2 9" : {
+          "calls" : 1
+        },
+        "Finder Shared2 10" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 0" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 2" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 7" : {
+          "calls" : 1
+        },
+        "Installer Progress Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Installer Progress open type 5" : {
+          "calls" : 1
+        },
+        "Installer Progress open type 6" : {
+          "calls" : 1
+        },
+        "Installer Progress Shared2 9" : {
+          "calls" : 1
+        },
+        "Installer Progress Shared2 10" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 0" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 2" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 7" : {
+          "calls" : 1
+        },
+        "loginwindow Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "loginwindow open type 5" : {
+          "calls" : 1
+        },
+        "loginwindow open type 6" : {
+          "calls" : 1
+        },
+        "loginwindow Shared2 9" : {
+          "calls" : 1
+        },
+        "loginwindow Shared2 10" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 0" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 2" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 7" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "mediaanalysisd NVGA 1" : {
+          "calls" : 2
+        },
+        "mediaanalysisd NVGA 4" : {
+          "calls" : 5
+        },
+        "mediaanalysisd open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "mediaanalysisd open type 0x4e470100" : {
+          "calls" : 108
+        },
+        "mediaanalysisd open type 0x4e470101" : {
+          "calls" : 58
+        },
+        "mediaanalysisd open type 5" : {
+          "calls" : 1
+        },
+        "mediaanalysisd open type 6" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Shared2 9" : {
+          "calls" : 1
+        },
+        "mediaanalysisd Shared2 10" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 0" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 2" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 7" : {
+          "calls" : 1
+        },
+        "NotificationCenter Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "NotificationCenter open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "NotificationCenter open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "NotificationCenter open type 5" : {
+          "calls" : 1
+        },
+        "NotificationCenter open type 6" : {
+          "calls" : 1
+        },
+        "NotificationCenter Shared2 9" : {
+          "calls" : 1
+        },
+        "NotificationCenter Shared2 10" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 0" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 2" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 7" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "SafeEjectGPUService open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "SafeEjectGPUService open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "SafeEjectGPUService open type 5" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService open type 6" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Shared2 9" : {
+          "calls" : 1
+        },
+        "SafeEjectGPUService Shared2 10" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 0" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 2" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 7" : {
+          "calls" : 1
+        },
+        "SecurityAgent Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "SecurityAgent NVGA 1" : {
+          "calls" : 30
+        },
+        "SecurityAgent NVGA 2" : {
+          "calls" : 27
+        },
+        "SecurityAgent NVGA 3" : {
+          "calls" : 54
+        },
+        "SecurityAgent NVGA 4" : {
+          "calls" : 33
+        },
+        "SecurityAgent open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "SecurityAgent open type 0x4e470100" : {
+          "calls" : 98
+        },
+        "SecurityAgent open type 0x4e470101" : {
+          "calls" : 51
+        },
+        "SecurityAgent open type 5" : {
+          "calls" : 1
+        },
+        "SecurityAgent open type 6" : {
+          "calls" : 1
+        },
+        "SecurityAgent Shared2 9" : {
+          "calls" : 1
+        },
+        "SecurityAgent Shared2 10" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 0" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 2" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 7" : {
+          "calls" : 1
+        },
+        "Spotlight Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Spotlight open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "Spotlight open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "Spotlight open type 5" : {
+          "calls" : 1
+        },
+        "Spotlight open type 6" : {
+          "calls" : 1
+        },
+        "Spotlight Shared2 9" : {
+          "calls" : 1
+        },
+        "Spotlight Shared2 10" : {
+          "calls" : 1
+        },
+        "systemstats open type 33" : {
+          "calls" : 1
+        },
+        "Terminal Device2 0" : {
+          "calls" : 1
+        },
+        "Terminal Device2 2" : {
+          "calls" : 1
+        },
+        "Terminal Device2 7" : {
+          "calls" : 1
+        },
+        "Terminal Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "Terminal NVGA 1" : {
+          "calls" : 16
+        },
+        "Terminal NVGA 2" : {
+          "calls" : 12
+        },
+        "Terminal NVGA 3" : {
+          "calls" : 24
+        },
+        "Terminal NVGA 4" : {
+          "calls" : 26
+        },
+        "Terminal open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "Terminal open type 0x4e470100" : {
+          "calls" : 111
+        },
+        "Terminal open type 0x4e470101" : {
+          "calls" : 55
+        },
+        "Terminal open type 5" : {
+          "calls" : 1
+        },
+        "Terminal open type 6" : {
+          "calls" : 1
+        },
+        "Terminal Shared2 9" : {
+          "calls" : 1
+        },
+        "Terminal Shared2 10" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 0" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 2" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 7" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "TextInputMenuAgent open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "TextInputMenuAgent open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "TextInputMenuAgent open type 5" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent open type 6" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Shared2 9" : {
+          "calls" : 1
+        },
+        "TextInputMenuAgent Shared2 10" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 0" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 2" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 7" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "TextInputSwitcher open type 0x4e470100" : {
+          "calls" : 105
+        },
+        "TextInputSwitcher open type 0x4e470101" : {
+          "calls" : 52
+        },
+        "TextInputSwitcher open type 5" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher open type 6" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Shared2 9" : {
+          "calls" : 1
+        },
+        "TextInputSwitcher Shared2 10" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 0" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 2" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 7" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "VTDecoderXPCService open type 0x4e470100" : {
+          "calls" : 67
+        },
+        "VTDecoderXPCService open type 0x4e470101" : {
+          "calls" : 37
+        },
+        "VTDecoderXPCService open type 5" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService open type 6" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Shared2 9" : {
+          "calls" : 1
+        },
+        "VTDecoderXPCService Shared2 10" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 0" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 2" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 7" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "WallpaperVideoExten NVGA 1" : {
+          "calls" : 5
+        },
+        "WallpaperVideoExten NVGA 2" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten NVGA 3" : {
+          "calls" : 2
+        },
+        "WallpaperVideoExten NVGA 4" : {
+          "calls" : 9
+        },
+        "WallpaperVideoExten open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "WallpaperVideoExten open type 0x4e470100" : {
+          "calls" : 114
+        },
+        "WallpaperVideoExten open type 0x4e470101" : {
+          "calls" : 56
+        },
+        "WallpaperVideoExten open type 5" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten open type 6" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Shared2 9" : {
+          "calls" : 1
+        },
+        "WallpaperVideoExten Shared2 10" : {
+          "calls" : 1
+        },
+        "WindowServer 2DContext 256" : {
+          "calls" : 8
+        },
+        "WindowServer 2DContext 257" : {
+          "calls" : 14
+        },
+        "WindowServer 2DContext 258" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 0" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 2" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 7" : {
+          "calls" : 1
+        },
+        "WindowServer Device2 9" : {
+          "0x00000001" : 1,
+          "calls" : 1
+        },
+        "WindowServer NVGA 1" : {
+          "calls" : 5754
+        },
+        "WindowServer NVGA 2" : {
+          "calls" : 2084
+        },
+        "WindowServer NVGA 3" : {
+          "calls" : 4168
+        },
+        "WindowServer NVGA 4" : {
+          "calls" : 5941
+        },
+        "WindowServer open type 0" : {
+          "calls" : 12
+        },
+        "WindowServer open type 0x4e470001" : {
+          "calls" : 2
+        },
+        "WindowServer open type 0x4e470100" : {
+          "calls" : 256
+        },
+        "WindowServer open type 0x4e470101" : {
+          "calls" : 40
+        },
+        "WindowServer open type 2" : {
+          "calls" : 1
+        },
+        "WindowServer open type 4" : {
+          "calls" : 2
+        },
+        "WindowServer open type 5" : {
+          "calls" : 1
+        },
+        "WindowServer open type 6" : {
+          "calls" : 1
+        },
+        "WindowServer Shared2 9" : {
+          "calls" : 1
+        },
+        "WindowServer Shared2 10" : {
+          "calls" : 1
+        },
+        "WindowServer Surface 3" : {
+          "calls" : 1
+        },
+        "WindowServer Surface 4" : {
+          "0xe00002cc" : 1,
+          "calls" : 1
+        },
+        "WindowServer Surface 7" : {
+          "0xe00002c2" : 4,
+          "calls" : 12
+        },
+        "WindowServer Surface 17" : {
+          "calls" : 16
+        }
+      },
+      "nvga-selectors-dropped" : 0,
+      "nvga-selectors-total" : 24196,
+      "nvga-slots" : {
+        "cache: bind at grant\/export refused" : 1,
+        "cache: bound at grant\/export" : 193,
+        "cache: deviceCacheForIOSurface" : 6357,
+        "cache: IOSurfaceDeviceCache::setCurrent" : 8794,
+        "cache: only +0x10 moved (an unlock), no page-on" : 6155,
+        "cache: setCurrent's own counter bump absorbed" : 8793,
+        "cache: the device cache's resource is not bound to this plane" : 1,
+        "cache: wired at grant\/export" : 201,
+        "NVGA2DContext::blitCopy" : 1,
+        "NVGAccelerator::configureDevice" : 1,
+        "NVGAccelerator::createKernelGPUTask" : 1,
+        "NVGAccelerator::createUserGPUTask" : 21,
+        "NVGAccelerator::getStampMemory" : 21,
+        "NVGAccelerator::new2DContext" : 1,
+        "NVGAccelerator::newDevice" : 21,
+        "NVGAccelerator::newDisplayMachine" : 1,
+        "NVGAccelerator::newDisplayPipe" : 1,
+        "NVGAccelerator::newEventMachine" : 1,
+        "NVGAccelerator::newMemoryMap" : 16,
+        "NVGAccelerator::newResource" : 204,
+        "NVGAccelerator::newSharedUserClient" : 21,
+        "NVGAccelerator::newSurface" : 12,
+        "NVGAccelerator::newSysMemory" : 205,
+        "NVGAccelerator::newVidMemory" : 207,
+        "NVGAccelerator::populateAccelConfig" : 1,
+        "NVGADisplayMachine::displayModeDidChange" : 4,
+        "NVGADisplayMachine::displayModeWillChange" : 4,
+        "NVGADisplayPipe::displayModeWillChange" : 4,
+        "NVGADisplayPipe::init" : 1,
+        "NVGADisplayPipe::initFramebufferResource" : 4,
+        "NVGADisplayPipe::isTransactionComplete" : 1429,
+        "NVGADisplayPipe::performTransaction" : 715,
+        "NVGAEventMachine::init" : 1,
+        "NVGAMemoryMap::commitIntoGPUPageTable" : 18,
+        "NVGAMemoryMap::releaseFromGPUPageTable" : 14,
+        "NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes" : 193,
+        "NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes refused (a plane NVGA cannot use)" : 1,
+        "NVGAResource::free (bound plane dropped)" : 86,
+        "NVGAResource::pageoff" : 13,
+        "NVGAResource::pageoff: copied" : 13,
+        "NVGAResource::pageoff: waited for the holds with the family's lock let go (2 s at most)" : 2,
+        "NVGAResource::rebuildPagingBuffer (nothing to rebuild: NVGA copies on its own channel)" : 11,
+        "NVGASurface::getDirtyBufferBitsFromPrivateModeBits (0, spec 08 §10)" : 17,
+        "NVGASurface::shapeSurface (spec 08 §10)" : 9,
+        "NVGAVidMemory::allocPhysical (framebuffer resource)" : 4,
+        "NVGAVidMemory::allocPhysical (IOSurface plane)" : 201,
+        "NVGAVidMemory::allocPhysical refused (not an IOSurface plane: no family GPU work, A3m §4)" : 1,
+        "NVGAVidMemory::deallocPhysical" : 97,
+        "rmc: RMT client opened through NVGARMTClient" : 3574,
+        "rmc: RMT client under a carrier" : 3574
+      },
+      "nvga-state" : "started",
+      "nvga-stay-loaded" : "held",
+      "nvga-wsurf" : {
+        "blit-access" : 0,
+        "blit-busy" : 0,
+        "blit-clipped" : 0,
+        "blit-copy" : 1,
+        "blit-copy-rects" : 1,
+        "blit-done" : 0,
+        "blit-done-rects" : 0,
+        "blit-dst-type" : 197184,
+        "blit-empty" : 0,
+        "blit-failed" : 0,
+        "blit-fill" : 0,
+        "blit-fill-rects" : 0,
+        "blit-format" : 0,
+        "blit-geometry" : 0,
+        "blit-last-access" : 0,
+        "blit-last-rm" : 0,
+        "blit-no-core" : 0,
+        "blit-rect0" : 0,
+        "blit-rects-max" : 1,
+        "blit-src-type" : 197184,
+        "blit-unbound" : 0,
+        "blit-unlocked" : 0,
+        "blits" : "off",
+        "copy-from-buffer" : 0,
+        "copy-to-buffer" : 0,
+        "dirty-bits" : 17,
+        "fill-color" : 0,
+        "shape" : 17,
+        "shape-h" : 1,
+        "shape-mask" : 1,
+        "shape-w" : 1,
+        "slot327" : 0,
+        "slot327-presented" : 0,
+        "slot333" : 0,
+        "swap" : 0,
+        "swap-no-resource" : 0,
+        "swap-no-sink" : 0,
+        "swap-presented" : 0,
+        "swap-refused" : 0
+      },
+      "NVGVideoDecode" : true,
+      "pci.device-id" : "0x832d0000",
+      "pci.IOName" : "display",
+      "pci.revision-id" : "0xa1000000",
+      "pci.subsystem-id" : "0x3f8a0000",
+      "pci.vendor-id" : "0xde100000",
+      "PerformanceStatistics" : {
+        "Temperature(C)" : 49,
+        "vramFreeBytes" : 6704070656,
+        "vramUsedBytes" : 1432223744
+      }
+    },
+    "loaded_images" : [
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/NVGMetal",
+        "uuid" : "EC367E19-A479-3606-B89F-756C0B94600D"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/libnvg_vulkan.dylib",
+        "uuid" : "E24930BD-34F6-38CD-9FBB-5EFCFE569CB0"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/libnvg_abi.dylib",
+        "uuid" : "A992AB48-BC55-3848-8F0D-F501E2CAF95F"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/libnvg_tls.dylib",
+        "uuid" : "E14328C4-5456-33CA-9CE8-8E856E6394DC"
+      },
+      {
+        "path" : "\/Library\/GPUBundles\/NVGMetal.bundle\/Contents\/MacOS\/NVGVideoDecoder",
+        "uuid" : "846913C3-8F22-3E1E-B065-32973F8F4FE5"
+      }
+    ],
+    "plugin_build" : "3",
+    "plugin_bundle" : "\/Library\/GPUBundles\/NVGMetal.bundle",
+    "plugin_identifier" : "com.theformidable.xnu-nvg.NVGMetal",
+    "plugin_sha256" : {
+      "libnvg_abi.dylib" : "8f34603419ce07b50d7127c3c18b960fdc96cac43810e5a67597fe4710f54558",
+      "libnvg_nvml.dylib" : "a68c52a0502b963918b2bf189d52ee5893d46f13e721c24d07c55efffa82c137",
+      "libnvg_tls.dylib" : "51b77088e2efaa6ea41ee64f6901989a5318831945000b3048f3408558b15eb9",
+      "libnvg_vulkan.dylib" : "a302b07697392577464ce45929706ce19f1034319ee3aed3419cc924e88a1feb",
+      "nvg-closure-620.70.06.manifest" : "37408c06eda5702bd96b91986498729054b07e1e5d4aa71fe65e487211b13b65",
+      "nvg-optional-builtindlssd.manifest" : "2d024696d07f938ae21fae58ecd3dbde41ce242c8358cabc666b648710994a9d",
+      "nvg-optional-libcuda.manifest" : "0e60eabde6ef9bf38ccfadeaf4178b72de3ae47f9c0453a4fd9397fcea36e37b",
+      "nvg-optional-ngx.manifest" : "d8fb047343a273df0d0b00165550d332eb4cab5e3c8750e617802ee59c9179dc",
+      "nvg-optional-ptxjit.manifest" : "c9ce3c5eea38a1798b4bec7c4626e1bb86077250161360f1257db3f62364bb97",
+      "nvg-optional-rtcore.manifest" : "be8c17f94ebba07a4e8820bd442d791cea45a63eef20e90e9b0fc90293bc2e7d",
+      "NVGMetal" : "1cafefa49bc30ef6648c8f22d72b1c54b2f9d9c2d4a92752256594490fa972d8",
+      "NVGVideoDecoder" : "ac8089e22fea7fb012418871e7bba15f68a963b3f179e690be329485a54b16e0"
+    },
+    "plugin_version" : "0.3"
+  },
+  "driver_env" : {
+    "applied_by_relaunch" : true,
+    "requested" : {
+      "NVMTL_LOG_PATH" : "\/Users\/ike\/xnu-nvg-work\/wt-diario\/k1-results\/todo-20261215-005614\/tests.driver.log"
+    },
+    "running_as_root" : false,
+    "seen_by_process" : {
+      "NVMTL_LOG_PATH" : "\/Users\/ike\/xnu-nvg-work\/wt-diario\/k1-results\/todo-20261215-005614\/tests.driver.log",
+      "NVMTL_PROCESS_ENV" : "1"
+    }
+  },
+  "driver_log" : {
+    "compute_roads" : {
+      "air_nir" : -1,
+      "air_nir_variants" : -1,
+      "refused_then_spirv" : -1,
+      "spirv" : -1,
+      "spirv_variants" : -1
+    },
+    "found" : false,
+    "functions" : {
+
+    },
+    "lines_of_this_process" : 0,
+    "path" : "\/Users\/ike\/xnu-nvg-work\/wt-diario\/k1-results\/todo-20261215-005614\/tests.driver.log",
+    "render_roads" : {
+      "air_nir" : -1,
+      "refused_then_spirv" : -1,
+      "spirv" : -1
+    },
+    "road_line" : "",
+    "road_on" : null,
+    "warnings" : [
+
+    ]
+  },
+  "finished" : "2026-12-15T05:56:40Z",
+  "gpu" : "NVIDIA GeForce RTX 5050",
+  "libraries" : {
+    "argument" : {
+      "first_test" : "argument_buffer_texture_sampler",
+      "functions" : 1,
+      "load_ms" : 0.18750200000067707
+    },
+    "compute2" : {
+      "first_test" : "dispatch_nonuniform_shapes",
+      "functions" : 10,
+      "load_ms" : 0.34476700000232086
+    },
+    "core" : {
+      "first_test" : "integer_controlflow_phi_bitops",
+      "functions" : 10,
+      "load_ms" : 0.36340099999506492
+    },
+    "math" : {
+      "first_test" : "math_precision",
+      "functions" : 4,
+      "load_ms" : 0.1752180000039516
+    },
+    "mesh" : {
+      "first_test" : "mesh_shader",
+      "functions" : 2,
+      "load_ms" : 0.18579800000588875
+    },
+    "raster2" : {
+      "first_test" : "vertex_descriptor_instancing",
+      "functions" : 12,
+      "load_ms" : 0.4130040000018198
+    },
+    "simd" : {
+      "first_test" : "simd_reduction_shuffle",
+      "functions" : 1,
+      "load_ms" : 0.18637999999918975
+    },
+    "simd2" : {
+      "first_test" : "simd_permute_vote_quad",
+      "functions" : 1,
+      "load_ms" : 0.17395599999872502
+    },
+    "special" : {
+      "first_test" : "function_constants",
+      "functions" : 1,
+      "load_ms" : 0.16480899999442045
+    },
+    "tess" : {
+      "first_test" : "tessellation_quad",
+      "functions" : 3,
+      "load_ms" : 0.1719230000016978
+    },
+    "textures2" : {
+      "first_test" : "texture_formats_sampling",
+      "functions" : 8,
+      "load_ms" : 0.32428800000343472
+    },
+    "visible" : {
+      "first_test" : "visible_function_table",
+      "functions" : 3,
+      "load_ms" : 0.24141300001065247
+    }
+  },
+  "metal3" : false,
+  "name" : "MetalTest",
+  "options" : {
+    "driver_log" : true,
+    "micro_quick" : false,
+    "only" : [
+      "integer_controlflow_phi_bitops",
+      "float_matrix_half_math",
+      "threadgroup_memory_barriers",
+      "device_atomics",
+      "simd_reduction_shuffle",
+      "storage_texture_write_read",
+      "function_constants",
+      "argument_buffer_texture_sampler",
+      "raster_basic",
+      "raster_blend",
+      "raster_depth_stencil",
+      "raster_msaa",
+      "raster_indirect",
+      "raster_icb",
+      "raster_indexed",
+      "heap_blit_fence",
+      "hardware_ray_intersection",
+      "mesh_shader",
+      "texture_array_mipmaps",
+      "compute_pipeline_reflection",
+      "shared_event_cross_queue",
+      "mps_matrix_multiply",
+      "math_precision",
+      "half_conversion_math",
+      "int32_library",
+      "int64_math",
+      "simd_permute_vote_quad",
+      "dispatch_nonuniform_shapes",
+      "hazard_untracked_heap_barriers",
+      "shared_event_wait_before_signal",
+      "concurrent_queues",
+      "texture_buffer_offsets",
+      "buffer_offsets_packed",
+      "managed_buffer_sync",
+      "vertex_descriptor_instancing",
+      "points_lines_strips",
+      "discard_depth_export",
+      "mrt8_formats",
+      "dual_source_blend",
+      "programmable_sample_positions",
+      "vertex_amplification_layers",
+      "raster_order_groups",
+      "tessellation_quad",
+      "texture_formats_sampling",
+      "sampler_address_lod_compare",
+      "cube_and_volume_textures",
+      "visible_function_table",
+      "binary_archive"
+    ],
+    "require_air_nir" : false,
+    "seed" : null,
+    "suites" : [
+      "tests"
+    ],
+    "test_repeat" : 1,
+    "timeout_ms" : 10000
+  },
+  "os" : "Version 15.8.3 (Build 24H241)",
+  "pipelines" : [
+    {
+      "functions" : [
+        "integerOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 29.808406000011018,
+      "test" : "integer_controlflow_phi_bitops"
+    },
+    {
+      "functions" : [
+        "floatOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 15.044875999999931,
+      "test" : "float_matrix_half_math"
+    },
+    {
+      "functions" : [
+        "groupOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 9.286617000005208,
+      "test" : "threadgroup_memory_barriers"
+    },
+    {
+      "functions" : [
+        "atomicOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 9.3222739999910118,
+      "test" : "device_atomics"
+    },
+    {
+      "functions" : [
+        "simdOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 9.169116999997641,
+      "test" : "simd_reduction_shuffle"
+    },
+    {
+      "functions" : [
+        "textureWrite"
+      ],
+      "kind" : "compute",
+      "ms" : 7.9932919999992009,
+      "test" : "storage_texture_write_read"
+    },
+    {
+      "functions" : [
+        "textureRead"
+      ],
+      "kind" : "compute",
+      "ms" : 8.1205900000059046,
+      "test" : "storage_texture_write_read"
+    },
+    {
+      "functions" : [
+        "specialize"
+      ],
+      "kind" : "compute",
+      "ms" : 7.6224360000051092,
+      "test" : "function_constants"
+    },
+    {
+      "functions" : [
+        "argumentOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 9.5833439999987604,
+      "test" : "argument_buffer_texture_sampler"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 18.164606999998796,
+      "test" : "raster_basic"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 7.0627859999949578,
+      "test" : "raster_blend"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 7.5681840000033844,
+      "test" : "raster_depth_stencil"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 7.2642639999976382,
+      "test" : "raster_msaa"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 1.3844559999997728,
+      "test" : "raster_indirect"
+    },
+    {
+      "functions" : [
+        "makeIndirect"
+      ],
+      "kind" : "compute",
+      "ms" : 7.304759999999078,
+      "test" : "raster_indirect"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 1.4192519999924116,
+      "test" : "raster_icb"
+    },
+    {
+      "functions" : [
+        "testVert",
+        "testFrag"
+      ],
+      "kind" : "render",
+      "ms" : 1.2384620000084396,
+      "test" : "raster_indexed"
+    },
+    {
+      "functions" : [
+        "meshTriangle",
+        "meshFrag"
+      ],
+      "kind" : "mesh",
+      "ms" : 0.032039999990956858,
+      "test" : "mesh_shader"
+    },
+    {
+      "functions" : [
+        "arrayMipOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 8.8058160000073258,
+      "test" : "texture_array_mipmaps"
+    },
+    {
+      "functions" : [
+        "integerOracle"
+      ],
+      "kind" : "compute+reflection",
+      "ms" : 1.1555269999953452,
+      "test" : "compute_pipeline_reflection"
+    },
+    {
+      "functions" : [
+        "mathOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 7.7717160000029253,
+      "test" : "math_precision"
+    },
+    {
+      "functions" : [
+        "halfOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 8.7019609999988461,
+      "test" : "half_conversion_math"
+    },
+    {
+      "functions" : [
+        "int32Oracle"
+      ],
+      "kind" : "compute",
+      "ms" : 12.807399999990594,
+      "test" : "int32_library"
+    },
+    {
+      "functions" : [
+        "int64Oracle"
+      ],
+      "kind" : "compute",
+      "ms" : 13.672112000000197,
+      "test" : "int64_math"
+    },
+    {
+      "functions" : [
+        "simdOps"
+      ],
+      "kind" : "compute",
+      "ms" : 16.99126699999033,
+      "test" : "simd_permute_vote_quad"
+    },
+    {
+      "functions" : [
+        "dispatchShape"
+      ],
+      "kind" : "compute",
+      "ms" : 10.402379999999539,
+      "test" : "dispatch_nonuniform_shapes"
+    },
+    {
+      "functions" : [
+        "bigGrid"
+      ],
+      "kind" : "compute",
+      "ms" : 9.0214200000045821,
+      "test" : "dispatch_nonuniform_shapes"
+    },
+    {
+      "functions" : [
+        "makeDispatchArgs"
+      ],
+      "kind" : "compute",
+      "ms" : 7.8086949999997159,
+      "test" : "dispatch_nonuniform_shapes"
+    },
+    {
+      "functions" : [
+        "indirectTarget"
+      ],
+      "kind" : "compute",
+      "ms" : 8.240734999999404,
+      "test" : "dispatch_nonuniform_shapes"
+    },
+    {
+      "functions" : [
+        "hazardWrite"
+      ],
+      "kind" : "compute",
+      "ms" : 8.6797389999992447,
+      "test" : "hazard_untracked_heap_barriers"
+    },
+    {
+      "functions" : [
+        "hazardRead"
+      ],
+      "kind" : "compute",
+      "ms" : 8.9517889999988256,
+      "test" : "hazard_untracked_heap_barriers"
+    },
+    {
+      "functions" : [
+        "integerOracle"
+      ],
+      "kind" : "compute",
+      "ms" : 0.76369200000772253,
+      "test" : "concurrent_queues"
+    },
+    {
+      "functions" : [
+        "texBufferWrite"
+      ],
+      "kind" : "compute",
+      "ms" : 7.5177289999992354,
+      "test" : "texture_buffer_offsets"
+    },
+    {
+      "functions" : [
+        "texBufferRead"
+      ],
+      "kind" : "compute",
+      "ms" : 8.3073610000137705,
+      "test" : "texture_buffer_offsets"
+    },
+    {
+      "functions" : [
+        "packedReads"
+      ],
+      "kind" : "compute",
+      "ms" : 8.8475639999960549,
+      "test" : "buffer_offsets_packed"
+    },
+    {
+      "functions" : [
+        "incr"
+      ],
+      "kind" : "compute",
+      "ms" : 7.6325050000014016,
+      "test" : "managed_buffer_sync"
+    },
+    {
+      "functions" : [
+        "stageInVert",
+        "stageInFrag"
+      ],
+      "kind" : "render",
+      "ms" : 11.395002000004752,
+      "test" : "vertex_descriptor_instancing"
+    },
+    {
+      "functions" : [
+        "primVert",
+        "primFrag"
+      ],
+      "kind" : "render",
+      "ms" : 11.246572999996715,
+      "test" : "points_lines_strips"
+    },
+    {
+      "functions" : [
+        "primVert",
+        "primFrag"
+      ],
+      "kind" : "render",
+      "ms" : 1.1847620000044117,
+      "test" : "points_lines_strips"
+    },
+    {
+      "functions" : [
+        "primVert",
+        "primFrag"
+      ],
+      "kind" : "render",
+      "ms" : 1.0149729999975534,
+      "test" : "points_lines_strips"
+    },
+    {
+      "functions" : [
+        "fullTri",
+        "discardDepthFrag"
+      ],
+      "kind" : "render",
+      "ms" : 21.633634000012535,
+      "test" : "discard_depth_export"
+    },
+    {
+      "functions" : [
+        "fullTri",
+        "solidFrag"
+      ],
+      "kind" : "render",
+      "ms" : 10.473753999991459,
+      "test" : "discard_depth_export"
+    },
+    {
+      "functions" : [
+        "fullTri",
+        "mrt8Frag"
+      ],
+      "kind" : "render",
+      "ms" : 8.1900909999967553,
+      "test" : "mrt8_formats"
+    },
+    {
+      "functions" : [
+        "fullTri",
+        "dualFrag"
+      ],
+      "kind" : "render",
+      "ms" : 16.833050000001094,
+      "test" : "dual_source_blend"
+    },
+    {
+      "functions" : [
+        "tessFactors"
+      ],
+      "kind" : "compute",
+      "ms" : 8.4741330000106245,
+      "test" : "tessellation_quad"
+    },
+    {
+      "functions" : [
+        "tessVert",
+        "tessFrag"
+      ],
+      "kind" : "render",
+      "ms" : 14.149047000013525,
+      "test" : "tessellation_quad"
+    },
+    {
+      "functions" : [
+        "sampleTexel"
+      ],
+      "kind" : "compute",
+      "ms" : 7.108752000000095,
+      "test" : "texture_formats_sampling"
+    },
+    {
+      "functions" : [
+        "readTexelInt"
+      ],
+      "kind" : "compute",
+      "ms" : 6.1335240000043996,
+      "test" : "texture_formats_sampling"
+    },
+    {
+      "functions" : [
+        "readTexelUint"
+      ],
+      "kind" : "compute",
+      "ms" : 5.9615510000003269,
+      "test" : "texture_formats_sampling"
+    },
+    {
+      "functions" : [
+        "samplerModes"
+      ],
+      "kind" : "compute",
+      "ms" : 8.2708120000024792,
+      "test" : "sampler_address_lod_compare"
+    },
+    {
+      "functions" : [
+        "sampleLevel"
+      ],
+      "kind" : "compute",
+      "ms" : 6.7026000000041677,
+      "test" : "sampler_address_lod_compare"
+    },
+    {
+      "functions" : [
+        "sampleCompare"
+      ],
+      "kind" : "compute",
+      "ms" : 7.6871569999930216,
+      "test" : "sampler_address_lod_compare"
+    },
+    {
+      "functions" : [
+        "cubeSample"
+      ],
+      "kind" : "compute",
+      "ms" : 10.105431999996654,
+      "test" : "cube_and_volume_textures"
+    },
+    {
+      "functions" : [
+        "volumeRead"
+      ],
+      "kind" : "compute",
+      "ms" : 8.5900610000098823,
+      "test" : "cube_and_volume_textures"
+    },
+    {
+      "functions" : [
+        "visibleCaller",
+        "visDouble",
+        "visSquarePlusOne"
+      ],
+      "kind" : "compute+linked",
+      "ms" : 15.436461000004783,
+      "test" : "visible_function_table"
+    },
+    {
+      "functions" : [
+        "integerOracle"
+      ],
+      "kind" : "compute+archive",
+      "ms" : 0.20621699999901466,
+      "test" : "binary_archive"
+    }
+  ],
+  "pipelines_total" : {
+    "count" : 56,
+    "ms" : 494.26675700004853
+  },
+  "raytracing_advertised" : false,
+  "recommended_working_set_bytes" : 6003759514,
+  "registry_id" : "0x100000414",
+  "schema" : 2,
+  "started" : "2026-12-15T05:56:33Z",
+  "summary" : {
+    "fail" : 1,
+    "pass" : 43,
+    "unsupported" : 4
+  },
+  "system" : {
+    "argv" : [
+      "\/Users\/ike\/xnu-nvg-work\/k1\/metaltest-src\/build\/MetalTest",
+      "--libs",
+      "\/Users\/ike\/xnu-nvg-work\/k1\/metaltest-src\/build",
+      "--output",
+      "\/Users\/ike\/xnu-nvg-work\/wt-diario\/k1-results\/todo-20261215-005614\/tests.json",
+      "--tests-only",
+      "--driver-log",
+      "--only",
+      "integer_controlflow_phi_bitops,float_matrix_half_math,threadgroup_memory_barriers,device_atomics,simd_reduction_shuffle,storage_texture_write_read,function_constants,argument_buffer_texture_sampler,raster_basic,raster_blend,raster_depth_stencil,raster_msaa,raster_indirect,raster_icb,raster_indexed,heap_blit_fence,hardware_ray_intersection,mesh_shader,texture_array_mipmaps,compute_pipeline_reflection,shared_event_cross_queue,mps_matrix_multiply,math_precision,half_conversion_math,int32_library,int64_math,simd_permute_vote_quad,dispatch_nonuniform_shapes,hazard_untracked_heap_barriers,shared_event_wait_before_signal,concurrent_queues,texture_buffer_offsets,buffer_offsets_packed,managed_buffer_sync,vertex_descriptor_instancing,points_lines_strips,discard_depth_export,mrt8_formats,dual_source_blend,programmable_sample_positions,vertex_amplification_layers,raster_order_groups,tessellation_quad,texture_formats_sampling,sampler_address_lod_compare,cube_and_volume_textures,visible_function_table,binary_archive"
+    ],
+    "cpu" : "AMD Ryzen 5 5500                               ",
+    "cpu_cores" : 12,
+    "hw_model" : "MacPro7,1",
+    "low_power_mode" : false,
+    "memory_bytes" : 34359738368,
+    "metaltest" : "0.3",
+    "os" : "Version 15.8.3 (Build 24H241)",
+    "os_build" : "24H241",
+    "thermal_state_start" : 0
+  },
+  "tests" : [
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 30.178089000008185,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 41.802000000000021,
+      "cpu_user_ms" : 51.343999999999937,
+      "detail" : "4096 exact CPU matches",
+      "footprint_bytes_delta" : 269545472,
+      "functions" : [
+        "integerOracle"
+      ],
+      "gpu_ms" : 0.00083200001199656981,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "integerOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 29.808406000011018,
+          "test" : "integer_controlflow_phi_bitops"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "integerOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "integer_controlflow_phi_bitops",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 89.540473999993992
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 15.04885400000785,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.9340000000000259,
+      "cpu_user_ms" : 29.959999999999923,
+      "detail" : "4096 values, max error 0",
+      "footprint_bytes_delta" : 188416,
+      "functions" : [
+        "floatOracle"
+      ],
+      "gpu_ms" : 0.00089600000308109884,
+      "metrics" : {
+        "max_abs_error" : 0
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "floatOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 15.044875999999931,
+          "test" : "float_matrix_half_math"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "floatOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "float_matrix_half_math",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 31.406784000006155
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 9.2901330000022426,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.6440000000000055,
+      "cpu_user_ms" : 15.906000000000063,
+      "detail" : "64 exact reductions",
+      "footprint_bytes_delta" : 4096,
+      "functions" : [
+        "groupOracle"
+      ],
+      "gpu_ms" : 0.00089600000308109884,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "groupOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 9.286617000005208,
+          "test" : "threadgroup_memory_barriers"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "groupOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "threadgroup_memory_barriers",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 17.313091000003624
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 9.3262719999911496,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.5029999999999859,
+      "cpu_user_ms" : 13.749000000000024,
+      "detail" : "4096 atomic adds, 8 exact counters",
+      "footprint_bytes_delta" : 1613824,
+      "functions" : [
+        "atomicOracle"
+      ],
+      "gpu_ms" : 0.00089600000308109884,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "atomicOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 9.3222739999910118,
+          "test" : "device_atomics"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "atomicOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "device_atomics",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 16.133577999993577
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 9.3573100000066916,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.2349999999999568,
+      "cpu_user_ms" : 10.488000000000056,
+      "detail" : "SIMD width 32",
+      "footprint_bytes_delta" : 16384,
+      "functions" : [
+        "simdOracle"
+      ],
+      "gpu_ms" : 0.00089600000308109884,
+      "metrics" : {
+        "simd_width" : 32
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "simdOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 9.169116999997641,
+          "test" : "simd_reduction_shuffle"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "simdOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "simd_reduction_shuffle",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 11.661681999990833
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 16.120223999998416,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 4.3999999999999773,
+      "cpu_user_ms" : 35.176000000000045,
+      "detail" : "4096 texels exact; cross-encoder visibility",
+      "footprint_bytes_delta" : 262144,
+      "functions" : [
+        "textureRead",
+        "textureWrite"
+      ],
+      "gpu_ms" : 0.0012159999869254534,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "textureWrite"
+          ],
+          "kind" : "compute",
+          "ms" : 7.9932919999992009,
+          "test" : "storage_texture_write_read"
+        },
+        {
+          "functions" : [
+            "textureRead"
+          ],
+          "kind" : "compute",
+          "ms" : 8.1205900000059046,
+          "test" : "storage_texture_write_read"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "textureRead" : "unknown",
+        "textureWrite" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "storage_texture_write_read",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 39.123386999999639
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 7.8164200000028359,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.1630000000000109,
+      "cpu_user_ms" : 17.877999999999929,
+      "detail" : "4096 specialized results",
+      "footprint_bytes_delta" : -294912,
+      "functions" : [
+        "specialize"
+      ],
+      "gpu_ms" : 0.0008319999977857151,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "specialize"
+          ],
+          "kind" : "compute",
+          "ms" : 7.6224360000051092,
+          "test" : "function_constants"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "specialize" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "function_constants",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 19.7596099999937
+    },
+    {
+      "allocated_bytes_delta" : 1048576,
+      "command_buffers" : 1,
+      "compile_ms" : 9.7734110000019427,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.450999999999965,
+      "cpu_user_ms" : 22.20900000000006,
+      "detail" : "buffer pointers, texture and sampler validated",
+      "footprint_bytes_delta" : 4096,
+      "functions" : [
+        "argumentOracle"
+      ],
+      "gpu_ms" : 0.00092800000572879071,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "argumentOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 9.5833439999987604,
+          "test" : "argument_buffer_texture_sampler"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "argumentOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "argument_buffer_texture_sampler",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 24.483559000000241
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 18.1698180000094,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 5.2829999999999586,
+      "cpu_user_ms" : 16.159999999999968,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : 12652544,
+      "functions" : [
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.0080639999993081801,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 18.164606999998796,
+          "test" : "raster_basic"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_basic",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 21.327279000004637
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 7.0676050000038231,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.71399999999999864,
+      "cpu_user_ms" : 9.2949999999999591,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : 4096,
+      "functions" : [
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.0062080000020614534,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 7.0627859999949578,
+          "test" : "raster_blend"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_blend",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 9.7661770000122488
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 7.5721210000046995,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.325999999999965,
+      "cpu_user_ms" : 9.3700000000000045,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : -270336,
+      "functions" : [
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.0075519999995776743,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 7.5681840000033844,
+          "test" : "raster_depth_stencil"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_depth_stencil",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 10.596753999998327
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 7.2679409999982454,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.84800000000001319,
+      "cpu_user_ms" : 9.2850000000000819,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : 4096,
+      "functions" : [
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.0095999999984996975,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 7.2642639999976382,
+          "test" : "raster_msaa"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_msaa",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 9.9855580000003101
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 8.6948260000062874,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.4679999999999609,
+      "cpu_user_ms" : 16.197000000000003,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : 28672,
+      "functions" : [
+        "makeIndirect",
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.010239999994610116,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 1.3844559999997728,
+          "test" : "raster_indirect"
+        },
+        {
+          "functions" : [
+            "makeIndirect"
+          ],
+          "kind" : "compute",
+          "ms" : 7.304759999999078,
+          "test" : "raster_indirect"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "makeIndirect" : "unknown",
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_indirect",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 17.483290000003763
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 1.4234899999864865,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.19300000000004047,
+      "cpu_user_ms" : 3.9080000000000155,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : 24576,
+      "functions" : [
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.0066559999964965755,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 1.4192519999924116,
+          "test" : "raster_icb"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_icb",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 4.0483830000011949
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 1.2417480000149226,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.14800000000002456,
+      "cpu_user_ms" : 3.6860000000000355,
+      "detail" : "pixel readback matches CPU expectation",
+      "footprint_bytes_delta" : 4096,
+      "functions" : [
+        "testFrag",
+        "testVert"
+      ],
+      "gpu_ms" : 0.0065920000054120464,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "testVert",
+            "testFrag"
+          ],
+          "kind" : "render",
+          "ms" : 1.2384620000084396,
+          "test" : "raster_indexed"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "testFrag" : "unknown",
+        "testVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "raster_indexed",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 3.7635580000060145
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.036999999999977717,
+      "cpu_user_ms" : 1.1979999999999791,
+      "detail" : "4096 bytes verified",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0.00067199999875811045,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "heap_blit_fence",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 1.2088170000060927
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 0,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.04199999999997317,
+      "cpu_user_ms" : 0.067000000000007276,
+      "detail" : "device does not advertise ray tracing",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "UNSUPPORTED",
+      "suite" : "tests",
+      "test" : "hardware_ray_intersection",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 0.21311000001151115
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 0,
+      "compile_ms" : 0.22138399998948444,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.13700000000000045,
+      "cpu_user_ms" : 0.15300000000002001,
+      "detail" : "render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "meshFrag",
+        "meshTriangle"
+      ],
+      "gpu_ms" : 0,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "meshTriangle",
+            "meshFrag"
+          ],
+          "kind" : "mesh",
+          "ms" : 0.032039999990956858,
+          "test" : "mesh_shader"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "meshFrag" : "unknown",
+        "meshTriangle" : "unknown"
+      },
+      "status" : "FAIL",
+      "suite" : "tests",
+      "test" : "mesh_shader",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 0.38077400000474881
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 8.8084710000111954,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.5020000000000095,
+      "cpu_user_ms" : 15.215000000000032,
+      "detail" : "array layers, four mip levels and filtered sampling",
+      "footprint_bytes_delta" : 167936,
+      "functions" : [
+        "arrayMipOracle"
+      ],
+      "gpu_ms" : 0.0089599999881784242,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "arrayMipOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 8.8058160000073258,
+          "test" : "texture_array_mipmaps"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "arrayMipOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "texture_array_mipmaps",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 16.485579000000143
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 0,
+      "compile_ms" : 1.1589229999954114,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.090000000000031832,
+      "cpu_user_ms" : 1.1070000000000846,
+      "detail" : "expected active buffer binding indices present",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "integerOracle"
+      ],
+      "gpu_ms" : 0,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "integerOracle"
+          ],
+          "kind" : "compute+reflection",
+          "ms" : 1.1555269999953452,
+          "test" : "compute_pipeline_reflection"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "integerOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "compute_pipeline_reflection",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 1.1943800000008196
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 2,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 3.2719999999999914,
+      "cpu_user_ms" : 1.8100000000000591,
+      "detail" : "two queues, signal and wait; producer completed first (shared_event_wait_before_signal tests the other order)",
+      "footprint_bytes_delta" : 16384,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0.00025600000697068026,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "shared_event_cross_queue",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 4.410942000002251
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 25.980000000000018,
+      "cpu_user_ms" : 189.03700000000003,
+      "detail" : "1024 GEMM outputs matched CPU",
+      "footprint_bytes_delta" : 39636992,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0.00086400000043340697,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "mps_matrix_multiply",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 214.96883500000695
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 7.9494490000070073,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.55799999999999272,
+      "cpu_user_ms" : 9.15300000000002,
+      "detail" : "23 functions within Metal's ULP spec",
+      "footprint_bytes_delta" : 40960,
+      "functions" : [
+        "mathOracle"
+      ],
+      "gpu_ms" : 0.000927999991517936,
+      "metrics" : {
+        "max_abs_asin" : 1.1920928955078125e-07,
+        "max_abs_atan2" : 1.1920928955078125e-07,
+        "max_abs_cos" : 5.9604644775390625e-08,
+        "max_abs_div" : 0,
+        "max_abs_exp" : 0.001953125,
+        "max_abs_exp2" : 6.103515625e-05,
+        "max_abs_fast_exp" : 3.0517578125e-05,
+        "max_abs_fast_pow" : 2.86102294921875e-06,
+        "max_abs_fast_sin" : 1.1622905731201172e-06,
+        "max_abs_floor" : 0,
+        "max_abs_fma" : 0,
+        "max_abs_fmod" : 0,
+        "max_abs_fract" : 0,
+        "max_abs_log" : 2.384185791015625e-07,
+        "max_abs_log2" : 4.76837158203125e-07,
+        "max_abs_pow" : 3.814697265625e-06,
+        "max_abs_round" : 0,
+        "max_abs_rsqrt" : 0,
+        "max_abs_sin" : 5.9604644775390625e-08,
+        "max_abs_sqrt" : 0,
+        "max_abs_tan" : 9.5367431640625e-07,
+        "max_abs_tanh" : 5.9604644775390625e-08,
+        "max_abs_trunc" : 0,
+        "max_ulp_asin" : 2,
+        "max_ulp_atan2" : 1,
+        "max_ulp_cos" : 1,
+        "max_ulp_div" : 0,
+        "max_ulp_exp" : 1,
+        "max_ulp_exp2" : 1,
+        "max_ulp_fast_exp" : 4,
+        "max_ulp_fast_pow" : 7,
+        "max_ulp_fast_sin" : 112563,
+        "max_ulp_floor" : 0,
+        "max_ulp_fma" : 0,
+        "max_ulp_fmod" : 0,
+        "max_ulp_fract" : 0,
+        "max_ulp_log" : 1,
+        "max_ulp_log2" : 1,
+        "max_ulp_pow" : 1,
+        "max_ulp_round" : 0,
+        "max_ulp_rsqrt" : 0,
+        "max_ulp_sin" : 1,
+        "max_ulp_sqrt" : 0,
+        "max_ulp_tan" : 2,
+        "max_ulp_tanh" : 1,
+        "max_ulp_trunc" : 0,
+        "over_metal_spec" : [
+
+        ]
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "mathOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 7.7717160000029253,
+          "test" : "math_precision"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "mathOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "math_precision",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 9.9719120000081602
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 8.7047959999908926,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.6879999999999882,
+      "cpu_user_ms" : 38.460000000000036,
+      "detail" : "4096 conversions (round to nearest even, subnormals, overflow to inf), half mul and add exact",
+      "footprint_bytes_delta" : 118784,
+      "functions" : [
+        "halfOracle"
+      ],
+      "gpu_ms" : 0.00089599998887024412,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "halfOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 8.7019609999988461,
+          "test" : "half_conversion_math"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "halfOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "half_conversion_math",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 39.8824900000036
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 12.810655999986921,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.257000000000005,
+      "cpu_user_ms" : 128.51199999999994,
+      "detail" : "16 integer functions x 4096, exact",
+      "footprint_bytes_delta" : 430080,
+      "functions" : [
+        "int32Oracle"
+      ],
+      "gpu_ms" : 0.00089599998887024412,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "int32Oracle"
+          ],
+          "kind" : "compute",
+          "ms" : 12.807399999990594,
+          "test" : "int32_library"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "int32Oracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "int32_library",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 129.92135800000688
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 13.676089999993565,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.61099999999999,
+      "cpu_user_ms" : 32.317000000000007,
+      "detail" : "6 64-bit operations x 1024, exact",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "int64Oracle"
+      ],
+      "gpu_ms" : 0.00089600000308109884,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "int64Oracle"
+          ],
+          "kind" : "compute",
+          "ms" : 13.672112000000197,
+          "test" : "int64_math"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "int64Oracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "int64_math",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 33.907082000005175
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 17.167306999996072,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.9420000000000073,
+      "cpu_user_ms" : 55.952999999999975,
+      "detail" : "16 SIMD\/quad operations, width 32, 1024 threads",
+      "footprint_bytes_delta" : 385024,
+      "functions" : [
+        "simdOps"
+      ],
+      "gpu_ms" : 0.00089600000308109884,
+      "metrics" : {
+        "simd_width" : 32
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "simdOps"
+          ],
+          "kind" : "compute",
+          "ms" : 16.99126699999033,
+          "test" : "simd_permute_vote_quad"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "simdOps" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "simd_permute_vote_quad",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 57.622982000000775
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 6,
+      "compile_ms" : 35.833527000024333,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 28.523000000000025,
+      "cpu_user_ms" : 3151.7060000000006,
+      "detail" : "4 non-uniform grids (edge groups report their partial size), 70000 groups in y, indirect dispatch",
+      "footprint_bytes_delta" : 25628672,
+      "functions" : [
+        "bigGrid",
+        "dispatchShape",
+        "indirectTarget",
+        "makeDispatchArgs"
+      ],
+      "gpu_ms" : 9.3819199999956027,
+      "metrics" : {
+        "edge_threads_reporting_full_size" : 0,
+        "edge_threads_reporting_partial_size" : 6826
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "dispatchShape"
+          ],
+          "kind" : "compute",
+          "ms" : 10.402379999999539,
+          "test" : "dispatch_nonuniform_shapes"
+        },
+        {
+          "functions" : [
+            "bigGrid"
+          ],
+          "kind" : "compute",
+          "ms" : 9.0214200000045821,
+          "test" : "dispatch_nonuniform_shapes"
+        },
+        {
+          "functions" : [
+            "makeDispatchArgs"
+          ],
+          "kind" : "compute",
+          "ms" : 7.8086949999997159,
+          "test" : "dispatch_nonuniform_shapes"
+        },
+        {
+          "functions" : [
+            "indirectTarget"
+          ],
+          "kind" : "compute",
+          "ms" : 8.240734999999404,
+          "test" : "dispatch_nonuniform_shapes"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "bigGrid" : "unknown",
+        "dispatchShape" : "unknown",
+        "indirectTarget" : "unknown",
+        "makeDispatchArgs" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "dispatch_nonuniform_shapes",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 3174.1519899999985
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 2,
+      "compile_ms" : 17.638982000004034,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 13.45799999999997,
+      "cpu_user_ms" : 2132.3109999999997,
+      "detail" : "untracked heap: memoryBarrierWithResources (serial) and memoryBarrierWithScope (concurrent), fence to blit; 2 x 1M exact",
+      "footprint_bytes_delta" : -462848,
+      "functions" : [
+        "hazardRead",
+        "hazardWrite"
+      ],
+      "gpu_ms" : 2.7002559999971254,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "hazardWrite"
+          ],
+          "kind" : "compute",
+          "ms" : 8.6797389999992447,
+          "test" : "hazard_untracked_heap_barriers"
+        },
+        {
+          "functions" : [
+            "hazardRead"
+          ],
+          "kind" : "compute",
+          "ms" : 8.9517889999988256,
+          "test" : "hazard_untracked_heap_barriers"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "hazardRead" : "unknown",
+        "hazardWrite" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "hazard_untracked_heap_barriers",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 2137.0857660000038
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 4,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 9.1689999999999827,
+      "cpu_user_ms" : 3.6589999999996508,
+      "detail" : "consumer queued before producer on another queue; CPU-side signal; listener notified",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0.00057600000502588955,
+      "metrics" : {
+        "cpu_signal_to_gpu_done_ms" : 0.79651299999386538,
+        "listener_latency_after_gpu_end_ms" : 0.063054999991436489
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "shared_event_wait_before_signal",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 55.428917000012007
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 4,
+      "compile_ms" : 0.76713900001777802,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 15.819000000000074,
+      "cpu_user_ms" : 25.519999999999527,
+      "detail" : "two queues correct; serial 107.77 ms, both at once 39.83 ms",
+      "footprint_bytes_delta" : 101117952,
+      "functions" : [
+        "integerOracle"
+      ],
+      "gpu_ms" : 133.91420800000731,
+      "metrics" : {
+        "concurrent_ms" : 39.834258999995654,
+        "overlap_factor" : 2.7055183077466483,
+        "serial_ms" : 107.77231700000993
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "integerOracle"
+          ],
+          "kind" : "compute",
+          "ms" : 0.76369200000772253,
+          "test" : "concurrent_queues"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "integerOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "concurrent_queues",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 175.13757200000691
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 15.832743999999366,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 5.25,
+      "cpu_user_ms" : 49.841999999999643,
+      "detail" : "RGBA32Float texture_buffer at offset 16: writes land in the buffer, reads match",
+      "footprint_bytes_delta" : 1159168,
+      "functions" : [
+        "texBufferRead",
+        "texBufferWrite"
+      ],
+      "gpu_ms" : 0.0076799999959575871,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "texBufferWrite"
+          ],
+          "kind" : "compute",
+          "ms" : 7.5177289999992354,
+          "test" : "texture_buffer_offsets"
+        },
+        {
+          "functions" : [
+            "texBufferRead"
+          ],
+          "kind" : "compute",
+          "ms" : 8.3073610000137705,
+          "test" : "texture_buffer_offsets"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "texBufferRead" : "unknown",
+        "texBufferWrite" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "texture_buffer_offsets",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 54.650636999998824
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 8.8510399999941001,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.6870000000000118,
+      "cpu_user_ms" : 20.479000000000269,
+      "detail" : "packed_float3 and ushort2 buffers bound at offset 4: 4096 exact",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "packedReads"
+      ],
+      "gpu_ms" : 0.00099199999681331974,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "packedReads"
+          ],
+          "kind" : "compute",
+          "ms" : 8.8475639999960549,
+          "test" : "buffer_offsets_packed"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "packedReads" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "buffer_offsets_packed",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 22.088766999993823
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 3,
+      "compile_ms" : 7.635842000003322,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.5849999999999227,
+      "cpu_user_ms" : 212.84099999999944,
+      "detail" : "managed buffer: CPU write + didModifyRange, GPU update, synchronizeResource, 3 rounds exact",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "incr"
+      ],
+      "gpu_ms" : 0.097568000001047039,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "incr"
+          ],
+          "kind" : "compute",
+          "ms" : 7.6325050000014016,
+          "test" : "managed_buffer_sync"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "incr" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "managed_buffer_sync",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 214.38115299999481
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 2,
+      "compile_ms" : 11.812123000010615,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.5900000000000318,
+      "cpu_user_ms" : 15.670999999999367,
+      "detail" : "float2\/uchar4n\/half2 per vertex, float\/uchar4n per instance, baseInstance 1, indexed with baseVertex 2",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+        "stageInFrag",
+        "stageInVert"
+      ],
+      "gpu_ms" : 0.011135999997691215,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "stageInVert",
+            "stageInFrag"
+          ],
+          "kind" : "render",
+          "ms" : 11.395002000004752,
+          "test" : "vertex_descriptor_instancing"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "stageInFrag" : "unknown",
+        "stageInVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "vertex_descriptor_instancing",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 17.519918999998481
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 4,
+      "compile_ms" : 13.457617999985814,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.0889999999999418,
+      "cpu_user_ms" : 16.570000000000618,
+      "detail" : "point size 8 (64 px), line (32 px), line strip, triangle strip",
+      "footprint_bytes_delta" : -200704,
+      "functions" : [
+        "primFrag",
+        "primVert"
+      ],
+      "gpu_ms" : 0.024959999976204017,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "primVert",
+            "primFrag"
+          ],
+          "kind" : "render",
+          "ms" : 11.246572999996715,
+          "test" : "points_lines_strips"
+        },
+        {
+          "functions" : [
+            "primVert",
+            "primFrag"
+          ],
+          "kind" : "render",
+          "ms" : 1.1847620000044117,
+          "test" : "points_lines_strips"
+        },
+        {
+          "functions" : [
+            "primVert",
+            "primFrag"
+          ],
+          "kind" : "render",
+          "ms" : 1.0149729999975534,
+          "test" : "points_lines_strips"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "primFrag" : "unknown",
+        "primVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "points_lines_strips",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 18.616464999999152
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 32.115712000013446,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 3.5940000000000509,
+      "cpu_user_ms" : 31.438000000000102,
+      "detail" : "discard_fragment keeps depth; [[depth(any)]] output wins the depth test",
+      "footprint_bytes_delta" : -1597440,
+      "functions" : [
+        "discardDepthFrag",
+        "fullTri",
+        "solidFrag"
+      ],
+      "gpu_ms" : 0.0080319999966604883,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "fullTri",
+            "discardDepthFrag"
+          ],
+          "kind" : "render",
+          "ms" : 21.633634000012535,
+          "test" : "discard_depth_export"
+        },
+        {
+          "functions" : [
+            "fullTri",
+            "solidFrag"
+          ],
+          "kind" : "render",
+          "ms" : 10.473753999991459,
+          "test" : "discard_depth_export"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "discardDepthFrag" : "unknown",
+        "fullTri" : "unknown",
+        "solidFrag" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "discard_depth_export",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 34.96482599999581
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 8.1938779999909457,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.0630000000001019,
+      "cpu_user_ms" : 7.7350000000005821,
+      "detail" : "8 color attachments (unorm, half, float, 10:10:10:2, uint8, uint32x4, 11:11:10 float, snorm16) exact",
+      "footprint_bytes_delta" : -61440,
+      "functions" : [
+        "fullTri",
+        "mrt8Frag"
+      ],
+      "gpu_ms" : 0.011327999999366511,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "fullTri",
+            "mrt8Frag"
+          ],
+          "kind" : "render",
+          "ms" : 8.1900909999967553,
+          "test" : "mrt8_formats"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "fullTri" : "unknown",
+        "mrt8Frag" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "mrt8_formats",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 8.7558220000064466
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 16.83670600001642,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 1.5099999999999909,
+      "cpu_user_ms" : 17.983999999999469,
+      "detail" : "src * src1.rgb + dst * (1 - src1.a) per channel",
+      "footprint_bytes_delta" : 290816,
+      "functions" : [
+        "dualFrag",
+        "fullTri"
+      ],
+      "gpu_ms" : 0.0056639999996832557,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "fullTri",
+            "dualFrag"
+          ],
+          "kind" : "render",
+          "ms" : 16.833050000001094,
+          "test" : "dual_source_blend"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "dualFrag" : "unknown",
+        "fullTri" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "dual_source_blend",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 19.441413000007742
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 0,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.0059999999999718057,
+      "cpu_user_ms" : 0.038000000000465661,
+      "detail" : "programmable sample positions not advertised",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "UNSUPPORTED",
+      "suite" : "tests",
+      "test" : "programmable_sample_positions",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 0.041708000004291534
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 0,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.0030000000000427463,
+      "cpu_user_ms" : 0.025999999999839929,
+      "detail" : "vertex amplification x2 not advertised",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "UNSUPPORTED",
+      "suite" : "tests",
+      "test" : "vertex_amplification_layers",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 0.027702000006684102
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 0,
+      "compile_ms" : 0,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.00100000000009004,
+      "cpu_user_ms" : 0.023000000000138243,
+      "detail" : "raster order groups not advertised",
+      "footprint_bytes_delta" : 0,
+      "functions" : [
+
+      ],
+      "gpu_ms" : 0,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+
+      ],
+      "repeat" : 0,
+      "status" : "UNSUPPORTED",
+      "suite" : "tests",
+      "test" : "raster_order_groups",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 0.022381999995559454
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 22.801124000034179,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 3.5670000000000073,
+      "cpu_user_ms" : 27.600000000000364,
+      "detail" : "quad patch, factors written by compute, position_in_patch interpolated over the screen",
+      "footprint_bytes_delta" : -319488,
+      "functions" : [
+        "tessFactors",
+        "tessFrag",
+        "tessVert"
+      ],
+      "gpu_ms" : 0.009728000009090465,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "tessFactors"
+          ],
+          "kind" : "compute",
+          "ms" : 8.4741330000106245,
+          "test" : "tessellation_quad"
+        },
+        {
+          "functions" : [
+            "tessVert",
+            "tessFrag"
+          ],
+          "kind" : "render",
+          "ms" : 14.149047000013525,
+          "test" : "tessellation_quad"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "tessFactors" : "unknown",
+        "tessFrag" : "unknown",
+        "tessVert" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "tessellation_quad",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 30.803131000007852
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 15,
+      "compile_ms" : 19.536871999996947,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 5.3909999999999627,
+      "cpu_user_ms" : 35.993000000000393,
+      "detail" : "15 formats exact (unorm, snorm, half, float, packed, shared exponent, sRGB, BGRA, int, BC)",
+      "footprint_bytes_delta" : -540672,
+      "functions" : [
+        "readTexelInt",
+        "readTexelUint",
+        "sampleTexel"
+      ],
+      "gpu_ms" : 0.012863999998558029,
+      "metrics" : {
+        "formats_checked" : 15
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "sampleTexel"
+          ],
+          "kind" : "compute",
+          "ms" : 7.108752000000095,
+          "test" : "texture_formats_sampling"
+        },
+        {
+          "functions" : [
+            "readTexelInt"
+          ],
+          "kind" : "compute",
+          "ms" : 6.1335240000043996,
+          "test" : "texture_formats_sampling"
+        },
+        {
+          "functions" : [
+            "readTexelUint"
+          ],
+          "kind" : "compute",
+          "ms" : 5.9615510000003269,
+          "test" : "texture_formats_sampling"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "readTexelInt" : "unknown",
+        "readTexelUint" : "unknown",
+        "sampleTexel" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "texture_formats_sampling",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 40.310793999989983
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 8,
+      "compile_ms" : 22.67063700001745,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 6.2980000000000018,
+      "cpu_user_ms" : 41.083999999999833,
+      "detail" : "4 address modes incl. border colour, LOD min\/max clamp, depth compare sampler",
+      "footprint_bytes_delta" : -634880,
+      "functions" : [
+        "sampleCompare",
+        "sampleLevel",
+        "samplerModes"
+      ],
+      "gpu_ms" : 0.0090240000076846627,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "samplerModes"
+          ],
+          "kind" : "compute",
+          "ms" : 8.2708120000024792,
+          "test" : "sampler_address_lod_compare"
+        },
+        {
+          "functions" : [
+            "sampleLevel"
+          ],
+          "kind" : "compute",
+          "ms" : 6.7026000000041677,
+          "test" : "sampler_address_lod_compare"
+        },
+        {
+          "functions" : [
+            "sampleCompare"
+          ],
+          "kind" : "compute",
+          "ms" : 7.6871569999930216,
+          "test" : "sampler_address_lod_compare"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "sampleCompare" : "unknown",
+        "sampleLevel" : "unknown",
+        "samplerModes" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "sampler_address_lod_compare",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 46.309604000009131
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 18.702256000018679,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 3.4089999999999918,
+      "cpu_user_ms" : 32.726000000000568,
+      "detail" : "6 cube faces by direction; 4x4x4 volume by read and by sample",
+      "footprint_bytes_delta" : 962560,
+      "functions" : [
+        "cubeSample",
+        "volumeRead"
+      ],
+      "gpu_ms" : 0.0011200000074040872,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "cubeSample"
+          ],
+          "kind" : "compute",
+          "ms" : 10.105431999996654,
+          "test" : "cube_and_volume_textures"
+        },
+        {
+          "functions" : [
+            "volumeRead"
+          ],
+          "kind" : "compute",
+          "ms" : 8.5900610000098823,
+          "test" : "cube_and_volume_textures"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "cubeSample" : "unknown",
+        "volumeRead" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "cube_and_volume_textures",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 35.537110000004759
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 15.682153000016115,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 2.87600000000009,
+      "cpu_user_ms" : 28.385000000000218,
+      "detail" : "two visible functions called through a table, 1024 exact",
+      "footprint_bytes_delta" : 4096,
+      "functions" : [
+        "visDouble",
+        "visSquarePlusOne",
+        "visibleCaller"
+      ],
+      "gpu_ms" : 0.00095999999416562787,
+      "metrics" : {
+
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "visibleCaller",
+            "visDouble",
+            "visSquarePlusOne"
+          ],
+          "kind" : "compute+linked",
+          "ms" : 15.436461000004783,
+          "test" : "visible_function_table"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "visDouble" : "unknown",
+        "visibleCaller" : "unknown",
+        "visSquarePlusOne" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "visible_function_table",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 31.276459000000614
+    },
+    {
+      "allocated_bytes_delta" : 0,
+      "command_buffers" : 1,
+      "compile_ms" : 0.20954399999754969,
+      "counters_delta" : {
+
+      },
+      "cpu_sys_ms" : 0.48699999999996635,
+      "cpu_user_ms" : 6.6040000000002692,
+      "detail" : "archive serialized (3252 bytes) and reloaded; pipeline from it correct; FailOnBinaryArchiveMiss found it (real binary)",
+      "footprint_bytes_delta" : 8192,
+      "functions" : [
+        "integerOracle"
+      ],
+      "gpu_ms" : 0.00096000000837648258,
+      "metrics" : {
+        "add_ms" : 0.80062200000975281,
+        "archive_bytes" : 3252,
+        "archive_hit" : 1,
+        "pipeline_with_archive_ms" : 0.20621699999901466,
+        "strict_lookup_ms" : 0.16725399999995716
+      },
+      "pipelines" : [
+        {
+          "functions" : [
+            "integerOracle"
+          ],
+          "kind" : "compute+archive",
+          "ms" : 0.20621699999901466,
+          "test" : "binary_archive"
+        }
+      ],
+      "repeat" : 0,
+      "route" : {
+        "integerOracle" : "unknown"
+      },
+      "status" : "PASS",
+      "suite" : "tests",
+      "test" : "binary_archive",
+      "thermal" : [
+        0,
+        0
+      ],
+      "wall_ms" : 7.0512040000030538
+    }
+  ],
+  "version" : "0.3"
+}

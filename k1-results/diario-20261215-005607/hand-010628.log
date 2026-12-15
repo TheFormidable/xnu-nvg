@@ -1,0 +1,122 @@
+2026-12-15 01:05:51.345 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1088 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1090 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1088 0>
+)}>
+2026-12-15 01:05:51.990 Df System Settings[2686:5213] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d0011f object=0xbeef0032 cmd=0x20810107 size=2 errno
+2026-12-15 01:05:51.990 Df System Settings[2686:5213] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d0011f object=0xbeef0032 cmd=0x20810107 size=2 
+2026-12-15 01:05:51.992 Df System Settings[2686:5213] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:05:52.047 Df System Settings[2686:5213] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:05:52.279 Df runningboardd[167:475c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1098 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1095 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1096 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1096 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:52.363 Df runningboardd[167:4813] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1101 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1102 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:52.414 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1101 0>
+)}>
+2026-12-15 01:05:52.790 Df runningboardd[167:5117] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1110 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.121 Df GeneralSettings[2688:5241] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d00124 object=0xbeef0032 cmd=0x20810107 size=2 errno
+2026-12-15 01:05:53.121 Df GeneralSettings[2688:5241] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d00124 object=0xbeef0032 cmd=0x20810107 size=2 
+2026-12-15 01:05:53.121 Df GeneralSettings[2688:5241] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:05:53.163 Df GeneralSettings[2688:5241] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:05:53.688 Df runningboardd[167:4813] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1121 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.757 Df runningboardd[167:5117] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1124 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.757 Df runningboardd[167:4813] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1115 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.768 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1132 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1131 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.768 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1128 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.820 Df runningboardd[167:4760] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1134 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1133 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:53.911 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1131 0>
+)}>
+2026-12-15 01:05:53.911 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1133 0>
+)}>
+2026-12-15 01:05:54.113 Df studentd[2695:52e5] [com.apple.network:connection] [C1 81B80D66-DF55-48F3-92F1-CDBA3288CAD3 Hostname#f743c31e:443 quic-connection, url hash: 210d165e, definite, attribution:
+	[C1.1.1.1 A3E3027A-0197-4578-A66E-AC872D0F7319 192.168.40.125:49307<->IPv4#3aa23954:443]
+	Connected Path: satisfied (Path is satisfied), viable, interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 0.124s, DNS @0.000s took 0.026s, TCP @0.027s took 0.025s, TLS 1.3 took 0.031s
+	bytes in/out: 6806/874, packets in/out: 5/5, rtt: 0.024s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-15 01:05:59.560 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1146 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1145 0>
+)} lost:{(
+)}>
+2026-12-15 01:05:59.600 Df runningboardd[167:51f2] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1145 0>
+)}>
+2026-12-15 01:06:00.146 Df DisplaysExt[2700:5340] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d00129 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-15 01:06:00.146 Df DisplaysExt[2700:5340] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d00129 object=0xbeef0032 cmd=0x20810107 size=2 byte
+2026-12-15 01:06:00.147 Df DisplaysExt[2700:5340] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:06:00.203 Df DisplaysExt[2700:5340] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:06:01.058 Df VTDecoderXPCService[2704:53db] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d0012e object=0xbeef0032 cmd=0x20810107 size=2 e
+2026-12-15 01:06:01.058 Df VTDecoderXPCService[2704:53db] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d0012e object=0xbeef0032 cmd=0x20810107 siz
+2026-12-15 01:06:01.058 Df VTDecoderXPCService[2704:53db] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:06:01.101 Df VTDecoderXPCService[2704:53db] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:06:14.021 Df heard[551:510d] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-15 01:06:14.554 Df runningboardd[167:4813] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1155 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1155 0>
+)} lost:{(
+)}>
+2026-12-15 01:06:14.556 Df runningboardd[167:51f2] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1157 0>
+)} lost:{(
+)}>
+2026-12-15 01:06:14.656 Df runningboardd[167:439c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1098 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1096 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1096 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-1121 0>
+)}>
+2026-12-15 01:06:14.760 Df runningboardd[167:5538] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:(null) lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1132 0>
+)}>
+2026-12-15 01:06:14.761 Df runningboardd[167:5538] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:(null) lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1124 0>
+)}>
+2026-12-15 01:06:14.762 Df runningboardd[167:475c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:(null) lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1134 0>
+)}>
+2026-12-15 01:06:14.763 Df runningboardd[167:5538] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:(null) lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-1110 0>
+)}>
