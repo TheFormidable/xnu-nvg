@@ -63,6 +63,25 @@ int nvg_icb_reset_command(struct nvg_icb *icb, uint32_t i)
     wrote(icb);
     return 0;
 }
+int nvg_icb_set_raster(struct nvg_icb *icb, uint32_t i, uint32_t what, const struct nvg_depth_stencil_desc *ds, uint32_t v,
+                       const float f[3], char *why, size_t why_len)
+{
+    AT(i);
+    if (!(icb->desc.types & NVG_ICB_RENDER_TYPES)) { nvg_say(why, why_len, "raster state in a compute indirect command buffer"); return -1; }
+    struct nvg_icb_cmd *x = &icb->cmd[i];
+    switch (what) {
+    case NVG_ICB_R_DS: if (ds) x->ds = *ds; else nvg_depth_stencil_default(&x->ds); break;
+    case NVG_ICB_R_BIAS: x->bias = f[0]; x->slope = f[1]; x->bias_clamp = f[2]; break;
+    case NVG_ICB_R_CLIP: x->clip = v; break;
+    case NVG_ICB_R_CULL: x->cull = v; break;
+    case NVG_ICB_R_WINDING: x->winding = v; break;
+    case NVG_ICB_R_FILL: x->fill = v; break;
+    default: nvg_say(why, why_len, "raster state %u", what); return -1;
+    }
+    x->rset |= what;
+    wrote(icb);
+    return 0;
+}
 int nvg_icb_set_pipeline(struct nvg_icb *icb, uint32_t i, void *p, char *why, size_t why_len)
 {
     AT(i);
@@ -230,6 +249,7 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
     if (!n) return 0;
     struct nvg_render_saved *saved = NULL;
     int changes = !icb->desc.inherit_pipeline || !icb->desc.inherit_buffers;
+    for (uint32_t k = 0; k < n && !changes; k++) changes = icb->cmd[first + k].rset != 0;   /* raster state (M12) */
     if (changes && !(saved = nvg_render_save(c))) return -1;
     static const uint32_t stage[2] = { NVG_RENDER_STAGE_VERTEX, NVG_RENDER_STAGE_FRAGMENT };
     int e = 0;
@@ -249,6 +269,13 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
                 nvg_render_set_buffer(c, stage[s], j, bb[j].b, bb[j].off);
             }
         }
+        if (x->rset & NVG_ICB_R_DS) nvg_render_set_depth_stencil(c, &x->ds);
+        if (x->rset & NVG_ICB_R_BIAS) nvg_render_set_depth_bias(c, x->bias, x->slope, x->bias_clamp);
+        if (x->rset & NVG_ICB_R_CLIP) nvg_render_set_depth_clip(c, x->clip);
+        if (x->rset & NVG_ICB_R_CULL) nvg_render_set_cull(c, x->cull);
+        if (x->rset & NVG_ICB_R_WINDING) nvg_render_set_winding(c, x->winding);
+        if (x->rset & NVG_ICB_R_FILL) nvg_render_set_fill(c, x->fill);
+        if (c->error) { e = -1; break; }
         if (x->kind == NVG_ICB_K_DRAW)
             e = nvg_render_draw(c, x->primitive, x->vertex_start, x->vertex_count, x->instance_count, x->base_instance);
         else

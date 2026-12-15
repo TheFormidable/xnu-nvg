@@ -261,13 +261,18 @@ tessellationFactorBufferInstanceStride:(NSUInteger)tfs
 }
 - (void)setBarrier { nvg_icb_set_barrier(_icb.core, (uint32_t)_i, 1); }
 - (void)clearBarrier { nvg_icb_set_barrier(_icb.core, (uint32_t)_i, 0); }
-/* raster state is the encoder's: a command that sets it is refused */
-- (void)setDepthStencilState:(id<MTLDepthStencilState>)s { REFUSE(@"setDepthStencilState: raster state in indirect command buffers is not supported"); }
-- (void)setDepthBias:(float)b slopeScale:(float)s clamp:(float)c { REFUSE(@"setDepthBias: raster state in indirect command buffers is not supported"); }
-- (void)setDepthClipMode:(MTLDepthClipMode)m { REFUSE(@"setDepthClipMode: raster state in indirect command buffers is not supported"); }
-- (void)setCullMode:(MTLCullMode)m { REFUSE(@"setCullMode: raster state in indirect command buffers is not supported"); }
-- (void)setFrontFacingWinding:(MTLWinding)w { REFUSE(@"setFrontFacingWinding: raster state in indirect command buffers is not supported"); }
-- (void)setTriangleFillMode:(MTLTriangleFillMode)m { REFUSE(@"setTriangleFillMode: raster state in indirect command buffers is not supported"); }
+/* raster state (M12, Metal 3.1): set at the command's draw, the encoder's own put back after the execution */
+#define RASTER(what, ds, v, f) CORE_OR_REFUSE(nvg_icb_set_raster(_icb.core, (uint32_t)_i, what, ds, v, f, why_, sizeof why_))
+- (void)setDepthStencilState:(id<MTLDepthStencilState>)s
+{
+    if (s && ![(id)s isKindOfClass:[NVGMTLDepthStencilState class]]) { REFUSE(@"setDepthStencilState: %s is not NVGMetal's", object_getClassName(s)); return; }
+    RASTER(NVG_ICB_R_DS, s ? [(NVGMTLDepthStencilState *)s desc] : NULL, 0, NULL);
+}
+- (void)setDepthBias:(float)b slopeScale:(float)s clamp:(float)c { const float f[3] = { b, s, c }; RASTER(NVG_ICB_R_BIAS, NULL, 0, f); }
+- (void)setDepthClipMode:(MTLDepthClipMode)m { RASTER(NVG_ICB_R_CLIP, NULL, (uint32_t)m, NULL); }
+- (void)setCullMode:(MTLCullMode)m { RASTER(NVG_ICB_R_CULL, NULL, (uint32_t)m, NULL); }
+- (void)setFrontFacingWinding:(MTLWinding)w { RASTER(NVG_ICB_R_WINDING, NULL, (uint32_t)w, NULL); }
+- (void)setTriangleFillMode:(MTLTriangleFillMode)m { RASTER(NVG_ICB_R_FILL, NULL, (uint32_t)m, NULL); }
 - (void)reset { nvg_icb_reset_command(_icb.core, (uint32_t)_i); [_icb clearCommand:_i]; }
 @end
 
