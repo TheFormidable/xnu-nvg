@@ -79,6 +79,9 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSE
 @end
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error);
+/* the same with a kernel's [[stage_in]]: air2nvvm --stage-in from the descriptor's stageInputDescriptor (NVGMTLDevice.m) */
+NVGMTLComputePipelineState *NVGMTLMakeComputePipelineStageIn(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
+                                                             NSUInteger maxThreads, NSString *stageIn, NSError **error);
 struct nvg_kernel *NVGMTLBuiltinKernelCreate(NVGMTLDevice *device, const void *air, size_t air_len, const char *entry, void **ctx);
 void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void *ctx);
 

@@ -485,6 +485,7 @@ struct kernel_src {
     const void *air; size_t air_len;
     char entry[256];
     char *fc;                       /* air2nvvm --fc (malloc'd, freed with the pipeline), or NULL */
+    char *stage_in;                 /* air2nvvm --stage-in (the descriptor's stageInputDescriptor, malloc'd), or NULL */
     char error[512];
 };
 
@@ -495,10 +496,11 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
     char tg[NVG_TG_SLOTS * 24] = "", *p = tg;
     for (unsigned i = 0; i < NVG_TG_SLOTS; i++)
         if (tg_len[i]) p += snprintf(p, (size_t)(tg + sizeof tg - p), "%s%u=%u", p == tg ? "" : ",", i, tg_len[i]);
-    const char *argv[4];
+    const char *argv[6];
     int argc = 0;
     if (tg[0]) { argv[argc++] = "--tg-len"; argv[argc++] = tg; }
     if (k->fc) { argv[argc++] = "--fc"; argv[argc++] = k->fc; }
+    if (k->stage_in) { argv[argc++] = "--stage-in"; argv[argc++] = k->stage_in; }
     struct nvg_shader_fn fn = { k->air, k->air_len, k->entry, { local[0], local[1], local[2] }, argc, argv };
     VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
                                        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT,
@@ -548,7 +550,7 @@ void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void
     NSString *_label;
     NSUInteger _max, _staticTG;
 }
-- (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); free(_src.fc); }
+- (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); free(_src.fc); free(_src.stage_in); }
 - (struct nvg_kernel *)kernel { return _kernel; }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
@@ -561,7 +563,7 @@ void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void
 - (MTLShaderValidation)shaderValidation { return MTLShaderValidationDefault; }
 
 static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label, NSUInteger max_threads,
-                                        NSError **error)
+                                        NSString *stage_in, NSError **error)
 {
     if (function.functionType != MTLFunctionTypeKernel) {
         if (error) *error = NVGMTLError(5, @"%@ is not a kernel", function.name);
@@ -590,8 +592,14 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* the function's reflection: its own threadgroup memory and [[max_total_threads_per_threadgroup]] (a translation
      * without templates: AIR to NVVM only, no GLVC, no compiler; from the pipeline cache when it holds it) */
-    const char *ra[2] = { "--fc", k->fc };
-    struct nvg_shader_fn rf = { k->air, k->air_len, k->entry, { 0, 0, 0 }, k->fc ? 2 : 0, ra };
+    if (stage_in.length && !(k->stage_in = strdup(stage_in.UTF8String))) {
+        if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
+        return nil;
+    }
+    const char *ra[4]; int rn = 0;
+    if (k->fc) { ra[rn++] = "--fc"; ra[rn++] = k->fc; }
+    if (k->stage_in) { ra[rn++] = "--stage-in"; ra[rn++] = k->stage_in; }
+    struct nvg_shader_fn rf = { k->air, k->air_len, k->entry, { 0, 0, 0 }, rn, ra };
     struct air2nvvm_info ri;
     char *rerr = NULL;
     if (nvg_shader_function_info(k->shader, &rf, &ri, &rerr)) {
@@ -632,5 +640,10 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error)
 {
-    return make(device, function, label, maxThreads, error);
+    return make(device, function, label, maxThreads, nil, error);
+}
+NVGMTLComputePipelineState *NVGMTLMakeComputePipelineStageIn(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
+                                                             NSUInteger maxThreads, NSString *stageIn, NSError **error)
+{
+    return make(device, function, label, maxThreads, stageIn, error);
 }

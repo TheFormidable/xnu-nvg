@@ -76,3 +76,11 @@ kernel void probe_simdmat(device const float *A [[buffer(0)]], device const floa
     simdgroup_multiply(d, a, b);
     simdgroup_store(d, D, 8);
 }
+
+// stagein (nvgmetal_compute.m): a kernel's [[stage_in]] from a stageInputDescriptor (float4 + uint2 interleaved in
+// buffer 0, stride 32; half2 in buffer 1, stride 4)
+struct probe_si { float4 a [[attribute(0)]]; uint2 b [[attribute(1)]]; half2 c [[attribute(2)]]; };
+kernel void probe_stagein(probe_si in [[stage_in]], device float4 *o [[buffer(3)]], uint i [[thread_position_in_grid]])
+{
+    o[i] = in.a + float4(float(in.b.x), float(in.b.y), float(in.c.x), float(in.c.y));
+}
