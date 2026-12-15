@@ -258,6 +258,62 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 - (void)dealloc { [self destroyCore]; if (_surface) CFRelease(_surface); }
 @end
 
+/* GBGR422 / BGRG422 over an IOSurface plane ('2vuy', 'yuvs': camera previews, Photo Booth). The driver has no packed 4:2:2
+ * format, so the texture is the textures package's RGBA8 image of samples (nvg_y422.h) and its samples are made by the CPU
+ * from the plane's bytes before each command buffer that uses it, when the surface's seed moved (as the reference driver
+ * does for these formats). CPU access goes to the package's copy of the packed bytes. */
+@interface NVGMTLY422SurfaceTexture : NVGMTLTexture
+- (void)nvgRefresh;
+@end
+static void y422_refresh(void *arg) { [(__bridge NVGMTLY422SurfaceTexture *)arg nvgRefresh]; }
+@implementation NVGMTLY422SurfaceTexture {
+    NVGMTLDevice *_ydev;
+    IOSurfaceRef _surface;
+    NSUInteger _plane;
+    struct nvg_cpu_source *_src;
+    uint32_t _seed;
+    BOOL _synced;
+    os_unfair_lock _lock;
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device texture:(struct nvg_texture *)t descriptor:(MTLTextureDescriptor *)desc
+                     iosurface:(IOSurfaceRef)surface plane:(NSUInteger)plane
+{
+    if (!(self = [super initWithDevice:device texture:t descriptor:desc])) return nil;
+    _ydev = device; _surface = (IOSurfaceRef)CFRetain(surface); _plane = plane; _lock = OS_UNFAIR_LOCK_INIT;
+    char why[256];
+    if (nvg_present_cpu_source_add(device.core, t, y422_refresh, (__bridge void *)self, &_src, why, sizeof why)) {
+        NVGMTLLog("IOSurface %u as %s: %s", IOSurfaceGetID(surface), desc.pixelFormat == MTLPixelFormatGBGR422 ? "GBGR422" : "BGRG422", why);
+        return nil;
+    }
+    [self nvgRefresh];
+    return self;
+}
+- (IOSurfaceRef)iosurface { return _surface; }
+- (NSUInteger)iosurfacePlane { return _plane; }
+- (void)nvgRefresh
+{
+    os_unfair_lock_lock(&_lock);
+    const uint32_t seed = IOSurfaceGetSeed(_surface);
+    if (!_synced || seed != _seed) {
+        if (IOSurfaceLock(_surface, kIOSurfaceLockReadOnly, NULL) == kIOReturnSuccess) {
+            const uint8_t *base = IOSurfaceGetBaseAddressOfPlane(_surface, _plane);
+            const size_t bpr = IOSurfaceGetBytesPerRowOfPlane(_surface, _plane);
+            const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { (uint32_t)self.width, (uint32_t)self.height, 1 };
+            char why[256];
+            if (base && !nvg_texture_replace(_ydev.core, self.core, 0, 0, o, sz, base, bpr, 0, why, sizeof why)) {
+                _seed = IOSurfaceGetSeed(_surface); _synced = YES;
+            } else {
+                NVGMTLLog("IOSurface %u 4:2:2 samples: %s", IOSurfaceGetID(_surface), base ? why : "no base address");
+            }
+            IOSurfaceUnlock(_surface, kIOSurfaceLockReadOnly, NULL);
+        }
+    }
+    os_unfair_lock_unlock(&_lock);
+}
+- (void)destroyCore { nvg_present_cpu_source_remove(_ydev.core, _src); _src = NULL; [super destroyCore]; }
+- (void)dealloc { [self destroyCore]; if (_surface) CFRelease(_surface); }
+@end
+
 /* A buffer over an IOSurface (-newBufferWithIOSurface:, SkyLight's PolyDeviceBlitBuffer::EnsureBuffer): an NVGMTLBuffer
  * on the plane's video memory, imported by the same grant as the textures, with the same holds. NVGMTLBuffer's dealloc
  * destroys the nvg_buffer; this one first takes it out of presentation's list and frees the import after the GPU. */
@@ -385,6 +441,28 @@ id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, M
         if (!bit || !(atomic_fetch_or(&seen, bit) & bit))
             NVGMTLLog("IOSurface texture usage 0x%x (%s), pixel format %u, %ux%u, storage %u", d.usage,
                       d.usage ? "as asked" : "Unknown: any use", d.pixel_format, d.width, d.height, d.storage);
+    }
+    if (d.pixel_format == MTLPixelFormatGBGR422 || d.pixel_format == MTLPixelFormatBGRG422) {
+        /* packed 4:2:2: no alias of the plane (the driver has no such format); samples made by the CPU at each use */
+        if (desc.textureType != MTLTextureType2D || plane >= (IOSurfaceGetPlaneCount(surface) ? IOSurfaceGetPlaneCount(surface) : 1) ||
+            IOSurfaceGetWidthOfPlane(surface, plane) < desc.width || IOSurfaceGetHeightOfPlane(surface, plane) < desc.height ||
+            IOSurfaceGetBytesPerRowOfPlane(surface, plane) < (desc.width + 1) / 2 * 4) {
+            NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u plane %lu as 4:2:2: the plane is smaller than %lux%lu",
+                        IOSurfaceGetID(surface), (unsigned long)plane, (unsigned long)desc.width, (unsigned long)desc.height);
+            return nil;
+        }
+        struct nvg_texture_desc yd = d;
+        yd.storage = NVG_STORAGE_SHARED; yd.usage = NVG_TEX_USAGE_READ;
+        struct nvg_texture *yt = NULL;
+        if (nvg_texture_create(self.core, &yd, &yt, why, sizeof why) || !yt) {
+            NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u plane %lu as 4:2:2: %s", IOSurfaceGetID(surface), (unsigned long)plane, why);
+            return nil;
+        }
+        static _Atomic int said;
+        if (!atomic_fetch_add(&said, 1))
+            NVGMTLLog("IOSurface %u plane %lu: 4:2:2 texture %ux%u, samples made by the CPU at each use", IOSurfaceGetID(surface),
+                      (unsigned long)plane, d.width, d.height);
+        return [[NVGMTLY422SurfaceTexture alloc] initWithDevice:self texture:yt descriptor:desc iosurface:surface plane:plane];
     }
     const struct nvg_surface_plane p = surface_plane(surface, plane);
     struct nvg_surface_texture *st = NULL;

@@ -222,6 +222,13 @@ int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_textur
                                    uint64_t off, uint32_t bytes_per_row, struct nvg_buffer_view **out, char *why, size_t why_len);
 struct nvg_texture *nvg_present_buffer_view_texture(struct nvg_buffer_view *v);
 void nvg_present_buffer_view_destroy(struct nvg_device *d, struct nvg_buffer_view *v);
+/* A texture whose samples the CPU makes from an IOSurface plane (GBGR422/BGRG422 on '2vuy'/'yuvs', nvg_y422.h): before
+ * each command buffer that uses tex is committed, refresh(arg) runs on the committing thread (it compares the surface's
+ * seed and, when it moved, replaces tex's bytes). 0, or -1 (why). */
+struct nvg_cpu_source;
+int nvg_present_cpu_source_add(struct nvg_device *d, struct nvg_texture *tex, void (*refresh)(void *), void *arg,
+                               struct nvg_cpu_source **out, char *why, size_t why_len);
+void nvg_present_cpu_source_remove(struct nvg_device *d, struct nvg_cpu_source *s);
 
 /* ---- holds -------------------------------------------------------------------------------------------------------- */
 /* Before nvg_cb_commit of the command buffer: grants again every IOSurface plane it uses whose seed moved, opens a hold
