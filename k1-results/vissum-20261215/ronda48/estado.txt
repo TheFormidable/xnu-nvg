@@ -1,0 +1,7 @@
+cerrojo ocupado: B5 rebuild_core_probe r3
+cerrojo tomado 18:50:41 ws 159
+oc rc=10
+mesh rc=0
+wmesh rc=0
+fin 18:58:08 ws 159
+cerrojo soltado 18:58:08
