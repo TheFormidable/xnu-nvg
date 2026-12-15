@@ -1,0 +1,13 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+layout(local_size_x = 4) in;
+struct Pay { uint code; float x0; };
+taskPayloadSharedEXT Pay pay;
+layout(set = 0, binding = 1) readonly buffer S { uvec4 v[2]; } s;
+void main() {
+    uint g = gl_WorkGroupID.x;
+    if (gl_LocalInvocationIndex == 0u) { pay.code = s.v[g].x; pay.x0 = g == 0u ? -1.0 : 0.0; }
+    barrier();
+    EmitMeshTasksEXT(1, 1, 1);
+}

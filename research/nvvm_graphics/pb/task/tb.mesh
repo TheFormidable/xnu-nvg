@@ -1,0 +1,14 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+layout(local_size_x = 4) in;
+layout(triangles, max_vertices = 4, max_primitives = 2) out;
+struct Pay { uint code; float x0; };
+taskPayloadSharedEXT Pay pay;
+layout(location = 0) flat out uint code[];
+void main() {
+    uint i = gl_LocalInvocationIndex;
+    SetMeshOutputsEXT(4, 2);
+    gl_MeshVerticesEXT[i].gl_Position = vec4(pay.x0 + float(i & 1u), float(i >> 1) * 2.0 - 1.0, 0.5, 1.0);
+    code[i] = pay.code;
+    if (i < 2) gl_PrimitiveTriangleIndicesEXT[i] = i == 0 ? uvec3(0, 1, 2) : uvec3(1, 2, 3);
+}
