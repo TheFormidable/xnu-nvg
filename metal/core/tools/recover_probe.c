@@ -300,9 +300,9 @@ int main(int argc, char **argv)
     printf("info device 1 destroyed%s\n", fault ? " (lost)" : "");
     if (make_dev(&v2, replay)) { printf("FAIL device 2\n"); return 1; }
     struct res h2, p2;
-    r = make_res(&v2, th, replay, fh, h1.mcap, h1.bcap, &h2); CHECK(!r, "device 2 imports the host-visible memory (%d)", r);
+    VkResult rh = make_res(&v2, th, replay, fh, h1.mcap, h1.bcap, &h2); CHECK(!rh, "device 2 imports the host-visible memory (%d)", rh);
     r = make_res(&v2, tp, replay, fp, p1.mcap, p1.bcap, &p2); CHECK(!r, "device 2 imports the device-local memory (%d)", r);
-    if (r) return 1;
+    if (r || rh || !h2.map) { printf("recover_probe: %d failed: FAIL\n", fails); return 1; }
     CHECK(h2.a == h1.a && p2.a == p1.a, "same GPU addresses on device 2 (host 0x%llx/0x%llx, private 0x%llx/0x%llx)%s",
           (unsigned long long)h1.a, (unsigned long long)h2.a, (unsigned long long)p1.a, (unsigned long long)p2.a, replay ? "" : " [no capture replay]");
     int same = 1; for (uint32_t i = 0; i < 256; i++) same &= h2.map[i] == (0xa5000000u | i);

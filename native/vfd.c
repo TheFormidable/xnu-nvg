@@ -4744,9 +4744,9 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     const int gl_typed=kind==1&&gl_phys_profile(in);
     if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_typed)NVG_EXTRA_REFUSE(95,"type_attr");
     /* B5: a VA at the address the guest names (FIXED_ADDRESS_ALLOCATE: bufferDeviceAddressCaptureReplay) only for a
-     * VA profile, 64 KiB aligned, inside its own range and the owned VASPACE */
+     * VA profile, aligned (64 KiB, or 4 KiB pages for a request without alignment), inside its own range and the owned VASPACE */
     const int fixed=kind==2&&(in->flags&NVG_NVOS32_FIXED_ADDRESS)&&heap_fixed_va_profile(in);
-    if(fixed&&(!in->alignment||(in->offset&(in->alignment-1))||!in->range_end||in->offset<in->range_begin||in->offset>in->range_end||
+    if(fixed&&((in->offset&((in->alignment?in->alignment:4096u)-1))||!in->range_end||in->offset<in->range_begin||in->offset>in->range_end||
        in->range_end-in->offset<in->size-1))NVG_EXTRA_REFUSE(95,"fixed_range");
     if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||(in->offset&&!fixed)||in->limit)NVG_EXTRA_REFUSE(95,"field");
     if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
