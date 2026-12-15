@@ -15,9 +15,21 @@ export NVG_MESH=1
 mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
-for v in const table0 table; do
-  ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $v > "$D/$v.log" 2>&1 ); echo "rc $v $?" >> "$D/env.txt"
-  grep '^OBJCORE' "$D/$v.log" | grep -v device
+# each line: variant and NVG_RESEARCH_OBJ_FLAGS (- none): which stage flags let the task see set 3's table (ronda 46)
+while read -r v f; do
+  n=$v${f/-/}; n=${n//+/}; n=${n//,/_}
+  if [ "$f" = - ]; then unset NVG_RESEARCH_OBJ_FLAGS; else export NVG_RESEARCH_OBJ_FLAGS=$f; fi
+  ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $v > "$D/$n.log" 2>&1 ); echo "rc $n $?" >> "$D/env.txt"
+  echo "[$n] $(grep '^OBJCORE' "$D/$n.log" | grep -v device | tr '\n' ' ')"
   sleep 3
-done
+done <<'L'
+const -
+table0 -
+table -
+table v+t
+table0 v+t
+const v+t
+table o+m
+table v+t,o+m
+L
 guard_end "$D/env.txt" || exit 10

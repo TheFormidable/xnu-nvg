@@ -835,6 +835,11 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, stage_bit[s], NULL };
         b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, stage_bit[s], NULL };
         if (s == NVG_LAYOUT_VERTEX) for (uint32_t i = 0; i < n; i++) b[i].stageFlags |= tess_bits;   /* the evaluation stage is Metal's post-tessellation vertex function */
+        {   /* RESEARCH (M11, rondas 45-46; quitar): NVG_RESEARCH_OBJ_FLAGS=v+t gives set 0 the task stage too, o+m set 3 the mesh stage */
+            const char *rf = getenv("NVG_RESEARCH_OBJ_FLAGS");
+            if (rf && d->caps.task_stage && s == NVG_LAYOUT_VERTEX && strstr(rf, "v+t")) for (uint32_t i = 0; i < n; i++) b[i].stageFlags |= VK_SHADER_STAGE_TASK_BIT_EXT;
+            if (rf && s == NVG_LAYOUT_OBJECT && strstr(rf, "o+m")) for (uint32_t i = 0; i < n; i++) b[i].stageFlags |= VK_SHADER_STAGE_MESH_BIT_EXT;
+        }
         const void *pn = NULL;
         if (d->caps.texel_buffers) {
             static const VkDescriptorType mut_tex[2] = { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER };
