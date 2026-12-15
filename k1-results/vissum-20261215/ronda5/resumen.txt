@@ -1,0 +1,6 @@
+vissum ronda 5, 2026-12-15: HEAD c0fcc220, NVGMETAL_BUILD PASS d847cb9d1820afbb
+normal (render.log): pipeline vwrites ok; vertex-writes: buffer 100 101 102, texture 200 201 202 (want igual); mesh-resources: skipped (no Metal 3 family); NVGMETAL_RENDER PASS 242/242
+extra NVG_MESH=1 (render-mesh.log): vwrites/vertex-writes igual; mesh-resources: skipped (no Metal 3 family); NVGMETAL_RENDER FAIL 238/240
+  visibility-private/shared status 5: command buffer : kernel for threadgroup 1x1x1: -3
+  log: kernel nvg_vis_sum (1x1x1): nvg_s3_compute_pipeline -3: donation: the salted donor gave a key another binary already holds (stage 0): the driver would run that binary in its place
+Xid 0 en ambas; guard rc=0; WindowServer pid 159

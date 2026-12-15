@@ -1,0 +1,3 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-14 19:30:42.749 Df nvgmetal_render[17942:28e19] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: kernel nvg_vis_sum (1x1x1): nvg_s3_compute_pipeline -3: donation: the salted donor gave a key another binary already holds (stage 0): the driver would run that binary in its place
+2026-12-14 19:30:42.750 Df nvgmetal_render[17942:28e19] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: kernel nvg_vis_sum (1x1x1): nvg_s3_compute_pipeline -3: donation: the salted donor gave a key another binary already holds (stage 0): the driver would run that binary in its place
