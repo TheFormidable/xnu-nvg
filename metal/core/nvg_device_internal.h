@@ -208,6 +208,7 @@ struct nvg_device {
     int (*ext_finish[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     /* the new mapping of host-visible memory at the app's old CPU address (nvg_device_set_cpu_rebind) */
     int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
+    int instance_borrowed;            /* B5: a rebuild's shell, made on the lost device's instance (never destroys it) */
 };
 
 struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
