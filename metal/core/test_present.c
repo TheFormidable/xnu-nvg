@@ -22,7 +22,7 @@ static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
 
 /* ---- the rules (no device) ---------------------------------------------------------------------------------------- */
-enum { BGRA8 = 80, BGRA8_SRGB = 81, BGR10A2 = 94, RGBA16F = 115, R8 = 10, RG8 = 30, DEPTH32F = 252 };
+enum { A8 = 1, BGRA8 = 80, BGRA8_SRGB = 81, BGR10A2 = 94, RGBA16F = 115, R8 = 10, RG8 = 30, DEPTH32F = 252 };
 /* the double's IOSurface: surface and plane in a pointer (the frontal passes the IOSurfaceRef) */
 #define OWNER(s, p) ((void *)(uintptr_t)(((uintptr_t)(s) << 8) | (p)))
 static struct nvg_texture_desc tdesc(uint32_t fmt, uint32_t w, uint32_t h)
@@ -944,6 +944,21 @@ static void buffer_view_test(void)
     }
     CHECK(m[OFF + 2] == 0xFF && m[OFF + 0] == 0 && m[OFF + (H - 1) * ROW + 2] == 0xFF && m[OFF + W * 4] == 0x77);
     nvg_present_buffer_view_destroy(d, v);
+    {   /* A8Unorm (CoreText's glyph rows, K1 15-dic: 64 B rows the driver lays at 128): copied by rows as R8 */
+        struct nvg_texture_desc ta = tdesc(A8, 25, 19);
+        struct nvg_buffer_view *va = NULL;
+        int ra = nvg_present_buffer_view_create(d, &ta, b, 256, 64, &va, why, sizeof why);
+        if (ra) fprintf(stderr, "  A8 buffer view: %s\n", why);
+        CHECK(ra == 0 && va && nvg_present_buffer_view_texture(va));
+        if (va) {
+            for (uint32_t y = 0; y < 19; y++) for (uint32_t x = 0; x < 25; x++) m[256 + y * 64 + x] = (uint8_t)(x + y * 7u);
+            struct nvg_surface_texture fa = { 0 }; fa.tex = nvg_present_buffer_view_texture(va);
+            uint8_t pa[25 * 19 * 4];
+            CHECK(read_all(d, q, &fa, 25, 19, pa, 0) == NVG_CB_COMPLETED);
+            { int ok = 1; for (uint32_t y = 0; y < 19; y++) for (uint32_t x = 0; x < 25; x++) if (pa[y * 25 + x] != (uint8_t)(x + y * 7u)) ok = 0; CHECK(ok); }
+            nvg_present_buffer_view_destroy(d, va);
+        }
+    }
     nvg_buffer_destroy(d, b);
     nvg_cq_destroy(q);
     nvg_device_destroy(d);
