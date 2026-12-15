@@ -164,12 +164,7 @@ struct nvg_device {
     VkPipelineLayout glayout;         /* graphics: { set 0 = vertex, set 1 = fragment, set 2 heap } */
     VkPushConstantRange push, gpush;
     /* object functions (M11, with the mesh stage): set 3 = the object function's argument set (TASK), the same bands; the
-     * layout { set 0 vertex/mesh, set 1 fragment, set 2 heap, set 3 object } is only for pipelines with an object stage */
-    VkDescriptorSetLayoutBinding obj_binding[NVG_ARGS_BINDINGS];
-    VkMutableDescriptorTypeListEXT obj_mut_list[NVG_ARGS_BINDINGS];
-    VkMutableDescriptorTypeCreateInfoEXT obj_mut_ci;
-    VkDescriptorSetLayoutCreateInfo obj_set_info;
-    VkDescriptorSetLayout obj_set_layout;
+     * layout { set 0 vertex/mesh, set 1 fragment, set 2 heap, set 3 object (set_layout[NVG_LAYOUT_OBJECT]) } is only for pipelines with an object stage */
     VkPipelineLayout olayout;
     VkPushConstantRange opush;        /* gpush and the task stage */
     VkDescriptorPool *free_dpools; size_t nfree_dpools, capfree_dpools;   /* reset pools for nvg_cmd_args_set */
