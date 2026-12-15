@@ -146,6 +146,9 @@ static void (*gl_tex_image2d)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLe
 static void (*gl_tex_sub_image2d)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *);
 static void (*gl_fb_tex2d)(GLenum, GLenum, GLenum, GLuint, GLint);
 static void (*gl_flush)(void);
+static void (*gl_pixel_transferf)(GLenum, GLfloat);
+static void (*gl_pixel_transferi)(GLenum, GLint);
+static void (*gl_get_floatv)(GLenum, GLfloat *);
 /* drawable size: private, long-stable CGL / CoreGraphics entry points; looked up, never required */
 typedef struct { double x, y, w, h; } nv_rect;
 static CGLError (*p_cgl_get_surface)(CGLContextObj, int *, int *, int *);
@@ -600,9 +603,6 @@ static const GLenum px_unpack[8] = { GL_UNPACK_ROW_LENGTH, GL_UNPACK_ALIGNMENT, 
                                      GL_UNPACK_IMAGE_HEIGHT, GL_UNPACK_SKIP_IMAGES };
 static const GLint px_default[8] = { 0, 4, 0, 0, 0, 0, 0, 0 };
 static const GLenum px_scale_bias[8] = { 0x0D14, 0x0D15, 0x0D18, 0x0D19, 0x0D1A, 0x0D1B, 0x0D1C, 0x0D1D };
-static void (*gl_pixel_transferf)(GLenum, GLfloat);
-static void (*gl_pixel_transferi)(GLenum, GLint);
-static void (*gl_get_floatv)(GLenum, GLfloat *);
 static void px_begin(struct px_state *s, int pack, GLuint buf, GLint row_length)
 {
     const GLenum *n = pack ? px_pack : px_unpack;
