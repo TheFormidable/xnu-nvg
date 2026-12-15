@@ -227,6 +227,7 @@ void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t x, uint32_t y, uint32_t 
 void nvg_render_set_viewports(struct nvg_cmd *c, const double *v, uint32_t n);
 void nvg_render_set_scissors(struct nvg_cmd *c, const uint32_t *r, uint32_t n);
 void nvg_render_set_cull(struct nvg_cmd *c, uint32_t mode);
+void nvg_render_set_primitive_restart(struct nvg_cmd *c, int on);
 void nvg_render_set_winding(struct nvg_cmd *c, uint32_t winding);
 void nvg_render_set_fill(struct nvg_cmd *c, uint32_t mode);
 void nvg_render_set_depth_clip(struct nvg_cmd *c, uint32_t mode);
