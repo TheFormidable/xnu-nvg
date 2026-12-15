@@ -411,6 +411,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const int want_mesh = mesh_env && mesh_env[0] == '1' && has_ext(ext, ne, "VK_EXT_mesh_shader");
     /* [[barycentric_coord]] (AIR S7): the driver's VK_KHR_fragment_shader_barycentric, enabled where it is offered */
     const int want_bary = has_ext(ext, ne, "VK_KHR_fragment_shader_barycentric");
+    /* raster order groups (AIR S6): fragment shader interlock, pixel ordered, as NVIDIA's compiler lowers it (begin/end.psi) */
+    const int want_fsi = has_ext(ext, ne, "VK_EXT_fragment_shader_interlock");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -448,6 +450,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR, spelled out for older headers */
     struct { VkStructureType sType; void *pNext; VkBool32 on; } fbary = { (VkStructureType)1000203000, NULL, 0 };
     if (want_bary) { fbary.pNext = ftail; ftail = &fbary; }
+    struct { VkStructureType sType; void *pNext; VkBool32 sample, pixel, rate; } ffsi = { (VkStructureType)1000251000, NULL, 0, 0, 0 };
+    if (want_fsi) { ffsi.pNext = ftail; ftail = &ffsi; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
@@ -616,6 +620,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         }
     } else if (mesh_env && mesh_env[0] == '1') fprintf(stderr, "nvg: NVG_MESH=1 but the device lacks VK_EXT_mesh_shader or meshShader\n");
     struct { VkStructureType sType; void *pNext; VkBool32 on; } ebary = { (VkStructureType)1000203000, NULL, VK_TRUE };
+    struct { VkStructureType sType; void *pNext; VkBool32 sample, pixel, rate; } efsi = { (VkStructureType)1000251000, NULL, VK_FALSE, VK_TRUE, VK_FALSE };
+    if (want_fsi && ffsi.pixel) {
+        d->caps.fs_interlock = 1;
+        efsi.pNext = e13.pNext; e13.pNext = &efsi;
+        want[nw++] = "VK_EXT_fragment_shader_interlock";
+    }
     if (want_bary && fbary.on) {
         d->caps.barycentrics = 1;
         ebary.pNext = e13.pNext; e13.pNext = &ebary;
