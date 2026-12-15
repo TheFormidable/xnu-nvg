@@ -3,6 +3,7 @@
 #include "nvg_present_records.h"
 #include "nvg_surface_rules.h"
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 
 int main(void)
@@ -23,6 +24,16 @@ int main(void)
     assert(nvg_surface_texture_rule(&g, 0, 32, 4, 1) == NVG_SURFACE_RULE_OVERLAP);
     g.offset[1] = 256; g.row_bytes[0] = 31;
     assert(nvg_surface_texture_rule(&g, 0, 32, 4, 1) == NVG_SURFACE_RULE_ROW);
+    /* V9: a protected surface (no CPU mapping): offsets unknown, so range and overlap are NVGA's; the rest still holds */
+    g.row_bytes[0] = 32; g.offset[0] = g.offset[1] = UINT64_MAX;
+    assert(nvg_surface_texture_rule(&g, 0, 32, 4, 1) == NVG_SURFACE_RULE_RANGE);
+    g.offsets_unknown = 1;
+    assert(nvg_surface_texture_rule(&g, 0, 32, 4, 1) == NVG_SURFACE_RULE_OK);
+    assert(nvg_surface_texture_rule(&g, 1, 16, 4, 2) == NVG_SURFACE_RULE_OK);
+    assert(nvg_surface_texture_rule(&g, 1, 16, 4, 1) == NVG_SURFACE_RULE_FORMAT);
+    g.height[1] = 40;   /* larger than the whole allocation: refused even with unknown offsets */
+    assert(nvg_surface_texture_rule(&g, 1, 16, 40, 2) == NVG_SURFACE_RULE_RANGE);
+    g.height[1] = 4; g.offsets_unknown = 0; g.offset[0] = 0; g.offset[1] = 256;
 
     struct nvg_present_record rec;
     nvg_present_record_reset(&rec);

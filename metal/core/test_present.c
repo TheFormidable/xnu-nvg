@@ -98,6 +98,14 @@ static void rules(void)
     CHECK(nvg_present_check(&yq_short, &p0, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
     struct nvg_texture_desc ysmall = tdesc(R8, 64, 64);
     CHECK(nvg_present_check(&ysmall, &p0, why, sizeof why) == -1 && strstr(why, "differs from plane geometry"));
+    /* V9: a protected surface (no CPU mapping) gives no plane offsets: NVGA's grant checks the range and overlap */
+    struct nvg_surface_plane q0 = p0, q1 = p1;
+    q0.offset = q0.other_offset = q1.offset = q1.other_offset = UINT64_MAX;
+    CHECK(nvg_present_check(&y, &q0, why, sizeof why) == -1 && strstr(why, "exceeds grant or allocation bounds"));
+    q0.no_cpu = q1.no_cpu = 1;
+    CHECK(nvg_present_check(&y, &q0, why, sizeof why) == 0);
+    CHECK(nvg_present_check(&c, &q1, why, sizeof why) == 0);
+    CHECK(nvg_present_check(&cr, &q1, why, sizeof why) == -1 && strstr(why, "pixel size differs"));
     struct nvg_surface_plane over = p1; over.offset = 128ull * 32;
     CHECK(nvg_present_check(&c, &over, why, sizeof why) == -1 && strstr(why, "overlap"));
     struct nvg_surface_plane three = p0; three.planes = 3;
@@ -274,9 +282,11 @@ static void cpu_write(uint32_t s, uint32_t p)   /* IOSurfaceUnlock after a write
     find(s, p)->seed++;
     pthread_mutex_unlock(&K.mu);
 }
+static unsigned g_logs_protected;
 static void k_log(void *ctx, const char *line)
 {
     (void)ctx; K.logs++;
+    if (strstr(line, "a protected surface")) g_logs_protected++;
     snprintf(K.last_log, sizeof K.last_log, "%s", line);
     fprintf(stderr, "test_present: log: %s\n", line);
 }
@@ -967,6 +977,18 @@ static void cpu_gpu_newer_test(void)
     if (r || !st || !st->cpu) fprintf(stderr, "  gpu newer: %s\n", why);
     CHECK(r == 0 && st && st->cpu);
     if (!st || !st->cpu) { nvg_cq_destroy(q); nvg_device_destroy(d); return; }
+    {   /* V9: the same plane mapped nowhere in this process (a protected surface): NVGA refuses it; the CPU route still
+         * makes the texture (SkyLight aborts on nil) and says by name that it cannot carry it */
+        struct nvg_surface_plane prot = one_plane(72, W, H, ROW, 4); prot.no_cpu = 1;
+        k_surface(72, 0);
+        struct plane_k *x72 = find(72, 0);
+        x72->reserved = 4096; x72->refuse_grant = 1;
+        cp_add(72, (size_t)ROW * H);
+        struct nvg_surface_texture *sp = NULL;
+        g_logs_protected = 0;
+        CHECK(nvg_present_texture_create(d, &td, &prot, &sp, why, sizeof why) == 0 && sp && sp->cpu && g_logs_protected == 1);
+        if (sp) nvg_present_texture_destroy(d, sp);
+    }
     uint8_t px[W * H * 4];
     CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 1);
     CHECK(read_all(d, q, st, W, H, px, 0) == NVG_CB_COMPLETED && nvg_present_stats(d).cpu_uploads == 1);   /* nothing changed */

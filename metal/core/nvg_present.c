@@ -5,6 +5,7 @@
 #include "nvg_device_internal.h"
 #include "nvg_present_records.h"
 #include "nvg_surface_rules.h"
+#include <errno.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -179,7 +180,7 @@ int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surf
     }
     if (!vk || bw != 1 || bh != 1) { nvg_say(why, why_len, "pixel format %s cannot be placed on an IOSurface plane", name); return -1; }
     if (!desc->width || !desc->height) { nvg_say(why, why_len, "a texture of size %ux%u", desc->width, desc->height); return -1; }
-    struct nvg_surface_geometry g = { .allocation_size = p->alloc, .plane_count = planes };
+    struct nvg_surface_geometry g = { .allocation_size = p->alloc, .plane_count = planes, .offsets_unknown = p->no_cpu };
     g.offset[0] = p->offset; g.row_bytes[0] = p->bytes_per_row; g.width[0] = p->width; g.height[0] = p->height;
     g.bytes_per_element[0] = p->bytes_per_element;
     g.element_width[0] = p->element_w ? p->element_w : 1; g.element_height[0] = p->element_h ? p->element_h : 1;
@@ -1439,6 +1440,15 @@ static int p3_create(struct nvg_device *d, struct present_dev *pd, const struct 
     *out = NULL;
     uint32_t vk = 0, bpe = 0, bw = 0, bh = 0; const char *name = "?";
     if (!p->owner) { nvg_say(why, why_len, "the plane has no IOSurface to lock"); return -1; }
+    /* V9: a protected surface has no pages this process can lock, so the CPU route can never carry its pixels. The
+     * texture is still made (SkyLight aborts on nil, as with any texture of this route); a command buffer that uses it
+     * fails, as the reference driver's does, and both say that the surface is a protected one */
+    if (p->no_cpu && k->log) {
+        char line[768];
+        snprintf(line, sizeof line, "IOSurface %u plane %u has no CPU mapping in this process (a protected surface) and its "
+                 "video memory was refused (%.512s): command buffers that use it fail", p->surface, p->plane, prior ? prior : "?");
+        k->log(k->ctx, line);
+    }
     if (desc->type != NVG_TEX_2D || desc->depth > 1 || desc->mip_levels > 1 || desc->array_length > 1 || desc->sample_count > 1) {
         nvg_say(why, why_len, "only a 2D texture of one mip level, one slice and one sample"); return -1;
     }
@@ -1593,7 +1603,8 @@ static void p3_done(void *ctx, struct nvg_cb *cb)
             const int e = pd->k.cpu_begin(pd->k.ctx, st->owner, st->plane, 1, &base);
             if (e || !base)
                 say_once(pd, LOG_CPU_OUT, "IOSurface %u plane %u: the CPU could not lock the plane to write the GPU's pixels "
-                         "(errno %d): they are not in the surface", st->surface, st->plane, e);
+                         "(errno %d%s): they are not in the surface", st->surface, st->plane, e,
+                         e == EFAULT ? ", no CPU mapping: a protected surface" : "");
             else {
                 const size_t tight = (size_t)st->width * st->bpe;
                 for (uint32_t y = 0; y < st->height; y++)
@@ -1684,9 +1695,10 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
         void *base = NULL;
         const int e = pd->k.cpu_begin(pd->k.ctx, st->owner, st->plane, 0, &base);
         if (e || !base) {
-            say_once(pd, LOG_CPU_IN, "IOSurface %u plane %u: the CPU could not lock the plane to read it (errno %d): the "
-                     "command buffer that uses it is refused", st->surface, st->plane, e);
-            nvg_say(why, why_len, "IOSurface %u plane %u: the CPU could not lock the plane (errno %d)", st->surface, st->plane, e);
+            const char *prot = e == EFAULT ? " (no CPU mapping: a protected surface)" : "";   /* V9 */
+            say_once(pd, LOG_CPU_IN, "IOSurface %u plane %u: the CPU could not lock the plane to read it (errno %d%s): the "
+                     "command buffer that uses it is refused", st->surface, st->plane, e, prot);
+            nvg_say(why, why_len, "IOSurface %u plane %u: the CPU could not lock the plane (errno %d%s)", st->surface, st->plane, e, prot);
             rc = -1; break;
         }
         /* the lock paged the plane off (its system copy is the newest): the GPU reads the pages themselves, or the CPU

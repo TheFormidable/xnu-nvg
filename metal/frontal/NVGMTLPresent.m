@@ -207,6 +207,7 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
     p.surface = IOSurfaceGetID(s); p.plane = (uint32_t)plane; p.planes = (uint32_t)planes;
     p.alloc = IOSurfaceGetAllocSize(s);
     const uintptr_t base = (uintptr_t)IOSurfaceGetBaseAddress(s);
+    p.no_cpu = !base;   /* V9: a protected surface (DRM video) is mapped nowhere in this process */
     if (!planes) {
         p.width = (uint32_t)IOSurfaceGetWidth(s); p.height = (uint32_t)IOSurfaceGetHeight(s);
         p.bytes_per_row = (uint32_t)IOSurfaceGetBytesPerRow(s); p.bytes_per_element = (uint32_t)IOSurfaceGetBytesPerElement(s);
