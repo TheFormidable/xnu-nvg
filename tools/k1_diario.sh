@@ -50,6 +50,9 @@ note "6/7 k1_auto.sh (rotación + sueño)"; "$X/tools/k1_auto.sh" > "$D/auto.out
 note "7/7 arranque completo"
 note "Xid desde el arranque: $(log show --last boot --predicate 'eventMessage CONTAINS "NVRM: Xid"' 2>/dev/null | grep -c Xid)"
 log show --last boot --predicate 'eventMessage CONTAINS "NVRM: Xid"' 2>/dev/null | grep -oE 'Xid[^,]*, [^,]*' | sort | uniq -c | head -10 >> "$P"
+note "auditoría F1/F2/F3/F18/R7/A7 (NVGFB lit, reintentos, cerrojo):"
+log show --last boot --style compact --predicate 'eventMessage CONTAINS "NVGFB" AND (eventMessage CONTAINS "lit:" OR eventMessage CONTAINS "system wake" OR eventMessage CONTAINS "looking again" OR eventMessage CONTAINS "first mode set refused")' 2>/dev/null | cut -c1-200 | tail -12 >> "$P"
+ioreg -rxw0 -c NVGAccelerator | grep -E 'nvga-lock-waits' | cut -c1-200 >> "$P"; "$X/tools/nvg-smi" >> "$P" 2>&1
 note "WindowServer: pid al empezar $ws0, ahora $(pgrep -x WindowServer); informes de caída de hoy: $(ls /Library/Logs/DiagnosticReports 2>/dev/null | grep -c "WindowServer.*$(date +%Y-%m-%d)")"
 ioreg -rxw0 -c NVGAccelerator | grep -E 'nvga-copy-stats|pipe-transactions' | cut -c1-200 >> "$P"
 "$X/tools/k1_collect.sh" 45 > "$D/collect.out" 2>&1; note "collect rc=$?"; tail -2 "$D/collect.out" >> "$P"
