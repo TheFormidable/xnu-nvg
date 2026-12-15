@@ -119,6 +119,13 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
     case NVG_CLAIM_BARYCENTRICS:
         if (!c->barycentrics) { say(why, why_len, "the device did not take VK_KHR_fragment_shader_barycentric"); return 0; }
         return 1;
+    case NVG_CLAIM_FUNCTION_POINTERS:          /* visible function tables: air2nvvm links them in (M5), no driver feature */
+    case NVG_CLAIM_FUNCTION_POINTERS_RENDER:
+    case NVG_CLAIM_DYNAMIC_LIBRARIES:          /* linked statically at pipeline creation (M6) */
+        return 1;
+    case NVG_CLAIM_VERTEX_AMPLIFICATION:
+        if (c->multiview < 2) { say(why, why_len, "the device has no multiview of 2 or more views"); return 0; }
+        return 1;
     case NVG_CLAIM_ASTC:
         say(why, why_len, "the GPU has no ASTC decoder (textureCompressionASTC_LDR = 0); use BC1-BC7");
         return 0;
