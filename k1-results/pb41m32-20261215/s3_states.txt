@@ -1,0 +1,6 @@
+omesh-0 fragment local 0,0,0 tg 0 nvuc 1680: +0x2dc=0x5
+omesh-1 mesh local 0,0,0 tg 0 nvuc 2528: +0x2dc=0x5
+omesh32-0 fragment local 0,0,0 tg 0 nvuc 1680: +0x2dc=0x5
+omesh32-1 mesh local 0,0,0 tg 0 nvuc 2528: +0x2dc=0x5
+ovst_m-0 vertex local 0,0,0 tg 0 nvuc 2336: +0x2dc=0x5
+ovst_m-1 fragment local 0,0,0 tg 0 nvuc 1680: +0x2dc=0x5
