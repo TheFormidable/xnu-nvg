@@ -430,6 +430,7 @@ static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, i
     if (fn->entry) { a[n++] = "--entry"; a[n++] = fn->entry; }
     a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap, as the compile above: is_null_texture needs it */
     if (graphics) a[n++] = "--link-auto";      /* a vertex or fragment function's varyings take locations of their own: nothing here links them */
+    a[n++] = "--info-local";                    /* a mesh or object function's threadgroup size comes with the draw: none changes its reflection */
     if (fn->argc < 0 || fn->argc > 60) { if (error) *error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
     uint8_t key[32];

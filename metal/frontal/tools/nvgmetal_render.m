@@ -513,7 +513,7 @@ int main(int argc, char **argv)
             id<MTLRenderPipelineState> mp = md.meshFunction ? [d newRenderPipelineStateWithMeshDescriptor:md options:MTLPipelineOptionNone
                                                                                                  reflection:nil error:&err] : nil;
             printf("pipeline mesh     %s\n", mp ? "ok" : err.localizedDescription.UTF8String);
-            if (!mp && [err.localizedDescription containsString:@"without the mesh stage"]) printf("mesh-resources: skipped (device without the mesh stage: NVG_MESH=1)\n");
+            if (!mp && [err.localizedDescription containsString:@"mesh stage (NVG_MESH=1"]) printf("mesh-resources: skipped (device without the mesh stage: NVG_MESH=1)\n");
             else check(mp != nil, @"pipeline mesh-resources");
             if (mp) {
                 id<MTLBuffer> col = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
