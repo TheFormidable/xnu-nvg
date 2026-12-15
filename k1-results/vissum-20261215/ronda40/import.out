@@ -1,0 +1,6 @@
+import-inject inj-const: TASK import 0: key 20 B, data 608 B TASK import 1: key 20 B, data 425 B TASK import 2: key 20 B, data 6660 B 
+import-inject inj-dstate: TASK import 0: key 20 B, data 608 B TASK import 1: key 20 B, data 425 B TASK import 2: key 20 B, data 654 B TASK import: pipeline from binaries ok TASK inject: left 11 right 22 (want 11 22); 0 of 4096 wrong TASK PASS inject 
+import-inject inj-ours: TASK import 0: key 20 B, data 608 B TASK import 1: key 20 B, data 425 B TASK import 2: key 20 B, data 6660 B TASK import: pipeline from binaries ok TASK inject: left 11 right 22 (want 11 22); 0 of 4096 wrong TASK PASS inject 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
