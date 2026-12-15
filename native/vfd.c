@@ -60,7 +60,7 @@ struct nvg_memory_mapper_params {uint32_t semaphore,max_queue,notification,pad;u
 _Static_assert(sizeof(struct nvg_memory_mapper_params)==24,"NV_MEMORY_MAPPER_ALLOCATION_PARAMS");
 #define NVG_MAPPER_QUEUE_MAX 65536u
 struct discovery_mapper {uint32_t guest,native,semaphore,notification;};
-#define DISCOVERY_MAPPER_MAX 4
+#define DISCOVERY_MAPPER_MAX 32  /* NV_MEMORY_MAPPER per RM client: RM has no cap of four, NVIDIA GL makes six in one context */
 /* NV00FE_CTRL_CMD_SUBMIT_OPERATIONS (ctrl00fe.h 620.70.06): a fixed array
  * of 4096 56-byte operations queued on the paging worker of an
  * NV_MEMORY_MAPPER. This is the path of the ICD's vkQueueBindSparse. */
