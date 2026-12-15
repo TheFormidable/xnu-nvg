@@ -71,8 +71,12 @@ int main(int argc, char **argv) {
     uint32_t fam = UINT32_MAX; for (uint32_t i = 0; i < qn; i++) if (qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) { fam = i; break; }
     if (fam == UINT32_MAX) FAIL("no graphics family");
     float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
-    const char *ext[] = { "VK_EXT_mesh_shader" };
-    VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &f2_on, 0, 1, &qci, 0, NULL, 1, ext, NULL };
+    VkPhysicalDevicePipelineBinaryFeaturesKHR pbf = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR, NULL, VK_TRUE };
+    mf_on.pNext = &pbf;
+    const char *ext[] = { "VK_EXT_mesh_shader", "VK_KHR_pipeline_binary", "VK_KHR_maintenance5" };
+    const int next = argc > 4 ? 3 : 1;
+    VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &f2_on, 0, 1, &qci, 0, NULL, (uint32_t)next, ext, NULL };
+    if (next == 1) mf_on.pNext = NULL;
     if ((r = CreateDevice(pd, &dci, NULL, &dev))) FAIL("vkCreateDevice %d", r);
     D(GetDeviceQueue) D(CreateBuffer) D(GetBufferMemoryRequirements) D(AllocateMemory) D(BindBufferMemory) D(MapMemory)
     D(CreateImage) D(GetImageMemoryRequirements) D(BindImageMemory) D(CreateImageView) D(CreateRenderPass) D(CreateFramebuffer)
@@ -81,6 +85,13 @@ int main(int argc, char **argv) {
     D(EndCommandBuffer) D(CmdPipelineBarrier) D(CmdClearColorImage) D(CmdBeginRenderPass) D(CmdEndRenderPass)
     D(CmdBindPipeline) D(CmdBindDescriptorSets) D(CmdPushConstants) D(CmdCopyImageToBuffer) D(CreateFence)
     D(WaitForFences) D(QueueSubmit) D(GetBufferDeviceAddress) D(DeviceWaitIdle)
+    PFN_vkCreatePipelineBinariesKHR CreatePipelineBinariesKHR = (PFN_vkCreatePipelineBinariesKHR)gdpa(dev, "vkCreatePipelineBinariesKHR");
+    PFN_vkGetPipelineBinaryDataKHR GetPipelineBinaryDataKHR = (PFN_vkGetPipelineBinaryDataKHR)gdpa(dev, "vkGetPipelineBinaryDataKHR");
+    PFN_vkReleaseCapturedPipelineDataKHR ReleaseCapturedPipelineDataKHR =
+        (PFN_vkReleaseCapturedPipelineDataKHR)gdpa(dev, "vkReleaseCapturedPipelineDataKHR");
+    const char *mode = argc > 4 ? argv[3] : "", *dir = argc > 4 ? argv[4] : "";
+    const int exp = !strcmp(mode, "export"), imp = !strcmp(mode, "import");
+    if ((exp || imp) && (!CreatePipelineBinariesKHR || !GetPipelineBinaryDataKHR || !ReleaseCapturedPipelineDataKHR)) FAIL("no VK_KHR_pipeline_binary");
     PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT");
     if (!CmdDrawMeshTasksEXT) FAIL("missing vkCmdDrawMeshTasksEXT");
     VkQueue q; GetDeviceQueue(dev, fam, 0, &q);
@@ -171,7 +182,60 @@ int main(int argc, char **argv) {
     VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
     VkGraphicsPipelineCreateInfo gci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, NULL, 0, 3, st, NULL, NULL, NULL, &vs, &rs,
                                          &ms, NULL, &cb, NULL, pl, rp, 0, VK_NULL_HANDLE, -1 };
-    VkPipeline pipe; if ((r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gci, NULL, &pipe))) FAIL("pipeline %d", r);
+    VkPipeline pipe;
+    VkPipelineCreateFlags2CreateInfoKHR cfl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, NULL, VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
+    if (exp) gci.pNext = &cfl;
+    if (imp) {
+        VkPipelineBinaryKeyKHR k[3]; VkPipelineBinaryDataKHR dd[3]; VkPipelineBinaryKHR b[3];
+        for (int i = 0; i < 3; i++) {
+            char path[1024]; FILE *f;
+            snprintf(path, sizeof path, "%s/%d.key", dir, i);
+            k[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+            if (!(f = fopen(path, "rb")) || fread(&k[i].keySize, 4, 1, f) != 1 || k[i].keySize > sizeof k[i].key ||
+                fread(k[i].key, 1, k[i].keySize, f) != k[i].keySize) FAIL("read %s", path);
+            fclose(f);
+            snprintf(path, sizeof path, "%s/%d.bin", dir, i);
+            if (!(f = fopen(path, "rb"))) FAIL("read %s", path);
+            static uint8_t store[3][1 << 20];
+            dd[i].dataSize = fread(store[i], 1, sizeof store[i], f); dd[i].pData = store[i];
+            fclose(f);
+            printf("TASK import %d: key %u B, data %zu B\n", i, k[i].keySize, dd[i].dataSize);
+        }
+        VkPipelineBinaryKeysAndDataKHR kd = { 3, k, dd };
+        VkPipelineBinaryHandlesInfoKHR hh = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, 3, b };
+        VkPipelineBinaryCreateInfoKHR bc = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd, VK_NULL_HANDLE, NULL };
+        if ((r = CreatePipelineBinariesKHR(dev, &bc, NULL, &hh))) FAIL("create binaries %d", r);
+        VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, 3, b };
+        for (int i = 0; i < 3; i++) st[i].module = VK_NULL_HANDLE;
+        gci.pNext = &pbi;
+        if ((r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gci, NULL, &pipe))) FAIL("pipeline from binaries %d", r);
+        printf("TASK import: pipeline from binaries ok\n");
+    } else if ((r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gci, NULL, &pipe))) FAIL("pipeline %d", r);
+    if (exp) {
+        VkPipelineBinaryKHR b[4];
+        VkPipelineBinaryHandlesInfoKHR hh = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR };
+        VkPipelineBinaryCreateInfoKHR bc = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, NULL, pipe, NULL };
+        if ((r = CreatePipelineBinariesKHR(dev, &bc, NULL, &hh)) || hh.pipelineBinaryCount > 4) FAIL("binaries count %d", r);
+        hh.pPipelineBinaries = b;
+        if ((r = CreatePipelineBinariesKHR(dev, &bc, NULL, &hh))) FAIL("binaries %d", r);
+        for (uint32_t i = 0; i < hh.pipelineBinaryCount; i++) {
+            VkPipelineBinaryDataInfoKHR di = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_DATA_INFO_KHR, NULL, b[i] };
+            VkPipelineBinaryKeyKHR key = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+            size_t sz = 0; static uint8_t data[1 << 20];
+            if ((r = GetPipelineBinaryDataKHR(dev, &di, &key, &sz, NULL)) || sz > sizeof data) FAIL("binary size %d", r);
+            if ((r = GetPipelineBinaryDataKHR(dev, &di, &key, &sz, data))) FAIL("binary data %d", r);
+            char path[1024]; FILE *f;
+            snprintf(path, sizeof path, "%s/%u.key", dir, i);
+            if (!(f = fopen(path, "wb"))) FAIL("write %s", path);
+            fwrite(&key.keySize, 4, 1, f); fwrite(key.key, 1, key.keySize, f); fclose(f);
+            snprintf(path, sizeof path, "%s/%u.bin", dir, i);
+            if (!(f = fopen(path, "wb"))) FAIL("write %s", path);
+            fwrite(data, 1, sz, f); fclose(f);
+            printf("TASK export %u: key %u B (slot %u), data %zu B\n", i, key.keySize, key.key[16] | key.key[17] << 8, sz);
+        }
+        VkReleaseCapturedPipelineDataInfoKHR rel = { VK_STRUCTURE_TYPE_RELEASE_CAPTURED_PIPELINE_DATA_INFO_KHR, NULL, pipe };
+        ReleaseCapturedPipelineDataKHR(dev, &rel, NULL);
+    }
 
     VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
     VkCommandPool pool; if (CreateCommandPool(dev, &cpci, NULL, &pool)) FAIL("command pool");
