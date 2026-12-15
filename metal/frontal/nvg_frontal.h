@@ -46,4 +46,5 @@ int nvg_texture_package_init(struct nvg_device *d);
 int nvg_frontal_runtime_open(const char *app, void **runtime, PFN_vkGetInstanceProcAddr *gipa, void **glv_lookup,
                              void **compiler_interface, char *why, size_t why_len);
 void nvg_frontal_runtime_close(void *runtime);
+void *nvg_frontal_runtime_symbol(void *runtime, const char *name);   /* nvg_runtime_backend_symbol */
 #endif

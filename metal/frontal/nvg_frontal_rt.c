@@ -24,3 +24,5 @@ int nvg_frontal_runtime_open(const char *app, void **runtime, PFN_vkGetInstanceP
 }
 
 void nvg_frontal_runtime_close(void *runtime) { nvg_runtime_close(runtime); }
+
+void *nvg_frontal_runtime_symbol(void *runtime, const char *name) { return nvg_runtime_backend_symbol(runtime, name); }
