@@ -136,6 +136,11 @@ static int native_legacy_local(void *ctx,uintptr_t cookie,struct nvg_linux_alloc
 }
 /* NVOS02 of NV01_MEMORY_SYSTEM (X4), device connection only: vfd.c sends it with MAPPING=NO_MAP and no fd, so RM's
  * shim only allocates (the CPU mapping is a separate NVOS33). RM converts the flags and decides access. */
+/* X4 (NVOS02 NV01_MEMORY_SYSTEM to native RM) is opt-in, NVG_SYSMEM=1: with it on, the ICD takes another
+ * allocation path whose heap requests (memory=0x4b, flags 0x400d, 16-96 MB) are refused, and the process dies
+ * (K1 15-dic final2, nvgmetal_compute SIGSEGV; bisection R0-R3 in k1-results/final2-20261215-160543). Off, the
+ * NVOS02 is refused as before and the ICD's fallback works (44/44). */
+static int sysmem_opt_in(void){const char *e=getenv("NVG_SYSMEM");return e&&e[0]=='1';}
 static int native_system_memory(void *ctx,uintptr_t cookie,struct nvg_linux_alloc_mem *arg){
     (void)ctx;
     if(arg->cls!=0x3eu||arg->fd!=-1||arg->memory||((arg->flags>>30)&3u)==0u)return 95;
@@ -751,7 +756,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration)rc=nvg_vfd_enable_system_memory(native_system_memory);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(!rc&&registration)rc=nvg_vfd_enable_worker_dma(bind_dma,unbind_dma);if(!rc&&registration)rc=nvg_vfd_enable_os_events(native_os_event,native_event_wait);if(!rc&&registration)rc=nvg_vfd_enable_surface_share(native_surf_share);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration&&sysmem_opt_in())rc=nvg_vfd_enable_system_memory(native_system_memory);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(!rc&&registration)rc=nvg_vfd_enable_worker_dma(bind_dma,unbind_dma);if(!rc&&registration)rc=nvg_vfd_enable_os_events(native_os_event,native_event_wait);if(!rc&&registration)rc=nvg_vfd_enable_surface_share(native_surf_share);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(!rc)rc=nvg_vfd_enable_submit_probe(submit_release);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
