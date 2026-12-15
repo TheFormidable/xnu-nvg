@@ -47,7 +47,7 @@ enum nvg_struct_type {
     NVG_STRUCT_RUNTIME_OPEN_INFO = 1, NVG_STRUCT_VK_ENTRY = 2, NVG_STRUCT_IDENTITY = 3, NVG_STRUCT_CAPS = 4,
     NVG_STRUCT_SHADER_BLOB = 5, NVG_STRUCT_SHADER_STAGE = 6, NVG_STRUCT_MEM_TOKEN = 7, NVG_STRUCT_SURFACE_IMPORT = 8,
     NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10, NVG_STRUCT_COMPILER_ENTRY = 11, NVG_STRUCT_SURFACE_ENTRY = 12,
-    NVG_STRUCT_EGL_ENTRY = 13
+    NVG_STRUCT_EGL_ENTRY = 13, NVG_STRUCT_REBUILD_ENTRY = 14
 };
 typedef struct nvg_header { uint32_t type, size; } nvg_header;
 
@@ -132,6 +132,15 @@ typedef struct nvg_surface_entry {
     int (*dirty)(uint32_t surface, uint32_t plane, uint32_t block, uint32_t *status);
 } nvg_surface_entry;
 nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out);
+/* Device rebuild after a lost VkDevice (B5): cpu_rebind makes the app's old CPU address `old` (page aligned, the old
+ * device's mapping of memory already freed) show the new device's mapping `now` of the same imported pages: 0, 16 when
+ * the range holds another mapping, else an errno. cpu_unbind ends that alias (before the new mapping ends). */
+typedef struct nvg_rebuild_entry {
+    nvg_header h;
+    int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
+    int (*cpu_unbind)(uint64_t old, uint64_t bytes);
+} nvg_rebuild_entry;
+nvg_result nvg_runtime_rebuild(nvg_runtime *rt, nvg_rebuild_entry *out);
 /* NVIDIA's own EGL/GL (NVGGL): the EGL vendor entry point of libEGL_nvidia from the runtime's ELF closure, typed as
  * the EGL vendor ABI declares it (gl/egl/nvg_eglabi.h: version, exports, vendor, imports). The caller plays libEGL
  * for this one vendor; libnvidia-eglcore is loaded by the vendor itself. NVG_E_UNSUPPORTED when absent. */

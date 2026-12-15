@@ -4102,6 +4102,39 @@ static int alias_reserve_raw(uint64_t address,uint64_t bytes){
 }
 #endif
 static int alias_reserve(uint64_t address,uint64_t bytes){return alias_reserve_raw(address,bytes);}
+/* B5 (device rebuild after a lost VkDevice): the app's CPU pointer into the old device's memory keeps working. Once that
+ * memory is freed its range is a retired reservation of the facade (until the guest's munmap) or free; the rebuild places
+ * there an alias of the new device's mapping of the same imported pages, never over anything else (16: the range holds
+ * another mapping). The alias is the caller's: nvg_vfd_cpu_unbind ends it, before the new mapping ends. */
+int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes){
+    if(!old||!now||!bytes||(old&4095u)||(now&4095u)||old==now)return 22;
+    const uint64_t n=(bytes+4095u)&~UINT64_C(4095);
+    pthread_mutex_lock(&lock);
+    int rc=2;unsigned k=0;
+    for(;k<RETIRED_MAX;k++)if(retired[k].address==old)break;
+    const int held=k<RETIRED_MAX;
+    if(held&&retired[k].bytes!=n)rc=22;
+    else if(held){rc=alias_fixed(old,now,n)?5:0;if(!rc)retired[k].address=retired[k].bytes=0;}
+    else{
+#ifdef __APPLE__
+        mach_vm_address_t a=old;vm_prot_t cur=0,max=0;
+        kern_return_t kr=mach_vm_remap(mach_task_self(),&a,n,0,VM_FLAGS_FIXED,mach_task_self(),now,FALSE,&cur,&max,VM_INHERIT_NONE);
+        if(kr==KERN_NO_SPACE)rc=16;
+        else if(kr!=KERN_SUCCESS)rc=5;
+        else if(a!=old||!(cur&VM_PROT_READ)||!(cur&VM_PROT_WRITE)){(void)mach_vm_deallocate(mach_task_self(),a,n);rc=5;}
+        else rc=0;
+#else
+        rc=95;
+#endif
+    }
+    pthread_mutex_unlock(&lock);
+    fprintf(stderr,"NVG_CPU_REBIND old=0x%llx new=0x%llx bytes=0x%llx retired=%d rc=%d\n",(unsigned long long)old,(unsigned long long)now,(unsigned long long)n,held,rc);
+    return rc;
+}
+int nvg_vfd_cpu_unbind(uint64_t old,uint64_t bytes){
+    if(!old||!bytes||(old&4095u))return 22;
+    return release_reserved(old,(bytes+4095u)&~UINT64_C(4095))?5:0;
+}
 /* NVOS33's hDevice: the Subdevice, or the Device for memory that is not per-GPU (libcuda's sysmem, k1cuctx11) */
 static uint32_t map_device_native(const struct discovery_root *r,const struct discovery_subres *s){return s->via_device?r->device_native:r->subdevice_native;}
 static uint32_t map_device_guest(const struct discovery_root *r,const struct discovery_subres *s){return s->via_device?r->device_guest:r->subdevice_guest;}
