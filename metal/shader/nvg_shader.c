@@ -18,9 +18,11 @@ struct nvg_shader {
     /* nvg_shader_set_compute_layout: the resolved record words of kernels (CONTRACT §11e) */
     struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
     /* nvg_shader_set_graphics_layout: the same for vertex ([0], model 0) and fragment ([1], model 4) stages (pb41), [2] the evaluation's */
-    struct lr_rules grules; struct lr_layout glayout[3]; uint32_t *glayout_mem[3][32]; int has_glayout;
+    struct lr_rules grules; struct lr_layout glayout[4]; uint32_t *glayout_mem[4][32]; int has_glayout;
     int has_tess_layout;              /* nvg_shader_set_tess_layout: glayout[2], the tessellation evaluation stage's (model 2) */
     uint8_t tess_sum[32];
+    int has_object_layout;            /* nvg_shader_set_object_layout: glayout[3], an object function's (task, model 5267) */
+    uint8_t object_sum[32];
     uint8_t glayout_sum[32];          /* SHA-256 of the three files: part of a vertex or fragment stage's cache key */
     struct nvg_shader_cache *cache;   /* the app cache (nvg_shader_set_cache), or NULL */
     nvg_shader_compiled_fn on_compiled; void *on_compiled_ctx;   /* nvg_shader_on_compiled */
@@ -55,11 +57,11 @@ static void layout_free(struct nvg_shader *s) {
 }
 
 static void glayout_free(struct nvg_shader *s) {
-    for (unsigned k = 0; k < 3; k++)
+    for (unsigned k = 0; k < 4; k++)
         for (unsigned i = 0; i < 32; i++) { free(s->glayout_mem[k][i]); s->glayout_mem[k][i] = NULL; }
     free(s->grules.r);
     memset(&s->grules, 0, sizeof s->grules); memset(s->glayout, 0, sizeof s->glayout);
-    s->has_glayout = 0; s->has_tess_layout = 0;
+    s->has_glayout = 0; s->has_tess_layout = 0; s->has_object_layout = 0;
 }
 
 /* the ICD's descriptor layout entries as the air2nvvm hook's NVG_AIR2NVVM_LOWERDUMP wrote them (N-5-main.lower.txt):
@@ -222,6 +224,19 @@ void nvg_shader_stage_free(struct nvg_shader_stage *st) {
     memset(st, 0, sizeof *st);
 }
 
+int nvg_shader_set_object_layout(struct nvg_shader *s, const char *object) {
+    if (!s->has_glayout || !object) return -1;
+    for (unsigned i = 0; i < 32; i++) { free(s->glayout_mem[3][i]); s->glayout_mem[3][i] = NULL; }
+    memset(&s->glayout[3], 0, sizeof s->glayout[3]); s->has_object_layout = 0;
+    if (layout_parse(&s->glayout[3], s->glayout_mem[3], object)) return -1;
+    struct nvg_sha256 h; nvg_sha256_init(&h);
+    nvg_sha256_field(&h, "nvg_shader object layout 1", 26);
+    if (sha256_file(&h, object)) return -1;
+    nvg_sha256_final(&h, s->object_sum);
+    s->has_object_layout = 1;
+    return 0;
+}
+
 static const char *const stage_name[] = { "kernel", "vertex", "fragment", "mesh", "object" };
 
 int nvg_shader_set_tess_layout(struct nvg_shader *s, const char *tese) {
@@ -259,6 +274,8 @@ static void stage_key(const struct nvg_shader *s, int stage, int gstage, const s
         if (s->has_glayout) nvg_sha256_field(&h, s->glayout_sum, sizeof s->glayout_sum);
         nvg_sha256_u32(&h, (uint32_t)s->has_tess_layout);
         if (s->has_tess_layout) nvg_sha256_field(&h, s->tess_sum, sizeof s->tess_sum);
+        nvg_sha256_u32(&h, (uint32_t)s->has_object_layout);
+        if (s->has_object_layout) nvg_sha256_field(&h, s->object_sum, sizeof s->object_sum);
     }
     nvg_sha256_u32(&h, (uint32_t)argc);
     for (int i = 0; i < argc; i++) {
@@ -393,6 +410,21 @@ again:;
             }
             if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : ms ? 5268 : tes ? 2 : 0, &s->glayout[fs ? 1 : tes ? 2 : 0], &s->grules, note, sizeof note, NULL)) {
                 out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : ms ? "mesh" : tes ? "tessellation evaluation" : "vertex", note);
+                air2nvvm_out_free(&t);
+                return NVG_SHADER_STATE;
+            }
+        }
+        /* object functions: model 5267 (the NV task model) on the object layout's own entries (set 3, pb41m otask, ronda 27
+         * 15-dic): without them the compiler takes set 3's table as undefined and drops everything it feeds */
+        if (stage == AIR2NVVM_OBJECT && s->has_glayout) {   /* with the graphics layout measured, as the other stages */
+            char note[200] = "";
+            if (!s->has_object_layout) {
+                out->error = dup_str("nvg_shader: an object function needs the object layout (graphics-layout/object.txt, nvg_shader_set_object_layout)");
+                air2nvvm_out_free(&t);
+                return NVG_SHADER_STATE;
+            }
+            if (resolve_records(out->glvc, out->glvc_len, 5267, &s->glayout[3], &s->grules, note, sizeof note, NULL)) {
+                out->error = fmt("nvg_shader: resolved record words (object): %s", note);
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
             }

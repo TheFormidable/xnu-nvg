@@ -115,6 +115,9 @@ int nvg_shader_set_graphics_layout(struct nvg_shader *s, const char *rules, cons
 /* After it, with the widened layout (NVG_TESSELLATION=1, rules with the models 1 and 2): the layout entries of the tessellation
  * evaluation stage's compile (model 2, graphics-layout-tess/tese.txt). Without it a post-tessellation vertex function is refused. */
 int nvg_shader_set_tess_layout(struct nvg_shader *s, const char *tese);
+/* After it, with the object layout (caps.task_stage; rules with model 5267): the layout entries of an object function's compile
+ * (graphics-layout/object.txt, pb41m otask). Without it an object function is refused. */
+int nvg_shader_set_object_layout(struct nvg_shader *s, const char *object);
 
 /* Everything a compute pipeline decides before the driver is called (no Vulkan, so the CPU can run it: tools/ws_pipelines):
  * the kernel's NVuc in *k and, with a compute layout set, the checks on its measured S3 state and the state itself
