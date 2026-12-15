@@ -76,18 +76,20 @@
 /* a serial encoder orders every dispatch already (each is a barrier point of everything bound) */
 - (void)memoryBarrierWithScope:(MTLBarrierScope)scope { (void)scope; }
 - (void)memoryBarrierWithResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n { (void)r; (void)n; }
-/* stage-in (a kernel's [[stage_in]] fed by MTLStageInputOutputDescriptor): not supported, the pipeline is refused */
+/* stage-in (a kernel's [[stage_in]] fed by MTLStageInputOutputDescriptor, air2nvvm --stage-in): each thread fetches the
+ * element of its thread_position_in_grid, so the region (which Metal uses to bound the grid the attributes cover) adds
+ * nothing to what the dispatch already gives; it is taken, as the reference driver does, and logged once */
 - (void)setStageInRegion:(MTLRegion)region
 {
-    (void)region;
-    NVGMTLLog("compute encoder: setStageInRegion: stage-in is not supported");
-    [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"compute encoder: setStageInRegion: stage-in is not supported")];
+    static int said;
+    if (!said++) NVGMTLLog("compute encoder: setStageInRegion (%lu,%lu %lux%lu): taken, the dispatch's grid is what is fetched",
+                           (unsigned long)region.origin.x, (unsigned long)region.origin.y, (unsigned long)region.size.width, (unsigned long)region.size.height);
 }
 - (void)setStageInRegionWithIndirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
     (void)b; (void)o;
-    NVGMTLLog("compute encoder: setStageInRegionWithIndirectBuffer: stage-in is not supported");
-    [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"compute encoder: setStageInRegionWithIndirectBuffer: stage-in is not supported")];
+    static int said;
+    if (!said++) NVGMTLLog("compute encoder: setStageInRegionWithIndirectBuffer: taken, the dispatch's grid is what is fetched");
 }
 - (void)insertDebugSignpost:(NSString *)s { [_cb nvgSignpost:s]; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }

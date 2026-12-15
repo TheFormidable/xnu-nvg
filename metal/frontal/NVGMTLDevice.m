@@ -689,9 +689,23 @@ static uint32_t storage_of(MTLResourceOptions o)
         return nil;
     }
     NSString *refused = NVGMTLComputeLinkingRefusal(desc);
-    for (NSUInteger i = 0; !refused && i < 31; i++)   /* MTLStageInputOutputDescriptor: up to 31 attributes */
-        if (desc.stageInputDescriptor.attributes[i].format != MTLAttributeFormatInvalid)
-            refused = [NSString stringWithFormat:@"stageInputDescriptor (attribute %lu): stage-in is not supported", (unsigned long)i];
+    /* stage-in (MTLStageInputOutputDescriptor): air2nvvm fetches each [[stage_in]] attribute from its buffer's layout
+     * (--stage-in a:loc:format:offset:buffer, l:buffer:stride:step:rate, i:indexBuffer:indexType) */
+    NSMutableString *si = [NSMutableString string];
+    MTLStageInputOutputDescriptor *sd = desc.stageInputDescriptor;
+    for (NSUInteger i = 0; sd && i < 31; i++) {
+        MTLAttributeDescriptor *a = sd.attributes[i];
+        if (a.format == MTLAttributeFormatInvalid) continue;
+        [si appendFormat:@"a:%lu:%lu:%lu:%lu;", (unsigned long)i, (unsigned long)a.format, (unsigned long)a.offset, (unsigned long)a.bufferIndex];
+    }
+    if (si.length) {
+        for (NSUInteger b = 0; b < 31; b++) {
+            MTLBufferLayoutDescriptor *l = sd.layouts[b];
+            if (!l.stride && l.stepFunction == MTLStepFunctionConstant) continue;
+            [si appendFormat:@"l:%lu:%lu:%lu:%lu;", (unsigned long)b, (unsigned long)l.stride, (unsigned long)l.stepFunction, (unsigned long)l.stepRate];
+        }
+        [si appendFormat:@"i:%lu:%lu", (unsigned long)sd.indexBufferIndex, (unsigned long)sd.indexType];
+    }
     if (refused) {
         if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"compute pipeline %@: %@", desc.label ?: f.name, refused);
         return nil;
@@ -700,7 +714,7 @@ static uint32_t storage_of(MTLResourceOptions o)
     NVGMTLArchiveScope as;
     if (!NVGMTLArchiveScopeBegin(&as, self, desc.binaryArchives, options, error)) return nil;
     NVGMTLFunction *lf = NVGMTLLinkFunction((NVGMTLFunction *)f, desc.linkedFunctions, error);
-    id<MTLComputePipelineState> p = lf ? NVGMTLMakeComputePipeline(self, lf, desc.label, desc.maxTotalThreadsPerThreadgroup, error) : nil;
+    id<MTLComputePipelineState> p = lf ? NVGMTLMakeComputePipelineStageIn(self, lf, desc.label, desc.maxTotalThreadsPerThreadgroup, si, error) : nil;
     NVGMTLArchiveScopeEnd(&as);
     if (p) ((NVGMTLComputePipelineState *)p).supportIndirectCommandBuffers = desc.supportIndirectCommandBuffers;
     if (p && reflection && (options & MTLPipelineOptionBindingInfo))

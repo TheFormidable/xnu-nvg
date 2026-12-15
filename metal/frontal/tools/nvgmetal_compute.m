@@ -7,6 +7,7 @@
  *   copy    65536 threads through two buffers
  *   shared  4096 threads, groups of 64, own threadgroup array + [[threadgroup(0)]] of 256 B
  *   fc      function constants 0 and 1 by index, then by name
+ *   stagein a kernel's [[stage_in]] from MTLStageInputOutputDescriptor (two buffers, 256 threads) (M8)
  *   simdmat simdgroup_float8x8: C = A * B + I and transpose(A) * B by one simdgroup (S4)
  * Last line: NVGMETAL_COMPUTE PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
@@ -178,6 +179,45 @@ int main(int argc, char **argv)
             printf("%s: read back %u wrong, blit %u wrong (of 340)\n", ab ? "levels-ab" : "levels", bad_r, bad_b);
             check(!bad_r && !bad_b, [NSString stringWithFormat:@"%@: %u read, %u blit wrong", fname, bad_r, bad_b]);
         }
+        }
+        {   /* stagein: MTLComputePipelineDescriptor.stageInputDescriptor (M8) */
+            MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+            cd.computeFunction = [lib newFunctionWithName:@"probe_stagein"];
+            MTLStageInputOutputDescriptor *sd = [MTLStageInputOutputDescriptor stageInputOutputDescriptor];
+            sd.attributes[0].format = MTLAttributeFormatFloat4; sd.attributes[0].offset = 0; sd.attributes[0].bufferIndex = 0;
+            sd.attributes[1].format = MTLAttributeFormatUInt2; sd.attributes[1].offset = 16; sd.attributes[1].bufferIndex = 0;
+            sd.attributes[2].format = MTLAttributeFormatHalf2; sd.attributes[2].offset = 0; sd.attributes[2].bufferIndex = 1;
+            sd.layouts[0].stride = 32; sd.layouts[0].stepFunction = MTLStepFunctionThreadPositionInGridX;
+            sd.layouts[1].stride = 4; sd.layouts[1].stepFunction = MTLStepFunctionThreadPositionInGridX;
+            cd.stageInputDescriptor = sd;
+            id<MTLComputePipelineState> ps = cd.computeFunction ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:nil error:&err] : nil;
+            printf("pipeline %-12s %s\n", "probe_stagein", ps ? "ok" : err.localizedDescription.UTF8String);
+            check(ps != nil, @"pipeline probe_stagein");
+            if (ps) {
+                id<MTLBuffer> b0 = buf(d, 256 * 8), b1 = buf(d, 256), o = buf(d, 256 * 4);
+                for (uint32_t i = 0; i < 256; i++) {
+                    float *f = (float *)((char *)b0.contents + 32 * i);
+                    f[0] = i; f[1] = 2 * i; f[2] = 0.5f; f[3] = -1;
+                    uint32_t *u = (uint32_t *)(f + 4); u[0] = 3 * i; u[1] = 7;
+                    __fp16 *h = (__fp16 *)((char *)b1.contents + 4 * i); h[0] = (__fp16)(i % 64); h[1] = (__fp16)0.25f;
+                }
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+                [e setComputePipelineState:ps]; [e setBuffer:b0 offset:0 atIndex:0]; [e setBuffer:b1 offset:0 atIndex:1]; [e setBuffer:o offset:0 atIndex:3];
+                [e setStageInRegion:MTLRegionMake1D(0, 256)];
+                [e dispatchThreads:MTLSizeMake(256, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+                [e endEncoding];
+                [cb commit]; [cb waitUntilCompleted];
+                check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"stagein: command buffer %ld %@", (long)cb.status, cb.error]);
+                unsigned bad = 0;
+                const float *v = o.contents;
+                for (uint32_t i = 0; i < 256; i++) {
+                    float w[4] = { (float)i + 3 * i, 2.0f * i + 7, 0.5f + (float)(i % 64), -1 + 0.25f };
+                    for (int c = 0; c < 4; c++) if (v[4 * i + c] != w[c]) { if (bad < 4) printf("  stagein [%u].%d = %g, want %g\n", i, c, v[4 * i + c], w[c]); bad++; }
+                }
+                printf("stagein: %u of 1024 wrong\n", bad);
+                check(!bad, [NSString stringWithFormat:@"stagein: %u wrong", bad]);
+            }
         }
         {   /* simdmat: simdgroup_matrix 8x8 (the translator's whole-matrix lowering, S4) */
             id<MTLComputePipelineState> pm = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_simdmat"] error:&err];

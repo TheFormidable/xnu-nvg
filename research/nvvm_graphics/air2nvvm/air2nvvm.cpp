@@ -247,6 +247,10 @@ struct Ctx {
   unsigned set = 0;
   unsigned local[3] = {1, 1, 1};
   std::map<unsigned, unsigned> tgLen;
+  // a kernel's [[stage_in]] (MTLStageInputOutputDescriptor, --stage-in): attribute location -> format, offset, buffer;
+  // buffer -> stride, step function, step rate; the index buffer of the Indexed steps (buffer, MTLIndexType)
+  struct StageAttr { unsigned fmt, off, buf; }; struct StageLayout { unsigned stride, step, rate; };
+  std::map<unsigned, StageAttr> stageAttr; std::map<unsigned, StageLayout> stageLayout; int stageIndexBuf = -1; unsigned stageIndexType = 0;
   std::map<unsigned, std::string> fcVal;
   unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
   unsigned samples = 1;        // --samples: the pipeline's rasterSampleCount (get_num_samples() in a fragment)
@@ -523,6 +527,84 @@ struct Ctx {
     Value *p = B.CreateIntToPtr(a, PointerType::get(C, 1));
     Value *idx = B.CreateLoad(i32(), B.CreateInBoundsGEP(i32(), p, B.getInt32(t.slot)));
     return heapAt(g, B.CreateAdd(idx, B.CreateZExtOrTrunc(lod, i32())));
+  }
+  // a kernel's [[stage_in]] attribute (air.stage_in, air.location_index L), fetched as Metal's stage-in does: the
+  // element of thread_position_in_grid.x (or .y; through the index buffer for the Indexed steps; / the step rate) of
+  // its buffer's layout, converted from the attribute's MTLAttributeFormat to the argument's type. The buffer is the
+  // address table's entry, as [[buffer(n)]]; missing components read as Metal's (0, 0, 0, 1)
+  Value *stageIn(MDNode *n, Type *ty) {
+    int loc = -1;
+    for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
+      if (auto *s = dyn_cast<MDString>(n->getOperand(i)); s && s->getString() == "air.location_index")
+        if (auto *c = mdconst::dyn_extract<ConstantInt>(n->getOperand(i + 1))) loc = (int)c->getZExtValue();
+    auto at = stageAttr.find((unsigned)loc);
+    if (loc < 0 || at == stageAttr.end()) fail("stage", "kernel [[stage_in]] attribute " + Twine(loc) + " has no stageInputDescriptor attribute");
+    auto ly = stageLayout.find(at->second.buf);
+    if (ly == stageLayout.end()) fail("stage", "stageInputDescriptor buffer " + Twine(at->second.buf) + " has no layout");
+    // the format: components, bytes each, kind (0 float, 1 half, 2 unorm, 3 snorm, 4 uint, 5 sint)
+    struct F { unsigned n, bytes, kind; };
+    static const std::map<unsigned, F> fmts = {
+      {1, {2, 1, 4}}, {2, {3, 1, 4}}, {3, {4, 1, 4}}, {4, {2, 1, 5}}, {5, {3, 1, 5}}, {6, {4, 1, 5}},
+      {7, {2, 1, 2}}, {8, {3, 1, 2}}, {9, {4, 1, 2}}, {10, {2, 1, 3}}, {11, {3, 1, 3}}, {12, {4, 1, 3}},
+      {13, {2, 2, 4}}, {14, {3, 2, 4}}, {15, {4, 2, 4}}, {16, {2, 2, 5}}, {17, {3, 2, 5}}, {18, {4, 2, 5}},
+      {19, {2, 2, 2}}, {20, {3, 2, 2}}, {21, {4, 2, 2}}, {22, {2, 2, 3}}, {23, {3, 2, 3}}, {24, {4, 2, 3}},
+      {25, {2, 2, 1}}, {26, {3, 2, 1}}, {27, {4, 2, 1}}, {28, {1, 4, 0}}, {29, {2, 4, 0}}, {30, {3, 4, 0}}, {31, {4, 4, 0}},
+      {32, {1, 4, 5}}, {33, {2, 4, 5}}, {34, {3, 4, 5}}, {35, {4, 4, 5}}, {36, {1, 4, 4}}, {37, {2, 4, 4}}, {38, {3, 4, 4}}, {39, {4, 4, 4}},
+      {45, {1, 1, 4}}, {46, {1, 1, 5}}, {47, {1, 1, 2}}, {48, {1, 1, 3}}, {49, {1, 2, 4}}, {50, {1, 2, 5}}, {51, {1, 2, 2}}, {52, {1, 2, 3}},
+      {53, {1, 2, 1}}};
+    auto fi = fmts.find(at->second.fmt);
+    if (fi == fmts.end()) fail("unsupported", "kernel stage-in attribute format " + Twine(at->second.fmt) + " (packed formats) is not fetched yet");
+    const F f = fi->second;
+    // the element index
+    Value *gid = sreg3(44, "nv.glv.adjust_workgroup_id"), *sz = sreg3(41, "nv.glv.adjust_workgroup_size"), *lid = sreg3(38, "nv.glv.adjust_local_id");
+    Value *base = UndefValue::get(gid->getType());
+    for (unsigned i = 0; i < 3; ++i) base = B.CreateInsertElement(base, pushWord(3 + i), i);
+    Value *pos = B.CreateAdd(B.CreateAdd(B.CreateMul(gid, sz), lid), base);
+    const unsigned step = ly->second.step;   // MTLStepFunction: 0 constant, 5 X, 6 Y, 7 X indexed, 8 Y indexed
+    Value *idx;
+    if (step == 0) idx = B.getInt32(0);
+    else if (step >= 5 && step <= 8) {
+      idx = B.CreateExtractElement(pos, step == 5 || step == 7 ? 0 : 1);
+      if (step >= 7) {
+        if (stageIndexBuf < 0) fail("stage", "an Indexed stage-in step without an index buffer");
+        Type *it = stageIndexType == 1 ? i32() : B.getInt16Ty();   // MTLIndexType: 0 uint16, 1 uint32
+        Value *ib = tableEntry((unsigned)stageIndexBuf, PointerType::get(C, 1));
+        idx = B.CreateZExt(B.CreateLoad(it, B.CreateGEP(it, ib, idx)), i32());
+      }
+      if (ly->second.rate > 1) idx = B.CreateUDiv(idx, B.getInt32(ly->second.rate));
+    } else fail("stage", "stage-in step function " + Twine(step) + " in a kernel");
+    Value *bp = tableEntry(at->second.buf, PointerType::get(C, 1));
+    Value *off = B.CreateAdd(B.CreateMul(B.CreateZExt(idx, B.getInt64Ty()), B.getInt64(ly->second.stride)), B.getInt64(at->second.off));
+    Value *ep = B.CreateGEP(B.getInt8Ty(), bp, off);
+    Type *ct = f.kind <= 1 ? (f.kind == 0 ? f32() : (Type *)B.getHalfTy()) : (Type *)IntegerType::get(C, 8 * f.bytes);
+    Type *et = ty->getScalarType();
+    unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
+    Value *out = k > 1 ? (Value *)UndefValue::get(ty) : nullptr, *one = nullptr;
+    for (unsigned c = 0; c < k; ++c) {
+      Value *e;
+      if (c < f.n) {
+        auto *li = B.CreateLoad(ct, B.CreateGEP(ct, ep, B.getInt64(c)));
+        li->setAlignment(Align(f.bytes));
+        e = li;
+        const double mx = std::ldexp(1.0, 8 * (int)f.bytes - (f.kind == 3 ? 1 : 0)) - 1;
+        if (f.kind == 2) e = B.CreateFMul(B.CreateUIToFP(e, f32()), ConstantFP::get(f32(), 1.0 / mx));
+        else if (f.kind == 3) e = B.CreateBinaryIntrinsic(Intrinsic::maxnum, B.CreateFMul(B.CreateSIToFP(e, f32()), ConstantFP::get(f32(), 1.0 / mx)), ConstantFP::get(f32(), -1.0));
+        // to the argument's element type
+        if (et->isFloatingPointTy()) {
+          if (f.kind == 4) e = B.CreateUIToFP(e, et);
+          else if (f.kind == 5) e = B.CreateSIToFP(e, et);
+          else if (e->getType() != et) e = et->getPrimitiveSizeInBits() > e->getType()->getPrimitiveSizeInBits() ? B.CreateFPExt(e, et) : B.CreateFPTrunc(e, et);
+        } else {
+          if (f.kind >= 4) e = f.kind == 5 ? B.CreateSExtOrTrunc(e, et) : B.CreateZExtOrTrunc(e, et);
+          else fail("stage", "stage-in attribute " + Twine(loc) + ": a float format for an integer argument");
+        }
+      } else {
+        if (!one) one = et->isFloatingPointTy() ? (Value *)ConstantFP::get(et, 1.0) : (Value *)ConstantInt::get(et, 1);
+        e = c == 3 ? one : Constant::getNullValue(et);
+      }
+      out = k > 1 ? B.CreateInsertElement(out, e, uint64_t(c)) : e;
+    }
+    return out;
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
@@ -3358,7 +3440,7 @@ static int run(int argc, const char *const *argv, Io *io) {
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1, samples = 1;
+    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg, stageInArg; unsigned amplification = 1, samples = 1;
     bool infoLocal = false;
     std::string glvcPath; glvcw::Opts glvcOpts;
     uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
@@ -3373,6 +3455,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--info-local") infoLocal = true;   // reflection only (nvg_shader_function_info): a mesh/object size of 1,1,1
       else if (a == "--tg-len") tgArg = next();
       else if (a == "--fc") fcArg = next();
+      else if (a == "--stage-in") stageInArg = next();   // a:loc:fmt:off:buf,... l:buf:stride:step:rate,... i:buf:type (space or ; separated)
       else if (a == "--reflect") reflectPath = next();
       else if (a == "--glvc") glvcPath = next();
       else if (a == "--templates") glvcOpts.templates = next();
@@ -3430,6 +3513,16 @@ static int run(int argc, const char *const *argv, Io *io) {
       if (!k.empty() && k.find_first_not_of("0123456789") == std::string::npos) X.fcVal[std::stoul(k)] = v; else fcByName[k] = v;
     });
     X.amplification = amplification; X.samples = samples;
+    for (StringRef r = stageInArg; !r.empty();) {
+      auto [item, rest] = r.split(';'); r = rest;
+      SmallVector<StringRef, 6> f; item.trim().split(f, ':');
+      auto u = [&](unsigned i) { unsigned v = 0; if (i >= f.size() || f[i].getAsInteger(10, v)) fail("stage", "--stage-in: bad item " + item.str()); return v; };
+      if (f.empty() || f[0].empty()) continue;
+      if (f[0] == "a" && f.size() == 5) X.stageAttr[u(1)] = {u(2), u(3), u(4)};
+      else if (f[0] == "l" && f.size() == 5) X.stageLayout[u(1)] = {u(2), u(3), u(4)};
+      else if (f[0] == "i" && f.size() == 3) { X.stageIndexBuf = (int)u(1); X.stageIndexType = u(2); }
+      else fail("stage", "--stage-in: bad item " + item.str());
+    }
     if (!localArg.empty()) { unsigned i = 0; for (StringRef r = localArg; !r.empty() && i < 3; ++i) { auto [a, b] = r.split(','); X.local[i] = std::stoul(a.str()); r = b; } }
 
     // ---- the entry ----
@@ -4194,6 +4287,8 @@ static int run(int argc, const char *const *argv, Io *io) {
         B.CreateRet(r);
         cpf->setLinkage(GlobalValue::InternalLinkage); cpf->setSection("");
         v = Constant::getNullValue(ty);
+      } else if (kernel && kind == "air.stage_in") {
+        v = X.stageIn(n, ty);
       } else if (kind == "air.stage_in" || kind == "air.patch_input")
         fail("metadata", "stage_in of a kernel or patch input");
       else if (StringRef(kind).contains("imageblock"))
