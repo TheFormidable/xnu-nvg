@@ -26,3 +26,10 @@ int nvg_frontal_runtime_open(const char *app, void **runtime, PFN_vkGetInstanceP
 void nvg_frontal_runtime_close(void *runtime) { nvg_runtime_close(runtime); }
 
 void *nvg_frontal_runtime_symbol(void *runtime, const char *name) { return nvg_runtime_backend_symbol(runtime, name); }
+
+/* B5: the facade's remap of the app's old CPU address onto a rebuilt device's mapping, or NULL (an older runtime) */
+nvg_frontal_cpu_rebind_fn nvg_frontal_runtime_cpu_rebind(void *runtime)
+{
+    nvg_rebuild_entry e = { { NVG_STRUCT_REBUILD_ENTRY, sizeof e }, NULL, NULL };
+    return runtime && nvg_runtime_rebuild(runtime, &e) == NVG_OK ? e.cpu_rebind : NULL;
+}

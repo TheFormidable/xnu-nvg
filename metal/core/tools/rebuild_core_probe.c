@@ -1,0 +1,146 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* rebuild_core_probe: nvg-core's device rebuild (B5, nvg_device_rebuild) on the real driver, without a GPU fault: a
+ * device in recover mode (NVG_RECOVER=1, set by the probe itself) makes Shared and Private buffers, a Shared and a
+ * Private texture, a sampler and the bindless heap, writes them by CPU and GPU, is marked lost
+ * (nvg_device_mark_lost: what a fault leaves, with no Xid), is rebuilt, and must show the same GPU addresses (capture
+ * replay), the same CPU pointers (the facade's cpu_rebind), the same bytes, and work again (new copies).
+ * usage: rebuild_core_probe [--runtime PATH]     Linux (lavapipe, no capture replay): addresses move, NVG_RECOVER_TEST=1
+ * Mac build (from the repo root):
+ *   cc -arch x86_64 -std=gnu11 -O1 -I VULKAN_INCLUDE -I include -I metal/core metal/core/tools/rebuild_core_probe.c \
+ *      metal/core/nvg_device.c metal/core/nvg_queue.c metal/core/nvg_exec.c metal/core/nvg_rules.c metal/core/nvg_sparse.c \
+ *      metal/core/nvg_texture.c metal/core/nvg_texture_blit.c metal/core/nvg_texture_fmt.c metal/core/nvg_sampler.c \
+ *      metal/core/nvg_heap.c metal/core/nvg_args.c -o rebuild_core_probe */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nvg_device_internal.h"
+#include "nvg_texture.h"
+#include "nvg_texture_ext.h"
+#include "nvg_args.h"
+#ifdef __APPLE__
+#include "nvg_api.h"
+#include "nvg_binding_abi.h"
+#define RUNTIME_DEFAULT "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal"
+#endif
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL "); printf(__VA_ARGS__); printf("\n"); } else { printf("ok   "); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+static int run(struct nvg_cmd *c)
+{
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    nvg_cb_retain(cb);
+    int e = nvg_cmd_error(c) || nvg_cb_commit(cb);
+    nvg_cmd_release(c);
+    if (!e) nvg_cb_wait_completed(cb);
+    int ok = !e && nvg_cb_status(cb) == NVG_CB_COMPLETED;
+    nvg_cb_release(cb);
+    return ok;
+}
+static uint32_t px(uint32_t x, uint32_t y, uint32_t salt) { return x | y << 8 | salt << 24; }
+
+int main(int argc, char **argv)
+{
+    const char *rtp = NULL;
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--runtime") && i + 1 < argc) rtp = argv[++i];
+    PFN_vkGetInstanceProcAddr gipa = NULL;
+    int (*cpu_rebind)(uint64_t, uint64_t, uint64_t) = NULL;
+#ifdef __APPLE__
+    void *h = dlopen(rtp ? rtp : RUNTIME_DEFAULT, RTLD_NOW | RTLD_LOCAL);
+    if (!h) { printf("dlopen: %s\n", dlerror()); return 1; }
+    nvg_result (*open_fn)(const nvg_runtime_open_info *, nvg_runtime **) = (nvg_result (*)(const nvg_runtime_open_info *, nvg_runtime **))dlsym(h, "nvg_runtime_open");
+    nvg_result (*vk_fn)(nvg_runtime *, nvg_vk_entry *) = (nvg_result (*)(nvg_runtime *, nvg_vk_entry *))dlsym(h, "nvg_runtime_vk");
+    nvg_result (*rb_fn)(nvg_runtime *, nvg_rebuild_entry *) = (nvg_result (*)(nvg_runtime *, nvg_rebuild_entry *))dlsym(h, "nvg_runtime_rebuild");
+    if (!open_fn || !vk_fn) { printf("no nvg_runtime_* exports\n"); return 1; }
+    nvg_runtime *rt = NULL;
+    nvg_runtime_open_info oi = { { NVG_STRUCT_RUNTIME_OPEN_INFO, sizeof oi }, NVG_API_VERSION, NVG_BINDING_ABI_VERSION, 0, 0, "rebuild-core-probe" };
+    if (open_fn(&oi, &rt)) { printf("nvg_runtime_open failed\n"); return 1; }
+    nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
+    if (vk_fn(rt, &ve) || !ve.get_instance_proc_addr) { printf("nvg_runtime_vk failed\n"); return 1; }
+    gipa = (PFN_vkGetInstanceProcAddr)(void *)ve.get_instance_proc_addr;
+    nvg_rebuild_entry rbe = { { NVG_STRUCT_REBUILD_ENTRY, sizeof rbe }, NULL, NULL };
+    if (rb_fn && !rb_fn(rt, &rbe)) cpu_rebind = rbe.cpu_rebind;
+    setenv("NVG_RECOVER", "1", 1);
+#else
+    (void)rtp;
+    void *h = dlopen("libvulkan.so.1", RTLD_NOW);
+    if (!h) { printf("no libvulkan\n"); return 1; }
+    gipa = (PFN_vkGetInstanceProcAddr)dlsym(h, "vkGetInstanceProcAddr");
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+#endif
+    printf("info facade cpu_rebind: %s\n", cpu_rebind ? "yes" : "no");
+    char why[256];
+    struct nvg_device_info info = { gipa, 0, 0, "rebuild-core-probe", NULL, 0 };
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    if (!d) { printf("FAIL device: %s\n", why); return 1; }
+    printf("info device %s, recover mode %d\n", nvg_device_caps(d)->props.deviceName, d->recover);
+    if (!d->recover) { printf("FAIL recover mode off (no exportable memory or no capture replay)\n"); return 1; }
+    nvg_device_set_cpu_rebind(d, cpu_rebind);
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    const uint32_t N = 1 << 18;
+    struct nvg_buffer *sh = NULL, *pv = NULL, *out = NULL;
+    CHECK(q && !nvg_buffer_create(d, N * 4, NVG_STORAGE_SHARED, &sh) && !nvg_buffer_create(d, N * 4, NVG_STORAGE_PRIVATE, &pv) &&
+          !nvg_buffer_create(d, N * 4, NVG_STORAGE_SHARED, &out), "buffers");
+    if (!sh || !pv || !out) return 1;
+    for (uint32_t i = 0; i < N; i++) ((uint32_t *)sh->contents)[i] = i * 2654435761u;
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    CHECK(c && !nvg_blit_copy_buffer(c, sh, 0, pv, 0, N * 4) && run(c), "Shared -> Private by the GPU");
+    struct nvg_texture_desc td = { NVG_TEX_2D, 70, 64, 64, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED, 0 };
+    struct nvg_texture *ts = NULL, *tp = NULL;
+    CHECK(!nvg_texture_create(d, &td, &ts, why, sizeof why) && ts, "Shared texture (%s)", why);
+    td.storage = NVG_STORAGE_PRIVATE;
+    CHECK(!nvg_texture_create(d, &td, &tp, why, sizeof why) && tp, "Private texture (%s)", why);
+    if (!ts || !tp) return 1;
+    static uint32_t pix[64 * 64], back[64 * 64];
+    for (uint32_t y = 0; y < 64; y++) for (uint32_t x = 0; x < 64; x++) pix[y * 64 + x] = px(x, y, 7);
+    const uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { 64, 64, 1 };
+    CHECK(!nvg_texture_replace(d, ts, 0, 0, o0, sz, pix, 256, 0, why, sizeof why), "Shared texture written (%s)", why);
+    memcpy(out->contents, pix, sizeof pix);
+    c = nvg_cmd_create(d, q);
+    nvg_blit_buffer_to_texture(c, out, 0, 256, 0, sz, tp, 0, 0, o0);
+    CHECK(run(c), "Private texture written by the GPU");
+    VkSamplerCreateInfo sci = { .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR };
+    struct nvg_sampler *smp = NULL;
+    CHECK(!nvg_sampler_create(d, &sci, &smp) && smp, "sampler");
+    const VkDeviceAddress a_sh = sh->address, a_pv = pv->address;
+    void *const p_sh = sh->contents;
+    const uint64_t sid = smp ? smp->id : 0;
+    /* what a fault leaves: the queue lost, every command buffer in error, no Xid */
+    nvg_device_mark_lost(d);
+    CHECK(nvg_device_lost(d), "device marked lost");
+    const int rb = nvg_device_rebuild(d, why, sizeof why);
+    CHECK(rb == 0, "nvg_device_rebuild: %d (%s)", rb, why);
+    if (rb) { printf("rebuild_core_probe: %d checks, %d failed: FAIL\n", checks, fails); return 1; }
+    CHECK(!nvg_device_lost(d) && nvg_device_generation(d) == 1, "device usable again (generation %u)", nvg_device_generation(d));
+    if (d->recover == 1) CHECK(sh->address == a_sh && pv->address == a_pv, "same GPU addresses (0x%llx 0x%llx)", (unsigned long long)a_sh, (unsigned long long)a_pv);
+    else printf("info no capture replay: GPU addresses move\n");
+    if (cpu_rebind) CHECK(sh->contents == p_sh, "same CPU pointer %p", p_sh);
+    int good = 1;
+    for (uint32_t i = 0; i < N; i++) good &= ((uint32_t *)sh->contents)[i] == i * 2654435761u;
+    CHECK(good, "Shared bytes kept");
+    memset(out->contents, 0, N * 4);
+    c = nvg_cmd_create(d, q);
+    CHECK(c && !nvg_blit_copy_buffer(c, pv, 0, out, 0, N * 4) && run(c), "Private -> Shared on the new device");
+    good = 1;
+    for (uint32_t i = 0; i < N; i++) good &= ((uint32_t *)out->contents)[i] == i * 2654435761u;
+    CHECK(good, "Private bytes the GPU wrote before the loss kept");
+    CHECK(!nvg_texture_read(d, ts, 0, 0, o0, sz, back, 256, 0, why, sizeof why) && !memcmp(back, pix, sizeof pix), "Shared texture texels kept");
+    memset(out->contents, 0, sizeof pix);
+    c = nvg_cmd_create(d, q);
+    nvg_blit_texture_to_buffer(c, tp, 0, 0, o0, sz, out, 0, 256, 0);
+    CHECK(run(c) && !memcmp(out->contents, pix, sizeof pix), "Private texture texels kept (GPU copy on the new device)");
+    if (smp) CHECK(smp->sampler && smp->id == sid, "sampler made again, same heap index %llu", (unsigned long long)sid);
+    CHECK(nvg_args_heap_set(d) != VK_NULL_HANDLE, "bindless heap made again");
+    nvg_sampler_destroy(d, smp);
+    nvg_texture_destroy(d, ts); nvg_texture_destroy(d, tp);
+    nvg_buffer_destroy(d, sh); nvg_buffer_destroy(d, pv); nvg_buffer_destroy(d, out);
+    nvg_device_collect(d);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+    printf("rebuild_core_probe: %d checks, %d failed: %s\n", checks, fails, fails ? "FAIL" : "PASS");
+    return fails != 0;
+}

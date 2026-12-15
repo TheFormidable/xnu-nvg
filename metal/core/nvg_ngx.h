@@ -31,6 +31,8 @@ void nvg_ngx_free(struct nvg_ngx *n);
 int nvg_ngx_device_extensions(struct nvg_ngx *n, const char *const **exts, uint32_t *count);
 /* NVSDK_NGX_VULKAN_Init on the device (caps.ngx must be 1). app_dir: NGX's writable data directory; snippet_dir: where
  * the DLSS snippets are (the runtime's vendor directory). 0, or -1 with why. */
+/* 1 once nvg_ngx_start ran on a device (its features live on that VkDevice: B5 cannot move them) */
+int nvg_ngx_started(const struct nvg_ngx *n);
 int nvg_ngx_start(struct nvg_ngx *n, struct nvg_device *d, PFN_vkGetInstanceProcAddr gipa, const char *app_dir,
                   const char *snippet_dir, char *why, size_t why_len);
 /* NGX's answers for one output size, verbatim (the same fields as nvg_mfx.h's struct nvg_mfx_ngx_caps, which this

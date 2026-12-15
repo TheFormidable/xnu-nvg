@@ -2108,6 +2108,8 @@ void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(st
 }
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t, uint64_t, uint64_t)) { d->cpu_rebind = fn; }
 uint32_t nvg_device_generation(const struct nvg_device *d) { return d->generation; }
+int nvg_device_lost(struct nvg_device *d) { return nvg_pq_lost(d->pq); }
+void nvg_device_mark_lost(struct nvg_device *d) { nvg_pq_test_lose(d->pq); }
 
 static const int rebuild_order[NVG_EXT_SLOTS] = { NVG_EXT_APPS, NVG_EXT_PRESENT, NVG_EXT_RENDER, NVG_EXT_TEXTURE, NVG_EXT_ARGS,
                                                   NVG_EXT_SYNC, 6, 7 };

@@ -46,6 +46,9 @@ void NVGMTLCompileUnlock(void);
 @property (nonatomic, readonly) BOOL graphicsLayoutMeasured;  /* nvg_frontal.graphics_layout */
 @property (nonatomic, readonly) void *runtime;                /* nvg_frontal.runtime (nvg_runtime, NGI accessors) */
 @property (nonatomic, readonly) struct nvg_ngx *ngx;          /* nvg_frontal.ngx: NGX started on this device, or NULL */
+/* B5 (NVG_RECOVER=1): a device a GPU fault ended is rebuilt in place before the next command buffer (nvg_frontal_recover);
+ * nothing when it is not lost or the rebuild is not possible yet (logged once per reason) */
+- (void)nvgRecoverIfLost;
 /* the pipeline cache's identity (this build, its resources, the GPU and driver: nvg_shader_cache.h), NULL when it
  * could not be computed (then no app cache and no binary archives) */
 @property (nonatomic, readonly) const struct nvg_sc_id *pipelineCacheIdentity;
