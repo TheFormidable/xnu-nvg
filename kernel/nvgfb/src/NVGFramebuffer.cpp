@@ -55,8 +55,11 @@ static bool nvgfbArgIs1(const char *name)
  * N (2..1000) the fastest at most N Hz there (nvgfb_start_mode) */
 static NvU32 nvgfbHz()
 {
-    int v = 0;
-    return PE_parse_boot_argn("nvgfbhz", &v, sizeof v) && v > 0 && v <= 1000 ? (NvU32)v : 0;
+    /* like the reference: the fastest validated rate at the native raster by default; nvgfbhz=0 native mode as the EDID
+     * prefers it, nvgfbhz=N the fastest at or below N Hz */
+    int v = 1;
+    if (PE_parse_boot_argn("nvgfbhz", &v, sizeof v) && (v < 0 || v > 1000)) v = 1;
+    return (NvU32)v;
 }
 /* a behaviour a K1 has validated: on unless the boot-arg is 0 (the emergency switch) */
 static bool nvgfbDefaultOn(const char *name)

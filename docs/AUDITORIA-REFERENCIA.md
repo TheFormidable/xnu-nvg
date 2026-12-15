@@ -56,7 +56,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
 |---|---|---|---|---|---|---|
-| F1 | Arrancar en la tasa preferida del monitor (>60 Hz) y `nvgfbhz=N` | 3.2 `nvrmfb_start_rate.h`, `nvfbhz` | Sin código | P1 | nube+sí | 8e75d41e (nvgfbhz=1/N; por defecto nativa) |
+| F1 | Arrancar en la tasa preferida del monitor (>60 Hz) y `nvgfbhz=N` | 3.2 `nvrmfb_start_rate.h`, `nvfbhz` | Sin código | P1 | nube+sí | 8e75d41e (por defecto la más rápida en la trama nativa; nvgfbhz=0 apaga, =N tope) |
 | F2 | Reintento de encendido al despertar (250 ms–2 s, hasta 8 veces) si la pila de pantalla aún está reanudando | 3.2/3.0.5 `wakeRetry` | Sueño validado (#266) pero sin reintento | P1 | nube | aaa86c71 |
 | F3 | Monitor conectado después de arrancar sin ninguno; arranque sin monitor que vuelve a mirar (6×3 s) | 2.9/3.2 `nvfbbootretry`, `hotplugKick` | Hotplug con un solo monitor; T8 sin validar | P1 | sí | T8 · 3819cb8a |
 | F4 | DSC/ancho de banda: decir a macOS los modos que necesitan compresión (negro/parpadeo a 100–240 Hz) y DSC según el conector | 1.14/2.9 | Sin código (NVKMS decide, pero no publicamos límites de timing) | P1 | sí | pendiente: necesita modos >100 Hz en un monitor que pida DSC (el MP242L no) |
