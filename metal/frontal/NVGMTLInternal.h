@@ -43,6 +43,8 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 - (void)nvgTrace:(NSString *)what;
 @end
 BOOL NVGMTLHangTrace(void);
+/* one traced command of a command buffer (blit, draw, event), formatted only when the trace is on */
+#define NVGMTL_TRACE(cb, ...) do { if (NVGMTLHangTrace()) [(cb) nvgTrace:[NSString stringWithFormat:__VA_ARGS__]]; } while (0)
 /* package Sync (NVGMTLSync.m): the core fence of an MTLFence (NULL for one that is not NVGMetal's) */
 struct nvg_fence;
 struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);

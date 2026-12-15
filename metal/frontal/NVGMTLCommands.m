@@ -122,11 +122,14 @@
                   size:(NSUInteger)size
 {
     [_cb keep:src]; [_cb keep:dst];
+    NVGMTL_TRACE(_cb, @"copyBuffer %lu+%lu->%lu+%lu (%lu/%lu B)", (unsigned long)so, (unsigned long)size, (unsigned long)dof,
+                 (unsigned long)size, (unsigned long)src.length, (unsigned long)dst.length);
     nvg_blit_copy_buffer(_cb.cmd, ((NVGMTLBuffer *)src).core, so, ((NVGMTLBuffer *)dst).core, dof, size);
 }
 - (void)fillBuffer:(id<MTLBuffer>)buffer range:(NSRange)range value:(uint8_t)value
 {
     [_cb keep:buffer];
+    NVGMTL_TRACE(_cb, @"fillBuffer %lu+%lu of %lu", (unsigned long)range.location, (unsigned long)range.length, (unsigned long)buffer.length);
     nvg_blit_fill_buffer(_cb.cmd, ((NVGMTLBuffer *)buffer).core, range.location, range.length, value);
 }
 /* Managed buffers are coherent (nvg_buffer_create): nothing to copy back */
@@ -249,7 +252,7 @@ BOOL NVGMTLHangTrace(void)
 {
     if (!NVGMTLHangTrace() || !what) return;
     if (!_trace) _trace = [NSMutableArray new];
-    if (_trace.count < 48) [_trace addObject:what];
+    if (_trace.count < 96) [_trace addObject:what];
     _traced++;
 }
 - (void)nvgHangCheck
@@ -261,9 +264,10 @@ BOOL NVGMTLHangTrace(void)
     NVGMTLCommandBuffer *me = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         if (me.status >= MTLCommandBufferStatusCompleted) return;
-        NVGMTLLog("hang trace: command buffer %s (status %ld) not completed 2 s after commit; %lu entries%s: %s", label.UTF8String,
-                  (long)me.status, (unsigned long)n, n > trace.count ? " (first 48)" : "",
-                  [trace componentsJoinedByString:@" | "].UTF8String);
+        NVGMTLLog("hang trace: command buffer %s %p (status %ld) not completed 2 s after commit; %lu entries%s", label.UTF8String,
+                  (__bridge void *)me, (long)me.status, (unsigned long)n, n > trace.count ? " (first 96)" : "");
+        NSUInteger k = 0;   /* one line each: a log line is cut past about 1 KiB */
+        for (NSString *e in trace) NVGMTLLog("hang trace: %p #%lu %s", (__bridge void *)me, (unsigned long)k++, e.UTF8String);
     });
 }
 - (BOOL)beginEncoder:(id)encoder
