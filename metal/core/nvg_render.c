@@ -3,6 +3,7 @@
 #include <math.h>
 #include "nvg_render.h"
 #include "nvg_device_internal.h"
+#include <stdatomic.h>
 #include "nvg_texture.h"
 #include "nvg_texture_ext.h"
 #include "nvg_draw_cache.h"
@@ -90,6 +91,8 @@ struct rdev {
     uint32_t family, max_divisor;
     VkPhysicalDeviceDepthStencilResolveProperties resolve;
     struct segpool *cpools; size_t ncpools, capcpools;
+    atomic_int hooked;                   /* B5 hooks registered */
+    struct nvg_render_pipeline *pipes;   /* every live pipeline: its variants end with a lost device (B5) */
     PFN_vkCreateCommandPool CreateCommandPool;
     PFN_vkDestroyCommandPool DestroyCommandPool;
     PFN_vkResetCommandPool ResetCommandPool;
@@ -137,11 +140,9 @@ struct rdev {
 
 #define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
 /* runs under d->mu (nvg_dev_ext): no nvg_dev_alloc_memory, no d->mu */
-static void *rdev_make(struct nvg_device *d)
+static void rdev_fns(struct nvg_device *d, struct rdev *r)
 {
-    struct rdev *r = calloc(1, sizeof *r);
-    if (!r) return NULL;
-    pthread_mutex_init(&r->mu, NULL);
+    r->layout = VK_NULL_HANDLE;
     RPA(CreateCommandPool); RPA(DestroyCommandPool); RPA(ResetCommandPool); RPA(AllocateCommandBuffers);
     RPA(BeginCommandBuffer); RPA(EndCommandBuffer);
     RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindVertexBuffers2); RPA(CmdBindIndexBuffer);
@@ -151,7 +152,7 @@ static void *rdev_make(struct nvg_device *d)
     RPA(CmdSetDepthCompareOp); RPA(CmdSetStencilTestEnable); RPA(CmdSetStencilOp); RPA(CmdSetPrimitiveTopology);
     RPA(CmdSetPrimitiveRestartEnable);
     for (void **p = (void **)&r->CreateCommandPool; p <= (void **)&r->CmdSetPrimitiveRestartEnable; p++)
-        if (!*p) return r;   /* layout stays VK_NULL_HANDLE: the render package reports it */
+        if (!*p) return;   /* layout stays VK_NULL_HANDLE: the render package reports it */
     RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
     RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
@@ -176,6 +177,13 @@ static void *rdev_make(struct nvg_device *d)
     }
     r->layout = nvg_device_graphics_layout(d, NULL, NULL);
     r->olayout = nvg_device_object_layout(d, NULL, NULL);
+}
+static void *rdev_make(struct nvg_device *d)
+{
+    struct rdev *r = calloc(1, sizeof *r);
+    if (!r) return NULL;
+    pthread_mutex_init(&r->mu, NULL);
+    rdev_fns(d, r);
     return r;
 }
 static void rdev_destroy(struct nvg_device *d, void *e)
@@ -186,9 +194,14 @@ static void rdev_destroy(struct nvg_device *d, void *e)
     pthread_mutex_destroy(&r->mu);
     free(r);
 }
+static int rb_can(struct nvg_device *d, void *p, char *why, size_t n) { (void)d; (void)p; (void)why; (void)n; return 1; }
+static void rb_detach(struct nvg_device *d, void *p);
+static int rb_attach(struct nvg_device *d, void *p);
 static struct rdev *rdev(struct nvg_device *d)
 {
     struct rdev *r = nvg_dev_ext(d, NVG_EXT_RENDER, rdev_make, rdev_destroy);
+    /* B5 hooks once (not in rdev_make: nvg_dev_ext holds d->mu, which nvg_dev_ext_rebuild takes) */
+    if (r && !atomic_load(&r->hooked) && !atomic_exchange(&r->hooked, 1)) { nvg_dev_ext_rebuild(d, NVG_EXT_RENDER, rb_can, rb_detach, rb_attach); }
     return r && r->layout ? r : NULL;
 }
 VkPipelineLayout nvg_render_layout(struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
@@ -227,6 +240,7 @@ struct nvg_render_pipeline {
     VkPipelineColorBlendAttachmentState blend[8];
     pthread_mutex_t mu;
     struct rvariant v[MAX_RVARIANTS]; unsigned n;
+    struct nvg_render_pipeline *pnext, *pprev;   /* the device's pipelines (rdev.pipes, B5) */
 };
 
 static VkBlendFactor blend_factor(uint32_t f)
@@ -506,6 +520,27 @@ static VkResult variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline 
     return r;
 }
 
+static void pipe_list(struct nvg_device *d, struct nvg_render_pipeline *p)
+{
+    struct rdev *r = nvg_dev_ext(d, NVG_EXT_RENDER, NULL, NULL);
+    if (!r) return;
+    pthread_mutex_lock(&r->mu);
+    p->pprev = NULL; p->pnext = r->pipes;
+    if (r->pipes) r->pipes->pprev = p;
+    r->pipes = p;
+    pthread_mutex_unlock(&r->mu);
+}
+static void pipe_unlist(struct nvg_device *d, struct nvg_render_pipeline *p)
+{
+    struct rdev *r = nvg_dev_ext(d, NVG_EXT_RENDER, NULL, NULL);
+    if (!r) return;
+    pthread_mutex_lock(&r->mu);
+    if (p->pprev) p->pprev->pnext = p->pnext; else if (r->pipes == p) r->pipes = p->pnext;
+    if (p->pnext) p->pnext->pprev = p->pprev;
+    p->pnext = p->pprev = NULL;
+    pthread_mutex_unlock(&r->mu);
+}
+
 int nvg_render_pipeline_create(struct nvg_device *d, const struct nvg_render_pipeline_desc *desc, nvg_render_build_fn build,
                                void *ctx, struct nvg_render_pipeline **out, char *why, size_t why_len)
 {
@@ -522,6 +557,7 @@ int nvg_render_pipeline_create(struct nvg_device *d, const struct nvg_render_pip
     VkPipeline v;
     VkResult r = variant(p, cls, &v, why, why_len);
     if (r) { pthread_mutex_destroy(&p->mu); free(p); return r; }
+    pipe_list(d, p);
     *out = p;
     return 0;
 }
@@ -539,6 +575,7 @@ int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_rende
     p->d = d; p->mbuild = build; p->ctx = ctx; p->desc = *desc;
     pthread_mutex_init(&p->mu, NULL);
     if (pipeline_check(d, p, why, why_len)) { pthread_mutex_destroy(&p->mu); free(p); return -1; }
+    pipe_list(d, p);
     *out = p;
     return 0;
 }
@@ -565,6 +602,7 @@ static void destroy_pipes(struct nvg_device *d, void *arg)
 void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipeline *p)
 {
     if (!p) return;
+    pipe_unlist(d, p);
     struct pipes *x = calloc(1, sizeof *x);
     if (x) {
         for (unsigned i = 0; i < p->n; i++) x->v[x->n++] = p->v[i].pipe;
@@ -720,6 +758,42 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     free(x);
 }
 static struct rcmd *rcmd(struct nvg_cmd *c) { return nvg_cmd_ext(c, NVG_EXT_RENDER, rcmd_make, rcmd_free); }
+/* ---- B5: a rebuilt device ----
+ * Pipelines keep their description and build again at their next draw; the secondary pools (free and held by command
+ * buffers that outlive the loss) and the visibility query pools are the lost device's: they end here. */
+static void rb_detach(struct nvg_device *d, void *p)
+{
+    struct rdev *r = p;
+    pthread_mutex_lock(&r->mu);
+    for (struct nvg_render_pipeline *q = r->pipes; q; q = q->pnext) {
+        pthread_mutex_lock(&q->mu);
+        for (unsigned i = 0; i < q->n; i++) d->vk.DestroyPipeline(d->dev, q->v[i].pipe, NULL);
+        q->n = 0;
+        pthread_mutex_unlock(&q->mu);
+    }
+    for (size_t i = 0; i < r->ncpools; i++) { r->DestroyCommandPool(d->dev, r->cpools[i].pool, NULL); free(r->cpools[i].cbs); }
+    r->ncpools = 0;
+    pthread_mutex_unlock(&r->mu);
+    pthread_mutex_lock(&d->mu);
+    for (struct nvg_cmd *c = d->cmds; c; c = c->cnext) {
+        struct rcmd *x = c->ext[NVG_EXT_RENDER];
+        if (!x) continue;
+        if (x->sp.pool) r->DestroyCommandPool(d->dev, x->sp.pool, NULL);
+        free(x->sp.cbs);
+        memset(&x->sp, 0, sizeof x->sp);
+        for (size_t i = 0; i < x->npools; i++) r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
+        x->npools = 0;
+        x->seg = VK_NULL_HANDLE; x->bound = VK_NULL_HANDLE; x->lay = VK_NULL_HANDLE;
+    }
+    pthread_mutex_unlock(&d->mu);
+}
+static int rb_attach(struct nvg_device *d, void *p)
+{
+    struct rdev *r = p;
+    rdev_fns(d, r);
+    return r->layout ? 0 : -1;
+}
+
 /* the encoder's state, NULL (and the command buffer failed) when no render encoder is open */
 static struct rcmd *enc(struct nvg_cmd *c, const char *what)
 {
