@@ -48,7 +48,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | R4 | Límite de líneas de log del kernel (p. ej. 200/s con recuento de descartes) | 3.2 `nvrm_lograte.h`, `-nvaccelverbose` | Sin límite en NVGRM/NVGA/NVGFB | P2 | nube | **Hecho 15-dic**: 200 líneas/s a IOLog, Xid nunca se descarta, resto en `xnvg-log` (`nvxnu_lograte.h`) |
 | R5 | Llamada GSP atascada: fallar en el primer timeout en vez de retener el sistema | 2.9 | Sin revisar en nuestra capa (`os_*` de espera del RM) — verificar | P2 | nube | pendiente: lo gestiona el RM propietario (timeout GSP); revisar con log K1 |
 | R6 | Seguridad: mapear BAR0/BAR completa y ver detalles de la tarjeta solo root/WindowServer; tope de páginas fijadas por proceso; `IOSurface` import cookies aleatorias; tabla de tokens que crece | 3.2/3.3 `nvrm_root_owner.h`, `nvrmpincap`, `nvrmbarmap` | RMT abierto a cualquier proceso (como `/dev/nvidiactl`), argumento ≤16 KiB ya; el resto sin auditar | P2 | nube | pendiente: exige reglas de entitlement del user client; siguiente tanda |
-| R7 | Bus mastering apagado hasta que arranca el RM | 2.9 | `nvxnu_pci.c` lo toca en apagado; al probe — verificar | P3 | nube | a2b69ad1 |
+| R7 | Bus mastering apagado hasta que arranca el RM | 2.9 | `nvxnu_pci.c` lo toca en apagado; al probe — verificar | P3 | nube | 8a82fa68 |
 | R8 | ASPM: el puerto superior no admite L1; PCIe a x8 8 GT/s | — (BIOS/ranura) | Leído en K1 13-dic | P3 | sí | PENDIENTES · hardware (BIOS/ranura), no hay código que hacer |
 | R9 | DMA/IOMMU con AMD-Vi | 3.0 (VT-d) | Sin IOMMU en AMD; la capa ya usa `nv_dma_map_alloc` | P3 | sí | PENDIENTES 5 · pendiente: sin IOMMU en el Ryzen; nada que validar |
 
@@ -56,9 +56,9 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 | Ya en |
 |---|---|---|---|---|---|---|
-| F1 | Arrancar en la tasa preferida del monitor (>60 Hz) y `nvgfbhz=N` | 3.2 `nvrmfb_start_rate.h`, `nvfbhz` | Sin código | P1 | nube+sí | 11234501 (nvgfbhz=1/N; por defecto nativa) |
-| F2 | Reintento de encendido al despertar (250 ms–2 s, hasta 8 veces) si la pila de pantalla aún está reanudando | 3.2/3.0.5 `wakeRetry` | Sueño validado (#266) pero sin reintento | P1 | nube | d95f7e03 |
-| F3 | Monitor conectado después de arrancar sin ninguno; arranque sin monitor que vuelve a mirar (6×3 s) | 2.9/3.2 `nvfbbootretry`, `hotplugKick` | Hotplug con un solo monitor; T8 sin validar | P1 | sí | T8 · 938d889a |
+| F1 | Arrancar en la tasa preferida del monitor (>60 Hz) y `nvgfbhz=N` | 3.2 `nvrmfb_start_rate.h`, `nvfbhz` | Sin código | P1 | nube+sí | 8e75d41e (nvgfbhz=1/N; por defecto nativa) |
+| F2 | Reintento de encendido al despertar (250 ms–2 s, hasta 8 veces) si la pila de pantalla aún está reanudando | 3.2/3.0.5 `wakeRetry` | Sueño validado (#266) pero sin reintento | P1 | nube | aaa86c71 |
+| F3 | Monitor conectado después de arrancar sin ninguno; arranque sin monitor que vuelve a mirar (6×3 s) | 2.9/3.2 `nvfbbootretry`, `hotplugKick` | Hotplug con un solo monitor; T8 sin validar | P1 | sí | T8 · 3819cb8a |
 | F4 | DSC/ancho de banda: decir a macOS los modos que necesitan compresión (negro/parpadeo a 100–240 Hz) y DSC según el conector | 1.14/2.9 | Sin código (NVKMS decide, pero no publicamos límites de timing) | P1 | sí | pendiente: necesita modos >100 Hz en un monitor que pida DSC (el MP242L no) |
 | F5 | Latch del flip diferido a ≥143 Hz (se perdía medio cuadro) | 3.2 `debug.nvrmfb_flip_latch_auto` | Sin código | P2 | sí | pendiente: solo ≥143 Hz; el MP242L llega a 100 |
 | F6 | Rango de timing publicado con 10 bpc cuando hay HDR10/30 bits, y republicarlo al llegar el EDID; `kConnectionColorDepthsSupported`/`ColorModesSupported`/`ControllerColorDepth` | 3.2, `nvfb10bit`, `nvfbbpc` | No respondemos esos atributos de conexión; HDR solo opt-in | P2 | sí | pendiente: depende de HDR validado en K1 |
@@ -73,7 +73,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | F15 | Tasas derivadas (mitad/cuarto) para paneles ≥240 Hz | 2.9/3.2 `nvfbderived` | Sin código (MP242L no lo necesita) | P3 | — | no aplica al MP242L |
 | F16 | DSR por escalador del cabezal (aprende el límite) | `nvfbdsr`, `probeScalerLimit` | NVKMS rechazó 1,5x/2x; la referencia aprende el límite desde 1,095 | P3 | sí | PARIDAD-100 · retirado (#264): NVKMS rechaza el escalador |
 | F17 | Mantener el cuadro en pantalla al cambiar de modo (`nvfbkeepfront`), sondeo de hotplug para tarjetas sin evento | 2.9 | Sin código | P3 | sí | 5262c8df (espera del flip antes del modeset); keepfront pendiente |
-| F18 | Un modeset fallido en el arranque no mata el framebuffer; espera acotada en cambios de modo | 2.9 | #261/#263 arreglan el negro; espera acotada — verificar | P2 | sí | 938d889a (+ #261/#263) |
+| F18 | Un modeset fallido en el arranque no mata el framebuffer; espera acotada en cambios de modo | 2.9 | #261/#263 arreglan el negro; espera acotada — verificar | P2 | sí | 3819cb8a (+ #261/#263) |
 | F19 | Pantalla de DPMS apagada de verdad (no imagen congelada) | 1.14 | DPMS sin validar | P2 | sí | PENDIENTES 1 · pendiente K1 |
 | F20 | Rotación 90/270 | `kIOScaleCanRotate` + timings | #265 hecho, confirmación visual pendiente | P2 | sí | T9 · 9c759ba2, 4d8b7c75, 2be98b41 (validado en driver 0646, falta foto) |
 
@@ -87,7 +87,7 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | A4 | Captura / screen sharing medida (ScreenCaptureKit, Meet, Discord) | 3.0 | Sin medir | P1 | sí | PARIDAD-PORCENTAJE · pendiente: medir en K1 |
 | A5 | Xid 69 de Control Center / SecurityAgent | — | Abierto, #217 sin validar | P1 | sí | PENDIENTES 0.5 · pendiente K1 (#217) |
 | A6 | Desalojo de residencia | `res2_evict` | Adaptador `NVG_PAGEABLE=1`, falta reserva de VA | P2 | sí | PARIDAD · pendiente K1 (reserva de VA) |
-| A7 | `NVAccelSurfaceWait` y contadores de espera del cerrojo (diagnóstico de tirones) | 3.0 | Sin código | P3 | nube | eb3a1960 (ioreg nvga-lock-waits) |
+| A7 | `NVAccelSurfaceWait` y contadores de espera del cerrojo (diagnóstico de tirones) | 3.0 | Sin código | P3 | nube | da0f5955 (ioreg nvga-lock-waits) |
 | A8 | Multi-GPU (una tarjeta por proceso) | `nvmultigpu=1` | gpusel solo host | P3 | sí | PARIDAD · pendiente: una sola GPU |
 
 ## MTL (NVGMetal): API y rechazos
@@ -191,7 +191,7 @@ Cada una rechaza el pipeline entero.
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 |
 |---|---|---|---|---|---|
 | E1 | Boost por ráfagas de trabajo (no toda la vida de la app) | 2.9/3.0.1 | DVFS ok; boost bajo carga sin medir | P2 | sí · pendiente: medir en K1 |
-| E2 | Lector tipo `nvidia-smi` (potencia, relojes, temperatura, pstate, ventilador) sobre `libnvg_nvml` | `nvmtl-smi` | NVML propio sin herramienta | P3 | nube · 47f2b475 (tools/nvg-smi) |
+| E2 | Lector tipo `nvidia-smi` (potencia, relojes, temperatura, pstate, ventilador) sobre `libnvg_nvml` | `nvmtl-smi` | NVML propio sin herramienta | P3 | nube · 4667b506 (tools/nvg-smi) |
 | E3 | Guardia de arranque: apagar el driver tras un arranque fallido (contador persistente) | 2.9 | K1 desde USB lo sustituye | P3 | — |
 | E4 | Lecturas de utilización lentas pausan el muestreo (apagado colgado) | 3.0 | Hecho (11-dic) | — | — |
 
