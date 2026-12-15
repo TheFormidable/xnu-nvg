@@ -21,3 +21,8 @@ xcrun --sdk macosx metal -dynamiclib -install_name @executable_path/audit2-dylib
 xcrun --sdk macosx metal "$out/audit2-user.air" "$out/audit2-dylib.metallib" -o "$out/audit2-user.metallib" 2> "$out/user.err" || cat "$out/user.err"
 grep -o 'declare [^(]*@air\.[a-z0-9_.]*' "$out/audit2.ll" | sort -u > "$out/air-decls2.txt"
 echo "audit2: $(wc -l < "$out/air-decls2.txt") AIR declarations"
+# third part: S10, the reference translator's fixes (Metal 3.2 for its atomics)
+xcrun --sdk macosx metal -std=metal3.2 -c audit-src/audit3.metal -o "$out/audit3.air" 2> "$out/audit3.err" || { cat "$out/audit3.err"; exit 1; }
+"$dis" "$out/audit3.air" -o "$out/audit3.ll"
+grep -o 'declare [^(]*@air\.[a-z0-9_.]*' "$out/audit3.ll" | sort -u > "$out/air-decls3.txt"
+echo "audit3: $(wc -l < "$out/air-decls3.txt") AIR declarations"
