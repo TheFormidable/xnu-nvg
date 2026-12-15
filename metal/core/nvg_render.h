@@ -109,6 +109,7 @@ struct nvg_tess_desc {
     uint32_t max_factor;          /* maxTessellationFactor (0 = Metal's default 16, at most 64) */
 };
 /* Where the control stage finds what the encoder set: push words (the address table has no free entry) */
+#define NVG_STENCIL_PUSH_WORD 7u    /* [[stencil]] export: the bit the draw writes (0: the first pass), air2nvvm kStencilPushWord */
 #define NVG_TESS_PUSH_SCALE   8u    /* the factor scale, float bits */
 #define NVG_TESS_PUSH_FACTORS 10u   /* the factor buffer's device address, low and high words (for a constant step, already the first entry) */
 #define NVG_RENDER_VIEWPORTS 16   /* Metal's most viewports and scissor rectangles */
@@ -129,6 +130,7 @@ struct nvg_render_pipeline_desc {
     uint32_t max_vertex_amplification;       /* 0 or 1 */
     int viewport_index;                      /* the vertex (or mesh) function writes [[viewport_array_index]] (air2nvvm_info) */
     uint32_t fetch_mask;                     /* [[color(n)]] framebuffer fetch: bit n when the fragment function reads attachment n */
+    int stencil_export;                      /* the fragment writes [[stencil]] (air2nvvm_info.stencil_export): emulated by the encoder */
     int mesh;                                /* a mesh pipeline (MTLMeshRenderPipelineDescriptor): mesh + fragment, no vertex descriptor,
                                                 built per threadsPerMeshThreadgroup of the draws (nvg_render_mesh_pipeline_create) */
     uint8_t fetch_slot[8];                   /* ... and the fragment texture slot (binding 32 + slot) it reads that attachment's copy at

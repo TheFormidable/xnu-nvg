@@ -46,6 +46,7 @@ struct air2nvvm_info {
     unsigned n_patch;              /* ... the control point fields it reads live */
     struct air2nvvm_patch_input patch[16];
     uint32_t viewport_index;       /* vertex or mesh: the function writes [[viewport_array_index]] */
+    uint32_t stencil_export;       /* fragment: [[stencil]] output, emulated (push word 7 = the bit the draw writes, 0 = none) */
 };
 
 struct air2nvvm_out {

@@ -32,6 +32,8 @@
  *   mesh-resources  a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
  *             (green 0.6) and a storage texture at level 2 (blue 140) and stores 300 + tid / 400 + tid into a buffer and
  *             a write texture; skipped where the device has no mesh shading
+ *   stencil-export  a fragment writes [[stencil]] x / 4 into a Stencil8 attachment (Always, Replace, mask 0xff: the
+ *             encoder's pass per bit), then a draw with stencil Equal 5 paints green: columns 20-23 green, the rest black
  *   barycentrics  a fragment returns its [[barycentric_coord]] over a triangle covering a 64x64 target: every pixel
  *             against the barycentrics of its centre (within 2/255)
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
@@ -502,6 +504,61 @@ int main(int argc, char **argv)
                     printf("vertex-writes: buffer %u %u %u, texture %u %u %u (want 100 101 102, 200 201 202)\n",
                            b[0], b[1], b[2], x[0], x[1], x[2]);
                     check(!bad, [NSString stringWithFormat:@"vertex-writes: %u values wrong", bad]);
+                }
+            }
+        }
+        /* ---- stencil-export: [[stencil]] (no VK_EXT_shader_stencil_export: the encoder draws once per write-mask bit) ---- */
+        {
+            MTLRenderPipelineDescriptor *sd = [MTLRenderPipelineDescriptor new];
+            sd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_big"]; sd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_stencil"];
+            sd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm; sd.stencilAttachmentPixelFormat = MTLPixelFormatStencil8;
+            id<MTLRenderPipelineState> sp = sd.fragmentFunction ? [d newRenderPipelineStateWithDescriptor:sd error:&err] : nil;
+            printf("pipeline stencil  %s\n", sp ? "ok" : err.localizedDescription.UTF8String);
+            check(sp != nil, @"pipeline stencil-export");
+            sd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_green"];
+            id<MTLRenderPipelineState> gp = sp ? [d newRenderPipelineStateWithDescriptor:sd error:&err] : nil;
+            check(!sp || gp != nil, @"pipeline stencil-export green");
+            if (sp && gp) {
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLTextureDescriptor *std_ = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatStencil8 width:64 height:64 mipmapped:NO];
+                std_.usage = MTLTextureUsageRenderTarget; std_.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> st = [d newTextureWithDescriptor:std_];
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].clearColor = MTLClearColorMake(1, 0, 0, 1); rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                rp.stencilAttachment.texture = st; rp.stencilAttachment.loadAction = MTLLoadActionClear; rp.stencilAttachment.clearStencil = 0xff;
+                rp.stencilAttachment.storeAction = MTLStoreActionDontCare;
+                MTLDepthStencilDescriptor *wd = [MTLDepthStencilDescriptor new];
+                MTLStencilDescriptor *ws = [MTLStencilDescriptor new];
+                ws.stencilCompareFunction = MTLCompareFunctionAlways; ws.depthStencilPassOperation = MTLStencilOperationReplace;
+                ws.readMask = 0xff; ws.writeMask = 0xff;
+                wd.frontFaceStencil = ws; wd.backFaceStencil = ws;
+                MTLDepthStencilDescriptor *ed = [MTLDepthStencilDescriptor new];
+                MTLStencilDescriptor *es = [MTLStencilDescriptor new];
+                es.stencilCompareFunction = MTLCompareFunctionEqual; es.readMask = 0xff; es.writeMask = 0;
+                ed.frontFaceStencil = es; ed.backFaceStencil = es;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:sp]; [e setDepthStencilState:[d newDepthStencilStateWithDescriptor:wd]];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e setRenderPipelineState:gp]; [e setDepthStencilState:[d newDepthStencilStateWithDescriptor:ed]];
+                [e setStencilReferenceValue:5];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                if (commit(cb, @"stencil-export")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"stencil-export");
+                    unsigned bad = 0;
+                    const uint32_t *px = rb.contents;
+                    for (int y = 0; rb && y < 64; y++)
+                        for (int x = 0; x < 64; x++) {
+                            int g = x / 4 == 5;
+                            if (!near_rgba(px[y * 64 + x], 0, g ? 255 : 0, 0, 255)) {
+                                if (bad < 4) printf("  stencil-export (%d,%d) = %08x, want %s\n", x, y, px[y * 64 + x], g ? "green" : "black");
+                                bad++;
+                            }
+                        }
+                    printf("stencil-export: %u of 4096 pixels wrong\n", bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"stencil-export: %u pixels wrong", bad]);
                 }
             }
         }

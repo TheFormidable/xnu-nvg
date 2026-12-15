@@ -2125,13 +2125,65 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
     return cb;
 }
 
+/* [[stencil]] export without VK_EXT_shader_stencil_export (NVIDIA offers none): as the reference driver and Blender
+ * do where it is missing. The fragment drops itself where (value & word) == 0 with a non-zero push word
+ * NVG_STENCIL_PUSH_WORD. The draw runs once with word 0 and reference 0 (colour, depth, and the write-masked stencil
+ * bits cleared where the stencil op replaces), then once per write-mask bit b with only b writable, reference b, word b
+ * and no depth writes (the depth test made EQUAL where the first pass wrote depth), and the encoder's state back.
+ * Exact for Replace ops with an Always compare; a blended pipeline gets its colour blended once per pass (logged). */
+static int semu_pass(struct nvg_cmd *c, struct rcmd *x, VkCommandBuffer cb, unsigned pass)
+{
+    const struct nvg_render_pipeline *p = x->pipe;
+    if (!p || !p->desc.stencil_export) return pass == 0;
+    struct nvg_device *d = c->d;
+    const struct nvg_depth_stencil_desc *ds = &x->ds;
+    const uint32_t wf = ds->front_enabled ? ds->front.write_mask : 0, wb = ds->back_enabled ? ds->back.write_mask : 0, m = (wf | wb) & 0xffu;
+    const VkPushConstantRange *pr = NULL;
+    nvg_device_graphics_layout(d, NULL, &pr);
+    uint32_t bit = 0;
+    if (pass) {   /* the pass'th set bit of the write mask */
+        unsigned k = 0;
+        for (uint32_t b = 1; b <= 0x80u; b <<= 1) if ((m & b) && ++k == pass) { bit = b; break; }
+        if (!bit) {   /* past the last bit: the encoder's state back, and no more passes */
+            if (pass > 1) {
+                x->r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_FRONT_BIT, ds->front_enabled ? ds->front.write_mask : 0xff);
+                x->r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_BACK_BIT, ds->back_enabled ? ds->back.write_mask : 0xff);
+                x->r->CmdSetDepthWriteEnable(cb, ds->depth_write ? VK_TRUE : VK_FALSE);
+                x->r->CmdSetDepthCompareOp(cb, (VkCompareOp)(ds->depth_compare & 7));
+            }
+            x->r->CmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_BIT, x->ref_front);
+            x->r->CmdSetStencilReference(cb, VK_STENCIL_FACE_BACK_BIT, x->ref_back);
+            return 0;
+        }
+    }
+    if (pass == 0) {
+        static int said;
+        int blends = 0;
+        for (uint32_t i = 0; i < 8; i++) blends |= p->desc.color[i].pixel_format && p->desc.color[i].blending;
+        if (!said++ && (blends || (ds->front_enabled && ds->front.compare != 7) || (ds->back_enabled && ds->back.compare != 7)))
+            fprintf(stderr, "nvg: [[stencil]] export is drawn once per write-mask bit (no VK_EXT_shader_stencil_export): "
+                            "exact only for an Always stencil compare without blending\n");
+    } else if (pass == 1) {
+        x->r->CmdSetDepthWriteEnable(cb, VK_FALSE);
+        if (ds->depth_write) x->r->CmdSetDepthCompareOp(cb, VK_COMPARE_OP_EQUAL);
+    }
+    d->vk.CmdPushConstants(cb, x->r->layout, pr->stageFlags, 4 * NVG_STENCIL_PUSH_WORD, 4, &bit);
+    if (pass) {
+        x->r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_FRONT_BIT, wf & bit);
+        x->r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_BACK_BIT, wb & bit);
+    }
+    x->r->CmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, bit);
+    return 1;
+}
+#define SEMU_DRAW(x, cb, DRAW) do { for (unsigned semu_ = 0; semu_pass(c, (x), (cb), semu_); semu_++) { DRAW; } } while (0)
+
 int nvg_render_draw(struct nvg_cmd *c, uint32_t prim, uint32_t start, uint32_t count, uint32_t instances, uint32_t base_instance)
 {
     if (!count || !instances) return 0;   /* Metal draws nothing */
     VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, NULL, 0, 0);
     if (!cb) return -1;
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
-    x->r->CmdDraw(cb, count, instances, start, base_instance);
+    SEMU_DRAW(x, cb, x->r->CmdDraw(cb, count, instances, start, base_instance));
     return 0;
 }
 
@@ -2210,7 +2262,7 @@ int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t prim, uint32_t count, ui
     VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, ib, ib_off, itype);
     if (!cb) return -1;
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
-    x->r->CmdDrawIndexed(cb, count, instances, 0, base_vertex, base_instance);
+    SEMU_DRAW(x, cb, x->r->CmdDrawIndexed(cb, count, instances, 0, base_vertex, base_instance));
     return 0;
 }
 
@@ -2252,7 +2304,10 @@ static int indirect_draw(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const
     if (nvg_render_use(c, &u, 1)) return -1;
     VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, ib, ib_off, itype);
     if (!cb) return -1;
-    return ib ? nvg_args_draw_indexed_indirect(c, cb, b, off) : nvg_args_draw_indirect(c, cb, b, off);
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    int rc = 0;
+    SEMU_DRAW(x, cb, if ((rc = ib ? nvg_args_draw_indexed_indirect(c, cb, b, off) : nvg_args_draw_indirect(c, cb, b, off))) return rc);
+    return rc;
 }
 int nvg_render_draw_indirect(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *indirect, uint64_t offset)
 {
