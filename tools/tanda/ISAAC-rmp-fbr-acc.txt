@@ -1,6 +1,6 @@
 Para Isaac tras "tanda_final.sh pruebas" (RMP/FBR/ACC: lo que pide mirar la pantalla o actuar)
 1. Gamma: 20-fbr.sh reenvía la tabla de WindowServer; si ves un destello de color de menos de 1 s es eso. Dime si los colores quedaron como antes.
-2. DPMS: Terminal "pmset displaysleepnow", espera 10 s, pulsa una tecla: ¿vuelve la imagen? Luego vuelve a lanzar 20-fbr.sh (lee la línea DPMS).
+2. DPMS: 20-fbr.sh apaga la pantalla 5 s y la vuelve a encender solo; mira que la imagen vuelve.
 3. Captura: abre RESULTADOS/acc-capture.png: ¿es tu escritorio (no negro ni corrupto)?
 4. Rotación: la de k1_auto.sh (90 y vuelta a 0): ¿escritorio girado sin franjas?
 5. Apagado: desde el menú Apple. Si se cuelga más de 1 min: "sudo spindump -notarget 10" antes de forzar (detach de XnuNvgRM).
