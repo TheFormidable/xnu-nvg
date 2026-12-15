@@ -191,6 +191,8 @@ def c_text(members, includes):
         ret = "" if m["ret"].strip() == "void" else "return "
         L.append("static %s nvggl_t_%s(GLIContext ctx%s) { NVGGL_THUNK_ENTER(ctx); %s%s; }" % (m["ret"], m["member"], (", " + ps) if ps else "", ret, call))
     L.append("static const char *const nvggl_member_names[NVGGL_MEMBERS] = {" + ", ".join('"%s"' % m["member"] for m in members) + "};")
+    L.append("/* each member's GL names separated by one space (\"\" when none reaches it): which entry points a served slot gives */")
+    L.append("static const char *const nvggl_member_gl[NVGGL_MEMBERS] = {" + ", ".join('"%s"' % " ".join(m["gl_names"]) for m in members) + "};")
     L += ["/* Fills the slots whose GL name the resolver knows (the first of the member's names that resolves). Returns how many",
           " * were filled; served[i] (i = member index, the order of dispatch-map.json) tells which. Slots left alone are not ours. */",
           "static int nvggl_fill_dispatch(GLIFunctionDispatch *d, nvggl_resolver resolve, unsigned char served[NVGGL_MEMBERS]) {",
