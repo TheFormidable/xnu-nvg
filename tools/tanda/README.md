@@ -1,0 +1,10 @@
+# tools/tanda: comprobaciones automáticas del reinicio único
+
+`tools/tanda_final.sh pruebas` lanza primero `tools/k1_diario.sh` y después cada `tools/tanda/NN-nombre.sh`, en orden. Todo va en un solo K1, después del reinicio.
+
+Cada script tiene que cumplir esto:
+- Sin sudo y sin reinicio. No abre apps ni ventanas en pantalla (Isaac está delante); solo sondas offscreen, lecturas de ioreg/sysctl/log o binarios de prueba.
+- Recibe un argumento: la carpeta de resultados. Deja allí sus ficheros y escribe en stdout líneas `CHECK PASS|FAIL|SKIP <componente> <fila de tools/paridad_pct.py> — detalle`.
+- Termina en menos de 5 minutos y nunca se cuelga: pon `timeout` a cada sonda.
+
+Componentes: RMP, FBR, ACC, MTL, AIR, GL, VID. Al acabar, `pruebas` junta las líneas CHECK en `checks.txt`. Con eso se actualizan a mano las notas de GPU de `tools/paridad_pct.py`.
