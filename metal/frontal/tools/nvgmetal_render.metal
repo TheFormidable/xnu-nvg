@@ -78,6 +78,34 @@ using probe_tri = metal::mesh<probe_mesh_v, void, 3, 1, metal::topology::triangl
 }
 fragment float4 probe_mesh_fragment(probe_mesh_v in [[stage_in]]) { return in.color; }
 
+// mesh-object (nvgmetal_render.m, M11): 2 object threadgroups of 4 threads; thread 0 of each reads its colour from the object
+// stage's [[buffer(0)]] (set 3), puts it and the half of the target to cover in the payload, and launches one mesh threadgroup,
+// which covers that half with a quad of the payload's colour
+struct probe_obj_payload { float4 color; float x0; };
+[[object]] void probe_object(object_data probe_obj_payload &pl [[payload]], mesh_grid_properties mgp,
+                             uint tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],
+                             const device float4 *col [[buffer(0)]])
+{
+    if (tid == 0) {
+        pl.color = col[tg];
+        pl.x0 = tg ? 0.0 : -1.0;
+        mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
+    }
+}
+using probe_quad = metal::mesh<probe_mesh_v, void, 4, 2, metal::topology::triangle>;
+[[mesh]] void probe_object_mesh(probe_quad m, const object_data probe_obj_payload &pl [[payload]],
+                                uint tid [[thread_index_in_threadgroup]])
+{
+    if (tid < 4) {
+        probe_mesh_v v;
+        v.position = float4(pl.x0 + float(tid & 1), float(tid >> 1) * 2.0 - 1.0, 0.5, 1.0);
+        v.color = pl.color;
+        m.set_vertex(tid, v);
+    }
+    if (tid < 6) m.set_index(tid, (tid < 3) ? tid : (tid - 2));   // 0 1 2, 1 2 3
+    if (tid == 0) m.set_primitive_count(2);
+}
+
 // barycentrics (nvgmetal_render.m): a triangle covering the target, the fragment returns its barycentric coordinates
 vertex float4 probe_vertex_big(uint vid [[vertex_id]])
 {

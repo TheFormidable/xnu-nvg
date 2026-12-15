@@ -609,10 +609,13 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         fprintf(stderr, "nvg: fetch without copies asked but the device lacks %s: framebuffer fetch by copies\n",
                 !want_floop ? "one of the three extensions" : "a feature of them");
     }
-    /* mesh shaders: the mesh stage only (Metal's object functions need a set of their own: not yet) */
+    /* mesh shaders: the mesh stage, and the task stage for Metal's object functions (set 3 of the object layout) when the
+     * device has it */
     VkPhysicalDeviceMeshShaderFeaturesEXT emesh = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT, .meshShader = VK_TRUE };
     if (want_mesh && fmesh.meshShader) {
         d->caps.mesh_layout = 1;
+        d->caps.task_stage = fmesh.taskShader ? 1 : 0;
+        emesh.taskShader = fmesh.taskShader;
         emesh.pNext = e13.pNext; e13.pNext = &emesh;
         want[nw++] = "VK_EXT_mesh_shader";
         VkPhysicalDeviceMeshShaderPropertiesEXT mp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT };
@@ -622,6 +625,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             gp2(d->phys, &mp2);
             d->caps.max_mesh_invocations = mp.maxMeshWorkGroupInvocations;
             memcpy(d->caps.max_mesh_groups, mp.maxMeshWorkGroupCount, sizeof d->caps.max_mesh_groups);
+            d->caps.max_task_invocations = mp.maxTaskWorkGroupInvocations;
+            memcpy(d->caps.max_task_groups, mp.maxTaskWorkGroupCount, sizeof d->caps.max_task_groups);
         }
     } else if (mesh_env && mesh_env[0] == '1') fprintf(stderr, "nvg: NVG_MESH=1 but the device lacks VK_EXT_mesh_shader or meshShader\n");
     struct { VkStructureType sType; void *pNext; VkBool32 on; } ebary = { (VkStructureType)1000203000, NULL, VK_TRUE };
@@ -799,7 +804,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         ? (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0)
         | (d->caps.mesh_layout ? VK_SHADER_STAGE_MESH_BIT_EXT : 0);   /* Metal's mesh function reads set 0 as the vertex function does */
     for (int s = 0; s < NVG_LAYOUT_STAGES; s++) {
-        if (s == NVG_LAYOUT_OBJECT && !d->caps.mesh_layout) continue;   /* the task stage exists with the mesh stage alone */
+        if (s == NVG_LAYOUT_OBJECT && !d->caps.task_stage) continue;   /* the task stage exists with the mesh stage alone */
         VkDescriptorSetLayoutBinding *b = d->args_binding[s];
         uint32_t n = 0;
         for (uint32_t i = 0; i < NVG_BIND_TEXTURE_COUNT; i++)
@@ -862,7 +867,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((r = d->vk.CreatePipelineLayout(d->dev, &pli, NULL, &d->layout))) { nvg_say(why, why_len, "pipeline layout: %d", r); goto fail; }
     VkPipelineLayoutCreateInfo gli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, NVG_PIPELINE_SETS, gsets, 1, &d->gpush };
     if ((r = d->vk.CreatePipelineLayout(d->dev, &gli, NULL, &d->glayout))) { nvg_say(why, why_len, "graphics layout: %d", r); goto fail; }
-    if (d->caps.mesh_layout) {   /* the object layout: set 3 for object functions (set_layout[NVG_LAYOUT_OBJECT]) */
+    if (d->caps.task_stage) {   /* the object layout: set 3 for object functions (set_layout[NVG_LAYOUT_OBJECT]) */
         VkDescriptorSetLayout osets[4] = { gsets[0], gsets[1], gsets[2], d->set_layout[NVG_LAYOUT_OBJECT] };
         d->opush = d->gpush; d->opush.stageFlags |= VK_SHADER_STAGE_TASK_BIT_EXT;
         VkPipelineLayoutCreateInfo oli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, osets, 1, &d->opush };

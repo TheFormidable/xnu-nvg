@@ -489,7 +489,7 @@ int nvg_args_bind_heap(struct nvg_cmd *c, VkCommandBuffer cb, VkPipelineBindPoin
 static uint64_t stage_bits(int stage)
 {
     return stage == NVG_LAYOUT_COMPUTE ? NVG_STAGE_COMPUTE_SHADER : stage == NVG_LAYOUT_VERTEX
-         ? NVG_STAGE_VERTEX_SHADER | NVG_STAGE_TASK_SHADER | NVG_STAGE_MESH_SHADER : NVG_STAGE_FRAGMENT_SHADER;
+         ? NVG_STAGE_VERTEX_SHADER | NVG_STAGE_MESH_SHADER : stage == NVG_LAYOUT_OBJECT ? NVG_STAGE_TASK_SHADER : NVG_STAGE_FRAGMENT_SHADER;
 }
 static int hk_bound(struct nvg_cmd *c, int stage)
 {

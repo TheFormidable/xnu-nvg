@@ -910,6 +910,26 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 {
     for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], lo[i], hi[i], r.location + i);
 }
+/* the object stage (M11): set 3 of the object layout (nvg_render_object_layout) */
+- (void)setObjectTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_OBJECT, t, i); }
+- (void)setObjectTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_OBJECT, t[i], r.location + i);
+}
+- (void)setObjectSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_OBJECT, s, i); }
+- (void)setObjectSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_OBJECT, s[i], r.location + i);
+}
+- (void)setObjectSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
+{
+    set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_OBJECT, s, lo, hi, i);
+}
+- (void)setObjectSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s lodMinClamps:(const float *)lo
+                  lodMaxClamps:(const float *)hi withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_OBJECT, s[i], lo[i], hi[i], r.location + i);
+}
 @end
 #endif
 
@@ -1026,7 +1046,7 @@ static uint32_t blit_options(MTLBlitOption o)
 @end
 
 static const void *kStaticSamplersKey = &kStaticSamplersKey;
-static const char kStageKey[3];   /* the pipeline's samplers of each NVG_LAYOUT_* stage */
+static const char kStageKey[NVG_LAYOUT_STAGES];   /* the pipeline's samplers of each NVG_LAYOUT_* stage */
 
 /* the function's constexpr samplers from its reflection (air2nvvm without templates, as the pipeline will compile it:
  * its entry and function constants), made once and kept with the function */
@@ -1063,7 +1083,7 @@ static NVGMTLStaticSamplers *static_samplers(NVGMTLDevice *device, NVGMTLFunctio
 
 BOOL NVGMTLAttachStaticSamplers(id pipeline, int stage, NVGMTLDevice *device, NVGMTLFunction *function, NSError **error)
 {
-    if (!pipeline || !function || stage < 0 || stage > 2) return YES;
+    if (!pipeline || !function || stage < 0 || stage >= NVG_LAYOUT_STAGES) return YES;
     NVGMTLStaticSamplers *box = static_samplers(device, function, error);
     if (!box) return NO;
     if (box->ss.n) objc_setAssociatedObject(pipeline, &kStageKey[stage], box, OBJC_ASSOCIATION_RETAIN);
@@ -1072,7 +1092,7 @@ BOOL NVGMTLAttachStaticSamplers(id pipeline, int stage, NVGMTLDevice *device, NV
 
 void NVGMTLBindStaticSamplers(struct nvg_cmd *c, int stage, id pipeline)
 {
-    if (stage < 0 || stage > 2) return;
+    if (stage < 0 || stage >= NVG_LAYOUT_STAGES) return;
     NVGMTLStaticSamplers *box = pipeline ? objc_getAssociatedObject(pipeline, &kStageKey[stage]) : nil;
     nvg_stage_set_static_samplers(c, stage, box ? &box->ss : NULL);
 }

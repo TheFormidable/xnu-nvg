@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+// Host test of nvg_render's object stage (test_render.c t_mesh_object): a stand-in for a Metal object function air2nvvm builds
+// against the object layout (--set 3): [[buffer(n)]] = entry n of set 3's address table. It launches as many mesh threadgroups
+// as the uint at [[buffer(0)]] says (0 or 1). Regenerate test_render_task_spv.h: sh gen_render_spv.sh
+#version 460
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 2) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer U32 { uint v[]; };
+layout(set = 3, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+
+void main() {
+    uvec4 q = table.a[0];
+    U32 t = U32(packUint2x32(q.xy));
+    EmitMeshTasksEXT(t.v[0], 1, 1);
+}

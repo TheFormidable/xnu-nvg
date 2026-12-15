@@ -474,7 +474,8 @@ static int hk_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t ca
     if (!s) return 0;
     const struct tstage *st = &s->st[stage];
     uint64_t sh = stage == NVG_LAYOUT_COMPUTE ? NVG_STAGE_COMPUTE_SHADER
-                : stage == NVG_LAYOUT_VERTEX ? NVG_STAGE_VERTEX_SHADER : NVG_STAGE_FRAGMENT_SHADER;
+                : stage == NVG_LAYOUT_VERTEX ? NVG_STAGE_VERTEX_SHADER : stage == NVG_LAYOUT_OBJECT ? NVG_STAGE_TASK_SHADER
+                : NVG_STAGE_FRAGMENT_SHADER;
     size_t n = 0;
     for (uint32_t i = 0; i < st->ntex; i++) {
         struct nvg_texture *t = st->tex[i];
