@@ -57,6 +57,7 @@ struct nvg_cb {
     int committed;                   /* written once by -commit (the caller's thread); read by it and under cq->mu */
     int run_prologue;                /* the submit thread's: run the prologue first */
     int settled;                     /* under pq->mu: completed handlers ran and the commit reference is dropped */
+    int slot;                        /* under cq->mu: holds one of the queue's maxCommandBufferCount slots */
     int taken;                       /* under pq->mu: the submit thread has it (its place in the queue is fixed) */
     int placed;                      /* under pq->mu: on the submit list, behind everything before it (order fixed) */
     struct handler *sched, *done;
@@ -85,7 +86,10 @@ struct nvg_cq {
     VkSemaphore timeline;
     pthread_mutex_t mu;
     pthread_cond_t room;
-    uint32_t max_alive, alive;
+    /* slots: command buffers that are not completed (Metal's maxCommandBufferCount counts only these: a completed
+     * command buffer the app still holds, an autoreleased one waiting for its pool, takes no slot); alive: structs
+     * not yet recycled, which keep the queue itself alive */
+    uint32_t max_alive, alive, slots;
     int dead;                                /* nvg_cq_destroy was called: the last command buffer frees the queue */
     uint64_t enq_value;
     struct nvg_cb *enq_head, *enq_tail;      /* enqueued, not yet handed to the physical queue, in value order */
@@ -205,6 +209,7 @@ static void amax(_Atomic uint64_t *a, uint64_t v)
 /* ---- completion ---------------------------------------------------------------------------------------------- */
 static void cb_unref(struct nvg_cb *cb);
 static void cb_recycle(struct nvg_cb *cb);
+static void cb_release_slot(struct nvg_cb *cb);
 /* the command buffer whose completed handlers this thread is running (a handler may wait for its own buffer) */
 static _Thread_local struct nvg_cb *finishing;
 
@@ -324,6 +329,8 @@ static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
     }
     pthread_cond_broadcast(&pq->state);
     pthread_mutex_unlock(&pq->mu);
+    /* completed (or failed): its slot goes back now, not when the app lets go of the object (Metal's rule) */
+    cb_release_slot(cb);
     struct nvg_cb *outer = finishing;
     finishing = cb;
     run(cb->done, cb->ndone, cb);
@@ -1142,11 +1149,19 @@ static void cb_unref(struct nvg_cb *cb)
 {
     if (atomic_fetch_sub(&cb->refs, 1) == 1) cb_recycle(cb);
 }
+static void cb_release_slot(struct nvg_cb *cb)
+{
+    struct nvg_cq *cq = cb->cq;
+    pthread_mutex_lock(&cq->mu);
+    if (cb->slot) { cb->slot = 0; cq->slots--; pthread_cond_signal(&cq->room); }
+    pthread_mutex_unlock(&cq->mu);
+}
 static void cb_recycle(struct nvg_cb *cb)
 {
     cb_unpin_all(cb);   /* dropped before it completed (never committed, or failed on submit) */
     struct nvg_cq *cq = cb->cq;
     pthread_mutex_lock(&cq->mu);
+    if (cb->slot) { cb->slot = 0; cq->slots--; }   /* never completed: the slot goes with the object */
     cb->next_cb = cq->free;
     cq->free = cb;
     cq->alive--;
@@ -1188,10 +1203,12 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
      * VK_ERROR_DEVICE_LOST at commit without reaching the GPU, so Metal's caller gets a command buffer whose error says
      * the device was removed instead of nil, which WindowServer and apps did not expect (they aborted). */
     pthread_mutex_lock(&cq->mu);
-    while (cq->alive >= cq->max_alive) pthread_cond_wait(&cq->room, &cq->mu);
+    while (cq->slots >= cq->max_alive) pthread_cond_wait(&cq->room, &cq->mu);
+    cq->slots++;
     cq->alive++;
     struct nvg_cb *cb = cq->free;
     if (cb) cq->free = cb->next_cb;
+    if (cb) cb->slot = 1;
     pthread_mutex_unlock(&cq->mu);
 
     VkResult r;
@@ -1201,6 +1218,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
         cb = calloc(1, sizeof *cb);
         if (!cb) { r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
         cb->cq = cq;
+        cb->slot = 1;   /* written before any other thread can see the struct */
         VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL,
                                         VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, pq->family };
         r = pq->vk.CreateCommandPool(pq->dev, &pci, NULL, &cb->pool);
@@ -1248,7 +1266,8 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     return cb;
 fail:
     pthread_mutex_lock(&cq->mu);
-    if (cb) { cb->next_cb = cq->free; cq->free = cb; }
+    if (cb) { cb->slot = 0; cb->next_cb = cq->free; cq->free = cb; }
+    cq->slots--;
     cq->alive--;
     pthread_cond_signal(&cq->room);
     pthread_mutex_unlock(&cq->mu);
