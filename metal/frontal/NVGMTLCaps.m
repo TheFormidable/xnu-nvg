@@ -83,6 +83,13 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
 }
+/* M10: vertex amplification as multiview, up to the device's maxMultiviewViewCount */
+- (BOOL)supportsVertexAmplificationCount:(NSUInteger)n
+{
+    const struct nvg_device_caps *cp = nvg_device_caps(self.core);
+    return (BOOL)ws("supportsVertexAmplificationCount", (long long)n,
+                    n == 1 || (n <= cp->multiview && nvg_caps_claim(cp, claims(), NVG_CLAIM_VERTEX_AMPLIFICATION, NULL, 0)));
+}
 - (BOOL)supportsRenderDynamicLibraries
 {
     return (BOOL)ws("supportsRenderDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));

@@ -127,7 +127,7 @@ struct nvg_render_pipeline_desc {
     struct nvg_vertex_layout_desc layout[31];
     uint32_t dynamic_stride_mask;            /* bit b: buffer b's stride is MTLBufferLayoutStrideDynamic (the encoder's attributeStride:) */
     int per_sample;                          /* the fragment runs per sample (from its reflection; 0 when unknown) */
-    uint32_t max_vertex_amplification;       /* 0 or 1 */
+    uint32_t max_vertex_amplification;       /* 0 or 1, or the multiview count (M10) */
     int viewport_index;                      /* the vertex (or mesh) function writes [[viewport_array_index]] (air2nvvm_info) */
     uint32_t fetch_mask;                     /* [[color(n)]] framebuffer fetch: bit n when the fragment function reads attachment n */
     int stencil_export;                      /* the fragment writes [[stencil]] (air2nvvm_info.stencil_export): emulated by the encoder */
@@ -214,6 +214,10 @@ void nvg_render_memory_barrier(struct nvg_cmd *c);
  * (nvg_cmd_fence_wait, nvg_cmd_sample_counter) runs after the draws before it and before the ones after it. 0, or -1
  * outside a render encoder or after an error (what names the call in the error). */
 int nvg_render_break(struct nvg_cmd *c, const char *what);
+/* setVertexAmplificationCount:viewMappings: (M10): count views as a multiview pass; map[i] = { render target array
+ * index offset, viewport array index offset } (NULL: Metal's default, view i to slice i); only the identity routing to
+ * viewport 0 maps to multiview, another fails the command buffer */
+void nvg_render_set_amplification(struct nvg_cmd *c, uint32_t count, const uint32_t (*map)[2]);
 /* The next sub-encoder of a parallel render encoder: Metal's default state, no buffers, and the packages' per-encoder
  * bindings (textures, samplers, useResource) forgotten; same pass, same segment. */
 void nvg_render_reset_state(struct nvg_cmd *c);

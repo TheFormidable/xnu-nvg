@@ -56,6 +56,7 @@ struct nvg_render_state {
     int per_sample;          /* the fragment runs per sample (reads sample_id or a sample-interpolated input) */
     int rasterization;       /* rasterizationEnabled */
     int object_stage;        /* a mesh pipeline with an object function (Metal's objectFunction) */
+    uint32_t amplification;  /* vertex amplification count of a multiview pipeline (0: none): air2nvvm --amplification */
     /* tessellation (all zero when the pipeline is not): the stages are vertex (pass through), control, evaluation (Metal's vertex function) */
     uint32_t tess_control_points;
     uint32_t tess_domain;    /* 1 triangles, 2 quads (NVG_TESS_DOMAIN_*) */

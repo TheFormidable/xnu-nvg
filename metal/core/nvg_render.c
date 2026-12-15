@@ -206,6 +206,7 @@ struct nvg_render_pipeline {
     uint32_t ncolor;
     VkFormat color_vk[8], depth_vk, stencil_vk;
     VkSampleCountFlagBits samples;
+    uint32_t view_mask;                /* vertex amplification (multiview), 0: none */
     VkVertexInputBindingDescription vb[NVG_RENDER_VERTEX_BUFFERS]; uint32_t nvb;
     VkVertexInputBindingDivisorDescriptionEXT div[NVG_RENDER_VERTEX_BUFFERS]; uint32_t ndiv;
     VkVertexInputAttributeDescription va[31]; uint32_t nva;
@@ -241,7 +242,14 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     uint32_t samples = ds->samples ? ds->samples : 1;
     const struct nvg_device_caps *cp = &d->caps;
     if (ds->alpha_to_one && !cp->alpha_to_one) REFUSE("alphaToOneEnabled: the device has no alphaToOne feature");
-    if (ds->max_vertex_amplification > 1) REFUSE("vertex amplification %u: not supported", ds->max_vertex_amplification);
+    /* vertex amplification (M10) as a multiview pass: view i draws into slice i, the view index the shader reads is
+     * the driver's (constant bank 0, offset 4: air2nvvm --amplification); one pipeline serves one count */
+    if (ds->max_vertex_amplification > 1) {
+        if (!cp->multiview) REFUSE("vertex amplification %u: the device has no multiview", ds->max_vertex_amplification);
+        if (ds->max_vertex_amplification > cp->multiview) REFUSE("vertex amplification %u: past the device's %u views", ds->max_vertex_amplification, cp->multiview);
+        if (ds->mesh || ds->tess.control_points) REFUSE("vertex amplification %u in a mesh or tessellation pipeline: not supported", ds->max_vertex_amplification);
+        p->view_mask = ds->max_vertex_amplification == 32 ? 0xffffffffu : (1u << ds->max_vertex_amplification) - 1u;
+    }
     if (ds->topology_class > NVG_TOPO_TRIANGLE) REFUSE("inputPrimitiveTopology %u is not a Metal topology class", ds->topology_class);
     if (!samples_ok(samples, lim->framebufferColorSampleCounts)) REFUSE("rasterSampleCount %u: the device does not render it", samples);
     p->samples = (VkSampleCountFlagBits)samples;
@@ -387,6 +395,7 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     rs->depth_write = ds->depth_format != 0;
     rs->stencil_write = ds->stencil_format != 0;
     rs->samples = samples;
+    rs->amplification = ds->max_vertex_amplification > 1 ? ds->max_vertex_amplification : 0;
     rs->alpha_to_coverage = ds->alpha_to_coverage;
     rs->per_sample = ds->per_sample;
     rs->rasterization = ds->rasterization;
@@ -457,7 +466,7 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
     if (key & NVG_KEY_SLOC) dynf[ndyn++] = (VkDynamicState)1000143000;   /* VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
-    VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
+    VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, p->view_mask, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
     VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, mesh ? NULL : &vi, mesh ? NULL : &ia,
                                         tess ? &ts : NULL, &vp, &rz, &ms,
@@ -607,6 +616,8 @@ struct vis_gpu;
 static void vis_gpu_free(struct vis_gpu *g);
 struct rcmd {
     uint32_t nsloc; float sloc[16][2];   /* the pass's programmable sample positions (0: the standard ones) */
+    uint32_t view_mask;                  /* setVertexAmplificationCount (multiview), 0: none; a change ends the segment */
+    uint32_t seg_view_mask;              /* the view mask of the segment being ended (its pass) */
     struct nvg_cmd *c;
     struct rdev *r;
     struct segpool sp;
@@ -1029,7 +1040,7 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     if (ext.width > lim->maxFramebufferWidth || ext.height > lim->maxFramebufferHeight || layers > lim->maxFramebufferLayers)
         REFUSE("render target %ux%u x %u layers past the device's limits", ext.width, ext.height, layers);
     x->extent = ext; x->layers = layers; x->samples = samples;
-    x->nsloc = 0;
+    x->nsloc = 0; x->view_mask = 0; x->seg_view_mask = 0;
     if (p->nsample_positions) {
         if (!(c->d->caps.sample_locations & samples) || !x->r->CmdSetSampleLocationsEXT)
             REFUSE("programmable sample positions at %u samples: the device's sampleLocationSampleCounts (0x%x) lack it", samples, c->d->caps.sample_locations);
@@ -1098,13 +1109,13 @@ static VkCommandBuffer segment(struct rcmd *x)
         x->sp.cbs[x->sp.ncbs++] = made;
     }
     VkCommandBuffer cb = x->sp.cbs[x->sp.used++];
-    VkCommandBufferInheritanceRenderingInfo ir = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO, NULL, 0, 0, x->ncolor,
+    VkCommandBufferInheritanceRenderingInfo ir = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO, NULL, 0, x->view_mask, x->ncolor,
         x->color_vk, x->ds_combined || x->depth.tex ? x->depth_vk : VK_FORMAT_UNDEFINED, x->stencil_vk, (VkSampleCountFlagBits)x->samples };
     VkCommandBufferInheritanceInfo ii = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO, &ir, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, VK_FALSE, 0, 0 };
     VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
                                     VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT | VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT, &ii };
     if ((res = r->BeginCommandBuffer(cb, &bi))) { nvg_cmd_fail(c, res, "secondary command buffer begin: %d", res); return VK_NULL_HANDLE; }
-    x->seg = cb;
+    x->seg = cb; x->seg_view_mask = x->view_mask;
     if (x->vis_resume) { x->vis_resume = 0; visibility_begin(x, x->vis_cur, x->vis_flags); }
     /* nothing carries over from another command buffer: every binding and dynamic state is recorded again */
     x->bound = VK_NULL_HANDLE;
@@ -1419,7 +1430,7 @@ static void segment_end(struct rcmd *x, int last)
     fill_att(&x->stencil, &sten, first, last, x->ds_combined ? lay[0] : lay[1], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
     if (x->ds_combined) sten.imageView = x->depth.view;
     VkRenderingInfo ri = { VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, seg ? VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT : 0,
-                           { { 0, 0 }, x->extent }, x->layers, 0, x->ncolor, col,
+                           { { 0, 0 }, x->extent }, x->layers, seg ? x->seg_view_mask : 0, x->ncolor, col,
                            dep.imageView ? &dep : NULL, sten.imageView ? &sten : NULL };
     VkCommandBuffer pcb = nvg_cb_vk(c->cb);
     for (size_t i = x->vis_segment; i < x->nvis; i++)
@@ -2062,6 +2073,12 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
         if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
         x->pipe_checked = 1;
     }
+    if (p->view_mask != x->view_mask) {   /* the pass's view mask is the pipeline's (one pipeline, one amplification count) */
+        nvg_cmd_fail(c, -1, x->view_mask ? "the encoder's vertex amplification count is not the one the pipeline was made for (maxVertexAmplificationCount)"
+                                         : "the pipeline amplifies vertices (maxVertexAmplificationCount %u) and the encoder's count is 1",
+                     (unsigned)__builtin_popcount(p->view_mask));
+        return VK_NULL_HANDLE;
+    }
     uint32_t cls = tess || mesh ? NVG_TOPO_TRIANGLE : prim_class[prim];
     uint32_t mk = 0;
     if (mesh && !(mk = mesh_key(p, mesh_local))) { nvg_cmd_fail(c, VK_ERROR_TOO_MANY_OBJECTS, "mesh pipeline: too many threadgroup sizes"); return VK_NULL_HANDLE; }
@@ -2352,4 +2369,28 @@ int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint
         nvg_cmd_fail(c, -1, "indirect index binding reads past the index buffer"); return -1;
     }
     return indirect_draw(c, primitive, index_type, index_buffer, index_offset, indirect, offset);
+}
+
+/* setVertexAmplificationCount:viewMappings: (M10) as a multiview pass: view i to slice i of every attachment and
+ * viewport 0 (mappings NULL is Metal's default for that). Another routing is refused, as is a count past the pass's
+ * slices. The draws recorded so far keep their own view mask (their segment ends). */
+void nvg_render_set_amplification(struct nvg_cmd *c, uint32_t count, const uint32_t (*map)[2])
+{
+    struct rcmd *x = enc(c, "setVertexAmplificationCount");
+    if (!x) return;
+    uint32_t mask = 0;
+    if (count > 1) {
+        if (!c->d->caps.multiview || count > c->d->caps.multiview) { nvg_cmd_fail(c, -1, "vertex amplification %u: the device has %u views", count, c->d->caps.multiview); return; }
+        for (uint32_t i = 0; map && i < count; i++)
+            if (map[i][0] != i || map[i][1] != 0) {
+                nvg_cmd_fail(c, -1, "vertex amplification view %u: render target offset %u, viewport offset %u (only view i to slice i and viewport 0 map to multiview)",
+                             i, map[i][0], map[i][1]);
+                return;
+            }
+        if (count > (x->layers ? x->layers : 1)) { nvg_cmd_fail(c, -1, "vertex amplification %u: the pass has %u slices (renderTargetArrayLength)", count, x->layers); return; }
+        mask = count == 32 ? 0xffffffffu : (1u << count) - 1u;
+    }
+    if (mask == x->view_mask) return;
+    if (x->seg) segment_end(x, 0);
+    x->view_mask = mask;
 }

@@ -160,6 +160,7 @@ static int compute(VkPipelineLayout pl, const char *name, const uint32_t *spv, s
     return bad;
 }
 
+static uint32_t view_mask;   /* M10: the multiview pass of the next graphics() (0: none) */
 static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, size_t vbytes, const uint32_t *fs, size_t fbytes) {
     printf("ORACLE graphics %s vertex+fragment\n", name);
     VkShaderModule v = module(vs, vbytes), f = module(fs, fbytes);
@@ -182,7 +183,7 @@ static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, s
     VkDynamicState dyn[2] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
     VkPipelineDynamicStateCreateInfo ds = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, 2, dyn };
     VkFormat color = VK_FORMAT_R8G8B8A8_UNORM;
-    VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color,
+    VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, view_mask, 1, &color,
                                           VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
     VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
                                                (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
@@ -712,6 +713,11 @@ int main(int argc, char **argv) {
     if (caps->fragment_stores && caps->fs_interlock)   /* S6: the same inside a pixel-ordered interlock (raster order groups) */
         bad |= graphics(gl, "ofsi", or_otab_vert, sizeof or_otab_vert, or_ofsi_frag, sizeof or_ofsi_frag);
     else printf("ORACLE ofsi skipped: no fragmentStoresAndAtomics or fragmentShaderPixelInterlock\n");
+    if (caps->multiview) {   /* M10: a vertex that reads its view index in a multiview pass (vertex amplification) */
+        view_mask = 3;
+        bad |= graphics(gl, "omv", or_omv_vert, sizeof or_omv_vert, or_otab_frag, sizeof or_otab_frag);
+        view_mask = 0;
+    } else printf("ORACLE omv skipped: no multiview\n");
     if (caps->vertex_stores)   /* pb41vs: a vertex function that writes (vertexPipelineStoresAndAtomics) */
         bad |= graphics(gl, "ovst", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
     else printf("ORACLE ovst skipped: no vertexPipelineStoresAndAtomics\n");

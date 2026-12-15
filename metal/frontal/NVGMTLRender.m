@@ -54,7 +54,7 @@ static const MTLSamplePosition *std_positions(NSUInteger n)
 - (BOOL)supportsTileShaders { return NO; }
 - (BOOL)isFramebufferReadSupported { return NO; }
 - (BOOL)supportsImageBlocks { return NO; }
-- (BOOL)supportsVertexAmplificationCount:(NSUInteger)n { return n == 1; }
+/* supportsVertexAmplificationCount: claim VERTEX_AMPLIFICATION (NVGMTLCaps.m) */
 @end
 
 /* ==== render pipelines =============================================================================================== */
@@ -466,7 +466,7 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
         d.fragmentLinkedFunctions.binaryFunctions.count) {
         if (error) *error = pipe_error(label, @"linked functions in a mesh pipeline are not supported yet"); return nil;
     }
-    if (ff && !(ff = NVGMTLLinkFunction(ff, d.fragmentLinkedFunctions, d.fragmentPreloadedLibraries, error))) return nil;
+    if (ff && !(ff = NVGMTLLinkFunction(ff, d.fragmentLinkedFunctions, nil /* MTLMeshRenderPipelineDescriptor has no preloaded libraries */, error))) return nil;
     struct nvg_render_pipeline_desc pd;
     memset(&pd, 0, sizeof pd);
     color_desc(d.colorAttachments, &pd);
@@ -882,8 +882,11 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 }
 - (void)setVertexAmplificationCount:(NSUInteger)count viewMappings:(const MTLVertexAmplificationViewMapping *)m
 {
-    (void)m;
-    if (count > 1) [self refuse:[NSString stringWithFormat:@"vertex amplification %lu is not supported", (unsigned long)count]];
+    /* M10: a multiview pass (nvg_render_set_amplification); the mappings as { render target offset, viewport offset } */
+    uint32_t map[32][2];
+    if (count > 32) { [self refuse:[NSString stringWithFormat:@"vertex amplification %lu: past 32 views", (unsigned long)count]]; return; }
+    for (NSUInteger i = 0; m && i < count; i++) { map[i][0] = m[i].renderTargetArrayIndexOffset; map[i][1] = m[i].viewportArrayIndexOffset; }
+    nvg_render_set_amplification(_c, (uint32_t)count, m ? (const uint32_t (*)[2])map : NULL);
 }
 - (void)setColorStoreAction:(MTLStoreAction)a atIndex:(NSUInteger)i { nvg_render_set_store_action(_c, (uint32_t)i, (uint32_t)a); }
 - (void)setDepthStoreAction:(MTLStoreAction)a { nvg_render_set_store_action(_c, NVG_RENDER_ATTACHMENT_DEPTH, (uint32_t)a); }
