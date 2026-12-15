@@ -36,7 +36,8 @@ if clang -O1 -w -framework OpenGL "$X/tools/tanda/gl_legacy.c" -o "$O/gl_legacy"
 else check FAIL "Perfil compatibility, funciones fijas (tipo Ajedrez)" "no compila: $(head -1 "$O/gl_legacy-build.txt")"; fi
 
 boot=$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+).*/\1/')
-nc=$(find ~/Library/Logs/DiagnosticReports -name 'Chess-*.ips' -newermt "$(date -r "$boot" '+%Y-%m-%d %H:%M:%S')" 2>/dev/null | wc -l | tr -d ' ')
+# by mtime in seconds against the boot (find -newermt with a formatted date counted reports from days before)
+nc=0; for f in ~/Library/Logs/DiagnosticReports/Chess-*.ips; do [ -f "$f" ] && [ "$(stat -f %m "$f")" -ge "$boot" ] && nc=$((nc + 1)); done
 [ "${nc:-0}" = 0 ] && check PASS "Ajedrez sin caídas este arranque" "0 informes Chess-*.ips" \
   || check FAIL "Ajedrez sin caídas este arranque" "$nc informes Chess-*.ips desde el arranque (Isaac abre Ajedrez en k1_diario paso 5)"
 
