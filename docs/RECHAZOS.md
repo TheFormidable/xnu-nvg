@@ -34,6 +34,7 @@ se sigue rechazando con el motivo porque aceptarlo sería simular o daría resul
 | Viewport con ancho negativo | Vulkan no puede espejar x |
 | Depth y stencil en texturas distintas que no sean Depth32Float + Stencil8, multisample, con resolve o en pases por capas | No hay formato combinado con el mismo depth (Depth16) o falta la copia de esos casos; pendiente si aparece una app |
 | Memoryless, imageblocks, tile shaders | Necesitan memoria tile (GPUs Apple) |
+| Escritura a memoria o a texturas de almacenamiento desde vertex | Falta el estado S3 medido de un vertex con SUST/STG (la lectura SULD sí: pb41v, no añade palabras) |
 | Texturas de almacenamiento del heap (nivel ≠ 0 o desde argument buffers) en funciones mesh/object | nvg_shader no resuelve registros de heap para esas etapas (no hay reglas medidas de mesh/object) |
 | Muestreo con elección de nivel/bias en tiempo de ejecución | Raro; pendiente |
 | ICB codificados por GPU, mesh (Metal 3) | Ver docs/TANDA-FUNCIONAL.md C6/C7 |
