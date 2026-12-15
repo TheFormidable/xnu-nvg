@@ -59,7 +59,16 @@ parpadeo)
     *) echo "parpadeo a|b|ab|off"; exit 2;; esac
   echo "parpadeo ${2}: $(ls "$L" | tr '\n' ' ') (efecto en 1 s, sin cerrar sesión)" ;;
 pruebas)   # after the reboot: the whole K1 check (docs/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
-  exec "$X/tools/k1_diario.sh" "${@:2}" ;;
+  R=$X/k1-results/tanda-$(date +%Y%m%d-%H%M%S); mkdir -p "$R" || exit 2
+  "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"
+  for t in "$X"/tools/tanda/[0-9]*.sh; do
+    [ -x "$t" ] || continue
+    n=$(basename "$t" .sh); mkdir -p "$R/$n"; echo "== $n"
+    "$t" "$R/$n" 2>&1 | tee "$R/$n/out.txt" | grep -E '^CHECK ' || true
+  done
+  grep -h '^CHECK ' "$R"/*/out.txt > "$R/checks.txt" 2>/dev/null
+  echo; echo "RESUMEN: $(grep -c ' PASS ' "$R/checks.txt") PASS, $(grep -c ' FAIL ' "$R/checks.txt") FAIL, $(grep -c ' SKIP ' "$R/checks.txt") SKIP -> $R/checks.txt"
+  grep ' FAIL ' "$R/checks.txt" ;;
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
