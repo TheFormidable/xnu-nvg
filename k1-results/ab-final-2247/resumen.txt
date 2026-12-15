@@ -1,0 +1,8 @@
+Angry Birds tras la tanda final (K1, 14-dic 22:47-22:52). Instalado: NVGMetal e65bfd6a (igual que build/final), NVGA 0.6.40, NVGRM/NVGDisplay/NVGFB cargados; boot-args K1 con nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1; live vacío; env.txt solo NVG_CRASH_LOG=1.
+Sin permiso de Grabación de pantalla: screencapture solo da el fondo, así que no hay cuadros del juego.
+Juego: abre y sigue vivo en los 4 modos (off/a/b/ab, puestos 2 s antes de lanzarlo); sin caída, sin .ips, sin Xid, 28/28 recetas, 0 refused del juego.
+Vídeo del arranque: el juego pide a VT destino BGRA (1111970369) + MetalCompatibility, 1920x1080; NVGVideo: "pool 1920x1080 '420v': client format other, own pool no" (dos sesiones).
+avplay --view --capture (Blue 1080p, 7 s, como QuickTime: 420v, own pool yes): 237 cuadros, 0 DIFF, gris <=0,2 % en off/a/b/ab.
+bgra.m (destino BGRA+Metal como el juego, hw vs sw, 210 cuadros, Blue 1080p y PigPuffer 4K): diff 0, 0 negros, 0 repetidos: PASS.
+NVGA en los 7 s: "page-on over an imported plane" 1-2 por modo (grants 0-1), cpu_wrote 0.
+Conclusión: el decodificador y la conversión a BGRA son correctos; el parpadeo está en la composición del juego (textura Metal sobre la IOSurface BGRA de VT) o en WindowServer, no en NVGVideo.

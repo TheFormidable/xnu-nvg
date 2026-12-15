@@ -1,0 +1,1 @@
+parpadeo ab: NVG_BRIDGE_AFTER_P3=0 NVG_P3_GEN=0  (efecto en 1 s, sin cerrar sesión)

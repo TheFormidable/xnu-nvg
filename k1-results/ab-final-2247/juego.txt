@@ -1,0 +1,11 @@
+22:47:19 open
+22:47:27 pid=1010
+22:47:45 vivo=1010
+22:47:45 modo a: parpadeo a: NVG_P3_GEN=0  (efecto en 1 s, sin cerrar sesión)
+22:47:55 vivo=1010
+22:47:56 modo b: parpadeo b: NVG_BRIDGE_AFTER_P3=0  (efecto en 1 s, sin cerrar sesión)
+22:48:06 vivo=
+22:48:06 modo ab: parpadeo ab: NVG_BRIDGE_AFTER_P3=0 NVG_P3_GEN=0  (efecto en 1 s, sin cerrar sesión)
+22:48:16 vivo=
+22:48:16 modo off: parpadeo off:  (efecto en 1 s, sin cerrar sesión)
+22:48:27 vivo=
