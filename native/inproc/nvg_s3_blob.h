@@ -145,11 +145,16 @@ int nvg_s3_state_tess_eval(uint8_t state[NVG_S3_STATE_SIZE], const struct nvg_s3
 /* instance_id: an ALD of a[0x2f8] (gl_InstanceIndex, Metal [[instance_id]]); flat_input: an IPA in constant mode (a
  * flat varying). pb43's exports name both: v_inst and v_quad's vertex (ALD a[0x2f8]) carry +0x000 = 0x10000, v_quad's
  * fragment (IPA.CONSTANT) +0x028 = 1, and the vertex index alone (v_const, ALD a[0x2fc]) or IPA.PASS change nothing. */
-struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input; uint32_t unknown_op, unknown_words[4]; };
+/* interlock_atom: a global store or atomic other than ATOMG.E.ADD 0x3a8 was seen (the fragment shader interlock's ticket
+ * is one, with generic LD/ST: oracle ofsi, k1-results/vissum-20261215/ofsi) */
+struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input, store_not_ticket; uint32_t unknown_op, unknown_words[4]; };
 int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m);
 /* The same from a stage's memory instructions (nvg_s3_nvuc_memory), with pb43's words: +0x000 = 0x10000 for a vertex
  * stage that reads the instance index, +0x028 = 1 for a fragment stage with a flat input. */
 void nvg_s3_state_graphics_mem(uint8_t state[NVG_S3_STATE_SIZE], int fragment, const struct nvg_s3_mem *m);
+/* A fragment stage under a pixel-ordered interlock (raster order groups): its generic LD/ST and ATOMG ticket are the
+ * driver's, and the state adds +0x018 = 1 (oracle ofsi 15-dic: +0x018 = 1 +0x05c = 1 for ostor's code inside it) */
+void nvg_s3_state_fragment_interlock(uint8_t state[NVG_S3_STATE_SIZE]);
 
 /* 1 and the first section kind no export of the NVuc's stage has shown (what makes the builders return
  * NVG_S3_UNSUPPORTED), 0 when every kind is known or the NVuc is not one */

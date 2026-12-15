@@ -4631,6 +4631,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       io->info.fetch_mask = (uint8_t)X.fetchMask;
       io->info.viewport_index = X.viewportIndex;
       io->info.stencil_export = X.stencilExport;
+      io->info.raster_order_groups = X.rog;
       for (unsigned i = 0; i < 8; ++i) io->info.fetch_slot[i] = (uint8_t)X.fetchSlot[i];
     }
     js << ",\"notes\":[";

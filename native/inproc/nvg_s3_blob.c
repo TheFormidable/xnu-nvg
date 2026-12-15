@@ -166,7 +166,7 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
             }
             switch (nvg_s3_opclass[lo].cls) {
             case 1: m->global_load = 1; break;
-            case 2: m->global_store = 1; break;
+            case 2: m->global_store = 1; if (op != 0x3a8u) m->store_not_ticket = 1; break;
             case 3: m->surface_load = 1; break;
             case 4: m->surface_store = 1; break;
             case 5: m->generic = 1; break;
@@ -176,6 +176,8 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
     }
     return NVG_S3_OK;
 }
+
+void nvg_s3_state_fragment_interlock(uint8_t st[NVG_S3_STATE_SIZE]) { wr32(st + 0x018, 1); }
 
 void nvg_s3_state_tess_control(uint8_t st[NVG_S3_STATE_SIZE], int global) {
     nvg_s3_state_graphics_used(st, global, 0);

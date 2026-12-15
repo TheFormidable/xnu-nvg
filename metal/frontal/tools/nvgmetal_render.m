@@ -34,6 +34,7 @@
  *             a write texture; skipped where the device has no mesh shading
  *   stencil-export  a fragment writes [[stencil]] x / 4 into a Stencil8 attachment (Always, Replace, mask 0xff: the
  *             encoder's pass per bit), then a draw with stencil Equal 5 paints green: columns 20-23 green, the rest black
+ *   rog     a fragment adds 1 to an R32Uint storage texture in a raster order group, 8 overlapping instances: 8 everywhere
  *   barycentrics  a fragment returns its [[barycentric_coord]] over a triangle covering a 64x64 target: every pixel
  *             against the barycentrics of its centre (within 2/255)
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
@@ -559,6 +560,48 @@ int main(int argc, char **argv)
                         }
                     printf("stencil-export: %u of 4096 pixels wrong\n", bad);
                     check(rb && !bad, [NSString stringWithFormat:@"stencil-export: %u pixels wrong", bad]);
+                }
+            }
+        }
+        /* ---- rog: raster order groups (VK_EXT_fragment_shader_interlock, pixel ordered) ---- */
+        {
+            MTLRenderPipelineDescriptor *od = [MTLRenderPipelineDescriptor new];
+            od.vertexFunction = [lib newFunctionWithName:@"probe_vertex_big"]; od.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_rog"];
+            od.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> op = od.fragmentFunction ? [d newRenderPipelineStateWithDescriptor:od error:&err] : nil;
+            printf("pipeline rog      %s (areRasterOrderGroupsSupported %d)\n", op ? "ok" : err.localizedDescription.UTF8String,
+                   (int)d.areRasterOrderGroupsSupported);
+            check(op != nil, @"pipeline rog");
+            if (op) {
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:64 height:64 mipmapped:NO];
+                td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> t = [d newTextureWithDescriptor:td];
+                id<MTLBuffer> zb = [d newBufferWithLength:64 * 64 * 4 options:MTLResourceStorageModeShared];
+                memset(zb.contents, 0, 64 * 64 * 4);
+                id<MTLBuffer> ob = [d newBufferWithLength:64 * 64 * 4 options:MTLResourceStorageModeShared];
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+                [bl copyFromBuffer:zb sourceOffset:0 sourceBytesPerRow:256 sourceBytesPerImage:64 * 256 sourceSize:MTLSizeMake(64, 64, 1)
+                         toTexture:t destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+                [bl endEncoding];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionDontCare;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:op]; [e setFragmentTexture:t atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3 instanceCount:8];
+                [e endEncoding];
+                bl = [cb blitCommandEncoder];
+                [bl copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(64, 64, 1)
+                           toBuffer:ob destinationOffset:0 destinationBytesPerRow:256 destinationBytesPerImage:64 * 256];
+                [bl endEncoding];
+                if (commit(cb, @"rog")) {
+                    unsigned bad = 0;
+                    const uint32_t *v = ob.contents;
+                    for (int i = 0; i < 64 * 64; i++) bad += v[i] != 8;
+                    printf("rog: %u of 4096 texels not 8 (first %u)\n", bad, v[0]);
+                    check(!bad, [NSString stringWithFormat:@"rog: %u texels wrong", bad]);
                 }
             }
         }

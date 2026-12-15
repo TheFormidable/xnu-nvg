@@ -614,6 +614,8 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
      * from the memory instructions of its code; what no export has shown is refused, not guessed */
     struct nvg_s3_mem mv, mf;
     int a = nvg_s3_nvuc_memory(v->nvuc, v->nvuc_len, &mv), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
+    const int fsi = !b && f->info.raster_order_groups;
+    if (fsi) { mf.generic = 0; mf.global_store = mf.store_not_ticket; }   /* the interlock's own memory (oracle ofsi) */
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                     : mv.generic || mf.generic ? "generic memory instructions"
                     /* a vertex SULD adds no state word: pb41v otab-0 (imageLoad of the storage heap) exports the same
@@ -635,6 +637,7 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
     }
     nvg_s3_state_graphics_mem(vstate, 0, &mv);
     nvg_s3_state_graphics_mem(fstate, 1, &mf);
+    if (fsi) nvg_s3_state_fragment_interlock(fstate);
     *has_state = 1;
     return VK_SUCCESS;
 fail:
