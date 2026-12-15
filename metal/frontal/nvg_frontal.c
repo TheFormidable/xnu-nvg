@@ -119,6 +119,12 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
             if (access(tese, R_OK) == 0 && nvg_shader_set_tess_layout(f->shader, tese)) {
                 snprintf(why, why_len, "graphics layout: %s does not parse", tese); goto fail;
             }
+            /* the object layout's entries (an object function's compile, model 5267, ronda 27 otask) */
+            char obj[1024];
+            snprintf(obj, sizeof obj, "%s/object.txt", graphics_layout);
+            if (access(obj, R_OK) == 0 && nvg_shader_set_object_layout(f->shader, obj)) {
+                snprintf(why, why_len, "graphics layout: %s does not parse", obj); goto fail;
+            }
         }
     }
     if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props, key_cache))) {
