@@ -1,0 +1,3 @@
+declare float @air.convert.f.f32.u.i16
+declare float @air.convert.f.f32.u.i32
+declare ptr @air.get_function_pointer_visible_function_table
