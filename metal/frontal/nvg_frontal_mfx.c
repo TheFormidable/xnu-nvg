@@ -1,0 +1,103 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal: MetalFX temporal scaler -> DLSS SR/DLAA (nvg_frontal_mfx.h). */
+#include "nvg_frontal_mfx.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nvg_mfx.h"
+#include "nvg_ngx.h"
+
+struct nvg_fmx_scaler {
+    struct nvg_ngx *ngx;
+    struct nvg_mfx_scaler_desc desc;
+    struct nvg_mfx_ngx_caps caps;
+    struct nvg_mfx_dlss_plan plan;
+    struct nvg_ngx_feature *feature;
+    int depth_reversed;
+    int probe;
+};
+
+static void copy_caps(const struct nvg_ngx_answers *a, struct nvg_mfx_ngx_caps *c)
+{
+    memset(c, 0, sizeof *c);
+    c->out_w = a->out_w; c->out_h = a->out_h;
+    for (int i = 0; i < NVG_NGX_PQ_COUNT; i++) {
+        c->sr[i] = (struct nvg_mfx_ngx_mode){ a->sr[i].present, a->sr[i].opt_w, a->sr[i].opt_h, a->sr[i].min_w, a->sr[i].min_h,
+                                              a->sr[i].max_w, a->sr[i].max_h };
+        c->rr[i] = (struct nvg_mfx_ngx_mode){ a->rr[i].present, a->rr[i].opt_w, a->rr[i].opt_h, a->rr[i].min_w, a->rr[i].min_h,
+                                              a->rr[i].max_w, a->rr[i].max_h };
+    }
+    c->sr_available = a->sr_available; c->rr_available = a->rr_available;
+    c->jitter_sign = a->jitter_sign; c->conventions_validated = a->conventions_validated;
+}
+
+int nvg_fmx_ready(struct nvg_ngx *n, int probe, char *why, size_t why_len)
+{
+    struct nvg_ngx_answers a;
+    if (!n || nvg_ngx_caps(n, 1920, 1080, &a)) { snprintf(why, why_len, "NGX has not started on this device"); return 0; }
+    nvg_ngx_conventions(&a, probe);
+    if (!a.sr_available) { snprintf(why, why_len, "NGX: DLSS Super Resolution is not available"); return 0; }
+    if (!a.conventions_validated) { snprintf(why, why_len, "DLSS conventions not validated on the card (metal/docs/13 §6)"); return 0; }
+    return 1;
+}
+
+struct nvg_fmx_scaler *nvg_fmx_make(struct nvg_ngx *n, const struct nvg_fmx_desc *d, int depth_reversed, int probe,
+                                    char *why, size_t why_len)
+{
+    struct nvg_ngx_answers a;
+    if (!n || !d || nvg_ngx_caps(n, d->out_w, d->out_h, &a)) { snprintf(why, why_len, "NGX has not started"); return NULL; }
+    nvg_ngx_conventions(&a, probe);
+    struct nvg_fmx_scaler *s = calloc(1, sizeof *s);
+    if (!s) { snprintf(why, why_len, "out of memory"); return NULL; }
+    s->ngx = n; s->probe = probe; s->depth_reversed = depth_reversed;
+    copy_caps(&a, &s->caps);
+    struct nvg_mfx_scaler_desc *m = &s->desc;
+    m->color_fmt = d->color_fmt; m->depth_fmt = d->depth_fmt; m->motion_fmt = d->motion_fmt; m->output_fmt = d->output_fmt;
+    m->in_w = d->in_w; m->in_h = d->in_h; m->out_w = d->out_w; m->out_h = d->out_h;
+    m->auto_exposure = d->auto_exposure; m->depth_reversed = (uint8_t)(depth_reversed != 0);
+    m->content_props_enabled = d->content_props_enabled;
+    m->content_min_scale = d->content_min_scale; m->content_max_scale = d->content_max_scale;
+    m->reactive_mask_enabled = d->reactive_mask_enabled; m->reactive_fmt = d->reactive_fmt;
+    s->plan = nvg_mfx_plan_scaler(m, &s->caps);
+    if (s->plan.check.verdict != NVG_OK) {
+        snprintf(why, why_len, "%s (verdict %d)", s->plan.check.why ? s->plan.check.why : "?", (int)s->plan.check.verdict);
+        free(s);
+        return NULL;
+    }
+    return s;
+}
+
+int nvg_fmx_encode(struct nvg_fmx_scaler *s, struct nvg_cmd *c, const struct nvg_fmx_frame *f, const struct nvg_ngx_frame_tex *t,
+                   char *why, size_t why_len)
+{
+    if ((f->depth_reversed != 0) != (s->depth_reversed != 0)) {
+        /* DepthInverted is a create flag: before the first encode the plan is made again; after it, NGX would need a new
+         * feature while the GPU may still use the old one, so that case is refused with its reason */
+        if (s->feature) { snprintf(why, why_len, "depthReversed changed after the first encode: make a new scaler"); return -1; }
+        struct nvg_mfx_scaler_desc m = s->desc;
+        m.depth_reversed = f->depth_reversed;
+        struct nvg_mfx_dlss_plan p = nvg_mfx_plan_scaler(&m, &s->caps);
+        if (p.check.verdict != NVG_OK) { snprintf(why, why_len, "depthReversed changed: %s", p.check.why ? p.check.why : "?"); return -1; }
+        s->desc = m; s->plan = p; s->depth_reversed = f->depth_reversed;
+    }
+    struct nvg_mfx_scaler_frame fr;
+    memset(&fr, 0, sizeof fr);
+    fr.jitter_x = f->jitter_x; fr.jitter_y = f->jitter_y; fr.mv_scale_x = f->mv_scale_x; fr.mv_scale_y = f->mv_scale_y;
+    fr.pre_exposure = f->pre_exposure; fr.reset = f->reset;
+    fr.content_w = f->content_w; fr.content_h = f->content_h; fr.has_exposure_texture = f->has_exposure_texture;
+    struct nvg_mfx_dlss_eval e = nvg_mfx_eval_scaler(&s->plan, &fr, &s->caps);
+    if (e.check.verdict != NVG_OK) { snprintf(why, why_len, "%s", e.check.why ? e.check.why : "evaluate refused"); return -1; }
+    const struct nvg_mfx_dlss_plan *p = &s->plan;
+    struct nvg_ngx_sr_args a = { p->in_w, p->in_h, p->out_w, p->out_h, p->pq, p->flags, p->bias_mask,
+                                 e.jitter_x, e.jitter_y, e.mv_scale_x, e.mv_scale_y, e.pre_exposure, e.exposure_scale,
+                                 e.subrect_w, e.subrect_h, e.reset, e.use_exposure_texture };
+    if (nvg_ngx_encode_sr(s->ngx, c, &s->feature, &a, t)) { snprintf(why, why_len, "DLSS encode failed (see the command buffer's error)"); return -1; }
+    return 0;
+}
+
+void nvg_fmx_free(struct nvg_fmx_scaler *s, struct nvg_device *d)
+{
+    if (!s) return;
+    if (s->feature) nvg_ngx_feature_release(s->ngx, d, s->feature);
+    free(s);
+}

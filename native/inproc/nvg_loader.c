@@ -82,6 +82,12 @@ static void set_error(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt); vsnprintf(g_error, sizeof g_error, fmt, ap); va_end(ap);
 }
 const char *nvg_inproc_error(void) { return g_error; }
+const char *nvg_inproc_driver_dir(void)
+{
+    static char real[PATH_MAX];
+    if (!g_dir[0]) return NULL;
+    return realpath(g_dir, real) ? real : g_dir;
+}
 #define REFUSE(...) do { set_error(__VA_ARGS__); return -1; } while (0)
 
 static void note(const char *fmt, ...) {

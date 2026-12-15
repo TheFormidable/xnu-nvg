@@ -335,7 +335,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
-    const char *want[32]; uint32_t nw = 0;
+    const char *want[48]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
@@ -357,6 +357,16 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
     if ((d->caps.memory_budget = has_ext(ext, ne, "VK_EXT_memory_budget"))) want[nw++] = "VK_EXT_memory_budget";
+    if (info->ngx_exts && info->n_ngx_exts && info->n_ngx_exts <= 12) {
+        /* NGX's list, all or nothing (repeats are dropped before vkCreateDevice) */
+        uint32_t have = 0;
+        for (uint32_t i = 0; i < info->n_ngx_exts; i++) have += info->ngx_exts[i] && has_ext(ext, ne, info->ngx_exts[i]);
+        if (have == info->n_ngx_exts) {
+            d->caps.ngx = 1;
+            for (uint32_t i = 0; i < info->n_ngx_exts; i++) want[nw++] = info->ngx_exts[i];
+        } else fprintf(stderr, "nvg: NGX asks for %u device extensions and the driver has %u: no NGX on this device\n",
+                       info->n_ngx_exts, have);
+    }
     /* the driver's own memory manager: with these it pages device-local allocations out to system memory by priority
      * under pressure, so nothing of ours has to (see nvg_memmgr.h) */
     /* Opt-in (NVG_PAGEABLE=1). With the two extensions on, the driver asks the RM for device-local memory with a profile
@@ -715,6 +725,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (((info->flags & NVG_DEV_PROBE) || tess_on) && f2.features.tessellationShader) {
         e2.features.tessellationShader = VK_TRUE; d->caps.tessellation = 1;
         if (tess_on) d->caps.tess_layout = 1;
+    }
+    {   /* NGX's extensions may repeat one asked for above or below (push descriptors, maintenance): each name once */
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < nw; i++) {
+            int dup = 0;
+            for (uint32_t k = 0; k < n; k++) dup |= !strcmp(want[k], want[i]);
+            if (!dup) want[n++] = want[i];
+        }
+        nw = n;
     }
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }

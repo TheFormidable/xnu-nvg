@@ -6,6 +6,60 @@
 #include <string.h>
 #include <unistd.h>
 #include "nvg_shader.h"
+#include "nvg_ngx.h"
+#include <dlfcn.h>
+#include <sys/stat.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
+/* NGX for MetalFX (metal/docs/13): only in a process that has MetalFX loaded (it is linked by the apps that use it) and
+ * is not the compositor. Its device extensions make the driver load its CUDA module, which no other process needs. */
+static char ngx_why[256] = "not asked";
+const char *nvg_frontal_ngx_why(void) { return ngx_why; }
+static int ngx_wanted(void)
+{
+#ifdef __APPLE__
+    if (getuid() < 500) { snprintf(ngx_why, sizeof ngx_why, "a system account (the compositor)"); return 0; }
+    for (uint32_t i = 0, n = _dyld_image_count(); i < n; i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (name && strstr(name, "/MetalFX.framework/")) return 1;
+    }
+    snprintf(ngx_why, sizeof ngx_why, "MetalFX is not loaded in this process");
+#endif
+    return 0;
+}
+#ifdef __APPLE__
+static void mkdir_p(char *path)
+{
+    for (char *p = path + 1; *p; p++) if (*p == '/') { *p = 0; mkdir(path, 0700); *p = '/'; }
+    mkdir(path, 0700);
+}
+#endif
+static struct nvg_ngx *ngx_load(void)
+{
+    if (!ngx_wanted()) return NULL;
+    nvg_ngx_dlopen_fn o = (nvg_ngx_dlopen_fn)dlsym(RTLD_DEFAULT, "nvg_backend_guest_dlopen_v1");
+    nvg_ngx_dlsym_fn s = (nvg_ngx_dlsym_fn)dlsym(RTLD_DEFAULT, "nvg_backend_guest_dlsym_v1");
+    char why[200];
+    struct nvg_ngx *n = nvg_ngx_load(o, s, why, sizeof why);
+    if (!n) snprintf(ngx_why, sizeof ngx_why, "%s", why);
+    return n;
+}
+static void ngx_start(struct nvg_frontal *f, struct nvg_ngx *n, PFN_vkGetInstanceProcAddr gipa)
+{
+    const char *(*dir)(void) = (const char *(*)(void))dlsym(RTLD_DEFAULT, "nvg_backend_driver_dir_v1");
+    const char *snip = dir ? dir() : NULL;
+    char app[1024] = "";
+#ifdef __APPLE__
+    size_t k = confstr(_CS_DARWIN_USER_CACHE_DIR, app, sizeof app);
+    if (k && k < sizeof app - 32) { strcat(app, "com.theformidable.nvgmetal/ngx"); mkdir_p(app); }
+#endif
+    char why[200];
+    if (!snip || !app[0]) snprintf(ngx_why, sizeof ngx_why, "no %s directory", snip ? "user cache" : "vendor");
+    else if (nvg_ngx_start(n, f->device, gipa, app, snip, why, sizeof why)) snprintf(ngx_why, sizeof ngx_why, "%s", why);
+    else { f->ngx = n; snprintf(ngx_why, sizeof ngx_why, "started"); }
+}
 
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
@@ -16,8 +70,14 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     if (nvg_frontal_runtime_open(app, &f->runtime, &gipa, &lk, &gi, why, why_len)) return -1;
     /* ray tracing is opt-in: the driver loads its CUDA module for a device with acceleration structures (README-rt.md) */
     const char *rt = getenv("NVGMETAL_RAYTRACING");
-    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0), app };
-    if (!(f->device = nvg_device_create(&di, why, why_len))) goto fail;
+    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0), app,
+                                  NULL, 0 };
+    struct nvg_ngx *ngx = ngx_load();
+    if (ngx) nvg_ngx_device_extensions(ngx, &di.ngx_exts, &di.n_ngx_exts);
+    if (!(f->device = nvg_device_create(&di, why, why_len))) { nvg_ngx_free(ngx); goto fail; }
+    if (ngx && nvg_device_caps(f->device)->ngx) ngx_start(f, ngx, gipa);
+    else if (ngx) snprintf(ngx_why, sizeof ngx_why, "the driver lacks one of NGX's device extensions");
+    if (ngx && !f->ngx) nvg_ngx_free(ngx);
     const struct nvg_device_caps *caps = nvg_device_caps(f->device);
     if (!caps->pipeline_binary) { snprintf(why, why_len, "the driver offers no VK_KHR_pipeline_binary (S3 is the only shader path)"); goto fail; }
     if (!(f->compiler = nvg_s3_compiler_create((nvg_s3_lookup_fn)lk, (nvg_s3_getif_fn)gi))) {
@@ -76,6 +136,7 @@ void nvg_frontal_close(struct nvg_frontal *f)
     if (f->s3) nvg_s3_ctx_destroy(f->s3);
     if (f->shader) nvg_shader_destroy(f->shader);
     if (f->compiler) nvg_s3_compiler_destroy(f->compiler);
+    if (f->ngx) nvg_ngx_free(f->ngx);   /* NGX's own state goes with the process: Shutdown would need every feature gone */
     if (f->device) nvg_device_destroy(f->device);
     if (f->runtime) nvg_frontal_runtime_close(f->runtime);
     memset(f, 0, sizeof *f);

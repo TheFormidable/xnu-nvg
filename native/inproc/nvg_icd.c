@@ -104,6 +104,11 @@ EXPORT void *nvg_backend_guest_dlsym_v1(void *handle, const char *name) {
     void *(*sym)(void *, const char *) = (void *(*)(void *, const char *))nvg_inproc_abi_symbol("nvg_dlsym");
     return sym ? sym(handle, name) : NULL;
 }
+/* The vendor directory of this runtime (NGX's snippet directory, metal/core/nvg_ngx.h); NULL before it loaded. */
+EXPORT const char *nvg_backend_driver_dir_v1(void) {
+    if (nvg_inproc_load()) return NULL;
+    return nvg_inproc_driver_dir();
+}
 EXPORT const char *nvg_backend_guest_dlerror_v1(void) {
     char *(*err)(void) = (char *(*)(void))nvg_inproc_abi_symbol("nvg_dlerror");
     return err ? err() : NULL;

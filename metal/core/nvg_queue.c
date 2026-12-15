@@ -1311,6 +1311,11 @@ static struct part *recording_part(struct nvg_cb *cb)
     return p;
 }
 
+void nvg_cb_split_next(struct nvg_cb *cb)
+{
+    if (!cb->committed) cb->split = 1;
+}
+
 VkCommandBuffer nvg_cb_vk(struct nvg_cb *cb)
 {
     struct part *p = recording_part(cb);

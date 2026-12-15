@@ -53,6 +53,12 @@ rm -f "$out.seal"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-sanitize-recover=all \
     -fno-omit-frame-pointer -o "$out.mtlb" "$here/test_metallib.c" "$here/nvg_metallib.c"
 "$out.mtlb"; rm -f "$out.mtlb"
+# NGX for MetalFX (nvg_ngx.c): loading and conventions against a double of the guest module
+if [ -r /usr/include/vulkan/vulkan_core.h ]; then
+    $cc -std=c11 -D_POSIX_C_SOURCE=200809L -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+        -o "$out.ngx" "$here/test_ngx.c" "$here/nvg_ngx.c" "$here/test_ngx_stubs.c" && "$out.ngx" || { rm -f "$out.ngx"; exit 1; }
+    rm -f "$out.ngx"
+fi
 # queues and command buffers (NVGMetal M3), against a double of the Vulkan entry points; ASan, then TSan
 if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     for san in address thread; do

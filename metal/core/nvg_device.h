@@ -44,6 +44,10 @@ struct nvg_device_info {
     uint32_t require_vendor;          /* 0x10de in NVGMetal; 0 accepts any (host tests on a CPU implementation) */
     uint32_t flags;                   /* NVG_DEV_* */
     const char *app;                  /* VkApplicationInfo name */
+    /* NGX (MetalFX -> DLSS, nvg_ngx.h): the device extensions NGX asks for (its RequiredExtensions). All of them are
+     * enabled when the driver has all of them (caps.ngx = 1), none otherwise. NULL/0 for a device without NGX. */
+    const char *const *ngx_exts;
+    uint32_t n_ngx_exts;
 };
 /* NULL on failure, with the reason in why (always written, NUL-terminated). */
 struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *why, size_t why_len);
@@ -101,6 +105,7 @@ struct nvg_device_caps {
      * VK_KHR_ray_query and VK_KHR_deferred_host_operations with their features. Off by default: the proprietary driver
      * loads its CUDA module when a device enables them, which a WindowServer or a game without ray tracing must not pay. */
     uint32_t accel_struct, ray_query;
+    uint32_t ngx;                                 /* every extension of info->ngx_exts is enabled */
     uint32_t as_scratch_align;                    /* minAccelerationStructureScratchOffsetAlignment */
     uint32_t as_max_geometries;                   /* maxGeometryCount, clamped to 32 bits */
     uint64_t as_max_primitives, as_max_instances; /* maxPrimitiveCount, maxInstanceCount */

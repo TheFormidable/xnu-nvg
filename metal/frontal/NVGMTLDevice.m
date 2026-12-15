@@ -451,6 +451,7 @@ static void nvg_crash_log(void)
               _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)",
               _f.graphics_layout ? "measured" : "NOT measured (render pipelines refused)");
     NVGMTLVideoStart(port);
+    NVGMTLMetalFXInstall(self);   /* MetalFX temporal scalers -> DLSS on this device, when it has NGX (NVGMTLMetalFX.m) */
     return self;
 }
 
@@ -468,6 +469,7 @@ static void nvg_crash_log(void)
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
 - (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
 - (void *)runtime { return _f.runtime; }
+- (struct nvg_ngx *)ngx { return _f.ngx; }
 - (const struct nvg_sc_id *)pipelineCacheIdentity { return _hasCacheId ? &_cacheId : NULL; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */

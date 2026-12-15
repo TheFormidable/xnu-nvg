@@ -174,6 +174,9 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq);
 /* The VkCommandBuffer to record into now. It changes at event waits and signals (parts): ask for it for each
  * recording, never keep it across an encodeWaitForEvent/encodeSignalEvent. */
 VkCommandBuffer nvg_cb_vk(struct nvg_cb *cb);
+/* The next nvg_cb_vk starts a new part: after commands recorded by code that is not nvg-core's (NGX), whose
+ * pipelines, descriptor sets and push constants nvg-core's caches of the current VkCommandBuffer do not know. */
+void nvg_cb_split_next(struct nvg_cb *cb);
 /* How many parts (VkSubmitInfo2) the command buffer has so far. */
 uint32_t nvg_cb_parts(const struct nvg_cb *cb);
 enum nvg_cb_status nvg_cb_status(struct nvg_cb *cb);
