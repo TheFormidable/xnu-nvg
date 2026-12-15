@@ -1,0 +1,6 @@
+compute normal rc=0 NVGMETAL_COMPUTE PASS 44/44 | HEAP_REFUSED=0 HEAP32_REFUSED=0 SYSMEM=2 _REFUSED=0
+   1 NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+   1 NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+compute sysmem rc=0 NVGMETAL_COMPUTE PASS 44/44 | HEAP_REFUSED=0 HEAP32_REFUSED=0 SYSMEM=2 _REFUSED=0
+   1 NVG_SYSMEM_RESULT rc=0 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=1 status=0x0
+   1 NVG_SYSMEM_NATIVE rc=0 status=0x0 flags=0x40002010 limit=0xfff

@@ -1,0 +1,19 @@
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK FAIL MTL M11 — mesh-object: FAIL mesh-object: 4096 wrong;
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 3/3
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 25/25
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136

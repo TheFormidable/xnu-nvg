@@ -1,0 +1,13 @@
+final3 2026-12-15T21:18:03Z commit 7178e0ddec7474e65c31dc32f55f639451486a5d, cambios locales en ficheros seguidos: 0; sin kexts; frontal, VT y NVGGL de final2 (485671f); libnvg_vulkan/abi y pack en 7178e0ddec7474e65c31dc32f55f639451486a5d
+e35ce2a9c82e8d7343f61fbbed067c048c90a7d0af5372ba2f0933673a57b358  nvggl/NVGGL.bundle/Contents/Info.plist
+0f32d5551c0acde1000ec3005774642b53cd909e738d202072c127186b03d4f2  nvggl/NVGGL.bundle/Contents/MacOS/NVGGL
+62f087f547d69902ea17dfaa01768433786aeff86a3e163307ab60959d382bd6  nvggl/NVGGL.bundle/Contents/_CodeSignature/CodeResources
+82ada813ea9a7e6a009716457c784643cdeea1a72ba7fdc37de126ec688e5b54  nvggl/libnvggl_nv.dylib
+2051b0f7283b2df3e57e5418842a669812328dc70e74e8d2407facda7bd42ee3  nvgmetal/NVGMetal.bundle/Contents/MacOS/NVGMetal
+ac8089e22fea7fb012418871e7bba15f68a963b3f179e690be329485a54b16e0  nvgmetal/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder
+7838f523c4a24e54fffbffd30b5b1c4a90fa32b73e9c11806e4291dc5710470f  nvgmetal/NVGMetal.bundle/Contents/MacOS/libnvg_abi.dylib
+a68c52a0502b963918b2bf189d52ee5893d46f13e721c24d07c55efffa82c137  nvgmetal/NVGMetal.bundle/Contents/MacOS/libnvg_nvml.dylib
+51b77088e2efaa6ea41ee64f6901989a5318831945000b3048f3408558b15eb9  nvgmetal/NVGMetal.bundle/Contents/MacOS/libnvg_tls.dylib
+15e27e73dfa785e93e1d50cf05cfb3ca15add92abcd96d43b05a26aa5fe01b8f  nvgmetal/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib
+76e4c0f1da0d95f58c29b5ef4a30549412c0e6a83bf9bfc465731c6319d695b2  vtplugin/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder
+nvggl/libnvg_vulkan.dylib -> /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib
