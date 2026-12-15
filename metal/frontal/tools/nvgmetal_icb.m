@@ -13,6 +13,8 @@
  *   cpu-modified-after-encode  a CPU write to the ICB after its execution was encoded and before the commit: NVGMetal
  *                              ends the command buffer in error with the reason (Apple's driver runs the new command:
  *                              with BUNDLE "-" the section checks completion instead)
+ *   raster                     raster state set by indirect commands (Metal 3.1, M12): a front-culled draw leaves its
+ *                              quadrant black, a back-culled one draws; the encoder's cull mode (none) is back after
  *   refusals                   what NVGMetal refuses ends visibly: a patch ICB is nil, a GPU-read range errors
  * Phase 2 (claim ICB_GPU, not in the total until implemented): gpu-encode (the ICB in an argument buffer, encoded by a
  * kernel) and gpu-range (executeCommandsInBuffer:indirectBuffer:) print "section NAME FAIL 0/0 phase 2".
@@ -328,6 +330,36 @@ int main(int argc, char **argv)
             }
         } else check(1, @"refusals: not checked on Apple's driver");
         section_end("refusals");
+
+        /* ---- raster: setCullMode in indirect commands (M12) ---- */
+        section_begin();
+        MTLIndirectCommandBufferDescriptor *xd = [MTLIndirectCommandBufferDescriptor new];
+        xd.commandTypes = MTLIndirectCommandTypeDraw;
+        xd.inheritPipelineState = NO; xd.inheritBuffers = NO;
+        xd.maxVertexBufferBindCount = 2; xd.maxFragmentBufferBindCount = 0;
+        if (@available(macOS 14.0, *)) xd.inheritCullMode = NO;
+        id<MTLIndirectCommandBuffer> xicb = rp ? [d newIndirectCommandBufferWithDescriptor:xd maxCommandCount:2 options:MTLResourceStorageModeShared] : nil;
+        check(xicb != nil, @"raster: ICB");
+        if (xicb) {
+            id<MTLIndirectRenderCommand> x0 = [xicb indirectRenderCommandAtIndex:0], x1 = [xicb indirectRenderCommandAtIndex:1];
+            [x0 setRenderPipelineState:rp]; [x0 setVertexBuffer:vb offset:0 atIndex:0]; [x0 setVertexBuffer:cr offset:0 atIndex:1];
+            [x0 setCullMode:MTLCullModeFront];   /* the quads face the front (clockwise): culled */
+            [x0 drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 instanceCount:1 baseInstance:0];
+            [x1 setRenderPipelineState:rp]; [x1 setVertexBuffer:vb offset:0 atIndex:0]; [x1 setVertexBuffer:cg offset:0 atIndex:1];
+            [x1 setCullMode:MTLCullModeBack];
+            [x1 drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:6 vertexCount:6 instanceCount:1 baseInstance:0];
+            id<MTLTexture> rt = target(d);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:pass(rt)];
+            [e setRenderPipelineState:rp];
+            [e setVertexBuffer:vb offset:0 atIndex:0];
+            [e setVertexBytes:white length:16 atIndex:1];
+            [e executeCommandsInBuffer:xicb withRange:NSMakeRange(0, 2)];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:12 vertexCount:6];   /* the encoder's cull mode again: top white */
+            [e endEncoding];
+            if (commit(cb, @"raster")) { const uint32_t w[4] = { WHITE, WHITE, BLACK, GREEN }; check_quadrants(q, rt, w, @"raster"); }
+        }
+        section_end("raster");
 
         /* phase 2: not implemented, outside the total */
         printf("section %-26s FAIL 0/0 phase 2 (claim ICB_GPU): encoding from the GPU is not implemented\n", "gpu-encode");

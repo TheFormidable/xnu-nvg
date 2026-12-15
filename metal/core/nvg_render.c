@@ -1687,6 +1687,9 @@ int nvg_render_set_bytes(struct nvg_cmd *c, uint32_t stage, uint32_t i, const vo
 /* ---- saved state (indirect command buffers) -------------------------------------------------------------------------- */
 struct nvg_render_saved {
     struct nvg_render_pipeline *pipe;
+    struct nvg_depth_stencil_desc ds;   /* the raster state an indirect command may set (M12) */
+    uint32_t cull, winding, fill, clip;
+    float bias, slope, bias_clamp;
     struct saved_stage {
         uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
         const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
@@ -1702,6 +1705,8 @@ struct nvg_render_saved *nvg_render_save(struct nvg_cmd *c)
     struct nvg_render_saved *v = malloc(sizeof *v);
     if (!v) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "saving the render encoder's state"); return NULL; }
     v->pipe = x->pipe;
+    v->ds = x->ds; v->cull = x->cull; v->winding = x->winding; v->fill = x->fill; v->clip = x->clip;
+    v->bias = x->bias; v->slope = x->slope; v->bias_clamp = x->bias_clamp;
     for (int i = 0; i < NSTAGES; i++) {
         const struct stage *st = &x->s[i];
         memcpy(v->s[i].addr, st->addr, sizeof st->addr);
@@ -1719,6 +1724,12 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *v)
     if (x) {
         if (x->pipe != v->pipe) x->pipe_checked = 0;
         x->pipe = v->pipe;
+        if (memcmp(&x->ds, &v->ds, sizeof v->ds)) { x->ds = v->ds; x->dyn_dirty |= DYN_DS; }
+        if (x->cull != v->cull || x->winding != v->winding || x->bias != v->bias || x->slope != v->slope || x->bias_clamp != v->bias_clamp) {
+            x->cull = v->cull; x->winding = v->winding; x->bias = v->bias; x->slope = v->slope; x->bias_clamp = v->bias_clamp;
+            x->dyn_dirty |= DYN_RASTER;
+        }
+        x->fill = v->fill; x->clip = v->clip;   /* pipeline variant keys, read at the next draw */
         for (int i = 0; i < NSTAGES; i++) {
             struct stage *st = &x->s[i];
             if (!memcmp(st->addr, v->s[i].addr, sizeof st->addr) && !memcmp(st->buf, v->s[i].buf, sizeof st->buf) &&

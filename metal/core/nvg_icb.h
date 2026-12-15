@@ -18,6 +18,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "nvg_device.h"
+#include "nvg_render.h"   /* struct nvg_depth_stencil_desc (raster state of a command, M12) */
 
 /* MTLIndirectCommandType */
 enum {
@@ -53,7 +54,13 @@ struct nvg_icb_cmd {
     /* dispatches */
     uint32_t size[3], tg[3];
     uint32_t tg_len[NVG_TG_SLOTS];      /* setThreadgroupMemoryLength (0: not set) */
+    /* raster state the command sets (M12, Metal 3.1: the descriptor does not inherit it): NVG_ICB_R_* in rset */
+    uint32_t rset;
+    struct nvg_depth_stencil_desc ds;
+    uint32_t cull, winding, fill, clip;
+    float bias, slope, bias_clamp;
 };
+enum { NVG_ICB_R_DS = 1, NVG_ICB_R_BIAS = 2, NVG_ICB_R_CLIP = 4, NVG_ICB_R_CULL = 8, NVG_ICB_R_WINDING = 16, NVG_ICB_R_FILL = 32 };
 
 struct nvg_icb {
     struct nvg_icb_desc desc;
@@ -76,6 +83,10 @@ int nvg_icb_set_pipeline(struct nvg_icb *icb, uint32_t i, void *pipeline, char *
 int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t stage, uint32_t index, const struct nvg_buffer *b, uint64_t off,
                        char *why, size_t why_len);
 int nvg_icb_set_barrier(struct nvg_icb *icb, uint32_t i, uint32_t on);
+/* a render command's raster state (M12): what (one NVG_ICB_R_*), ds for NVG_ICB_R_DS (NULL: Metal's default), v the mode
+ * (cull, winding, fill, clip), f the depth bias (bias, slope, clamp); set at the command's draw, the encoder's put back after */
+int nvg_icb_set_raster(struct nvg_icb *icb, uint32_t i, uint32_t what, const struct nvg_depth_stencil_desc *ds, uint32_t v,
+                       const float f[3], char *why, size_t why_len);
 int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slot, uint32_t length, char *why, size_t why_len);
 int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t vertex_start, uint32_t vertex_count,
                  uint32_t instance_count, uint32_t base_instance, char *why, size_t why_len);

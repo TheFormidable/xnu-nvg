@@ -615,7 +615,6 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 /* ==== depth-stencil state (plain data: Vulkan 1.3 sets it dynamically) =============================================== */
 @interface NVGMTLDepthStencilState ()
 - (instancetype)initWithDevice:(NVGMTLDevice *)device descriptor:(MTLDepthStencilDescriptor *)d;
-- (const struct nvg_depth_stencil_desc *)desc;
 @end
 @implementation NVGMTLDepthStencilState {
     NVGMTLDevice *_device;

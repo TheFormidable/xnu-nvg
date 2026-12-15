@@ -12,7 +12,9 @@ struct nvg_render_pipeline;
 @property (nonatomic, readonly) struct nvg_render_pipeline *core;
 @end
 
+struct nvg_depth_stencil_desc;
 @interface NVGMTLDepthStencilState : NSObject <MTLDepthStencilState>
+- (const struct nvg_depth_stencil_desc *)desc;   /* its state (indirect commands copy it, NVGMTLIndirect.m) */
 @end
 
 @interface NVGMTLRenderCommandEncoder : NSObject <MTLRenderCommandEncoder>
