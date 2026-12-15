@@ -866,7 +866,7 @@ int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const 
 }
 
 /* ==== no-copy buffers ================================================================================================ */
-struct nvg_nocopy { VkDeviceMemory memory; void (*done)(void *); void *ctx; };
+struct nvg_nocopy { VkDeviceMemory memory; void (*done)(void *); void *ctx; int internal; };
 
 static void nocopy_free(struct nvg_device *d, void *arg)
 {
@@ -880,7 +880,7 @@ void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct 
     if (b) nvg_buffer_destroy(d, b);   /* foreign: its release leaves the imported memory alone */
     if (!nc) { if (done) done(ctx); return; }
     struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
-    if (a) atomic_fetch_sub(&a->nocopy_live, 1);
+    if (a && !nc->internal) atomic_fetch_sub(&a->nocopy_live, 1);
     nc->done = done; nc->ctx = ctx;
     /* after the buffer's own release (queued first, same completion), once the GPU is done with the pages */
     if (nvg_dev_defer_fn(d, nocopy_free, nc)) {
@@ -890,6 +890,14 @@ void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct 
     }
 }
 
+/* B5: a no-copy buffer the core's packages own and drop on a rebuild (present's CPU route): it does not hold it back */
+void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc)
+{
+    struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
+    if (!nc || nc->internal) return;
+    nc->internal = 1;
+    if (a) atomic_fetch_sub(&a->nocopy_live, 1);
+}
 int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
                            char *why, size_t why_len)
 {
