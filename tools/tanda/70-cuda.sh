@@ -6,6 +6,7 @@
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd); O=${1:?out}; mkdir -p "$O" || exit 2
 c() { echo "CHECK $1 CUDA $2 - $3"; }
+timeout() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; local r=$?; [ $r = 142 ] && r=124; return $r; }   # macOS has no coreutils timeout
 uvm=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-uvm" = "\(.*\)"/\1/p' | head -1)
 [ "$uvm" = ready ] || { c SKIP uvm "xnvg-uvm=${uvm:-absent}: NVGRM sin --uvm en este arranque"; exit 0; }
 c PASS uvm "xnvg-uvm=ready"
