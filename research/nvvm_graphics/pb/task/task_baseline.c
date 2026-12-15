@@ -36,6 +36,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(var, "inject")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
     /* inject-b0 / inject-b3: the table only behind binding 0 / binding 3 (the other one zeros): which binding bank 2 is;
      * inject-dyn: the table behind binding 3 at dynamic offset 256 (NVGMetal binds its table at an upload offset) */
+    /* swap-const / swap-ubodyn (mode swap FILE): the driver's pipeline of that task (reading nothing / binding 3), its task
+     * binary replaced by FILE (NVGMetal's), recreated from binaries in-process; inject's table data */
+    else if (!strcmp(var, "swap-const")) { tspv = t_const_spv; tsize = sizeof t_const_spv; }
+    else if (!strcmp(var, "swap-ubodyn")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
     else if (!strcmp(var, "inject-b0") || !strcmp(var, "inject-b3") || !strcmp(var, "inject-dyn")) { tspv = t_ubodyn_spv; tsize = sizeof t_ubodyn_spv; }
     else FAIL("unknown variant");
     int any = getenv("NVG_PB_ANY_DEVICE") && atoi(getenv("NVG_PB_ANY_DEVICE"));
@@ -96,7 +100,7 @@ int main(int argc, char **argv) {
     PFN_vkReleaseCapturedPipelineDataKHR ReleaseCapturedPipelineDataKHR =
         (PFN_vkReleaseCapturedPipelineDataKHR)gdpa(dev, "vkReleaseCapturedPipelineDataKHR");
     const char *mode = argc > 4 ? argv[3] : "", *dir = argc > 4 ? argv[4] : "";
-    const int exp = !strcmp(mode, "export"), imp = !strcmp(mode, "import");
+    const int swp = !strcmp(mode, "swap"), exp = !strcmp(mode, "export") || swp, imp = !strcmp(mode, "import");
     if ((exp || imp) && (!CreatePipelineBinariesKHR || !GetPipelineBinaryDataKHR || !ReleaseCapturedPipelineDataKHR)) FAIL("no VK_KHR_pipeline_binary");
     PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT");
     if (!CmdDrawMeshTasksEXT) FAIL("missing vkCmdDrawMeshTasksEXT");
@@ -124,7 +128,7 @@ int main(int argc, char **argv) {
     ptr[1][0] = 11; ptr[1][4] = 22;
     VkBufferDeviceAddressInfo bda = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, bufs[1] };
     VkDeviceAddress addr = GetBufferDeviceAddress(dev, &bda);
-    const int inj = !strncmp(var, "inject", 6);
+    const int inj = !strncmp(var, "inject", 6) || !strncmp(var, "swap-", 5);
     uint32_t off0 = 0, off3 = 0, dyn = 0;   /* binding 0's and 3's descriptor offsets, binding 3's dynamic offset */
     if (inj) {
         memset(ptr[1], 0, W * H * 4);
@@ -236,12 +240,22 @@ int main(int argc, char **argv) {
         if ((r = CreatePipelineBinariesKHR(dev, &bc, NULL, &hh)) || hh.pipelineBinaryCount > 4) FAIL("binaries count %d", r);
         hh.pPipelineBinaries = b;
         if ((r = CreatePipelineBinariesKHR(dev, &bc, NULL, &hh))) FAIL("binaries %d", r);
+        static VkPipelineBinaryKeyKHR keys[4]; static VkPipelineBinaryDataKHR dat[4]; static uint8_t store[4][1 << 20];
         for (uint32_t i = 0; i < hh.pipelineBinaryCount; i++) {
             VkPipelineBinaryDataInfoKHR di = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_DATA_INFO_KHR, NULL, b[i] };
             VkPipelineBinaryKeyKHR key = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
-            size_t sz = 0; static uint8_t data[1 << 20];
-            if ((r = GetPipelineBinaryDataKHR(dev, &di, &key, &sz, NULL)) || sz > sizeof data) FAIL("binary size %d", r);
+            size_t sz = 0; uint8_t *data = store[i];
+            if ((r = GetPipelineBinaryDataKHR(dev, &di, &key, &sz, NULL)) || sz > sizeof store[i]) FAIL("binary size %d", r);
             if ((r = GetPipelineBinaryDataKHR(dev, &di, &key, &sz, data))) FAIL("binary data %d", r);
+            keys[i] = key; dat[i] = (VkPipelineBinaryDataKHR){ sz, data };
+            if (swp) {
+                if ((key.key[16] | key.key[17] << 8) == 6) {   /* the task slot: NVGMetal's binary in its place */
+                    FILE *f = fopen(dir, "rb"); if (!f) FAIL("read %s", dir);
+                    dat[i].dataSize = fread(data, 1, sizeof store[i], f); fclose(f);
+                    printf("TASK swap: task binary %zu B -> %s (%zu B)\n", sz, dir, dat[i].dataSize);
+                }
+                continue;
+            }
             char path[1024]; FILE *f;
             snprintf(path, sizeof path, "%s/%u.key", dir, i);
             if (!(f = fopen(path, "wb"))) FAIL("write %s", path);
@@ -253,6 +267,20 @@ int main(int argc, char **argv) {
         }
         VkReleaseCapturedPipelineDataInfoKHR rel = { VK_STRUCTURE_TYPE_RELEASE_CAPTURED_PIPELINE_DATA_INFO_KHR, NULL, pipe };
         ReleaseCapturedPipelineDataKHR(dev, &rel, NULL);
+        if (swp) {
+            uint32_t nb = hh.pipelineBinaryCount; VkPipelineBinaryKHR nbin[4];
+            VkPipelineBinaryKeysAndDataKHR kd = { nb, keys, dat };
+            VkPipelineBinaryHandlesInfoKHR h2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, nb, nbin };
+            VkPipelineBinaryCreateInfoKHR bc2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd, VK_NULL_HANDLE, NULL };
+            if ((r = CreatePipelineBinariesKHR(dev, &bc2, NULL, &h2))) FAIL("swap binaries %d", r);
+            VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, nb, nbin };
+            for (int i = 0; i < 3; i++) st[i].module = VK_NULL_HANDLE;
+            gci.pNext = &pbi;
+            VkPipeline p2;
+            if ((r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gci, NULL, &p2))) FAIL("swap pipeline from binaries %d", r);
+            pipe = p2;   /* the driver's own stays alive (its keys) */
+            printf("TASK swap: pipeline from binaries ok\n");
+        }
     }
 
     VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
