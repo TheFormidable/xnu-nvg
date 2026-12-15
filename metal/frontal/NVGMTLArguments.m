@@ -836,7 +836,7 @@ static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStage
 - (NSString *)installName { return _library.nvgInstallName ?: @""; }
 /* the container, as Apple's compiler reads a dynamic library of MTLCompileOptions.libraries to resolve the extern
  * functions of the source it links against it (as the reference driver's dylib answers it) */
-- (dispatch_data_t)airData
+- (dispatch_data_t)airData NS_RETURNS_RETAINED   /* Metal releases what it gets (+1): vissum ronda 19, zombie OS_dispatch_data */
 {
     NSData *d = _library.data;
     return d.length ? dispatch_data_create(d.bytes, d.length, NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT) : dispatch_data_empty;
