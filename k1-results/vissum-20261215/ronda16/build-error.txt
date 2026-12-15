@@ -1,0 +1,4 @@
+~/xnu-nvg-work/wt-vissum/metal/frontal/NVGMTLRender.m:469:74: error: property 'fragmentPreloadedLibraries' not found on object of type 'MTLMeshRenderPipelineDescriptor *'
+  469 |     if (ff && !(ff = NVGMTLLinkFunction(ff, d.fragmentLinkedFunctions, d.fragmentPreloadedLibraries, error))) return nil;
+      |                                                                          ^
+1 error generated.
