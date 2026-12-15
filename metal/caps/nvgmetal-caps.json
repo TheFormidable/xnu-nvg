@@ -172,8 +172,19 @@
     "core:1.3"
    ],
    "test": "nvgmetal_compute:vft",
-   "state": "pending",
+   "state": "on",
+   "evidence": "vissum rondas 17 y 18 15-dic (k1-results/vissum-20261215/ronda17, ronda18): nvgmetal_compute vft 0 of 300 wrong (two visible functions through a table, one entry empty), 0 Xid",
    "reference": "reference: present (a handle is 1 + the function's place among the pipeline's linked functions; the table a buffer of them). 15-dic (M5): the same ids; air2nvvm links the pipeline's linked/binary functions in that order and turns each table call into a switch over them (CPU: audit2 m_vft to NVuc); argument buffers hold the table's address; additional binary functions rebuild the pipeline from its descriptor; GPU run pending"
+  },
+  {
+   "metal": "supportsFunctionPointersFromRender",
+   "frontal": "FUNCTION_POINTERS_RENDER",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "nvgmetal_render:vft",
+   "state": "pending",
+   "reference": "reference: present. 15-dic (M5): the same tables in vertex and fragment functions (setVertex/FragmentVisibleFunctionTable); compute validated (FUNCTION_POINTERS), render not yet run on the GPU"
   },
   {
    "metal": "supportsDynamicLibraries",
