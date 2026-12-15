@@ -14,7 +14,7 @@ case "$a" in
 esac
 if printf '%s' "$ba" | grep -q xnvgbar1; then check SKIP RMP "Política de BAR1 grande arranque/apagado" "xnvgbar1 in boot-args: the _CRS path is not used"
 else
-  l=$(lastboot 'eventMessage CONTAINS[c] "bar1-auto" OR eventMessage CONTAINS[c] "_CRS"' | tail -3 | cut -c1-200); echo "$l" > "$R/rmp-bar1.txt"
+  l=$(lastboot 'eventMessage CONTAINS "BAR1 placement" OR eventMessage CONTAINS "BAR1 placed" OR eventMessage CONTAINS[c] "bar1-auto" OR eventMessage CONTAINS[c] "_CRS"' | grep -v 'com.apple.log' | tail -3 | cut -c1-200); echo "$l" > "$R/rmp-bar1.txt"
   wc=$(prop "$rm" xnvg-pat-wc)
   if [ -n "$l" ] && ! printf '%s' "$l" | grep -qiE 'fail|refus|no window'; then check PASS RMP "Política de BAR1 grande arranque/apagado" "$(echo "$l" | tail -1 | cut -c40-180) pat-wc=$wc"
   else check FAIL RMP "Política de BAR1 grande arranque/apagado" "no bar1-auto line or it failed: $(echo "$l" | tail -1 | cut -c40-180)"; fi
