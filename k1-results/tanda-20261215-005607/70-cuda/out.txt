@@ -1,0 +1,7 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 91.3 ms
+CHECK FAIL CUDA contexto - RT_PROBE CUDA_REFUSED cuDevicePrimaryCtxRetain(&ctx, dev) = 801 (CUDA_ERROR_NOT_SUPPORTED)
+CHECK FAIL CUDA kernel-auto - sin CUDA_LATENCY
+CHECK FAIL CUDA kernel-blocking - sin CUDA_LATENCY
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +30)
+CHECK FAIL CUDA recursos - RES done fds=23 sockets=5 rm_live=45 threads=2 rss_mb=299.7

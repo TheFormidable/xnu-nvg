@@ -1,0 +1,921 @@
+0	K	QuartzCore	dynamic_system_ootf_decimate	none	PIPE OK	RUN OK	
+1	K	QuartzCore	compute_apl	none	PIPE OK	RUN OK	
+2	K	QuartzCore	compute_apl_fast	none	PIPE OK	RUN OK	
+3	K	QuartzCore	sum_apl_and_compute_dimming_factor	none	PIPE OK	RUN OK	
+4	K	QuartzCore	rgb_to_420f	none	PIPE OK	RUN OK	
+5	K	QuartzCore	tile_downsample_1	none	PIPE FAIL	RUN -	tile_downsample_1: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+6	K	QuartzCore	tile_downsample_2	none	PIPE FAIL	RUN -	tile_downsample_2: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+7	K	QuartzCore	tile_downsample_4	none	PIPE FAIL	RUN -	tile_downsample_4: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+8	K	QuartzCore	tile_downsample_8	none	PIPE FAIL	RUN -	tile_downsample_8: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+9	K	QuartzCore	tile_simd_blur_27	none	PIPE FAIL	RUN -	tile_simd_blur_27: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+10	K	QuartzCore	tile_simd_blur_23	none	PIPE FAIL	RUN -	tile_simd_blur_23: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+11	K	QuartzCore	tile_simd_blur_19	none	PIPE FAIL	RUN -	tile_simd_blur_19: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+12	K	QuartzCore	tile_simd_blur_15	none	PIPE FAIL	RUN -	tile_simd_blur_15: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+13	K	QuartzCore	tile_simd_blur_11	none	PIPE FAIL	RUN -	tile_simd_blur_11: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+14	K	QuartzCore	tile_simd_blur_7	none	PIPE FAIL	RUN -	tile_simd_blur_7: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+15	K	QuartzCore	tile_simd_blur_5	none	PIPE FAIL	RUN -	tile_simd_blur_5: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+16	K	QuartzCore	tile_average_luma	none	PIPE FAIL	RUN -	tile_average_luma: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+17	K	QuartzCore	tile_average_luma_quad	none	PIPE FAIL	RUN -	tile_average_luma_quad: air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+18	K	SkyLight	mipGenPolyphaseFast_Wodd_Hodd	none	PIPE OK	RUN OK	
+19	K	SkyLight	mipGenPolyphaseFast_Weven_Hodd	none	PIPE OK	RUN OK	
+20	K	SkyLight	mipGenPolyphaseFast_Wodd_Heven	none	PIPE OK	RUN OK	
+21	K	SkyLight	mipGenPolyphaseFast_Weven_Heven	none	PIPE OK	RUN OK	
+22	K	SkyLight	mipGenPolyphaseRef	none	PIPE OK	RUN OK	
+23	K	CoreImage	convert_rgb8_to_rgba8_texture	none	PIPE OK	RUN OK	
+24	K	CoreImage	convert_rgb8_to_rgba8_buffer	none	PIPE OK	RUN OK	
+25	K	CoreImage	computeXFocalPlaneWeights	none	PIPE OK	RUN OK	
+26	K	CoreImage	applyXFocalPlaneRestriction	none	PIPE OK	RUN OK	
+27	K	CoreImage	disparityRefinementPreprocessing	none	PIPE OK	RUN OK	
+28	K	CoreImage	fpr_slm_shiftmap_calcminmax0	none	PIPE OK	RUN OK	
+29	K	CoreImage	fpr_slm_shiftmap_calcminmax1	none	PIPE OK	RUN OK	
+30	K	CoreImage	fpr_slm_shiftmap_calcminmax2	none	PIPE OK	RUN OK	
+31	K	CoreImage	fpr_slm_calc	none	PIPE OK	RUN OK	
+32	K	CoreImage	nearestNeighborDownsampling	none	PIPE OK	RUN OK	
+33	K	CoreImage	halfToAlphaBL	none	PIPE OK	RUN OK	
+34	K	CoreImage	halfToAlphaBL_RWS	none	PIPE OK	RUN OK	
+35	K	CoreImage	computeInverted3DGuideCovarianceMatrix	none	PIPE OK	RUN OK	
+36	K	CoreImage	compute3DCoefficients	none	PIPE OK	RUN OK	
+37	K	CoreImage	applyCoefficients	none	PIPE OK	RUN OK	
+38	K	CoreImage	applyCoefficientsSampling	none	PIPE OK	RUN OK	
+39	K	CoreImage	computeInverted4DGuideCovarianceMatrix	none	PIPE OK	RUN OK	
+40	K	CoreImage	compute4DCoefficients	none	PIPE OK	RUN OK	
+41	K	CoreImage	applyDepthAwareCoefficientsNoConstraints	none	PIPE OK	RUN OK	
+42	K	CoreImage	applyDepthAwareCoefficients	none	PIPE OK	RUN OK	
+43	K	CoreImage	applyDepthAwareCoefficientsSampling	none	PIPE OK	RUN OK	
+44	K	CoreImage	applyDepthAwareCoefficientsSamplingNoConstraints	none	PIPE OK	RUN OK	
+45	K	CoreImage	kernel_InitialConversion	none	PIPE OK	RUN OK	
+46	K	CoreImage	kernel_PyramidGenerateLevel	none	PIPE OK	RUN OK	
+47	K	CoreImage	kernel_PropagateDisparity	none	PIPE OK	RUN OK	
+48	K	CoreImage	kernel_UpscaleShiftmap	none	PIPE OK	RUN OK	
+49	K	CoreImage	kernel_SmoothDisparity	none	PIPE OK	RUN OK	
+50	K	CoreImage	CIPortraitBlur_preproc	none	PIPE OK	RUN OK	
+51	K	CoreImage	CIPortraitBlur_blur	none	PIPE OK	RUN OK	
+52	K	CoreImage	CIPortraitBlur_blurX	none	PIPE OK	RUN OK	
+53	K	CoreImage	CIPortraitBlur_blurY	none	PIPE OK	RUN OK	
+54	K	CoreImage	CIPortraitBlur_upsample	none	PIPE OK	RUN OK	
+55	K	CoreImage	depthFilterSeparableSlidingStacks_array	none	PIPE OK	RUN OK	
+56	K	CoreImage	renormalizeFromMPSImageEdgeModeZero	none	PIPE OK	RUN OK	
+57	K	CoreImage	renormalizeFromMPSImageEdgeModeZero_RWS	none	PIPE OK	RUN OK	
+58	K	CoreImage	CIDisparitySmoothing	none	PIPE OK	RUN OK	
+59	K	CoreImage	sparserendering_xhlrb_scan	zero	PIPE OK	RUN OK	
+60	K	CoreImage	sparserendering_xhlrb_scan	ones	PIPE OK	RUN -	
+61	K	CoreImage	sparserendering_xhlrb_scan	two	PIPE OK	RUN -	
+62	K	CoreImage	sparserendering_xhlrb_diffuse	zero	PIPE OK	RUN OK	
+63	K	CoreImage	sparserendering_xhlrb_diffuse	ones	PIPE OK	RUN -	
+64	K	CoreImage	sparserendering_xhlrb_diffuse	two	PIPE OK	RUN -	
+65	K	CoreImage	sparserendering_xhlrb_copy_back	zero	PIPE OK	RUN OK	
+66	K	CoreImage	sparserendering_xhlrb_copy_back	ones	PIPE OK	RUN -	
+67	K	CoreImage	sparserendering_xhlrb_copy_back	two	PIPE OK	RUN -	
+68	K	CoreImage	fbs_bistochastize_init	none	PIPE OK	RUN OK	
+69	K	CoreImage	fbs_bistochastize_iter	none	PIPE OK	RUN OK	
+70	K	CoreImage	fbs_bistochastize_final	none	PIPE OK	RUN OK	
+71	K	CoreImage	fbs_pcg_init	none	PIPE OK	RUN OK	
+72	K	CoreImage	fbs_pcg_iter1	none	PIPE OK	RUN OK	
+73	K	CoreImage	fbs_pcg_iter2	none	PIPE OK	RUN OK	
+74	K	CoreImage	fbs_pcg_iter3	none	PIPE OK	RUN OK	
+75	K	CoreImage	fbs_slice	none	PIPE OK	RUN OK	
+76	K	CoreImage	fbs_slice_trilinear	none	PIPE OK	RUN OK	
+77	K	CoreImage	convertMPSHistogram	none	PIPE OK	RUN OK	
+78	K	CoreImage	computeHoughHistogram	none	PIPE OK	RUN OK	
+79	K	CoreImage	convertHoughHistogram	none	PIPE OK	RUN OK	
+80	K	CoreImage	slm_shiftmap_calcminmax0	none	PIPE OK	RUN OK	
+81	K	CoreImage	slm_shiftmap_calcminmax1	none	PIPE OK	RUN OK	
+82	K	CoreImage	slm_shiftmap_calcminmax2	none	PIPE OK	RUN OK	
+83	K	CoreImage	slm_calc	none	PIPE OK	RUN OK	
+84	K	CoreImage	slm_apply	none	PIPE OK	RUN OK	
+85	K	CoreImage	solverConstraints	none	PIPE OK	RUN OK	
+86	K	CoreImage	applySolverConstraints	none	PIPE OK	RUN OK	
+87	K	CoreImage	CIFaceMask_calc	none	PIPE OK	RUN OK	
+88	K	CoreImage	CIFaceMask_apply	none	PIPE OK	RUN OK	
+89	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc zero 80:1	PIPE OK	RUN OK	
+90	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc zero 115:1	PIPE OK	RUN -	
+91	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc zero 80:0	PIPE OK	RUN -	
+92	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc ones 80:1	PIPE OK	RUN -	
+93	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc ones 115:1	PIPE OK	RUN -	
+94	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc ones 80:0	PIPE OK	RUN -	
+95	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc two 80:1	PIPE OK	RUN -	
+96	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc two 115:1	PIPE OK	RUN -	
+97	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc two 80:0	PIPE OK	RUN -	
+98	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_clamp_color 80:1	PIPE OK	RUN -	
+99	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_clamp_color 115:1	PIPE OK	RUN -	
+100	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_clamp_color 80:0	PIPE OK	RUN -	
+101	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque0 80:1	PIPE OK	RUN -	
+102	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque0 115:1	PIPE OK	RUN -	
+103	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque0 80:0	PIPE OK	RUN -	
+104	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque1 80:1	PIPE OK	RUN -	
+105	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque1 115:1	PIPE OK	RUN -	
+106	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque1 80:0	PIPE OK	RUN -	
+107	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_debug_xr 80:1	PIPE OK	RUN -	
+108	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_debug_xr 115:1	PIPE OK	RUN -	
+109	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_debug_xr 80:0	PIPE OK	RUN -	
+110	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_extended_range 80:1	PIPE OK	RUN -	
+111	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_extended_range 115:1	PIPE OK	RUN -	
+112	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_extended_range 80:0	PIPE OK	RUN -	
+113	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_framebuffer_fetch 80:1	PIPE OK	RUN -	
+114	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_framebuffer_fetch 115:1	PIPE OK	RUN -	
+115	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_framebuffer_fetch 80:0	PIPE OK	RUN -	
+116	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_generic 80:1	PIPE OK	RUN -	
+117	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_generic 115:1	PIPE OK	RUN -	
+118	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_generic 80:0	PIPE OK	RUN -	
+119	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_asg_77_weights 80:1	PIPE OK	RUN -	
+120	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_asg_77_weights 115:1	PIPE OK	RUN -	
+121	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_asg_77_weights 80:0	PIPE OK	RUN -	
+122	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_0 80:1	PIPE OK	RUN -	
+123	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_0 115:1	PIPE OK	RUN -	
+124	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_0 80:0	PIPE OK	RUN -	
+125	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_1 80:1	PIPE OK	RUN -	
+126	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_1 115:1	PIPE OK	RUN -	
+127	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_1 80:0	PIPE OK	RUN -	
+128	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_2 80:1	PIPE OK	RUN -	
+129	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_2 115:1	PIPE OK	RUN -	
+130	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_2 80:0	PIPE OK	RUN -	
+131	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_color_cube0 80:1	PIPE OK	RUN -	
+132	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_color_cube0 115:1	PIPE OK	RUN -	
+133	P	QuartzCore	fixed_frag_lph_cph	cand=0 vertex=fixed_vert_lph_spc only:fc_has_color_cube0 80:0	PIPE OK	RUN -	
+314	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc zero 80:1	PIPE OK	RUN OK	
+315	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc zero 115:1	PIPE OK	RUN -	
+316	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc zero 80:0	PIPE OK	RUN -	
+317	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc ones 80:1	PIPE OK	RUN -	
+318	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc ones 115:1	PIPE OK	RUN -	
+319	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc ones 80:0	PIPE OK	RUN -	
+320	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc two 80:1	PIPE OK	RUN -	
+321	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc two 115:1	PIPE OK	RUN -	
+322	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc two 80:0	PIPE OK	RUN -	
+323	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_clamp_color 80:1	PIPE OK	RUN -	
+324	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_clamp_color 115:1	PIPE OK	RUN -	
+325	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_clamp_color 80:0	PIPE OK	RUN -	
+326	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque0 80:1	PIPE OK	RUN -	
+327	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque0 115:1	PIPE OK	RUN -	
+328	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque0 80:0	PIPE OK	RUN -	
+329	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque1 80:1	PIPE OK	RUN -	
+330	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque1 115:1	PIPE OK	RUN -	
+331	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_color_opaque1 80:0	PIPE OK	RUN -	
+332	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_debug_xr 80:1	PIPE OK	RUN -	
+333	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_debug_xr 115:1	PIPE OK	RUN -	
+334	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_debug_xr 80:0	PIPE OK	RUN -	
+335	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_extended_range 80:1	PIPE OK	RUN -	
+336	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_extended_range 115:1	PIPE OK	RUN -	
+337	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_extended_range 80:0	PIPE OK	RUN -	
+338	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_framebuffer_fetch 80:1	PIPE OK	RUN -	
+339	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_framebuffer_fetch 115:1	PIPE OK	RUN -	
+340	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_framebuffer_fetch 80:0	PIPE OK	RUN -	
+341	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_generic 80:1	PIPE OK	RUN -	
+342	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_generic 115:1	PIPE OK	RUN -	
+343	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_generic 80:0	PIPE OK	RUN -	
+344	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_asg_77_weights 80:1	PIPE OK	RUN -	
+345	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_asg_77_weights 115:1	PIPE OK	RUN -	
+346	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_asg_77_weights 80:0	PIPE OK	RUN -	
+347	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_0 80:1	PIPE OK	RUN -	
+348	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_0 115:1	PIPE OK	RUN -	
+349	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_0 80:0	PIPE OK	RUN -	
+350	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_1 80:1	PIPE OK	RUN -	
+351	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_1 115:1	PIPE OK	RUN -	
+352	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_1 80:0	PIPE OK	RUN -	
+353	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_2 80:1	PIPE OK	RUN -	
+354	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_2 115:1	PIPE OK	RUN -	
+355	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_attachment_2 80:0	PIPE OK	RUN -	
+356	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_color_cube0 80:1	PIPE OK	RUN -	
+357	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_color_cube0 115:1	PIPE OK	RUN -	
+358	P	QuartzCore	fixed_frag_lph_cpf	cand=0 vertex=fixed_vert_lph_spc only:fc_has_color_cube0 80:0	PIPE OK	RUN -	
+539	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc zero 80:1	PIPE OK	RUN OK	
+540	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc zero 115:1	PIPE OK	RUN -	
+541	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc zero 80:0	PIPE OK	RUN -	
+542	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc ones 80:1	PIPE OK	RUN -	
+543	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc ones 115:1	PIPE OK	RUN -	
+544	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc ones 80:0	PIPE OK	RUN -	
+545	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc two 80:1	PIPE OK	RUN -	
+546	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc two 115:1	PIPE OK	RUN -	
+547	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc two 80:0	PIPE OK	RUN -	
+548	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_clamp_color 80:1	PIPE OK	RUN -	
+549	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_clamp_color 115:1	PIPE OK	RUN -	
+550	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_clamp_color 80:0	PIPE OK	RUN -	
+551	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_color_opaque0 80:1	PIPE OK	RUN -	
+552	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_color_opaque0 115:1	PIPE OK	RUN -	
+553	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_color_opaque0 80:0	PIPE OK	RUN -	
+554	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_color_opaque1 80:1	PIPE OK	RUN -	
+555	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_color_opaque1 115:1	PIPE OK	RUN -	
+556	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_color_opaque1 80:0	PIPE OK	RUN -	
+557	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_debug_xr 80:1	PIPE OK	RUN -	
+558	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_debug_xr 115:1	PIPE OK	RUN -	
+559	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_debug_xr 80:0	PIPE OK	RUN -	
+560	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_extended_range 80:1	PIPE OK	RUN -	
+561	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_extended_range 115:1	PIPE OK	RUN -	
+562	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_extended_range 80:0	PIPE OK	RUN -	
+563	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_framebuffer_fetch 80:1	PIPE OK	RUN -	
+564	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_framebuffer_fetch 115:1	PIPE OK	RUN -	
+565	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_framebuffer_fetch 80:0	PIPE OK	RUN -	
+566	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_generic 80:1	PIPE OK	RUN -	
+567	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_generic 115:1	PIPE OK	RUN -	
+568	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_generic 80:0	PIPE OK	RUN -	
+569	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_asg_77_weights 80:1	PIPE OK	RUN -	
+570	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_asg_77_weights 115:1	PIPE OK	RUN -	
+571	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_asg_77_weights 80:0	PIPE OK	RUN -	
+572	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_0 80:1	PIPE OK	RUN -	
+573	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_0 115:1	PIPE OK	RUN -	
+574	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_0 80:0	PIPE OK	RUN -	
+575	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_1 80:1	PIPE OK	RUN -	
+576	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_1 115:1	PIPE OK	RUN -	
+577	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_1 80:0	PIPE OK	RUN -	
+578	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_2 80:1	PIPE OK	RUN -	
+579	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_2 115:1	PIPE OK	RUN -	
+580	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_attachment_2 80:0	PIPE OK	RUN -	
+581	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_color_cube0 80:1	PIPE OK	RUN -	
+582	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_color_cube0 115:1	PIPE OK	RUN -	
+583	P	QuartzCore	fixed_frag_lpf_cpf	cand=0 vertex=fixed_vert_lpf_spc only:fc_has_color_cube0 80:0	PIPE OK	RUN -	
+764	P	QuartzCore	upsample_frag_lpf	cand=0 vertex=upsample_vert_lpf none 80:1	PIPE OK	RUN OK	
+765	P	QuartzCore	upsample_frag_lpf	cand=0 vertex=upsample_vert_lpf none 115:1	PIPE OK	RUN -	
+766	P	QuartzCore	upsample_frag_lpf	cand=0 vertex=upsample_vert_lpf none 80:0	PIPE OK	RUN -	
+788	P	QuartzCore	resolve_blur_weight_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+789	P	QuartzCore	resolve_blur_weight_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+790	P	QuartzCore	resolve_blur_weight_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+812	P	QuartzCore	downsample_4_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+813	P	QuartzCore	downsample_4_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+814	P	QuartzCore	downsample_4_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+836	P	QuartzCore	downsample_8_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+837	P	QuartzCore	downsample_8_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+838	P	QuartzCore	downsample_8_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+860	P	QuartzCore	downsample_6_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+861	P	QuartzCore	downsample_6_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+862	P	QuartzCore	downsample_6_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+884	P	QuartzCore	asg_frag_lpf	cand=0 vertex=asg_vert_lpf none 80:1	PIPE OK	RUN OK	
+885	P	QuartzCore	asg_frag_lpf	cand=0 vertex=asg_vert_lpf none 115:1	PIPE OK	RUN -	
+886	P	QuartzCore	asg_frag_lpf	cand=0 vertex=asg_vert_lpf none 80:0	PIPE OK	RUN -	
+908	P	QuartzCore	asg_75_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+909	P	QuartzCore	asg_75_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+910	P	QuartzCore	asg_75_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+932	P	QuartzCore	asg_50_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+933	P	QuartzCore	asg_50_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+934	P	QuartzCore	asg_50_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+956	P	QuartzCore	downsample_blur_2_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+957	P	QuartzCore	downsample_blur_2_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+958	P	QuartzCore	downsample_blur_2_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+980	P	QuartzCore	downsample_blur_4_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+981	P	QuartzCore	downsample_blur_4_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+982	P	QuartzCore	downsample_blur_4_frag_lpf	cand=0 vertex=downsample_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+1004	P	QuartzCore	narrow_blur_7_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1005	P	QuartzCore	narrow_blur_7_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1006	P	QuartzCore	narrow_blur_7_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1028	P	QuartzCore	narrow_blur_11_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1029	P	QuartzCore	narrow_blur_11_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1030	P	QuartzCore	narrow_blur_11_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1052	P	QuartzCore	narrow_blur_15_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1053	P	QuartzCore	narrow_blur_15_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1054	P	QuartzCore	narrow_blur_15_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1076	P	QuartzCore	narrow_blur_19_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1077	P	QuartzCore	narrow_blur_19_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1078	P	QuartzCore	narrow_blur_19_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1100	P	QuartzCore	narrow_blur_23_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1101	P	QuartzCore	narrow_blur_23_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1102	P	QuartzCore	narrow_blur_23_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1124	P	QuartzCore	narrow_blur_27_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1125	P	QuartzCore	narrow_blur_27_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1126	P	QuartzCore	narrow_blur_27_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1148	P	QuartzCore	single_pass_blur_3_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1149	P	QuartzCore	single_pass_blur_3_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1150	P	QuartzCore	single_pass_blur_3_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1172	P	QuartzCore	variable_blur_downsample_frag_lpf	cand=0 vertex=variable_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+1173	P	QuartzCore	variable_blur_downsample_frag_lpf	cand=0 vertex=variable_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+1174	P	QuartzCore	variable_blur_downsample_frag_lpf	cand=0 vertex=variable_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+1196	P	QuartzCore	variable_blur_frag_lpf	cand=0 vertex=variable_blur_vert_lpf none 80:1	PIPE OK	RUN OK	
+1197	P	QuartzCore	variable_blur_frag_lpf	cand=0 vertex=variable_blur_vert_lpf none 115:1	PIPE OK	RUN -	
+1198	P	QuartzCore	variable_blur_frag_lpf	cand=0 vertex=variable_blur_vert_lpf none 80:0	PIPE OK	RUN -	
+1220	P	QuartzCore	axial_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1221	P	QuartzCore	axial_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1222	P	QuartzCore	axial_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1244	P	QuartzCore	radial_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1245	P	QuartzCore	radial_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1246	P	QuartzCore	radial_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1268	P	QuartzCore	radial_complex_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1269	P	QuartzCore	radial_complex_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1270	P	QuartzCore	radial_complex_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1292	P	QuartzCore	conic_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1293	P	QuartzCore	conic_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1294	P	QuartzCore	conic_shading_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1316	P	QuartzCore	chromatic_aberration_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1317	P	QuartzCore	chromatic_aberration_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1318	P	QuartzCore	chromatic_aberration_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1340	P	QuartzCore	alpha_smooth_threshold_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1341	P	QuartzCore	alpha_smooth_threshold_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1342	P	QuartzCore	alpha_smooth_threshold_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1364	P	QuartzCore	alpha_threshold_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1365	P	QuartzCore	alpha_threshold_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1366	P	QuartzCore	alpha_threshold_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1388	P	QuartzCore	home_affordance_base_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1389	P	QuartzCore	home_affordance_base_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1390	P	QuartzCore	home_affordance_base_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1412	P	QuartzCore	simple_rim_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1413	P	QuartzCore	simple_rim_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1414	P	QuartzCore	simple_rim_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1436	P	QuartzCore	brim_init_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1437	P	QuartzCore	brim_init_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1438	P	QuartzCore	brim_init_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1460	P	QuartzCore	brim_jump_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1461	P	QuartzCore	brim_jump_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1462	P	QuartzCore	brim_jump_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1484	P	QuartzCore	brim_outline_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1485	P	QuartzCore	brim_outline_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1486	P	QuartzCore	brim_outline_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1508	P	QuartzCore	rim_outline_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1509	P	QuartzCore	rim_outline_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1510	P	QuartzCore	rim_outline_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1532	P	QuartzCore	edr_scale_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1533	P	QuartzCore	edr_scale_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1534	P	QuartzCore	edr_scale_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1556	P	QuartzCore	path_cubic_frag_lpf	cand=0 vertex=path_cubic_vert_0_lpf none 80:1	PIPE OK	RUN OK	
+1557	P	QuartzCore	path_cubic_frag_lpf	cand=0 vertex=path_cubic_vert_0_lpf none 115:1	PIPE OK	RUN -	
+1558	P	QuartzCore	path_cubic_frag_lpf	cand=0 vertex=path_cubic_vert_0_lpf none 80:0	PIPE OK	RUN -	
+1580	P	QuartzCore	path_rect_frag_lpf	cand=0 vertex=path_rect_vert_lpf none 80:1	PIPE OK	RUN OK	
+1581	P	QuartzCore	path_rect_frag_lpf	cand=0 vertex=path_rect_vert_lpf none 115:1	PIPE OK	RUN -	
+1582	P	QuartzCore	path_rect_frag_lpf	cand=0 vertex=path_rect_vert_lpf none 80:0	PIPE OK	RUN -	
+1604	P	QuartzCore	path_stroke_line_frag_lpf	cand=0 vertex=path_stroke_line_vert_lpf none 80:1	PIPE OK	RUN OK	
+1605	P	QuartzCore	path_stroke_line_frag_lpf	cand=0 vertex=path_stroke_line_vert_lpf none 115:1	PIPE OK	RUN -	
+1606	P	QuartzCore	path_stroke_line_frag_lpf	cand=0 vertex=path_stroke_line_vert_lpf none 80:0	PIPE OK	RUN -	
+1628	P	QuartzCore	path_stroke_curve_frag_lpf	cand=0 vertex=path_stroke_curve_vert_lpf none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : path_stroke_curve_vert_lpf + path_stroke_curve_frag_lpf: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 17 stagef (1000297000)
+1631	P	QuartzCore	path_stroke_curve_frag_lpf	cand=1 vertex=path_stroke_line_vert_lpf none 80:1	PIPE OK	RUN OK	
+1632	P	QuartzCore	path_stroke_curve_frag_lpf	cand=1 vertex=path_stroke_line_vert_lpf none 115:1	PIPE OK	RUN -	
+1633	P	QuartzCore	path_stroke_curve_frag_lpf	cand=1 vertex=path_stroke_line_vert_lpf none 80:0	PIPE OK	RUN -	
+1652	P	QuartzCore	path_stroke_miter_join_frag_lpf	cand=0 vertex=path_stroke_miter_join_vert_lpf none 80:1	PIPE OK	RUN OK	
+1653	P	QuartzCore	path_stroke_miter_join_frag_lpf	cand=0 vertex=path_stroke_miter_join_vert_lpf none 115:1	PIPE OK	RUN -	
+1654	P	QuartzCore	path_stroke_miter_join_frag_lpf	cand=0 vertex=path_stroke_miter_join_vert_lpf none 80:0	PIPE OK	RUN -	
+1676	P	QuartzCore	path_stroke_round_join_frag_lpf	cand=0 vertex=path_stroke_round_join_vert_lpf none 80:1	PIPE OK	RUN OK	
+1677	P	QuartzCore	path_stroke_round_join_frag_lpf	cand=0 vertex=path_stroke_round_join_vert_lpf none 115:1	PIPE OK	RUN -	
+1678	P	QuartzCore	path_stroke_round_join_frag_lpf	cand=0 vertex=path_stroke_round_join_vert_lpf none 80:0	PIPE OK	RUN -	
+1700	P	QuartzCore	path_clear_frag_lpf	cand=0 vertex=path_cubic_vert_0_lpf none 80:1	PIPE OK	RUN OK	
+1701	P	QuartzCore	path_clear_frag_lpf	cand=0 vertex=path_cubic_vert_0_lpf none 115:1	PIPE OK	RUN -	
+1702	P	QuartzCore	path_clear_frag_lpf	cand=0 vertex=path_cubic_vert_0_lpf none 80:0	PIPE OK	RUN -	
+1724	P	QuartzCore	path_blit_frag_lpf	cand=0 vertex=path_blit_vert_lpf none 80:1	PIPE OK	RUN OK	(3 attachments for [[color(n)]]) 
+1725	P	QuartzCore	path_blit_frag_lpf	cand=0 vertex=path_blit_vert_lpf none 115:1	PIPE OK	RUN -	
+1726	P	QuartzCore	path_blit_frag_lpf	cand=0 vertex=path_blit_vert_lpf none 80:0	PIPE OK	RUN -	
+1748	P	QuartzCore	path_blit_frag_eo_lpf	cand=0 vertex=path_blit_vert_lpf none 80:1	PIPE OK	RUN OK	(3 attachments for [[color(n)]]) 
+1749	P	QuartzCore	path_blit_frag_eo_lpf	cand=0 vertex=path_blit_vert_lpf none 115:1	PIPE OK	RUN -	
+1750	P	QuartzCore	path_blit_frag_eo_lpf	cand=0 vertex=path_blit_vert_lpf none 80:0	PIPE OK	RUN -	
+1772	P	QuartzCore	buffer_image_blit_frag_lpf	cand=0 vertex=buffer_image_blit_vert_lpf none 80:1	PIPE OK	RUN OK	
+1773	P	QuartzCore	buffer_image_blit_frag_lpf	cand=0 vertex=buffer_image_blit_vert_lpf none 115:1	PIPE OK	RUN -	
+1774	P	QuartzCore	buffer_image_blit_frag_lpf	cand=0 vertex=buffer_image_blit_vert_lpf none 80:0	PIPE OK	RUN -	
+1796	P	QuartzCore	attachment_clear_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1797	P	QuartzCore	attachment_clear_frag_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1798	P	QuartzCore	attachment_clear_frag_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1820	P	QuartzCore	inplace_copy_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1821	P	QuartzCore	inplace_copy_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1822	P	QuartzCore	inplace_copy_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1844	P	QuartzCore	stroke_line_frag_lpf	cand=0 vertex=stroke_line_vert_lpf none 80:1	PIPE OK	RUN OK	
+1845	P	QuartzCore	stroke_line_frag_lpf	cand=0 vertex=stroke_line_vert_lpf none 115:1	PIPE OK	RUN -	
+1846	P	QuartzCore	stroke_line_frag_lpf	cand=0 vertex=stroke_line_vert_lpf none 80:0	PIPE OK	RUN -	
+1868	P	QuartzCore	stroke_arc_frag_lpf	cand=0 vertex=stroke_line_vert_lpf none 80:1	PIPE OK	RUN OK	
+1869	P	QuartzCore	stroke_arc_frag_lpf	cand=0 vertex=stroke_line_vert_lpf none 115:1	PIPE OK	RUN -	
+1870	P	QuartzCore	stroke_arc_frag_lpf	cand=0 vertex=stroke_line_vert_lpf none 80:0	PIPE OK	RUN -	
+1892	P	QuartzCore	apply_apl_dimming_lpf	cand=0 vertex=std_vert0_lpf none 80:1	PIPE OK	RUN OK	
+1893	P	QuartzCore	apply_apl_dimming_lpf	cand=0 vertex=std_vert0_lpf none 115:1	PIPE OK	RUN -	
+1894	P	QuartzCore	apply_apl_dimming_lpf	cand=0 vertex=std_vert0_lpf none 80:0	PIPE OK	RUN -	
+1916	P	QuartzCore	image_rect_blit_frag_lpf	cand=0 vertex=image_rect_blit_vert_lpf none 80:1	PIPE OK	RUN OK	
+1917	P	QuartzCore	image_rect_blit_frag_lpf	cand=0 vertex=image_rect_blit_vert_lpf none 115:1	PIPE OK	RUN -	
+1918	P	QuartzCore	image_rect_blit_frag_lpf	cand=0 vertex=image_rect_blit_vert_lpf none 80:0	PIPE OK	RUN -	
+1940	P	QuartzCore	upsample_frag_lph	cand=0 vertex=upsample_vert_lph none 80:1	PIPE OK	RUN OK	
+1941	P	QuartzCore	upsample_frag_lph	cand=0 vertex=upsample_vert_lph none 115:1	PIPE OK	RUN -	
+1942	P	QuartzCore	upsample_frag_lph	cand=0 vertex=upsample_vert_lph none 80:0	PIPE OK	RUN -	
+1964	P	QuartzCore	resolve_blur_weight_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+1965	P	QuartzCore	resolve_blur_weight_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+1966	P	QuartzCore	resolve_blur_weight_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+1988	P	QuartzCore	downsample_4_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+1989	P	QuartzCore	downsample_4_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 115:1	PIPE OK	RUN -	
+1990	P	QuartzCore	downsample_4_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2012	P	QuartzCore	downsample_8_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+2013	P	QuartzCore	downsample_8_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 115:1	PIPE OK	RUN -	
+2014	P	QuartzCore	downsample_8_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2036	P	QuartzCore	downsample_6_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+2037	P	QuartzCore	downsample_6_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 115:1	PIPE OK	RUN -	
+2038	P	QuartzCore	downsample_6_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2060	P	QuartzCore	asg_frag_lph	cand=0 vertex=asg_vert_lph none 80:1	PIPE OK	RUN OK	
+2061	P	QuartzCore	asg_frag_lph	cand=0 vertex=asg_vert_lph none 115:1	PIPE OK	RUN -	
+2062	P	QuartzCore	asg_frag_lph	cand=0 vertex=asg_vert_lph none 80:0	PIPE OK	RUN -	
+2084	P	QuartzCore	asg_75_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2085	P	QuartzCore	asg_75_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2086	P	QuartzCore	asg_75_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2108	P	QuartzCore	asg_50_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2109	P	QuartzCore	asg_50_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2110	P	QuartzCore	asg_50_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2132	P	QuartzCore	downsample_blur_2_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+2133	P	QuartzCore	downsample_blur_2_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 115:1	PIPE OK	RUN -	
+2134	P	QuartzCore	downsample_blur_2_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2156	P	QuartzCore	downsample_blur_4_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+2157	P	QuartzCore	downsample_blur_4_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 115:1	PIPE OK	RUN -	
+2158	P	QuartzCore	downsample_blur_4_frag_lph	cand=0 vertex=downsample_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2180	P	QuartzCore	narrow_blur_7_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2181	P	QuartzCore	narrow_blur_7_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2182	P	QuartzCore	narrow_blur_7_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2204	P	QuartzCore	narrow_blur_11_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2205	P	QuartzCore	narrow_blur_11_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2206	P	QuartzCore	narrow_blur_11_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2228	P	QuartzCore	narrow_blur_15_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2229	P	QuartzCore	narrow_blur_15_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2230	P	QuartzCore	narrow_blur_15_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2252	P	QuartzCore	narrow_blur_19_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2253	P	QuartzCore	narrow_blur_19_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2254	P	QuartzCore	narrow_blur_19_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2276	P	QuartzCore	narrow_blur_23_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2277	P	QuartzCore	narrow_blur_23_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2278	P	QuartzCore	narrow_blur_23_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2300	P	QuartzCore	narrow_blur_27_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2301	P	QuartzCore	narrow_blur_27_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2302	P	QuartzCore	narrow_blur_27_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2324	P	QuartzCore	single_pass_blur_3_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2325	P	QuartzCore	single_pass_blur_3_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2326	P	QuartzCore	single_pass_blur_3_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2348	P	QuartzCore	variable_blur_downsample_frag_lph	cand=0 vertex=variable_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+2349	P	QuartzCore	variable_blur_downsample_frag_lph	cand=0 vertex=variable_blur_vert_lph none 115:1	PIPE OK	RUN -	
+2350	P	QuartzCore	variable_blur_downsample_frag_lph	cand=0 vertex=variable_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2372	P	QuartzCore	variable_blur_frag_lph	cand=0 vertex=variable_blur_vert_lph none 80:1	PIPE OK	RUN OK	
+2373	P	QuartzCore	variable_blur_frag_lph	cand=0 vertex=variable_blur_vert_lph none 115:1	PIPE OK	RUN -	
+2374	P	QuartzCore	variable_blur_frag_lph	cand=0 vertex=variable_blur_vert_lph none 80:0	PIPE OK	RUN -	
+2396	P	QuartzCore	axial_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2397	P	QuartzCore	axial_shading_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2398	P	QuartzCore	axial_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2420	P	QuartzCore	radial_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2421	P	QuartzCore	radial_shading_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2422	P	QuartzCore	radial_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2444	P	QuartzCore	radial_complex_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2445	P	QuartzCore	radial_complex_shading_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2446	P	QuartzCore	radial_complex_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2468	P	QuartzCore	conic_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2469	P	QuartzCore	conic_shading_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2470	P	QuartzCore	conic_shading_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2492	P	QuartzCore	chromatic_aberration_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2493	P	QuartzCore	chromatic_aberration_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2494	P	QuartzCore	chromatic_aberration_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2516	P	QuartzCore	alpha_smooth_threshold_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2517	P	QuartzCore	alpha_smooth_threshold_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2518	P	QuartzCore	alpha_smooth_threshold_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2540	P	QuartzCore	alpha_threshold_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2541	P	QuartzCore	alpha_threshold_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2542	P	QuartzCore	alpha_threshold_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2564	P	QuartzCore	home_affordance_base_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2565	P	QuartzCore	home_affordance_base_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2566	P	QuartzCore	home_affordance_base_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2588	P	QuartzCore	simple_rim_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2589	P	QuartzCore	simple_rim_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2590	P	QuartzCore	simple_rim_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2612	P	QuartzCore	brim_init_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2613	P	QuartzCore	brim_init_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2614	P	QuartzCore	brim_init_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2636	P	QuartzCore	brim_jump_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2637	P	QuartzCore	brim_jump_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2638	P	QuartzCore	brim_jump_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2660	P	QuartzCore	brim_outline_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2661	P	QuartzCore	brim_outline_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2662	P	QuartzCore	brim_outline_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2684	P	QuartzCore	rim_outline_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2685	P	QuartzCore	rim_outline_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2686	P	QuartzCore	rim_outline_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2708	P	QuartzCore	edr_scale_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2709	P	QuartzCore	edr_scale_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2710	P	QuartzCore	edr_scale_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2732	P	QuartzCore	path_cubic_frag_lph	cand=0 vertex=path_cubic_vert_0_lph none 80:1	PIPE OK	RUN OK	
+2733	P	QuartzCore	path_cubic_frag_lph	cand=0 vertex=path_cubic_vert_0_lph none 115:1	PIPE OK	RUN -	
+2734	P	QuartzCore	path_cubic_frag_lph	cand=0 vertex=path_cubic_vert_0_lph none 80:0	PIPE OK	RUN -	
+2756	P	QuartzCore	path_rect_frag_lph	cand=0 vertex=path_rect_vert_lph none 80:1	PIPE OK	RUN OK	
+2757	P	QuartzCore	path_rect_frag_lph	cand=0 vertex=path_rect_vert_lph none 115:1	PIPE OK	RUN -	
+2758	P	QuartzCore	path_rect_frag_lph	cand=0 vertex=path_rect_vert_lph none 80:0	PIPE OK	RUN -	
+2780	P	QuartzCore	path_stroke_line_frag_lph	cand=0 vertex=path_stroke_line_vert_lph none 80:1	PIPE OK	RUN OK	
+2781	P	QuartzCore	path_stroke_line_frag_lph	cand=0 vertex=path_stroke_line_vert_lph none 115:1	PIPE OK	RUN -	
+2782	P	QuartzCore	path_stroke_line_frag_lph	cand=0 vertex=path_stroke_line_vert_lph none 80:0	PIPE OK	RUN -	
+2804	P	QuartzCore	path_stroke_curve_frag_lph	cand=0 vertex=path_stroke_curve_vert_lph none 80:1	PIPE OK	RUN OK	
+2805	P	QuartzCore	path_stroke_curve_frag_lph	cand=0 vertex=path_stroke_curve_vert_lph none 115:1	PIPE OK	RUN -	
+2806	P	QuartzCore	path_stroke_curve_frag_lph	cand=0 vertex=path_stroke_curve_vert_lph none 80:0	PIPE OK	RUN -	
+2828	P	QuartzCore	path_stroke_miter_join_frag_lph	cand=0 vertex=path_stroke_miter_join_vert_lph none 80:1	PIPE OK	RUN OK	
+2829	P	QuartzCore	path_stroke_miter_join_frag_lph	cand=0 vertex=path_stroke_miter_join_vert_lph none 115:1	PIPE OK	RUN -	
+2830	P	QuartzCore	path_stroke_miter_join_frag_lph	cand=0 vertex=path_stroke_miter_join_vert_lph none 80:0	PIPE OK	RUN -	
+2852	P	QuartzCore	path_stroke_round_join_frag_lph	cand=0 vertex=path_stroke_round_join_vert_lph none 80:1	PIPE OK	RUN OK	
+2853	P	QuartzCore	path_stroke_round_join_frag_lph	cand=0 vertex=path_stroke_round_join_vert_lph none 115:1	PIPE OK	RUN -	
+2854	P	QuartzCore	path_stroke_round_join_frag_lph	cand=0 vertex=path_stroke_round_join_vert_lph none 80:0	PIPE OK	RUN -	
+2876	P	QuartzCore	path_clear_frag_lph	cand=0 vertex=path_cubic_vert_0_lph none 80:1	PIPE OK	RUN OK	
+2877	P	QuartzCore	path_clear_frag_lph	cand=0 vertex=path_cubic_vert_0_lph none 115:1	PIPE OK	RUN -	
+2878	P	QuartzCore	path_clear_frag_lph	cand=0 vertex=path_cubic_vert_0_lph none 80:0	PIPE OK	RUN -	
+2900	P	QuartzCore	path_blit_frag_lph	cand=0 vertex=path_blit_vert_lph none 80:1	PIPE OK	RUN OK	(3 attachments for [[color(n)]]) 
+2901	P	QuartzCore	path_blit_frag_lph	cand=0 vertex=path_blit_vert_lph none 115:1	PIPE OK	RUN -	
+2902	P	QuartzCore	path_blit_frag_lph	cand=0 vertex=path_blit_vert_lph none 80:0	PIPE OK	RUN -	
+2924	P	QuartzCore	path_blit_frag_eo_lph	cand=0 vertex=path_blit_vert_lph none 80:1	PIPE OK	RUN OK	(3 attachments for [[color(n)]]) 
+2925	P	QuartzCore	path_blit_frag_eo_lph	cand=0 vertex=path_blit_vert_lph none 115:1	PIPE OK	RUN -	
+2926	P	QuartzCore	path_blit_frag_eo_lph	cand=0 vertex=path_blit_vert_lph none 80:0	PIPE OK	RUN -	
+2948	P	QuartzCore	buffer_image_blit_frag_lph	cand=0 vertex=buffer_image_blit_vert_lph none 80:1	PIPE OK	RUN OK	
+2949	P	QuartzCore	buffer_image_blit_frag_lph	cand=0 vertex=buffer_image_blit_vert_lph none 115:1	PIPE OK	RUN -	
+2950	P	QuartzCore	buffer_image_blit_frag_lph	cand=0 vertex=buffer_image_blit_vert_lph none 80:0	PIPE OK	RUN -	
+2972	P	QuartzCore	attachment_clear_frag_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+2973	P	QuartzCore	attachment_clear_frag_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+2974	P	QuartzCore	attachment_clear_frag_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+2996	P	QuartzCore	inplace_copy_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : std_vert0_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+2999	P	QuartzCore	inplace_copy_lph	cand=1 vertex=std_vert1_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : std_vert1_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3002	P	QuartzCore	inplace_copy_lph	cand=2 vertex=std_vert2_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : std_vert2_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3005	P	QuartzCore	inplace_copy_lph	cand=3 vertex=image_rect_blit_vert_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : image_rect_blit_vert_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3008	P	QuartzCore	inplace_copy_lph	cand=4 vertex=upsample_vert_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : upsample_vert_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3011	P	QuartzCore	inplace_copy_lph	cand=5 vertex=downsample_blur_vert_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : downsample_blur_vert_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3014	P	QuartzCore	inplace_copy_lph	cand=6 vertex=asg_vert_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : asg_vert_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3017	P	QuartzCore	inplace_copy_lph	cand=7 vertex=variable_blur_vert_lph none 80:1	PIPE FAIL	RUN -	(candidate) render pipeline : variable_blur_vert_lph + inplace_copy_lph: nvg_s3_graphics_pipeline 1000297000: pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 3 colors 1 format 44 depth 0 stencil 0 dynamic 18 stagef (1000297000)
+3020	P	QuartzCore	stroke_line_frag_lph	cand=0 vertex=stroke_line_vert_lph none 80:1	PIPE OK	RUN OK	
+3021	P	QuartzCore	stroke_line_frag_lph	cand=0 vertex=stroke_line_vert_lph none 115:1	PIPE OK	RUN -	
+3022	P	QuartzCore	stroke_line_frag_lph	cand=0 vertex=stroke_line_vert_lph none 80:0	PIPE OK	RUN -	
+3044	P	QuartzCore	stroke_arc_frag_lph	cand=0 vertex=stroke_line_vert_lph none 80:1	PIPE OK	RUN OK	
+3045	P	QuartzCore	stroke_arc_frag_lph	cand=0 vertex=stroke_line_vert_lph none 115:1	PIPE OK	RUN -	
+3046	P	QuartzCore	stroke_arc_frag_lph	cand=0 vertex=stroke_line_vert_lph none 80:0	PIPE OK	RUN -	
+3068	P	QuartzCore	apply_apl_dimming_lph	cand=0 vertex=std_vert0_lph none 80:1	PIPE OK	RUN OK	
+3069	P	QuartzCore	apply_apl_dimming_lph	cand=0 vertex=std_vert0_lph none 115:1	PIPE OK	RUN -	
+3070	P	QuartzCore	apply_apl_dimming_lph	cand=0 vertex=std_vert0_lph none 80:0	PIPE OK	RUN -	
+3092	P	QuartzCore	image_rect_blit_frag_lph	cand=0 vertex=image_rect_blit_vert_lph none 80:1	PIPE OK	RUN OK	
+3093	P	QuartzCore	image_rect_blit_frag_lph	cand=0 vertex=image_rect_blit_vert_lph none 115:1	PIPE OK	RUN -	
+3094	P	QuartzCore	image_rect_blit_frag_lph	cand=0 vertex=image_rect_blit_vert_lph none 80:0	PIPE OK	RUN -	
+3116	P	QuartzCore	read_surf_frag	cand=0 vertex=read_surf_vert none 80:1	PIPE OK	RUN OK	
+3117	P	QuartzCore	read_surf_frag	cand=0 vertex=read_surf_vert none 115:1	PIPE OK	RUN -	
+3118	P	QuartzCore	read_surf_frag	cand=0 vertex=read_surf_vert none 80:0	PIPE OK	RUN -	
+3173	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:1	PIPE OK	RUN OK	
+3174	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex zero 115:1	PIPE OK	RUN -	
+3175	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:0	PIPE OK	RUN -	
+3176	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:1	PIPE OK	RUN -	
+3177	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex ones 115:1	PIPE OK	RUN -	
+3178	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:0	PIPE OK	RUN -	
+3179	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 80:1	PIPE OK	RUN -	
+3180	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 115:1	PIPE OK	RUN -	
+3181	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 80:0	PIPE OK	RUN -	
+3182	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 80:1	PIPE OK	RUN -	
+3183	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 115:1	PIPE OK	RUN -	
+3184	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 80:0	PIPE OK	RUN -	
+3185	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 80:1	PIPE OK	RUN -	
+3186	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 115:1	PIPE OK	RUN -	
+3187	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 80:0	PIPE OK	RUN -	
+3188	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 80:1	PIPE OK	RUN -	
+3189	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 115:1	PIPE OK	RUN -	
+3190	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 80:0	PIPE OK	RUN -	
+3191	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 80:1	PIPE OK	RUN -	
+3192	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 115:1	PIPE OK	RUN -	
+3193	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 80:0	PIPE OK	RUN -	
+3194	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 80:1	PIPE OK	RUN -	
+3195	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 115:1	PIPE OK	RUN -	
+3196	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 80:0	PIPE OK	RUN -	
+3197	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 80:1	PIPE OK	RUN -	
+3198	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 115:1	PIPE OK	RUN -	
+3199	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 80:0	PIPE OK	RUN -	
+3200	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_34 80:1	PIPE OK	RUN -	
+3201	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_34 115:1	PIPE OK	RUN -	
+3202	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_34 80:0	PIPE OK	RUN -	
+3203	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_46 80:1	PIPE OK	RUN -	
+3204	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_46 115:1	PIPE OK	RUN -	
+3205	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_46 80:0	PIPE OK	RUN -	
+3206	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_51 80:1	PIPE OK	RUN -	
+3207	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_51 115:1	PIPE OK	RUN -	
+3208	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_51 80:0	PIPE OK	RUN -	
+3209	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_56 80:1	PIPE OK	RUN -	
+3210	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_56 115:1	PIPE OK	RUN -	
+3211	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_56 80:0	PIPE OK	RUN -	
+3212	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_68 80:1	PIPE OK	RUN -	
+3213	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_68 115:1	PIPE OK	RUN -	
+3214	P	SkyLight	ShadowHorizontalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_68 80:0	PIPE OK	RUN -	
+3509	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:1	PIPE OK	RUN OK	
+3510	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex zero 115:1	PIPE OK	RUN -	
+3511	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:0	PIPE OK	RUN -	
+3512	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:1	PIPE OK	RUN -	
+3513	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex ones 115:1	PIPE OK	RUN -	
+3514	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:0	PIPE OK	RUN -	
+3515	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 80:1	PIPE OK	RUN -	
+3516	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 115:1	PIPE OK	RUN -	
+3517	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 80:0	PIPE OK	RUN -	
+3518	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 80:1	PIPE OK	RUN -	
+3519	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 115:1	PIPE OK	RUN -	
+3520	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 80:0	PIPE OK	RUN -	
+3521	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 80:1	PIPE OK	RUN -	
+3522	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 115:1	PIPE OK	RUN -	
+3523	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 80:0	PIPE OK	RUN -	
+3524	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 80:1	PIPE OK	RUN -	
+3525	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 115:1	PIPE OK	RUN -	
+3526	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 80:0	PIPE OK	RUN -	
+3527	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 80:1	PIPE OK	RUN -	
+3528	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 115:1	PIPE OK	RUN -	
+3529	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 80:0	PIPE OK	RUN -	
+3530	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 80:1	PIPE OK	RUN -	
+3531	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 115:1	PIPE OK	RUN -	
+3532	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 80:0	PIPE OK	RUN -	
+3533	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 80:1	PIPE OK	RUN -	
+3534	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 115:1	PIPE OK	RUN -	
+3535	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 80:0	PIPE OK	RUN -	
+3536	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_34 80:1	PIPE OK	RUN -	
+3537	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_34 115:1	PIPE OK	RUN -	
+3538	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_34 80:0	PIPE OK	RUN -	
+3539	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_46 80:1	PIPE OK	RUN -	
+3540	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_46 115:1	PIPE OK	RUN -	
+3541	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_46 80:0	PIPE OK	RUN -	
+3542	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_51 80:1	PIPE OK	RUN -	
+3543	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_51 115:1	PIPE OK	RUN -	
+3544	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_51 80:0	PIPE OK	RUN -	
+3545	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_56 80:1	PIPE OK	RUN -	
+3546	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_56 115:1	PIPE OK	RUN -	
+3547	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_56 80:0	PIPE OK	RUN -	
+3548	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_68 80:1	PIPE OK	RUN -	
+3549	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_68 115:1	PIPE OK	RUN -	
+3550	P	SkyLight	ShadowVerticalBlurFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_68 80:0	PIPE OK	RUN -	
+3845	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:1	PIPE OK	RUN OK	
+3846	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex zero 115:1	PIPE OK	RUN -	
+3847	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:0	PIPE OK	RUN -	
+3848	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:1	PIPE OK	RUN -	
+3849	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex ones 115:1	PIPE OK	RUN -	
+3850	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:0	PIPE OK	RUN -	
+3851	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 80:1	PIPE OK	RUN -	
+3852	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 115:1	PIPE OK	RUN -	
+3853	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_horizontal 80:0	PIPE OK	RUN -	
+3854	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_0 80:1	PIPE OK	RUN -	
+3855	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_0 115:1	PIPE OK	RUN -	
+3856	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_0 80:0	PIPE OK	RUN -	
+3857	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_1 80:1	PIPE OK	RUN -	
+3858	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_1 115:1	PIPE OK	RUN -	
+3859	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_1 80:0	PIPE OK	RUN -	
+3860	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_2 80:1	PIPE OK	RUN -	
+3861	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_2 115:1	PIPE OK	RUN -	
+3862	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_2 80:0	PIPE OK	RUN -	
+3863	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_3 80:1	PIPE OK	RUN -	
+3864	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_3 115:1	PIPE OK	RUN -	
+3865	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_3 80:0	PIPE OK	RUN -	
+3866	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_4 80:1	PIPE OK	RUN -	
+3867	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_4 115:1	PIPE OK	RUN -	
+3868	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_inner_rim_radius_4 80:0	PIPE OK	RUN -	
+3869	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 80:1	PIPE OK	RUN -	
+3870	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 115:1	PIPE OK	RUN -	
+3871	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_0 80:0	PIPE OK	RUN -	
+3872	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 80:1	PIPE OK	RUN -	
+3873	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 115:1	PIPE OK	RUN -	
+3874	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_102 80:0	PIPE OK	RUN -	
+3875	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 80:1	PIPE OK	RUN -	
+3876	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 115:1	PIPE OK	RUN -	
+3877	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_112 80:0	PIPE OK	RUN -	
+3878	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 80:1	PIPE OK	RUN -	
+3879	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 115:1	PIPE OK	RUN -	
+3880	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_12 80:0	PIPE OK	RUN -	
+3881	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 80:1	PIPE OK	RUN -	
+3882	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 115:1	PIPE OK	RUN -	
+3883	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_23 80:0	PIPE OK	RUN -	
+3884	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 80:1	PIPE OK	RUN -	
+3885	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 115:1	PIPE OK	RUN -	
+3886	P	SkyLight	ShadowVerticalBlurRGBAFragment	cand=0 vertex=SimpleTextureLightingVertex only:is_radius_eq_24 80:0	PIPE OK	RUN -	
+4181	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex zero 80:1	PIPE OK	RUN OK	
+4182	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex zero 115:1	PIPE OK	RUN -	
+4183	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex zero 80:0	PIPE OK	RUN -	
+4184	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex ones 80:1	PIPE OK	RUN -	
+4185	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex ones 115:1	PIPE OK	RUN -	
+4186	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex ones 80:0	PIPE OK	RUN -	
+4187	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_cc 80:1	PIPE OK	RUN -	
+4188	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_cc 115:1	PIPE OK	RUN -	
+4189	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_cc 80:0	PIPE OK	RUN -	
+4190	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_pcc 80:1	PIPE OK	RUN -	
+4191	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_pcc 115:1	PIPE OK	RUN -	
+4192	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_pcc 80:0	PIPE OK	RUN -	
+4193	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down2x 80:1	PIPE OK	RUN -	
+4194	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down2x 115:1	PIPE OK	RUN -	
+4195	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down2x 80:0	PIPE OK	RUN -	
+4196	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down3x 80:1	PIPE OK	RUN -	
+4197	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down3x 115:1	PIPE OK	RUN -	
+4198	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down3x 80:0	PIPE OK	RUN -	
+4199	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down4x 80:1	PIPE OK	RUN -	
+4200	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down4x 115:1	PIPE OK	RUN -	
+4201	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down4x 80:0	PIPE OK	RUN -	
+4202	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_up 80:1	PIPE OK	RUN -	
+4203	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_up 115:1	PIPE OK	RUN -	
+4204	P	SkyLight	UberResampleLanczosFragmentBGRA	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_up 80:0	PIPE OK	RUN -	
+4376	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex zero 80:1	PIPE OK	RUN OK	
+4377	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex zero 115:1	PIPE OK	RUN -	
+4378	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex zero 80:0	PIPE OK	RUN -	
+4379	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex ones 80:1	PIPE OK	RUN -	
+4380	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex ones 115:1	PIPE OK	RUN -	
+4381	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex ones 80:0	PIPE OK	RUN -	
+4382	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_cc 80:1	PIPE OK	RUN -	
+4383	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_cc 115:1	PIPE OK	RUN -	
+4384	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_cc 80:0	PIPE OK	RUN -	
+4385	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_pcc 80:1	PIPE OK	RUN -	
+4386	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_pcc 115:1	PIPE OK	RUN -	
+4387	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_pcc 80:0	PIPE OK	RUN -	
+4388	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down2x 80:1	PIPE OK	RUN -	
+4389	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down2x 115:1	PIPE OK	RUN -	
+4390	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down2x 80:0	PIPE OK	RUN -	
+4391	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down3x 80:1	PIPE OK	RUN -	
+4392	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down3x 115:1	PIPE OK	RUN -	
+4393	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down3x 80:0	PIPE OK	RUN -	
+4394	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down4x 80:1	PIPE OK	RUN -	
+4395	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down4x 115:1	PIPE OK	RUN -	
+4396	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_down4x 80:0	PIPE OK	RUN -	
+4397	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_up 80:1	PIPE OK	RUN -	
+4398	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_up 115:1	PIPE OK	RUN -	
+4399	P	SkyLight	UberResampleLanczosFragmentYCbCr	cand=0 vertex=SimpleTextureLightingVertex only:enable_rescale_up 80:0	PIPE OK	RUN -	
+4571	P	SkyLight	ColorFillYCbCr	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+4572	P	SkyLight	ColorFillYCbCr	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+4573	P	SkyLight	ColorFillYCbCr	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+4601	P	SkyLight	ColorFillYCbCr_ChromaOnly	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+4602	P	SkyLight	ColorFillYCbCr_ChromaOnly	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+4603	P	SkyLight	ColorFillYCbCr_ChromaOnly	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+4631	P	SkyLight	InPlaceAlphaUnpremultiply	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+4632	P	SkyLight	InPlaceAlphaUnpremultiply	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+4633	P	SkyLight	InPlaceAlphaUnpremultiply	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+4661	P	SkyLight	InPlaceSover	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+4662	P	SkyLight	InPlaceSover	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+4663	P	SkyLight	InPlaceSover	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+4691	P	SkyLight	InPlaceColorOrClampEDR	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+4692	P	SkyLight	InPlaceColorOrClampEDR	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+4693	P	SkyLight	InPlaceColorOrClampEDR	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+4721	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex zero 80:1	PIPE OK	RUN OK	
+4722	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex zero 115:1	PIPE OK	RUN -	
+4723	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex zero 80:0	PIPE OK	RUN -	
+4724	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex ones 80:1	PIPE OK	RUN -	
+4725	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex ones 115:1	PIPE OK	RUN -	
+4726	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex ones 80:0	PIPE OK	RUN -	
+4727	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_bright 80:1	PIPE OK	RUN -	
+4728	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_bright 115:1	PIPE OK	RUN -	
+4729	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_bright 80:0	PIPE OK	RUN -	
+4730	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_cc 80:1	PIPE OK	RUN -	
+4731	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_cc 115:1	PIPE OK	RUN -	
+4732	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_cc 80:0	PIPE OK	RUN -	
+4733	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_fade 80:1	PIPE OK	RUN -	
+4734	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_fade 115:1	PIPE OK	RUN -	
+4735	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_fade 80:0	PIPE OK	RUN -	
+4736	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_hdr 80:1	PIPE OK	RUN -	
+4737	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_hdr 115:1	PIPE OK	RUN -	
+4738	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_hdr 80:0	PIPE OK	RUN -	
+4739	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_invert 80:1	PIPE OK	RUN -	
+4740	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_invert 115:1	PIPE OK	RUN -	
+4741	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_invert 80:0	PIPE OK	RUN -	
+4742	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_noise 80:1	PIPE OK	RUN -	
+4743	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_noise 115:1	PIPE OK	RUN -	
+4744	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_noise 80:0	PIPE OK	RUN -	
+4745	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_pcc 80:1	PIPE OK	RUN -	
+4746	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_pcc 115:1	PIPE OK	RUN -	
+4747	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_pcc 80:0	PIPE OK	RUN -	
+4748	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_rotbox 80:1	PIPE OK	RUN -	
+4749	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_rotbox 115:1	PIPE OK	RUN -	
+4750	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:enable_rotbox 80:0	PIPE OK	RUN -	
+4751	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:flattened_above 80:1	PIPE OK	RUN -	
+4752	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:flattened_above 115:1	PIPE OK	RUN -	
+4753	P	SkyLight	BlurComposite	cand=0 vertex=BlurCompositeVertex only:flattened_above 80:0	PIPE OK	RUN -	
+4988	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex zero 80:1	PIPE OK	RUN OK	
+4989	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex zero 115:1	PIPE OK	RUN -	
+4990	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex zero 80:0	PIPE OK	RUN -	
+4991	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex ones 80:1	PIPE OK	RUN -	
+4992	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex ones 115:1	PIPE OK	RUN -	
+4993	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex ones 80:0	PIPE OK	RUN -	
+4994	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:debug_even_tile_id 80:1	PIPE OK	RUN -	
+4995	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:debug_even_tile_id 115:1	PIPE OK	RUN -	
+4996	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:debug_even_tile_id 80:0	PIPE OK	RUN -	
+4997	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_bright 80:1	PIPE OK	RUN -	
+4998	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_bright 115:1	PIPE OK	RUN -	
+4999	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_bright 80:0	PIPE OK	RUN -	
+5000	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_cc 80:1	PIPE OK	RUN -	
+5001	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_cc 115:1	PIPE OK	RUN -	
+5002	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_cc 80:0	PIPE OK	RUN -	
+5003	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_const_alpha 80:1	PIPE OK	RUN -	
+5004	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_const_alpha 115:1	PIPE OK	RUN -	
+5005	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_const_alpha 80:0	PIPE OK	RUN -	
+5006	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_debug_color 80:1	PIPE OK	RUN -	
+5007	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_debug_color 115:1	PIPE OK	RUN -	
+5008	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_debug_color 80:0	PIPE OK	RUN -	
+5009	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_fade 80:1	PIPE OK	RUN -	
+5010	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_fade 115:1	PIPE OK	RUN -	
+5011	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_fade 80:0	PIPE OK	RUN -	
+5012	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_hdr 80:1	PIPE OK	RUN -	
+5013	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_hdr 115:1	PIPE OK	RUN -	
+5014	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_hdr 80:0	PIPE OK	RUN -	
+5015	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_invert 80:1	PIPE OK	RUN -	
+5016	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_invert 115:1	PIPE OK	RUN -	
+5017	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_invert 80:0	PIPE OK	RUN -	
+5018	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_mesh 80:1	PIPE OK	RUN -	
+5019	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_mesh 115:1	PIPE OK	RUN -	
+5020	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_mesh 80:0	PIPE OK	RUN -	
+5021	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_noise 80:1	PIPE OK	RUN -	
+5022	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_noise 115:1	PIPE OK	RUN -	
+5023	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_noise 80:0	PIPE OK	RUN -	
+5024	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_pcc 80:1	PIPE OK	RUN -	
+5025	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_pcc 115:1	PIPE OK	RUN -	
+5026	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_pcc 80:0	PIPE OK	RUN -	
+5027	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_rotbox 80:1	PIPE OK	RUN -	
+5028	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_rotbox 115:1	PIPE OK	RUN -	
+5029	P	SkyLight	UberCompositeFragment	cand=0 vertex=UberCompositeVertex only:enable_rotbox 80:0	PIPE OK	RUN -	
+5324	P	SkyLight	GroupFadeTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5325	P	SkyLight	GroupFadeTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5326	P	SkyLight	GroupFadeTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5354	P	SkyLight	AlphaTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5355	P	SkyLight	AlphaTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5356	P	SkyLight	AlphaTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5384	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:1	PIPE OK	RUN OK	
+5385	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex zero 115:1	PIPE OK	RUN -	
+5386	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex zero 80:0	PIPE OK	RUN -	
+5387	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:1	PIPE OK	RUN -	
+5388	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex ones 115:1	PIPE OK	RUN -	
+5389	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex ones 80:0	PIPE OK	RUN -	
+5390	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_fade 80:1	PIPE OK	RUN -	
+5391	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_fade 115:1	PIPE OK	RUN -	
+5392	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_fade 80:0	PIPE OK	RUN -	
+5393	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_hdr 80:1	PIPE OK	RUN -	
+5394	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_hdr 115:1	PIPE OK	RUN -	
+5395	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_hdr 80:0	PIPE OK	RUN -	
+5396	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_noise 80:1	PIPE OK	RUN -	
+5397	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_noise 115:1	PIPE OK	RUN -	
+5398	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_noise 80:0	PIPE OK	RUN -	
+5399	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_rgba_shadow 80:1	PIPE OK	RUN -	
+5400	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_rgba_shadow 115:1	PIPE OK	RUN -	
+5401	P	SkyLight	ShadowCompositeFragment	cand=0 vertex=SimpleTextureLightingVertex only:enable_rgba_shadow 80:0	PIPE OK	RUN -	
+5531	P	SkyLight	fragmentShaderWarp	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5532	P	SkyLight	fragmentShaderWarp	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5533	P	SkyLight	fragmentShaderWarp	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5561	P	SkyLight	SimpleTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5562	P	SkyLight	SimpleTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5563	P	SkyLight	SimpleTextureFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5591	P	SkyLight	SimpleTextureScaleToSDRFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5592	P	SkyLight	SimpleTextureScaleToSDRFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5593	P	SkyLight	SimpleTextureScaleToSDRFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5621	P	SkyLight	SimpleTextureFragmentUV	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5622	P	SkyLight	SimpleTextureFragmentUV	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5623	P	SkyLight	SimpleTextureFragmentUV	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5651	P	SkyLight	SimpleTextureTintFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5652	P	SkyLight	SimpleTextureTintFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5653	P	SkyLight	SimpleTextureTintFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5681	P	SkyLight	SimpleTextureLightingFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5682	P	SkyLight	SimpleTextureLightingFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5683	P	SkyLight	SimpleTextureLightingFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5711	P	SkyLight	SimpleColorFragment	cand=0 vertex=SimpleColorVertex none 80:1	PIPE OK	RUN OK	
+5712	P	SkyLight	SimpleColorFragment	cand=0 vertex=SimpleColorVertex none 115:1	PIPE OK	RUN -	
+5713	P	SkyLight	SimpleColorFragment	cand=0 vertex=SimpleColorVertex none 80:0	PIPE OK	RUN -	
+5741	P	SkyLight	SimpleGrayscale	cand=0 vertex=SimpleVertexShadow none 80:1	PIPE OK	RUN OK	
+5742	P	SkyLight	SimpleGrayscale	cand=0 vertex=SimpleVertexShadow none 115:1	PIPE OK	RUN -	
+5743	P	SkyLight	SimpleGrayscale	cand=0 vertex=SimpleVertexShadow none 80:0	PIPE OK	RUN -	
+5771	P	SkyLight	RippleFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:1	PIPE OK	RUN OK	
+5772	P	SkyLight	RippleFragment	cand=0 vertex=SimpleTextureLightingVertex none 115:1	PIPE OK	RUN -	
+5773	P	SkyLight	RippleFragment	cand=0 vertex=SimpleTextureLightingVertex none 80:0	PIPE OK	RUN -	
+5816	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph zero	PIPE OK	RUN OK	
+5817	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph ones	PIPE OK	RUN -	
+5818	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph two	PIPE OK	RUN -	
+5819	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_base_color	PIPE OK	RUN -	
+5820	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_clamp_color	PIPE OK	RUN -	
+5821	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_color_opaque0	PIPE OK	RUN -	
+5822	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_color_opaque1	PIPE OK	RUN -	
+5823	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_debug_xr	PIPE OK	RUN -	
+5824	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_extended_range	PIPE OK	RUN -	
+5825	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_framebuffer_fetch	PIPE OK	RUN -	
+5826	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_generic	PIPE OK	RUN -	
+5827	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_has_asg_77_weights	PIPE OK	RUN -	
+5828	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_has_attachment_0	PIPE OK	RUN -	
+5829	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_has_attachment_1	PIPE OK	RUN -	
+5830	V	QuartzCore	fixed_vert_lph_gen	fragment=fixed_frag_lph_cph only:fc_has_attachment_2	PIPE OK	RUN -	
+5846	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph zero	PIPE OK	RUN OK	
+5847	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph ones	PIPE OK	RUN -	
+5848	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph two	PIPE OK	RUN -	
+5849	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_base_color	PIPE OK	RUN -	
+5850	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_clamp_color	PIPE OK	RUN -	
+5851	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_color_opaque0	PIPE OK	RUN -	
+5852	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_color_opaque1	PIPE OK	RUN -	
+5853	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_debug_xr	PIPE OK	RUN -	
+5854	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_extended_range	PIPE OK	RUN -	
+5855	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_framebuffer_fetch	PIPE OK	RUN -	
+5856	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_generic	PIPE OK	RUN -	
+5857	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_has_asg_77_weights	PIPE OK	RUN -	
+5858	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_has_attachment_0	PIPE OK	RUN -	
+5859	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_has_attachment_1	PIPE OK	RUN -	
+5860	V	QuartzCore	fixed_vert_lpf_gen	fragment=fixed_frag_lph_cph only:fc_has_attachment_2	PIPE OK	RUN -	
+5862	V	QuartzCore	std_vert1_lpf	fragment=upsample_frag_lpf none	PIPE OK	RUN OK	
+5863	V	QuartzCore	std_vert2_lpf	fragment=upsample_frag_lpf none	PIPE OK	RUN OK	
+5869	V	QuartzCore	path_cubic_vert_1_lpf	fragment=upsample_frag_lpf none	PIPE OK	RUN OK	
+5872	V	QuartzCore	path_stroke_curve_vert_lpf	fragment=path_stroke_curve_frag_lpf none	PIPE OK	RUN OK	
+5880	V	QuartzCore	std_vert1_lph	fragment=upsample_frag_lph none	PIPE OK	RUN OK	
+5881	V	QuartzCore	std_vert2_lph	fragment=upsample_frag_lph none	PIPE OK	RUN OK	
+5887	V	QuartzCore	path_cubic_vert_1_lph	fragment=upsample_frag_lph none	PIPE OK	RUN OK	
+5940	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment zero	PIPE OK	RUN OK	
+5941	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment ones	PIPE OK	RUN -	
+5942	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_horizontal	PIPE OK	RUN -	
+5943	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_0	PIPE OK	RUN -	
+5944	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_102	PIPE OK	RUN -	
+5945	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_112	PIPE OK	RUN -	
+5946	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_12	PIPE OK	RUN -	
+5947	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_23	PIPE OK	RUN -	
+5948	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_24	PIPE OK	RUN -	
+5949	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_34	PIPE OK	RUN -	
+5950	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_46	PIPE OK	RUN -	
+5951	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_51	PIPE OK	RUN -	
+5952	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_56	PIPE OK	RUN -	
+5953	V	SkyLight	vertexShaderWarp	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_68	PIPE OK	RUN -	
+5982	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment zero	PIPE OK	RUN OK	
+5983	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment ones	PIPE OK	RUN -	
+5984	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_horizontal	PIPE OK	RUN -	
+5985	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_0	PIPE OK	RUN -	
+5986	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_102	PIPE OK	RUN -	
+5987	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_112	PIPE OK	RUN -	
+5988	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_12	PIPE OK	RUN -	
+5989	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_23	PIPE OK	RUN -	
+5990	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_24	PIPE OK	RUN -	
+5991	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_34	PIPE OK	RUN -	
+5992	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_46	PIPE OK	RUN -	
+5993	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_51	PIPE OK	RUN -	
+5994	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_56	PIPE OK	RUN -	
+5995	V	SkyLight	SimpleVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_68	PIPE OK	RUN -	
+5996	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment zero	PIPE OK	RUN OK	
+5997	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment ones	PIPE OK	RUN -	
+5998	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_horizontal	PIPE OK	RUN -	
+5999	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_0	PIPE OK	RUN -	
+6000	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_102	PIPE OK	RUN -	
+6001	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_112	PIPE OK	RUN -	
+6002	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_12	PIPE OK	RUN -	
+6003	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_23	PIPE OK	RUN -	
+6004	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_24	PIPE OK	RUN -	
+6005	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_34	PIPE OK	RUN -	
+6006	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_46	PIPE OK	RUN -	
+6007	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_51	PIPE OK	RUN -	
+6008	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_56	PIPE OK	RUN -	
+6009	V	SkyLight	SimpleMeshVertex	fragment=ShadowHorizontalBlurFragment only:is_radius_eq_68	PIPE OK	RUN -	

@@ -1,0 +1,6 @@
+CHECK FAIL ACC PerformanceStatistics y ritmo de telemetría — utilization reads 945 -> 948;       "PerformanceStatistics" = {"Temperature(C)"=0x2b,"vramFreeBytes"=0x166f90000,"vramUsedBytes"=0x7dfd0000}
+CHECK PASS ACC Captura / screen sharing — screencapture 1920 1080 (2182607 bytes); Isaac's list: look at acc-capture.png
+CHECK PASS ACC Desalojo de residencia — NVG_PAGEABLE=1 MetalTest in diario-20261215-005607
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK PASS ACC Estabilidad en uso largo (0 Xid) — 0 Xid since boot, WindowServer up 16:08
+CHECK SKIP ACC Superficies multiplano (nv12 plano 1) — no nvgmetal_present + NVGMetal.bundle in /Users/ike/xnu-nvg-work/wt-diario/build/final/nvgmetal (NVGMETAL_DIR)

@@ -1,0 +1,525 @@
+2026-12-15 01:02:20.164 Df runningboardd[167:385f] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-626 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-626 0>,
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-628 0>
+)}>
+2026-12-15 01:02:20.813 Df Chess[2403:3873] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000b1 object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-15 01:02:20.813 Df Chess[2403:3873] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000b1 object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000
+2026-12-15 01:02:20.814 Df Chess[2403:3873] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:20.869 Df Chess[2403:3873] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:21.216 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 2403 (NVGGL`nvggl_mapped)
+2026-12-15 01:02:21.222 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA -[NSOpenGLContext makeCurrentContext] now goes through NVGGL
+2026-12-15 01:02:21.224 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for Chess, present
+2026-12-15 01:02:21.224 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 2403, NVGGL`nvggl_load)
+2026-12-15 01:02:21.310 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA context without drawable is the app's: NVIDIA's (/System/Applications/Chess.app/Contents/MacOS/Chess); sta
+2026-12-15 01:02:21.315 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA on for Chess (EGL 1.5; drawable size from the CGS surface), present through an IOSurface
+2026-12-15 01:02:21.315 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7fed0f01f000 rend 0x7fecd80b0000, new
+2026-12-15 01:02:21.322 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7fed0f01f000: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-15 01:02:21.322 Df Chess[2403:3861] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:21.367 Df Chess[2403:3861] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #9: NVG_ALLOC64_REFUSED root=0xc1d000b1 parent=0xbeef0004 object=0xd6 class=0xfe params_present=1
+2026-12-15 01:02:21.384 Df Chess[2403:3861] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #11: NVG_FREE_REFUSED root=0xc1d000b1 parent=0xbeef0003 object=0x4110000c errno=22
+2026-12-15 01:02:21.422 Df Chess[2403:3861] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #13: NVG_ALLOC64_REFUSED root=0xc1d000b1 parent=0xbeef0004 object=0xd8 class=0xfe params_present=
+2026-12-15 01:02:21.439 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 30 slots still Apple's: get_tex_parameter_pointerv_APPLE sample_pass pn_trianglesi_ATI pn_trianglesf_ATI e
+2026-12-15 01:02:21.439 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7fed0f01f000 at makeCurrentContext: 944 of 975 GL entries, offscreen, framebuffer 0 at attach; 0x0,
+2026-12-15 01:02:21.492 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7fed0f01f000 rend 0x7fecd80b0000, ours
+2026-12-15 01:02:21.492 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7fed0f01f000: drawable attached, framebuffer 0 is ours now
+2026-12-15 01:02:21.497 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA context without drawable is a system framework's: Apple's (/System/Library/Frameworks/AppKit.framework/Ver
+2026-12-15 01:02:21.497 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7fed0f01f000 rend 0x7fecd80b0000, ours
+2026-12-15 01:02:21.844 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7fed0c889000 rend 0x7fece01c0000, new
+2026-12-15 01:02:21.850 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7fed0c889000: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-15 01:02:21.850 Df Chess[2403:3861] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #15: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:21.852 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7fed0c889000: 0x0 -> 851x828 (viewport (CGS scale set)), 1 samples, color 0x0, depth/st
+2026-12-15 01:02:21.853 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7fed0c889000 at gldAttachDrawable: 944 of 975 GL entries, framebuffer 0 851x828 with depth/stencil,
+2026-12-15 01:02:21.859 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7fed0c889000 rend 0x7fece01c0000, ours
+2026-12-15 01:02:21.879 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7fed0c889000 rend 0x7fece01c0000, ours
+2026-12-15 01:02:21.880 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7fed0c889000: 851x828 -> 1081x828 (CGS 1081x828 x 1), 1 samples, color 0x0, depth/stenc
+2026-12-15 01:02:22.054 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7fed0c889000 rend 0x7fece01c0000, ours
+2026-12-15 01:02:24.920 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fed0c889000 at swap (current CGL 0x7fed0c889000)
+2026-12-15 01:02:24.927 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x116f34337 NVGGL`gldGetVersion | 0x116f3408d NVGGL`gldCreateDevice | 0x116f3415e NVGGL`gldDestroyDevice | 0x11
+2026-12-15 01:02:24.927 Df Chess[2403:3861] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present surface 113 for 0x7fed0c889000: 1081x828, row 4352, 3604480 bytes, block 0xfa, Apple texture compl
+2026-12-15 01:02:24.931 Df runningboardd[167:385c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-720 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-720 0>
+)} lost:{(
+)}>
+2026-12-15 01:02:24.932 Df runningboardd[167:385f] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-722 0>
+)} lost:{(
+)}>
+2026-12-15 01:02:25.000 Df ReportCrash[546:33f8] Parsing corpse data for pid 2403
+2026-12-15 01:02:25.000 Df ReportCrash[546:33f8] proc_name(2403) = [0] <error>
+2026-12-15 01:02:25.023 E  ReportCrash[546:33f8] Unable to extract info plist from binary
+2026-12-15 01:02:30.959 E  ReportCrash[546:33f8] (Symbolication) Footprint changed while analyzing – attempting to adjust more owned unmapped physical footprint than is present in the process by 39403
+2026-12-15 01:02:30.996 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:30.998 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:30.999 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.000 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.000 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.001 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.003 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.004 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.004 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.005 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.006 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.007 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.007 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.008 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.009 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.010 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.011 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.012 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.013 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.014 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.015 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.016 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.017 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.017 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.018 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.019 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.020 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.021 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.021 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.022 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.023 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.024 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.025 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.026 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.027 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.028 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.028 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.029 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.030 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.031 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.032 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.033 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.034 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.035 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.036 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.037 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.038 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.038 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.039 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.040 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.041 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.042 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.042 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.044 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.044 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.045 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.046 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.047 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.047 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.048 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.049 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.050 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.050 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.052 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.053 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.054 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.055 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.056 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.057 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.058 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.059 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.060 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.061 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.061 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.062 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.063 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.064 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.065 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.066 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.066 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.067 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.068 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.069 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.070 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.071 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.072 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.072 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.073 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.074 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.075 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.076 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.077 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.077 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.078 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.079 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.080 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.081 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.081 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.083 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.083 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.084 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.085 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.086 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.087 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.087 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.088 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.091 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.092 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.093 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.094 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.095 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.096 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.136 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.138 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.139 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.139 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.140 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.141 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.142 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.143 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.144 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.144 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.145 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.146 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.146 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.147 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.148 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.149 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.150 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.151 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.151 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.152 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.153 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.154 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.154 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.155 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.155 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.156 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.156 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.157 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.158 E  ReportCrash[546:33f8] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.159 Df ReportCrash[546:33f8] [com.apple.xpc:session] [0x7f7a91eda720] Session created.
+2026-12-15 01:02:31.159 Df ReportCrash[546:33f8] [com.apple.xpc:session] [0x7f7a91eda720] Session created with Mach Service: <private>
+2026-12-15 01:02:31.159 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a91e3e040] activating connection: mach=true listener=false peer=false name=com.apple.diagnosticservicesd
+2026-12-15 01:02:31.159 Df ReportCrash[546:33f8] [com.apple.xpc:session] [0x7f7a91eda720] Session activated
+2026-12-15 01:02:31.166 Df ReportCrash[546:33f8] [com.apple.corediagnostics.diagnostic-intelligence:general] Received response: <private>
+2026-12-15 01:02:31.166 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a91e3e040] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-15 01:02:31.166 Df ReportCrash[546:33f8] [com.apple.xpc:session] [0x7f7a91eda720] Session canceled.
+2026-12-15 01:02:31.166 Df ReportCrash[546:33fe] [com.apple.xpc:session] [0x7f7a91eda720] Disposing of session
+2026-12-15 01:02:31.168 Df ReportCrash[546:33f8] Formulating fatal 309 report for corpse[2403] Chess
+2026-12-15 01:02:31.168 Df ReportCrash[546:33f8] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:31.169 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a91a62640] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-15 01:02:31.170 Df ReportCrash[546:33f8] loadStoreInfo [platform 1] com.apple.Chess from file:///System/Applications/Chess.app/
+2026-12-15 01:02:31.170 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a91afcc50] activating connection: mach=true listener=false peer=false name=com.apple.lsd.advertisingidentifiers
+2026-12-15 01:02:31.171 Df ReportCrash[546:33f8] unable to retrieve storeCohort: <private>
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] maintaining thread qos for (possibly) time-sensitive report
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] (CrashReporterSupport) reading _CRCopyDiagnosticMessagesHistoryValue key ThirdPartyDataSubmit-#3 (stat 0: 157, mode: 100664)
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] [com.apple.osanalytics.preferences:default] ThirdPartyDataSubmitPreference is 0
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] (OSAnalytics) Tagging submission policy as alternate for logtype:309
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a90f4a620] Channel could not return listener port.
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a90f4a620] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a90fdc3d0] activating connection: mach=true listener=false peer=false name=com.apple.osanalytics.osanalyticshelper
+2026-12-15 01:02:31.172 Df ReportCrash[546:33f8] (OSAnalytics) C1. request '309' report service via XPC/osanalyticshelper
+2026-12-15 01:02:31.173 Df ReportCrash[546:33fe] [com.apple.xpc:connection] [0x7f7a938dba20] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f7a90f4a620.peer
+2026-12-15 01:02:31.175 E  ReportCrash[546:33fe] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:31.176 Df ReportCrash[546:33fe] [com.apple.xpc:connection] [0x7f7a938dba20] invalidated because the client process (pid 601) either cancelled the connection or exited
+2026-12-15 01:02:31.176 Df ReportCrash[546:33f8] (OSAnalytics) C6. report request completed: <private>
+2026-12-15 01:02:31.176 Df ReportCrash[546:33f8] (OSAnalytics) client log create type 309 result success: /Users/ike/Library/Logs/DiagnosticReports/Chess-2026-12-15-010231.ips
+2026-12-15 01:02:31.176 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a90f4a620] invalidated after the last release of the connection object
+2026-12-15 01:02:31.176 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a90fdc3d0] invalidated after the last release of the connection object
+2026-12-15 01:02:31.177 Df ReportCrash[546:33f8] loading MetricKit
+2026-12-15 01:02:31.178 A  ReportCrash[546:33f8] (Security) SecKeyVerifySignature
+2026-12-15 01:02:31.178 A  ReportCrash[546:33f8] (Security) SecTrustEvaluateIfNecessary
+2026-12-15 01:02:31.178 Df ReportCrash[546:33f8] [com.apple.securityd:keychain] Enabling System Keychain Always due to platform
+2026-12-15 01:02:31.178 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a9387ccf0] activating connection: mach=true listener=false peer=false name=com.apple.trustd.agent
+2026-12-15 01:02:31.181 E  ReportCrash[546:33f8] [com.apple.metrickit.sourceutilities:] Failed to create bundle record for bundleID com.apple.Chess and error <private>
+2026-12-15 01:02:31.181 A  ReportCrash[546:33f8] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-15 01:02:31.191 Df ReportCrash[546:33f8] com.apple.Chess is not a MetricKit client
+2026-12-15 01:02:31.192 A  ReportCrash[546:33f8] (BiomeFoundation) _BMXPCFileManager._fileHandleForFileAtPath:flags:protection:error:
+2026-12-15 01:02:31.192 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a91a75ef0] activating connection: mach=true listener=false peer=false name=com.apple.biome.access.system
+2026-12-15 01:02:31.193 A  ReportCrash[546:33f8] (BiomeFoundation) _BMXPCFileManager._fileHandleForFileAtPath:flags:protection:error:
+2026-12-15 01:02:31.193 A  ReportCrash[546:33f8] (BiomeStreams) BMStoreSource.sendEvent
+2026-12-15 01:02:31.199 Df ReportCrash[546:33f8] [com.apple.xpc:connection] [0x7f7a91a75ef0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-15 01:02:31.199 Df ReportCrash[546:33f8] recordCrashEvent; isBeta 0, log: '/Users/ike/Library/Logs/DiagnosticReports/Chess-2026-12-15-010231.ips'
+2026-12-15 01:02:31.199 Df ReportCrash[546:33f8] [com.apple.triald:_] Initializing TRIClient. Trial version: TrialXP-429.20.2.1
+2026-12-15 01:02:31.199 Df ReportCrash[546:33f8] [com.apple.triald:_] <private> 0x7f7a91f1aec0 (no container): using Trial root dir <private>
+2026-12-15 01:02:31.204 Df ReportCrash[546:33f8] [com.apple.triald:_] Finished lazy initialization of TRIClient
+2026-12-15 01:02:31.211 A  ReportCrash[546:33f8] (libsystem_containermanager.dylib) container_query_t
+2026-12-15 01:02:31.211 Df ReportCrash[546:33f8] [com.apple.containermanager:query] Query; personaid = -1, type = NOPERSONA, name = <unknown>, origin [pid = 0, personaid = 0], proximate [pid = 0, pers
+2026-12-15 01:02:31.211 A  ReportCrash[546:33fe] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-15 01:02:31.211 Df ReportCrash[546:33f8] [com.apple.containermanager:unspecified] container_query_get_single_result: success
+2026-12-15 01:02:31.211 A  ReportCrash[546:33fe] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-15 01:02:31.212 Df ReportCrash[546:33fe] (CrashReporterSupport) reading _CRCopyDiagnosticMessagesHistoryValue key AutoSubmit-#4 (stat 0: 157, mode: 100664)
+2026-12-15 01:02:31.212 Df ReportCrash[546:33fe] (CrashReporterSupport) preping SetDiagnosticMessagesHistoryValue key SeedAutoSubmit-#1 (stat 0: 157, mode: 100664) value (null)
+2026-12-15 01:02:31.212 Df ReportCrash[546:33fe] (CrashReporterSupport) reading _CRCopyDiagnosticMessagesHistoryValue key AutoSubmitVersion-#5 (stat 0: 157, mode: 100664)
+2026-12-15 01:02:31.212 Df ReportCrash[546:33fe] [com.apple.osanalytics.preferences:default] AutoSubmitPreference is 0
+2026-12-15 01:02:31.364 Df runningboardd[167:385c] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-720 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-720 0>
+)}>
+2026-12-15 01:02:31.824 Df ReportCrash[546:392c] post-exception thread qos drop 21 -> 17
+2026-12-15 01:02:31.824 Df ReportCrash[546:392c] PID 2409 exceeded the memory high watermark; Invoking ReportMemoryException with corpse.
+2026-12-15 01:02:32.039 Df UserNotificationCenter[2409:3965] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000b6 object=0xbeef0032 cmd=0x20810107 size=
+2026-12-15 01:02:32.039 Df UserNotificationCenter[2409:3965] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000b6 object=0xbeef0032 cmd=0x20810107 
+2026-12-15 01:02:32.040 Df UserNotificationCenter[2409:3965] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:32.095 Df UserNotificationCenter[2409:3965] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:32.170 Df runningboardd[167:385d] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-722 0>
+)}>
+2026-12-15 01:02:32.732 Df Chess[2412:39b1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000bb object=0xbeef0032 cmd=0x20810107 size=2 errno=95
+2026-12-15 01:02:32.732 Df Chess[2412:39b1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000bb object=0xbeef0032 cmd=0x20810107 size=2 bytes=0000
+2026-12-15 01:02:32.733 Df Chess[2412:39b1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:32.782 Df Chess[2412:39b1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:33.123 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 2412 (NVGGL`nvggl_mapped)
+2026-12-15 01:02:33.126 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA -[NSOpenGLContext makeCurrentContext] now goes through NVGGL
+2026-12-15 01:02:33.126 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for Chess, present
+2026-12-15 01:02:33.126 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 2412, NVGGL`nvggl_load)
+2026-12-15 01:02:33.164 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA context without drawable is the app's: NVIDIA's (/System/Applications/Chess.app/Contents/MacOS/Chess); sta
+2026-12-15 01:02:33.167 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA on for Chess (EGL 1.5; drawable size from the CGS surface), present through an IOSurface
+2026-12-15 01:02:33.167 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7f799a93dc00 rend 0x7f7970c00000, new
+2026-12-15 01:02:33.173 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7f799a93dc00: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-15 01:02:33.173 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #8: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:33.215 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #9: NVG_ALLOC64_REFUSED root=0xc1d000bb parent=0xbeef0004 object=0xd6 class=0xfe params_present=1
+2026-12-15 01:02:33.234 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #11: NVG_FREE_REFUSED root=0xc1d000bb parent=0xbeef0003 object=0x4110000c errno=22
+2026-12-15 01:02:33.272 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #13: NVG_ALLOC64_REFUSED root=0xc1d000bb parent=0xbeef0004 object=0xd8 class=0xfe params_present=
+2026-12-15 01:02:33.293 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 30 slots still Apple's: get_tex_parameter_pointerv_APPLE sample_pass pn_trianglesi_ATI pn_trianglesf_ATI e
+2026-12-15 01:02:33.293 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7f799a93dc00 at makeCurrentContext: 944 of 975 GL entries, offscreen, framebuffer 0 at attach; 0x0,
+2026-12-15 01:02:33.351 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f799a93dc00 rend 0x7f7970c00000, ours
+2026-12-15 01:02:33.351 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7f799a93dc00: drawable attached, framebuffer 0 is ours now
+2026-12-15 01:02:33.358 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA context without drawable is a system framework's: Apple's (/System/Library/Frameworks/AppKit.framework/Ver
+2026-12-15 01:02:33.358 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7f799a93dc00 rend 0x7f7970c00000, ours
+2026-12-15 01:02:33.397 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f799b148000 rend 0x7f79a22a8000, new
+2026-12-15 01:02:33.405 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7f799b148000: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-15 01:02:33.405 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #15: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:33.408 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f799b148000: 0x0 -> 741x680 (viewport (CGS scale set)), 1 samples, color 0x0, depth/st
+2026-12-15 01:02:33.408 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7f799b148000 at gldAttachDrawable: 944 of 975 GL entries, framebuffer 0 741x680 with depth/stencil,
+2026-12-15 01:02:33.420 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f799b148000 rend 0x7f79a22a8000, ours
+2026-12-15 01:02:33.420 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f799b148000: 741x680 -> 851x828 (CGS 851x828 x 1), 1 samples, color 0x0, depth/stencil
+2026-12-15 01:02:33.741 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f799b148000 rend 0x7f79a22a8000, ours
+2026-12-15 01:02:33.747 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7f799b148000 rend 0x7f79a22a8000, ours
+2026-12-15 01:02:33.767 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x7f799b148000 rend 0x7f79a22a8000, ours
+2026-12-15 01:02:33.768 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA framebuffer 0 of 0x7f799b148000: 851x828 -> 1081x828 (CGS 1081x828 x 1), 1 samples, color 0x0, depth/stenc
+2026-12-15 01:02:33.824 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook makeCurrentContext on thread 259: current CGL 0x7f799b148000 rend 0x7f79a22a8000, ours
+2026-12-15 01:02:34.066 Df ReportCrash[546:395f] [com.apple.xpc:connection] [0x7f7a91e16dd0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-15 01:02:34.763 Df Problem Reporter[2423:3b2b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_CONTROL_REFUSED client=0xc1d000c0 object=0xbeef0032 cmd=0x20810107 size=2 errn
+2026-12-15 01:02:34.763 Df Problem Reporter[2423:3b2b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_BINAPI_REFUSED_INPUT client=0xc1d000c0 object=0xbeef0032 cmd=0x20810107 size=2
+2026-12-15 01:02:34.764 Df Problem Reporter[2423:3b2b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:34.805 Df Problem Reporter[2423:3b2b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=-1 offset=0x0
+2026-12-15 01:02:35.530 Df heard[551:39ff] [com.apple.Hearing:HearingProtection] -[HUAccessoryHearingSyncManager _registerForAccessoryManagerUpdate]_block_invoke:284 Found new accessories (null), lost
+)
+2026-12-15 01:02:35.607 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7f799b148000 at swap (current CGL 0x7f799b148000)
+2026-12-15 01:02:35.613 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x121691337 NVGGL`gldGetVersion | 0x12169108d NVGGL`gldCreateDevice | 0x12169115e NVGGL`gldDestroyDevice | 0x12
+2026-12-15 01:02:35.613 Df Chess[2412:39a7] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present surface 66 for 0x7f799b148000: 1081x828, row 4352, 3604480 bytes, block 0x106, Apple texture compl
+2026-12-15 01:02:35.617 Df runningboardd[167:3862] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-748 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-748 0>
+)} lost:{(
+)}>
+2026-12-15 01:02:35.618 Df runningboardd[167:3976] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.frontboard.visibility origID:167-159-750 0>
+)} lost:{(
+)}>
+2026-12-15 01:02:35.699 Df ReportCrash[546:399c] Parsing corpse data for pid 2412
+2026-12-15 01:02:35.699 Df ReportCrash[546:399c] proc_name(2412) = [0] <error>
+2026-12-15 01:02:35.729 E  ReportCrash[546:399c] Unable to extract info plist from binary
+2026-12-15 01:02:36.039 E  ReportCrash[546:399c] (Symbolication) Footprint changed while analyzing – attempting to adjust more owned unmapped physical footprint than is present in the process by 33177
+2026-12-15 01:02:36.084 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.085 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.087 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.088 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.089 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.090 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.090 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.092 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.093 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.093 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.094 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.095 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.096 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.097 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.098 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.099 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.100 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.101 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.102 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.103 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.104 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.105 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.106 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.107 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.108 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.109 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.109 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.110 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.111 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.112 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.113 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.114 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.115 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.116 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.117 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.118 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.119 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.120 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.121 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.122 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.123 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.123 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.124 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.126 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.126 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.128 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.129 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.130 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.131 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.132 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.133 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.134 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.135 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.136 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.137 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.138 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.139 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.140 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.140 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.141 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.142 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.143 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.144 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.145 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.147 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.148 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.149 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.150 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.151 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.152 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.153 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.153 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.154 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.155 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.156 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.157 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.158 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.159 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.160 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.161 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.162 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.164 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.165 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.166 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.168 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.169 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.170 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.171 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.171 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.172 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.173 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.174 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.175 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.176 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.177 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.178 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.179 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.179 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.180 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.182 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.182 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.184 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.185 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.186 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.187 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.187 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.188 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.189 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.190 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.192 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.241 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.243 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.244 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.244 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.245 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.246 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.247 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.248 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.249 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.249 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.250 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.251 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.251 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.252 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.253 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.254 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.255 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.256 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.256 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.258 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.258 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.259 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.259 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.260 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.261 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.262 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.262 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.263 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.264 E  ReportCrash[546:399c] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.265 Df ReportCrash[546:399c] [com.apple.xpc:session] [0x7f7a93a16ad0] Session created.
+2026-12-15 01:02:36.265 Df ReportCrash[546:399c] [com.apple.xpc:session] [0x7f7a93a16ad0] Session created with Mach Service: <private>
+2026-12-15 01:02:36.265 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a93a168b0] activating connection: mach=true listener=false peer=false name=com.apple.diagnosticservicesd
+2026-12-15 01:02:36.265 Df ReportCrash[546:399c] [com.apple.xpc:session] [0x7f7a93a16ad0] Session activated
+2026-12-15 01:02:36.272 Df ReportCrash[546:399c] [com.apple.corediagnostics.diagnostic-intelligence:general] Received response: <private>
+2026-12-15 01:02:36.272 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a93a168b0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-15 01:02:36.272 Df ReportCrash[546:399c] [com.apple.xpc:session] [0x7f7a93a16ad0] Session canceled.
+2026-12-15 01:02:36.272 Df ReportCrash[546:395f] [com.apple.xpc:session] [0x7f7a93a16ad0] Disposing of session
+2026-12-15 01:02:36.274 Df ReportCrash[546:399c] Formulating fatal 309 report for corpse[2412] Chess
+2026-12-15 01:02:36.274 Df ReportCrash[546:399c] (OSAnalytics) CFBundle URL refined <private> to <private>
+2026-12-15 01:02:36.276 Df ReportCrash[546:399c] loadStoreInfo [platform 1] com.apple.Chess from file:///System/Applications/Chess.app/
+2026-12-15 01:02:36.276 Df ReportCrash[546:399c] unable to retrieve storeCohort: <private>
+2026-12-15 01:02:36.276 Df ReportCrash[546:399c] maintaining thread qos for (possibly) time-sensitive report
+2026-12-15 01:02:36.276 Df ReportCrash[546:399c] (CrashReporterSupport) reading _CRCopyDiagnosticMessagesHistoryValue key ThirdPartyDataSubmit-#6 (stat 0: 157, mode: 100664)
+2026-12-15 01:02:36.276 Df ReportCrash[546:399c] [com.apple.osanalytics.preferences:default] ThirdPartyDataSubmitPreference is 0
+2026-12-15 01:02:36.277 Df ReportCrash[546:399c] (OSAnalytics) Tagging submission policy as alternate for logtype:309
+2026-12-15 01:02:36.277 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a91a82070] Channel could not return listener port.
+2026-12-15 01:02:36.277 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a91a82070] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-15 01:02:36.277 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a91a75ef0] activating connection: mach=true listener=false peer=false name=com.apple.osanalytics.osanalyticshelper
+2026-12-15 01:02:36.277 Df ReportCrash[546:399c] (OSAnalytics) C1. request '309' report service via XPC/osanalyticshelper
+2026-12-15 01:02:36.278 Df ReportCrash[546:395f] [com.apple.xpc:connection] [0x7f7a91a2fae0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f7a91a82070.peer
+2026-12-15 01:02:36.280 E  ReportCrash[546:33fe] (OSAnalytics) Error querying cloud docs root URL: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSDescription=No such fi
+2026-12-15 01:02:36.281 Df ReportCrash[546:33fe] [com.apple.xpc:connection] [0x7f7a91a2fae0] invalidated because the client process (pid 601) either cancelled the connection or exited
+2026-12-15 01:02:36.282 Df ReportCrash[546:399c] (OSAnalytics) C6. report request completed: <private>
+2026-12-15 01:02:36.282 Df ReportCrash[546:399c] (OSAnalytics) client log create type 309 result success: /Users/ike/Library/Logs/DiagnosticReports/Chess-2026-12-15-010236.ips
+2026-12-15 01:02:36.282 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a91a82070] invalidated after the last release of the connection object
+2026-12-15 01:02:36.282 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a91a75ef0] invalidated after the last release of the connection object
+2026-12-15 01:02:36.283 A  ReportCrash[546:399c] (Security) SecKeyVerifySignature
+2026-12-15 01:02:36.283 A  ReportCrash[546:399c] (Security) SecTrustEvaluateIfNecessary
+2026-12-15 01:02:36.285 E  ReportCrash[546:399c] [com.apple.metrickit.sourceutilities:] Failed to create bundle record for bundleID com.apple.Chess and error <private>
+2026-12-15 01:02:36.285 Df ReportCrash[546:399c] com.apple.Chess is not a MetricKit client
+2026-12-15 01:02:36.286 A  ReportCrash[546:399c] (BiomeFoundation) _BMXPCFileManager._fileHandleForFileAtPath:flags:protection:error:
+2026-12-15 01:02:36.286 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a90f3a500] activating connection: mach=true listener=false peer=false name=com.apple.biome.access.system
+2026-12-15 01:02:36.287 A  ReportCrash[546:399c] (BiomeFoundation) _BMXPCFileManager._fileHandleForFileAtPath:flags:protection:error:
+2026-12-15 01:02:36.287 A  ReportCrash[546:399c] (BiomeStreams) BMStoreSource.sendEvent
+2026-12-15 01:02:36.293 Df ReportCrash[546:399c] [com.apple.xpc:connection] [0x7f7a90f3a500] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-15 01:02:36.293 Df ReportCrash[546:399c] recordCrashEvent; isBeta 0, log: '/Users/ike/Library/Logs/DiagnosticReports/Chess-2026-12-15-010236.ips'
+2026-12-15 01:02:36.293 Df ReportCrash[546:399c] [com.apple.triald:_] Initializing TRIClient. Trial version: TrialXP-429.20.2.1
+2026-12-15 01:02:36.298 Df ReportCrash[546:399c] [com.apple.triald:_] Finished lazy initialization of TRIClient
+2026-12-15 01:02:36.305 A  ReportCrash[546:399c] (libsystem_containermanager.dylib) container_query_t
+2026-12-15 01:02:36.305 Df ReportCrash[546:399c] [com.apple.containermanager:query] Query; personaid = -1, type = NOPERSONA, name = <unknown>, origin [pid = 0, personaid = 0], proximate [pid = 0, pers
+2026-12-15 01:02:36.305 A  ReportCrash[546:33fe] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-15 01:02:36.305 Df ReportCrash[546:33fe] (CrashReporterSupport) reading _CRCopyDiagnosticMessagesHistoryValue key AutoSubmit-#7 (stat 0: 157, mode: 100664)
+2026-12-15 01:02:36.305 Df ReportCrash[546:33fe] [com.apple.osanalytics.preferences:default] AutoSubmitPreference is 0
+2026-12-15 01:02:36.306 Df ReportCrash[546:399c] [com.apple.containermanager:unspecified] container_query_get_single_result: success
+2026-12-15 01:02:36.422 Df runningboardd[167:385d] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-748 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-748 0>
+)}>
+2026-12-15 01:02:38.372 Df runningboardd[167:385d] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-754 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-754 0>
+)} lost:{(
+)}>
+2026-12-15 01:02:41.791 Df runningboardd[167:385f] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+)} lost:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-754 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-754 0>
+)}>
+2026-12-15 01:02:43.666 Df runningboardd[167:385d] [com.apple.runningboard:connection] Inheritance changeset: <RBSInheritanceChangeSet| gained:{(
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-759 0>,
+    <RBSInheritance| environment:(none) name:com.apple.launchservices.userfacing origID:167-132-759 0>
+)} lost:{(
+)}>

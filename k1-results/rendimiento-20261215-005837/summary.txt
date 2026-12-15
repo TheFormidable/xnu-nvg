@@ -1,0 +1,13 @@
+K1 rendimiento Tue Dec 15 00:58:37 -05 2026  8b971860 tanda 70-cuda: timeout con perl alarm (macOS no trae timeout; rc 142 -> 124)
+ws_gpu base:  714 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261215-005837)
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261215-010002)
+base rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+d5 rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: command buffer phases over the last 113 of 113 (us p50/p90/p99): commit->submit 19.8/36.3/21438.6; vkQueueSubmit2 13.9/22.9/193.4; submitted->seen done 138.8/516.1/23982.1; completion handlers 6.8/11.7/123.2;
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
