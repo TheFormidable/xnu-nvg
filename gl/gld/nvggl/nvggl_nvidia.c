@@ -33,6 +33,7 @@
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
 #include <execinfo.h>
+#include <objc/runtime.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -770,8 +771,46 @@ static void w_finish(GLIContext ctx)
 /* Point the app's imports of CGLTexImageIOSurface2D at w_tex_iosurface: the symbol pointers (__got, __la_symbol_ptr)
  * of every image outside the shared cache, now and as images load. The shared cache's own (AppKit, WebKit) keep
  * Apple's: their contexts are Apple's. */
+/* An app's context must be NVIDIA's from the moment it is first made current: what it creates before (textures,
+ * framebuffers, programs, Firefox's whole WebGL backing) would otherwise live in Apple's context, and the first
+ * gldUpdateDispatch comes only at the first draw (K1 15-dic, glff: 0x502 and an empty surface). So the app's own
+ * CGLSetCurrentContext and -[NSOpenGLContext makeCurrentContext] decide it right after Apple's. */
+EXPORT void nvggl_nv_after_update(const char *why_called);
+static CGLError (*p_cgl_set_current)(CGLContextObj);
+static CGLError w_cgl_set_current(CGLContextObj ctx)
+{
+    CGLError r = p_cgl_set_current ? p_cgl_set_current(ctx) : kCGLBadContext;
+    if (!r && ctx && !t_busy)
+        nvggl_nv_after_update("CGLSetCurrentContext");
+    return r;
+}
+static void (*p_nsgl_make_current)(id, SEL);
+static void w_nsgl_make_current(id self, SEL cmd)
+{
+    p_nsgl_make_current(self, cmd);
+    if (!t_busy && CGLGetCurrentContext())
+        nvggl_nv_after_update("makeCurrentContext");
+}
+static void nsgl_swizzle(void)
+{
+    static int done;
+    if (done)
+        return;
+    Class k = objc_getClass("NSOpenGLContext");
+    Method m = k ? class_getInstanceMethod(k, sel_registerName("makeCurrentContext")) : NULL;
+    if (!m)
+        return;
+    done = 1;
+    *(IMP *) &p_nsgl_make_current = method_setImplementation(m, (IMP) w_nsgl_make_current);
+    LOG("NVGGL NVIDIA -[NSOpenGLContext makeCurrentContext] now goes through NVGGL");
+}
+static const struct { const char *sym; void *to; void **orig; } g_rebinds[] = {
+    { "_CGLTexImageIOSurface2D", (void *) w_tex_iosurface, (void **) &p_cgl_tex_iosurface },
+    { "_CGLSetCurrentContext", (void *) w_cgl_set_current, (void **) &p_cgl_set_current },
+};
 static void rebind_image(const struct mach_header *mh, intptr_t slide)
 {
+    nsgl_swizzle();   /* AppKit may load after us */
     const struct mach_header_64 *h = (const struct mach_header_64 *) mh;
     Dl_info self;
     if (h->magic != MH_MAGIC_64 || (h->flags & 0x80000000u /* MH_DYLIB_IN_CACHE */) ||
@@ -812,17 +851,21 @@ static void rebind_image(const struct mach_header *mh, intptr_t slide)
                 const uint32_t si = ind[sec->reserved1 + j];
                 if (si & (INDIRECT_SYMBOL_ABS | INDIRECT_SYMBOL_LOCAL) || si >= st->nsyms)
                     continue;
-                if (strcmp(strs + syms[si].n_un.n_strx, "_CGLTexImageIOSurface2D") || slots[j] == (void *) w_tex_iosurface)
+                const char *nm = strs + syms[si].n_un.n_strx;
+                void *to = NULL;
+                for (size_t q = 0; q < sizeof g_rebinds / sizeof g_rebinds[0] && !to; q++)
+                    if (!strcmp(nm, g_rebinds[q].sym) && *g_rebinds[q].orig)
+                        to = g_rebinds[q].to;
+                if (!to || slots[j] == to)
                     continue;
                 vm_address_t pg = (vm_address_t) &slots[j] & ~(vm_address_t) (vm_page_size - 1);
                 if (vm_protect(mach_task_self(), pg, vm_page_size, 0, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY))
                     continue;
-                slots[j] = (void *) w_tex_iosurface;
+                slots[j] = to;
                 if (!strcmp(seg->segname, "__DATA_CONST") || !strcmp(seg->segname, "__AUTH_CONST"))
                     vm_protect(mach_task_self(), pg, vm_page_size, 0, VM_PROT_READ);
                 Dl_info di;
-                LOG("NVGGL NVIDIA CGLTexImageIOSurface2D of %s now NVIDIA's for NVIDIA's contexts",
-                    dladdr(mh, &di) && di.dli_fname ? di.dli_fname : "?");
+                LOG("NVGGL NVIDIA %s of %s now goes through NVGGL", nm + 1, dladdr(mh, &di) && di.dli_fname ? di.dli_fname : "?");
             }
         }
     }
@@ -830,7 +873,8 @@ static void rebind_image(const struct mach_header *mh, intptr_t slide)
 static void iost_rebind(void)
 {
     *(void **) &p_cgl_tex_iosurface = dlsym(RTLD_DEFAULT, "CGLTexImageIOSurface2D");
-    if (p_cgl_tex_iosurface)
+    *(void **) &p_cgl_set_current = dlsym(RTLD_DEFAULT, "CGLSetCurrentContext");
+    if (p_cgl_tex_iosurface || p_cgl_set_current)
         _dyld_register_func_for_add_image(rebind_image);   /* runs for every image already loaded too */
 }
 
@@ -1333,7 +1377,8 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         c->offscreen = 0;
         LOG("NVGGL NVIDIA %p: drawable attached, framebuffer 0 is ours now", (void *) cgl);
     }
-    if (!c->offscreen) {
+    /* a make current only switches: the drawable's size is followed at attach, update and present */
+    if (!c->offscreen && (attach || !strcmp(why_called, "gldUpdateDispatch"))) {
         drawable_size(c, &w, &h, from, sizeof from);
         if (w > 0 && h > 0)
             size_fbo(c, w, h, from);
