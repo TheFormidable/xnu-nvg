@@ -38,3 +38,42 @@ vertex probe_out probe_vertex_levels(uint vid [[vertex_id]], texture2d<uint, acc
     return o;
 }
 fragment float4 probe_fragment_pass(probe_out in [[stage_in]]) { return in.color; }
+
+// vertex-writes (nvgmetal_render.m): each of the 3 vertices stores 100 + vid into a device buffer and 200 + vid into
+// texel (vid, 0) of a write texture, beside a device load (the measured configuration, pb41vs ovst)
+vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[buffer(0)]], constant uint &base [[buffer(1)]],
+                                     texture2d<uint, access::write> t [[texture(0)]])
+{
+    probe_out o;
+    float2 p = float2((vid << 1) & 2, vid & 2);
+    o.position = float4(p * 2.0 - 1.0, 0.5, 1.0);
+    out[vid] = base + vid;
+    t.write(uint4(base + 100 + vid, 0, 0, 0), uint2(vid, 0));
+    o.color = float4(0, 1, 0, 1);
+    return o;
+}
+
+// mesh-resources (nvgmetal_render.m): a mesh function emits one triangle over the target; its colour comes from a device
+// buffer, a sampled texture and a storage texture read at a level a buffer gives (the heap), and each of its first 3
+// threads stores 300 + tid into a device buffer and 400 + tid into a write texture
+struct probe_mesh_v { float4 position [[position]]; float4 color; };
+using probe_tri = metal::mesh<probe_mesh_v, void, 3, 1, metal::topology::triangle>;
+[[mesh]] void probe_mesh_resources(probe_tri m, uint tid [[thread_index_in_threadgroup]],
+                                   const device float4 *col [[buffer(0)]], device uint *out [[buffer(1)]],
+                                   constant uint &lod [[buffer(2)]], texture2d<float> s [[texture(0)]],
+                                   texture2d<uint, access::read_write> lv [[texture(1)]],
+                                   texture2d<uint, access::write> w [[texture(2)]])
+{
+    if (tid < 3) {
+        probe_mesh_v v;
+        float2 p = float2((tid << 1) & 2, tid & 2);
+        v.position = float4(p * 2.0 - 1.0, 0.5, 1.0);
+        v.color = float4(col[0].x, s.read(uint2(0, 0)).y, float(lv.read(uint2(0, 0), lod).x) / 255.0, 1);
+        m.set_vertex(tid, v);
+        m.set_index(tid, tid);
+        out[tid] = 300 + tid;
+        w.write(uint4(400 + tid, 0, 0, 0), uint2(tid, 0));
+    }
+    if (tid == 0) m.set_primitive_count(1);
+}
+fragment float4 probe_mesh_fragment(probe_mesh_v in [[stage_in]]) { return in.color; }
