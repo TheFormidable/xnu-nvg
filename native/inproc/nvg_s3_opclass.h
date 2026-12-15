@@ -231,6 +231,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x981, 1 },   /* LDG */
     { 0x983, 0 },   /* LDL */
     { 0x984, 0 },   /* LDS */
+    { 0x985, 5 },   /* ST.E.STRONG.GPU [R+UR] (generic: the interlock ticket on the GPU, ronda 15 15-dic) */
     { 0x986, 2 },   /* STG */
     { 0x987, 0 },   /* STL */
     { 0x988, 0 },   /* STS */
