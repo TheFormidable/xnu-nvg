@@ -37,6 +37,9 @@ void a4_publish_copy_stats(NVGAccelerator *a);   // ioreg "nvga-copy-stats": wha
 void a4_stop(NVGAccelerator *a);
 // Publisher work loop: retire detached planes once outstanding work is complete.
 void a4_reap_detached(NVGAccelerator *a);
+/* A7: the family lock as NVGA takes it: acquisitions, contended ones, total and longest wait (ns), waits over 100 ms */
+struct fam_wait_stats { uint64_t locks, waits, ns, max_ns, over100ms; };
+const struct fam_wait_stats *fam_wait();
 // an IOServiceOpen of a type 0x4e47xxxx (nvga_abi.h): NVGA_UC_CONTROL is served, the RMT types are not yet
 IOReturn new_client(NVGAccelerator *a, task *owner, void *security, unsigned int type, IOUserClient **handler);
 // The family's lock (IOGraphicsAccelerator2 +0x88), taken and given back as the family does it; false: no lock (the

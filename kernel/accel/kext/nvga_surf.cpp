@@ -110,6 +110,9 @@ struct nvga_a4 {
 
 // A4 2b: NVGA's own paths pin the lock (nvga_lock_owner.h): a page-off they cause (a device cache let go) waits with
 // it held rather than let it go under them. Only the page-off itself takes it unpinned (nvga_cache.cpp).
+static struct nvgak::fam_wait_stats g_fam_wait;
+const struct nvgak::fam_wait_stats *nvgak::fam_wait() { return &g_fam_wait; }
+
 static bool family_lock_(NVGAccelerator *a, bool pin)
 {
     if (!a) return false;
@@ -118,7 +121,19 @@ static bool family_lock_(NVGAccelerator *a, bool pin)
     if (!lk)
         return false;
     OSIncrementAtomic((volatile SInt32 *) (b + 0x90));
-    IOLockLock(lk);
+    if (!IOLockTryLock(lk)) {   // A7: contended; how long it waited is what a stutter report needs
+        uint64_t t0, t1;
+        absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+        IOLockLock(lk);
+        absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
+        const uint64_t w = t1 - t0;
+        __atomic_add_fetch(&g_fam_wait.waits, 1, __ATOMIC_RELAXED);
+        __atomic_add_fetch(&g_fam_wait.ns, w, __ATOMIC_RELAXED);
+        uint64_t m = __atomic_load_n(&g_fam_wait.max_ns, __ATOMIC_RELAXED);
+        while (w > m && !__atomic_compare_exchange_n(&g_fam_wait.max_ns, &m, w, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+        if (w > 100000000ull) __atomic_add_fetch(&g_fam_wait.over100ms, 1, __ATOMIC_RELAXED);
+    }
+    __atomic_add_fetch(&g_fam_wait.locks, 1, __ATOMIC_RELAXED);
     OSDecrementAtomic((volatile SInt32 *) (b + 0x90));
     nvga_fam_lock_busy(a);
     a->acceleratorDidLock("NVGA", 0);
