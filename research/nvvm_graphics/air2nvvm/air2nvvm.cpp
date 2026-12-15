@@ -304,6 +304,10 @@ struct Ctx {
   // an object function (Metal [[object]], NVIDIA's task stage, model 5267): its payload (also a mesh function's
   // [[payload]] argument) and the threadgroup words mesh_grid_properties sets
   GlobalVariable *payload = nullptr; unsigned payloadBytes = 0; bool grid = false;
+  // interpolant<T, ...> fragment inputs (pull-model interpolation): a placeholder global per input, read by the
+  // air.interpolate_* calls at their own place in the pixel
+  struct Interp { unsigned slot, k; bool half; };
+  std::map<GlobalVariable *, Interp> interpG;
   void taskGrid(Value *x, Value *y, Value *z) {
     auto wt = decl("llvm.nvvm.write.mesh.task.i32", B.getVoidTy(), {i32(), i32()});
     B.CreateCall(wt, {B.getInt32(4), B.CreateMul(B.CreateMul(x, y), z)});
@@ -350,6 +354,19 @@ struct Ctx {
     B.CreateCall(f, {B.getInt32(0), B.getInt32(slot), B.getInt32(0), at, B.getInt32(0), v});
   }
   Value *sreg(unsigned n) { return B.CreateCall(decl("llvm.nvvm.read.sreg.i32", i32(), {i32()}, true), {B.getInt32(n)}); }
+  // an interpolation offset as NVIDIA's lowering packs it for read.attribute kind 10 (CPU oracles 15-dic, interpolateAtOffset
+  // and interpolateAtSample): x and y in 1/16 pixel, 4 bits each, at bits 8 and 24
+  Value *ipaOffset(Value *x16, Value *y16) {
+    auto bfi = decl("llvm.nvvm.bfi.i32", i32(), {i32(), i32(), i32(), i32()}, true);
+    Value *a = B.CreateCall(bfi, {B.getInt32(0), x16, B.getInt32(8), B.getInt32(4)});
+    return B.CreateCall(bfi, {a, y16, B.getInt32(24), B.getInt32(4)});
+  }
+  // the offset of sample s: the driver's sample-position byte in constant bank 0 at offset s (x low nibble, y high)
+  Value *sampleIpaOffset(Value *s) {
+    Value *b = B.CreateZExt(B.CreateCall(decl("llvm.nvvm.load.constant.i8.i32", B.getInt8Ty(), {i32(), i32(), i32()}, true),
+                                         {B.getInt32(0), B.getInt32(0), s}), i32());
+    return ipaOffset(b, B.CreateLShr(b, 4));
+  }
   // a <3 x i32> system value as NVIDIA's lowering reads it: three sregs, then its nv.glv.adjust_* pseudo-op
   Value *sreg3(unsigned base, const char *adjust) {
     std::string key = std::string("sreg3.") + std::to_string(base);
@@ -912,6 +929,58 @@ struct Lower {
       Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       return B.CreateZExtOrTrunc(B.CreateExtractElement(q, c), ci->getType());
     }
+    // texture atomics (Metal 3.1, 32-bit int/uint textures) and texture fences. NVIDIA's lowering of imageAtomic* (CPU
+    // oracle 15-dic): llvm.nvvm.surface.atomic.rmw.i32(i64 mode, i64 h, i32 c0..c3, i32 v) / .cas.i32(..., i32 cmp,
+    // i32 v) with mode 0x1008000100 | op << 12 | dim, op exch 0, add 1, and 3, or 5, xor 6, max.s 7, min.s 8, max.u 9,
+    // min.u 10, cas 14; the coordinates packed (an array's layer after the spatial ones); memoryBarrierImage: membar 0
+    if (name.starts_with("air.fence_texture_")) {
+      B.CreateCall(X.decl("llvm.nvvm.membar", B.getVoidTy(), {I32}), {B.getInt32(0)});
+      return nullptr;
+    }
+    if (name.starts_with("air.atomic_") && name.contains("_texture_")) {
+      TexInfo &t = texOf(arg(0), "texture atomic");
+      if (!t.storage) fail("resource", "atomic on a texture not declared access::read_write");
+      if (t.dyn) fail("resource", "texture atomics on a texture from an argument buffer are not translated yet");
+      if (t.comp == "f") fail("resource", "atomics on a float texture");
+      bool sgn = name.contains(".s.v4i32");
+      StringRef op = name.drop_front(11);   // after "air.atomic_"
+      bool store = op.starts_with("store_"), load = op.starts_with("load_"), cas = op.starts_with("compare_exchange_");
+      unsigned at = 1;
+      Value *val = nullptr;
+      if (store) val = arg(at++);   // atomic_store(texture, value, coord, ...)
+      Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
+      Value *expected = cas ? arg(at++) : nullptr;
+      if (!store && !load) val = arg(at++);
+      unsigned code;
+      if (store || op.starts_with("exchange_")) code = 0;
+      else if (load) code = 5;   // or 0: the value, atomically
+      else if (cas) code = 14;
+      else if (op.starts_with("fetch_add_")) code = 1;
+      else if (op.starts_with("fetch_and_")) code = 3;
+      else if (op.starts_with("fetch_or_")) code = 5;
+      else if (op.starts_with("fetch_xor_")) code = 6;
+      else if (op.starts_with("fetch_max_")) code = sgn ? 7 : 9;
+      else if (op.starts_with("fetch_min_")) code = sgn ? 8 : 10;
+      else fail("intrinsic", "texture atomic " + name);
+      Value *c[4] = {UndefValue::get(I32), UndefValue::get(I32), UndefValue::get(I32), UndefValue::get(I32)};
+      unsigned k = 0;
+      for (unsigned i = 0; i < spatial(t.dim); ++i) c[k++] = icomp(coord, i);
+      if (layer) c[k++] = B.CreateZExtOrTrunc(layer, I32);
+      Value *h = B.CreateZExt(handle(t), I64), *mode = B.getInt64(0x1008000100ull | (uint64_t)code << 12 | dimCode(t.dim));
+      auto lane0 = [&](Value *v) { return v->getType()->isVectorTy() ? B.CreateExtractElement(v, B.getInt32(0)) : v; };
+      Value *r;
+      if (cas) {
+        Value *cmp = B.CreateLoad(FixedVectorType::get(I32, 4), expected);
+        Value *old = B.CreateCall(X.decl("llvm.nvvm.surface.atomic.cas.i32", I32, {I64, I64, I32, I32, I32, I32, I32, I32}),
+                                  {mode, h, c[0], c[1], c[2], c[3], lane0(cmp), lane0(val)});
+        B.CreateStore(B.CreateVectorSplat(4, old), expected);
+        return B.CreateICmpEQ(old, lane0(cmp));
+      }
+      r = B.CreateCall(X.decl("llvm.nvvm.surface.atomic.rmw.i32", I32, {I64, I64, I32, I32, I32, I32, I32}),
+                       {mode, h, c[0], c[1], c[2], c[3], load ? (Value *)B.getInt32(0) : lane0(val)});
+      if (store) return nullptr;
+      return ci->getType()->isVectorTy() ? B.CreateVectorSplat(cast<FixedVectorType>(ci->getType())->getNumElements(), r) : r;
+    }
     if (name.starts_with("air.write_texture_")) {
       TexInfo &t = texOf(arg(0), "texture write");
       if (!t.storage) fail("resource", "write to a texture not declared access::write/read_write");
@@ -959,6 +1028,19 @@ struct Lower {
                           ms ? B.getInt32(0) : lv, ms ? lv : (Value *)UndefValue::get(I32)});
       }
       return texResult(ci, r);
+    }
+    // calculate_{clamped,unclamped}_lod_<dim>(texture, sampler, coord, i32): NVIDIA's lowering of textureQueryLod (CPU
+    // oracle 15-dic): llvm.nvvm.tex.get.lod(64 | dim, h, 0, u, v, w, i1 clamped) -> float; implicit derivatives, so
+    // fragment functions only (Metal's rule too)
+    if (name.starts_with("air.calculate_clamped_lod_") || name.starts_with("air.calculate_unclamped_lod_")) {
+      if (X.stage != "fragment") fail("intrinsic", name.str() + " outside a fragment function");
+      TexInfo &t = texOf(arg(0), "sample", name); TexInfo &s = texOf(arg(1), "sampler", "", true);
+      Value *coord = arg(2), *h = texHandle(t, &s);
+      Value *u = fcomp(coord, 0), *v = spatial(t.dim) > 1 ? fcomp(coord, 1) : UndefValue::get(F32);
+      Value *w = spatial(t.dim) > 2 ? fcomp(coord, 2) : UndefValue::get(F32);
+      Value *r = B.CreateCall(X.decl("llvm.nvvm.tex.get.lod", F32, {I32, I64, I64, F32, F32, F32, B.getInt1Ty()}),
+                              {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, B.getInt1(name.starts_with("air.calculate_clamped_lod_"))});
+      return ci->getType()->isFloatTy() ? r : B.CreateFPCast(r, ci->getType());
     }
     bool compare = name.starts_with("air.sample_compare_"), gather = name.starts_with("air.gather_");
     if (name.starts_with("air.sample_texture_") || name.starts_with("air.sample_depth_") || compare ||
@@ -1462,7 +1544,7 @@ struct Lower {
       B.CreateStore(B.CreateExtractValue(cx, 0), expP);
       return B.CreateExtractValue(cx, 1);
     }
-    bool fp = ci->getType()->isFloatingPointTy();
+    bool fp = ci->getArgOperand(1)->getType()->isFloatingPointTy();
     AtomicRMWInst::BinOp bo;
     if (op == "add") bo = fp ? AtomicRMWInst::FAdd : AtomicRMWInst::Add;
     else if (op == "sub") bo = fp ? AtomicRMWInst::FSub : AtomicRMWInst::Sub;
@@ -1473,7 +1555,9 @@ struct Lower {
     else if (op == "min") bo = fp ? AtomicRMWInst::FMin : sgn ? AtomicRMWInst::Min : AtomicRMWInst::UMin;
     else if (op == "max") bo = fp ? AtomicRMWInst::FMax : sgn ? AtomicRMWInst::Max : AtomicRMWInst::UMax;
     else fail("intrinsic", name);
-    return B.CreateAtomicRMW(bo, ptr, ci->getArgOperand(1), MaybeAlign(), AtomicOrdering::Monotonic, ss);
+    Value *rmw = B.CreateAtomicRMW(bo, ptr, ci->getArgOperand(1), MaybeAlign(), AtomicOrdering::Monotonic, ss);
+    // Metal 3.1's 64-bit atomic_max/min on ulong (air.atomic.global.max.u.i64) return nothing: a RED
+    return ci->getType()->isVoidTy() ? nullptr : rmw;
   }
 
   Value *convert(CallInst *ci, StringRef name) {
@@ -1939,10 +2023,46 @@ struct Lower {
       if (n.starts_with("air.dfdx")) r = d("dfdx", v);
       else if (n.starts_with("air.dfdy")) r = d("dfdy", v);
       else r = B.CreateFAdd(B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdx", v)), B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdy", v)));
+    } else if (n.starts_with("air.get_sample_position.")) {
+      // get_sample_position(sample, i32): NVIDIA's lowering of gl_SamplePosition (CPU oracle 15-dic): the driver's
+      // sample-position byte (constant bank 0, offset = the sample) xor 0x88, its nibbles x (low) and y (high) / 16
+      if (X.stage != "fragment") fail("intrinsic", n.str() + " outside a fragment function");
+      Value *b = B.CreateZExt(B.CreateCall(X.decl("llvm.nvvm.load.constant.i8.i32", B.getInt8Ty(), {X.i32(), X.i32(), X.i32()}, true),
+                                           {B.getInt32(0), B.getInt32(0), B.CreateZExtOrTrunc(ci->getArgOperand(0), X.i32())}), X.i32());
+      b = B.CreateXor(b, B.getInt32(0x88));
+      Value *x = B.CreateFMul(B.CreateUIToFP(B.CreateAnd(b, B.getInt32(15)), X.f32()), ConstantFP::get(X.f32(), 0.0625));
+      Value *y = B.CreateFMul(B.CreateUIToFP(B.CreateLShr(b, B.getInt32(4)), X.f32()), ConstantFP::get(X.f32(), 0.0625));
+      Value *v = B.CreateInsertElement(B.CreateInsertElement(UndefValue::get(FixedVectorType::get(X.f32(), 2)), x, B.getInt32(0)), y, B.getInt32(1));
+      r = v->getType() == ci->getType() ? v : B.CreateFPTrunc(v, ci->getType());
+    } else if (n.starts_with("air.interpolate_")) {
+      // air.interpolate_{center,centroid,sample,offset}_{perspective,no_perspective}.<ty>(interpolant[, sample | offset]):
+      // NVIDIA's lowering of interpolateAt* (CPU oracle 15-dic): read.attribute kind 0 (centre), 4 (centroid), 10 at a
+      // packed 1/16-pixel offset (sample: the driver's sample-position byte; offset: the offset times 16, truncated)
+      auto *g = dyn_cast<GlobalVariable>(ci->getArgOperand(0)->stripPointerCasts());
+      auto it = g ? X.interpG.find(g) : X.interpG.end();
+      if (it == X.interpG.end()) fail("intrinsic", n.str() + " of something that is not an interpolant input");
+      const auto &in = it->second;
+      Type *rt = in.k > 1 ? (Type *)FixedVectorType::get(X.f32(), in.k) : X.f32();
+      Value *v;
+      if (n.starts_with("air.interpolate_center_")) v = X.readAttr(rt, 0, in.slot);
+      else if (n.starts_with("air.interpolate_centroid_")) v = X.readAttr(rt, 4, in.slot);
+      else if (n.starts_with("air.interpolate_sample_")) v = X.readAttrAt(rt, 10, in.slot, X.sampleIpaOffset(B.CreateZExtOrTrunc(ci->getArgOperand(1), X.i32())));
+      else if (n.starts_with("air.interpolate_offset_")) {
+        Value *o = ci->getArgOperand(1);
+        auto comp = [&](unsigned c) {
+          Value *x = B.CreateExtractElement(o, B.getInt32(c));
+          if (!x->getType()->isFloatTy()) x = B.CreateFPExt(x, X.f32());
+          return B.CreateFPToSI(B.CreateFMul(x, ConstantFP::get(X.f32(), 16.0)), X.i32());
+        };
+        v = X.readAttrAt(rt, 10, in.slot, X.ipaOffset(comp(0), comp(1)));
+      } else fail("intrinsic", "AIR intrinsic not supported yet: " + n.str());
+      r = v->getType() == ci->getType() ? v : B.CreateFPTrunc(v, ci->getType());
     } else if (n.starts_with("air.sample_") || n.starts_with("air.read_") || n.starts_with("air.write_") || n.starts_with("air.gather_") ||
                n.starts_with("air.get_width_") || n.starts_with("air.get_height_") || n.starts_with("air.get_depth_") ||
                n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_") ||
-               n.starts_with("air.get_null_texture_") || n.starts_with("air.is_null_texture_"))
+               n.starts_with("air.get_null_texture_") || n.starts_with("air.is_null_texture_") ||
+               n.starts_with("air.calculate_clamped_lod_") || n.starts_with("air.calculate_unclamped_lod_") ||
+               n.starts_with("air.fence_texture_") || (n.starts_with("air.atomic_") && n.contains("_texture_")))
       r = texture(ci, n);
     else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
     else if (n.ends_with("_mesh") || n.contains("_mesh.")) mesh(ci, n);
@@ -2797,7 +2917,7 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
       else if (kind == 2 && slot == 4) builtins |= 8;
       else if (kind == 2 && slot == 2) builtins |= 2;   // primitive id (NVG_S3_TWIN_PRIMITIVE_ID)
       else if (kind == 2 && slot == 5) builtins |= 16;
-      else if ((kind == 0 || kind == 4) && slot >= (int64_t)kUserSlotBase) reads[(unsigned)slot] |= m;
+      else if ((kind == 0 || kind == 4 || kind == 10) && slot >= (int64_t)kUserSlotBase) reads[(unsigned)slot] |= m;
       else fail("legalization", "fragment twin: attribute read (" + Twine(kind) + ", " + Twine(slot) + ") of no known input");
     }
   }
@@ -3886,19 +4006,42 @@ static int run(int argc, const char *const *argv, Io *io) {
         unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
         Type *rt = et->isFloatingPointTy() ? X.f32() : X.i32();
         if (k > 1) rt = FixedVectorType::get(rt, k);
-        bool flat = has(n, "air.flat") || !et->isFloatingPointTy(), noper = has(n, "air.no_perspective");
+        bool noper0 = has(n, "air.no_perspective");
+        if (has(n, "air.interpolation_function")) {
+          // interpolant<T, perspective|no_perspective>: declared as a centre input (GLSL's interpolateAt* inputs, CPU
+          // oracle 15-dic), read where each air.interpolate_* call says; the argument is a placeholder pointer
+          std::string tn = afterStr(n, "air.arg_type_name");
+          bool half = tn.rfind("half", 0) == 0;
+          unsigned kk = tn.size() && isdigit((unsigned char)tn.back()) ? (unsigned)(tn.back() - '0') : 1;
+          if (!(half || tn.rfind("float", 0) == 0) || kk < 1 || kk > 4) fail("metadata", "an interpolant of type " + tn);
+          X.prop(noper0 ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
+          X.fragIn[slot] = {kk, 0, noper0 ? 2u : 0u, false};
+          auto *gt = B.getInt8Ty();
+          auto *g = new GlobalVariable(M, gt, true, GlobalValue::InternalLinkage, UndefValue::get(gt), "nvmtl.interp." + Twine(slot), nullptr,
+                                       GlobalValue::NotThreadLocal, 1);
+          X.interpG[g] = {slot, kk, half};
+          v = ConstantExpr::getPointerCast(g, ty);
+        } else {
+        bool flat = has(n, "air.flat") || !et->isFloatingPointTy(), noper = noper0;
         unsigned readKind = 0;
+        bool persample = false;
         if (flat) X.prop({(int)slot, 1, 1, 4, 1});
-        else if (has(n, "air.sample")) fail("metadata", "sample-rate interpolation (needs NVIDIA's sample-index sequence)");
+        else if (has(n, "air.sample")) {
+          // [[sample_perspective]] / [[sample_no_perspective]]: interpolated at the running sample (NVIDIA's lowering of
+          // interpolateAtSample(x, gl_SampleID), CPU oracle 15-dic: read.attribute kind 10 at that sample's offset)
+          persample = true; readKind = 10;
+          X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
+        }
         else if (has(n, "air.centroid")) { readKind = 4; X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 2, 2, 4, 1} : std::vector<int>{(int)slot, 2, 2, 4, 1}); }
         else X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
-        v = X.readAttr(rt, readKind, slot);
+        v = persample ? X.readAttrAt(rt, readKind, slot, X.sampleIpaOffset(X.sreg(2))) : X.readAttr(rt, readKind, slot);
         {
           std::string tn = afterStr(n, "air.arg_type_name");
           unsigned t = et->isFloatingPointTy() ? 0 : (tn.rfind("int", 0) == 0 || tn.rfind("short", 0) == 0 || tn.rfind("char", 0) == 0) ? 1 : 2;
           X.fragIn[slot] = {k, t, flat ? 1u : noper ? 2u : 0u, has(n, "air.centroid")};
         }
         if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
+        }
       } else if (fs && kind == "air.render_target") {
         // [[color(n)]]: a read of input attachment n at the fragment's pixel, as NVIDIA lowers subpassLoad
         // (tex.load 2D array at fptosi(FragCoord.xy), layer = the fragment's layer)

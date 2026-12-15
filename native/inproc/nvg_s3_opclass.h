@@ -111,12 +111,15 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x348, 0 },   /* WARPSYNC */
     { 0x355, 0 },   /* BMOV */
     { 0x356, 0 },   /* BMOV */
+    { 0x36a, 0 },   /* TMML (texture LOD query: air.calculate_*_lod, CPU oracle 15-dic, nvdisasm 13.5) */
     { 0x370, 0 },   /* TXQ */
     { 0x381, 1 },   /* LDG */
     { 0x386, 2 },   /* STG */
     { 0x387, 0 },   /* STL */
     { 0x388, 0 },   /* STS */
     { 0x38d, 0 },   /* ATOMS */
+    { 0x394, 4 },   /* SUATOM (air2nvvm texture atomics, CPU oracle 15-dic: nvdisasm 13.5 SUATOM.D.2D.ADD) */
+    { 0x396, 4 },   /* SUATOM.CAS */
     { 0x3a1, 0 },   /* MATCH */
     { 0x3a9, 2 },   /* ATOMG.CAS */
     { 0x3c4, 0 },   /* REDUX */
