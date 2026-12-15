@@ -1,0 +1,122 @@
+device NVIDIA GeForce RTX 5050 on NVGAccelerator
+pipeline triangle ok 128.8 ms
+pipeline blend    ok 12.5 ms
+pipeline cube     ok 11.7 ms
+triangle       status 4 0.217 ms
+triangle       0 wrong, 392 inside
+triangle-blend status 4 0.116 ms
+triangle-blend 0 wrong, 392 inside
+triangle-blend status 4 0.130 ms
+triangle-blend 0 wrong, 392 inside
+cube-depth     status 4 0.083 ms
+cube-depth     0 wrong of 15343 compared; faces seen 0 2752 2357 0 4094 0
+cube-depth     depth: min 0.0804471 max 1, 6492 texels at 1, centre 0.167651, corner 1
+cube-cull      status 4 0.079 ms
+cube-cull      0 wrong of 15343 compared; faces seen 0 2752 2357 0 4094 0
+cube-cull      depth: min 1 max 1, 16384 texels at 1, centre 1, corner 1
+cube-zwrite    status 4 0.102 ms
+cube-zwrite    0 wrong of 15343 compared; faces seen 0 2752 2357 0 4094 0
+cube-zwrite    depth: min 0.0804471 max 1, 6492 texels at 1, centre 0.167651, corner 1
+pipeline depth    ok
+depth-clear    status 4 0.090 ms
+depth-clear          colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 4096
+depth-always-w status 4 0.097 ms
+depth-always-w       colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 4096
+depth-less-pass status 4 0.092 ms
+depth-less-pass      colour ff0000ff (want ff0000ff), depth 1 (want 1); 0 colour and 0 depth texels wrong of 4096
+depth-less-fail status 4 0.096 ms
+depth-less-fail      colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 4096
+depth-greater  status 4 0.100 ms
+depth-greater        colour ff0000ff (want ff0000ff), depth 0 (want 0); 0 colour and 0 depth texels wrong of 4096
+depth-lequal   status 4 0.084 ms
+depth-lequal         colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 4096
+depth-never    status 4 0.080 ms
+depth-never          colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 4096
+depth-order    status 4 0.083 ms
+depth-order          colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 4096
+depth-clear@128 status 4 0.078 ms
+depth-clear@128      colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 16384
+depth-always-w@128 status 4 0.135 ms
+depth-always-w@128   colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-less-pass@128 status 4 0.098 ms
+depth-less-pass@128  colour ff0000ff (want ff0000ff), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-less-fail@128 status 4 0.094 ms
+depth-less-fail@128  colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-greater@128 status 4 0.091 ms
+depth-greater@128    colour ff0000ff (want ff0000ff), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-lequal@128 status 4 0.093 ms
+depth-lequal@128     colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-never@128 status 4 0.087 ms
+depth-never@128      colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-order@128 status 4 0.096 ms
+depth-order@128      colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-clear@256 status 4 0.080 ms
+depth-clear@256      colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 65536
+depth-always-w@256 status 4 0.086 ms
+depth-always-w@256   colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 65536
+depth-less-pass@256 status 4 0.093 ms
+depth-less-pass@256  colour ff0000ff (want ff0000ff), depth 1 (want 1); 0 colour and 0 depth texels wrong of 65536
+depth-less-fail@256 status 4 0.094 ms
+depth-less-fail@256  colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 65536
+depth-greater@256 status 4 0.101 ms
+depth-greater@256    colour ff0000ff (want ff0000ff), depth 0 (want 0); 0 colour and 0 depth texels wrong of 65536
+depth-lequal@256 status 4 0.098 ms
+depth-lequal@256     colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 65536
+depth-never@256 status 4 0.102 ms
+depth-never@256      colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 65536
+depth-order@256 status 4 0.090 ms
+depth-order@256      colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 65536
+memoryless     status 4 0.079 ms
+memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+restart        status 4 0.079 ms
+restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+pipeline dstride  ok
+dynamic-stride status 4 0.081 ms
+dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+depth-clear@128bgra status 4 0.078 ms
+depth-clear@128bgra  colour ff000000 (want ff000000), depth 0.5 (want 0.5); 0 colour and 0 depth texels wrong of 16384
+depth-always-w@128bgra status 4 0.097 ms
+depth-always-w@128bgra colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-less-pass@128bgra status 4 0.093 ms
+depth-less-pass@128bgra colour ffff0000 (want ffff0000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-less-fail@128bgra status 4 0.089 ms
+depth-less-fail@128bgra colour ff000000 (want ff000000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-greater@128bgra status 4 0.089 ms
+depth-greater@128bgra colour ffff0000 (want ffff0000), depth 0 (want 0); 0 colour and 0 depth texels wrong of 16384
+depth-lequal@128bgra status 4 0.107 ms
+depth-lequal@128bgra colour ffff0000 (want ffff0000), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+depth-never@128bgra status 4 0.085 ms
+depth-never@128bgra  colour ff000000 (want ff000000), depth 1 (want 1); 0 colour and 0 depth texels wrong of 16384
+depth-order@128bgra status 4 0.085 ms
+depth-order@128bgra  colour ff0000ff (want ff0000ff), depth 0.25 (want 0.25); 0 colour and 0 depth texels wrong of 16384
+pipeline vlevels  ok
+vertex-levels  status 4 0.149 ms
+vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+pipeline vwrites  ok
+vertex-writes  status 4 0.099 ms
+vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+pipeline stencil  ok
+stencil-export status 4 0.285 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      ok (areRasterOrderGroupsSupported 0)
+rog            status 4 0.138 ms
+rog: 3584 of 4096 texels not 8 (first 6)
+FAIL rog: 3584 texels wrong
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.146 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline spos     ok (areProgrammableSamplePositionsSupported 0)
+sample-positions 0.25 status 4 0.263 ms
+sample-positions 0.25: 0 of 320 pixels wrong
+sample-positions 0.75 status 4 0.105 ms
+sample-positions 0.75: 0 of 320 pixels wrong
+pipeline amp      ok (supportsVertexAmplificationCount:2 0)
+amplification  status 4 0.137 ms
+amplification readback status 4 0.066 ms
+amplification: 0 of 8192 pixels wrong
+pipeline mesh     ok
+mesh-resources status 4 0.168 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+pipeline object   ok
+FAIL mesh-object: command buffer not completed after 20 s (status 3)
+NVGMETAL_RENDER FAIL (hang in mesh-object)

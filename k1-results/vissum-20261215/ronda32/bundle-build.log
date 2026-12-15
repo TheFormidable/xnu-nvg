@@ -1,0 +1,20 @@
+note: 1 Objective-C warnings in /Users/ike/xnu-nvg-work/wt-vissum/build/r32/objc-warnings.txt
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_render.metal:31:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_levels(uint vid [[vertex_id]], texture2d<uint, access::read_write> t [[texture(0)]],
+                 ^
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_render.metal:31:98: note: writable texture defined here
+vertex probe_out probe_vertex_levels(uint vid [[vertex_id]], texture2d<uint, access::read_write> t [[texture(0)]],
+                                                                                                 ^
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_render.metal:44:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[buffer(0)]], constant uint &base [[buffer(1)]],
+                 ^
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_render.metal:44:75: note: writable buffer defined here
+vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[buffer(0)]], constant uint &base [[buffer(1)]],
+                                                                          ^
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_render.metal:45:69: note: writable texture defined here
+                                     texture2d<uint, access::write> t [[texture(0)]])
+                                                                    ^
+2 warnings generated.
+warning: writable texture argument t used in non-void vertex function probe_vertex_levels
+warning: writable texture argument t used in non-void vertex function probe_vertex_writes
+NVGMETAL_BUILD PASS f2492ebe172dcab8 /Users/ike/xnu-nvg-work/wt-vissum/build/r32/NVGMetal.bundle (MTLIOAccelDevice import: 1)
