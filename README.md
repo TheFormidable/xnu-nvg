@@ -7,7 +7,18 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (14-dic-2026)
+## 1. Estado (15-dic-2026)
+
+**K1 de hoy (15-dic, 00:55 hora de Bogotá; `build/siguiente`, instalado con `tools/tanda_final.sh`; datos en `k1-results/tanda-20261215-005607` y `k1-results/diario-20261215-005607`):**
+- **56 PASS, 16 FAIL, 8 SKIP y 0 Xid** en las 80 comprobaciones automáticas (`checks.txt`, una línea por función y fila de la auditoría). WindowServer estable todo el arranque (en reposo 3 % de CPU, memoria plana).
+- Validado a ojo por Isaac: **rotación** (90/180/0) y **vídeo de Angry Birds** sin negro (barrera entre texturas de un mismo plano IOSurface, e9c2899).
+- **OpenGL de NVIDIA en todo el sistema**: NVGGL publicado en `IOGLBundleName`, todas las apps salvo procesos del sistema usan el GL propietario; Firefox GPU Helper lo carga (VSBM 52,3 FPS, récord).
+- Leído en la tarjeta por primera vez: BAR1 automático (8 GiB en 0x7c00000000 con write-combining), PCIe x8 8 GT/s, capacidad HDR del monitor, DPMS, captura de pantalla, desalojo con `NVG_PAGEABLE=1`.
+- NVG-MTL: MetalTest 44/1 (solo `mesh_shader`, que necesita `NVG_MESH=1`), ICB 6/6, args 25/25, compute 44/44, Lanczos, BC3, YUV 4:2:2 sobre IOSurface, MetalFX espacial; vídeo VT con decodificador NVG: 59/59 cuadros idénticos y BGRA igual que el software. Shaders de WindowServer en GPU: 207/220 sin fallos y 13 sin pipeline, 0 Xid.
+- **FAIL abiertos** (detalle y fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md), "K1 15-dic"): gamma (Night Shift sin commits), cola de VRAM/borrado por CE, utilización en PerformanceStatistics, AIR `raster_order_group` (S6), `amplification_id` (M10), `audit.metal` 3/10 por interpolación sin vertex (S10), RT 15/16 (M36), mesh-object (M11), texturas/caps (Memoryless y MSAA 2x), **caídas del Ajedrez** con el GL de NVIDIA (18 informes) y CUDA sin contexto primario (801). ASPM L1 falla por hardware (el puerto no lo admite).
+- Paridad recalculada: % validado en GPU RMP 65, FBR 53, ACC 68, MTL 83 ([docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md)).
+
+**Anterior (14-dic):**
 
 **Validado en la tarjeta (K1 diario, 13-dic 21:35 hora de Bogotá; `k1-results/diario-20261213-213538`):**
 - Escritorio acelerado: WindowServer compone con NVG-MTL y no cae en todo el arranque; flips por NVG-ACC → NVG-FBR; cursor por hardware.
@@ -113,12 +124,12 @@ sudo ~/xnu-nvg/kernel/accel/kext/install_auxkc.sh install ~/xnu-nvg/build/nvga \
 **Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. BAR1: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` del puente (`bar1-auto`, en prueba en el K1 diario); `xnvgbar1=0x7c00000000` lo fuerza a mano (la vuelta atrás). Sueño/despertar va por defecto desde el 14-dic (`xnvgpm=0` lo apaga). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
 Interruptores de emergencia (`=0` apaga): `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold`, `nvgadesk`. Interruptor de emergencia añadido el 12-dic: `nvgpatwc=0` (el PAT write-combining de BAR1 va por defecto). Opt-in (apagados): `nvgfbgamma`, `nvgace` (copy engine para page-off) y, en NVG-MTL, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE`. Por defecto desde el K1 del 12-dic (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US` (100 µs de giro al completar command buffers) y `NVG_TESSELLATION` (en las apps; WindowServer y las cuentas de sistema siguen con el layout fijo).
 
-Comprobación completa de un K1 en un solo comando: `~/xnu-nvg/tools/k1_diario.sh` (ver K1-PLAN, "K1 de uso diario"). Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg-pcie`) y, para recoger todo lo que dejó el arranque, `~/xnu-nvg/tools/k1_collect.sh 45`. Volver atrás: arrancar sin el USB, o `restore`/`remove` de cada instalador (en K1-PLAN).
+Instalar todo lo que pide reiniciar de una vez: `sudo ~/xnu-nvg/tools/tanda_final.sh instalar build/siguiente` (deja `vuelta-atras.txt`; `sudo tools/tanda_final.sh vuelta-atras build/siguiente` lo deshace). Tras arrancar, todas las pruebas: `~/xnu-nvg/tools/tanda_final.sh pruebas` ([docs/TANDA-SIGUIENTE.md](docs/TANDA-SIGUIENTE.md)). Comprobación completa de un K1 en un solo comando: `~/xnu-nvg/tools/k1_diario.sh` (ver K1-PLAN, "K1 de uso diario"). Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg-pcie`) y, para recoger todo lo que dejó el arranque, `~/xnu-nvg/tools/k1_collect.sh 45`. Volver atrás: arrancar sin el USB, o `restore`/`remove` de cada instalador (en K1-PLAN).
 
 ## 5. Pruebas
 
 - **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
-- **En la tarjeta** (solo K1): `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
+- **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
 - Cada resultado dice si es compilación, prueba de host o ejecución en hardware; las cifras de paridad son estimaciones, no validación.
 
 ## 6. Mapa del repositorio
@@ -139,7 +150,7 @@ Comprobación completa de un K1 en un solo comando: `~/xnu-nvg/tools/k1_diario.s
 
 ## 7. Documentación
 
-[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/PENDIENTES.md](docs/PENDIENTES.md) (lo que falta), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
+[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md) (lista única de lo que falta), [docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md) (% por kext), [docs/PENDIENTES.md](docs/PENDIENTES.md) (inventario anterior), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
 
 ## 8. Reglas del proyecto
 

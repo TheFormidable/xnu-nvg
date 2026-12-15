@@ -5,7 +5,7 @@ arreglar** para tener el driver completo. Esta lista sustituye como índice a la
 `RECHAZOS.md` y `PARIDAD-PORCENTAJE.md`: cada fila dice si ya estaba en alguna (columna "Ya en") para no duplicar trabajo.
 
 **Referencia comparada (solo como guía, licencia PolyForm-Noncommercial: no se copia código):**
-- rama `fable` del fork de Isaac, commit `7ae653d` (3.0.20), y
+- rama antigua del fork de Isaac, commit `7ae653d` (3.0.20), y
 - `main` de la referencia original, commit `680aeb0` (3.4.1 + "Unreleased", 14-dic-2026). Es **más nueva** que la que
   usaban nuestros documentos (3.0.20): aporta 3.1, 3.2, 3.3, 3.4 y 3.4.1.
 
@@ -37,6 +37,34 @@ Nombres: RMP=NVGRM, FBR=NVGFramebuffer, ACC=NVGA, MTL=NVGMetal, AIR=air2nvvm.
 | 7 | Vulkan para apps de terceros (manifiesto ICD + `VK_EXT_metal_surface`) | Minecraft, MPV, juegos Vulkan/MoltenVK no usan nuestro ICD | G5 |
 
 ---
+
+## K1 15-dic: resultado contra esta lista
+
+Tanda final (`build/siguiente`, rama a 8b971860), `k1-results/tanda-20261215-005607/checks.txt`: **56 PASS, 16 FAIL, 8 SKIP,
+0 Xid**, WindowServer estable. Isaac confirmó a ojo la rotación (F, paridad "Rotación y DSR") y el vídeo de Angry Birds sin
+negro (M39, e9c2899). GL de NVIDIA en todo el sistema (G1): NVGGL publicado, perfil compatibility y Firefox GPU Helper PASS.
+Validado por primera vez en la tarjeta: BAR1 automático, PCIe, HDR leer, DPMS, captura (A4, falta OBS/Zoom), desalojo con
+`NVG_PAGEABLE=1`, ICB por CPU 6/6 (M12), args 25/25, M5–M9, M14, M15, M17, M22, M26, M35, M38, S3, S4, S7, vídeo VT 59/59.
+
+Lo que falló (cada uno a su fila; al cerrarlo, marcar la fila con el commit):
+
+| Comprobación | Resultado | Fila |
+|---|---|---|
+| Gamma (LUT) | `gamma-commits` 0 → 0 tras Night Shift | paridad FBR "Gamma", F12 |
+| Cola de bloques VRAM y borrado por CE | `ce-state` ausente en ioreg | paridad FBR |
+| PerformanceStatistics | sin "Device Utilization %" (`tools/tanda/35-acc-perf.sh` lo diagnostica) | paridad ACC |
+| ROG | `rog`: 3584 téxeles mal | S6 |
+| Amplificación | 4096 píxeles mal (slice 1) | M10 |
+| `audit.metal` | 3/10: `a_bary`/`a_interp` sin función de vértice en la sonda | S10 |
+| RT | `NVGMETAL_RT` 15/16 | M36 |
+| mesh-object | command buffer en estado 5 (error) | M11 |
+| texturas / caps | Memoryless creada cuando debía rechazarse; MSAA 2x sin bordes multimuestra (136/137) | M37 |
+| Ajedrez | 18 informes `Chess-*.ips` con el GL de NVIDIA | G1/G2 (hilo GL) |
+| CUDA | `cuDevicePrimaryCtxRetain` = 801; sin latencias; recursos | CUDA (pausa) |
+| ASPM L1 | el puerto superior no admite L1 | R8 (hardware, nada que hacer) |
+
+SKIP: canal sin fallo que recuperar (R2), apagado (R1), VRR, audio HDMI sin puerto publicado, multi-head, multi-GPU,
+nv12 plano 1 (faltaba la sonda en `build/final`), rotación automática (la confirmó Isaac a ojo).
 
 ## RMP (NVGRM)
 

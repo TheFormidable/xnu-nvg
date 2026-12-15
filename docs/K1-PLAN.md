@@ -1,6 +1,7 @@
-# K1: instalar, arrancar, probar y volver atrás (estado 14-dic-2026, tanda 0650)
+# K1: instalar, arrancar, probar y volver atrás (estado 15-dic-2026, tanda final)
 
-**Próximo arranque: seguir el orden de [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md)** (compilar todo, `tools/k1_todo.sh`, claims, apps, HDMI/rotación, `ws_gpu` con oráculo, `k1_collect.sh`). Último: tanda 0648 + NVGMetal 0650 (14-dic 16:40, `k1-results/k1-0648-1643`); la anterior, 0645 (MetalTest 41/0, escena 163,66 FPS; `k1-results/todo-20261214-142246`).
+**Próximo arranque: un único reinicio con [TANDA-SIGUIENTE.md](TANDA-SIGUIENTE.md).** Instalar todo de una vez: `sudo /Users/ike/xnu-nvg-work/wt-diario/tools/tanda_final.sh instalar build/siguiente` (NVGA, NVGFB, NVGMetal, NVGGL para todas las apps, NVGVideoDecoder y XnuNvgRM al USB; cada restore queda en `build/siguiente/vuelta-atras.txt`). Tras arrancar por F12 → USB: `/Users/ike/xnu-nvg-work/wt-diario/tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`; deja `k1-results/tanda-<fecha>/checks.txt`). Vuelta atrás: `sudo /Users/ike/xnu-nvg-work/wt-diario/tools/tanda_final.sh vuelta-atras build/siguiente` y reiniciar.
+**Último K1 (15-dic 00:55 Bogotá, `build/siguiente` con la rama en 8b971860):** 56 PASS, 16 FAIL, 8 SKIP, 0 Xid, WindowServer estable; rotación y vídeo de Angry Birds confirmados a ojo por Isaac; GL de NVIDIA en todo el sistema (Firefox incluido). Resultados: `k1-results/tanda-20261215-005607`, `diario-20261215-005607`, `paridad-20261215-010100`, `ws-gpu-run-20261215-010002`. Los FAIL están en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), sección "K1 15-dic".
 **La RC no tiene sudo**: Isaac pega los comandos de instalación. NVGMetal se cambia sin reiniciar (instalar y cerrar sesión desde el menú Apple; `launchctl reboot logout` falla con 125). Si un NVGRM nuevo deja negro al arrancar (como la 0647), volver atrás y no usar `nvgbootshot=1`. Safari descartado (sandbox).
 
 Guía única del arranque físico. Objetivo: comprobar **todos** los pendientes de [PENDIENTES.md](PENDIENTES.md) en **un solo reinicio**.
@@ -138,6 +139,8 @@ sudo bash /Users/ike/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install /Users/ike/xn
 
 ## Qué hay instalado hoy (para leer los resultados)
 
+**15-dic:** todo de `build/siguiente` (rama a 8b971860, NVGRM con `--uvm`), instalado por `tools/tanda_final.sh instalar`. Boot-args del USB: `-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1` (sin `xnvgbar1`). La tabla siguiente es la tanda anterior (14-dic, 0650), que sirve de vuelta atrás.
+
 | pieza | versión | cambio que importa |
 |---|---|---|
 | NVG-ACC (NVGA) | 0.6.39 (`build/nvga-0640`, f01a81c6) | 0.6.39: revoca 0x33, ABI 1.5. 0.6.38: re-sube una IOSurface escrita por CPU sin page-off (`getUnlockSeed`). 0.6.37: tabla de planos dinámica |
@@ -158,7 +161,7 @@ Abierto: los procesos con GPU despiertan la CPU ~1250 veces/s (`caught waking th
 
 ## Lo que este K1 no prueba
 
-OpenGL/Zink (GL1b/GL2), vídeo/VideoToolbox y NVGVideo en la RTX, audio HDMI real, RT, Metal 4, DLSS/CUDA, multi-GPU, rotación/DSR/surround, emitir HDR. Cada uno necesita su propio paquete de arranque: ver PENDIENTES.md secciones 9–13.
+Audio HDMI real (no se publica el puerto), Metal 4, DLSS, multi-GPU, DSR/surround, emitir HDR, VRR (el monitor no tiene). Desde el 15-dic sí entran en la tanda: GL de NVIDIA, vídeo VT, CUDA (70-cuda), RT (M36) y rotación. Cada uno necesita su propio paquete de arranque: ver PENDIENTES.md secciones 9–13.
 
 **Teselación, estado 12-dic tarde (#204 y siguiente):** el runtime está completo en el código y apagado por defecto (`NVG_TESSELLATION=1`). Pipeline de 4 etapas: `nvg_s3_tess.c` genera en SPIR-V el vertex de paso, el control (factores half desde push 10/11, escala en 8) y el gemelo de evaluación (lee exactamente los componentes que lee el TES real: `air2nvvm_info.patch`, vivos tras optimizar); `nvg_s3_keys_donate_tess` compila las 4 etapas con sal y exporta claves y binarios (slots 0, 3, 4, 1); `nvg_s3_tess_pipeline` usa los binarios del driver para VS/TCS y nuestros NVuc de TES (etapa 7, modelo 2 con `graphics-layout-tess/tese.txt`, estado `nvg_s3_state_tess_eval`) y FS bajo sus claves; `nvg_shader_tess_pipeline` encadena todo y el frontal (`NVGMTLRender.m`, sin compilar en la nube) crea el pipeline si la función de vértice dice `[[patch]]` y encola `drawPatches`. `tools/k1_metaltest.sh` corre ahora `tessellation_quad` aparte con `NVG_TESSELLATION=1`. Probado en la nube: spirv-val, render en lavapipe con las etapas generadas, fake driver, 126 traducciones de air2nvvm. **Si falla en el K1**, el log de NVGMetal dice qué etapa: `tessellation donation` (el driver rechazó la compilación de las 4 etapas: mirar `nvg_s3_keys status`), `tessellation pipeline from the binaries ... COMPILE_REQUIRED` (claves del TES/FS no aceptadas: comparar con `tess_keys.txt`), o un rechazo de nvg_shader (atributo no declarado, estado S3 sin medir).
 
