@@ -2,7 +2,9 @@
  * task + mesh with resources draws (task_baseline, ronda 36) and our task NVuc inside the driver's pipeline draws (ronda 40).
  * This probe keeps NVGMetal's device, object layout and render encoder (metal/core: nvg_device, nvg_render) and takes our
  * compiler out: the driver compiles the task (GLSL reading set 3's table, oc_table.task, or nothing, oc_const.task) and the mesh
- * (stores 0xC0DE0000 + payload at [[buffer(0)]][group] of set 0's table, no primitives, rasterization off).
+ * (stores 0xC0DE0000 + payload at [[buffer(1)]][group] of set 0's table, no primitives, rasterization off).
+ * The vertex/mesh [[buffer(0)]] holds { 2, 9 } and the fragment's { 2, 11 }: the code tells which table the task saw
+ * (5 its own, set 3; 9 set 0's; 11 set 1's; 0 none).
  * usage: NVG_MESH=1 object_core <ICD library> <table|const|table0>   (table0: the task's buffer says 0 groups)
  * Prints OBJCORE PASS|FAIL <variant>; not completed in 20 s: OBJCORE FAIL <variant> hang, exit 3.
  * OBJCORE_ANY_DEVICE=1: any device (cloud self-test on lavapipe). */
@@ -85,8 +87,11 @@ int main(int argc, char **argv)
     pd.samples = 1; pd.rasterization = 0; pd.has_fragment = 0; pd.mesh = 1; pd.object = 1;
     struct nvg_render_pipeline *p = NULL;
     if (nvg_render_mesh_pipeline_create(D, &pd, build_obj, &oc, &p, why, sizeof why) || !p) FAIL("pipeline: %s", why);
-    struct nvg_buffer *out = NULL, *in = NULL;
-    if (nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &out) || nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &in)) FAIL("buffers");
+    struct nvg_buffer *out = NULL, *in = NULL, *in0 = NULL, *in1 = NULL;
+    if (nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &out) || nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &in) ||
+        nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &in0) || nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &in1)) FAIL("buffers");
+    ((uint32_t *)in0->contents)[0] = 2; ((uint32_t *)in0->contents)[1] = 9;
+    ((uint32_t *)in1->contents)[0] = 2; ((uint32_t *)in1->contents)[1] = 11;
     memset(out->contents, 0, 4096);
     ((uint32_t *)in->contents)[0] = t0 ? 0 : 2; ((uint32_t *)in->contents)[1] = 5;
     signal(SIGALRM, on_alarm); alarm(20);
@@ -96,7 +101,9 @@ int main(int argc, char **argv)
     pp.width = 16; pp.height = 16; pp.default_samples = 1;
     if (nvg_render_begin(c, &pp, why, sizeof why)) FAIL("render_begin: %s", why);
     nvg_render_set_pipeline(c, p);
-    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, out, 0);   /* the mesh function's [[buffer(0)]] */
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, in0, 0);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, out, 0);   /* the mesh function's [[buffer(1)]] */
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_FRAGMENT, 0, in1, 0);
     nvg_render_set_buffer(c, NVG_RENDER_STAGE_OBJECT, 0, in, 0);
     const uint32_t g[3] = { 1, 1, 1 }, l[3] = { 1, 1, 1 }, ol[3] = { 1, 1, 1 };
     if (nvg_render_draw_mesh(c, g, l, ol)) FAIL("draw_mesh: %s", nvg_cmd_error_text(c));
