@@ -95,6 +95,9 @@ struct nvg_surface_plane {
     /* the other plane of a two-plane surface (checked together: a surface is in VRAM as a whole) */
     uint32_t other_width, other_height, other_bytes_per_row, other_bytes_per_element;
     uint64_t other_offset;
+    uint32_t no_cpu;               /* V9: IOSurfaceGetBaseAddress is NULL, the process has no CPU mapping of the surface (a
+                                    * protected IOSurface, DRM video): only its video memory can carry it (exact or copy
+                                    * route); offset/other_offset are unknown then and NVGA's grant checks the planes */
 };
 /* Whether a texture of this descriptor can live in the plane's video memory, by the same rules the texture header
  * and NVGA apply: 0, or -1 with the reason (NVGMetal returns it as the NSError). */

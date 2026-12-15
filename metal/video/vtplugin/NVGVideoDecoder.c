@@ -114,7 +114,37 @@ typedef struct {
     CVPixelBufferPoolRef own_pool;                      /* made from the client's destination attributes, when they fit */
     CFDictionaryRef colour;                             /* the format description's colour, attached to every picture */
     int full;                                           /* full-range samples (the format description says so): 420f/xf20 */
+    CVPixelBufferRef held[16]; unsigned held_next, hold; /* V6: the last pictures emitted, still referenced here */
+    pthread_mutex_t held_lock;
 } NVGDecoder;
+
+/* V6: Firefox decodes in one process (plugin-container) and draws in another, which takes the picture's IOSurface by number a
+ * few milliseconds later; a buffer released at once can go back to the pool and be written with the next picture in between
+ * (the reference driver saw old or half-written pictures there). So in plugin-container each picture is let go only after 8
+ * later ones; elsewhere at once (8 pictures are ~25 MB at 1080p, 100-200 MB at 4K). NVGVIDEO_HOLD=N sets it in any process
+ * (0 = none, at most 16). */
+static unsigned hold_for_process(void)
+{
+    const char *e = getenv("NVGVIDEO_HOLD");
+    if (e && *e) { long n = strtol(e, NULL, 10); return n < 0 ? 0 : n > 16 ? 16 : (unsigned)n; }
+    return !strcmp(getprogname(), "plugin-container") ? 8 : 0;
+}
+static void hold_picture(NVGDecoder *s, CVPixelBufferRef pb)
+{
+    if (!s->hold || !pb) return;
+    CVPixelBufferRef old;
+    pthread_mutex_lock(&s->held_lock);
+    old = s->held[s->held_next]; s->held[s->held_next] = CVPixelBufferRetain(pb); s->held_next = (s->held_next + 1) % s->hold;
+    pthread_mutex_unlock(&s->held_lock);
+    if (old) CVPixelBufferRelease(old);
+}
+static void hold_release_all(NVGDecoder *s)
+{
+    pthread_mutex_lock(&s->held_lock);
+    for (unsigned i = 0; i < 16; i++) if (s->held[i]) { CVPixelBufferRelease(s->held[i]); s->held[i] = NULL; }
+    s->held_next = 0;
+    pthread_mutex_unlock(&s->held_lock);
+}
 
 static NVGDecoder *st(NVGObjectRef d) { return CMBaseObjectGetDerivedStorage(VTVideoDecoderGetCMBaseObject(d)); }
 static NVGDecoder *st_base(NVGObjectRef o) { return CMBaseObjectGetDerivedStorage(o); }
@@ -224,6 +254,7 @@ static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
     if (pb) CVPixelBufferUnlockBaseAddress(pb, 0);
     if (pb && !status && s->colour) CVBufferSetAttachments(pb, s->colour, kCVAttachmentMode_ShouldPropagate);
     VTDecoderSessionEmitDecodedFrame(s->session, (NVGFrameRef)(uintptr_t)user, status, 0, status ? NULL : pb);
+    if (!status) hold_picture(s, pb);
     if (pb) CFRelease(pb);
 }
 
@@ -354,6 +385,8 @@ static void finalize(NVGObjectRef o)
     if (s->extradata) CFRelease(s->extradata);
     if (s->colour) CFRelease(s->colour);
     if (s->own_pool) CVPixelBufferPoolRelease(s->own_pool);
+    hold_release_all(s);
+    pthread_mutex_destroy(&s->held_lock);
 }
 
 static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoDecoder>", kCFStringEncodingUTF8); }
@@ -393,7 +426,10 @@ OSStatus NVGVideoDecoder_CreateInstance(FourCharCode codec, CFAllocatorRef alloc
     NVGObjectRef o = NULL;
     OSStatus e = CMDerivedObjectCreate(alloc, &g_vtable, VTVideoDecoderGetClassID(), &o);
     if (e) return e;
-    memset(CMBaseObjectGetDerivedStorage(o), 0, sizeof(NVGDecoder));
+    NVGDecoder *s = CMBaseObjectGetDerivedStorage(o);
+    memset(s, 0, sizeof *s);
+    pthread_mutex_init(&s->held_lock, NULL);
+    s->hold = hold_for_process();
     *out = o;
     return NVG_VT_OK;
 }

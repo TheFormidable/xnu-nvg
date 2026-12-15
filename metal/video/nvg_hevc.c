@@ -248,6 +248,7 @@ static int parse_vps(nvg_hevc_ps *ps, nvg_br *b)
     nvg_u(b, "vps_base_layer_available_flag", 1);
     nvg_u(b, "vps_max_layers_minus1", 6);
     int msl = (int)nvg_u(b, "vps_max_sub_layers_minus1", 3);
+    if (msl > 6) return -1;                             /* 0..6 (H.265 7.4.3.1); 7 would index past the sub-layer arrays (V8) */
     tmp.std.vps_max_sub_layers_minus1 = (uint8_t)msl;
     tmp.std.flags.vps_temporal_id_nesting_flag = nvg_u(b, "vps_temporal_id_nesting_flag", 1);
     nvg_u(b, "vps_reserved_0xffff_16bits", 16);
@@ -352,7 +353,7 @@ static int parse_sps(nvg_hevc_ps *ps, nvg_br *b, int is_prefix_tmp)
     s->sps_video_parameter_set_id = (uint8_t)nvg_u(b, "sps_video_parameter_set_id", 4);
     int msl = (int)nvg_u(b, "sps_max_sub_layers_minus1", 3);
     s->sps_max_sub_layers_minus1 = (uint8_t)msl;
-    if (msl == 7) { tmp.unsupported = 1; }
+    if (msl == 7) return -2;                            /* multilayer sps_ext_or_max_sub_layers: unsupported, and 7 would index past the sub-layer arrays (V8) */
     s->flags.sps_temporal_id_nesting_flag = nvg_u(b, "sps_temporal_id_nesting_flag", 1);
     ptl(b, &tmp.ptl, msl);
     uint32_t id = nvg_ue(b, "sps_seq_parameter_set_id");
