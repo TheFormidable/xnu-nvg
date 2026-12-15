@@ -126,6 +126,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==NVG_RM_CTXSHARE){
         const struct nvg_ctxshare_params *p=(const void*)(uintptr_t)a->params;
+        if(a->parent==0xbee03020u){assert(p->vaspace==0x89ac&&!p->flags&&!p->subctx);a->object=0xbee03021u;a->status=0;return 0;}   /* R4 */
         assert(a->root==0x1234&&a->parent==0xbee03000u&&!a->object&&a->size==sizeof(*p));
         assert(p->vaspace==0x89ab&&(p->flags<=1?!p->subctx:(p->flags==2&&p->subctx==1))&&!p->reserved);
         a->object=p->flags==2?0xbee03002u:0xbee03001u;a->status=0;return 0;
@@ -133,6 +134,9 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_TSG){
         const struct nvg_tsg_params *t=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==sizeof(*t));
+        if(t->vaspace==0x89ac){   /* R4: a TSG on the second VA space, sent as its native handle */
+            assert(t->engine==1&&!t->error&&!t->ecc);tsg_allocs++;a->object=0xbee03020;a->status=0;return 0;
+        }
         if(t->engine==0xd){   /* libcuda's copy-engine TSG (cuc5) */
             assert(t->vaspace==0x89ab&&!t->error&&!t->ecc&&!t->vgpu&&!t->reserved&&!t->reserved2&&!t->internal_flags);
             tsg_allocs++;a->object=0xbee03010;a->status=0;return 0;
@@ -232,6 +236,8 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u||a->object==0xbee03002u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
+    if(a->object==0xbee03021u){assert(a->parent==0xbee03020u);a->status=0;return 0;}
+    if(a->object==0xbee03020u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
     if(a->object==0xbee03000u||a->object==0xbee03010u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
     if(a->object>=0xbee01000u&&a->object<0xbee01004u){assert(a->parent==0x789a);subres_frees++;a->status=0;return 0;}
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
@@ -542,6 +548,10 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==0x20810107u){   /* X5: BINAPI's 2-byte control, on RM's own BINAPI object */
+        assert(q->client==0x1235&&q->object==0xbee01010u&&q->size==2&&((uint8_t*)(uintptr_t)q->params)[0]==0x5a);
+        ((uint8_t*)(uintptr_t)q->params)[1]=0x77;q->status=0;return 0;
+    }
     if(q->cmd==0x410118u){   /* GET_MEM_PAGE_SIZE, on the client's own physical memory only */
         assert(q->client==0x1234&&q->object==0x9acb&&q->size==8);
         *(uint64_t*)(uintptr_t)q->params=0x10000;q->status=0;return 0;
@@ -1997,6 +2007,18 @@ int main(void){
                 assert(!nvg_guest_root_free(c,&tf)&&!tf.status&&tsg_frees==2);
                 tp.engine=1;
             }
+            if(xvas>xvas_freed){   /* R4: TSG and subcontext on libcuda's second VA space (0xfade0033), RM checks it */
+                unsigned t0=tsg_allocs,f0=tsg_frees;
+                tp.vaspace=0xfade0033;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)&&!ta.status&&tsg_allocs==t0+1);
+                ctx_params=(struct nvg_ctxshare_params){.vaspace=0xfade0033};
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)&&!ca.status);
+                struct nvg_rm_free xf2={.root=a.object,.parent=dc.object,.object=0xfade0033};
+                assert(nvg_guest_root_free(c,&xf2)==-1&&*e==16);   /* still used by them */
+                assert(!nvg_guest_root_free(c,&cf)&&!cf.status);
+                assert(!nvg_guest_root_free(c,&tf)&&!tf.status&&tsg_frees==f0+1);
+                tp.vaspace=vc.object;
+                puts("RM_WORKER_SECOND_VA_TSG_FIXTURE PASS: TSG and subcontext on the second VA as its native handle, VA kept until they go");
+            }
             puts("RM_WORKER_ICD_CTXSHARE_FIXTURE PASS: TSG and VA ownership, native context creation, child-first free");
             puts("RM_WORKER_ICD_TSG_FIXTURE PASS: owned class and VA translation, duplicate refusal and free");
             puts("RM_WORKER_MULTI_HEAP_FIXTURE PASS: two physical and two virtual allocations coexist, collision refused and owned free");
@@ -2066,6 +2088,14 @@ int main(void){
             assert(!nvg_guest_gpu_info(c,&implicit_q)&&!implicit_q.status&&implicit_va.va_bits==57&&!implicit_va.vaspace);
             struct nvg_rm_alloc64 bin={.root=b.object,.parent=b_sub.object,.object=0xbeef2081,.cls=NVG_RM_BINAPI};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&bin)&&!bin.status);
+            {   /* X5: NV2081 control too short for a handle goes to RM on the translated BINAPI object */
+                uint8_t bv[4]={0x5a,0,0,0};
+                struct nvg_rm_control bq={.client=b.object,.object=bin.object,.cmd=0x20810107u,.params=(uintptr_t)bv,.size=2};
+                assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&bv[1]==0x77);
+                bq.size=4;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==95);           /* could carry a handle */
+                bq.size=2;bq.object=b_sub.object;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==22);   /* not a BINAPI object */
+                puts("RM_WORKER_BINAPI_CONTROL_FIXTURE PASS: short NV2081 control forwarded on the native BINAPI object, sized and object refusal");
+            }
             struct nvg_rm_free bf={.root=b.object,.parent=b_sub.object,.object=bin.object};
             assert(!nvg_guest_root_free(c,&bf)&&!bf.status);
             /* cuInit's form: NV2081_ALLOC_PARAMETERS present with paramsSize 0 (RM copies 4 bytes); reserved must be 0 */

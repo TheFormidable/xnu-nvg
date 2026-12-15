@@ -592,8 +592,8 @@ static int control_result(int fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_PERF_BOOST_REFUSED_INPUT client=0x%x object=0x%x flags=0x%x duration=%u\n",arg->client,arg->object,v[0],v[1]);
         fflush(stderr);errno=saved;
     }
-    /* A refused NV2081 BINAPI control is an opaque GSP passthrough with no public layout: it stays refused, and the
-     * bytes the caller sent are shown so the request can be identified before anything is forwarded (k1pst NVML P-state). */
+    /* A refused NV2081 BINAPI control (one long enough to carry a handle: shorter ones go to RM, vfd.c
+     * worker_binapi_query) shows the bytes the caller sent so the request can be identified (k1pst NVML P-state). */
     if(rc<0&&arg&&(arg->cmd>>16)==0x2081u&&arg->size&&arg->size<=16&&arg->params){
         int saved=errno;unsigned char v[16]={0};mach_vm_size_t copied=0;
         kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,arg->size,(mach_vm_address_t)(uintptr_t)v,&copied);
