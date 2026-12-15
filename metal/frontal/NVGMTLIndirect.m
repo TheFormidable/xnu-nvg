@@ -248,16 +248,22 @@ tessellationFactorBufferInstanceStride:(NSUInteger)tfs
 {
     REFUSE(@"drawIndexedPatches: patch draws are not supported (no tessellation)");
 }
-- (void)setObjectThreadgroupMemoryLength:(NSUInteger)l atIndex:(NSUInteger)i { REFUSE(@"setObjectThreadgroupMemoryLength: mesh draws in indirect command buffers are not supported"); }
-- (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { REFUSE(@"setObjectBuffer: mesh draws in indirect command buffers are not supported"); }
-- (void)setMeshBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { REFUSE(@"setMeshBuffer: mesh draws in indirect command buffers are not supported"); }
+/* mesh draws (M11): the mesh function's buffers are the vertex slots; object functions are not supported yet */
+- (void)setObjectThreadgroupMemoryLength:(NSUInteger)l atIndex:(NSUInteger)i { REFUSE(@"setObjectThreadgroupMemoryLength: object functions are not supported yet"); }
+- (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { REFUSE(@"setObjectBuffer: object functions are not supported yet"); }
+- (void)setMeshBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_VERTEX]; }
+static uint32_t icb_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (uint32_t)v; }
 - (void)drawMeshThreadgroups:(MTLSize)g threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
-    REFUSE(@"drawMeshThreadgroups: mesh draws in indirect command buffers are not supported");
+    const uint32_t groups[3] = { icb_u32(g.width), icb_u32(g.height), icb_u32(g.depth) };
+    const uint32_t local[3] = { icb_u32(m.width), icb_u32(m.height), icb_u32(m.depth) };
+    CORE_OR_REFUSE(nvg_icb_draw_mesh(_icb.core, (uint32_t)_i, groups, local, why_, sizeof why_));
 }
 - (void)drawMeshThreads:(MTLSize)t threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
-    REFUSE(@"drawMeshThreads: mesh draws in indirect command buffers are not supported");
+    const NSUInteger mw = m.width ? m.width : 1, mh = m.height ? m.height : 1, md = m.depth ? m.depth : 1;
+    if (t.width % mw || t.height % mh || t.depth % md) { REFUSE(@"drawMeshThreads: a thread count that is not whole mesh threadgroups"); return; }
+    [self drawMeshThreadgroups:MTLSizeMake(t.width / mw, t.height / mh, t.depth / md) threadsPerObjectThreadgroup:o threadsPerMeshThreadgroup:m];
 }
 - (void)setBarrier { nvg_icb_set_barrier(_icb.core, (uint32_t)_i, 1); }
 - (void)clearBarrier { nvg_icb_set_barrier(_icb.core, (uint32_t)_i, 0); }
@@ -349,7 +355,8 @@ static int size32(MTLSize s, uint32_t out[3])
         NVGMTLLog("newIndirectCommandBufferWithDescriptor: buffer counts out of range"); return nil;
     }
     struct nvg_icb_desc cd = { (uint32_t)d.commandTypes, d.inheritPipelineState ? 1u : 0u, d.inheritBuffers ? 1u : 0u,
-                               (uint32_t)d.maxVertexBufferBindCount, (uint32_t)d.maxFragmentBufferBindCount,
+                               (uint32_t)MAX(d.maxVertexBufferBindCount, [d respondsToSelector:@selector(maxMeshBufferBindCount)] ? d.maxMeshBufferBindCount : 0),
+                               (uint32_t)d.maxFragmentBufferBindCount,
                                (uint32_t)d.maxKernelBufferBindCount, (uint32_t)n };
     struct nvg_icb *icb = NULL;
     char why[200];

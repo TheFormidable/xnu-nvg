@@ -361,8 +361,6 @@ static void t_icb_refusals(struct nvg_buffer *zero)
         { { NVG_ICB_DRAW | NVG_ICB_DISPATCH, 0, 0, 1, 1, 1, 1 }, "not both" },
         { { NVG_ICB_DRAW_PATCHES, 0, 0, 1, 1, 0, 1 }, "patch draws" },
         { { NVG_ICB_DRAW_INDEXED_PATCHES, 0, 0, 1, 1, 0, 1 }, "patch draws" },
-        { { NVG_ICB_DRAW_MESH, 0, 0, 1, 1, 0, 1 }, "mesh draws" },
-        { { NVG_ICB_DRAW_MESH_THREADS, 0, 0, 1, 1, 0, 1 }, "mesh draws" },
         { { 0, 0, 0, 1, 1, 0, 1 }, "not Metal's" },
         { { 16, 0, 0, 1, 1, 0, 1 }, "not Metal's" },
         { { NVG_ICB_DRAW, 0, 0, 1, 1, 0, 0 }, "0 commands" },
@@ -375,6 +373,15 @@ static void t_icb_refusals(struct nvg_buffer *zero)
         CHECK(r == -1 && icb == NULL);
         if (!contains(why, bad[i].want)) { failures++; fprintf(stderr, "FAIL refusal %zu: \"%s\"\n", i, why); }
         checks++;
+    }
+    {   /* mesh draws (M11): accepted, recorded as a mesh command; a draw command in that ICB is not */
+        struct nvg_icb_desc md = { NVG_ICB_DRAW_MESH, 0, 0, 1, 1, 0, 1 };
+        struct nvg_icb *mi = NULL;
+        CHECK(nvg_icb_create(&md, &mi, why, sizeof why) == 0 && mi);
+        const uint32_t g[3] = { 2, 1, 1 }, l[3] = { 32, 1, 1 };
+        CHECK(mi && nvg_icb_draw_mesh(mi, 0, g, l, why, sizeof why) == 0 && mi->cmd[0].kind == NVG_ICB_K_MESH && mi->cmd[0].size[0] == 2);
+        CHECK(mi && nvg_icb_draw(mi, 0, 0, 0, 3, 1, 0, why, sizeof why) == -1);
+        if (mi) nvg_icb_destroy(mi);
     }
     struct nvg_icb_desc d = { NVG_ICB_DRAW, 0, 0, 2, 1, 0, 2 };
     CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb);

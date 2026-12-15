@@ -38,7 +38,8 @@ struct nvg_icb_desc {                   /* MTLIndirectCommandBufferDescriptor */
 };
 
 /* the kinds of a recorded command */
-enum { NVG_ICB_K_NONE = 0, NVG_ICB_K_DRAW = 1, NVG_ICB_K_DRAW_INDEXED = 2, NVG_ICB_K_GROUPS = 3, NVG_ICB_K_THREADS = 4 };
+enum { NVG_ICB_K_NONE = 0, NVG_ICB_K_DRAW = 1, NVG_ICB_K_DRAW_INDEXED = 2, NVG_ICB_K_GROUPS = 3, NVG_ICB_K_THREADS = 4,
+       NVG_ICB_K_MESH = 5 };   /* a mesh draw: size = threadgroups, tg = threadsPerMeshThreadgroup */
 enum { NVG_ICB_STAGE_VERTEX = 0, NVG_ICB_STAGE_FRAGMENT = 1, NVG_ICB_STAGE_KERNEL = 0 };
 
 struct nvg_icb_bind { const struct nvg_buffer *b; uint64_t off; };
@@ -90,6 +91,7 @@ int nvg_icb_set_raster(struct nvg_icb *icb, uint32_t i, uint32_t what, const str
 int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slot, uint32_t length, char *why, size_t why_len);
 int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t vertex_start, uint32_t vertex_count,
                  uint32_t instance_count, uint32_t base_instance, char *why, size_t why_len);
+int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3], char *why, size_t why_len);
 int nvg_icb_draw_indexed(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t index_count, uint32_t index_type,
                          const struct nvg_buffer *index_buffer, uint64_t index_offset, uint32_t instance_count,
                          int32_t base_vertex, uint32_t base_instance, char *why, size_t why_len);
