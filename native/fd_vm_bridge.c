@@ -140,6 +140,22 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
         if(!x||strcmp(x,"0")){np=PROT_READ|PROT_WRITE|PROT_EXEC;jit=1;}
     }
 #endif
+    /* Linux MAP_32BIT (0x40) asks for the low 2 GB. A 64-bit Darwin process has its first 4 GB as __PAGEZERO, so the
+     * request can never be met here; Linux answers ENOMEM when the low range is full and callers then map without it
+     * (K1 15-dic: every process asks 0xdbf00 RW and 0x2000 RWX this way and goes on). Same answer, said once. */
+    if(flags&0x40){
+        static int said;
+        if(!__atomic_fetch_add(&said,1,__ATOMIC_RELAXED))
+            fprintf(stderr,"NVG_VM_32BIT_UNAVAILABLE length=0x%zx prot=0x%x flags=0x%x: no low 2 GB on Darwin, ENOMEM as Linux\n",length,prot,flags);
+        fail(ENOMEM);return MAP_FAILED;
+    }
+    /* MAP_FIXED (0x10) anonymous and private, only inside a range the guest already mapped itself: it replaces the
+     * guest's own pages (libcuda re-reserves a released device range PROT_NONE, K1 15-dic 70-cuda: 20 refusals) */
+    int fixed=0;
+    if((flags&0x10)&&(flags&~0x10)==0x22&&!off&&hint&&n&&!((uintptr_t)hint%PAGE)){
+        pthread_mutex_lock(&vm_lock);fixed=tracked(hint,n,0)>=0;pthread_mutex_unlock(&vm_lock);
+        if(fixed)flags&=~0x10;
+    }
     if(!n||n>PTRDIFF_MAX||sysconf(_SC_PAGESIZE)!=PAGE||np<0||
        (flags&~0x23)||((flags&3)!=1&&(flags&3)!=2)||off<0||off%PAGE){
         /* K1 24H241: said, so a refused guest mapping is seen in the unified log (nvg_note.h) */
@@ -147,13 +163,20 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
         fail(EINVAL);return MAP_FAILED;
     }
     int nf=(flags&3)==1?MAP_SHARED:MAP_PRIVATE;
-    if(flags&0x20){if(fd!=-1||off){fail(EINVAL);return MAP_FAILED;}nf|=MAP_ANON;}
+    /* Linux ignores fd with MAP_ANONYMOUS (libcuda passes 0 there) */
+    if(flags&0x20){if(off){fail(EINVAL);return MAP_FAILED;}fd=-1;nf|=MAP_ANON;}
     else if(ordinary(fd,1))return MAP_FAILED;
     /* after the anonymous/file choice: between the two, the else bound to if(jit) and every anonymous mapping without
      * JIT went through ordinary(-1) and was refused (K1 14-dic: WindowServer's ICD negotiation failed, -3) */
 #ifdef MAP_JIT
     if(jit)nf|=MAP_JIT;
 #endif
+    if(fixed){
+        /* inside a tracked region: no new entry, the region keeps covering it */
+        int old=errno;void *p=mmap(hint,n,np,nf|MAP_FIXED,-1,0);int e=errno;errno=old;
+        if(p==MAP_FAILED){fprintf(stderr,"NVG_VM_MMAP_FAILED length=0x%zx prot=0x%x flags=0x%x fixed=1 errno=%d\n",n,prot,flags|0x10,e);fail(e);}
+        return p;
+    }
     pthread_mutex_lock(&vm_lock);
     int i;for(i=0;i<LIMIT&&regions[i].length;i++){}
     if(i==LIMIT){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_TABLE_FULL",NULL,n,LIMIT);fail(ENOMEM);return MAP_FAILED;}

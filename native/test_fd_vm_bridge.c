@@ -72,7 +72,15 @@ int main(void){
     x[0]=0xc3;((void(*)(void))x)();   /* ret */
 #endif
     assert(!nvg_munmap(x,0x2000));
-    assert(nvg_mmap(NULL,0x2000,7,0x62,-1,0)==MAP_FAILED);   /* MAP_32BIT stays refused */
+    assert(nvg_mmap(NULL,0x2000,7,0x62,-1,0)==MAP_FAILED&&*e==12);   /* MAP_32BIT: no low 2 GB, ENOMEM as Linux */
+    assert(nvg_mmap(NULL,0xdbf00,3,0x62,-1,0)==MAP_FAILED&&*e==12);
+    {   /* MAP_FIXED anonymous inside the guest's own region replaces its pages; outside it stays refused */
+        unsigned char *r=nvg_mmap(NULL,0x4000,3,0x22,-1,0);assert(r!=MAP_FAILED);r[0x1000]=7;
+        assert(nvg_mmap(r+0x1000,0x1000,0,0x32,0,0)==r+0x1000);
+        assert(nvg_mmap(r+0x1000,0x1000,3,0x32,-1,0)==r+0x1000&&r[0x1000]==0);
+        assert(nvg_mmap((void*)(uintptr_t)0x7f0000000000ull,0x1000,0,0x32,-1,0)==MAP_FAILED);
+        assert(!nvg_munmap(r,0x4000));
+    }
     setenv("NVG_VM_EXEC","0",1);assert(nvg_mmap(NULL,0x2000,7,0x22,-1,0)==MAP_FAILED);unsetenv("NVG_VM_EXEC");
     p=nvg_mmap(NULL,4096,3,0x22,-1,0);assert(p!=MAP_FAILED);assert(!nvg_munmap(p,4096));   /* plain anonymous still mapped */
     puts("FD_VM_JIT PASS: read-write-execute anonymous pages as MAP_JIT, MAP_32BIT and NVG_VM_EXEC=0 refused");
