@@ -11,6 +11,7 @@
 #      Each installer's restore line goes to DIR/vuelta-atras.txt; the log to DIR/instalar.log.
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
+#   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/TANDA-SIGUIENTE.md)
 #   sudo tools/tanda_final.sh vuelta-atras [DIR]   runs every restore of DIR/vuelta-atras.txt (reboot after)
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -57,6 +58,8 @@ parpadeo)
   case "${2:-}" in a) touch "$L/NVG_P3_GEN=0";; b) touch "$L/NVG_BRIDGE_AFTER_P3=0";; ab) touch "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0";; off) ;;
     *) echo "parpadeo a|b|ab|off"; exit 2;; esac
   echo "parpadeo ${2}: $(ls "$L" | tr '\n' ' ') (efecto en 1 s, sin cerrar sesión)" ;;
+pruebas)   # after the reboot: the whole K1 check (docs/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
+  exec "$X/tools/k1_diario.sh" "${@:2}" ;;
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done

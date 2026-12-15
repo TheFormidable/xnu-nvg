@@ -1,0 +1,19 @@
+# Tanda siguiente: un único reinicio (15-dic)
+
+Por norma de Isaac, todo lo que pide reiniciar o cerrar sesión entra en un solo reinicio.
+- Instalación: `sudo tools/tanda_final.sh instalar build/siguiente`.
+- Pruebas: `tools/tanda_final.sh pruebas`, que lanza `tools/k1_diario.sh`. Ese guion ya incluye `k1_todo`, `k1_rendimiento`, `k1_paridad`, las pruebas a mano, la rotación, el sueño y el recuento de Xid.
+- Las apps en pantalla las prueba Isaac. La RC no lanza nada en pantalla con él delante.
+
+| # | Qué | Commit / dueño | Cómo se comprueba |
+|---|---|---|---|
+| 1 | Barrera entre dos texturas de un mismo plano IOSurface, en WindowServer | e9c2899 (este hilo) | Parpadeo global en ventanas (la app de Claude, Finder) y vídeo de Arcade de Angry Birds. Comparar en vivo con `NVG_ALIAS_BARRIER=0` (fichero live). En la app el negro bajó, pero las grabaciones aún tenían negros: sin confirmar |
+| 2 | Pantalla: tasa preferida, reintento al despertar y arranque sin monitor | 26026cb2 (FBR/ACC) | `k1_todo`/`k1_diario`: tasa, reintentos y `tools/nvg-smi` |
+| 3 | Rendimiento: fetch sin copias por defecto, paginación del driver en apps, P3 barato, `NVG_CB_TRACE` | rendimiento | `tools/k1_rendimiento.sh` y mirar a ojo que el escritorio se ve igual |
+| 4 | App de Claude en blanco (SIGSEGV del proceso GPU) | 5077b9a + `NVG_CRASH_LOG=1` | Abrir la app de Claude; si cae, el informe de NVG_CRASH_LOG |
+| 5 | Xid 13 de Problem Reporter | sin causa (rechazos) | Recuento de Xid de `k1_diario` paso 7; si sale, anotar la hora |
+| 6 | Rotación a 180 y sueño con el escritorio | FBR | `k1_auto.sh` (paso 6) y confirmación a ojo de Isaac |
+| 7 | ws_gpu: 3 shaders por repetir con el arnés corregido | rechazos | `k1_rendimiento.sh` (ws_gpu run) |
+| 8 | Traza P3 en vivo (`NVG_P3_TRACE`) para el parpadeo si sigue | a04104f | Fichero live `NVG_P3_TRACE=0` y log de presentation |
+
+El camino BGRA propio de NVGVideo sigue en opt-in (`NVGVIDEO_BGRA=1`), porque colgaba el vídeo (a35f106).
