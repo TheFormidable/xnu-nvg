@@ -613,7 +613,9 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
     int a = nvg_s3_nvuc_memory(v->nvuc, v->nvuc_len, &mv), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                     : mv.generic || mf.generic ? "generic memory instructions"
-                    : mv.global_store || mv.surface_store || mv.surface_load ? "a vertex stage that stores or reads storage textures"
+                    /* a vertex SULD adds no state word: pb41v otab-0 (imageLoad of the storage heap) exports the same
+                     * state as without it (+0x2dc = 5 for its global loads; k1-results/pb41v-20261214/s3_states.txt) */
+                    : mv.global_store || mv.surface_store ? "a vertex stage that stores to device memory or storage textures"
                     : mf.global_store ? "a fragment stage that stores to device memory"
                     : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
     if (why) {
