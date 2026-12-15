@@ -129,6 +129,7 @@ struct rdev {
     void (*CmdSetAttachmentFeedbackLoopEnableEXT)(VkCommandBuffer, VkImageAspectFlags);
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
     PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT;   /* caps.mesh_layout */
+    PFN_vkCmdDrawMeshTasksIndirectEXT CmdDrawMeshTasksIndirectEXT;
     void (*CmdSetSampleLocationsEXT)(VkCommandBuffer, const void *);   /* caps.sample_locations */
 };
 
@@ -152,7 +153,7 @@ static void *rdev_make(struct nvg_device *d)
     RPA(CreateQueryPool); RPA(DestroyQueryPool); RPA(CmdResetQueryPool);
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
     RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
-    if (d->caps.mesh_layout) RPA(CmdDrawMeshTasksEXT);
+    if (d->caps.mesh_layout) { RPA(CmdDrawMeshTasksEXT); RPA(CmdDrawMeshTasksIndirectEXT); }
     if (d->caps.sample_locations) r->CmdSetSampleLocationsEXT = (void (*)(VkCommandBuffer, const void *))nvg_dev_proc(d, "vkCmdSetSampleLocationsEXT");
     if (d->caps.fetch_local)
         r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
@@ -2257,6 +2258,32 @@ int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint
     if (!cb) return -1;
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
     x->r->CmdDrawMeshTasksEXT(cb, groups[0], groups[1], groups[2]);
+    return 0;
+}
+
+__attribute__((weak)) struct nvg_hz_use nvg_args_indirect_use(const struct nvg_buffer *b);
+/* drawMeshThreadgroupsWithIndirectBuffer: (M11): Metal's MTLDispatchThreadgroupsIndirectArguments (three uint32) is
+ * VkDrawMeshTasksIndirectCommandEXT */
+int nvg_render_draw_mesh_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t mesh_local[3])
+{
+    if (!enc(c, "drawMeshThreadgroupsWithIndirectBuffer")) return -1;
+    if (!b) { nvg_cmd_fail(c, -1, "an indirect mesh draw without an indirect buffer"); return -1; }
+    if (off % 4 || off > b->length || b->length - off < 12) {
+        nvg_cmd_fail(c, -1, "drawMeshThreadgroupsWithIndirectBuffer: offset %llu of a %llu-byte buffer", (unsigned long long)off, (unsigned long long)b->length);
+        return -1;
+    }
+    const uint32_t l[3] = { mesh_local[0] ? mesh_local[0] : 1, mesh_local[1] ? mesh_local[1] : 1, mesh_local[2] ? mesh_local[2] : 1 };
+    if ((uint64_t)l[0] * l[1] * l[2] > c->d->caps.max_mesh_invocations) {
+        nvg_cmd_fail(c, -1, "threadsPerMeshThreadgroup %ux%ux%u past the device's %u threads", l[0], l[1], l[2], c->d->caps.max_mesh_invocations);
+        return -1;
+    }
+    struct nvg_hz_use u = nvg_args_indirect_use(b);
+    if (nvg_render_use(c, &u, 1)) return -1;
+    VkCommandBuffer cb = prepare(c, 0, NULL, 0, 0, l);
+    if (!cb) return -1;
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    if (!x->r->CmdDrawMeshTasksIndirectEXT) { nvg_cmd_fail(c, -1, "drawMeshThreadgroupsWithIndirectBuffer: no entry point"); return -1; }
+    x->r->CmdDrawMeshTasksIndirectEXT(cb, b->buffer, off, 1, 12);
     return 0;
 }
 

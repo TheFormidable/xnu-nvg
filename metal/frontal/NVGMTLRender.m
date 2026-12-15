@@ -995,8 +995,12 @@ static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (
 - (void)drawMeshThreadgroupsWithIndirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)off
                    threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
-    (void)b; (void)off; (void)o; (void)m;
-    [self refuse:@"drawMeshThreadgroupsWithIndirectBuffer: indirect mesh draws are not supported yet"];
+    (void)o;   /* no object function: Metal ignores the object threadgroup size then */
+    if (_skip) return;
+    if (b && ![(id)b isKindOfClass:[NVGMTLBuffer class]]) { [self refuse:@"drawMeshThreadgroupsWithIndirectBuffer: a buffer that is not NVGMetal's"]; return; }
+    [_cb keep:b];
+    const uint32_t local[3] = { clamp_u32(m.width), clamp_u32(m.height), clamp_u32(m.depth) };
+    nvg_render_draw_mesh_indirect(_c, b ? ((NVGMTLBuffer *)b).core : NULL, (uint64_t)off, local);
 }
 
 /* -- draws -- */
