@@ -32,6 +32,8 @@
  *   mesh-resources  a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
  *             (green 0.6) and a storage texture at level 2 (blue 140) and stores 300 + tid / 400 + tid into a buffer and
  *             a write texture; skipped where the device has no mesh shading
+ *   barycentrics  a fragment returns its [[barycentric_coord]] over a triangle covering a 64x64 target: every pixel
+ *             against the barycentrics of its centre (within 2/255)
  * Last line: NVGMETAL_RENDER PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -500,6 +502,44 @@ int main(int argc, char **argv)
                     printf("vertex-writes: buffer %u %u %u, texture %u %u %u (want 100 101 102, 200 201 202)\n",
                            b[0], b[1], b[2], x[0], x[1], x[2]);
                     check(!bad, [NSString stringWithFormat:@"vertex-writes: %u values wrong", bad]);
+                }
+            }
+        }
+        /* ---- barycentrics: [[barycentric_coord]] in a fragment (VK_KHR_fragment_shader_barycentric) ---- */
+        {
+            MTLRenderPipelineDescriptor *bd = [MTLRenderPipelineDescriptor new];
+            bd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_big"]; bd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_bary"];
+            bd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> bp = bd.fragmentFunction ? [d newRenderPipelineStateWithDescriptor:bd error:&err] : nil;
+            printf("pipeline bary     %s (supportsShaderBarycentricCoordinates %d)\n", bp ? "ok" : err.localizedDescription.UTF8String,
+                   (int)d.supportsShaderBarycentricCoordinates);
+            check(bp != nil, @"pipeline barycentrics");
+            if (bp) {
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:bp];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                if (commit(cb, @"barycentrics")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"barycentrics");
+                    unsigned bad = 0;
+                    const uint32_t *px = rb.contents;
+                    /* vertices (-1,-1) (3,-1) (-1,3): at NDC (x, y), b1 = (x + 1) / 4, b2 = (y + 1) / 4, b0 = 1 - b1 - b2 */
+                    for (int y = 0; rb && y < 64; y++)
+                        for (int x = 0; x < 64; x++) {
+                            float nx = (x + 0.5f) / 32 - 1, ny = 1 - (y + 0.5f) / 32;
+                            float b1 = (nx + 1) / 4, b2 = (ny + 1) / 4, b0 = 1 - b1 - b2;
+                            if (!near_rgba(px[y * 64 + x], (unsigned)lroundf(b0 * 255), (unsigned)lroundf(b1 * 255), (unsigned)lroundf(b2 * 255), 255)) {
+                                if (bad < 4) printf("  barycentrics (%d,%d) = %08x, want %.3f %.3f %.3f\n", x, y, px[y * 64 + x], b0, b1, b2);
+                                bad++;
+                            }
+                        }
+                    printf("barycentrics: %u of 4096 pixels wrong\n", bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"barycentrics: %u pixels wrong", bad]);
                 }
             }
         }

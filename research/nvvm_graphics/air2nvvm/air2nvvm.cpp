@@ -2917,6 +2917,8 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
       else if (kind == 2 && slot == 4) builtins |= 8;
       else if (kind == 2 && slot == 2) builtins |= 2;   // primitive id (NVG_S3_TWIN_PRIMITIVE_ID)
       else if (kind == 2 && slot == 5) builtins |= 16;
+      else if (kind == 0 && slot >= 55 && slot <= 57) builtins |= 512;    // NVG_S3_TWIN_BARY
+      else if (kind == 0 && slot >= 52 && slot <= 54) builtins |= 1024;   // NVG_S3_TWIN_BARY_NOPERSP
       else if ((kind == 0 || kind == 4 || kind == 10) && slot >= (int64_t)kUserSlotBase) reads[(unsigned)slot] |= m;
       else fail("legalization", "fragment twin: attribute read (" + Twine(kind) + ", " + Twine(slot) + ") of no known input");
     }
@@ -3999,6 +4001,21 @@ static int run(int argc, const char *const *argv, Io *io) {
                                                     {B.getInt32(0), B.getInt32(0), B.getInt32(4)})
                                       : (Value *)B.getInt32(0));
       else if (fs && kind == "air.point_coord") v = X.readAttr(FixedVectorType::get(X.f32(), 2), 4, 7);
+      else if (fs && kind == "air.barycentric_coord") {
+        // VK_KHR_fragment_shader_barycentric as NVIDIA lowers it (CPU oracle 15-dic, bary.frag): one f32 centre read per
+        // component, BaryCoordKHR at slots 55-57 and BaryCoordNoPerspKHR at 52-54; the centroid and sample variants were
+        // not measured
+        if (has(n, "air.centroid") || has(n, "air.sample")) fail("unsupported", "[[barycentric_coord]] at centroid or sample: not measured");
+        unsigned base = has(n, "air.no_perspective") ? 52 : 55;
+        unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
+        if (k > 3 || !ty->getScalarType()->isFloatTy()) fail("legalization", "[[barycentric_coord]] of an unexpected type");
+        Value *b = k > 1 ? (Value *)PoisonValue::get(FixedVectorType::get(X.f32(), k)) : nullptr;
+        for (unsigned c = 0; c < k; c++) {
+          Value *e = X.readAttr(X.f32(), 0, base + c);
+          b = k > 1 ? B.CreateInsertElement(b, e, (uint64_t)c) : e;
+        }
+        v = b;
+      }
       else if (fs && kind == "air.fragment_input") {
         std::string key = mdstr(n->getOperand(2));
         unsigned slot = X.slotFor(key);

@@ -34,6 +34,8 @@ int main(int argc, char **argv) {
     struct nvg_s3_twin_spec ds = g3; ds.out_type = NVG_S3_TWIN_F32; ds.out_size = 4;   /* dual source, depth, sample mask */
     ds.builtins = NVG_S3_TWIN_DUAL_SOURCE | NVG_S3_TWIN_WRITES_DEPTH | NVG_S3_TWIN_WRITES_SAMPLE_MASK | NVG_S3_TWIN_DISCARDS;
     bad |= check("twds", &ds, 1, dir);
+    struct nvg_s3_twin_spec by = g3; by.builtins = NVG_S3_TWIN_BARY | NVG_S3_TWIN_BARY_NOPERSP;   /* [[barycentric_coord]] (S7) */
+    bad |= check("twbary", &by, 1, dir);
     struct nvg_s3_twin_spec b = g3; b = mrt; b.n_extra = 8; bad |= check("extra-8", &b, 0, dir);
     b = g3; b.in[1].interp = NVG_S3_TWIN_SMOOTH; bad |= check("int-not-flat", &b, 0, dir);
     b = g3; b.in[1].location = 0; bad |= check("same-location", &b, 0, dir);

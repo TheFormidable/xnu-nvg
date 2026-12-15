@@ -146,12 +146,13 @@
   },
   {
    "metal": "supportsShaderBarycentricCoordinates",
+   "frontal": "BARYCENTRICS",
    "requires": [
     "VK_KHR_fragment_shader_barycentric"
    ],
-   "test": "metaltest:barycentrics",
+   "test": "nvgmetal_render:barycentrics",
    "state": "pending",
-   "reference": "reference (proprietary route): present"
+   "reference": "reference (proprietary route): present. 15-dic: air.barycentric_coord (centre, perspective or not) translated as NVIDIA lowers gl_BaryCoordEXT (CPU oracle: IPA a[0x3a8..0x3bc]), twin with BaryCoordKHR, extension enabled; GPU run pending"
   },
   {
    "metal": "areRasterOrderGroupsSupported",

@@ -29,7 +29,7 @@
     return nil;
 }
 - (BOOL)supportsPullModelInterpolation { return NO; }
-- (BOOL)supportsShaderBarycentricCoordinates { return NO; }
+/* supportsShaderBarycentricCoordinates: the BARYCENTRICS claim (NVGMTLCaps.m) */
 - (BOOL)areProgrammableSamplePositionsSupported { return NO; }
 /* Metal's (and Vulkan's standardSampleLocations) positions; AppleMetalOpenGLRenderer reads them and puts them on every
  * render pass descriptor it builds (Firefox's WebGL/WebRender, 14-dic): the pass then has positions that are the

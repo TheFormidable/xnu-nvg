@@ -335,7 +335,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
-    const char *want[24]; uint32_t nw = 0;
+    const char *want[32]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
@@ -409,6 +409,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
      * widens the graphics layout and its fingerprint (as tessellation did, pb48/pb50) */
     const char *mesh_env = getenv("NVG_MESH");
     const int want_mesh = mesh_env && mesh_env[0] == '1' && has_ext(ext, ne, "VK_EXT_mesh_shader");
+    /* [[barycentric_coord]] (AIR S7): the driver's VK_KHR_fragment_shader_barycentric, enabled where it is offered */
+    const int want_bary = has_ext(ext, ne, "VK_KHR_fragment_shader_barycentric");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -443,6 +445,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (want_floop) { ffl.pNext = ftail; ffd.pNext = &ffl; flr.pNext = &ffd; ftail = &flr; }
     VkPhysicalDeviceMeshShaderFeaturesEXT fmesh = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
     if (want_mesh) { fmesh.pNext = ftail; ftail = &fmesh; }
+    /* VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR, spelled out for older headers */
+    struct { VkStructureType sType; void *pNext; VkBool32 on; } fbary = { (VkStructureType)1000203000, NULL, 0 };
+    if (want_bary) { fbary.pNext = ftail; ftail = &fbary; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
@@ -610,6 +615,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             memcpy(d->caps.max_mesh_groups, mp.maxMeshWorkGroupCount, sizeof d->caps.max_mesh_groups);
         }
     } else if (mesh_env && mesh_env[0] == '1') fprintf(stderr, "nvg: NVG_MESH=1 but the device lacks VK_EXT_mesh_shader or meshShader\n");
+    struct { VkStructureType sType; void *pNext; VkBool32 on; } ebary = { (VkStructureType)1000203000, NULL, VK_TRUE };
+    if (want_bary && fbary.on) {
+        d->caps.barycentrics = 1;
+        ebary.pNext = e13.pNext; e13.pNext = &ebary;
+        want[nw++] = "VK_KHR_fragment_shader_barycentric";
+    }
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
