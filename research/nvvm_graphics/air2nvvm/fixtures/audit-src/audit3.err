@@ -1,4 +1,0 @@
-audit-src/audit3.metal:32:19: error: program scope variable must reside in constant address space
-constexpr sampler s10_table[2] = { sampler(filter::nearest, address::clamp_to_edge), sampler(filter::linear, address::repeat) };
-                  ^
-1 error generated.
