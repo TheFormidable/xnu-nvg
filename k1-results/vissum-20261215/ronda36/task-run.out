@@ -1,0 +1,13 @@
+TASK const: left 11 right 22 (want 11 22); 0 of 4096 wrong
+TASK PASS const
+TASK ubo: left 11 right 22 (want 11 22); 0 of 4096 wrong
+TASK PASS ubo
+TASK ubodyn: left 11 right 22 (want 11 22); 0 of 4096 wrong
+TASK PASS ubodyn
+TASK ssbo: left 11 right 22 (want 11 22); 0 of 4096 wrong
+TASK PASS ssbo
+TASK bda: left 11 right 22 (want 11 22); 0 of 4096 wrong
+TASK PASS bda
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
