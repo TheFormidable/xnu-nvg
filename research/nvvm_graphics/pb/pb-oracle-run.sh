@@ -24,6 +24,7 @@
 #   the heap and the push range carry TESS_CONTROL|TESS_EVAL), which has a new fingerprint: --widened runs the plain oracle (pb41's graphics
 #   and compute pipelines: the rules of models 0 and 4 under that layout), --widened-tess the tessellated pipelines of --tess plus the
 #   resource variants (tq_r, tt_r, ti_r, tq_rx: textures, samplers, heap, table buffer, factor address in push words): models 1 and 2
+#   --widened-mesh: --mesh on the widened layout (NVGMetal's default in user processes): otask/omesh records under its fingerprint (graphics-layout-tess)
 #   --texel (pb47) and --tess (pb48): WITH the hook (LOWERDUMP, like the plain run): layouts that do not exist in NVGMetal
 #   yet. texel: set 0 with texel-buffer bands, or with mutable descriptors (a texture_buffer's [[texture(n)]]); tess: the
 #   graphics layout with the tessellation stages, and quad and triangle tessellated pipelines (NVuc of every stage)
@@ -33,7 +34,7 @@
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb; RA=$X/research/nvvm_graphics
-T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; [ "${3:-}" = --graphite ] && { SW=1; MODE=graphite; }; [ "${3:-}" = --shared ] && { SW=1; MODE=shared; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --icb ] && HM=icb; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --mesh ] && { export NVG_MESH=1; HM=mesh; }; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }
+T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }; [ "${3:-}" = --ca ] && { SW=1; MODE=ca; }; [ "${3:-}" = --local ] && { SW=1; MODE=local; }; [ "${3:-}" = --switch ] && { SW=1; MODE=switch; }; [ "${3:-}" = --graphite ] && { SW=1; MODE=graphite; }; [ "${3:-}" = --shared ] && { SW=1; MODE=shared; }; HM=; [ "${3:-}" = --texel ] && HM=texel; [ "${3:-}" = --tess ] && HM=tess; [ "${3:-}" = --atomics ] && HM=atomics; [ "${3:-}" = --icb ] && HM=icb; [ "${3:-}" = --rq ] && HM=rq; [ "${3:-}" = --mesh ] && { export NVG_MESH=1; HM=mesh; }; [ "${3:-}" = --widened ] && export NVG_TESSELLATION=1; [ "${3:-}" = --widened-tess ] && { export NVG_TESSELLATION=1; HM=tess; }; [ "${3:-}" = --widened-mesh ] && { export NVG_MESH=1 NVG_TESSELLATION=1; HM=mesh; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-oracle-run.sh: $D exists"; exit 2; }
 bash "$P/build_oracle_macos.sh" || exit 2
