@@ -1736,6 +1736,9 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
          * progress bar went back and forth, Angry Birds' video flickered again): only a seed change counts then */
         const int gen_moved = gen_ok && !st->outs_inflight && (!st->gen_known || ss.gen != st->gen);
         j[i].upload = !st->synced || se || now != st->seed || gpu_newer || gen_moved;
+        const unsigned long long gen_was = (unsigned long long)st->gen;
+        const uint32_t why_up = (!st->synced) | (se ? 2u : 0) | (now != st->seed ? 4u : 0) | (gpu_newer ? 8u : 0) | (gen_moved ? 16u : 0) |
+                                (gen_ok ? 32u : 0) | (st->outs_inflight ? 64u : 0) | (!ste && ss.ready ? 128u : 0);
         if (gen_ok && !st->outs_inflight) { st->gen = ss.gen; st->gen_known = 1; } else if (!gen_ok) st->gen_known = 0;
         pthread_mutex_unlock(&pd->mu);
         j[i].seed_now = now;
@@ -1765,6 +1768,27 @@ static int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *l
             const size_t tight = (size_t)st->width * st->bpe;
             for (uint32_t y = 0; y < st->height; y++)
                 memcpy((char *)j[i].b->contents + (size_t)y * tight, (const char *)base + (size_t)y * st->row_bytes, tight);
+        }
+        {   /* NVG_P3_TRACE=0 file (nvg_live.h, live): one line per read-in, its reasons and whether the pages it read are
+             * all zero (never written: alpha 0 too), to find which surface brings black frames in */
+            static struct nvg_live tr;
+            if (pd->k.log && nvg_live_off(&tr, "NVG_P3_TRACE")) {
+                int zero = 1;
+                for (uint32_t k = 0; k < 16 && zero; k++) {
+                    const uint8_t *r = (const uint8_t *)base + (size_t)((uint64_t)st->height * k / 16) * st->row_bytes;
+                    for (uint32_t x = 0; x < 16 && zero; x++) {
+                        const size_t o = (size_t)((uint64_t)st->width * x / 16) * st->bpe;
+                        for (uint32_t b = 0; b < st->bpe; b++) if (r[o + b]) { zero = 0; break; }
+                    }
+                }
+                char t[256];
+                struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+                snprintf(t, sizeof t, "P3TRACE t=%lld.%03ld surf %u plane %u %ux%u in: why 0x%x (1 unsynced 2 seed-err 4 seed 8 vram-newer "
+                         "16 gen 32 gen-ok 64 out-inflight 128 ready) seed %u->%u gen %llu->%llu %s", (long long)ts.tv_sec,
+                         ts.tv_nsec / 1000000, st->surface, st->plane, st->width, st->height, why_up, st->seed, now,
+                         gen_was, (unsigned long long)ss.gen, zero ? "ZERO" : "data");
+                pd->k.log(pd->k.ctx, t);
+            }
         }
         uint32_t after = 0;
         pd->k.cpu_end(pd->k.ctx, st->owner, st->plane, 0, &after);
