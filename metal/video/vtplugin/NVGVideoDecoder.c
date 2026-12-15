@@ -195,12 +195,12 @@ static int set_pool(NVGDecoder *s, uint32_t pf, uint32_t w, uint32_t h)
     /* A client that names only BGRA (Unity's Apple Arcade intro, K1 15-dic: BGRA + MetalCompatibility) got our 4:2:0 converted
      * by VideoToolbox into its own pool, and WindowServer showed a whole black frame now and then. The reference driver writes
      * the client's own format into a pool of its own: so do we, converting on the CPU at deliver (8-bit 4:2:0 only).
-     * NVGVIDEO_BGRA=0 leaves it to VideoToolbox as before. */
+     * Opt-in (NVGVIDEO_BGRA=1) until it delivers more than one picture per session in the game. */
     const char *bo = getenv("NVGVIDEO_BGRA");
     const uint32_t bgra_pf = kCVPixelFormatType_32BGRA;
     const int bgra = !takes && dst && CFDictionaryGetValue(dst, kCVPixelBufferPixelFormatTypeKey) && dst_takes(dst, bgra_pf) &&
                      (pf == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange) &&
-                     !(bo && bo[0] == '0');
+                     bo && bo[0] == '1';   /* opt-in: K1 15-dic, by default the game got one picture per session (the apple stayed) */
     if (bgra) {
         CFMutableDictionaryRef ab = CFDictionaryCreateMutableCopy(NULL, 0, dst);
         if (!ab) return -1;
