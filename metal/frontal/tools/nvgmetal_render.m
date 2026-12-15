@@ -32,6 +32,9 @@
  *   mesh-resources  (drawn by drawMeshThreadgroupsWithIndirectBuffer, M11) a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
  *             (green 0.6) and a storage texture at level 2 (blue 140) and stores 300 + tid / 400 + tid into a buffer and
  *             a write texture; skipped where the device has no mesh shading
+ *   memoryless / restart / dynamic-stride  (M15, M22, M7) a Memoryless depth attachment hides a quad behind another; a
+ *             triangle strip cut by 0xffff leaves the centre black; a quad whose vertices are 64 bytes apart by setVertexBuffer:
+ *             offset:attributeStride: (MTLBufferLayoutStrideDynamic) covers the target
  *   mesh-object  (M11) an object function (2 threadgroups of 4, colour from its [[buffer(0)]]) sends a payload to one mesh
  *             threadgroup each: left half ff996633, right half ff0099cc; skipped without the mesh or task stage
  *   stencil-export  a fragment writes [[stencil]] x / 4 into a Stencil8 attachment (Always, Replace, mask 0xff: the
@@ -430,6 +433,80 @@ int main(int argc, char **argv)
              * driver's memory kind, compression or fast clear of a larger depth image) or the colour format */
             depth_sections(d, q, zp, 128, 0);
             depth_sections(d, q, zp, 256, 0);
+            /* ---- memoryless (M15), primitive restart (M22), dynamic vertex strides (M7): 64x64, depth Less ---- */
+            const float ident[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+            for (int which = 0; which < 3; which++) @autoreleasepool {
+                NSString *name = which == 0 ? @"memoryless" : which == 1 ? @"restart" : @"dynamic-stride";
+                id<MTLRenderPipelineState> sp = zp;
+                if (which == 2) {   /* the same pipeline with the buffer's stride left to the encoder */
+                    MTLRenderPipelineDescriptor *sd = [zd copy];
+                    MTLVertexDescriptor *v = vertex_descriptor(); v.layouts[0].stride = MTLBufferLayoutStrideDynamic;
+                    sd.vertexDescriptor = v;
+                    sp = [d newRenderPipelineStateWithDescriptor:sd error:&err];
+                    printf("pipeline dstride  %s\n", sp ? "ok" : err.localizedDescription.UTF8String);
+                    check(sp != nil, @"pipeline dynamic-stride");
+                    if (!sp) continue;
+                }
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLTextureDescriptor *dd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:64 height:64 mipmapped:NO];
+                dd.usage = MTLTextureUsageRenderTarget; dd.storageMode = which == 0 ? MTLStorageModeMemoryless : MTLStorageModePrivate;
+                id<MTLTexture> dt = [d newTextureWithDescriptor:dd];
+                check(rt && dt, [name stringByAppendingString:@" targets"]);
+                if (!rt || !dt) continue;
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore; rp.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
+                rp.depthAttachment.texture = dt; rp.depthAttachment.loadAction = MTLLoadActionClear; rp.depthAttachment.clearDepth = 1;
+                rp.depthAttachment.storeAction = which == 0 ? MTLStoreActionDontCare : MTLStoreActionStore;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:sp]; [e setCullMode:MTLCullModeNone];
+                [e setDepthStencilState:zstate(d, MTLCompareFunctionLess, YES)];
+                [e setVertexBytes:ident length:sizeof ident atIndex:1];
+                const float red[4] = { 1, 0, 0, 1 }, green[4] = { 0, 1, 0, 1 };
+                if (which == 0) {   /* red at z 0.5, then green at 0.75 behind it: the memoryless depth hides the green */
+                    for (int k = 0; k < 2; k++) {
+                        const float z = k ? 0.75f : 0.5f;
+                        const struct vtx Q[6] = { { -1, -1, z, 1, 1, 1, 1, 1 }, { -1, 1, z, 1, 1, 1, 1, 1 }, { 1, 1, z, 1, 1, 1, 1, 1 },
+                                                  { -1, -1, z, 1, 1, 1, 1, 1 }, { 1, 1, z, 1, 1, 1, 1, 1 }, { 1, -1, z, 1, 1, 1, 1, 1 } };
+                        [e setVertexBytes:Q length:sizeof Q atIndex:0];
+                        [e setFragmentBytes:k ? green : red length:16 atIndex:0];
+                        [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+                    }
+                } else if (which == 1) {   /* a strip of two triangles cut by 0xffff: nothing between them (x near 0) */
+                    const struct vtx V[6] = { { -1, -1, 0.5f, 1, 1, 1, 1, 1 }, { -1, 1, 0.5f, 1, 1, 1, 1, 1 }, { -0.25f, -1, 0.5f, 1, 1, 1, 1, 1 },
+                                              { 0.25f, -1, 0.5f, 1, 1, 1, 1, 1 }, { 1, 1, 0.5f, 1, 1, 1, 1, 1 }, { 1, -1, 0.5f, 1, 1, 1, 1, 1 } };
+                    const uint16_t I[7] = { 0, 1, 2, 0xffff, 3, 4, 5 };
+                    id<MTLBuffer> ib = [d newBufferWithBytes:I length:sizeof I options:MTLResourceStorageModeShared];
+                    [e setVertexBytes:V length:sizeof V atIndex:0];
+                    [e setFragmentBytes:red length:16 atIndex:0];
+                    [e drawIndexedPrimitives:MTLPrimitiveTypeTriangleStrip indexCount:7 indexType:MTLIndexTypeUInt16 indexBuffer:ib indexBufferOffset:0];
+                } else {   /* the quad's vertices 64 bytes apart (32 of padding): the stride comes with the buffer */
+                    float V[6][16]; memset(V, 0x7f, sizeof V);   /* padding that would draw garbage if read */
+                    const float P[6][2] = { { -1, -1 }, { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, 1 }, { 1, -1 } };
+                    for (int k = 0; k < 6; k++) { const float x[8] = { P[k][0], P[k][1], 0.5f, 1, 1, 1, 1, 1 }; memcpy(V[k], x, sizeof x); }
+                    id<MTLBuffer> vb = [d newBufferWithBytes:V length:sizeof V options:MTLResourceStorageModeShared];
+                    [e setVertexBuffer:vb offset:0 attributeStride:64 atIndex:0];
+                    [e setFragmentBytes:red length:16 atIndex:0];
+                    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+                }
+                [e endEncoding];
+                if (!commit(cb, name)) continue;
+                id<MTLBuffer> rb = readback(q, rt, name);
+                if (!rb) continue;
+                const uint32_t *px = rb.contents;
+                unsigned bad = 0;
+                for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++) {
+                        const uint32_t v = px[y * 64 + x];
+                        if (which == 1) {   /* the left triangle covers x < -0.25 at the bottom, the right x > 0.25: centre column black */
+                            if (x >= 30 && x <= 33) bad += !near_rgba(v, 0, 0, 0, 255);
+                            else if (y == 62 && (x < 8 || x > 56)) bad += !near_rgba(v, 255, 0, 0, 255);
+                        } else bad += !near_rgba(v, 255, 0, 0, 255);
+                    }
+                printf("%s: centre 0x%08x, corner 0x%08x; %u wrong\n", name.UTF8String, px[32 * 64 + 32], px[62 * 64 + 2], bad);
+                check(!bad, [NSString stringWithFormat:@"%@: %u wrong", name, bad]);
+            }
         }
         if (cube) depth_sections(d, q, cube, 128, 1);   /* cube's own pipeline: BGRA8 + Depth32Float */
         /* ---- vertex-levels: the heap's storage images in a vertex function, at a level chosen at run time ---- */
