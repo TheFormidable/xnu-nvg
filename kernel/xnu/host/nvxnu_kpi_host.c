@@ -703,6 +703,11 @@ int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long 
     return nvxnu_kpi_mem_phys_run(mem, offset, phys, &run);
 }
 
+void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
+{
+    return nvxnu_kpi_map_pages(phys, count, cache, map);   /* the host has no lazy kernel mappings */
+}
+
 void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
 {
     unsigned int i;

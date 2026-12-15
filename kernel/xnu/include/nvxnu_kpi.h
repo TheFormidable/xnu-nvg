@@ -111,6 +111,7 @@ int   nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long lon
 int   nvxnu_kpi_mem_phys_run(void *mem, unsigned long long offset, unsigned long long *phys, unsigned long long *run);
 /* Physical pages (RAM or device) mapped virtually contiguous in the kernel: the address, and *map to unmap. */
 void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map);
+void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigned int count, int cache, void **map);   /* RAM: PTEs entered before return */
 void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map);
 void  nvxnu_kpi_unmap(void *map);
 /* K0f, R5: physical ranges (pairs of physical address and size, page-aligned) mapped into a task's address space
