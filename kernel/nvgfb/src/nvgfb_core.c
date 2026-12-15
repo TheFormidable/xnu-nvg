@@ -250,6 +250,25 @@ void nvgfb_modes_finish(struct nvgfb_display *p)
     p->native = best;
 }
 
+NvU32 nvgfb_start_mode(const struct nvgfb_display *p, NvU32 hz)
+{
+    NvU32 i, best;
+    if (!p || p->native >= p->nmodes) return NVGFB_NO_INDEX;
+    best = p->native;
+    if (!hz) return best;
+    {
+        const struct nvgfb_mode *n = &p->modes[p->native];
+        for (i = 0; i < p->nmodes; i++) {
+            const struct nvgfb_mode *m = &p->modes[i];
+            if (m->scaled || m->width != n->width || m->height != n->height) continue;
+            if (hz > 1 && m->refresh_mhz > hz * 1000u + 500u) continue;            /* nvgfbhz=N: at most N Hz */
+            if (m->refresh_mhz > p->modes[best].refresh_mhz || (hz > 1 && p->modes[best].refresh_mhz > hz * 1000u + 500u))
+                best = i;
+        }
+    }
+    return best;
+}
+
 static enum nvgfb_status read_modes(struct nvgfb_dev *d, struct nvgfb_display *p)
 {
     NvU32 idx;

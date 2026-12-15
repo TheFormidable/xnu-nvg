@@ -51,6 +51,13 @@ static bool nvgfbArgIs1(const char *name)
     int v = 0;
     return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
 }
+/* nvgfbhz: 0 (default) the EDID's preferred mode at boot; 1 the fastest rate NVKMS validated at the native raster;
+ * N (2..1000) the fastest at most N Hz there (nvgfb_start_mode) */
+static NvU32 nvgfbHz()
+{
+    int v = 0;
+    return PE_parse_boot_argn("nvgfbhz", &v, sizeof v) && v > 0 && v <= 1000 ? (NvU32)v : 0;
+}
 /* a behaviour a K1 has validated: on unless the boot-arg is 0 (the emergency switch) */
 static bool nvgfbDefaultOn(const char *name)
 {
@@ -855,7 +862,7 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *notification, void *, void 
     }
     if (!fb->fLit) {                             /* dark (unplugged, or nothing connected at enable): light what is there */
         NvU32 di = nvgfb_pick_display(fb->fD);
-        if (di != NVGFB_NO_INDEX && fb->lightMode(di, fb->fD->disp[di].native) == kIOReturnSuccess) changed |= NVGFB_CHANGED_ACTIVE;
+        if (di != NVGFB_NO_INDEX && fb->lightMode(di, nvgfb_start_mode(&fb->fD->disp[di], nvgfbHz())) == kIOReturnSuccess) changed |= NVGFB_CHANGED_ACTIVE;
     }
     if (changed && notification) *static_cast<bool *>(notification) = true;
     return kIOReturnSuccess;
@@ -1213,7 +1220,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     fb->publishAudio();
     NvU32 di = nvgfb_pick_display(fb->fD);
     if (di == NVGFB_NO_INDEX) { FBLOG("no connected display with a mode: staying dark, waiting for hotplug"); return kIOReturnSuccess; }
-    return fb->lightMode(di, fb->fD->disp[di].native);
+    return fb->lightMode(di, nvgfb_start_mode(&fb->fD->disp[di], nvgfbHz()));
 }
 
 /* As the reference driver's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
