@@ -91,3 +91,11 @@ fragment float4 probe_fragment_bary(float3 b [[barycentric_coord]]) { return flo
 struct probe_so { float4 c [[color(0)]]; uint s [[stencil]]; };
 fragment probe_so probe_fragment_stencil(float4 p [[position]]) { probe_so o; o.c = float4(0, 0, 0, 1); o.s = uint(p.x) / 4; return o; }
 fragment float4 probe_fragment_green(float4 p [[position]]) { return float4(0, 1, 0, 1); }
+
+// rog (nvgmetal_render.m): a read-modify-write of a storage texture in a raster order group, by 8 instances of a
+// triangle covering the target: each pixel adds 1 eight times, ordered (8 everywhere)
+fragment void probe_fragment_rog(float4 p [[position]], texture2d<uint, access::read_write> t [[texture(0), raster_order_group(0)]])
+{
+    uint2 q = uint2(p.xy);
+    t.write(t.read(q) + uint4(1), q);
+}
