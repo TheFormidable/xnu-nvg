@@ -305,6 +305,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
             free(ierr); return nil;
         }
         pd.fetch_mask = info.fetch_mask;
+        pd.stencil_export = (int)info.stencil_export;
         memcpy(pd.fetch_slot, info.fetch_slot, sizeof pd.fetch_slot);
     }
     /* tessellation (NVG_TESSELLATION=1: the device layout with the tessellation stages): the vertex function's own reflection says whether it
@@ -511,6 +512,7 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
             free(ierr); return nil;
         }
         pd.fetch_mask = info.fetch_mask;
+        pd.stencil_export = (int)info.stencil_export;
         memcpy(pd.fetch_slot, info.fetch_slot, sizeof pd.fetch_slot);
     }
     char why[512];

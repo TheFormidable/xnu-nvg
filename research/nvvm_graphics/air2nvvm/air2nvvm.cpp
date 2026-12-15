@@ -70,6 +70,7 @@ static const char *kDataLayout =
 static const char *kTriple = "nvsass-nvidia-spirv";
 static const unsigned kUserSlotBase = 19;  // location N -> attribute slot 19+N (measured)
 static const unsigned kTableBinding = 640, kTableEntries = 31, kPushWords = 12;
+static const unsigned kStencilPushWord = 7;   // the stencil export bit of the draw (nvg_render.h NVG_STENCIL_PUSH_WORD)
 static const unsigned kTexBase = 32, kImgBase = 480, kSmpBase = 160, kStaticSmpBase = 176;
 // [[color(n)]] inputs (framebuffer fetch): NVMTL's input attachment n at set 3, binding 192 + n
 static const unsigned kFetchSet = 3, kFetchBase = 192;
@@ -295,7 +296,7 @@ struct Ctx {
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
-  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false;
+  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false;
   unsigned sharedBytes = 0;
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
   // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
@@ -4204,6 +4205,24 @@ static int run(int argc, const char *const *argv, Io *io) {
           B.CreateCall(X.decl("llvm.nvvm.write.frag.depth", B.getVoidTy(), {X.f32()}), {to32(field(i))});
         } else if (kind == "air.sample_mask" && fs) {
           B.CreateCall(X.decl("llvm.nvvm.write.coverage", B.getVoidTy(), {X.i32()}), {to32(field(i))});
+        } else if (kind == "air.stencil" && fs) {
+          // stencil export: NVIDIA has none (no VK_EXT_shader_stencil_export on 620.70.06). As the reference driver and
+          // Blender do where it is missing: the encoder draws once with reference 0 and push word kStencilPushWord 0,
+          // then once per write-mask bit b with only b writable, reference b, the word b, and the fragment kept only
+          // where (value & b) != 0 (metal/core nvg_render.c, NVG_STENCIL_PUSH_WORD)
+          Value *w = X.pushWord(kStencilPushWord);
+          Value *val = B.CreateZExtOrTrunc(field(i), X.i32());
+          Value *drop = B.CreateAnd(B.CreateICmpNE(w, B.getInt32(0)), B.CreateICmpEQ(B.CreateAnd(val, w), B.getInt32(0)));
+          // as NVIDIA lowers "if (c) discard;" (CPU oracle 15-dic, dc.frag): a branch to discard(true) + exit
+          Function *fn = B.GetInsertBlock()->getParent();
+          BasicBlock *kill = BasicBlock::Create(X.C, "stencil.drop", fn), *keep = BasicBlock::Create(X.C, "stencil.keep", fn);
+          B.CreateCondBr(drop, kill, keep);
+          B.SetInsertPoint(kill);
+          B.CreateCall(X.decl("llvm.nvvm.discard.fragment", B.getVoidTy(), {B.getInt1Ty()}), {B.getTrue()});
+          B.CreateCall(X.decl("llvm.nvvm.exit", B.getVoidTy(), {}));
+          B.CreateUnreachable();
+          B.SetInsertPoint(keep);
+          X.stencilExport = true; X.usesDiscard = true;
         } else fail("metadata", "output not translated yet: " + kind);
       }
     else if (!air->getReturnType()->isVoidTy()) fail("metadata", "kernel with a return value");
@@ -4509,6 +4528,7 @@ static int run(int argc, const char *const *argv, Io *io) {
        << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
        << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
+    if (X.stencilExport) js << ",\"stencil_export\":true";
     if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
     if (X.stage == "mesh") js << ",\"mesh\":{\"vertices\":" << X.meshNV << ",\"primitives\":" << X.meshNP << ",\"topology\":\"" << X.meshTopo << "\"}";
     if (X.fetchMask) {  // [[color(n)]] reads: the attachment and the fragment texture slot its copy is bound at
@@ -4548,6 +4568,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       io->info.max_total_threads = maxTotalThreads;
       io->info.fetch_mask = (uint8_t)X.fetchMask;
       io->info.viewport_index = X.viewportIndex;
+      io->info.stencil_export = X.stencilExport;
       for (unsigned i = 0; i < 8; ++i) io->info.fetch_slot[i] = (uint8_t)X.fetchSlot[i];
     }
     js << ",\"notes\":[";
