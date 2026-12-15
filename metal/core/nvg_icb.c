@@ -24,7 +24,7 @@ int nvg_icb_create(const struct nvg_icb_desc *d, struct nvg_icb **out, char *why
     if (!t || (t & ~(NVG_ICB_RENDER_TYPES | NVG_ICB_COMPUTE_TYPES))) { nvg_say(why, why_len, "command types 0x%x are not Metal's", t); return -1; }
     if (render && compute) { nvg_say(why, why_len, "an indirect command buffer holds render or compute commands, not both"); return -1; }
     if (t & (NVG_ICB_DRAW_PATCHES | NVG_ICB_DRAW_INDEXED_PATCHES)) { nvg_say(why, why_len, "patch draws in indirect command buffers are not supported (no tessellation)"); return -1; }
-    if (t & (NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS)) { nvg_say(why, why_len, "mesh draws in indirect command buffers are not supported"); return -1; }
+    /* mesh draws (M11): the mesh function's buffers are the vertex stage's slots (it reads set 0 as the vertex function does) */
     if (!d->count) { nvg_say(why, why_len, "an indirect command buffer of 0 commands"); return -1; }
     uint32_t a = render ? d->max_vertex_buffers : d->max_kernel_buffers, b = render ? d->max_fragment_buffers : 0;
     if (a > NVG_ADDRESS_TABLE_ENTRIES || b > NVG_ADDRESS_TABLE_ENTRIES) {
@@ -127,6 +127,18 @@ int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t v
     struct nvg_icb_cmd *x = &icb->cmd[i];
     x->kind = NVG_ICB_K_DRAW; x->primitive = primitive; x->vertex_start = vertex_start; x->vertex_count = vertex_count;
     x->instance_count = instance_count; x->base_instance = base_instance;
+    wrote(icb);
+    return 0;
+}
+int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3], char *why, size_t why_len)
+{
+    AT(i);
+    if (!(icb->desc.types & (NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS))) {
+        nvg_say(why, why_len, "a mesh draw in an indirect command buffer made without MTLIndirectCommandTypeDrawMeshThreadgroups"); return -1;
+    }
+    struct nvg_icb_cmd *x = &icb->cmd[i];
+    x->kind = NVG_ICB_K_MESH;
+    memcpy(x->size, groups, sizeof x->size); memcpy(x->tg, mesh_local, sizeof x->tg);
     wrote(icb);
     return 0;
 }
@@ -276,7 +288,9 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
         if (x->rset & NVG_ICB_R_WINDING) nvg_render_set_winding(c, x->winding);
         if (x->rset & NVG_ICB_R_FILL) nvg_render_set_fill(c, x->fill);
         if (c->error) { e = -1; break; }
-        if (x->kind == NVG_ICB_K_DRAW)
+        if (x->kind == NVG_ICB_K_MESH)
+            e = nvg_render_draw_mesh(c, x->size, x->tg);
+        else if (x->kind == NVG_ICB_K_DRAW)
             e = nvg_render_draw(c, x->primitive, x->vertex_start, x->vertex_count, x->instance_count, x->base_instance);
         else
             e = nvg_render_draw_indexed(c, x->primitive, x->index_count, x->index_type, x->index_buffer, x->index_offset,
