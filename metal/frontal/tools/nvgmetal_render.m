@@ -907,6 +907,46 @@ int main(int argc, char **argv)
                 }
             }
         }
+        /* ---- mesh-object-const (M11): the same without resources (bisects a hang: launch and payload alone) ---- */
+        if ([d respondsToSelector:@selector(newRenderPipelineStateWithMeshDescriptor:options:reflection:error:)]) {
+            MTLMeshRenderPipelineDescriptor *md = [MTLMeshRenderPipelineDescriptor new];
+            md.objectFunction = [lib newFunctionWithName:@"probe_object_const"];
+            md.meshFunction = [lib newFunctionWithName:@"probe_object_mesh"]; md.fragmentFunction = [lib newFunctionWithName:@"probe_mesh_fragment"];
+            md.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> op = md.objectFunction && md.meshFunction
+                ? [d newRenderPipelineStateWithMeshDescriptor:md options:MTLPipelineOptionNone reflection:nil error:&err] : nil;
+            printf("pipeline objconst %s\n", op ? "ok" : err.localizedDescription.UTF8String);
+            if (!op && ([err.localizedDescription containsString:@"mesh stage (NVG_MESH=1"] || [err.localizedDescription containsString:@"task stage"]))
+                printf("mesh-object-const: skipped (device without the mesh or task stage)\n");
+            else check(op != nil, @"pipeline mesh-object-const");
+            if (op) {
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:op];
+                [e drawMeshThreadgroups:MTLSizeMake(2, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(4, 1, 1)
+                  threadsPerMeshThreadgroup:MTLSizeMake(8, 1, 1)];
+                [e endEncoding];
+                if (commit(cb, @"mesh-object-const")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"mesh-object-const");
+                    const uint32_t *px = rb.contents;
+                    unsigned bad = 0;
+                    for (int y = 0; rb && y < 64; y++)
+                        for (int x = 0; x < 64; x++) {
+                            const uint32_t v = px[y * 64 + x], want = x < 32 ? 0xff996633u : 0xff0099ccu;
+                            int dr = (int)(v & 0xff) - (int)(want & 0xff), dg = (int)((v >> 8) & 0xff) - (int)((want >> 8) & 0xff),
+                                db = (int)((v >> 16) & 0xff) - (int)((want >> 16) & 0xff);
+                            bad += abs(dr) > 1 || abs(dg) > 1 || abs(db) > 1;
+                        }
+                    printf("mesh-object-const: left 0x%08x (want ff996633), right 0x%08x (want ff0099cc); %u wrong\n",
+                           rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0, bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"mesh-object-const: %u wrong", bad]);
+                }
+            }
+        }
         /* ---- mesh-object (M11): an object function (task stage, set 3) feeds two mesh threadgroups through its payload ---- */
         if ([d respondsToSelector:@selector(newRenderPipelineStateWithMeshDescriptor:options:reflection:error:)]) {
             MTLMeshRenderPipelineDescriptor *md = [MTLMeshRenderPipelineDescriptor new];

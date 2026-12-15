@@ -92,6 +92,16 @@ struct probe_obj_payload { float4 color; float x0; };
         mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
     }
 }
+// mesh-object-const (M11, bisection of the ronda 32 hang): probe_object without any resource (a constant colour per threadgroup)
+[[object]] void probe_object_const(object_data probe_obj_payload &pl [[payload]], mesh_grid_properties mgp,
+                                   uint tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]])
+{
+    if (tid == 0) {
+        pl.color = tg ? float4(0.8, 0.6, 0.0, 1.0) : float4(0.2, 0.4, 0.6, 1.0);
+        pl.x0 = tg ? 0.0 : -1.0;
+        mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
+    }
+}
 // mesh-object-tg (M11): probe_object with [[threadgroup(0)]] memory sized by setObjectThreadgroupMemoryLength: each of the 4
 // threads stores a quarter of the colour, thread 0 sums them after a barrier (the colour is right only if the memory is shared)
 [[object]] void probe_object_tg(object_data probe_obj_payload &pl [[payload]], mesh_grid_properties mgp,
