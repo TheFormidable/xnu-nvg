@@ -1,0 +1,5 @@
+cerrojo tomado 18:15:29 ws 159
+const rc=0
+ubodyn rc=0
+fin 18:18:01 ws 159
+cerrojo soltado 18:18:02

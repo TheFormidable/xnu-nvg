@@ -1,0 +1,4 @@
+swap-ubodyn ours-task.blob: TASK swap: task binary 8896 B -> /Users/ike/xnu-nvg-work/r43/ours-task.blob (6660 B) TASK swap: pipeline from binaries ok TASK swap-ubodyn: left 85659648 right 0 (want 11 22); 4096 of 4096 wrong TASK FAIL swap-ubodyn 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean

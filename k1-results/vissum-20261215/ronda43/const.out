@@ -1,0 +1,4 @@
+swap-const ours-task.blob: TASK swap: task binary 8615 B -> /Users/ike/xnu-nvg-work/r43/ours-task.blob (6660 B) TASK swap: pipeline from binaries ok TASK swap-const: left 11 right 22 (want 11 22); 0 of 4096 wrong TASK PASS swap-const 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
