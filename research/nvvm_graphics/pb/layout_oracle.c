@@ -200,11 +200,19 @@ static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, s
 }
 
 /* pb41m: a mesh + fragment pipeline (no vertex input or assembly state), on the graphics layout with the mesh stage */
+/* graphics_task: the same with an object (task) stage first, under the object layout (M11) */
+static int graphics_task(VkPipelineLayout pl, const char *name, const uint32_t *ts, size_t tbytes, const uint32_t *ms_, size_t mbytes,
+                         const uint32_t *fs, size_t fbytes);
 static int graphics_mesh(VkPipelineLayout pl, const char *name, const uint32_t *ms_, size_t mbytes, const uint32_t *fs, size_t fbytes) {
-    printf("ORACLE graphics %s mesh+fragment\n", name);
-    VkShaderModule m = module(ms_, mbytes), f = module(fs, fbytes);
-    if (!m || !f) FAIL("%s shader modules", name);
-    VkPipelineShaderStageCreateInfo st[2] = {
+    return graphics_task(pl, name, NULL, 0, ms_, mbytes, fs, fbytes);
+}
+static int graphics_task(VkPipelineLayout pl, const char *name, const uint32_t *ts, size_t tbytes, const uint32_t *ms_, size_t mbytes,
+                         const uint32_t *fs, size_t fbytes) {
+    printf("ORACLE graphics %s %smesh+fragment\n", name, ts ? "task+" : "");
+    VkShaderModule m = module(ms_, mbytes), f = module(fs, fbytes), t = ts ? module(ts, tbytes) : VK_NULL_HANDLE;
+    if (!m || !f || (ts && !t)) FAIL("%s shader modules", name);
+    VkPipelineShaderStageCreateInfo st[3] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TASK_BIT_EXT, t, "main", NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_MESH_BIT_EXT, m, "main", NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, f, "main", NULL } };
     VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
@@ -223,11 +231,11 @@ static int graphics_mesh(VkPipelineLayout pl, const char *name, const uint32_t *
                                           VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
     VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
                                                (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
-    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, NULL, NULL, NULL, &vp, &rs, &ms,
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, ts ? 3 : 2, ts ? st : st + 1, NULL, NULL, NULL, &vp, &rs, &ms,
                                         NULL, &cb, &ds, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
     VkPipeline p = VK_NULL_HANDLE;
     VkResult r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &ci, NULL, &p);
-    DestroyShaderModule(dev, m, NULL); DestroyShaderModule(dev, f, NULL);
+    DestroyShaderModule(dev, m, NULL); DestroyShaderModule(dev, f, NULL); if (t) DestroyShaderModule(dev, t, NULL);
     if (r) FAIL("%s mesh pipeline %d", name, r);
     printf("ORACLE %s created\n", name);
     int bad = export_all(name, p);
@@ -518,6 +526,19 @@ int main(int argc, char **argv) {
         bad |= graphics_mesh(gl, "omesh", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);
         bad |= graphics_mesh(gl, "omesh32", or_omesh32_mesh, sizeof or_omesh32_mesh, or_otab_frag, sizeof or_otab_frag);
         if (caps->vertex_stores) bad |= graphics(gl, "ovst_m", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
+        {   /* M11: an object function under the object layout (set 3) */
+            const VkDescriptorSetLayoutCreateInfo *os[4]; const VkPushConstantRange *op = NULL;
+            VkPipelineLayout ol = nvg_device_object_layout(d, os, &op);
+            if (!ol) { printf("ORACLE otask skipped: no object layout\n"); }
+            else {
+                struct nvg_s3_id oid;
+                nvg_s3_layout_id(4, os, 1, op, &oid);
+                hex("ORACLE layout object id", oid.b, sizeof oid.b);
+                bad |= graphics_task(ol, "otask", or_otask_task, sizeof or_otask_task, or_otaskm_mesh, sizeof or_otaskm_mesh,
+                                     or_otab_frag, sizeof or_otab_frag);
+                bad |= graphics_mesh(ol, "omesh_o", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);   /* mesh alone, same layout */
+            }
+        }
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;

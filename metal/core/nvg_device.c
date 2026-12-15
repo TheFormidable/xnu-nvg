@@ -861,6 +861,24 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((r = d->vk.CreatePipelineLayout(d->dev, &pli, NULL, &d->layout))) { nvg_say(why, why_len, "pipeline layout: %d", r); goto fail; }
     VkPipelineLayoutCreateInfo gli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, NVG_PIPELINE_SETS, gsets, 1, &d->gpush };
     if ((r = d->vk.CreatePipelineLayout(d->dev, &gli, NULL, &d->glayout))) { nvg_say(why, why_len, "graphics layout: %d", r); goto fail; }
+    if (d->caps.mesh_layout) {   /* set 3 for object functions: the vertex set's bindings with the task stage alone */
+        memcpy(d->obj_binding, d->args_binding[NVG_LAYOUT_VERTEX], sizeof d->obj_binding);
+        d->obj_set_info = d->set_info[NVG_LAYOUT_VERTEX];
+        for (uint32_t i = 0; i < d->obj_set_info.bindingCount; i++) d->obj_binding[i].stageFlags = VK_SHADER_STAGE_TASK_BIT_EXT;
+        d->obj_set_info.pBindings = d->obj_binding;
+        if (d->obj_set_info.pNext) {
+            memcpy(d->obj_mut_list, d->mut_list[NVG_LAYOUT_VERTEX], sizeof d->obj_mut_list);
+            d->obj_mut_ci = d->mut_ci[NVG_LAYOUT_VERTEX]; d->obj_mut_ci.pMutableDescriptorTypeLists = d->obj_mut_list;
+            d->obj_set_info.pNext = &d->obj_mut_ci;
+        }
+        if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->obj_set_info, NULL, &d->obj_set_layout))) {
+            nvg_say(why, why_len, "object set layout: %d", r); goto fail;
+        }
+        VkDescriptorSetLayout osets[4] = { gsets[0], gsets[1], gsets[2], d->obj_set_layout };
+        d->opush = d->gpush; d->opush.stageFlags |= VK_SHADER_STAGE_TASK_BIT_EXT;
+        VkPipelineLayoutCreateInfo oli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, osets, 1, &d->opush };
+        if ((r = d->vk.CreatePipelineLayout(d->dev, &oli, NULL, &d->olayout))) { nvg_say(why, why_len, "object layout: %d", r); goto fail; }
+    }
     return d;
 fail:
     nvg_device_destroy(d);
@@ -1104,6 +1122,8 @@ void nvg_device_destroy(struct nvg_device *d)
         for (size_t i = 0; i < d->nfree_dpools; i++) d->vk.DestroyDescriptorPool(d->dev, d->free_dpools[i], NULL);
         if (d->layout) d->vk.DestroyPipelineLayout(d->dev, d->layout, NULL);
         if (d->glayout) d->vk.DestroyPipelineLayout(d->dev, d->glayout, NULL);
+        if (d->olayout) d->vk.DestroyPipelineLayout(d->dev, d->olayout, NULL);
+        if (d->obj_set_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->obj_set_layout, NULL);
         for (int s = 0; s < NVG_LAYOUT_STAGES; s++) if (d->set_layout[s]) d->vk.DestroyDescriptorSetLayout(d->dev, d->set_layout[s], NULL);
         if (d->heap_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->heap_layout, NULL);
         if (d->empty_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->empty_layout, NULL);
@@ -1137,6 +1157,15 @@ VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const Vk
     if (push) *push = &d->gpush;
     return d->glayout;
 }
+VkPipelineLayout nvg_device_object_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[4],
+                                          const VkPushConstantRange **push)
+{
+    if (!d->olayout) return VK_NULL_HANDLE;
+    if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; sets[3] = &d->obj_set_info; }
+    if (push) *push = &d->opush;
+    return d->olayout;
+}
+VkDescriptorSetLayout nvg_device_object_set_layout(const struct nvg_device *d) { return d->obj_set_layout; }
 VkDescriptorSetLayout nvg_device_heap_layout(const struct nvg_device *d) { return d->heap_layout; }
 VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stage)
 {

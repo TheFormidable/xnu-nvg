@@ -1,0 +1,30 @@
+#version 450
+// M11 (15-dic) oracle: an object function (task stage) under the object layout (nvg_device_object_layout: set 3 = the
+// object's argument set, TASK): its address table at 640, a sampled texture 32+n, a sampler 160+n and a storage
+// texture 480+n of set 3, the push constants, a store, and the mesh grid it launches with a payload: the record words
+// the ICD resolves for model TaskEXT and its S3 state
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x = 4) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 3, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 3, binding = 33) uniform texture2D tx;
+layout(set = 3, binding = 161) uniform sampler sm;
+layout(set = 3, binding = 481, r32ui) uniform uimage2D st;
+layout(buffer_reference, scalar) buffer P { vec4 v[]; };
+struct Pay { vec4 c; uint n; };
+taskPayloadSharedEXT Pay pay;
+void main() {
+    uint i = gl_LocalInvocationIndex;
+    P p = P(t[1]);
+    vec4 q = p.v[i];
+    if (i == 0) {
+        pay.c = q + textureLod(sampler2D(tx, sm), q.zw, 0.0) + vec4(imageLoad(st, ivec2(q.zw)).x);
+        pay.n = r6;
+        p.v[64 + i] = q * 3.0;
+        imageStore(st, ivec2(i, 2), uvec4(r7));
+    }
+    EmitMeshTasksEXT(1, 1, 1);
+}

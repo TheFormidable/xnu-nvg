@@ -175,6 +175,13 @@ VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkD
                                            const VkPushConstantRange **push);
 VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                             const VkPushConstantRange **push);
+/* Object functions (M11; only with the mesh stage, else VK_NULL_HANDLE): { set 0 = vertex/mesh, set 1 = fragment,
+ * set 2 heap (not visible to the object stage: no argument buffers there yet), set 3 = object (TASK, the bands of set 0) },
+ * push as graphics and the task stage. Only pipelines with an object stage use it;
+ * the record words of set 3 are measured by oracle otask (pb oracle). */
+VkPipelineLayout nvg_device_object_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[4],
+                                          const VkPushConstantRange **push);
+VkDescriptorSetLayout nvg_device_object_set_layout(const struct nvg_device *d);
 /* the heap's set layout (set 2), for the package that owns the heap's pool and set */
 VkDescriptorSetLayout nvg_device_heap_layout(const struct nvg_device *d);
 /* the argument set layout of a stage (NVG_LAYOUT_*), for the packages that allocate their own sets */
