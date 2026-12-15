@@ -10,6 +10,20 @@
 #include <mach-o/dyld.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dlfcn.h>
+
+/* argv[3..] (K1 15-dic, Chess crashed on its first zero-copy present while this probe did not; one variable each):
+ *   legacy  a legacy (2.1) pixel format drawn with fixed function, as Chess: NVIDIA's compatibility profile
+ *   second  an offscreen CGL context made current from here first (Chess has two: NVIDIA's objects shared)
+ *   depth   a 24-bit depth buffer in the pixel format, as Chess */
+static int has_opt(int argc, char **argv, const char *o)
+{
+    for (int i = 3; i < argc; i++)
+        if (!strcmp(argv[i], o))
+            return 1;
+    return 0;
+}
+static void (*p_begin)(GLenum), (*p_end)(void), (*p_color3f)(GLfloat, GLfloat, GLfloat), (*p_vertex2f)(GLfloat, GLfloat);
 
 static const char *vs = "#version 410 core\nlayout(location=0) in vec2 p;\nvoid main(){gl_Position=vec4(p,0,1);}\n";
 static const char *fs = "#version 410 core\nout vec4 c;\nvoid main(){c=vec4(1.0,0.5,0.0,1.0);}\n";
@@ -72,9 +86,37 @@ int main(int argc, char **argv)
         list_renderers();
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-        NSOpenGLPixelFormatAttribute at[] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
-                                              NSOpenGLPFAOpenGLProfile, NSOpenGLProfileVersion4_1Core,
-                                              NSOpenGLPFAColorSize, 24, NSOpenGLPFAAlphaSize, 8, 0 };
+        const int legacy = has_opt(argc, argv, "legacy"), second = has_opt(argc, argv, "second"), depth = has_opt(argc, argv, "depth");
+        printf("GLD_SPY_PROBE options legacy=%d second=%d depth=%d\n", legacy, second, depth);
+        NSOpenGLPixelFormatAttribute at[16] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
+                                                NSOpenGLPFAColorSize, 24, NSOpenGLPFAAlphaSize, 8 };
+        int na = 7;
+        if (!legacy)
+            at[na++] = NSOpenGLPFAOpenGLProfile, at[na++] = NSOpenGLProfileVersion4_1Core;
+        if (depth)
+            at[na++] = NSOpenGLPFADepthSize, at[na++] = 24;
+        at[na] = 0;
+        if (legacy) {
+            void *gl = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_LAZY);
+            *(void **) &p_begin = dlsym(gl, "glBegin");
+            *(void **) &p_end = dlsym(gl, "glEnd");
+            *(void **) &p_color3f = dlsym(gl, "glColor3f");
+            *(void **) &p_vertex2f = dlsym(gl, "glVertex2f");
+        }
+        if (second) {   /* offscreen, current before the window's, from this image */
+            CGLPixelFormatAttribute ca[] = { kCGLPFAAccelerated, kCGLPFANoRecovery, kCGLPFAColorSize, 24,
+                                             legacy ? 0 : kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute) kCGLOGLPVersion_GL4_Core, 0 };
+            CGLPixelFormatObj cpf = NULL;
+            CGLContextObj off = NULL;
+            GLint cn = 0;
+            if (!CGLChoosePixelFormat(ca, &cpf, &cn) && cpf && !CGLCreateContext(cpf, NULL, &off) && !CGLSetCurrentContext(off)) {
+                glClearColor(0, 0, 0, 1);
+                glClear(GL_COLOR_BUFFER_BIT);
+                glFlush();
+                printf("GLD_SPY_PROBE second context %p version=\"%s\"\n", (void *) off, (const char *) glGetString(GL_VERSION));
+            } else
+                printf("GLD_SPY_PROBE second context FAIL\n");
+        }
         NSOpenGLPixelFormat *pf = [[NSOpenGLPixelFormat alloc] initWithAttributes:at];
         if (!pf) {
             printf("GLD_SPY_PROBE step=pixel_format FAIL (no accelerated 4.1 core renderer) nvggl=%d\n", nvggl_mapped());
@@ -103,12 +145,15 @@ int main(int argc, char **argv)
         printf("GLD_SPY_PROBE cgl %p (NSOpenGLContext CGL %p)\n", (void *) CGLGetCurrentContext(), (void *) ctx.CGLContextObj);
         printf("GLD_SPY_PROBE renderer=\"%s\" version=\"%s\" nvggl=%d\n", (const char *) glGetString(GL_RENDERER),
                (const char *) glGetString(GL_VERSION), nvggl_mapped());
-        GLuint p = glCreateProgram();
+        GLuint p = 0;
+        GLint linked = 1;
+        if (!legacy) {
+        p = glCreateProgram();
         glAttachShader(p, shader(GL_VERTEX_SHADER, vs));
         glAttachShader(p, shader(GL_FRAGMENT_SHADER, fs));
         glLinkProgram(p);
-        GLint linked = 0;
         glGetProgramiv(p, GL_LINK_STATUS, &linked);
+        }
         if (!linked) {
             char log[512];
             glGetProgramInfoLog(p, sizeof log, NULL, log);
@@ -116,6 +161,7 @@ int main(int argc, char **argv)
         }
         GLuint vao, vbo;
         const float tri[] = { -0.8f, -0.8f, 0.8f, -0.8f, 0.0f, 0.8f };
+        if (!legacy) {
         glGenVertexArrays(1, &vao);
         glBindVertexArray(vao);
         glGenBuffers(1, &vbo);
@@ -123,6 +169,7 @@ int main(int argc, char **argv)
         glBufferData(GL_ARRAY_BUFFER, sizeof tri, tri, GL_STATIC_DRAW);
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
         glEnableVertexAttribArray(0);
+        }
         int good = 0, frames = argc > 1 ? atoi(argv[1]) : 120;   /* show.sh: 600 (10 s at 60 Hz) */
         if (frames < 2) frames = 2;
         int rw = 384, rh = 320;   /* argv[2] "WxH": the size of the resize half way (K1 15-dic: Chess crashed at 1081x828) */
@@ -143,8 +190,16 @@ int main(int argc, char **argv)
             glGetIntegerv(GL_VIEWPORT, vp);
             glClearColor(0.0f, 0.2f, 0.8f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
-            glUseProgram(p);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (legacy && p_begin) {
+                p_color3f(1.0f, 0.5f, 0.0f);
+                p_begin(GL_TRIANGLES);
+                for (int i = 0; i < 3; i++)
+                    p_vertex2f(tri[2 * i], tri[2 * i + 1]);
+                p_end();
+            } else {
+                glUseProgram(p);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
             unsigned char c[4] = { 0 }, k[4] = { 0 };
             glReadPixels(vp[2] / 2, vp[3] / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, c);
             glReadPixels(1, vp[3] - 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, k);
