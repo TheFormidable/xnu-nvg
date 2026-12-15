@@ -1,0 +1,1 @@
+nvgmetal-trace (3a0bd527 + a04104f, worktree wt-trace): NVGMETAL_CHECK PASS, sha256 NVGMetal 76c59dab2f4494de72dae808354d98dda961018d00d83217e77624d00e47e9ce
