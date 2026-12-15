@@ -1,0 +1,5 @@
+vissum ronda 8, 2026-12-15: HEAD 616b428e, NVGMETAL_BUILD PASS ac1d193ffa399a9b
+sin NVG_MESH: mesh-resources skipped; NVGMETAL_RENDER PASS 242/242
+NVG_MESH=1: pipeline mesh ok; mesh-resources status 5; NVGMETAL_RENDER FAIL 243/244
+  mesh pipeline probe_mesh_resources (32x1x1) + probe_mesh_fragment: nvg_s3_graphics_pipeline -3: mesh NVuc: section kind 2097227 (0x20004b) no driver export of that stage has shown (stage 9, sections 2097227(0); first unknown record 0020004b 00000000 00000000 00000000 00030300 00800001 0
+Xid 0 en ambas; guard rc=0; WindowServer pid 159
