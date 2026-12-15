@@ -205,6 +205,7 @@ struct nvg_device {
     void (*ext_detach[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     int (*ext_attach[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     int (*ext_can[NVG_EXT_SLOTS])(struct nvg_device *, void *, char *, size_t);
+    int (*ext_finish[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     /* the new mapping of host-visible memory at the app's old CPU address (nvg_device_set_cpu_rebind) */
     int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
 };
@@ -260,6 +261,10 @@ int nvg_grow(void **p, size_t *cap, size_t need, size_t elem);
 /* the live VkDeviceMemory of an allocation's memory (al->memory, or any handle nvg_dev_alloc_memory gave): the same
  * handle until the device is rebuilt (B5), the new device's afterwards. Use it for every Vulkan call on that memory. */
 VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key);
+/* B5: 1 when the memory is the device's (the allocator's: rebuilt by the core, exportable), 0 for an import */
+int nvg_dev_memory_rebuildable(struct nvg_device *d, uint64_t key);
+/* B5: a package's last step of a rebuild, after every package's attach (an owner of imports has made them again) */
+void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(struct nvg_device *, void *));
 /* a Vulkan device entry point (NULL when the driver has none) */
 PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
 /* registers a buffer the caller made and bound itself (buffer, address, length, storage, contents, foreign = 1 and al

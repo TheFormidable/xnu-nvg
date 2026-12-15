@@ -72,6 +72,7 @@ struct tdev {
     /* the recycle cache (reuse-own/nvmtl_texrc.h): dead images of a recurring shape keep their own memory, td->mu */
     int rc_on;
     nvmtl_texrc_state rc;
+    struct nvg_texture *all;          /* td->mu: every texture (B5) */
 };
 extern const struct nvg_args_hook nvg_tex_args_hook;
 
@@ -109,6 +110,14 @@ struct tpkg {
     _Atomic uint64_t last_use;        /* nvg_pq_committed + 1 at the latest pin */
     struct nvg_texture *mv_prev, *mv_next;   /* td->mu: the list of movable textures */
     int mv_on;
+    /* B5 (device rebuild): how it was made, to make its Vulkan objects again in place */
+    int rb_kind;                      /* 1 root (own memory or on memory), 2 view, 3 texel buffer */
+    uint64_t rb_mem, rb_off, rb_row;  /* root: memory key and offset, linear row bytes */
+    uint32_t rb_ht;                   /* root: external handle types */
+    uint32_t rb_type, rb_mip, rb_mips, rb_layer, rb_layers, rb_swz;   /* make_views' arguments */
+    const struct nvg_buffer *rb_buf; uint64_t rb_boff, rb_range;      /* texel buffer */
+    int rb_pending;                   /* its memory is an import: its owner makes it again (nvg_tex_rebind) */
+    struct nvg_texture *tnext, *tprev;   /* td->mu: tdev.all */
 };
 static inline struct tpkg *tpkg(const struct nvg_texture *t) { return (struct tpkg *)t->package; }
 /* internal blit option: a buffer copy into a GBGR422/BGRG422 image of RGBA8 samples the package made (nvg_y422.h); an
@@ -124,6 +133,8 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
                 uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags handle_types, struct nvg_texture **out,
                 char *why, size_t why_len);
 void nvg_tex_on_release(struct nvg_texture *t, void (*fn)(struct nvg_device *, void *), void *arg);
+/* B5: a texture on an import its owner made again on the rebuilt device: its image and views on the new memory */
+int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory memory);
 
 /* ---- pins and the pager (nvg_texture_pager.c) ---------------------------------------------------------------------- */
 struct nvg_cmd;

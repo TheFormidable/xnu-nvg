@@ -88,6 +88,7 @@ static int rmem_has(struct nvg_device *d, uint64_t key)
     pthread_mutex_unlock(&d->rmu);
     return found;
 }
+int nvg_dev_memory_rebuildable(struct nvg_device *d, uint64_t key) { return d->recover && rmem_has(d, key); }
 VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key)
 {
     if (!d->generation) return (VkDeviceMemory)key;
@@ -2100,6 +2101,11 @@ void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, int (*can)(struct nvg_d
     d->ext_can[slot] = can; d->ext_detach[slot] = detach; d->ext_attach[slot] = attach;
     pthread_mutex_unlock(&d->mu);
 }
+void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(struct nvg_device *, void *))
+{
+    if (slot < 0 || slot >= NVG_EXT_SLOTS) return;
+    pthread_mutex_lock(&d->mu); d->ext_finish[slot] = finish; pthread_mutex_unlock(&d->mu);
+}
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t, uint64_t, uint64_t)) { d->cpu_rebind = fn; }
 uint32_t nvg_device_generation(const struct nvg_device *d) { return d->generation; }
 
@@ -2274,6 +2280,12 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     for (int j = NVG_EXT_SLOTS; j-- > 0;) {
         int i = rebuild_order[j];
         if (d->ext[i] && d->ext_attach[i](d, d->ext[i])) { nvg_say(why, why_len, "package slot %d: rebuild failed", i); nvg_pq_test_lose(d->pq); return -1; }
+    }
+    for (int j = NVG_EXT_SLOTS; j-- > 0;) {
+        int i = rebuild_order[j];
+        if (d->ext[i] && d->ext_finish[i] && d->ext_finish[i](d, d->ext[i])) {
+            nvg_say(why, why_len, "package slot %d: an object was not made again", i); nvg_pq_test_lose(d->pq); return -1;
+        }
     }
     fprintf(stderr, "nvg: device rebuilt (generation %u, %zu memories, %zu buffers)\n", d->generation, nm, d->nbufs);
 #ifdef __APPLE__

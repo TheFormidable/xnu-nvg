@@ -28,10 +28,8 @@ void nvg_args_attach(struct nvg_device *d) __attribute__((weak));
 /* ---- device state ------------------------------------------------------------------------------------------------- */
 static int lookup(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect);
 
-static void *td_make(struct nvg_device *d)
+static int tvk_load(struct nvg_device *d, struct tdev *td)
 {
-    struct tdev *td = calloc(1, sizeof *td);
-    if (!td) return NULL;
 #define TP(n) (td->vk.n = (PFN_vk##n)d->gdpa(d->dev, "vk" #n))
     TP(CreateImage); TP(DestroyImage); TP(GetImageMemoryRequirements); TP(GetDeviceImageMemoryRequirements); TP(BindImageMemory);
     TP(GetImageSubresourceLayout); TP(CreateImageView); TP(DestroyImageView); TP(CreateSampler); TP(DestroySampler);
@@ -39,7 +37,14 @@ static void *td_make(struct nvg_device *d)
     TP(CreateBufferView); TP(DestroyBufferView);
 #undef TP
     for (void **p = (void **)&td->vk; p < (void **)(&td->vk + 1); p++)
-        if (!*p) { free(td); return NULL; }
+        if (!*p) return -1;
+    return 0;
+}
+static void *td_make(struct nvg_device *d)
+{
+    struct tdev *td = calloc(1, sizeof *td);
+    if (!td) return NULL;
+    if (tvk_load(d, td)) { free(td); return NULL; }
     td->drm_modifier = d->caps.drm_format_modifier && d->gdpa(d->dev, "vkGetImageDrmFormatModifierPropertiesEXT") != NULL;
     td->granularity = d->caps.props.limits.bufferImageGranularity ? d->caps.props.limits.bufferImageGranularity : 1;
     pthread_mutex_init(&td->mu, NULL);
@@ -67,12 +72,18 @@ static void td_destroy(struct nvg_device *d, void *p)
     free(td->map); free(td->lin);
     free(td);
 }
+static int tex_can(struct nvg_device *d, void *p, char *why, size_t n);
+static void tex_detach(struct nvg_device *d, void *p);
+static int tex_attach(struct nvg_device *d, void *p);
+static int tex_finish(struct nvg_device *d, void *p);
 struct tdev *nvg_tex_dev(struct nvg_device *d)
 {
     struct tdev *td = nvg_dev_ext(d, NVG_EXT_TEXTURE, td_make, td_destroy);
     /* the argument hook, once (not in td_make: nvg_dev_ext holds d->mu, which nvg_dev_set_args_hook takes) */
     if (td && !atomic_load(&td->hooked) && !atomic_exchange(&td->hooked, 1)) {
         nvg_dev_set_args_hook(d, NVG_EXT_TEXTURE, &nvg_tex_args_hook);
+        nvg_dev_ext_rebuild(d, NVG_EXT_TEXTURE, tex_can, tex_detach, tex_attach);
+        nvg_dev_ext_rebuild_finish(d, NVG_EXT_TEXTURE, tex_finish);
         /* the heap's null descriptors for the bindings nothing is bound to (nvg_device.c args_fill_nulls), when package
          * "argumentos" is linked in */
         if (nvg_args_attach) nvg_args_attach(d);
@@ -441,6 +452,17 @@ static int register_image(struct nvg_device *d, struct tdev *td, struct nvg_text
 }
 
 struct tex_all { struct nvg_texture t; struct tpkg p; };
+static void tlist(struct tdev *td, struct nvg_texture *t, int add)
+{
+    struct tpkg *p = tpkg(t);
+    pthread_mutex_lock(&td->mu);
+    if (add) { p->tnext = td->all; p->tprev = NULL; if (td->all) tpkg(td->all)->tprev = t; td->all = t; }
+    else if (p->rb_kind) {
+        if (p->tprev) tpkg(p->tprev)->tnext = p->tnext; else if (td->all == t) td->all = p->tnext;
+        if (p->tnext) tpkg(p->tnext)->tprev = p->tprev;
+    }
+    pthread_mutex_unlock(&td->mu);
+}
 
 static void heap_index(struct nvg_device *d, struct nvg_texture *t)
 {
@@ -540,6 +562,9 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     struct tdev *td = nvg_tex_dev(d);
     if (!td) { nvg_say(why, n, "the driver lacks an image entry point, or no memory"); return VK_ERROR_INITIALIZATION_FAILED; }
     struct image_ci ic;
+    const VkExternalMemoryHandleTypeFlags app_ht = ht;
+    /* B5: an image on the device's exportable memory names the handle type (VUID-vkBindImageMemory-memory-02728) */
+    if (d->recover && (own || nvg_dev_memory_rebuildable(d, (uint64_t)memory))) ht |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     if (build(d, td, desc, row_bytes, ht, &ic, why, n)) return -1;
     if ((ic.fmt.flags & NVG_TEXFMT_Y422) && (!own || row_bytes)) {
         nvg_say(why, n, "%s on memory it does not own (IOSurface, buffer, heap): its packed bytes would have to be turned into "
@@ -569,7 +594,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     /* recyclable: its own memory, optimal, one sample, colour, nothing chained to the create info */
     /* nothing chained but the sRGB pair's format list, which goes into the key */
     const int only_list = !ic.ci.pNext || (ic.ci.pNext == (const void *)&ic.list && !ic.list.pNext && ic.list.viewFormatCount == 2);
-    p->rc_ok = own && !row_bytes && !ht && only_list && ic.ci.samples == VK_SAMPLE_COUNT_1_BIT &&
+    p->rc_ok = own && !row_bytes && !app_ht && only_list && ic.ci.samples == VK_SAMPLE_COUNT_1_BIT &&
                ic.ci.tiling == VK_IMAGE_TILING_OPTIMAL && ic.ci.sharingMode == VK_SHARING_MODE_EXCLUSIVE &&
                !(ic.fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && rc_enabled(td);
     if (p->rc_ok)
@@ -665,9 +690,14 @@ bound:
     }
     if (register_image(d, td, t)) { nvg_say(why, n, "no resource id or hazard slot left"); r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
     heap_index(d, t);
+    p->rb_mem = own ? t->al.memory : (uint64_t)memory; p->rb_off = own ? t->al.offset : offset;
+    p->rb_row = row_bytes; p->rb_ht = (uint32_t)ht;
+    p->rb_type = desc->type; p->rb_mip = 0; p->rb_mips = t->mips; p->rb_layer = 0; p->rb_layers = t->layers; p->rb_swz = desc->swizzle;
+    p->rb_kind = 1;
+    tlist(td, t, 1);
     /* the pager may move an image that owns its memory, is optimal-tiled, single-sample and colour (not a render
      * target of unknown churn, not a depth-stencil), and was not made for export */
-    p->movable = td->pager_on && own && !p->linear && !ht && t->desc.sample_count == 1 &&
+    p->movable = td->pager_on && own && !p->linear && !app_ht && t->desc.sample_count == 1 &&
                  !(p->fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && t->aspect == VK_IMAGE_ASPECT_COLOR_BIT;
     if (p->movable) nvg_tex_pager_add(d, td, t);
     *out = t;
@@ -774,6 +804,8 @@ static int texel_buffer_new(struct nvg_device *d, const struct nvg_texture_desc 
     p->heap_index = nvg_args_heap_texel_buffer(d, (desc->usage & NVG_TEX_USAGE_READ) ? p->bview : VK_NULL_HANDLE,
                                                (desc->usage & NVG_TEX_USAGE_WRITE) ? p->bview : VK_NULL_HANDLE, w, sizeof w);
 #endif
+    p->rb_buf = b; p->rb_boff = offset; p->rb_range = range; p->rb_kind = 3;
+    tlist(td, t, 1);
     *out = t;
     return 0;
 }
@@ -891,6 +923,10 @@ int nvg_texture_create_view(struct nvg_device *d, struct nvg_texture *parent, ui
                             root->desc.type == NVG_TEX_3D ? 1 : layers, swizzle);
     if (r) { nvg_say(why, n, "vkCreateImageView: %d", r); release_now(d, t); return r; }
     heap_index(d, t);
+    p->rb_type = type; p->rb_mip = p->base_mip; p->rb_mips = mips; p->rb_layer = root->desc.type == NVG_TEX_3D ? 0 : p->base_layer;
+    p->rb_layers = root->desc.type == NVG_TEX_3D ? 1 : layers; p->rb_swz = swizzle;
+    p->rb_kind = 2;
+    tlist(td, t, 1);
     *out = t;
     return 0;
 }
@@ -949,6 +985,7 @@ static void release_now(struct nvg_device *d, void *arg)
     struct nvg_texture *t = arg;
     struct tpkg *p = tpkg(t);
     struct tdev *td = nvg_tex_dev(d);
+    tlist(td, t, 0);
 #ifdef NVG_TEX_HAVE_ARGS
     if (p->heap_index)
         for (uint32_t k = 0; k <= p->nslv; k++) nvg_args_heap_release(d, NVG_ARGS_HEAP_TEXTURE, p->heap_index + k);
@@ -1801,3 +1838,140 @@ void nvg_texture_pager_stats(struct nvg_device *d, uint64_t *moves, uint64_t *by
 int nvg_texture_in_vram(const struct nvg_texture *t) { return tpkg(tpkg(t)->root)->vram; }
 void nvg_texture_pin(struct nvg_cmd *c, struct nvg_texture *t) { nvg_tex_pin(c, t); }
 void nvg_texture_pin_rid(struct nvg_cmd *c, nvg_rid rid) { nvg_tex_pin_rid(c, rid); }
+
+/* ---- B5: rebuild (nvg_device_rebuild) -------------------------------------------------------------------------------- */
+void nvg_sampler_rebuild_detach(struct nvg_device *d, struct tdev *td);
+int nvg_sampler_rebuild_attach(struct nvg_device *d, struct tdev *td);
+static int tex_can(struct nvg_device *d, void *p, char *why, size_t n)
+{
+    (void)d;
+    struct tdev *td = p;
+    if (td->pager_on) { nvg_say(why, n, "the texture pager (NVG_PAGER=1) moves images: not rebuilt"); return 0; }
+    return 1;
+}
+static void views_destroy(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(t);
+    for (size_t i = 0; i < p->natt; i++) td->vk.DestroyImageView(d->dev, p->att[i].view, NULL);
+    p->natt = 0;
+    if (p->storage_own) td->vk.DestroyImageView(d->dev, p->storage, NULL);
+    for (uint32_t k = 0; k < p->nslv; k++) if (p->slv[k]) td->vk.DestroyImageView(d->dev, p->slv[k], NULL);
+    free(p->slv); p->slv = NULL; p->nslv = 0;
+    if (t->view) td->vk.DestroyImageView(d->dev, t->view, NULL);
+    t->view = p->storage = VK_NULL_HANDLE; p->storage_own = 0;
+    if (p->bview) td->vk.DestroyBufferView(d->dev, p->bview, NULL);
+    p->bview = VK_NULL_HANDLE;
+}
+static void tex_detach(struct nvg_device *d, void *arg)
+{
+    struct tdev *td = arg;
+    rc_give_back(d, td);             /* parked images go with their memory */
+    nvg_sampler_rebuild_detach(d, td);
+    pthread_mutex_lock(&td->mu);
+    struct nvg_texture *all = td->all;
+    pthread_mutex_unlock(&td->mu);
+    for (struct nvg_texture *t = all; t; t = tpkg(t)->tnext) {
+        views_destroy(d, td, t);
+        if (tpkg(t)->rb_kind == 1 && t->image) td->vk.DestroyImage(d->dev, t->image, NULL);
+        t->image = VK_NULL_HANDLE;
+        tpkg(t)->rc_ok = 0;          /* its image is not the one it was made with any more */
+    }
+}
+static void heap_rewrite(struct nvg_device *d, struct nvg_texture *t)
+{
+#ifdef NVG_TEX_HAVE_ARGS
+    struct tpkg *p = tpkg(t);
+    if (!p->heap_index) return;
+    if (p->rb_kind == 3) {
+        nvg_args_heap_update_texel(d, p->heap_index, (t->desc.usage & NVG_TEX_USAGE_READ) ? p->bview : VK_NULL_HANDLE,
+                                   (t->desc.usage & NVG_TEX_USAGE_WRITE) ? p->bview : VK_NULL_HANDLE);
+        return;
+    }
+    VkImageView sv = (p->usage & VK_IMAGE_USAGE_SAMPLED_BIT) ? t->view : VK_NULL_HANDLE;
+    nvg_args_heap_update_texture(d, p->heap_index, sv, p->storage);
+    if (p->nslv) nvg_args_heap_update_levels(d, p->heap_index, p->slv, p->nslv);
+#else
+    (void)d; (void)t;
+#endif
+}
+/* a root's image again, on memory (the device's: nvg_dev_memory of its key, or an import's new handle) */
+static int root_remake(struct nvg_device *d, struct tdev *td, struct nvg_texture *t, VkDeviceMemory memory)
+{
+    struct tpkg *p = tpkg(t);
+    struct image_ci ic;
+    char why[200];
+    if (build(d, td, &t->desc, p->rb_row, p->rb_ht, &ic, why, sizeof why)) return -1;
+    if (td->vk.CreateImage(d->dev, &ic.ci, NULL, &t->image)) { t->image = VK_NULL_HANDLE; return -1; }
+    if (td->vk.BindImageMemory(d->dev, t->image, memory, p->rb_off)) return -1;
+    if (make_views(d, td, t, t->image, p->rb_type, p->rb_mip, p->rb_mips, p->rb_layer, p->rb_layers, p->rb_swz)) return -1;
+    pthread_mutex_lock(&td->mu);
+    struct imap_e *m = map_find(td, t->rid);
+    if (m) m->image = t->image;
+    pthread_mutex_unlock(&td->mu);
+    struct nvg_hz *h = nvg_pq_hazards_lock(d->pq);   /* a new image: nothing written to it on this device */
+    nvg_hz_remove(h, t->rid);
+    int e = nvg_hz_add_image(h, t->rid, t->mips, t->layers, NVG_LAYOUT_UNDEFINED);
+    nvg_pq_hazards_unlock(d->pq);
+    if (e) return -1;
+    heap_rewrite(d, t);
+    p->rb_pending = 0;
+    return 0;
+}
+static int view_remake(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(t);
+    t->image = p->root->image;
+    if (make_views(d, td, t, t->image, p->rb_type, p->rb_mip, p->rb_mips, p->rb_layer, p->rb_layers, p->rb_swz)) return -1;
+    heap_rewrite(d, t);
+    p->rb_pending = 0;
+    return 0;
+}
+static int tex_attach(struct nvg_device *d, void *arg)
+{
+    struct tdev *td = arg;
+    if (tvk_load(d, td) || nvg_sampler_rebuild_attach(d, td)) return -1;
+    pthread_mutex_lock(&td->mu);
+    struct nvg_texture *all = td->all;
+    pthread_mutex_unlock(&td->mu);
+    for (struct nvg_texture *t = all; t; t = tpkg(t)->tnext) {   /* roots, then texel buffers */
+        struct tpkg *p = tpkg(t);
+        if (p->rb_kind == 1) {
+            if (!t->owns_memory && !nvg_dev_memory_rebuildable(d, p->rb_mem)) { p->rb_pending = 1; continue; }   /* an import: its owner's */
+            if (root_remake(d, td, t, nvg_dev_memory(d, p->rb_mem))) return -1;
+        } else if (p->rb_kind == 3) {
+            VkBufferViewCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL, 0, p->rb_buf->buffer, t->format, p->rb_boff, p->rb_range };
+            if (td->vk.CreateBufferView(d->dev, &bi, NULL, &p->bview)) { p->bview = VK_NULL_HANDLE; return -1; }
+            heap_rewrite(d, t);
+        }
+    }
+    for (struct nvg_texture *t = all; t; t = tpkg(t)->tnext)    /* views of roots made again */
+        if (tpkg(t)->rb_kind == 2) {
+            if (tpkg(tpkg(t)->root)->rb_pending) { tpkg(t)->rb_pending = 1; continue; }
+            if (view_remake(d, td, t)) return -1;
+        }
+    return 0;
+}
+int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory memory)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    struct tpkg *p = tpkg(t);
+    if (!td || p->rb_kind != 1 || !p->rb_pending) return -1;
+    if (root_remake(d, td, t, memory)) return -1;
+    pthread_mutex_lock(&td->mu);
+    struct nvg_texture *all = td->all;
+    pthread_mutex_unlock(&td->mu);
+    for (struct nvg_texture *v = all; v; v = tpkg(v)->tnext)
+        if (tpkg(v)->rb_kind == 2 && tpkg(v)->root == t && tpkg(v)->rb_pending && view_remake(d, td, v)) return -1;
+    return 0;
+}
+static int tex_finish(struct nvg_device *d, void *arg)
+{
+    (void)d;
+    struct tdev *td = arg;
+    int left = 0;
+    pthread_mutex_lock(&td->mu);
+    for (struct nvg_texture *t = td->all; t; t = tpkg(t)->tnext) left += tpkg(t)->rb_pending;
+    pthread_mutex_unlock(&td->mu);
+    if (left) fprintf(stderr, "nvg: rebuild: %d textures on imports nobody made again\n", left);
+    return left ? -1 : 0;
+}
