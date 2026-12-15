@@ -3,10 +3,11 @@
  * increments although its NVuc and S3 state match the driver's (ronda 24: ticket at c[0][0x32f0], REDG, +0x018=1).
  * This probe takes NVGMetal out: plain Vulkan from SPIR-V (VK_EXT_fragment_shader_interlock), the driver compiles.
  *   img_fsi / buf_fsi     interlocked +1 on an R32_UINT storage image / a buffer by device address: 8 when ordered
+ *   img_fsic / buf_fsic   the same with `coherent` (without it a store may stay in a non-coherent L1 across SMs)
  *   img_plain / buf_plain the same without the interlock (control: the race the probe must be able to see)
  * Each case runs ROUNDS times with INST instances of a fullscreen triangle into 64x64; prints
  *   FSI <case> round <r>: <bad> of 4096 pixels not <INST> (first <v>)
- * and FSI PASS when img_fsi and buf_fsi are exact every round (the controls only report).
+ * and FSI PASS when the coherent cases are exact every round (non-coherent ones and the controls only report).
  * usage: fsi_baseline <ICD dylib> [INST] [ROUNDS]   (NVG_PB_ANY_DEVICE=1: any device, for the cloud self-test) */
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
@@ -143,6 +144,8 @@ int main(int argc, char **argv) {
     VkShaderModule vm; if (CreateShaderModule(dev, &smv, NULL, &vm)) FAIL("vertex module");
     struct { const char *name; const uint32_t *spv; size_t size; int img, fsi; } cs[] = {
         { "img_fsi", img_fsi_spv, sizeof img_fsi_spv, 1, 1 }, { "buf_fsi", buf_fsi_spv, sizeof buf_fsi_spv, 0, 1 },
+        /* same with `coherent`: without it the store may sit in a non-coherent L1, the next fragment on another SM reads stale */
+        { "img_fsic", img_fsic_spv, sizeof img_fsic_spv, 1, 2 }, { "buf_fsic", buf_fsic_spv, sizeof buf_fsic_spv, 0, 2 },
         { "img_plain", img_plain_spv, sizeof img_plain_spv, 1, 0 }, { "buf_plain", buf_plain_spv, sizeof buf_plain_spv, 0, 0 } };
     VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, fam };
     VkCommandPool pool; if (CreateCommandPool(dev, &cpci, NULL, &pool)) FAIL("command pool");
@@ -210,10 +213,13 @@ int main(int argc, char **argv) {
             uint32_t bad = 0, lo = UINT32_MAX, hi = 0;
             for (uint32_t i = 0; i < W * H; i++) { bad += res[i] != inst_n; if (res[i] < lo) lo = res[i]; if (res[i] > hi) hi = res[i]; }
             printf("FSI %s round %u: %u of %u pixels not %u (first %u, min %u, max %u)\n", cs[k].name, rd, bad, W * H, inst_n, res[0], lo, hi);
-            if (cs[k].fsi && bad) bad_fsi = 1;
+            if (cs[k].fsi == 1 && bad) bad_fsi |= 1;
+            if (cs[k].fsi == 2 && bad) bad_fsi |= 2;
         }
     }
     DeviceWaitIdle(dev);
-    printf(bad_fsi ? "FSI FAIL interlocked cases lost increments\n" : "FSI PASS\n");
-    return bad_fsi;
+    /* 1: only the non-coherent cases lose increments (shader bug, not the interlock); 2 or 3: the interlock itself */
+    printf(bad_fsi & 2 ? "FSI FAIL coherent interlocked cases lost increments\n"
+           : bad_fsi ? "FSI PASS coherent (only non-coherent cases lost increments: needs coherent)\n" : "FSI PASS\n");
+    return bad_fsi & 2 ? 1 : 0;
 }
