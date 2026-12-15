@@ -13,8 +13,10 @@ enum {
 };
 enum { DecBuiltIn = 11, DecNoPerspective = 13, DecFlat = 14, DecCentroid = 16, DecSample = 17, DecLocation = 30, DecIndex = 32 };
 enum { BiPrimitiveId = 7, BiLayer = 9, BiViewportIndex = 10, BiFragCoord = 15, BiPointCoord = 16, BiFrontFacing = 17,
-       BiSampleId = 18, BiSampleMask = 20, BiFragDepth = 22 };
-enum { CapShader = 1, CapGeometry = 2, CapSampleRateShading = 35, CapMultiViewport = 57 };
+       BiSampleId = 18, BiSampleMask = 20, BiFragDepth = 22,
+       BiBaryCoord = 5286, BiBaryCoordNoPersp = 5287 };
+enum { CapShader = 1, CapGeometry = 2, CapSampleRateShading = 35, CapMultiViewport = 57, CapFragmentBarycentric = 5284 };
+enum { OpExtension = 10 };
 enum { SCInput = 1, SCOutput = 3 };
 
 struct w { uint32_t *p; size_t n, cap; uint32_t id; };
@@ -68,7 +70,7 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
     uint32_t main_id = NEW(), label = NEW();
     struct w *D = &sec[S_DEC], *B = &sec[S_BODY];
     uint32_t acc = c0;
-    uint32_t caps = 1u << 0;   /* bit 0 Shader, 1 Geometry, 2 SampleRateShading, 3 MultiViewport */
+    uint32_t caps = 1u << 0;   /* bit 0 Shader, 1 Geometry, 2 SampleRateShading, 3 MultiViewport, 4 FragmentBarycentric */
     /* a read of component c of a loaded value v of type t and size n, xored into acc */
     #define XOR_IN(v, t, n, c) do { \
         uint32_t x_ = (n) > 1 ? NEW() : (v); \
@@ -93,7 +95,10 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
         { s->builtins & NVG_S3_TWIN_PRIMITIVE_ID, BiPrimitiveId, NVG_S3_TWIN_I32, 1, 2 },
         { s->builtins & NVG_S3_TWIN_SAMPLE_ID, BiSampleId, NVG_S3_TWIN_I32, 1, 4 },
         { s->builtins & NVG_S3_TWIN_LAYER, BiLayer, NVG_S3_TWIN_I32, 1, 2 },
-        { s->builtins & NVG_S3_TWIN_VIEWPORT_INDEX, BiViewportIndex, NVG_S3_TWIN_I32, 1, 8 } };
+        { s->builtins & NVG_S3_TWIN_VIEWPORT_INDEX, BiViewportIndex, NVG_S3_TWIN_I32, 1, 8 },
+        /* barycentrics: NVIDIA reads each of the three components (CPU oracle 15-dic): all three, as a vec3 */
+        { s->builtins & NVG_S3_TWIN_BARY ? 7u : 0u, BiBaryCoord, NVG_S3_TWIN_F32, 3, 16 },
+        { s->builtins & NVG_S3_TWIN_BARY_NOPERSP ? 7u : 0u, BiBaryCoordNoPersp, NVG_S3_TWIN_F32, 3, 16 } };
     for (size_t b = 0; b < sizeof bis / sizeof bis[0]; b++) {
         if (!bis[b].on) continue;
         uint32_t ptr = PIN(bis[b].type, bis[b].size), var = NEW(), v = NEW();
@@ -183,6 +188,12 @@ size_t nvg_s3_twin_spirv(const struct nvg_s3_twin_spec *s, uint32_t *out, size_t
     if (caps & 2) op2(C, OpCapability, CapGeometry);
     if (caps & 4) op2(C, OpCapability, CapSampleRateShading);
     if (caps & 8) op2(C, OpCapability, CapMultiViewport);
+    if (caps & 16) {
+        op2(C, OpCapability, CapFragmentBarycentric);
+        static const char ext[] = "SPV_KHR_fragment_shader_barycentric";   /* 35 bytes + NUL: 9 words */
+        uint32_t wds[9] = { 0 }; memcpy(wds, ext, sizeof ext);
+        op(C, OpExtension, 10); for (int i = 0; i < 9; i++) put(C, wds[i]);
+    }
     op3(C, OpMemoryModel, 0, 1);
     struct w *E = &sec[S_ENTRY];
     op(E, OpEntryPoint, 3 + 2 + ni); put(E, 4); put(E, main_id); put(E, 0x6e69616d); put(E, 0);   /* "main\0" */

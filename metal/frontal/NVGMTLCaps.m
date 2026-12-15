@@ -68,6 +68,11 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(nvg_device_caps(self.core), claims(), (int64_t)family));
 }
+/* [[barycentric_coord]] (centre, perspective or not) on VK_KHR_fragment_shader_barycentric (AIR S7) */
+- (BOOL)supportsShaderBarycentricCoordinates
+{
+    return (BOOL)ws("supportsShaderBarycentricCoordinates", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
+}
 - (MTLArgumentBuffersTier)argumentBuffersSupport
 {
     int t2 = nvg_caps_argument_buffers_tier(nvg_device_caps(self.core), claims());

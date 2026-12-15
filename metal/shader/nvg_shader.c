@@ -474,7 +474,7 @@ static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, i
 
 void nvg_shader_fragment_reads(const struct air2nvvm_info *f, struct nvg_fragment_reads *out) {
     memset(out, 0, sizeof *out);
-    out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins & 31u;   /* the inputs only: 32+ are what the fragment writes (twin) */
+    out->frag_coord = f->frag_coord; out->point_coord = f->point_coord; out->builtins = f->builtins & (31u | 1536u);   /* the inputs only: 32..256 are what the fragment writes (twin), 512/1024 barycentrics */
     for (unsigned i = 0; i < f->n_twin && i < 32; i++) { out->in[i].location = f->twin[i].location; out->in[i].read = f->twin[i].read; }
     out->count = f->n_twin < 32 ? f->n_twin : 32;
 }

@@ -77,3 +77,11 @@ using probe_tri = metal::mesh<probe_mesh_v, void, 3, 1, metal::topology::triangl
     if (tid == 0) m.set_primitive_count(1);
 }
 fragment float4 probe_mesh_fragment(probe_mesh_v in [[stage_in]]) { return in.color; }
+
+// barycentrics (nvgmetal_render.m): a triangle covering the target, the fragment returns its barycentric coordinates
+vertex float4 probe_vertex_big(uint vid [[vertex_id]])
+{
+    float2 p = float2((vid << 1) & 2, vid & 2);
+    return float4(p * 2.0 - 1.0, 0.5, 1.0);
+}
+fragment float4 probe_fragment_bary(float3 b [[barycentric_coord]]) { return float4(b, 1.0); }

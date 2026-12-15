@@ -40,6 +40,8 @@ struct nvg_s3_twin_input {
 #define NVG_S3_TWIN_WRITES_SAMPLE_MASK 64u
 #define NVG_S3_TWIN_DISCARDS 128u      /* reflected only: accepted keys (K1 14-dic) show the twin needs no discard */
 #define NVG_S3_TWIN_DUAL_SOURCE 256u   /* writes color(0) index(1) */
+#define NVG_S3_TWIN_BARY 512u          /* reads BaryCoordKHR (slots 55-57) */
+#define NVG_S3_TWIN_BARY_NOPERSP 1024u  /* reads BaryCoordNoPerspKHR (slots 52-54) */
 
 struct nvg_s3_twin_spec {
     unsigned n_inputs;

@@ -76,6 +76,7 @@ struct nvg_device_caps {
     uint32_t dgc;                                 /* NVG_DEV_PROBE only: VK_EXT_device_generated_commands enabled (ICB by GPU oracle, pb54) */
     uint32_t tessellation, mutable_descriptors;   /* NVG_DEV_PROBE (or NVG_TEXEL_BUFFER=1 for the second): enabled features (tessellationShader, VK_EXT_mutable_descriptor_type) */
     uint32_t tess_layout;              /* NVG_TESSELLATION=1 and the device has tessellationShader: the graphics layout carries the control and evaluation stages (rules for its fingerprint come from pb50) */
+    uint32_t barycentrics;             /* VK_KHR_fragment_shader_barycentric enabled (fragmentShaderBarycentric) */
     uint32_t mesh_layout;              /* NVG_MESH=1 and the device took VK_EXT_mesh_shader (meshShader): set 0 and the push range carry the mesh stage
                                           (Metal 3 mesh pipelines: mesh + fragment); the layout's fingerprint changes, so opt-in until a K1 measures it */
     uint32_t max_mesh_invocations;     /* maxMeshWorkGroupInvocations (0 without mesh_layout) */
