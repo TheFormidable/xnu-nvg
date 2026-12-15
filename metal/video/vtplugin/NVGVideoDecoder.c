@@ -116,6 +116,9 @@ typedef struct {
     int full;                                           /* full-range samples (the format description says so): 420f/xf20 */
     int bgra;                                           /* the client takes only BGRA: our own BGRA pool, converted at deliver */
     int bt601;                                          /* the stream's matrix is BT.601 (else BT.709) */
+    VTPixelTransferSessionRef xfer;                     /* BGRA path: Apple's own 4:2:0 -> BGRA transfer, made at first use */
+    CVPixelBufferPoolRef xfer_pool;                     /* its IOSurface 4:2:0 sources (sized as the last picture) */
+    uint32_t xfer_w, xfer_h, xfer_pf;
     CVPixelBufferRef held[16]; unsigned held_next, hold; /* V6: the last pictures emitted, still referenced here */
     pthread_mutex_t held_lock;
 } NVGDecoder;
@@ -333,6 +336,46 @@ static void nv12_to_bgra(const nvg_vt_buf *b, uint8_t *dst, size_t dstride, uint
     free(row);
 }
 
+/* the decoded 4:2:0 (b, malloc'd planes) into the BGRA buffer pb through VTPixelTransferSession, with the stream's colour */
+static int transfer_bgra(NVGDecoder *s, const nvg_vt_buf *b, CVPixelBufferRef pb)
+{
+    if (!s->xfer && VTPixelTransferSessionCreate(NULL, &s->xfer) != noErr) { s->xfer = NULL; return -1; }
+    const size_t w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb);
+    void *base[2] = { b->plane[0], b->plane[1] };
+    size_t pw[2] = { w, (w + 1) / 2 }, ph[2] = { h, (h + 1) / 2 }, bpr[2] = { b->stride[0], b->stride[1] };
+    CVPixelBufferRef src = NULL;
+    const OSType pf = s->pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                                                                               : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
+    /* the source on an IOSurface, as VideoToolbox's own pictures: a source on plain memory takes another route inside the
+     * transfer, which is not bit-exact with it (K1 15-dic: up to 62 at colour edges; IOSurface source: 0) */
+    if (!s->xfer_pool || s->xfer_w != w || s->xfer_h != h || s->xfer_pf != pf) {
+        if (s->xfer_pool) { CVPixelBufferPoolRelease(s->xfer_pool); s->xfer_pool = NULL; }
+        const void *k[] = { kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey, kCVPixelBufferHeightKey, kCVPixelBufferIOSurfacePropertiesKey };
+        int32_t pfi = (int32_t)pf, wi = (int32_t)w, hi = (int32_t)h;
+        CFNumberRef npf = CFNumberCreate(NULL, kCFNumberSInt32Type, &pfi), nw = CFNumberCreate(NULL, kCFNumberSInt32Type, &wi),
+                    nh = CFNumberCreate(NULL, kCFNumberSInt32Type, &hi);
+        CFDictionaryRef io = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        const void *val[] = { npf, nw, nh, io };
+        CFDictionaryRef a = CFDictionaryCreate(NULL, k, val, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        if (CVPixelBufferPoolCreate(NULL, NULL, a, &s->xfer_pool) != kCVReturnSuccess) s->xfer_pool = NULL;
+        CFRelease(a); CFRelease(io); CFRelease(npf); CFRelease(nw); CFRelease(nh);
+        s->xfer_w = (uint32_t)w; s->xfer_h = (uint32_t)h; s->xfer_pf = pf;
+    }
+    if (!s->xfer_pool || CVPixelBufferPoolCreatePixelBuffer(NULL, s->xfer_pool, &src) != kCVReturnSuccess) return -1;
+    if (CVPixelBufferLockBaseAddress(src, 0)) { CVPixelBufferRelease(src); return -1; }
+    for (int p = 0; p < 2; p++) {
+        uint8_t *d = CVPixelBufferGetBaseAddressOfPlane(src, p); const size_t ds = CVPixelBufferGetBytesPerRowOfPlane(src, p);
+        const size_t n = (p ? pw[1] * 2 : pw[0]) < ds ? (p ? pw[1] * 2 : pw[0]) : ds;
+        for (size_t y = 0; y < ph[p]; y++) memcpy(d + y * ds, (const uint8_t *)base[p] + y * bpr[p], n);
+    }
+    CVPixelBufferUnlockBaseAddress(src, 0);
+    if (s->colour) CVBufferSetAttachments(src, s->colour, kCVAttachmentMode_ShouldPropagate);
+    const OSStatus e = VTPixelTransferSessionTransferImage(s->xfer, src, pb);
+    CVPixelBufferRelease(src);
+    if (e != noErr) { os_log_error(lg(), "BGRA transfer: %d (CPU conversion instead)", (int)e); return -1; }
+    return 0;
+}
+
 static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
 {
     NVGDecoder *s = ctx;
@@ -342,9 +385,18 @@ static void deliver(void *ctx, nvg_vt_buf *b, uint64_t user, int status)
         if (!status) {
             if (CVPixelBufferLockBaseAddress(pb, 0)) status = NVG_VT_ERR_ALLOCATION;
             else {
-                nv12_to_bgra(b, CVPixelBufferGetBaseAddress(pb), CVPixelBufferGetBytesPerRow(pb), (uint32_t)CVPixelBufferGetWidth(pb),
-                             (uint32_t)CVPixelBufferGetHeight(pb), s->pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, s->bt601);
                 CVPixelBufferUnlockBaseAddress(pb, 0);
+                /* Apple's transfer, the one VideoToolbox uses when it converts our 4:2:0 in the client's pool: the same chroma
+                 * filter and matrix to the bit (K1 15-dic: nv12_to_bgra's own filters left up to 86 of difference at colour
+                 * edges, 2-5 % of channels > 3). nv12_to_bgra stays as the fallback. */
+                if (transfer_bgra(s, b, pb)) {
+                    if (CVPixelBufferLockBaseAddress(pb, 0)) status = NVG_VT_ERR_ALLOCATION;
+                    else {
+                        nv12_to_bgra(b, CVPixelBufferGetBaseAddress(pb), CVPixelBufferGetBytesPerRow(pb), (uint32_t)CVPixelBufferGetWidth(pb),
+                                     (uint32_t)CVPixelBufferGetHeight(pb), s->pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, s->bt601);
+                        CVPixelBufferUnlockBaseAddress(pb, 0);
+                    }
+                }
             }
         }
         free(b->plane[0]); b->plane[0] = b->plane[1] = NULL;
@@ -482,6 +534,8 @@ static void finalize(NVGObjectRef o)
     if (s->extradata) CFRelease(s->extradata);
     if (s->colour) CFRelease(s->colour);
     if (s->own_pool) CVPixelBufferPoolRelease(s->own_pool);
+    if (s->xfer) { VTPixelTransferSessionInvalidate(s->xfer); CFRelease(s->xfer); }
+    if (s->xfer_pool) CVPixelBufferPoolRelease(s->xfer_pool);
     hold_release_all(s);
     pthread_mutex_destroy(&s->held_lock);
 }
