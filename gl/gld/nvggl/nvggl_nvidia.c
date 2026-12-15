@@ -71,6 +71,7 @@ struct nv_ctx {
     GLuint fbo, rb_color, rb_depth;     /* NVIDIA side: framebuffer 0 */
     int samples;                        /* the pixel format's (kCGLPFASamples): framebuffer 0 multisampled, resolved */
     GLuint rsfbo, rs_color;             /* single-sample resolve target of a multisampled framebuffer 0 */
+    int bad_w, bad_h;                   /* a size whose framebuffer 0 was refused: kept the old one, not retried */
     int size_age;                       /* presents since the drawable size was last asked (CGS is a WindowServer call) */
     int apple_ok;                       /* Apple's present framebuffers checked complete at this size */
     GLIFunctionDispatch apple, ours;    /* Apple's table (kept current) and what we put in */
@@ -133,6 +134,8 @@ static void (*gl_enable)(GLenum);
 static void (*gl_disable)(GLenum);
 static void (*gl_fb_rb)(GLenum, GLenum, GLenum, GLuint);
 static GLenum (*gl_check_fb)(GLenum);
+static void (*gl_delete_fbs)(GLsizei, const GLuint *);
+static void (*gl_delete_rbs)(GLsizei, const GLuint *);
 static GLenum (*gl_get_error)(void);
 static void (*gl_viewport)(GLint, GLint, GLsizei, GLsizei);
 static void (*gl_scissor)(GLint, GLint, GLsizei, GLsizei);
@@ -182,7 +185,7 @@ static int nv_open(void)
     NVP(gl_tex_image2d, "glTexImage2D") NVP(gl_tex_sub_image2d, "glTexSubImage2D") NVP(gl_fb_tex2d, "glFramebufferTexture2D")
     NVP(gl_flush, "glFlush") NVP(gl_rb_storage_ms, "glRenderbufferStorageMultisample")
     NVP(gl_blit_fb, "glBlitFramebuffer") NVP(gl_is_enabled, "glIsEnabled") NVP(gl_enable, "glEnable")
-    NVP(gl_disable, "glDisable")
+    NVP(gl_disable, "glDisable") NVP(gl_delete_fbs, "glDeleteFramebuffers") NVP(gl_delete_rbs, "glDeleteRenderbuffers")
     *(void **) &gl_create_mem = (void *) nvg_egl_resolve("glCreateMemoryObjectsEXT");
     *(void **) &gl_delete_mem = (void *) nvg_egl_resolve("glDeleteMemoryObjectsEXT");
     *(void **) &gl_import_fd = (void *) nvg_egl_resolve("glImportMemoryFdEXT");
@@ -324,77 +327,108 @@ static int make_context(struct nv_ctx *c, int legacy)
     return 0;
 }
 
-/* framebuffer 0 = an FBO of w x h; the NVIDIA context is current */
+/* framebuffer 0 = an FBO of w x h; the NVIDIA context is current. A resize builds new objects and swaps them in only
+ * once complete: K1 15-dic, re-allocating the attached renderbuffers of Chess's framebuffer 0 (851x828 -> 1081x828)
+ * left it GL_FRAMEBUFFER_UNSUPPORTED, every present read it with 0x506 and the window stayed blank. A size that cannot
+ * be built keeps the old framebuffer (the frame is cut or padded, never lost) and is not retried until the size changes. */
 static int size_fbo(struct nv_ctx *c, int w, int h, const char *from)
 {
     if (c->fbo && c->w == w && c->h == h)
         return 1;
-    GLint prev_draw = 0, prev_read = 0;
-    int first = !c->fbo;
-    if (first) {
-        gl_gen_fb(1, &c->fbo);
-        gl_gen_rb(1, &c->rb_color);
-        gl_gen_rb(1, &c->rb_depth);
-        c->draw_default = c->read_default = 1;
-    } else {
+    if (c->fbo && c->bad_w == w && c->bad_h == h)
+        return 0;
+    const int first = !c->fbo;
+    GLint prev_draw = 0, prev_read = 0, prev_rb = 0;
+    gl_get_integerv(GL_RENDERBUFFER_BINDING, &prev_rb);
+    GLint db = GL_COLOR_ATTACHMENT0, rb = GL_COLOR_ATTACHMENT0;   /* the app's draw/read buffer of framebuffer 0 */
+    if (!first) {
         gl_get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &prev_draw);
         gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &prev_read);
+        gl_bind_fb(GL_FRAMEBUFFER, c->fbo);
+        gl_get_integerv(GL_DRAW_BUFFER, &db);
+        gl_get_integerv(GL_READ_BUFFER, &rb);
     }
+    GLuint fbo = 0, rbc = 0, rbd = 0, rsfbo = 0, rsc = 0;
+    gl_gen_fb(1, &fbo);
+    gl_gen_rb(1, &rbc);
+    gl_gen_rb(1, &rbd);
     while (gl_get_error())
         ;
     GLenum es = 0;
-    if (c->samples > 1) {   /* the app asked for a multisampled drawable: framebuffer 0 is, resolved at present */
-        if (!c->rsfbo) {
-            gl_gen_fb(1, &c->rsfbo);
-            gl_gen_rb(1, &c->rs_color);
-        }
-        gl_bind_rb(GL_RENDERBUFFER, c->rs_color);
+    int samples = c->samples;
+    if (samples > 1) {   /* the app asked for a multisampled drawable: framebuffer 0 is, resolved at present */
+        gl_gen_fb(1, &rsfbo);
+        gl_gen_rb(1, &rsc);
+        gl_bind_rb(GL_RENDERBUFFER, rsc);
         gl_rb_storage(GL_RENDERBUFFER, GL_RGBA8, w, h);
-        gl_bind_fb(GL_FRAMEBUFFER, c->rsfbo);
-        gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->rs_color);
+        gl_bind_fb(GL_FRAMEBUFFER, rsfbo);
+        gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rsc);
         if ((es = gl_get_error()) || gl_check_fb(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             LOG("NVGGL NVIDIA %p: resolve target refused (0x%x): single-sample framebuffer 0", (void *) c->cgl, es);
-            c->samples = 1;
+            samples = 1;
+            gl_bind_fb(GL_FRAMEBUFFER, 0);
+            gl_delete_fbs(1, &rsfbo);
+            gl_delete_rbs(1, &rsc);
+            rsfbo = rsc = 0;
         }
     }
-    const GLsizei ns = c->samples > 1 ? c->samples : 0;
-    gl_bind_rb(GL_RENDERBUFFER, c->rb_color);
+    const GLsizei ns = samples > 1 ? samples : 0;
+    gl_bind_rb(GL_RENDERBUFFER, rbc);
     if (ns)
         gl_rb_storage_ms(GL_RENDERBUFFER, ns, GL_RGBA8, w, h);
     else
         gl_rb_storage(GL_RENDERBUFFER, GL_RGBA8, w, h);
     GLenum ec = gl_get_error();
-    gl_bind_rb(GL_RENDERBUFFER, c->rb_depth);
+    gl_bind_rb(GL_RENDERBUFFER, rbd);
     if (ns)
         gl_rb_storage_ms(GL_RENDERBUFFER, ns, GL_DEPTH24_STENCIL8, w, h);
     else
         gl_rb_storage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
     GLenum ed = gl_get_error();
-    gl_bind_fb(GL_FRAMEBUFFER, c->fbo);
-    gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->rb_color);
-    gl_fb_rb(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, ed ? 0 : c->rb_depth);
+    gl_bind_fb(GL_FRAMEBUFFER, fbo);
+    gl_fb_rb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rbc);
+    gl_fb_rb(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, ed ? 0 : rbd);
     GLenum st = gl_check_fb(GL_FRAMEBUFFER), st_depth = 0;
-    c->depth = !ed;
-    if (st != GL_FRAMEBUFFER_COMPLETE && c->depth) {   /* E1 validated color alone: drop depth/stencil, say so */
+    int depth = !ed;
+    if (st != GL_FRAMEBUFFER_COMPLETE && depth) {   /* E1 validated color alone: drop depth/stencil, say so */
         st_depth = st;
         gl_fb_rb(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
         st = gl_check_fb(GL_FRAMEBUFFER);
-        c->depth = 0;
+        depth = 0;
     }
-    if (first) {   /* GL's rule: the first drawable sets viewport and scissor */
-        gl_draw_buffer(GL_COLOR_ATTACHMENT0);
-        gl_read_buffer(GL_COLOR_ATTACHMENT0);
+    if (st == GL_FRAMEBUFFER_COMPLETE) {   /* draw/read buffer are per object: the old one's carried to the new */
+        gl_draw_buffer((GLenum) db);
+        gl_read_buffer((GLenum) rb);
+    }
+    const int ok = !ec && st == GL_FRAMEBUFFER_COMPLETE;
+    LOG("NVGGL NVIDIA framebuffer 0 of %p: %dx%d -> %dx%d (%s), %d samples, color 0x%x, depth/stencil %s (0x%x, status "
+        "with it 0x%x), status 0x%x, error 0x%x%s", (void *) c->cgl, c->w, c->h, w, h, from, samples > 1 ? samples : 1, ec,
+        depth ? "yes" : "none", ed, st_depth, st, gl_get_error(), ok || first ? "" : ": the old one is kept");
+    GLuint old[3] = { c->fbo, c->rsfbo, 0 }, oldrb[3] = { c->rb_color, c->rb_depth, c->rs_color };
+    if (ok) {
+        c->fbo = fbo, c->rb_color = rbc, c->rb_depth = rbd, c->rsfbo = rsfbo, c->rs_color = rsc;
+        c->samples = samples, c->depth = depth;
+        c->bad_w = c->bad_h = 0;
+    } else {
+        old[0] = fbo, old[1] = rsfbo, oldrb[0] = rbc, oldrb[1] = rbd, oldrb[2] = rsc;
+        c->bad_w = w, c->bad_h = h;
+    }
+    if (first && ok) {   /* GL's rule: the first drawable sets viewport and scissor */
+        c->draw_default = c->read_default = 1;
         gl_viewport(0, 0, w, h);
         gl_scissor(0, 0, w, h);
-    } else {
+    } else if (!first) {   /* the app's bindings back; framebuffer 0 is whichever FBO is ours now */
         gl_bind_fb(GL_DRAW_FRAMEBUFFER, c->draw_default ? c->fbo : (GLuint) prev_draw);
         gl_bind_fb(GL_READ_FRAMEBUFFER, c->read_default ? c->fbo : (GLuint) prev_read);
+    } else {
+        gl_bind_fb(GL_FRAMEBUFFER, 0);
     }
-    LOG("NVGGL NVIDIA framebuffer 0 of %p: %dx%d -> %dx%d (%s), %d samples, color 0x%x, depth/stencil %s (0x%x, status "
-        "with it 0x%x), status 0x%x, error 0x%x", (void *) c->cgl, c->w, c->h, w, h, from, c->samples > 1 ? c->samples : 1, ec,
-        c->depth ? "yes" : "none", ed, st_depth, st, gl_get_error());
+    gl_delete_fbs(old[1] ? 2 : 1, old);   /* names of 0 are ignored; a failed first build leaves c->fbo 0 */
+    gl_delete_rbs(3, oldrb);
+    gl_bind_rb(GL_RENDERBUFFER, (GLuint) prev_rb == oldrb[0] || (GLuint) prev_rb == oldrb[1] ||
+                                    (GLuint) prev_rb == oldrb[2] ? 0 : (GLuint) prev_rb);
     c->apple_ok = 0;
-    if (ec || st != GL_FRAMEBUFFER_COMPLETE)
+    if (!ok)
         return 0;
     c->w = w, c->h = h;
     free(c->px);
