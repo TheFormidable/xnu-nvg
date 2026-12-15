@@ -12,6 +12,7 @@
  * through the Binding ABI v2 bands the compute layout will carry. */
 #include "nvg_texture_pkg.h"
 #include "nvg_heap.h"
+#include "nvg_y422.h"
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1066,6 +1067,56 @@ static void ws(struct nvg_device *d, struct nvg_cq *q)
     }
 }
 
+/* GBGR422 / BGRG422 (nvg_y422.h): RGBA8 samples of the packed bytes, the packed bytes back by getBytes, blits refused */
+static void y422(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[256];
+    /* GBGR422, two pairs: (G0 B G1 R) = (10 100 20 200), (30 60 40 40) */
+    const uint8_t pk[8] = { 10, 100, 20, 200, 30, 60, 40, 40 };
+    uint8_t px[16];
+    nvg_y422_decode_row(240, pk, 4, px);
+    /* x0: own R 200, B 100 (no pair before it); x1: 3/4 own + 1/4 next; x2: 3/4 own + 1/4 previous; x3: own */
+    const uint8_t want[16] = { 200, 10, 100, 255, 160, 20, 90, 255, 80, 30, 70, 255, 40, 40, 60, 255 };
+    CHECK(!memcmp(px, want, 16));
+    const uint8_t pb[8] = { 100, 10, 200, 20, 60, 30, 40, 40 };   /* the same pixels as BGRG422 (B G0 R G1) */
+    nvg_y422_decode_row(241, pb, 4, px);
+    CHECK(!memcmp(px, want, 16));
+    for (uint32_t fmt = 240; fmt <= 241; fmt++) {
+        struct nvg_texture *t = mk(d, desc2(NVG_TEX_2D, fmt, 4, 2, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+        if (!t) continue;
+        uint32_t o0[3] = { 0, 0, 0 }, s4[3] = { 4, 2, 1 }, o2[3] = { 2, 1, 0 }, s2[3] = { 2, 1, 1 };
+        uint8_t rows[16], back[16];
+        memcpy(rows, fmt == 240 ? pk : pb, 8); memcpy(rows + 8, fmt == 240 ? pk : pb, 8);
+        CHECK(nvg_texture_replace(d, t, 0, 0, o0, s4, rows, 8, 0, why, sizeof why) == 0);
+        const uint8_t one[4] = { 1, 2, 3, 4 };
+        CHECK(nvg_texture_replace(d, t, 0, 0, o2, s2, one, 4, 0, why, sizeof why) == 0);   /* the second pair of row 1 */
+        CHECK(nvg_texture_read(d, t, 0, 0, o0, s4, back, 8, 0, why, sizeof why) == 0);
+        CHECK(!memcmp(back, rows, 12) && !memcmp(back + 12, one, 4));
+        /* the image holds the samples: read it as the RGBA8 it is */
+        struct nvg_texfmt keep = tpkg(t)->fmt;
+        tpkg(t)->fmt.flags &= ~(uint32_t)NVG_TEXFMT_Y422; tpkg(t)->fmt.block_w = 1; tpkg(t)->fmt.bytes_per_block = 4;
+        uint8_t img[32];
+        CHECK(nvg_texture_read(d, t, 0, 0, o0, s4, img, 16, 0, why, sizeof why) == 0);
+        tpkg(t)->fmt = keep;
+        CHECK(!memcmp(img, want, 16));
+        uint8_t r1[16];
+        nvg_y422_decode_row(fmt, back + 8, 4, r1);
+        CHECK(!memcmp(img + 16, r1, 16));
+        /* an app's blit of the packed bytes, and a render target, are refused with a reason */
+        struct nvg_buffer *b = NULL;
+        CHECK(nvg_buffer_create(d, 64, NVG_STORAGE_SHARED, &b) == 0);
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        nvg_blit_buffer_to_texture(c, b, 0, 8, 0, s4, t, 0, 0, o0);
+        CHECK(nvg_cmd_error(c) == -1 && strstr(nvg_cmd_error_text(c), "packed"));
+        nvg_cmd_release(c);
+        nvg_buffer_destroy(d, b);
+        nvg_texture_destroy(d, t);
+        struct nvg_texture_desc rt = desc2(NVG_TEX_2D, fmt, 4, 2, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE);
+        struct nvg_texture *u = NULL;
+        CHECK(nvg_texture_create(d, &rt, &u, why, sizeof why) != 0 && !u && strstr(why, "4"));
+    }
+}
+
 static void refusals_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; refusals(d); }
 static void types_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; types_and_cpu(d); }
 static void samplers_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; samplers(d); }
@@ -1129,7 +1180,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
-            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle } };
+            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);

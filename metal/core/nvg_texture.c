@@ -14,6 +14,7 @@
  *  - Views (newTextureViewWithPixelFormat:...) share their root's image, rid and hazard state; the root lives until its
  *    last view is gone. */
 #include "nvg_texture_pkg.h"
+#include "nvg_y422.h"
 #include <stdio.h>
 #include "../../native/nvg_note.h"   /* SPILLED reaches the unified log too */
 #include "nvg_facade_flush.h"
@@ -537,6 +538,11 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     if (!td) { nvg_say(why, n, "the driver lacks an image entry point, or no memory"); return VK_ERROR_INITIALIZATION_FAILED; }
     struct image_ci ic;
     if (build(d, td, desc, row_bytes, ht, &ic, why, n)) return -1;
+    if ((ic.fmt.flags & NVG_TEXFMT_Y422) && (!own || row_bytes)) {
+        nvg_say(why, n, "%s on memory it does not own (IOSurface, buffer, heap): its packed bytes would have to be turned into "
+                "samples on every write, which nothing does", ic.fmt.name);
+        return -1;
+    }
     struct tex_all *a = calloc(1, sizeof *a);
     if (!a) { nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     struct nvg_texture *t = &a->t;
@@ -950,6 +956,7 @@ static void release_now(struct nvg_device *d, void *arg)
         free(t);
         return;
     }
+    free(p->y422);
     for (size_t i = 0; i < p->natt; i++) td->vk.DestroyImageView(d->dev, p->att[i].view, NULL);
     free(p->att);
     if (p->storage_own) td->vk.DestroyImageView(d->dev, p->storage, NULL);
@@ -1166,7 +1173,8 @@ static int copy_submit(struct nvg_device *d, struct nvg_texture *t, uint32_t mip
     if (!cq) { nvg_say(why, n, "queue for the copy: %d", vr); return vr ? vr : -1; }
     struct nvg_cmd *c = nvg_cmd_create(d, cq);
     if (!c) { nvg_say(why, n, "command buffer for the copy"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
-    if (upload) nvg_blit_buffer_to_texture(c, st, st_off, bpr, bpi, s, t, slice, mip, o);
+    if (upload) nvg_blit_buffer_to_texture_opt(c, st, st_off, bpr, bpi, s, t, slice, mip, o,
+                                               (tpkg(t)->fmt.flags & NVG_TEXFMT_Y422) ? NVG_BLIT_Y422_SAMPLES : 0);
     else nvg_blit_texture_to_buffer(c, t, slice, mip, o, s, st, st_off, bpr, bpi);
     if (nvg_cmd_error(c)) {
         nvg_say(why, n, "%s", nvg_cmd_error_text(c));
@@ -1240,12 +1248,12 @@ static int upload_pipelined(struct nvg_device *d, struct nvg_texture *t, uint32_
     return err;
 }
 
-static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
-                      const uint32_t s[3], void *bytes, uint64_t bpr, uint64_t bpi, int upload, char *why, size_t n)
+static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struct nvg_texfmt *f, uint32_t mip, uint32_t slice,
+                        const uint32_t o[3], const uint32_t s[3], void *bytes, uint64_t bpr, uint64_t bpi, int upload, char *why,
+                        size_t n)
 {
     nvg_say(why, n, "ok");
     struct tpkg *p = tpkg(t);
-    const struct nvg_texfmt *f = &p->fmt;
     if (t->desc.type == NVG_TEX_BUFFER) { nvg_say(why, n, "a texture buffer has no CPU access of its own: its texels are its buffer's contents"); return -1; }
     if (t->desc.storage == NVG_STORAGE_PRIVATE) {
         nvg_say(why, n, "%s on a Private texture: Metal allows it only on Shared and Managed ones", upload ? "replaceRegion" : "getBytes");
@@ -1329,6 +1337,52 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
     }
     pthread_mutex_unlock(&td->xmu);
     return r;
+}
+
+/* GBGR422 / BGRG422 (nvg_y422.h): the packed bytes go to (or come from) the copy kept beside the image; on a write the rows
+ * it touched are turned into RGBA8 samples whole (a pixel's chroma reads its neighbour pair) and uploaded as RGBA8. */
+static int y422_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
+                       const uint32_t s[3], uint8_t *app, uint64_t bpr, int upload, char *why, size_t n)
+{
+    struct tpkg *p = tpkg(t);
+    if (p->root != t) { nvg_say(why, n, "a view of a 4:2:2 texture has no CPU access of its own"); return -1; }
+    if (t->desc.storage == NVG_STORAGE_PRIVATE) {
+        nvg_say(why, n, "%s on a Private texture: Metal allows it only on Shared and Managed ones", upload ? "replaceRegion" : "getBytes");
+        return -1;
+    }
+    if (region_ok(t, mip, slice, o, s, why, n)) return -1;
+    const uint32_t w = t->desc.width, h = t->desc.height;
+    const uint64_t prow = nvg_y422_row(w), row = nvg_y422_row(s[0]), x0 = (uint64_t)(o[0] / 2u) * 4u;
+    if (!app || bpr < row) { nvg_say(why, n, "bytesPerRow %llu is less than a row (%llu)", (unsigned long long)bpr, (unsigned long long)row); return -1; }
+    if (!p->y422) {
+        if (prow * h > SIZE_MAX / t->layers || !(p->y422 = calloc((size_t)(prow * h * t->layers), 1))) { nvg_say(why, n, "out of memory"); return -1; }
+    }
+    uint8_t *plane = p->y422 + (uint64_t)slice * prow * h;
+    if (!upload) {
+        for (uint32_t y = 0; y < s[1]; y++) memcpy(app + y * bpr, plane + (uint64_t)(o[1] + y) * prow + x0, (size_t)row);
+        return 0;
+    }
+    for (uint32_t y = 0; y < s[1]; y++) memcpy(plane + (uint64_t)(o[1] + y) * prow + x0, app + y * bpr, (size_t)row);
+    uint8_t *rgba = malloc((size_t)w * 4u * s[1]);
+    if (!rgba) { nvg_say(why, n, "out of memory"); return -1; }
+    for (uint32_t y = 0; y < s[1]; y++) nvg_y422_decode_row(t->desc.pixel_format, plane + (uint64_t)(o[1] + y) * prow, w, rgba + (size_t)y * w * 4u);
+    struct nvg_texfmt f8 = p->fmt;
+    f8.block_w = f8.block_h = 1; f8.bytes_per_block = 4; f8.flags &= ~(uint32_t)NVG_TEXFMT_Y422;
+    const uint32_t ro[3] = { 0, o[1], 0 }, rs[3] = { w, s[1], 1 };
+    int r = cpu_access_f(d, t, &f8, mip, slice, ro, rs, rgba, (uint64_t)w * 4u, 0, 1, why, n);
+    free(rgba);
+    return r;
+}
+
+static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3],
+                      const uint32_t s[3], void *bytes, uint64_t bpr, uint64_t bpi, int upload, char *why, size_t n)
+{
+    if (tpkg(t)->fmt.flags & NVG_TEXFMT_Y422) {
+        nvg_say(why, n, "ok");
+        if (s[2] != 1) { nvg_say(why, n, "a 4:2:2 region is one slice deep"); return -1; }
+        return y422_access(d, t, mip, slice, o, s, bytes, bpr, upload, why, n);
+    }
+    return cpu_access_f(d, t, &tpkg(t)->fmt, mip, slice, o, s, bytes, bpr, bpi, upload, why, n);
 }
 
 int nvg_texture_replace(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t origin[3],

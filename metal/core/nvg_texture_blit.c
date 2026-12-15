@@ -104,6 +104,7 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
     if (!src || !dst) { nvg_cmd_fail(c, -1, "copy with no texture"); return; }
     nvg_tex_pin(c, src); nvg_tex_pin(c, dst);
     const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
+    if ((fs->flags | fd->flags) & NVG_TEXFMT_Y422) { nvg_cmd_fail(c, -1, "a copy of a 4:2:2 texture: its packed bytes live beside the image (replaceRegion, getBytes)"); return; }
     if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || fs->block_h != fd->block_h) {
         nvg_cmd_fail(c, -1, "copy between %s and %s: texels of different sizes", fs->name, fd->name); return;
     }
@@ -187,6 +188,7 @@ void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struc
     if (src && dst) { nvg_tex_pin(c, src); nvg_tex_pin(c, dst); }
     if (!src || !dst || src->image == dst->image) { nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: needs two different textures"); return; }
     const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
+    if ((fs->flags | fd->flags) & NVG_TEXFMT_Y422) { nvg_cmd_fail(c, -1, "a copy of a 4:2:2 texture: its packed bytes live beside the image (replaceRegion, getBytes)"); return; }
     uint32_t mips = src->mips < dst->mips ? src->mips : dst->mips;
     uint32_t sl = src->desc.type == NVG_TEX_3D ? 1 : src->layers, dl = dst->desc.type == NVG_TEX_3D ? 1 : dst->layers;
     if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || fs->block_h != fd->block_h || src->desc.sample_count != dst->desc.sample_count ||
@@ -229,10 +231,19 @@ static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
     if (c->error || !tdc(c)) return -1;
     if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
     nvg_tex_pin(c, t);   /* the pager keeps its hands off the image until this command buffer is done */
+    struct nvg_texfmt f8 = tpkg(t)->fmt;
+    if (f8.flags & NVG_TEXFMT_Y422) {
+        if (!(options & NVG_BLIT_Y422_SAMPLES) || !to_texture) {
+            nvg_cmd_fail(c, -1, "a blit of %s's packed bytes: the texture holds RGBA8 samples made from them by the CPU (replaceRegion, getBytes)", f8.name);
+            return -1;
+        }
+        f8.block_w = f8.block_h = 1; f8.bytes_per_block = 4;   /* the package's own RGBA8 rows */
+    }
+    options &= ~NVG_BLIT_Y422_SAMPLES;
     VkImageAspectFlags as; uint32_t bpb, v[3];
     if (transfer_usage(c, t, to_texture ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||
         copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s, v)) return -1;
-    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    const struct nvg_texfmt *f = &f8;
     if (t->desc.sample_count > 1) { nvg_cmd_fail(c, -1, "a buffer copy of a multisample texture"); return -1; }
     uint64_t row = (((uint64_t)s[0] + f->block_w - 1) / f->block_w) * bpb;
     uint64_t rows = ((uint64_t)s[1] + f->block_h - 1) / f->block_h;

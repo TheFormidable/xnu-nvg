@@ -93,6 +93,7 @@ struct tpkg {
     uint32_t heap_index;              /* set 2 heap index (gpuResourceID), 0 = none */
     VkBufferView bview;               /* MTLTextureTypeTextureBuffer: the texel buffer view (no image, no memory of its own) */
     uint64_t bytes;                   /* memory the image takes */
+    uint8_t *y422;                    /* GBGR422/BGRG422: the packed bytes the app wrote (rows of nvg_y422_row, all slices) */
     struct att *att; size_t natt, capatt;
     void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */
     void *on_release_arg;
@@ -110,6 +111,9 @@ struct tpkg {
     int mv_on;
 };
 static inline struct tpkg *tpkg(const struct nvg_texture *t) { return (struct tpkg *)t->package; }
+/* internal blit option: a buffer copy into a GBGR422/BGRG422 image of RGBA8 samples the package made (nvg_y422.h); an
+ * app's blit of the packed bytes is refused */
+#define NVG_BLIT_Y422_SAMPLES 0x40000000u
 
 struct tdev *nvg_tex_dev(struct nvg_device *d);   /* NULL: no memory, or the driver lacks an image entry point */
 struct tfeat nvg_tex_features(struct nvg_device *d);
