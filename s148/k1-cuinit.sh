@@ -55,7 +55,11 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
 done
 case $PH in *c*)  # pánico cuc9/cuc11 en UVM FREE: la fase c solo con el OK de Isaac para el NVGRM cargado (tools/tanda/70-cuda.sh)
   u=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' | head -1)
-  [ -n "$u" ] && [ "$u" = "$(cat /Users/Shared/xnu-nvg/cuda-gpu-ok 2>/dev/null)" ] || { echo "STOP: fase c bloqueada (pánico UVM FREE); NVGRM ${u:-?} sin OK en /Users/Shared/xnu-nvg/cuda-gpu-ok"; exit 4; } ;;
+  [ -n "$u" ] && [ "$u" = "$(cat /Users/Shared/xnu-nvg/cuda-gpu-ok 2>/dev/null)" ] || { echo "STOP: fase c bloqueada (pánico UVM FREE); NVGRM ${u:-?} sin OK en /Users/Shared/xnu-nvg/cuda-gpu-ok"; exit 4; }
+  # cuc9 y cuc11 cayeron en un proceso CUDA que no era el primero del arranque; cuc10 (el primero) no: uno por arranque
+  bt=$(sysctl -n kern.boottime | sed 's/.*sec = \([0-9]*\).*/\1/'); S=/Users/Shared/xnu-nvg/cuda-boot
+  [ "$(cat "$S" 2>/dev/null)" = "$bt" ] && { echo "STOP: ya hubo un proceso CUDA en este arranque ($bt): el segundo es el que da el pánico"; exit 4; }
+  mkdir -p /Users/Shared/xnu-nvg && echo "$bt" > "$S" ;;
 esac
 [ -e "$D" ] && { echo "k1-cuinit.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
