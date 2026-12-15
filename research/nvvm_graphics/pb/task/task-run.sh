@@ -15,9 +15,10 @@ mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
 if [ -n "${2:-}" ]; then   # task-run.sh TAG export|import DIR...: the binaries experiment (ronda 38-39), variant ubodyn
+  V=ubodyn; M=$2; [ "$M" = import-inject ] && { V=inject; M=import; }
   for dd in "${@:3}"; do
     mkdir -p "$dd"; n=$(basename "$dd")
-    ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" ubodyn $2 "$dd" > "$D/$2-$n.log" 2>&1 ); echo "rc $2 $n $?" >> "$D/env.txt"
+    ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $V $M "$dd" > "$D/$2-$n.log" 2>&1 ); echo "rc $2 $n $?" >> "$D/env.txt"
     echo "$2 $n: $(grep '^TASK' "$D/$2-$n.log" | grep -v device= | tr '\n' ' ')"
     sleep 3
   done
