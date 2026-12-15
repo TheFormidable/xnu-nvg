@@ -9,6 +9,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvUnixVersion.h"
+#include "nv-kernel-rmapi-ops.h"
 #include "kernel-open/common/inc/nv-modeset-interface.h"
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
@@ -53,12 +54,17 @@ void nvxnu_test_modeset(int *pass, int *fail, void *device)
     memset(&ops, 0, sizeof(ops));
     ops.version_string = NV_VERSION_STRING;
     M_CHECK(nvidia_get_rm_ops(&ops) == NV_OK, "same release");
-    M_CHECK(ops.op == rm_kernel_rmapi_op && ops.system_info.allow_write_combining == NV_TRUE,
-            "op is the RM's kernel RMAPI; write combining allowed, as Linux");
+    M_CHECK(ops.op != NULL && ops.system_info.allow_write_combining == NV_TRUE,
+            "op set (the RM's kernel RMAPI, inside the ISR fence); write combining allowed, as Linux");
     M_CHECK(ops.alloc_stack(&sp) == 0 && sp == NULL, "no alternate stack on x86_64: NULL with success");
     ops.free_stack(sp);
-    ops.op(NULL, NULL);
-    M_CHECK(rmapi_ops == 1, "op reaches the RM");
+    {
+        nvidia_kernel_rmapi_ops_t free_op = { .op = NV01_FREE }, ctrl_op = { .op = NV04_CONTROL };
+
+        ops.op(NULL, &free_op);
+        ops.op(NULL, &ctrl_op);
+    }
+    M_CHECK(rmapi_ops == 2, "op reaches the RM, fenced or not");
 
     M_CHECK(ops.set_callbacks(NULL) < 0, "clearing callbacks never set is refused");
     M_CHECK(ops.set_callbacks(&cbs) == 0, "callbacks set");

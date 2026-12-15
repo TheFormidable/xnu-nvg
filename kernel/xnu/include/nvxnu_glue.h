@@ -45,6 +45,10 @@ void  nvxnu_device_shutdown(void *os_device, void *device);
 int   nvxnu_device_suspend(void *device);
 int   nvxnu_device_resume(void *device);
 void  nvxnu_pm_enter(void);  /* around each RMT escape */
+/* around an RM call that adds or removes objects (alloc, free, a connection's cleanup): the ISR's unlocked display
+ * path does not run meanwhile (K1 15-dic panic: kdispNotifyEvent walked a share being freed) */
+void  nvxnu_isr_fence_enter(void);
+void  nvxnu_isr_fence_exit(void);
 void  nvxnu_pm_leave(void);
 
 /* An RMT connection opens and closes its device; the control device is NULL. 0 or a negative NVXNU_E* value. */

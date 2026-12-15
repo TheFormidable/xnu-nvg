@@ -239,12 +239,16 @@ void nvxnu_rmt_close(void *conn)
         if (--g->usage_count == 0)
             nv->flags &= ~NV_FLAG_INITIALIZED;
         (void)os_release_semaphore(g->ldata_lock);
+        nvxnu_isr_fence_enter();   /* frees every object of the connection's clients */
         rm_cleanup_file_private(NULL, nv, &f->nvfp);
+        nvxnu_isr_fence_exit();
         put_attached(f);
     } else {  /* nvidia_close_callback */
         NvBool remove;
 
+        nvxnu_isr_fence_enter();
         rm_cleanup_file_private(NULL, nv, &f->nvfp);
+        nvxnu_isr_fence_exit();
         nvxnu_device_close(g);
         remove = !NV_IS_DEVICE_INACCESSIBLE(nv) && g->usage_count == 0 && rm_get_device_remove_flag(NULL, nv->gpu_id);
         if (remove)
@@ -523,14 +527,28 @@ static int rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
         p->status = NV_ERR_NOT_SUPPORTED;  /* nv_dma_buf_export without dma-buf */
         return 0;
     }
-    default:
-        if (rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size) != NV_OK) {
+    default: {
+        /* calls that add or drop objects change the server's share map, which the ISR's display path walks
+         * (ISR fence, nvxnu_device.c) */
+        const NvBool fence = cmd == NV_ESC_RM_ALLOC || cmd == NV_ESC_RM_FREE || cmd == NV_ESC_RM_ALLOC_MEMORY ||
+                             cmd == NV_ESC_RM_ALLOC_OBJECT || cmd == NV_ESC_RM_DUP_OBJECT || cmd == NV_ESC_RM_SHARE ||
+                             cmd == NV_ESC_RM_VID_HEAP_CONTROL || cmd == NV_ESC_RM_ALLOC_CONTEXT_DMA2 ||
+                             cmd == NV_ESC_RM_IMPORT_OBJECT_FROM_FD;
+        NV_STATUS st;
+
+        if (fence)
+            nvxnu_isr_fence_enter();
+        st = rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size);
+        if (fence)
+            nvxnu_isr_fence_exit();
+        if (st != NV_OK) {
             log_ioctl_failure(f, cmd, size, "rm_ioctl failed");
             return -NVXNU_EINVAL;
         }
         track_clients(f, cmd, arg, size);
         log_refusal(f, cmd, arg, size);
         return 0;
+    }
     }
 }
 

@@ -181,6 +181,7 @@ int   nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned lo
  * NULL when neither exists. Attached disabled; disable waits for a running handler. Thread context. */
 void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*handler)(void *arg), void *arg, int *is_msi);
 void  nvxnu_kpi_irq_enable(void *irq);
+void  nvxnu_kpi_irq_kick(void *irq);    /* the handler once, on its work loop (a set-aside interrupt) */
 void  nvxnu_kpi_irq_disable(void *irq);
 void  nvxnu_kpi_irq_detach(void *irq);  /* after disable */
 

@@ -19,6 +19,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvUnixVersion.h"
+#include "nv-kernel-rmapi-ops.h"
 #include "kernel-open/common/inc/nv-modeset-interface.h"
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
@@ -115,6 +116,21 @@ static void close_gpu(NvU32 gpu_id, nvidia_modeset_stack_ptr sp, NvBool reset_aw
         nv_printf(NV_DBG_ERRORS, "NVRM: GPU %08x: external kernel client count not lowered\n", gpu_id);
 }
 
+/* rm_kernel_rmapi_op (nv-kernel.o on Linux); the calls that add or drop objects go inside the ISR fence, like the
+ * same calls from a process (nvxnu_rmt.c) */
+static void NV_API_CALL kernel_rmapi_op(nvidia_stack_t *sp, void *ops_cmd)
+{
+    const NvU32 op = ((const nvidia_kernel_rmapi_ops_t *)ops_cmd)->op;
+    const NvBool fence = op == NV01_FREE || op == NV01_ALLOC_MEMORY || op == NV04_ALLOC || op == NV04_VID_HEAP_CONTROL ||
+                         op == NV04_ALLOC_CONTEXT_DMA || op == NV04_DUP_OBJECT || op == NV04_SHARE;
+
+    if (fence)
+        nvxnu_isr_fence_enter();
+    rm_kernel_rmapi_op(sp, ops_cmd);
+    if (fence)
+        nvxnu_isr_fence_exit();
+}
+
 NV_STATUS nvidia_get_rm_ops(nvidia_modeset_rm_ops_t *rm_ops)
 {
     const nvidia_modeset_rm_ops_t local = {
@@ -125,7 +141,7 @@ NV_STATUS nvidia_get_rm_ops(nvidia_modeset_rm_ops_t *rm_ops)
         .enumerate_gpus = enumerate_gpus,
         .open_gpu       = open_gpu,
         .close_gpu      = close_gpu,
-        .op             = rm_kernel_rmapi_op,   /* the RM's own kernel RMAPI entry (nv-kernel.o on Linux) */
+        .op             = kernel_rmapi_op,      /* the RM's own kernel RMAPI entry, inside the ISR fence */
         .set_callbacks  = set_callbacks,
     };
     const char *a = rm_ops->version_string, *b = NV_VERSION_STRING;

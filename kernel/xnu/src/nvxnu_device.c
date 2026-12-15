@@ -158,6 +158,72 @@ static void isr_bh_unlocked(void *data)
     rm_isr_bh_unlocked(NULL, nv);
 }
 
+/*
+ * ISR fence (K1 15-dic panic, NVGRM 72E9FCBD): the RM services the display's low-latency interrupts without the GPUs
+ * lock (unix_intr.c _osIsrIntrMask_GpusUnlocked), and an RG semaphore interrupt walks the server's share map
+ * (kheadHandleRgSemIntr -> kdispNotifyEvent -> serverShareIterNext) while a process's teardown frees a share of it:
+ * objDynamicCastById on freed memory, page fault in kernel_task. The map's own spinlock covers insert and remove,
+ * never that walk. Here the handler runs on its IOWorkLoop (thread context), so an RM call that adds or removes
+ * objects (alloc, free, a connection's cleanup) first waits out a running handler, and a handler that finds one in
+ * progress sets the interrupt aside; the last call out runs it on the work loop (nvxnu_kpi_irq_kick). The GSP-RM's
+ * calls wait by polling, not on this interrupt, so a call never waits for a set-aside handler.
+ */
+static NvS32 isr_fence_busy;      /* RM calls between enter and exit */
+static NvS32 isr_running;         /* a handler is past its check */
+static nvxnu_gpu_t *isr_deferred[NV_MAX_GPUS];
+static NvU64 isr_fence_deferrals; /* for K1 */
+
+void nvxnu_isr_fence_enter(void)
+{
+    NvU32 spins = 0;
+
+    __atomic_add_fetch(&isr_fence_busy, 1, __ATOMIC_SEQ_CST);
+    while (__atomic_load_n(&isr_running, __ATOMIC_SEQ_CST)) {   /* a handler that started before: let it end */
+        if (++spins < 1000)
+            (void)os_delay_us(10);
+        else
+            (void)os_delay(1);
+    }
+}
+
+void nvxnu_isr_fence_exit(void)
+{
+    NvU32 i;
+
+    if (__atomic_sub_fetch(&isr_fence_busy, 1, __ATOMIC_SEQ_CST) != 0)
+        return;
+    for (i = 0; i < NV_MAX_GPUS; i++) {
+        nvxnu_gpu_t *g = __atomic_exchange_n(&isr_deferred[i], NULL, __ATOMIC_SEQ_CST);
+
+        if (g != NULL && g->irq != NULL)
+            nvxnu_kpi_irq_kick(g->irq);
+    }
+}
+
+/* the handler's side: NV_TRUE when it may go on (isr_running set; isr_leave after) */
+static NvBool isr_admit(nvxnu_gpu_t *g)
+{
+    __atomic_store_n(&isr_running, 1, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&isr_fence_busy, __ATOMIC_SEQ_CST) == 0)
+        return NV_TRUE;
+    __atomic_store_n(&isr_running, 0, __ATOMIC_SEQ_CST);
+    if (g->minor < NV_MAX_GPUS)
+        __atomic_store_n(&isr_deferred[g->minor], g, __ATOMIC_SEQ_CST);
+    isr_fence_deferrals++;
+    /* the fence may have closed between the check and the store above: then nobody is left to kick it */
+    if (__atomic_load_n(&isr_fence_busy, __ATOMIC_SEQ_CST) == 0 && g->minor < NV_MAX_GPUS &&
+        __atomic_exchange_n(&isr_deferred[g->minor], NULL, __ATOMIC_SEQ_CST) == g) {
+        __atomic_store_n(&isr_running, 1, __ATOMIC_SEQ_CST);
+        if (__atomic_load_n(&isr_fence_busy, __ATOMIC_SEQ_CST) == 0)
+            return NV_TRUE;
+        __atomic_store_n(&isr_running, 0, __ATOMIC_SEQ_CST);
+        __atomic_store_n(&isr_deferred[g->minor], g, __ATOMIC_SEQ_CST);
+    }
+    return NV_FALSE;
+}
+
+static void isr_leave(void) { __atomic_store_n(&isr_running, 0, __ATOMIC_SEQ_CST); }
+
 /* nvidia_isr then, when the RM asks, nvidia_isr_kthread_bh. D-K13: called on the GPU's work loop with the source
  * masked; the top half is marked as interrupt context for the RM, the bottom half runs as Linux's threaded handler,
  * which may sleep. */
@@ -169,6 +235,8 @@ static void gpu_interrupt(void *arg)
     NvBool handled, uvm_handled = NV_FALSE;
     const NvU8 *uuid;
 
+    if (!isr_admit(g))
+        return;  /* set aside: run when the RM call in progress ends */
     nvxnu_kpi_isr_enter();
     (void)rm_gpu_handle_mmu_faults(NULL, nv, &faults);
     /* nvidia_isr: UVM's top half first (NV_OK: the interrupt was UVM's; NV_ERR_NO_INTR_PENDING or
@@ -179,6 +247,7 @@ static void gpu_interrupt(void *arg)
         uvm_handled = NV_TRUE;
     handled = rm_isr(NULL, nv, &need_bh);
     nvxnu_kpi_isr_exit();
+    isr_leave();
 
     g->irq_total++;
     if (!handled && !uvm_handled && faults == 0)
@@ -203,6 +272,8 @@ static void release_irq(nvxnu_gpu_t *g)
         g->bh_q = NULL;
     }
     if (g->irq != NULL) {
+        if (g->minor < NV_MAX_GPUS)
+            (void)__atomic_exchange_n(&isr_deferred[g->minor], NULL, __ATOMIC_SEQ_CST);  /* no kick after this */
         nvxnu_kpi_irq_detach(g->irq);
         g->irq = NULL;
     }
