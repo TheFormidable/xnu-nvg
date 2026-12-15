@@ -1,0 +1,40 @@
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000000 offset=0xa7c0000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000000 flags=0x10
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x62e00000
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x200000 offset=0xe800000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x200000 flags=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000000 offset=0x62c50000
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000000 offset=0xea00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000000 flags=0x208
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x4000000 offset=0xdef9420000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000000 flags=0x40000208
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x200000 offset=0x12a00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x200000 flags=0x10
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x200000 offset=0x12c00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x200000 flags=0x10
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0xf0000 offset=0x68260000
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0xf0000 offset=0x12e00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0xf0000 flags=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x68350000
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe7c0000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x200
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0xdf7ea30000 size=0x10000
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0xdf7ea30000 phys_offset=0x0
+NVG_INPROC optional libnvidia-rtcore.so.620.70.06 requested by the vendor closure: mapping
+NVG_INPROC libnvidia-rtcore.so.620.70.06 eh_frame registered with the host unwinder
+NVG_INPROC mapped libnvidia-rtcore.so.620.70.06 base=0x13246c000 span=0x23b6000 sha256=10ab9aed1b856ebf relocations=12689 (optional)
+NVG_INPROC init libnvidia-rtcore.so.620.70.06 returned
+NVG_INPROC optional libnvidia-rtcore.so.620.70.06 loaded in 90.4 ms
+JIT session error: Operation not supported

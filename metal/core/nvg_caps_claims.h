@@ -21,6 +21,7 @@ enum nvg_claim {
     NVG_CLAIM_SAMPLE_POSITIONS,
     NVG_CLAIM_BARYCENTRICS,
     NVG_CLAIM_FUNCTION_POINTERS,
+    NVG_CLAIM_FUNCTION_POINTERS_RENDER,
     NVG_CLAIM_DYNAMIC_LIBRARIES,
     NVG_CLAIM_VERTEX_AMPLIFICATION,
     NVG_CLAIM_SAMPLES_2,
@@ -43,7 +44,8 @@ enum nvg_claim {
 #define NVG_CLAIM_STATE_RW_TEXTURE_TIER2 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLE_POSITIONS NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_BARYCENTRICS NVG_CLAIM_ON
-#define NVG_CLAIM_STATE_FUNCTION_POINTERS NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_FUNCTION_POINTERS NVG_CLAIM_ON
+#define NVG_CLAIM_STATE_FUNCTION_POINTERS_RENDER NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_DYNAMIC_LIBRARIES NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_VERTEX_AMPLIFICATION NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_SAMPLES_2 NVG_CLAIM_PENDING
@@ -65,6 +67,7 @@ enum nvg_claim {
 #define NVG_CLAIM_ABSENT_SAMPLE_POSITIONS 0
 #define NVG_CLAIM_ABSENT_BARYCENTRICS 0
 #define NVG_CLAIM_ABSENT_FUNCTION_POINTERS 0
+#define NVG_CLAIM_ABSENT_FUNCTION_POINTERS_RENDER 0
 #define NVG_CLAIM_ABSENT_DYNAMIC_LIBRARIES 0
 #define NVG_CLAIM_ABSENT_VERTEX_AMPLIFICATION 0
 #define NVG_CLAIM_ABSENT_SAMPLES_2 0
@@ -93,7 +96,8 @@ struct nvg_claim_row {
     { "RW_TEXTURE_TIER2", "readWriteTextureSupport=Tier2", "nvgmetal_caps:rw2", "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw2 PASS 78/78 (read_write in a kernel of RGBA32/RGBA16/RGBA8, R16 and R8 in float/unorm, uint and sint, every texel of 32x32 compared), 0 Xid", NVG_CLAIM_ON, 0, { NVG_CLAIM_RW_TEXTURE_TIER1, -1 } }, \
     { "SAMPLE_POSITIONS", "areProgrammableSamplePositionsSupported", "nvgmetal_render:sample-positions", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "BARYCENTRICS", "supportsShaderBarycentricCoordinates", "nvgmetal_render:barycentrics", "vissum ronda 12 15-dic (k1-results/vissum-20261215/ronda12): nvgmetal_render barycentrics 0 of 4096 pixels wrong, NVGMETAL_RENDER PASS 246/246 (250/250 NVG_MESH=1), 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
-    { "FUNCTION_POINTERS", "supportsFunctionPointers", "nvgmetal_compute:vft", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
+    { "FUNCTION_POINTERS", "supportsFunctionPointers", "nvgmetal_compute:vft", "vissum rondas 17 y 18 15-dic (k1-results/vissum-20261215/ronda17, ronda18): nvgmetal_compute vft 0 of 300 wrong (two visible functions through a table, one entry empty), 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
+    { "FUNCTION_POINTERS_RENDER", "supportsFunctionPointersFromRender", "nvgmetal_render:vft", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "DYNAMIC_LIBRARIES", "supportsDynamicLibraries", "nvgmetal_compute:dylib", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "VERTEX_AMPLIFICATION", "supportsVertexAmplificationCount", "nvgmetal_render:amplification", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "SAMPLES_2", "supportsTextureSampleCount:2", "metaltest:msaa", "", NVG_CLAIM_PENDING, 0, { -1 } }, \

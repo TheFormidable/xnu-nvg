@@ -1,0 +1,55 @@
+HEAD 00b287f4
+a2n=0
+build=0
+NVGMETAL_BUILD PASS aa1600b91b68a960 ~/xnu-nvg-work/wt-vissum/build/vissum/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+guard rc=0
+xid=0 ws=159
+guard rc=0
+xid=2 ws=159
+== render
+pipeline stencil  ok
+stencil-export status 4 0.159 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_s3_graphics_pipeline -3: fragment NVuc: section kind 23 (0x17) no driver export of that stage has shown (stage 2, sections 44(16) 3(8) 53(36) 45(128) 1(1792) 69(0) 23(0); first unknown record 00000017 00000000 000000 (-3) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.133 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline amp      render pipeline : probe_vertex_amp + probe_fragment_amp: nvg_s3_graphics_pipeline -3: vertex NVuc: section kind 78 (0x4e) no driver export of that stage has shown (stage 1, sections 3(8) 53(36) 54(36) 45(128) 1(768) 69(0) 55(88) 83(0) 58(16) 78(0); first unknown record 0000004 (-3) (supportsVertexAmplificationCount:2 0)
+FAIL pipeline amplification
+pipeline mesh     render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)
+mesh-resources: skipped (device without the mesh stage: NVG_MESH=1)
+NVGMETAL_RENDER FAIL 251/253
+== render-mesh
+pipeline stencil  ok
+stencil-export status 4 0.099 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_s3_graphics_pipeline -3: fragment NVuc: section kind 23 (0x17) no driver export of that stage has shown (stage 2, sections 44(16) 3(8) 53(36) 45(128) 1(1792) 69(0) 23(0); first unknown record 00000017 00000000 000000 (-3) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.077 ms
+barycentrics: 0 of 4096 pixels wrong
+pipeline amp      render pipeline : probe_vertex_amp + probe_fragment_amp: nvg_s3_graphics_pipeline -3: vertex NVuc: section kind 78 (0x4e) no driver export of that stage has shown (stage 1, sections 3(8) 53(36) 54(36) 45(128) 1(768) 69(0) 55(88) 83(0) 58(16) 78(0); first unknown record 0000004 (-3) (supportsVertexAmplificationCount:2 0)
+FAIL pipeline amplification
+pipeline mesh     ok
+mesh-resources status 4 0.141 ms
+mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+NVGMETAL_RENDER FAIL 255/257
+== compute
+/private/tmp/claude-501/s/945892033994/scratchpad/probe-suf.sh: line 4: 10883 Segmentation fault: 11  perl -e 'alarm 120; exec @ARGV' $B/nvgmetal_$N $B/NVGMetal.bundle $B/nvgmetal_$N.metallib > $O/$N$S.log 2>&1
+guard rc=0
+xid=2 ws=159
+NVG_INPROC optional libnvidia-ml.so.1 (xnu-nvg NVML ~/xnu-nvg-work/wt-vissum/build/libnvg_nvml.dylib) deferred until the vendor closure dlopen()s it, sha256=7fae66eb28143190
+== icb
+guard rc=0
+xid=2 ws=159
+raster                       status 4 0.090 ms
+raster readback              status 4 0.069 ms
+  raster pixel (16,16) = ffffffff, want ffffffff
+  raster pixel (48,16) = ffffffff, want ffffffff
+  raster pixel (16,48) = ff000000, want ff000000
+  raster pixel (48,48) = ff00ff00, want ff00ff00
+section raster                     PASS 7/7
+NVGMETAL_ICB PASS 46/46
+== crashes
+nvgmetal_compute-2026-12-14-230806.ips
