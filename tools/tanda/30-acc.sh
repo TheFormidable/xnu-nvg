@@ -3,7 +3,7 @@
 set -u
 . "$(dirname "$0")/lib-ioreg.sh"
 X=$(cd "$(dirname "$0")/../.." && pwd)
-P=${NVGMETAL_DIR:-$X/build/final/nvgmetal}   # the tanda's NVGMetal build: bundle + GPU probes (metal/frontal/build_macos.sh)
+P=${NVGMETAL_DIR:-}; for c in "$X/build/siguiente/nvgmetal-build" "$X/build/final/nvgmetal"; do [ -n "$P" ] || { [ -x "$c/nvgmetal_present" ] && P=$c; }; done; P=${P:-$X/build/final/nvgmetal}   # the tanda's NVGMetal build: bundle + GPU probes (metal/frontal/build_macos.sh)
 acc=$(ior NVGAccelerator); echo "$acc" > "$R/acc-ioreg.txt"
 [ -n "$acc" ] || { check FAIL ACC "IOSurface: import/export, page-on/off" "no NVGAccelerator in ioreg"; exit 0; }
 # PerformanceStatistics: published and moving (two reads 3 s apart)
