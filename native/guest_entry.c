@@ -813,6 +813,20 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
         }
         return rc;
     }
+    /* X4: NVOS02 of NV01_MEMORY_SYSTEM, as RM's own shim does it (vfd.c nvg_vfd_alloc_system_memory) */
+    if(request==NVG_IOCTL_ALLOC_MEMORY_FD&&p.a.cls==NVG_RM_SYSTEM_MEMORY){
+        int rc=nvg_guest_alloc_system_memory(fd,&p.a);
+        if(!rc){
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p.a,sizeof(p.a))!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
+#else
+            memcpy(arg,&p.a,sizeof(p.a));
+#endif
+        }
+        {int saved=errno;fprintf(stderr,"NVG_SYSMEM_RESULT rc=%d object=0x%x flags=0x%x limit=0x%llx mapped=%d status=0x%x\n",
+            rc,p.a.object,p.a.flags,(unsigned long long)p.a.limit,!!p.a.memory,p.a.status);fflush(stderr);errno=saved;}
+        return rc;
+    }
     if(request==NVG_IOCTL_MAP_MEMORY_FD||request==NVG_IOCTL_UPDATE_MAPPING||request==NVG_IOCTL_UNMAP_MEMORY){
         int rc=request==NVG_IOCTL_MAP_MEMORY_FD?nvg_guest_map_prepare(fd,&p.m):
             request==NVG_IOCTL_UPDATE_MAPPING?nvg_guest_map_update(fd,&p.u):nvg_guest_map_unmap(fd,&p.f);

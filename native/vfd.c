@@ -163,6 +163,7 @@ static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info,root_discovery;
 static nvg_heap_fn heap_query;
 static nvg_legacy_local_fn legacy_local_query;
+static nvg_legacy_local_fn system_memory_query;   /* NVOS02 NV01_MEMORY_SYSTEM, X4 */
 static nvg_pmap_start_fn pmap_start;
 static nvg_pmap_update_fn pmap_update;
 static nvg_pmap_end_fn pmap_end;
@@ -468,16 +469,9 @@ int nvg_vfd_numa_info(nvg_vfd fd,struct nvg_numa_info *arg){
  * in-process guest ABI assumes valid readable/writable guest pointers. */
 /* Subdevice queries use an explicit read-only allowlist and local
  * buffers, never pass the guest's raw nested pointer to the kernel. */
-static int fb_index_allowed(uint32_t index){
-    switch(index){
-        case 5:case 7:case 8:case 9:case 10:case 11:case 13:
-        case 0x16:case 0x1d:case 0x20:return 1;
-        /* libcuda's cuInit (RTX 5050, 2026-12-03), read-only scalars (ctrl2080fb.h): FB_TAX_SIZE_KB, RAM_LOCATION,
-         * FB_IS_BROKEN, FBP_COUNT, FBP_MASK, L2CACHE_SIZE, LTC_COUNT, LTS_COUNT, NUMA_NODE_ID */
-        case 0x10:case 0x17:case 0x18:case 0x19:case 0x1a:case 0x1b:case 0x22:case 0x23:case 0x3b:return 1;
-        default:return 0;
-    }
-}
+/* FB_INFO_V2 entries are read-only scalars (ctrl2080fb.h, all GET): RM itself refuses an index past
+ * NV2080_CTRL_FB_INFO_INDEX_MAX (0x44 in 620.70.06), so that is the only bound here (was a short list). */
+static int fb_index_allowed(uint32_t index){return index<=0x44u;}
 static struct discovery_root *find_discovery_root(struct object *o,uint32_t handle);
 /* Stage 101: output-only controls from the successful Linux reference,
  * cross-checked against 620.70.06 ctrl0080gpu, ctrl2080gpu/fb/bus.
@@ -1417,6 +1411,14 @@ int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn fn){
     for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&legacy_local_query)rc=16;
     if(!rc)legacy_local_query=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_enable_system_memory(nvg_legacy_local_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
+    for(int i=0;!rc&&i<HANDLE_MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&system_memory_query)rc=16;
+    if(!rc)system_memory_query=fn;
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn start,nvg_pmap_update_fn update,nvg_pmap_end_fn end){
@@ -5039,6 +5041,91 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* X4 (K1 15-dic): every Metal process sends NVOS02 for NV01_MEMORY_SYSTEM (0x3e), 4 KiB, flags 0x2010/0x1010
+ * (NONCONTIGUOUS, PCI, WRITE_COMBINE/CACHED, MAPPING_DEFAULT) with a map_fd. On Linux escape.c hands it to
+ * Nv01AllocMemoryWithSecInfo, and NVIDIA's own deprecated shim (rmapi_deprecated_allocmemory.c _rmAllocMemorySystem)
+ * converts the flags and RmAllocs 0x3e, then, only for MAPPING_DEFAULT, RmMapMemory(hParent, 0, limit+1, flags 0)
+ * into the map_fd's mmap context. MAPPING is read nowhere else (RmDeprecatedConvertOs02ToOs32Flags ignores it).
+ * So native RM gets the exact NVOS02 here with MAPPING=NO_MAP and no fd (the flag conversion stays NVIDIA's), and
+ * guest_entry.c then makes the shim's RmMapMemory through the persistent-map route with the guest's map_fd, as an
+ * NVOS33 of the same object. Same device-connection, owned-root and handle checks as register_memory; heap handles
+ * are RM's own (the caller's), so the object is tracked as an extra heap and freed like one. */
+int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_alloc_mem *arg){
+    if(!arg)return 14;
+    nvg_vfd control=0;uint32_t device_guest=0;uint64_t bytes=0;
+    const uint32_t mapping=(arg->flags>>30)&3u,location=(arg->flags>>8)&15u,alloc=(arg->flags>>16)&3u;
+    if(arg->cls!=NVG_RM_SYSTEM_MEMORY||location||   /* pMemory is output only: the shim sets it NULL first */
+       alloc==1u||mapping==3u||
+       !arg->limit||arg->limit>=NVG_WORKER_HEAP_MAX||((arg->limit+1)&4095u))return 95;
+    if(!arg->root||!arg->parent||!arg->object)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *d=&objects[handles[i].object];
+        if(!d->device)rc=25;
+        else if(!root_discovery||!system_memory_query)rc=95;
+        else if(!d->registration_confirmed||!d->parent_plus_one)rc=22;
+        else{
+            struct object *o=&objects[d->parent_plus_one-1];
+            struct discovery_root *r=find_discovery_root(o,arg->root);
+            unsigned k=0;
+            if(o->root_uncertain)rc=16;
+            else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||arg->parent!=r->device_guest)rc=22;
+            else if(root_guest_used(r,arg->object)||root_native_used(r,arg->object))rc=22;
+            else if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))rc=12;
+            else{
+                for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+                if(k==DISCOVERY_HEAP_EXTRA_MAX)rc=28;
+                else{
+                    struct nvg_linux_alloc_mem q={.root=r->handle,.parent=r->device_native,.object=arg->object,
+                        .cls=NVG_RM_SYSTEM_MEMORY,.flags=mapping?arg->flags:(arg->flags|(1u<<30)),.limit=arg->limit,.fd=-1,.status=UINT32_MAX};
+                    rc=system_memory_query(context,d->cookie,&q);
+                    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=arg->object||q.cls!=NVG_RM_SYSTEM_MEMORY||
+                        q.fd!=-1||q.memory||q.status==UINT32_MAX||(!q.status&&(q.limit<arg->limit||q.limit>=NVG_WORKER_HEAP_MAX))))rc=5;
+                    if(rc)NVG_UNCERTAIN(o);
+                    else{
+                        if(!q.status){
+                            uint64_t bytes=(q.limit+1+4095u)&~UINT64_C(4095);
+                            r->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.size=bytes};
+                            r->heaps[k].mapping=(struct discovery_subres){.guest=arg->object,.native=arg->object,.cls=NVG_HEAP_MAP_KIND,
+                                .device_ok=1,.map={.bytes=bytes}};
+                            if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                            arg->limit=q.limit;
+                            if(!mapping)for(int x=0;x<HANDLE_MAX;x++)if(handles[x].token&&handles[x].object==d->parent_plus_one-1){control=handles[x].token;break;}
+                            device_guest=r->device_guest;
+                        }
+                        arg->status=q.status;
+                    }
+                    fprintf(stderr,"NVG_SYSMEM_NATIVE rc=%d status=0x%x flags=0x%x limit=0x%llx\n",rc,q.status,q.flags,(unsigned long long)q.limit);
+                    bytes=r->heaps[k].mapping.map.bytes;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    if(!rc)arg->memory=0;
+    if(rc||arg->status||mapping)return rc;
+    /* MAPPING_DEFAULT: the shim's RmMapMemory(hParent, 0, limit+1, NONE) into the guest's map_fd; pMemory is that
+     * mapping's mmap offset, which the guest then mmaps on map_fd as for any NVOS33. No map_fd (or no control) means
+     * no mmap context to put it in: the allocation is undone and the guest gets RM's answer for a failed map. */
+    struct nvg_linux_map_mem m={.root=arg->root,.device=device_guest,.memory=arg->object,.length=bytes,.status=UINT32_MAX};
+    int mrc=control&&map_target?nvg_vfd_map_prepare(control,map_target,&m):22;
+    if(!mrc&&!m.status&&m.linear){arg->memory=m.linear;return 0;}
+    pthread_mutex_lock(&lock);
+    {
+        int i=find(fd);uint32_t fstatus=UINT32_MAX;int frc=9;
+        if(i>=0&&objects[handles[i].object].parent_plus_one){
+            struct object *o=&objects[objects[handles[i].object].parent_plus_one-1];
+            struct discovery_root *r=find_discovery_root(o,arg->root);
+            struct nvg_rm_free f={.root=arg->root,.parent=device_guest,.object=arg->object};
+            frc=r?free_discovery_heap(o,r,&f):22;fstatus=f.status;
+        }
+        fprintf(stderr,"NVG_SYSMEM_MAP_FAILED rc=%d status=0x%x free_rc=%d free_status=0x%x\n",mrc,m.status,frc,fstatus);
+    }
+    pthread_mutex_unlock(&lock);
+    arg->status=mrc?0x1fu:m.status;   /* NV_ERR_INVALID_ARGUMENT when the mapping never reached RM */
+    return 0;
+}
 static int free_discovery_regmem(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->regmem_native||arg->object!=r->regmem_guest||arg->parent!=r->device_guest)return 22;
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->regmem_native,.status=UINT32_MAX};
@@ -6069,7 +6156,7 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<HANDLE_MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;system_memory_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }
 
