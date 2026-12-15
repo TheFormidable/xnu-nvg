@@ -102,7 +102,7 @@
    "needs": [
     "FAMILY_MAC2"
    ],
-   "gate": "mesh pipelines with NVG_MESH=1 (VK_EXT_mesh_shader); object functions and indirect mesh draws missing: NO until they exist and the mesh test passes"
+   "gate": "mesh pipelines with NVG_MESH=1 (VK_EXT_mesh_shader); indirect mesh draws (de688020) and object functions (feef4fb5, task stage) exist: on once nvgmetal_render mesh-object and metaltest:mesh pass on the GPU and NVG_MESH is on by default (AUDITORIA M40); the reference answers YES (it lowers mesh to compute)"
   },
   {
    "metal": "argumentBuffersSupport=Tier2",
