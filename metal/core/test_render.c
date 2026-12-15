@@ -369,6 +369,42 @@ static void t_triangle(struct nvg_buffer *zero)
     nvg_render_pipeline_destroy(D, p);
 }
 
+/* MTLBufferLayoutStrideDynamic: the vertex buffer's stride comes with setVertexBuffer:offset:attributeStride:atIndex:
+ * (Vulkan's dynamic binding stride); the triangle laid out at 48 bytes per vertex draws as at 32 */
+static void t_dynamic_stride(struct nvg_buffer *zero)
+{
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    pd.layout[0].stride = 0; pd.dynamic_stride_mask = 1u;
+    struct nvg_render_pipeline *p;
+    char why[200];
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    if (!p) { fprintf(stderr, "  %s\n", why); return; }
+    uint8_t wide[3 * 48];
+    memset(wide, 0x7f, sizeof wide);
+    for (int v = 0; v < 3; v++) memcpy(wide + 48 * v, &TRI[v], sizeof TRI[v]);
+    struct nvg_buffer *vb = mkbuf(wide, sizeof wide);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    nvg_render_set_vertex_stride(c, 0, 48);
+    nvg_render_set_cull(c, NVG_CULL_NONE);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 32, 20, RED);
+    CHECK_PX(px, 20, 45, RED);
+    CHECK_PX(px, 44, 45, RED);
+    CHECK_PX(px, 20, 20, BLACK);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
 /* Metal 3 mesh pipelines (NVG_MESH=1): mesh + fragment, one variant per threadsPerMeshThreadgroup, the mesh stage reading set 0's
  * table; without the mesh layout the pipeline is refused */
 struct mesh_ctx { VkShaderModule mesh; unsigned builds; uint32_t local[3]; };
@@ -1749,6 +1785,7 @@ int main(void)
     RB = mkbuf(NULL, W * H * 4);
 
     t_triangle(zero);
+    t_dynamic_stride(zero);
     t_mesh();
     t_depth_blend(zero);
     t_indexed();
