@@ -1,6 +1,6 @@
 # final3: pantalla congelada (15-12-2026) — fue un kernel panic en NVGRM
 
-Solo lectura: no se relanzó nada. Resultados de la corrida: `../final3-20261215-161810/`.
+Solo lectura: no se relanzó nada. Resultados de la corrida: `final3-20261215-161810/` (dentro de esta carpeta).
 
 ## Cronología (hora local)
 
