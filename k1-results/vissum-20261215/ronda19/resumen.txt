@@ -1,0 +1,10 @@
+vissum ronda 19, 2026-12-15: HEAD aaf7321f, air2nvvm PASS, NVGMETAL_BUILD PASS 57e5214bac53161b, caché de pipelines vaciada; runtime de wt-diario/build
+rog: FAIL pipeline rog: nvg_s3_graphics_pipeline -3: fragment NVuc section kind 55 (0x37) sin export del driver (stage 2, sections 44 3 53 45 1 69 23 55); la 23 ya pasa, ahora para en la 55; igual sin y con NVG_MESH (areRasterOrderGroupsSupported 0)
+amplification: FAIL: pipeline amp ok (ya no se rechaza), pero 4096 of 8192 pixels wrong: slice 1 = ff00ff00 (verde; en la ronda 16 era ff0000ff); igual sin y con NVG_MESH
+mesh-resources: PASS con NVG_MESH=1 (0 wrong); sin NVG_MESH skipped
+render: sin NVG_MESH FAIL 254/256, con NVG_MESH=1 FAIL 258/260 (solo rog y amplification)
+compute normal: NVGMETAL_COMPUTE PASS 44/44, luego crash al salir (en pty, termina por alarma)
+compute zombie (NSZombieEnabled=YES MallocStackLogging=1, bajo lldb): PASS 44/44 y luego *** -[OS_dispatch_data release]: message sent to deallocated instance, desde AutoreleasePoolPage::releaseUntil en main (nvgmetal_compute.m:334, fin del @autoreleasepool)
+malloc_history del objeto (64 bytes, sin FREE registrado por el zombie): dispatch_data_create <- -[NVGMTLDynamicLibrary airData] (NVGMTLArguments.m:839) <- MTLLibraryBuilder::newLibraryWithSource <- -[_MTLDevice newLibraryWithSource:options:error:] <- -[NVGMTLDevice newLibraryWithSource:options:error:] <- main (nvgmetal_compute.m:308). Es decir: el dispatch_data que devuelve -airData (ARC lo devuelve autoreleased, +0) lo libera también Metal, que parece tratarlo como +1; el pool lo libera otra vez al salir. Detalle en zombie-malloc_history.txt y compute-zombie2.log
+dylib sola: no se ejecutó, la sonda no permite elegir sección (solo argv bundle metallib [service]); el malloc_history ya apunta al camino dylib (MTLCompileOptions.libraries -> airData)
+Xid 0 (NVRM, sin contar apfs/indexID); guard rc=0 en todas; WindowServer pid 159 sin cambios

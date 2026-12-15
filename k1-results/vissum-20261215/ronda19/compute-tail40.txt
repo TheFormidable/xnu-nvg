@@ -1,0 +1,40 @@
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x200000 offset=0x12a00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x200000 flags=0x10
+levels: read back 0 wrong, blit 0 wrong (of 340)
+pipeline probe_levels_ab ok
+levels-ab: read back 0 wrong, blit 0 wrong (of 340)
+pipeline probe_stagein ok
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x200000 offset=0x12c00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x200000 flags=0x10
+stagein: 0 of 1024 wrong
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0xf0000 offset=0x78ce0000
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0xf0000 offset=0x12e00000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0xf0000 flags=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x78dd0000
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xe7c0000
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x200
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0xdf7ea30000 size=0x10000
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0xdf7ea30000 phys_offset=0x0
+pipeline probe_simdmat ok
+simdmat  status 4 0.191 ms
+simdmat: 0 of 64 wrong
+pipeline probe_vft ok (supportsFunctionPointers 0)
+vft: 0 of 300 wrong
+dylib @executable_path/nvgmetal_probe_dylib.metallib
+pipeline probe_dyn linked    ok
+dylib    status 4 0.075 ms
+dylib linked: 0 of 256 wrong
+pipeline probe_dyn preloaded ok
+dylib    status 4 0.048 ms
+dylib preloaded: 0 of 256 wrong
+NVGMETAL_COMPUTE PASS 44/44
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=35 client=0xc1d0032b device=0xbeef0003 event_fd=35 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=108534

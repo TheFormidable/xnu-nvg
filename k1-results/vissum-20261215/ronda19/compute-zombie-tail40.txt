@@ -1,0 +1,40 @@
+dylib    status 4 0.064 ms
+dylib linked: 0 of 256 wrong
+2026-12-14 23:24:15.106926-0500 nvgmetal_compute[14145:85387] [nvgmetal] NVGMetal: probe_dyn: 1 function(s) linked into its AIR (1 dynamic librar(ies))
+pipeline probe_dyn preloaded ok
+dylib    status 4 0.058 ms
+dylib preloaded: 0 of 256 wrong
+NVGMETAL_COMPUTE PASS 44/44
+2026-12-14 23:24:15.108799-0500 nvgmetal_compute[14145:85387] *** -[OS_dispatch_data release]: message sent to deallocated instance 0x7fc0efa3b3f0
+Process 14145 launched: '~/xnu-nvg-work/wt-vissum/build/vissum/nvgmetal_compute' (x86_64)
+Process 14145 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_INSTRUCTION (code=EXC_I386_INVOP, subcode=0x0)
+    frame #0: 0x00007ff80c8f4e55 CoreFoundation`___forwarding___.cold.4 + 87
+CoreFoundation`___forwarding___.cold.4:
+->  0x7ff80c8f4e55 <+87>: ud2    
+
+CoreFoundation`__block_forwarding___.cold.1:
+    0x7ff80c8f4e57 <+0>:  pushq  %rbp
+    0x7ff80c8f4e58 <+1>:  movq   %rsp, %rbp
+    0x7ff80c8f4e5b <+4>:  movq   %rdi, %rdx
+Target 0: (nvgmetal_compute) stopped.
+(lldb) bt
+* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_INSTRUCTION (code=EXC_I386_INVOP, subcode=0x0)
+  * frame #0: 0x00007ff80c8f4e55 CoreFoundation`___forwarding___.cold.4 + 87
+    frame #1: 0x00007ff80c7726d8 CoreFoundation`___forwarding___ + 1067
+    frame #2: 0x00007ff80c772218 CoreFoundation`_CF_forwarding_prep_0 + 120
+    frame #3: 0x00007ff80c2c1e3e libobjc.A.dylib`AutoreleasePoolPage::releaseUntil(objc_object**) + 186
+    frame #4: 0x00007ff80c2e71e7 libobjc.A.dylib`AutoreleasePoolPage::popPageDebug(void*, AutoreleasePoolPage*, objc_object**) + 37
+    frame #5: 0x0000000100005236 nvgmetal_compute`main(argc=<unavailable>, argv=<unavailable>) at nvgmetal_compute.m:334:5 [opt]
+    frame #6: 0x00007ff80c302530 dyld`start + 3056
+(lldb) register read rdi rsi
+     rdi = 0x0000000000000002
+     rsi = 0x0000000000003741
+(lldb) mh
+== malloc_history 14145 0x2
+malloc_history Report Version:  2.0
+no stack logs found for 0x2
+
+ 
+(lldb) kill
+Process 14145 exited with status = 9 (0x00000009) killed
