@@ -1,0 +1,6 @@
+Ronda 23 (offscreen, sin sudo/instalación). Caché: /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal = pipelines/<proceso>/ + s3keys.bin (compartido, no se tocó).
+1) Apartada solo pipelines/nvgmetal_render (hash f0f1a4c8… + recipes.nvgrc) y restaurada al acabar; la caché que generó este run está en cache-generada-r23/ (192K).
+2) render con NVG_S3_DUMP_REFUSED + NVG_S3_DUMP_ALL=1: FAIL 276/278, rc=1, en ~3 s (sin timeout). rog 3840/4096 mal (r22: 4096), amplification 4096 mal.
+   Compilación en frío confirmada (se recrearon ~70 .nvgsc + recipes.nvgrc), pero s3dump sigue VACÍO y s3keys.bin no se modificó (no aparece en cache-nueva.txt).
+   Conclusión: no es la caché; la ruta NVuc/S3 (donde vive el volcado) no se ejecuta en nvgmetal_render. Ninguna mención S3/NVuc en el log.
+3) Xid GPU: 0 (filtrando APFS). WindowServer pid 159, arranque 00:55:07, igual antes/después.
