@@ -1,5 +1,7 @@
 # Pendientes de xnu-nvg (inventario único, actualizado 14-dic 2026)
 
+**Lista única de fallos frente a la referencia (15-dic): [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md).**
+
 Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-REFERENCIA.md`, `docs/K1-PLAN.md`,
 `docs/historico/PLAN-ESCRITORIO.md`, `docs/historico/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
 Es un inventario, no un plan: solo lectura del código. Nada de esto está validado en GPU salvo lo marcado "K1 OK".

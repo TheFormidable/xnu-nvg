@@ -9,6 +9,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 | [K1-PLAN.md](K1-PLAN.md) | compilar, instalar, arrancar K1 desde el USB, pruebas B1–B11, recogida de datos y vuelta atrás; versiones instaladas hoy |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
 | [PENDIENTES.md](PENDIENTES.md) | inventario único de lo que falta, por componente y prioridad |
+| [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente a la referencia vigente (3.4.1+, 15-dic): RMP, FBR, ACC, MTL, AIR, vídeo, GL, audio |
 | [AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md) | auditoría 14-dic de fallos visuales frente a la referencia: 12 hallazgos y orden de arreglo |
 | [TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md) | tanda única "driver funcional" (14-dic): reparto por hilo, referencia frente a K1 0642, orden del próximo arranque |
 | [PARIDAD-REFERENCIA.md](PARIDAD-REFERENCIA.md) | comparación funcional con el driver de referencia, por familias |
