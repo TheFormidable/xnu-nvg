@@ -9,6 +9,8 @@
  *   fc      function constants 0 and 1 by index, then by name
  *   stagein a kernel's [[stage_in]] from MTLStageInputOutputDescriptor (two buffers, 256 threads) (M8)
  *   simdmat simdgroup_float8x8: C = A * B + I and transpose(A) * B by one simdgroup (S4)
+ *   dylib   a dynamic library compiled from source, serialized and read back, called by a kernel linked against it
+ *           (MTLCompileOptions.libraries) and by one given it as preloadedLibraries (M6)
  * Last line: NVGMETAL_COMPUTE PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -242,6 +244,42 @@ int main(int argc, char **argv)
                         }
                     printf("simdmat: %u of 64 wrong\n", bad);
                     check(!bad, [NSString stringWithFormat:@"simdmat: %u wrong", bad]);
+                }
+            }
+        }
+        {   /* dylib: MTLDynamicLibrary (M6) */
+            MTLCompileOptions *lo = [MTLCompileOptions new];
+            lo.libraryType = MTLLibraryTypeDynamic;
+            lo.installName = @"@executable_path/nvgmetal_probe_dylib.metallib";
+            id<MTLLibrary> dsrc = [d newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal;\n"
+                                                            "float probe_dyn_scale(float x) { return 3.0f * x + 0.5f; }\n"
+                                                 options:lo error:&err];
+            id<MTLDynamicLibrary> dl = dsrc ? [d newDynamicLibrary:dsrc error:&err] : nil;
+            printf("dylib %s\n", dl ? dl.installName.UTF8String : err.localizedDescription.UTF8String);
+            check(dl != nil, @"dylib: newDynamicLibrary");
+            NSURL *u = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"nvgmetal_probe_dylib.metallib"]];
+            id<MTLDynamicLibrary> dl2 = dl && [dl serializeToURL:u error:&err] ? [d newDynamicLibraryWithURL:u error:&err] : nil;
+            check(dl2 != nil, [NSString stringWithFormat:@"dylib: serialize/read back: %@", err.localizedDescription]);
+            NSString *user = @"#include <metal_stdlib>\nusing namespace metal;\nextern float probe_dyn_scale(float x);\n"
+                              "kernel void probe_dyn(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = probe_dyn_scale(float(i)); }\n";
+            for (int way = 0; dl && dl2 && way < 2; way++) {
+                MTLCompileOptions *uo = [MTLCompileOptions new];
+                if (!way) uo.libraries = @[ dl ];
+                id<MTLLibrary> ul = [d newLibraryWithSource:user options:uo error:&err];
+                MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+                cd.computeFunction = [ul newFunctionWithName:@"probe_dyn"];
+                if (way) cd.preloadedLibraries = @[ dl2 ];
+                id<MTLComputePipelineState> pd = ul ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:NULL error:&err] : nil;
+                const char *wn = way ? "preloaded" : "linked";
+                printf("pipeline probe_dyn %-9s %s\n", wn, pd ? "ok" : err.localizedDescription.UTF8String);
+                check(pd != nil, [NSString stringWithFormat:@"pipeline probe_dyn %s", wn]);
+                id<MTLBuffer> o = buf(d, 1024);
+                if (pd && run(q, pd, @[ o ], NULL, 0, 0, 0, MTLSizeMake(256, 1, 1), MTLSizeMake(64, 1, 1), @"dylib")) {
+                    unsigned bad = 0;
+                    const float *v = o.contents;
+                    for (unsigned i = 0; i < 256; i++) if (v[i] != 3.0f * (float)i + 0.5f) { if (bad < 4) printf("  dylib %s [%u] = %g\n", wn, i, v[i]); bad++; }
+                    printf("dylib %s: %u of 256 wrong\n", wn, bad);
+                    check(!bad, [NSString stringWithFormat:@"dylib %s: %u wrong", wn, bad]);
                 }
             }
         }

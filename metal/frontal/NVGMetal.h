@@ -57,20 +57,34 @@ void NVGMTLCompileUnlock(void);
 @property (nonatomic, readonly) struct nvg_buffer *core;
 @end
 
+@class NVGMTLLibrary;
 @interface NVGMTLFunction : NSObject <MTLFunction>
+@property (nonatomic, readonly) NVGMTLLibrary *nvgLibrary;   /* the library it came from (nil: none) */
 @property (nonatomic, readonly) NSData *air;           /* the function's wrapped AIR module (inside the library's data) */
 @property (nonatomic, readonly) NSString *fcArgument;  /* air2nvvm --fc for its constant values, or nil */
 - (id)appleTwin;   /* Apple's function of the same container, for Apple's stitcher (nil: none) */
 @property (nonatomic, copy) MTLFunctionConstantValues *fcValues;   /* the constant values it was made with (its Apple twin's) */
 - (NVGMTLFunction *)copyWithAir:(NSData *)air;   /* the same function over other AIR (its linked module) */
 @end
-/* MTLLinkedFunctions' functions and privateFunctions linked into f's AIR (air2nvvm_link): f itself when there are none,
- * nil with *error when they cannot be linked (NVGMTLPipelineCache.m) */
-NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSError **error);
+/* MTLLinkedFunctions' functions and privateFunctions, and every function of the dynamic libraries it imports from
+ * (preloaded: the descriptor's preloadedLibraries; plus those its library was compiled against), linked into f's AIR
+ * (air2nvvm_link): f itself when there are none, nil with *error when they cannot be linked (NVGMTLPipelineCache.m) */
+NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSArray *preloaded, NSError **error);
 
 @interface NVGMTLLibrary : NSObject <MTLLibrary>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device data:(NSData *)data error:(NSError **)error;
 @property (nonatomic, strong) id appleLibrary;   /* set by newLibraryWithSource:, else made when first asked */
+@property (nonatomic, readonly) NSData *data;     /* the container */
+@property (nonatomic, copy) NSString *nvgInstallName;   /* a dynamic library's (the compile options', or its URL) */
+@property (nonatomic, copy) NSArray *dynamicLibraries;  /* NVGMTLDynamicLibrary: those it was compiled against */
+- (NSArray<NSData *> *)allFunctionAIR;            /* the AIR module of every function in it, any kind */
+@end
+
+/* MTLDynamicLibrary: a library of type Dynamic. Its functions are linked statically into each pipeline that imports
+ * from it (NVGMTLLinkFunction), so it is the library itself and its install name (NVGMTLArguments.m) */
+@interface NVGMTLDynamicLibrary : NSObject <MTLDynamicLibrary>
+- (instancetype)initWithDevice:(id<MTLDevice>)device library:(NVGMTLLibrary *)library;
+@property (nonatomic, readonly) NVGMTLLibrary *library;
 @end
 
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>

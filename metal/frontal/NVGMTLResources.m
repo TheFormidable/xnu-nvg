@@ -199,6 +199,7 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     return self;
 }
 - (void)setLibrary:(NVGMTLLibrary *)library { _library = library; }
+- (NVGMTLLibrary *)nvgLibrary { return _library; }
 - (NVGMTLFunction *)copyWithAir:(NSData *)air
 {
     NVGMTLFunction *c = [[NVGMTLFunction alloc] initWithDevice:_device name:_name type:_type air:air fc:_fc];
@@ -303,6 +304,7 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     id _appleLibrary;
 }
 @synthesize label = _label;
+@synthesize data = _data;
 - (void)setAppleLibrary:(id)a { @synchronized (self) { _appleLibrary = a; } }
 - (id)appleLibrary
 {
@@ -337,8 +339,20 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
 - (void)dealloc { nvg_mtlb_free(&_m); }
 - (id<MTLDevice>)device { return _device; }
 - (NSArray<NSString *> *)functionNames { return _names; }
-- (MTLLibraryType)type { return MTLLibraryTypeExecutable; }
-- (NSString *)installName { return nil; }
+/* the container header's file type (byte 10): 2 is a dynamic library */
+- (MTLLibraryType)type
+{
+    const uint8_t *h = _data.bytes;
+    return _data.length > 10 && h[10] == 2 ? MTLLibraryTypeDynamic : MTLLibraryTypeExecutable;
+}
+- (NSString *)installName { return self.type == MTLLibraryTypeDynamic ? _nvgInstallName : nil; }
+- (NSArray<NSData *> *)allFunctionAIR
+{
+    NSMutableArray *a = [NSMutableArray arrayWithCapacity:_m.count];
+    for (uint32_t i = 0; i < _m.count; i++)
+        [a addObject:[_data subdataWithRange:NSMakeRange((NSUInteger)(_m.fn[i].air - (const uint8_t *)_data.bytes), _m.fn[i].air_size)]];
+    return a;
+}
 - (id<MTLFunction>)functionNamed:(NSString *)name fc:(NSString *)fc
 {
     const struct nvg_mtlb_function *f = nvg_mtlb_find(&_m, name.UTF8String);

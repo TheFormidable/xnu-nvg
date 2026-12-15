@@ -624,8 +624,13 @@ static uint32_t storage_of(MTLResourceOptions o)
 { if (error) *error = nil;
     NSString *refused = NVGMTLCompileOptionsRefusal(options);
     if (refused) { if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithSource: %@", refused); return nil; }
+    /* the dynamic libraries it links (M6) are not handed to Apple's compiler: their functions stay extern declarations
+     * (as MTLLinkedFunctions' are) and are linked in at pipeline creation (NVGMTLLinkFunction) */
+    NSArray *dylibs = options.libraries;
+    MTLCompileOptions *o = options;
+    if (dylibs.count) { o = [options copy]; o.libraries = nil; }
     struct objc_super sup = { self, [MTLIOAccelDevice class] };
-    id apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, source, options, error);
+    id apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, source, o, error);
     if (!apple) return nil;
     SEL s = sel_registerName("libraryDataContents");
     if (![apple respondsToSelector:s]) {
@@ -639,6 +644,8 @@ static uint32_t storage_of(MTLResourceOptions o)
     }
     NVGMTLLibrary *lib = [[NVGMTLLibrary alloc] initWithDevice:self data:container error:error];
     lib.appleLibrary = apple;   /* its reflection (CoreImage's CIKL kernels read arguments / returnType) */
+    lib.dynamicLibraries = dylibs;
+    if (options.libraryType == MTLLibraryTypeDynamic) lib.nvgInstallName = options.installName;
     return lib;
 }
 - (void)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options completionHandler:(MTLNewLibraryCompletionHandler)handler
@@ -713,7 +720,7 @@ static uint32_t storage_of(MTLResourceOptions o)
     /* the descriptor's binary archives first (package 7), then the app cache */
     NVGMTLArchiveScope as;
     if (!NVGMTLArchiveScopeBegin(&as, self, desc.binaryArchives, options, error)) return nil;
-    NVGMTLFunction *lf = NVGMTLLinkFunction((NVGMTLFunction *)f, desc.linkedFunctions, error);
+    NVGMTLFunction *lf = NVGMTLLinkFunction((NVGMTLFunction *)f, desc.linkedFunctions, desc.preloadedLibraries, error);
     id<MTLComputePipelineState> p = lf ? NVGMTLMakeComputePipelineStageIn(self, lf, desc.label, desc.maxTotalThreadsPerThreadgroup, si, error) : nil;
     NVGMTLArchiveScopeEnd(&as);
     if (p) ((NVGMTLComputePipelineState *)p).supportIndirectCommandBuffers = desc.supportIndirectCommandBuffers;
