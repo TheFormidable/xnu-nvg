@@ -11,6 +11,14 @@
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
 #include "nvg_texture_fmt.h"
+#import <IOSurface/IOSurface.h>
+
+/* MTLSharedTextureHandle SPI (as Apple's drivers use it): made over an IOSurface, read back from it */
+@interface MTLSharedTextureHandle (NVGMTLSPI)
+- (instancetype)initWithIOSurface:(IOSurfaceRef)surface label:(NSString *)label;
+- (IOSurfaceRef)ioSurface;
+- (MTLPixelFormat)pixelFormat;
+@end
 #if defined(__has_include)
 #if __has_include("NVGMTLRender.h")
 #import "NVGMTLRender.h"
@@ -35,7 +43,11 @@ static uint32_t storage_mode(MTLStorageMode m)
     case MTLStorageModeShared: return NVG_STORAGE_SHARED;
     case MTLStorageModeManaged: return NVG_STORAGE_MANAGED;
     case MTLStorageModePrivate: return NVG_STORAGE_PRIVATE;
-    default: return 3;   /* Memoryless: nvg_texfmt_check refuses it with the reason */
+    /* Memoryless (an app that asks for it where Apple GPUs keep it in tile memory): a Private image, as the reference does;
+     * its contents are never read back by a correct app, so nothing tells the two apart. supportsMemorylessRenderTargets
+     * stays NO (no tile memory to save) */
+    case MTLStorageModeMemoryless: return NVG_STORAGE_PRIVATE;
+    default: return 3;   /* unknown: nvg_texfmt_check refuses it with the reason */
     }
 }
 
@@ -234,7 +246,15 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
     return [self newTextureViewWithPixelFormat:pf textureType:_desc.textureType levels:NSMakeRange(0, _desc.mipmapLevelCount)
                                         slices:NSMakeRange(0, slices)];
 }
-- (MTLSharedTextureHandle *)newSharedTextureHandle { NVGMTLLog("shared texture handles are not supported"); return nil; }
+- (MTLSharedTextureHandle *)newSharedTextureHandle
+{
+    /* only a texture over an IOSurface can be shared (newSharedTextureWithDescriptor: makes them so) */
+    IOSurfaceRef s = [self iosurface];   /* NULL here; the IOSurface subclass (NVGMTLSurfaceTexture) answers its own */
+    if (!s || self.parentTexture) { NVGMTLLog("newSharedTextureHandle: not a shared texture (no IOSurface of its own)"); return nil; }
+    if (![MTLSharedTextureHandle instancesRespondToSelector:@selector(initWithIOSurface:label:)]) {
+        NVGMTLLog("newSharedTextureHandle: this Metal has no -[MTLSharedTextureHandle initWithIOSurface:label:]"); return nil; }
+    return [[MTLSharedTextureHandle alloc] initWithIOSurface:s label:self.label];
+}
 - (id<MTLTexture>)remoteStorageTexture { return nil; }
 - (id<MTLTexture>)newRemoteTextureViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 @end
@@ -470,13 +490,53 @@ static id<MTLTexture> texture_on_buffer(id<MTLBuffer> buffer, struct nvg_buffer 
              return nil; }
     return [[NVGMTLTexture alloc] initWithDevice:self texture:t descriptor:d];
 }
+/* Shared textures (cross-process, audit 15-dic M4): as on Apple's drivers, the texture lives in an IOSurface (the
+ * surface's VRAM through NVGA, the same import as WindowServer's textures), and its handle carries the surface. Only
+ * 2D, one level, one slice, one sample, uncompressed formats: what an IOSurface can describe. */
+static NSDictionary *shared_surface_props(MTLTextureDescriptor *d, const char **why)
+{
+    struct nvg_texfmt f;
+    if (d.textureType != MTLTextureType2D || d.mipmapLevelCount != 1 || d.arrayLength != 1 || d.sampleCount != 1 ||
+        d.depth != 1) { *why = "only 2D, one level, one slice, one sample"; return nil; }
+    if (nvg_texfmt_get((uint32_t)d.pixelFormat, &f) || f.block_w != 1 || f.block_h != 1 || !f.bytes_per_block ||
+        (f.flags & (NVG_TEXFMT_COMPRESSED | NVG_TEXFMT_STORED_AS))) { *why = "a pixel format an IOSurface cannot hold"; return nil; }
+    if (!d.width || !d.height || d.width > 16384 || d.height > 16384) { *why = "size"; return nil; }
+    size_t row = IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, (size_t)d.width * f.bytes_per_block);
+    size_t alloc = IOSurfaceAlignProperty(kIOSurfaceAllocSize, row * (size_t)d.height);
+    return @{ (__bridge NSString *)kIOSurfaceWidth: @(d.width), (__bridge NSString *)kIOSurfaceHeight: @(d.height),
+              (__bridge NSString *)kIOSurfaceBytesPerElement: @(f.bytes_per_block), (__bridge NSString *)kIOSurfaceBytesPerRow: @(row),
+              (__bridge NSString *)kIOSurfaceAllocSize: @(alloc) };
+}
+- (NSDictionary *)copyIOSurfaceSharedTextureProperties:(MTLTextureDescriptor *)d
+{
+    const char *why = "";
+    NSDictionary *p = d ? shared_surface_props(d, &why) : nil;
+    if (!p) NVGMTLLog("copyIOSurfaceSharedTextureProperties: %s", why);
+    return p;
+}
 - (id<MTLTexture>)newSharedTextureWithDescriptor:(MTLTextureDescriptor *)d
 {
-    (void)d; NVGMTLLog("shared textures (cross-process) are not supported"); return nil;
+    const char *why = "no descriptor";
+    NSDictionary *p = d ? shared_surface_props(d, &why) : nil;
+    if (!p) { NVGMTLLog("newSharedTextureWithDescriptor refused: %s", why); return nil; }
+    IOSurfaceRef s = IOSurfaceCreate((__bridge CFDictionaryRef)p);
+    if (!s) { NVGMTLLog("newSharedTextureWithDescriptor: IOSurfaceCreate failed"); return nil; }
+    id<MTLTexture> t = [self newTextureWithDescriptor:d iosurface:s plane:0];
+    CFRelease(s);
+    return t;
 }
 - (id<MTLTexture>)newSharedTextureWithHandle:(MTLSharedTextureHandle *)h
 {
-    (void)h; NVGMTLLog("shared texture handles are not supported"); return nil;
+    IOSurfaceRef s = NULL;
+    if (h && [h respondsToSelector:@selector(ioSurface)]) s = [h ioSurface];
+    if (!s) { NVGMTLLog("newSharedTextureWithHandle: the handle carries no IOSurface"); return nil; }
+    MTLPixelFormat pf = MTLPixelFormatBGRA8Unorm;
+    if ([h respondsToSelector:@selector(pixelFormat)]) pf = [h pixelFormat];
+    MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:pf width:IOSurfaceGetWidth(s)
+                                                                                height:IOSurfaceGetHeight(s) mipmapped:NO];
+    d.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget;
+    d.storageMode = MTLStorageModeShared;
+    return [self newTextureWithDescriptor:d iosurface:s plane:0];
 }
 
 - (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)m
@@ -830,6 +890,26 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 {
     for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s[i], lo[i], hi[i], r.location + i);
 }
+/* the mesh stage reads set 0 as the vertex stage does (nvg_device's mesh_layout; the two never share a pipeline) */
+- (void)setMeshTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t, i); }
+- (void)setMeshTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t[i], r.location + i);
+}
+- (void)setMeshSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, i); }
+- (void)setMeshSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], r.location + i);
+}
+- (void)setMeshSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
+{
+    set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, lo, hi, i);
+}
+- (void)setMeshSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s lodMinClamps:(const float *)lo
+                lodMaxClamps:(const float *)hi withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], lo[i], hi[i], r.location + i);
+}
 @end
 #endif
 
@@ -957,8 +1037,8 @@ static NVGMTLStaticSamplers *static_samplers(NVGMTLDevice *device, NVGMTLFunctio
     const char *fc = f.fcArgument.UTF8String;
     /* --link-auto: a vertex or fragment function's varyings need locations to translate; only the sampler entries of
      * the reflection are read here, so whichever locations air2nvvm picks do not matter (nvg_shader links for real) */
-    const char *argv[7] = { "--entry", f.name.UTF8String, "--link-auto", "--heap-index", "raw" };   /* NVGMetal's heap (as nvg_shader) */
-    int argc = 5;
+    const char *argv[8] = { "--entry", f.name.UTF8String, "--link-auto", "--heap-index", "raw", "--info-local" };   /* NVGMetal's heap (as nvg_shader) */
+    int argc = 6;   /* --info-local: a mesh/object threadgroup size comes with the draw */
     if (fc) { argv[argc++] = "--fc"; argv[argc++] = fc; }
     struct air2nvvm_out o;
     int r = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);

@@ -104,6 +104,8 @@ int   nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p);  /* 0, -NVXNU_EINVAL (other ab
 #define NVXNU_LOG_RING 65536u
 void  nvxnu_log_ring_put(const char *text);
 unsigned int nvxnu_log_ring_copy(char *buf, unsigned int size);
+/* Xids the RM printed (count, last number and its uptime) and log lines kept from IOLog by the pacing */
+void nvxnu_log_xid(unsigned long long *total, unsigned int *last, unsigned long long *last_ns, unsigned long long *dropped);
 
 #ifdef __cplusplus
 }

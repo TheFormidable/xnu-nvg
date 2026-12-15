@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+// Host test of nvg_render's mesh pipelines (test_render.c t_mesh): a stand-in for a Metal mesh function air2nvvm builds against
+// the graphics layout with the mesh stage (NVG_MESH=1): [[buffer(n)]] = entry n of set 0's address table, as a vertex function's.
+// One triangle from [[buffer(0)]] (float4 position + float4 color per vertex). Regenerate test_render_mesh_spv.h: sh gen_render_spv.sh
+#version 460
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 3) in;   // the test checks the size its build got; the loop below covers any size
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer F32 { float v[]; };
+layout(set = 0, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+layout(location = 0) out vec4 v_col[];
+
+uint64_t entry(uint n) {
+    uvec4 q = table.a[n >> 1];
+    uvec2 h = (n & 1u) == 0u ? q.xy : q.zw;
+    return packUint2x32(h);
+}
+
+void main() {
+    SetMeshOutputsEXT(3, 1);
+    F32 t = F32(entry(0));
+    for (uint i = gl_LocalInvocationIndex; i < 3u; i += gl_WorkGroupSize.x) {
+        gl_MeshVerticesEXT[i].gl_Position = vec4(t.v[i * 8u], t.v[i * 8u + 1u], t.v[i * 8u + 2u], 1.0);
+        v_col[i] = vec4(t.v[i * 8u + 4u], t.v[i * 8u + 5u], t.v[i * 8u + 6u], t.v[i * 8u + 7u]);
+    }
+    if (gl_LocalInvocationIndex == 0u) gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0, 1, 2);
+}

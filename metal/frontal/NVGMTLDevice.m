@@ -17,6 +17,7 @@
 #include <unistd.h>
 #include "nvg_frontal.h"
 #include "nvg_shader_cache.h"
+#include "builtin/nvg_vis_sum_air.h"
 
 void NVGMTLLog(const char *fmt, ...)
 {
@@ -93,6 +94,7 @@ static NSString *key_cache_path(void)
     BOOL _hasCacheId;
     uint64_t _registryID;                 /* the accelerator's IORegistry entry id, 0 when the port did not give one */
     NVGMTLArchitecture *_arch;
+    struct nvg_kernel *_visSum; void *_visSumSrc;   /* nvg_vis_sum (NVGMTLBuiltinKernelCreate), for the core */
 }
 
 /* Metal's device list (MTLCopyAllDevices -> MTLIOAccelService -> MTLAddDevice, the path of every AppKit window) asserts
@@ -412,6 +414,11 @@ static void nvg_crash_log(void)
         _core = NULL;
         return nil;
     }
+    /* a Private visibility buffer's accumulated offsets are summed by this kernel (nvg_render.c); without the measured
+     * compute layout there is none and that case stays refused with its reason */
+    if (_f.compute_layout &&
+        (_visSum = NVGMTLBuiltinKernelCreate(self, nvg_vis_sum_air, sizeof nvg_vis_sum_air, NVG_VIS_SUM_ENTRY, &_visSumSrc)))
+        nvg_device_set_vis_sum_kernel(_core, _visSum);
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
     _arch = [[NVGMTLArchitecture alloc] initWithName:_name];
@@ -436,6 +443,8 @@ static void nvg_crash_log(void)
 
 - (void)dealloc
 {
+    if (_core) nvg_device_set_vis_sum_kernel(_core, NULL);
+    NVGMTLBuiltinKernelDestroy(self, _visSum, _visSumSrc);
     nvg_frontal_close(&_f);
     nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
 }
@@ -485,7 +494,7 @@ static void nvg_crash_log(void)
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
 /* SPI that new_compositor reads (P6, README-caps.md): answered here instead of from Apple's featureProfile/initLimits
  * tables, so nothing the base class assumes for its own GPUs reaches WindowServer */
-- (BOOL)supportsMemorylessRenderTargets { return NO; }   /* claim MEMORYLESS is OFF; nvg_texfmt_check refuses it */
+- (BOOL)supportsMemorylessRenderTargets { return NO; }   /* claim MEMORYLESS is OFF; such textures and heaps are Private (NVGMTLTextures.m storage_mode) */
 - (BOOL)supportsYCBCRFormats12 { return NO; }            /* the textures package imports 8-bit 420v/420f planes only */
 - (BOOL)supportPriorityBand { return NO; }               /* no queue priority bands on the NVGA command path */
 - (uint64_t)peerGroupID { return 0; }                    /* no peer group: one discrete GPU */
@@ -531,9 +540,29 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options
 {
     uint32_t st = storage_of(options);
-    if (st == NVG_STORAGE_PRIVATE) {   /* Metal allows it; the copy needs a GPU transfer, which M3 does not do here */
-        NVGMTLLog("newBufferWithBytes into a Private buffer is not supported yet");
-        return nil;
+    if (st == NVG_STORAGE_PRIVATE) {
+        /* Metal allows it (audit 15-dic M16): the bytes go through a Shared staging buffer and one blit on a queue of
+         * the device's own, waited here, so the buffer holds them when it is returned, as on Apple's drivers */
+        if (!bytes || !length) return nil;
+        id<MTLBuffer> dst = [self newBufferWithLength:length options:options];
+        id<MTLBuffer> src = dst ? [self newBufferWithBytes:bytes length:length options:MTLResourceStorageModeShared] : nil;
+        if (!src) { NVGMTLLog("newBufferWithBytes (Private, %lu B): no buffer", (unsigned long)length); return nil; }
+        static id<MTLCommandQueue> q; static dispatch_once_t once; static NVGMTLDevice *qdev;
+        dispatch_once(&once, ^{ q = [self newCommandQueue]; qdev = self; });
+        id<MTLCommandQueue> use = qdev == self ? q : [self newCommandQueue];
+        id<MTLCommandBuffer> cb = [use commandBuffer];
+        id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
+        if (!cb || !e) { NVGMTLLog("newBufferWithBytes (Private): no command buffer"); return nil; }
+        [e copyFromBuffer:src sourceOffset:0 toBuffer:dst destinationOffset:0 size:length];
+        [e endEncoding];
+        [cb commit];
+        [cb waitUntilCompleted];
+        if (cb.status != MTLCommandBufferStatusCompleted) {
+            NVGMTLLog("newBufferWithBytes (Private, %lu B): the copy failed: %s", (unsigned long)length,
+                      cb.error.localizedDescription.UTF8String ?: "?");
+            return nil;
+        }
+        return dst;
     }
     NVGMTLBuffer *b = (NVGMTLBuffer *)[self newBufferWithLength:length options:options];
     if (b) memcpy(b.contents, bytes, length);

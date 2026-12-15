@@ -151,6 +151,35 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
                         dst->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies);
 }
 
+/* one aspect (depth or stencil) of a level and slice between a texture that has only it and one that has both (the
+ * stand-in of a pass whose depth and stencil are different textures, nvg_render_begin). Vulkan copies images only between
+ * size-compatible formats, so the aspect goes through `via` (at least width * height * 4 bytes, the caller keeps it until
+ * the command buffer completes): image to buffer with that aspect, buffer to image */
+void nvg_blit_copy_aspect(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip, struct nvg_texture *dst,
+                          uint32_t dst_slice, uint32_t dst_mip, int stencil, uint32_t width, uint32_t height, const struct nvg_buffer *via)
+{
+    struct tdev *td;
+    if (c->error || !(td = tdc(c))) return;
+    if (!src || !dst || !via || src->image == dst->image) { nvg_cmd_fail(c, -1, "aspect copy needs two textures and a buffer"); return; }
+    nvg_tex_pin(c, src); nvg_tex_pin(c, dst);
+    const VkImageAspectFlags as = stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (!(nvg_tex_aspect(src) & as) || !(nvg_tex_aspect(dst) & as)) { nvg_cmd_fail(c, -1, "aspect copy: a texture without that aspect"); return; }
+    if (!width || !height) return;
+    if (via->length < (uint64_t)width * height * 4) { nvg_cmd_fail(c, -1, "aspect copy: the buffer is too small"); return; }
+    struct nvg_hz_use u[2] = {
+        nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+        { via->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    if (nvg_cmd_point(c, u, 2)) return;
+    VkBufferImageCopy r = { 0, 0, 0, { as, nvg_tex_mip(src, src_mip), nvg_tex_layer(src, src_slice), 1 }, { 0, 0, 0 }, { width, height, 1 } };
+    td->vk.CmdCopyImageToBuffer(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, via->buffer, 1, &r);
+    struct nvg_hz_use w[2] = {
+        { via->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 },
+        nvg_texture_use(dst, dst_mip, 1, dst_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+    if (nvg_cmd_point(c, w, 2)) return;
+    r.imageSubresource = (VkImageSubresourceLayers){ as, nvg_tex_mip(dst, dst_mip), nvg_tex_layer(dst, dst_slice), 1 };
+    td->vk.CmdCopyBufferToImage(nvg_cb_vk(c->cb), via->buffer, dst->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+}
+
 void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struct nvg_texture *dst)
 {
     struct tdev *td;
@@ -312,6 +341,8 @@ struct tstage {
     struct nvg_texture *tex[NVG_BIND_TEXTURE_COUNT];
     const struct nvg_sampler *smp[NVG_BIND_SAMPLER_COUNT];
     uint32_t ntex, nsmp;              /* one past the highest bound index */
+    uint32_t nlv;                     /* bound textures with storage views of several levels (nvg_texture_levels_table) */
+    uint32_t lv_gen;                  /* changes whenever one of those is bound or unbound */
 };
 struct tcmd {
     struct tstage st[NVG_LAYOUT_STAGES];
@@ -349,6 +380,9 @@ void nvg_stage_set_texture(struct nvg_cmd *c, int stage, uint32_t index, struct 
     struct tcmd *s = tcmd(c, t != NULL);
     if (!s) return;
     struct tstage *st = &s->st[stage];
+    const int was = st->tex[index] && tpkg(st->tex[index])->nslv && tpkg(st->tex[index])->heap_index;
+    const int now = t && tpkg(t)->nslv && tpkg(t)->heap_index;
+    if (was || now) { st->nlv += now - was; st->lv_gen++; }
     st->tex[index] = t;
     if (t && index >= st->ntex) st->ntex = index + 1;
     while (st->ntex && !st->tex[st->ntex - 1]) st->ntex--;
@@ -384,6 +418,31 @@ void nvg_cmd_keep_sampler(struct nvg_cmd *c, struct nvg_sampler *sm)
     }
     s->kept[s->nkept++] = sm;
 }
+/* The levels table: when the stage has a storage texture with several levels bound, a generation that changes with those
+ * bindings (0 when it has none), and the upload of the table, the heap index of each slot's texture (u32 per texture
+ * slot, 0 = none), whose GPU address goes in address-table entry 31: a shader that picks a storage texture's level by its
+ * lod reads it there (air2nvvm). */
+uint32_t nvg_texture_levels_gen(struct nvg_cmd *c, int stage)
+{
+    struct tcmd *s = tcmd(c, 0);
+    if (!s || stage < 0 || stage >= NVG_LAYOUT_STAGES || !s->st[stage].nlv) return 0;
+    return s->st[stage].lv_gen | 1u;
+}
+int nvg_texture_levels_table(struct nvg_cmd *c, int stage, uint64_t *addr)
+{
+    *addr = 0;
+    struct tcmd *s = tcmd(c, 0);
+    if (!s || stage < 0 || stage >= NVG_LAYOUT_STAGES || !s->st[stage].nlv) return 0;
+    const struct tstage *st = &s->st[stage];
+    void *cpu; VkBuffer b; uint64_t off; VkDeviceAddress a = 0;
+    int r = nvg_cmd_upload(c, 4 * NVG_BIND_TEXTURE_COUNT, 16, &cpu, &b, &off, &a);
+    if (r) { nvg_cmd_fail(c, r, "upload memory for the levels table: %d", r); return -1; }
+    uint32_t *w = cpu;
+    for (uint32_t i = 0; i < NVG_BIND_TEXTURE_COUNT; i++) w[i] = i < st->ntex && st->tex[i] ? tpkg(st->tex[i])->heap_index : 0;
+    *addr = a;
+    return 0;
+}
+
 void nvg_compute_set_texture(struct nvg_cmd *c, uint32_t index, struct nvg_texture *t)
 {
     nvg_stage_set_texture(c, NVG_LAYOUT_COMPUTE, index, t);

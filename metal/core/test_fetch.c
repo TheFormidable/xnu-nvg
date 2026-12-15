@@ -43,6 +43,7 @@ static VkResult build(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const s
     if (r) snprintf(why, why_len, "vkCreateGraphicsPipelines %d", r);
     return r;
 }
+static uint32_t split_depth;   /* t_split_ds: the next pipeline renders to Depth32Float + Stencil8 */
 static struct nvg_render_pipeline *mk_pipeline(VkShaderModule *frag, uint32_t fetch_mask, uint8_t slot)
 {
     struct nvg_render_pipeline_desc p;
@@ -56,6 +57,7 @@ static struct nvg_render_pipeline *mk_pipeline(VkShaderModule *frag, uint32_t fe
     p.layout[0] = (struct nvg_vertex_layout_desc){ 32, NVG_STEP_PER_VERTEX, 1 };
     p.layout[1] = (struct nvg_vertex_layout_desc){ 8, NVG_STEP_CONSTANT, 0 };
     p.fetch_mask = fetch_mask;
+    if (split_depth) { p.depth_format = 252; p.stencil_format = 253; }
     memset(p.fetch_slot, 0, sizeof p.fetch_slot);
     p.fetch_slot[0] = slot; p.fetch_slot[1] = (uint8_t)(slot + 1);
     struct nvg_render_pipeline *rp = NULL;
@@ -113,6 +115,48 @@ static void rec_pass(struct nvg_cmd *c, void *arg)
     nvg_render_end(c);
 }
 struct fill { struct nvg_texture *t; struct nvg_buffer *b; };
+
+/* depth and stencil in two textures (Depth32Float + Stencil8): one stand-in; what each pass loads and stores is its own */
+struct split { struct scene *s; struct nvg_render_pipeline *p; struct nvg_texture *dt, *st; struct nvg_buffer *db, *sb; int second; };
+static void rec_split(struct nvg_cmd *c, void *arg)
+{
+    struct split *k = arg;
+    struct nvg_render_pass_desc pd;
+    memset(&pd, 0, sizeof pd);
+    pd.color[0].texture = k->s->rt; pd.color[0].load = NVG_LOAD_CLEAR; pd.color[0].store = NVG_STORE_STORE; pd.color[0].clear[3] = 1;
+    pd.depth.texture = k->dt; pd.depth.store = NVG_STORE_STORE;
+    pd.stencil.texture = k->st; pd.stencil.store = NVG_STORE_STORE;
+    if (k->second) { pd.depth.load = NVG_LOAD_LOAD; pd.stencil.load = NVG_LOAD_LOAD; }
+    else { pd.depth.load = NVG_LOAD_CLEAR; pd.depth.clear[0] = 0.25; pd.stencil.load = NVG_LOAD_CLEAR; pd.stencil.clear_stencil = 7; }
+    char why[256];
+    if (nvg_render_begin(c, &pd, why, sizeof why)) DIE("render begin (split): %s", why);
+    nvg_render_set_viewport(c, 0, 0, W, H, 0, 1);
+    nvg_render_set_pipeline(c, k->p);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, k->s->zero, 0);
+    nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, &SCALE, sizeof SCALE);
+    nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, RED, sizeof RED);
+    struct nvg_depth_stencil_desc ds;
+    nvg_depth_stencil_default(&ds);
+    ds.front_enabled = ds.back_enabled = 1;
+    if (!k->second) {   /* the left half: depth 0.5, stencil 9 */
+        ds.depth_compare = 7; ds.depth_write = 1;
+        ds.front.compare = ds.back.compare = 7; ds.front.pass = ds.back.pass = 2;   /* Always, Replace */
+        nvg_render_set_stencil_ref(c, 9, 9);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, k->s->vb, 0);
+    } else {            /* everywhere: where the depth loaded is below 0.5 and the stencil 7, depth 0.5 and stencil 8 */
+        ds.depth_compare = 4; ds.depth_write = 1;                                      /* Greater */
+        ds.front.compare = ds.back.compare = 2; ds.front.pass = ds.back.pass = 3;      /* Equal, IncrementClamp */
+        nvg_render_set_stencil_ref(c, 7, 7);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, k->s->vb, 6 * 32);
+    }
+    nvg_render_set_depth_stencil(c, &ds);
+    if (nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0)) DIE("draw (split): %s", nvg_cmd_error_text(c));
+    nvg_render_end(c);
+    const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { W, H, 1 };
+    nvg_blit_texture_to_buffer(c, k->dt, 0, 0, o, sz, k->db, 0, W * 4, W * H * 4);
+    nvg_blit_texture_to_buffer(c, k->st, 0, 0, o, sz, k->sb, 0, W, W * H);
+    nvg_blit_texture_to_buffer(c, k->s->rt, 0, 0, o, sz, k->s->px, 0, W * 4, W * H * 4);
+}
 static void rec_read(struct nvg_cmd *c, void *arg)
 {
     struct fill *f = arg;
@@ -208,6 +252,28 @@ int main(void)
         CHECK(fl ? (local > 0 && copies == 0) : (copies > 0 && local == 0));
         printf("test_fetch: fetch %s (%llu draws by copies, %llu without)\n", fl ? "without copies" : "by copies",
                (unsigned long long)copies, (unsigned long long)local);
+    }
+    {   /* depth and stencil in two textures */
+        split_depth = 1;
+        struct split k = { &s, mk_pipeline(&color, 0, 0), NULL, NULL, NULL, NULL, 0 };
+        split_depth = 0;
+        struct nvg_texture_desc dd = { NVG_TEX_2D, 252, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE, 0 };
+        struct nvg_texture_desc sd = { NVG_TEX_2D, 253, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE, 0 };
+        if (nvg_texture_create(D, &dd, &k.dt, why, sizeof why) || nvg_texture_create(D, &sd, &k.st, why, sizeof why)) DIE("depth/stencil: %s", why);
+        if (nvg_buffer_create(D, W * H * 4, NVG_STORAGE_SHARED, &k.db) || nvg_buffer_create(D, W * H, NVG_STORAGE_SHARED, &k.sb)) DIE("buffers");
+        run_once(s.q, rec_split, &k);
+        const float *dv = k.db->contents; const uint8_t *sv = k.sb->contents;
+        CHECK(dv[32 * W + 8] == 0.5f && dv[32 * W + 56] == 0.25f);
+        CHECK(sv[32 * W + 8] == 9 && sv[32 * W + 56] == 7);
+        k.second = 1;
+        run_once(s.q, rec_split, &k);
+        CHECK(dv[32 * W + 8] == 0.5f && dv[32 * W + 56] == 0.5f);
+        CHECK(sv[32 * W + 8] == 9 && sv[32 * W + 56] == 8);
+        CHECK(near(px_at(&s, 8, 32), BGRA(0, 0, 0), 2) && near(px_at(&s, 56, 32), BGRA(255, 0, 0), 2));
+        printf("test_fetch: depth and stencil in two textures: %s\n", fails ? "FAIL" : "ok");
+        nvg_buffer_destroy(D, k.db); nvg_buffer_destroy(D, k.sb);
+        nvg_texture_destroy(D, k.dt); nvg_texture_destroy(D, k.st);
+        nvg_render_pipeline_destroy(D, k.p);
     }
     printf("test_fetch: %d checks, %d failures\n", checks, fails);
     nvg_buffer_destroy(D, s.vb); nvg_buffer_destroy(D, s.zero); nvg_buffer_destroy(D, s.px);

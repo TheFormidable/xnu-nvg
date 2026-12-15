@@ -1,0 +1,967 @@
+# shutdown_stall_2026-12-10-105347_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 10:53:43.227 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  2021s
+
+## [launchd-reboot] launchd [1] :: Thread 0xd906    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(10551)    Thread name "executing shutdown stall task"    100 samples (1
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [11043])
+
+## [launchd-reboot] launchd [1] :: Thread 0xda6a    DispatchQueue "com.apple.xpc.launchd.system-override"(10053)    Thread name "system shutdown has begun"    100 samples (1-1
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-113512_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 11:35:09.756 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  162s
+
+## [launchd-reboot] launchd [1] :: Thread 0x2659    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(5218)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [1361])
+
+## [launchd-reboot] launchd [1] :: Thread 0x2497    DispatchQueue "com.apple.xpc.launchd.system-override"(4777)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-123901_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 12:38:57.949 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  186s
+
+## [launchd-reboot] launchd [1] :: Thread 0x267c    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(5161)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [1340])
+
+## [launchd-reboot] launchd [1] :: Thread 0x248f    DispatchQueue "com.apple.xpc.launchd.system-override"(4727)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-130451_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 13:04:47.227 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  1251s
+
+## [launchd-reboot] launchd [1] :: Thread 0xb74d    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(7474)    Thread name "executing shutdown stall task"    101 samples (1-
+ 101 ??? (launchd + 50278) (sin binario para UUID)
+ 101 ??? (launchd + 282605) (sin binario para UUID)
+ 101 ??? (launchd + 288319) (sin binario para UUID)
+ 101 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 101 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [15244])
+
+## [launchd-reboot] launchd [1] :: Thread 0xb551    DispatchQueue "com.apple.xpc.launchd.system-override"(7022)    Thread name "system shutdown has begun"    101 samples (1-10
+ 101 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 101 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 101 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 101 system_override (in kernel) + 443  [kernel+7068011]
+ 101 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 101 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 101 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 101 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 101 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 101 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-133119_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 13:31:15.336 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  447s
+
+## [launchd-reboot] launchd [1] :: Thread 0x4b81    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(5878)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [4722])
+
+## [launchd-reboot] launchd [1] :: Thread 0x4b63    DispatchQueue "com.apple.xpc.launchd.system-override"(5433)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-145910_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 14:59:06.953 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  3464s
+
+## [blocked/ref] bash [750] :: Thread 0x18f2    DispatchQueue 140704462967608    47 samples (1-47)    priority 31 (base 31)
+  47 start + 3056 (dyld + 25904)
+  47 ??? (bash + 6311) (sin binario para UUID)
+  47 ??? (bash + 8549) (sin binario para UUID)
+  47 ??? (bash + 69119) (sin binario para UUID)
+  47 ??? (bash + 116420) (sin binario para UUID)
+  47 ??? (bash + 127074) (sin binario para UUID)
+  47 ??? (bash + 114903) (sin binario para UUID)
+  47 ??? (bash + 116420) (sin binario para UUID)
+  47 ??? (bash + 116557) (sin binario para UUID)
+  47 ??? (bash + 121566) (sin binario para UUID)
+  47 ??? (bash + 133892) (sin binario para UUID)
+  47 ??? (bash + 108298) (sin binario para UUID)
+  47 ??? (bash + 152676) (sin binario para UUID)
+  47 ??? (bash + 153376) (sin binario para UUID)
+  47 __wait4 + 10 (libsystem_kernel.dylib + 26762)
+  47 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on any child process)
+
+## [blocked/ref] disclaimer [661] :: Thread 0x1694    DispatchQueue "com.apple.main-thread"(1)    100 samples (1-100)    priority 31 (base 31)    cpu time <0.001s
+ 100 start + 3056 (dyld + 25904)
+  53 ??? (disclaimer + 2421) (sin binario para UUID)
+  53 __sigsuspend + 10 (libsystem_kernel.dylib + 47770)
+  53 0xffffff800082d380 (in kernel) + 0  [kernel+6476672]
+  47 __wait4 + 10 (libsystem_kernel.dylib + 26762)
+  47 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on claude (Claude Code) [662])
+
+## [blocked/ref] duetexpertd [22592] :: Thread 0x27564    DispatchQueue 170    2 samples (82-83)    priority 31 (base 31)    cpu time 0.004s
+   1 ??? (AppPredictionInternal + 2227284) (sin binario para UUID)
+   1 ??? (AppPredictionInternal + 2229094) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 578235) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 579312) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 1044005) (sin binario para UUID)
+   1 -[NSBlockPredicate evaluateWithObject:substitutionVariables:] + 192 (Foundation + 822715)
+   1 ??? (AppPredictionClient + 578620) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 24277) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 23809) (sin binario para UUID)
+   1 -[LSApplicationRecord initWithBundleIdentifier:fetchingPlaceholder:error:] + 41 (LaunchServices + 532774)
+   1 -[LSApplicationRecord _initWithNode:bundleIdentifier:placeholderBehavior:systemPlaceholder:itemID:forceInBundleContainer:context:error:] + 281 (LaunchServices + 540948)
+   1 LaunchServices::Database::Context::_get(_LSDServiceDomain*, unsigned long) + 93 (LaunchServices + 1874573)
+   1 _LSContextInitCommon(LSContext*, _LSDServiceDomain*, unsigned long, NSError* __autoreleasing*) + 1264 (LaunchServices + 971204)
+   1 _LSCopyServerStore + 2496 (LaunchServices + 62272)
+   1 _os_log_error_impl + 14 (libsystem_trace.dylib + 37559)
+   1 _os_log + 145 (libsystem_trace.dylib + 17313)
+   1 _os_log_impl_flatten_and_send + 2700 (libsystem_trace.dylib + 20056)
+   1 _os_log_fmt_flatten_object_impl + 148 (libsystem_trace.dylib + 59007)
+   1 _os_log_fmt_flatten_NSCF + 42 (libsystem_trace.dylib + 31813)
+   1 _NS_os_log_callback + 274 (Foundation + 131519)
+   1 -[NSError description] + 9 (Foundation + 365520)
+   1 _CFErrorCreateDebugDescription + 78 (CoreFoundation + 627874)
+   1 _CFErrorFormatDebugDescriptionAux + 596 (CoreFoundation + 628503)
+   1 CFStringAppendFormat + 184 (CoreFoundation + 612596)
+   1 CFStringAppendFormatAndArguments + 132 (CoreFoundation + 612760)
+   1 __CFStringAppendFormatCore + 1197 (CoreFoundation + 176567)
+   1 hndl_allintrs (in kernel) + 154  [kernel+518810]
+   1 interrupt (in kernel) + 193  [kernel+2419521]
+   1 lapic_interrupt (in kernel) + 74  [kernel+2462170]
+   1 sync_iss_to_iks (in kernel) + 195  [kernel+2422947] (running)
+
+## [blocked/ref] git [751] :: Thread 0x18f8    DispatchQueue "com.apple.main-thread"(1)    47 samples (1-47)    priority 31 (base 31)
+  47 start + 3056 (dyld + 25904)
+  47 main + 32 (git + 851564)
+  47 cmd_main + 431 (git + 2993)
+  47 handle_builtin + 323 (git + 5534)
+  47 run_builtin + 414 (git + 8388)
+  47 cmd_fsmonitor__daemon + 2708 (git + 321758)
+  47 ipc_server_await + 25 (git + 2342074)
+  47 __ulock_wait + 10 (libsystem_kernel.dylib + 8982)
+  47 0xffffff800085bed0 (in kernel) + 0  [kernel+6667984] (blocked by turnstile waiting for git [751] thread 0x18fd)
+
+## [launchd-reboot] launchd [1] :: Thread 0x27522    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(11797)    Thread name "executing shutdown stall task"    100 samples (
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [64044])
+
+## [launchd-reboot] launchd [1] :: Thread 0x27447    DispatchQueue "com.apple.xpc.launchd.system-override"(11324)    Thread name "system shutdown has begun"    100 samples (1-
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-152842_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 15:28:38.399 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  1459s
+
+## [launchd-reboot] launchd [1] :: Thread 0x119fe    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(7871)    Thread name "executing shutdown stall task"    100 samples (1
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [30239])
+
+## [launchd-reboot] launchd [1] :: Thread 0x11a3f    DispatchQueue "com.apple.xpc.launchd.system-override"(7413)    Thread name "system shutdown has begun"    100 samples (1-1
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-10-180254_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-10 18:02:50.700 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  1036s
+
+## [blocked/ref] duetexpertd [2304] :: Thread 0x6e5e    DispatchQueue "com.apple.duetexpertcenter.AppPredictionExpert.AppLaunchHistory"(186)    3 samples (61-63)    priority 31 (b
+   1 -[BMStorePublisherManager _streamReaderWithRemoteName:] + 184 (BiomeStreams + 86847)
+   1 -[_PASLock runWithLockAcquired:] + 48 (ProactiveSupport + 11819)
+   1 -[_PASLock _runThenUnlock:] + 49 (ProactiveSupport + 333338)
+   1 __55-[BMStorePublisherManager _streamReaderWithRemoteName:]_block_invoke + 376 (BiomeStreams + 87368)
+   1 -[BMStorePublisherManager _createStreamReaderForRemoteName:eventDataClass:] + 126 (BiomeStreams + 87601)
+   1 -[BMStreamDatastoreReader initWithStream:config:eventDataClass:useCase:] + 146 (BiomeStorage + 150801)
+   1 -[BMStreamDatastore initWithStream:streamPath:permission:config:eventDataClass:useCase:] + 920 (BiomeStorage + 60458)
+   1 -[BMSegmentManager initWithDirectory:fileManager:permission:config:] + 670 (BiomeStorage + 156380)
+   1 -[_PASLock runWithLockAcquired:] + 48 (ProactiveSupport + 11819)
+   1 -[_PASLock _runThenUnlock:] + 49 (ProactiveSupport + 333338)
+   1 __68-[BMSegmentManager initWithDirectory:fileManager:permission:config:]_block_invoke.46 + 251 (BiomeStorage + 157075)
+   1 -[BMSegmentManager updateSegmentsWithGuardedDeviceLockStateData:] + 76 (BiomeStorage + 198798)
+   1 -[BMSegmentManager orderedSegmentsInDirectory:error:] + 116 (BiomeStorage + 162804)
+   1 -[BMFileManager contentsOfDirectoryAtPath:error:] + 122 (BiomeFoundation + 108578)
+   1 -[BMFileManager fileHandleForFileAtPath:flags:protection:error:] + 773 (BiomeFoundation + 111470)
+   1 -[BMCache cachedObjectWithKey:missHandler:] + 212 (BiomeFoundation + 57185)
+   1 -[BMCache cachedObjectWithKey:missHandler:] + 270 (BiomeFoundation + 57243)
+   1 __64-[BMFileManager fileHandleForFileAtPath:flags:protection:error:]_block_invoke + 67 (BiomeFoundation + 111812)
+   1 -[_BMXPCFileManager _fileHandleForFileAtPath:flags:protection:error:] + 545 (BiomeFoundation + 144196)
+   1 _CF_forwarding_prep_0 + 120 (CoreFoundation + 377368)
+   1 ___forwarding___ + 629 (CoreFoundation + 378146)
+   1 -[NSXPCConnection _sendInvocation:withProxy:] + 90 (Foundation + 109843)
+   1 -[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:] + 3187 (Foundation + 113045)
+   1 __88-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]_block_invoke_3 + 1196 (Foundation + 122178)
+   1 -[_BMXPCConnection _errorDescription] + 364 (BiomeFoundation + 120449)
+   1 +[NSString stringWithFormat:] + 153 (Foundation + 104875)
+   1 -[NSPlaceholderString initWithFormat:locale:arguments:] + 188 (Foundation + 46284)
+   1 _CFStringCreateWithFormatAndArgumentsAux2 + 28 (CoreFoundation + 175358)
+   1 _CFStringCreateWithFormatAndArgumentsReturningMetadata + 145 (CoreFoundation + 1406421)
+   1 __CFStringAppendFormatCore + 104 (CoreFoundation + 175474)
+
+## [blocked/ref] duetexpertd [2304] :: Thread 0x6e5a    DispatchQueue 187    3 samples (61-63)    priority 31 (base 31)    cpu time 0.009s
+   2 ??? (AppPredictionInternal + 2227175) (sin binario para UUID)
+   2 -[_PASQueueLock runWithLockAcquired:] + 108 (ProactiveSupport + 333781)
+   2 kevent_id + 10 (libsystem_kernel.dylib + 8910)
+   2 0xffffff80007ebb80 (in kernel) + 0  [kernel+6208384] (blocked by turnstile waiting for duetexpertd [2304] thread 0x6e5e)
+
+## [launchd-reboot] launchd [1] :: Thread 0x6cb5    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(7104)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [5857])
+
+## [launchd-reboot] launchd [1] :: Thread 0x63d5    DispatchQueue "com.apple.xpc.launchd.system-override"(6652)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-11-012621_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-11 01:26:18.506 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  308s
+
+## [launchd-reboot] launchd [1] :: Thread 0x2b49    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(5632)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [1386])
+
+## [launchd-reboot] launchd [1] :: Thread 0x2c53    DispatchQueue "com.apple.xpc.launchd.system-override"(5195)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-11-013349_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-11 01:33:44.958 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvga=1 nvgfb=1 nvgaccel=1 nvgadesk=1 xnvgbar1=0x7c00000000 
+Time Since Boot:  425s
+
+## [launchd-reboot] launchd [1] :: Thread 0x2e22    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(5984)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [1421])
+
+## [launchd-reboot] launchd [1] :: Thread 0x2d2a    DispatchQueue "com.apple.xpc.launchd.system-override"(5543)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [blocked/ref] mediaanalysisd [388] (suspended) (zombie) :: Thread 0xafc    100 samples (1-100)    priority 46 (base 31)
+ 100 return_from_trap (in kernel) + 141  [kernel+518461]
+ 100 ast_taken_user (in kernel) + 268  [kernel+912860]
+ 100 bsd_ast (in kernel) + 1015  [kernel+6468087]
+ 100 postsig_locked (in kernel) + 1143  [kernel+6466967]
+ 100 0xffffff8000808c81 (in kernel) + 529  [kernel+6327425]
+ 100 task_terminate_internal (in kernel) + 406  [kernel+1241526]
+ 100 ipc_space_terminate (in kernel) + 935  [kernel+862727]
+ 100 0xffffff80002c83ba (in kernel) + 42  [kernel+820154]
+ 100 0xffffff80003fe8f0 (in kernel) + 192  [kernel+2091248]
+ 100 iokit_client_died (in kernel) + 400  [kernel+8704928]
+ 100 NVGAUserClient::clientClose() (in NVGAccelerator) + 116  [NVGAccelerator+193188]
+ 100 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+ 100 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751] (suspended, blocked by turnstile with priority 92 waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] UIKitSystem [1411] :: Thread 0x33dd    DispatchQueue "com.apple.main-thread"(1)    100 samples (1-100)    priority 31 (base 31)
+ 100 start + 3056 (dyld + 25904)
+ 100 main + 754 (UIKitSystem + 13618)
+ 100 -[NSRunLoop(NSRunLoop) run] + 76 (Foundation + 898551)
+ 100 -[NSRunLoop(NSRunLoop) runMode:beforeDate:] + 216 (Foundation + 372771)
+ 100 CFRunLoopRunSpecific + 536 (CoreFoundation + 500530)
+ 100 __CFRunLoopRun + 2748 (CoreFoundation + 504869)
+ 100 __CFRunLoopDoSource1 + 543 (CoreFoundation + 509911)
+ 100 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__ + 41 (CoreFoundation + 510104)
+ 100 __CFMachPortPerform + 244 (CoreFoundation + 684105)
+ 100 eventPortHandler + 36 (UIKitSystem + 13700)
+ 100 SLEventCreateNextEvent + 11 (SkyLight + 1498607)
+ 100 SLSGetNextEventRecordInternal + 298 (SkyLight + 4033285)
+ 100 CGSSnarfAndDispatchDatagrams + 165 (SkyLight + 37600)
+ 100 mach_msg + 19 (libsystem_kernel.dylib + 3643)
+ 100 mach_msg_overwrite + 574 (libsystem_kernel.dylib + 31683)
+ 100 mach_msg2_trap + 10 (libsystem_kernel.dylib + 2890)
+ 100 ipc_mqueue_receive_continue (in kernel) + 0  [kernel+817472] (blocked by turnstile with priority 47 waiting for WindowServer [159] after 2 hops)
+
+## [blocked/ref] WindowServer [159] (suspended) (zombie) :: Thread 0x332    Thread name "ws_main_thread"    100 samples (1-100)    priority 92 (base 63)    cpu time 0.990s
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 exit (in kernel) + 24  [kernel+6326856]
+ 100 0xffffff8000808c81 (in kernel) + 529  [kernel+6327425]
+ 100 task_terminate_internal (in kernel) + 406  [kernel+1241526]
+ 100 ipc_space_terminate (in kernel) + 935  [kernel+862727]
+ 100 0xffffff80002c83ba (in kernel) + 42  [kernel+820154]
+ 100 0xffffff80003fe8f0 (in kernel) + 192  [kernel+2091248]
+ 100 iokit_client_died (in kernel) + 400  [kernel+8704928]
+ 100 NVGAUserClient::clientClose() (in NVGAccelerator) + 205  [NVGAccelerator+193277]
+ 100 a4_sweep(nvga_a4*, unsigned int, bool) (in NVGAccelerator) + 163  [NVGAccelerator+190803]
+ 100 nvga_cpu_lock (in NVGAccelerator) + 139  [NVGAccelerator+64283]
+ 100 pageoff (in NVGAccelerator) + 183  [NVGAccelerator+63431]
+ 100 a4_copy(void*, unsigned int, unsigned long long, unsigned long long, int) (in NVGAccelerator) + 151  [NVGAccelerator+199687]
+ 100 be_copy (in NVGAccelerator) + 755  [NVGAccelerator+180499]
+ 100 sys_copy(void*, unsigned long long, unsigned long long, void volatile*, unsigned long long, int) (in NVGAccelerator) + 99  [NVGAccelerator+199267]
+ 100 IOMemoryDescriptor::writeBytes(unsigned long long, void const*, unsigned long long) (in kernel) + 434  [kernel+8529570]
+ 100 _bcopy (in kernel) + 11  [kernel+515563] (suspended, running)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x6f    Thread name "IOServiceTerminateThread"    100 samples (1-100)    priority 92 (base 81)
+ 100 call_continuation (in kernel) + 46  [kernel+516510]
+ 100 IOService::terminateThread(void*, int) (in kernel) + 263  [kernel+8313143]
+ 100 IOService::terminateWorker(unsigned int) (in kernel) + 2230  [kernel+8257574]
+ 100 IOWorkLoop::runAction(int (*)(OSObject*, void*, void*, void*, void*), OSObject*, void*, void*, void*, void*) (in kernel) + 62  [kernel+8461742]
+ 100 IOService::actionStop(IOService*, IOService*, void*, void*, void*) (in kernel) + 222  [kernel+8262046]
+ 100 ??? (IOAcceleratorFamily2 + 216142) (sin binario para UUID)
+ 100 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+ 100 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile with priority 92 waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x230    Thread name "thread call kernel-high #1"    100 samples (1-100)    priority 92 (base 92)
+ 100 call_continuation (in kernel) + 46  [kernel+516510]
+ 100 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+ 100 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+ 100 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+ 100 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+ 100 nvga_publish(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 3236  [NVGAccelerator+122852]
+ 100 nvgak::a4_reap_detached(NVGAccelerator*) (in NVGAccelerator) + 62  [NVGAccelerator+190318]
+ 100 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+ 100 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x8ad    Thread name "NVGAccelerator"    100 samples (1-100)    priority 81 (base 81)    cpu time <0.001s
+  80 call_continuation (in kernel) + 46  [kernel+516510]
+  80 IOWorkLoop::threadMain() (in kernel) + 71  [kernel+8459543]
+  80 IOWorkLoop::runEventSources() (in kernel) + 238  [kernel+8462014]
+  80 IOInterruptEventSource::checkForWork() (in kernel) + 290  [kernel+8468130]
+  80 ps_run() (in NVGAccelerator) + 638  [NVGAccelerator+152014]
+  80 nvgak::fam_lock(NVGAccelerator*) (in NVGAccelerator) + 53  [NVGAccelerator+196997]
+  80 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  80 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  80 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  80 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  80 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile with priority 92 waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x3424    Thread name "thread call kernel-high #3"    100 samples (1-100)    priority 92 (base 92)
+ 100 call_continuation (in kernel) + 46  [kernel+516510]
+ 100 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+ 100 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+ 100 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 82  [kernel+8489138]
+ 100 IOWorkLoop::closeGate() (in kernel) + 40  [kernel+8461144]
+ 100 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+ 100 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for kernel_task [0] thread 0x6f)
+
+## [key] kernel_task [0] :: Thread 0x36e5    Thread name "thread call kernel-high #3"    100 samples (1-100)    priority 92 (base 92)    cpu time 0.012s
+  99 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+   1 call_continuation (in kernel) + 46  [kernel+516510]
+   1 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+   1 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+   1 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+   1 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+   1 perf_sample(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 381  [NVGAccelerator+97645]
+   1 nvga_perf_rm_read_temp (in NVGAccelerator) + 329  [NVGAccelerator+103353]
+   1 therm_send (in NVGAccelerator) + 356  [NVGAccelerator+105156]
+
+# shutdown_stall_2026-12-11-023518_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-11 02:35:15.271 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  116s
+
+## [launchd-reboot] launchd [1] :: Thread 0x1fa7    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(5027)    Thread name "executing shutdown stall task"    101 samples (1-
+ 101 ??? (launchd + 50278) (sin binario para UUID)
+ 101 ??? (launchd + 282605) (sin binario para UUID)
+ 101 ??? (launchd + 288319) (sin binario para UUID)
+ 101 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 101 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [912])
+
+## [launchd-reboot] launchd [1] :: Thread 0x1e3f    DispatchQueue "com.apple.xpc.launchd.system-override"(4609)    Thread name "system shutdown has begun"    101 samples (1-10
+ 101 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 101 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 101 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 101 system_override (in kernel) + 443  [kernel+7068011]
+ 101 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 101 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 101 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 101 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 101 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 101 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-11-151546_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-11 15:15:42.867 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvga=1 nvgfb=1 nvgaccel=1 nvgadesk=1 xnvgbar1=0x7c00000000 nvgfbearly=1 nvgahold=1 nvgfbgamma=1 nvgfbvrr=1 
+Time Since Boot:  1524s
+
+## [launchd-reboot] launchd [1] :: Thread 0x6881    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(8214)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [2950])
+
+## [launchd-reboot] launchd [1] :: Thread 0x66bd    DispatchQueue "com.apple.xpc.launchd.system-override"(7735)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [blocked/ref] UIKitSystem [2941] :: Thread 0x6b10    DispatchQueue "com.apple.main-thread"(1)    100 samples (1-100)    priority 31 (base 31)
+ 100 start + 3056 (dyld + 25904)
+ 100 main + 754 (UIKitSystem + 13618)
+ 100 -[NSRunLoop(NSRunLoop) run] + 76 (Foundation + 898551)
+ 100 -[NSRunLoop(NSRunLoop) runMode:beforeDate:] + 216 (Foundation + 372771)
+ 100 CFRunLoopRunSpecific + 536 (CoreFoundation + 500530)
+ 100 __CFRunLoopRun + 2748 (CoreFoundation + 504869)
+ 100 __CFRunLoopDoSource1 + 543 (CoreFoundation + 509911)
+ 100 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__ + 41 (CoreFoundation + 510104)
+ 100 __CFMachPortPerform + 244 (CoreFoundation + 684105)
+ 100 eventPortHandler + 36 (UIKitSystem + 13700)
+ 100 SLEventCreateNextEvent + 11 (SkyLight + 1498607)
+ 100 SLSGetNextEventRecordInternal + 298 (SkyLight + 4033285)
+ 100 CGSSnarfAndDispatchDatagrams + 165 (SkyLight + 37600)
+ 100 mach_msg + 19 (libsystem_kernel.dylib + 3643)
+ 100 mach_msg_overwrite + 574 (libsystem_kernel.dylib + 31683)
+ 100 mach_msg2_trap + 10 (libsystem_kernel.dylib + 2890)
+ 100 ipc_mqueue_receive_continue (in kernel) + 0  [kernel+817472] (blocked by turnstile with priority 47 waiting for WindowServer [159] after 2 hops)
+
+## [blocked/ref] WindowServer [159] (suspended) (zombie) :: Thread 0x332    Thread name "ws_main_thread"    100 samples (1-100)    priority 92 (base 63)    cpu time 0.989s
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 exit (in kernel) + 24  [kernel+6326856]
+ 100 0xffffff8000808c81 (in kernel) + 529  [kernel+6327425]
+ 100 task_terminate_internal (in kernel) + 406  [kernel+1241526]
+ 100 ipc_space_terminate (in kernel) + 935  [kernel+862727]
+ 100 0xffffff80002c83ba (in kernel) + 42  [kernel+820154]
+ 100 0xffffff80003fe8f0 (in kernel) + 192  [kernel+2091248]
+ 100 iokit_client_died (in kernel) + 400  [kernel+8704928]
+ 100 NVGAUserClient::clientClose() (in NVGAccelerator) + 205  [NVGAccelerator+196525]
+ 100 a4_sweep(nvga_a4*, unsigned int, bool) (in NVGAccelerator) + 163  [NVGAccelerator+194051]
+ 100 nvga_cpu_lock (in NVGAccelerator) + 139  [NVGAccelerator+66571]
+ 100 pageoff (in NVGAccelerator) + 183  [NVGAccelerator+65719]
+  99 a4_copy(void*, unsigned int, unsigned long long, unsigned long long, int) (in NVGAccelerator) + 151  [NVGAccelerator+202935]
+  99 be_copy (in NVGAccelerator) + 755  [NVGAccelerator+183747]
+  99 sys_copy(void*, unsigned long long, unsigned long long, void volatile*, unsigned long long, int) (in NVGAccelerator) + 99  [NVGAccelerator+202515]
+  99 IOMemoryDescriptor::writeBytes(unsigned long long, void const*, unsigned long long) (in kernel) + 434  [kernel+8529570]
+  99 _bcopy (in kernel) + 11  [kernel+515563] (suspended, running)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x230    Thread name "thread call kernel-high #1"    100 samples (1-100)    priority 92 (base 92)
+ 100 call_continuation (in kernel) + 46  [kernel+516510]
+ 100 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+ 100 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+ 100 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+ 100 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+ 100 ps_run() (in NVGAccelerator) + 638  [NVGAccelerator+154382]
+ 100 nvgak::fam_lock(NVGAccelerator*) (in NVGAccelerator) + 53  [NVGAccelerator+200245]
+ 100 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+ 100 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x780    Thread name "NVGAccelerator"    100 samples (1-100)    priority 81 (base 81)    cpu time <0.001s
+  50 IOWorkLoop::threadMain() (in kernel) + 0  [kernel+8459472]
+  50 call_continuation (in kernel) + 46  [kernel+516510]
+  50 IOWorkLoop::threadMain() (in kernel) + 71  [kernel+8459543]
+  50 IOWorkLoop::runEventSources() (in kernel) + 33  [kernel+8461809]
+  50 IOWorkLoop::closeGate() (in kernel) + 40  [kernel+8461144]
+  50 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  50 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  50 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  50 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  50 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for kernel_task [0] thread 0x230)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x8f4    Thread name "thread call kernel-high #2"    100 samples (1-100)    priority 92 (base 92)    cpu time <0.001s
+  96 call_continuation (in kernel) + 46  [kernel+516510]
+  96 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+  96 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+  96 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+  96 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+  96 nvga_publish(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 3236  [NVGAccelerator+123908]
+  96 nvgak::a4_reap_detached(NVGAccelerator*) (in NVGAccelerator) + 62  [NVGAccelerator+193566]
+  96 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  96 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  96 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  96 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  96 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for WindowServer [159] thread 0x332)
+
+## [key] kernel_task [0] :: Thread 0x6db3    Thread name "thread call kernel-high #3"    81 samples (20-100)    priority 92 (base 92)    cpu time 0.008s
+  80 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+   1 call_continuation (in kernel) + 46  [kernel+516510]
+   1 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+   1 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+   1 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+   1 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+   1 perf_sample(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 469  [NVGAccelerator+98085]
+   1 nvga_perf_rm_read_temp (in NVGAccelerator) + 329  [NVGAccelerator+104409]
+   1 therm_send (in NVGAccelerator) + 356  [NVGAccelerator+106212]
+
+# shutdown_stall_2026-12-11-173057_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-11 17:30:53.348 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1 
+Time Since Boot:  2476s
+
+## [launchd-reboot] launchd [1] :: Thread 0xf16a    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(12488)    Thread name "executing shutdown stall task"    101 samples (1
+ 101 ??? (launchd + 50278) (sin binario para UUID)
+ 101 ??? (launchd + 282605) (sin binario para UUID)
+ 101 ??? (launchd + 288319) (sin binario para UUID)
+ 101 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 101 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [9966])
+
+## [launchd-reboot] launchd [1] :: Thread 0xed99    DispatchQueue "com.apple.xpc.launchd.system-override"(12013)    Thread name "system shutdown has begun"    101 samples (1-1
+ 101 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 101 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 101 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 101 system_override (in kernel) + 443  [kernel+7068011]
+ 101 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 101 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 101 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 101 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 101 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 101 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [key] kernel_task [0] :: Thread 0x700    Thread name "thread call kernel-high #2"    101 samples (1-101)    priority 92 (base 92)    cpu time 0.010s
+ 100 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+   1 call_continuation (in kernel) + 46  [kernel+516510]
+   1 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+   1 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+   1 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+   1 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+   1 ??? (NVGAccelerator + 98069) (sin binario para UUID)
+   1 ??? (NVGAccelerator + 104409) (sin binario para UUID)
+   1 ??? (NVGAccelerator + 106212) (sin binario para UUID)
+
+# shutdown_stall_2026-12-12-162428_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-12 16:24:24.205 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 xnvgbar1=0x7c00000000 nvgace=1 nvgfbgamma=1 nvgpatwc=1 
+Time Since Boot:  60s
+
+## [launchd-reboot] launchd [1] :: Thread 0x1a8e    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(4639)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [829])
+
+## [launchd-reboot] launchd [1] :: Thread 0x1a95    DispatchQueue "com.apple.xpc.launchd.system-override"(4220)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-12-162538_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-12 16:25:35.067 -0500
+Boot args:        -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 
+Time Since Boot:  48s
+
+## [launchd-reboot] launchd [1] :: Thread 0x1909    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(4624)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [812])
+
+## [launchd-reboot] launchd [1] :: Thread 0x19b    DispatchQueue "com.apple.xpc.launchd.system-override"(4211)    Thread name "system shutdown has begun"    100 samples (1-100
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [blocked/ref] studentd [801] :: Thread 0x1c5b    DispatchQueue "com.apple.root.background-qos"(7)    100 samples (1-100)    priority 31 (base 31)
+ 100 __28+[CNContactStore initialize]_block_invoke_2 + 216 (Contacts + 12469)
+ 100 +[ABAddressBook sharedAddressBook] + 46 (AddressBookCore + 49707)
+ 100 _AB_Lock + 143 (AddressBookCore + 50023)
+ 100 __psynch_mutexwait + 10 (libsystem_kernel.dylib + 11890)
+ 100 ??? (pthread + 11378) (sin binario para UUID) (blocked by turnstile with priority 4 waiting for studentd [801] thread 0x1c2e)
+
+# shutdown_stall_2026-12-13-131850_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-13 13:18:46.063 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgaspm=1 xnvgpm=1 nvgfbhdr=1 nvgfbxform=1 nvgfbdsr=1 
+Time Since Boot:  2453s
+
+## [launchd-reboot] launchd [1] :: Thread 0x8e92    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(10464)    Thread name "executing shutdown stall task"    100 samples (1
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [2844])
+
+## [launchd-reboot] launchd [1] :: Thread 0x8e46    DispatchQueue "com.apple.xpc.launchd.system-override"(9989)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [blocked/ref] mediaanalysisd [386] (suspended) (zombie) :: Thread 0xb04    42 samples (1-42)    priority 31-46 (base 31)    cpu time 0.002s
+  42 return_from_trap (in kernel) + 141  [kernel+518461]
+  42 ast_taken_user (in kernel) + 268  [kernel+912860]
+  42 bsd_ast (in kernel) + 1015  [kernel+6468087]
+  42 postsig_locked (in kernel) + 1143  [kernel+6466967]
+  42 0xffffff8000808c81 (in kernel) + 529  [kernel+6327425]
+  41 task_terminate_internal (in kernel) + 406  [kernel+1241526]
+  41 ipc_space_terminate (in kernel) + 935  [kernel+862727]
+  41 0xffffff80002c83ba (in kernel) + 42  [kernel+820154]
+  41 0xffffff80003fe8f0 (in kernel) + 192  [kernel+2091248]
+  41 iokit_client_died (in kernel) + 400  [kernel+8704928]
+  41 NVGAUserClient::clientClose() (in NVGAccelerator) + 116  [NVGAccelerator+201556]
+  41 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  41 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  41 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  41 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  41 machine_switch_context (in kernel) + 215  [kernel+2397751] (suspended, blocked by turnstile with priority 92 waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] UIKitSystem [2832] :: Thread 0x90d0    DispatchQueue "com.apple.main-thread"(1)    43 samples (1-43)    priority 31 (base 31)    cpu time <0.001s
+  43 start + 3056 (dyld + 25904)
+  43 main + 754 (UIKitSystem + 13618)
+  43 -[NSRunLoop(NSRunLoop) run] + 76 (Foundation + 898551)
+  43 -[NSRunLoop(NSRunLoop) runMode:beforeDate:] + 216 (Foundation + 372771)
+  43 CFRunLoopRunSpecific + 536 (CoreFoundation + 500530)
+  42 __CFRunLoopRun + 2748 (CoreFoundation + 504869)
+  42 __CFRunLoopDoSource1 + 543 (CoreFoundation + 509911)
+  42 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__ + 41 (CoreFoundation + 510104)
+  42 __CFMachPortPerform + 244 (CoreFoundation + 684105)
+  42 eventPortHandler + 36 (UIKitSystem + 13700)
+  42 SLEventCreateNextEvent + 11 (SkyLight + 1498607)
+  42 SLSGetNextEventRecordInternal + 298 (SkyLight + 4033285)
+  42 CGSSnarfAndDispatchDatagrams + 165 (SkyLight + 37600)
+  42 mach_msg + 19 (libsystem_kernel.dylib + 3643)
+  42 mach_msg_overwrite + 574 (libsystem_kernel.dylib + 31683)
+  42 mach_msg2_trap + 10 (libsystem_kernel.dylib + 2890)
+  42 ipc_mqueue_receive_continue (in kernel) + 0  [kernel+817472] (blocked by turnstile with priority 47 waiting for WindowServer [159] after 2 hops)
+
+## [blocked/ref] WindowServer [159] (suspended) (zombie) :: Thread 0x332    Thread name "ws_main_thread"    44 samples (1-44)    priority 63-92 (base 63)    cpu time 0.420s
+  44 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+  44 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+  44 exit (in kernel) + 24  [kernel+6326856]
+  44 0xffffff8000808c81 (in kernel) + 529  [kernel+6327425]
+  42 task_terminate_internal (in kernel) + 406  [kernel+1241526]
+  42 ipc_space_terminate (in kernel) + 935  [kernel+862727]
+  42 0xffffff80002c83ba (in kernel) + 42  [kernel+820154]
+  42 0xffffff80003fe8f0 (in kernel) + 192  [kernel+2091248]
+  42 iokit_client_died (in kernel) + 400  [kernel+8704928]
+  41 NVGAUserClient::clientClose() (in NVGAccelerator) + 205  [NVGAccelerator+201645]
+  40 a4_sweep(nvga_a4*, unsigned int, bool) (in NVGAccelerator) + 163  [NVGAccelerator+199171]
+  40 nvga_cpu_lock (in NVGAccelerator) + 139  [NVGAccelerator+67707]
+  40 pageoff (in NVGAccelerator) + 183  [NVGAccelerator+66855]
+  40 a4_copy(void*, unsigned int, unsigned long long, unsigned long long, int) (in NVGAccelerator) + 193  [NVGAccelerator+208513]
+  40 be_copy (in NVGAccelerator) + 755  [NVGAccelerator+188147]
+  40 sys_copy(void*, unsigned long long, unsigned long long, void volatile*, unsigned long long, int) (in NVGAccelerator) + 99  [NVGAccelerator+208051]
+  40 IOMemoryDescriptor::writeBytes(unsigned long long, void const*, unsigned long long) (in kernel) + 434  [kernel+8529570]
+  39 _bcopy (in kernel) + 11  [kernel+515563] (suspended, running)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x205    Thread name "thread call kernel-high #1"    100 samples (1-100)    priority 92 (base 92)    cpu time 0.003s
+  59 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+  41 call_continuation (in kernel) + 46  [kernel+516510]
+  41 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+  41 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+  41 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+  41 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+  41 nvga_publish(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 3236  [NVGAccelerator+125140]
+  41 nvgak::a4_reap_detached(NVGAccelerator*) (in NVGAccelerator) + 62  [NVGAccelerator+198686]
+  41 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  41 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  41 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  41 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  41 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for WindowServer [159] thread 0x332)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x787    Thread name "NVGAccelerator"    100 samples (1-100)    priority 81 (base 81)    cpu time <0.001s
+  59 IOWorkLoop::threadMain() (in kernel) + 0  [kernel+8459472]
+  41 call_continuation (in kernel) + 46  [kernel+516510]
+  41 IOWorkLoop::threadMain() (in kernel) + 71  [kernel+8459543]
+  41 IOWorkLoop::runEventSources() (in kernel) + 33  [kernel+8461809]
+  41 IOWorkLoop::closeGate() (in kernel) + 40  [kernel+8461144]
+  41 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  41 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  41 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  41 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  41 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for kernel_task [0] thread 0x9d0)
+
+## [blocked/ref] kernel_task [0] :: Thread 0x9227    Thread name "thread call kernel-high #3"    100 samples (1-100)    priority 92 (base 92)    cpu time 0.011s
+  99 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+
+## [blocked/ref] kernel_task [0] :: Thread 0x9d0    Thread name "thread call kernel-high #3"    41 samples (1-41)    priority 92 (base 92)
+  41 call_continuation (in kernel) + 46  [kernel+516510]
+  41 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+  41 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+  41 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+  41 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+  41 ps_run() (in NVGAccelerator) + 616  [NVGAccelerator+157096]
+  41 nvgak::fam_lock(NVGAccelerator*) (in NVGAccelerator) + 53  [NVGAccelerator+205365]
+  41 0xffffff8000445b6b (in kernel) + 459  [kernel+2382699]
+  41 lck_mtx_lock_wait_x86 (in kernel) + 311  [kernel+2384791]
+  41 thread_block_reason (in kernel) + 240  [kernel+1149488]
+  41 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+  41 machine_switch_context (in kernel) + 215  [kernel+2397751] (blocked by turnstile waiting for WindowServer [159] thread 0x332)
+
+# shutdown_stall_2026-12-13-234639_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-13 23:46:36.457 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 
+Time Since Boot:  413s
+
+## [launchd-reboot] launchd [1] :: Thread 0x444f    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(6300)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [2248])
+
+## [launchd-reboot] launchd [1] :: Thread 0x4053    DispatchQueue "com.apple.xpc.launchd.system-override"(5848)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-14-131557_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-14 13:15:52.862 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 
+Time Since Boot:  784s
+
+## [blocked/ref] duetexpertd [1060] :: Thread 0x804c    DispatchQueue 502    2 samples (29-30)    priority 31 (base 31)    cpu time 0.004s
+   1 ??? (AppPredictionInternal + 2227284) (sin binario para UUID)
+   1 ??? (AppPredictionInternal + 2229094) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 578235) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 579312) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 1044005) (sin binario para UUID)
+   1 -[NSBlockPredicate evaluateWithObject:substitutionVariables:] + 192 (Foundation + 822715)
+   1 ??? (AppPredictionClient + 578620) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 24277) (sin binario para UUID)
+   1 ??? (AppPredictionClient + 23809) (sin binario para UUID)
+   1 -[LSApplicationRecord initWithBundleIdentifier:fetchingPlaceholder:error:] + 41 (LaunchServices + 532774)
+   1 -[LSApplicationRecord _initWithNode:bundleIdentifier:placeholderBehavior:systemPlaceholder:itemID:forceInBundleContainer:context:error:] + 281 (LaunchServices + 540948)
+   1 LaunchServices::Database::Context::_get(_LSDServiceDomain*, unsigned long) + 93 (LaunchServices + 1874573)
+   1 _LSContextInitCommon(LSContext*, _LSDServiceDomain*, unsigned long, NSError* __autoreleasing*) + 1264 (LaunchServices + 971204)
+   1 _LSCopyServerStore + 909 (LaunchServices + 60685)
+   1 _NSXPCDistantObjectSimpleMessageSend1 + 56 (Foundation + 142913)
+   1 -[NSXPCConnection _sendSelector:withProxy:arg1:] + 119 (Foundation + 143115)
+   1 -[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:] + 3136 (Foundation + 112994)
+   1 __NSXPCCONNECTION_IS_WAITING_FOR_A_SYNCHRONOUS_REPLY__ + 9 (Foundation + 120979)
+   1 xpc_connection_send_message_with_reply_sync + 255 (libxpc.dylib + 45020)
+   1 mach_msg + 19 (libsystem_kernel.dylib + 3643)
+   1 mach_msg_overwrite + 574 (libsystem_kernel.dylib + 31683)
+   1 mach_msg2_trap + 10 (libsystem_kernel.dylib + 2890)
+   1 ipc_mqueue_receive_continue (in kernel) + 0  [kernel+817472]
+   1 ??? (AppPredictionInternal + 2227175) (sin binario para UUID)
+   1 -[_PASQueueLock runWithLockAcquired:] + 108 (ProactiveSupport + 333781)
+   1 kevent_id + 10 (libsystem_kernel.dylib + 8910)
+   1 0xffffff80007ebb80 (in kernel) + 0  [kernel+6208384] (blocked by turnstile waiting for duetexpertd [1060] thread 0x7f49)
+
+## [launchd-reboot] launchd [1] :: Thread 0x757a    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(8444)    Thread name "executing shutdown stall task"    101 samples (1-
+ 101 ??? (launchd + 50278) (sin binario para UUID)
+ 101 ??? (launchd + 282605) (sin binario para UUID)
+ 101 ??? (launchd + 288319) (sin binario para UUID)
+ 101 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 101 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [6341])
+
+## [launchd-reboot] launchd [1] :: Thread 0x7d49    DispatchQueue "com.apple.xpc.launchd.system-override"(7937)    Thread name "system shutdown has begun"    101 samples (1-10
+ 101 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 101 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 101 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 101 system_override (in kernel) + 443  [kernel+7068011]
+ 101 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 101 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 101 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 101 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 101 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 101 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [key] kernel_task [0] :: Thread 0x20e    Thread name "thread call kernel-high #1"    101 samples (1-101)    priority 92 (base 92)    cpu time 0.005s
+ 100 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+   1 call_continuation (in kernel) + 46  [kernel+516510]
+   1 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+   1 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+   1 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+   1 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+   1 perf_sample(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 469  [NVGAccelerator+100341]
+   1 nvga_perf_rm_read_temp (in NVGAccelerator) + 329  [NVGAccelerator+106681]
+   1 therm_send (in NVGAccelerator) + 356  [NVGAccelerator+108484]
+
+# shutdown_stall_2026-12-14-145141_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-14 14:51:38.743 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 
+Time Since Boot:  260s
+
+## [launchd-reboot] launchd [1] :: Thread 0x331c    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(6952)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [1500])
+
+## [launchd-reboot] launchd [1] :: Thread 0x2b6e    DispatchQueue "com.apple.xpc.launchd.system-override"(6502)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+# shutdown_stall_2026-12-14-171434_Mac-Pro-de-ike.txt
+Date/Time:        2026-12-14 17:14:30.060 -0500
+Boot args:        -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1 
+Time Since Boot:  1228s
+
+## [launchd-reboot] launchd [1] :: Thread 0x8d4f    DispatchQueue "com.apple.xpc.launchd.shutdownstall"(8660)    Thread name "executing shutdown stall task"    100 samples (1-
+ 100 ??? (launchd + 50278) (sin binario para UUID)
+ 100 ??? (launchd + 282605) (sin binario para UUID)
+ 100 ??? (launchd + 288319) (sin binario para UUID)
+ 100 __wait4_nocancel + 10 (libsystem_kernel.dylib + 43738)
+ 100 0xffffff800082d380 (in kernel) + 0  [kernel+6476672] (blocked by wait4 on spindump [7161])
+
+## [launchd-reboot] launchd [1] :: Thread 0x8c12    DispatchQueue "com.apple.xpc.launchd.system-override"(8188)    Thread name "system shutdown has begun"    100 samples (1-10
+ 100 system_override + 10 (libsystem_kernel.dylib + 50642)
+ 100 hndl_unix_scall64 (in kernel) + 22  [kernel+519606]
+ 100 unix_syscall64 (in kernel) + 491  [kernel+7692923]
+ 100 system_override (in kernel) + 443  [kernel+7068011]
+ 100 0xffffff80008bdc35 (in kernel) + 85  [kernel+7068725]
+ 100 0xffffff800082d079 (in kernel) + 233  [kernel+6475897]
+ 100 lck_mtx_sleep_deadline (in kernel) + 105  [kernel+1063257]
+ 100 thread_block_reason (in kernel) + 240  [kernel+1149488]
+ 100 0xffffff800031ab15 (in kernel) + 1109  [kernel+1157909]
+ 100 machine_switch_context (in kernel) + 215  [kernel+2397751]
+
+## [key] kernel_task [0] :: Thread 0x1069    Thread name "thread call kernel-high #2"    100 samples (1-100)    priority 92 (base 92)    cpu time 0.006s
+  99 0xffffff80003499d0 (in kernel) + 0  [kernel+1350096]
+   1 call_continuation (in kernel) + 46  [kernel+516510]
+   1 0xffffff8000349ca8 (in kernel) + 728  [kernel+1350824]
+   1 0xffffff8000348c58 (in kernel) + 72  [kernel+1346648]
+   1 IOTimerEventSource::timeoutAndRelease(void*, void*) (in kernel) + 198  [kernel+8489254]
+   1 0xffffff8000a18a03 (in kernel) + 83  [kernel+8489475]
+   1 perf_sample(OSObject*, IOTimerEventSource*) (in NVGAccelerator) + 469  [NVGAccelerator+100405]
+   1 nvga_perf_rm_read_temp (in NVGAccelerator) + 329  [NVGAccelerator+106745]
+   1 therm_send (in NVGAccelerator) + 356  [NVGAccelerator+108548]
+

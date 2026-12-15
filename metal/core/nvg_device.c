@@ -5,6 +5,9 @@
 #include "nvg_vramgate.h"
 #include "nvg_facade_flush.h"
 #include "../../include/nvg_binding_abi.h"
+/* the textures package's levels table (address-table entry 31); weak: the core's own tests link without it */
+uint32_t nvg_texture_levels_gen(struct nvg_cmd *, int) __attribute__((weak));
+int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((weak));
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdarg.h>
@@ -402,6 +405,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const int want_floop = fl_on && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
                            has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_dynamic_state") &&
                            has_ext(ext, ne, "VK_KHR_dynamic_rendering_local_read");
+    /* Metal 3 mesh pipelines (mesh + fragment) on the driver's VK_EXT_mesh_shader: opt-in (NVG_MESH=1), since the mesh stage
+     * widens the graphics layout and its fingerprint (as tessellation did, pb48/pb50) */
+    const char *mesh_env = getenv("NVG_MESH");
+    const int want_mesh = mesh_env && mesh_env[0] == '1' && has_ext(ext, ne, "VK_EXT_mesh_shader");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -434,6 +441,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         ffd = { (VkStructureType)1000524000, NULL, 0 },   /* ..._ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT */
         flr = { (VkStructureType)1000232000, NULL, 0 };   /* ..._DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR */
     if (want_floop) { ffl.pNext = ftail; ffd.pNext = &ffl; flr.pNext = &ffd; ftail = &flr; }
+    VkPhysicalDeviceMeshShaderFeaturesEXT fmesh = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
+    if (want_mesh) { fmesh.pNext = ftail; ftail = &fmesh; }
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = ftail };
     VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
     VkPhysicalDeviceFeatures2 f2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12 };
@@ -586,6 +595,21 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         fprintf(stderr, "nvg: fetch without copies asked but the device lacks %s: framebuffer fetch by copies\n",
                 !want_floop ? "one of the three extensions" : "a feature of them");
     }
+    /* mesh shaders: the mesh stage only (Metal's object functions need a set of their own: not yet) */
+    VkPhysicalDeviceMeshShaderFeaturesEXT emesh = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT, .meshShader = VK_TRUE };
+    if (want_mesh && fmesh.meshShader) {
+        d->caps.mesh_layout = 1;
+        emesh.pNext = e13.pNext; e13.pNext = &emesh;
+        want[nw++] = "VK_EXT_mesh_shader";
+        VkPhysicalDeviceMeshShaderPropertiesEXT mp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 mp2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &mp };
+        PFN_vkGetPhysicalDeviceProperties2 gp2 = (PFN_vkGetPhysicalDeviceProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceProperties2");
+        if (gp2) {
+            gp2(d->phys, &mp2);
+            d->caps.max_mesh_invocations = mp.maxMeshWorkGroupInvocations;
+            memcpy(d->caps.max_mesh_groups, mp.maxMeshWorkGroupCount, sizeof d->caps.max_mesh_groups);
+        }
+    } else if (mesh_env && mesh_env[0] == '1') fprintf(stderr, "nvg: NVG_MESH=1 but the device lacks VK_EXT_mesh_shader or meshShader\n");
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
@@ -598,7 +622,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                              .shaderSampledImageArrayNonUniformIndexing = VK_TRUE,
                                              .shaderStorageImageArrayNonUniformIndexing = VK_TRUE,
                                              .samplerMirrorClampToEdge = f12.samplerMirrorClampToEdge,
-                                             .samplerFilterMinmax = f12.samplerFilterMinmax };
+                                             .samplerFilterMinmax = f12.samplerFilterMinmax,
+                                             /* [[render_target_array_index]] and [[viewport_array_index]] from a vertex function */
+                                             .shaderOutputViewportIndex = f12.shaderOutputViewportIndex,
+                                             .shaderOutputLayer = f12.shaderOutputLayer };
     /* VkPhysicalDevicePipelineBinaryFeaturesKHR, spelled out so older headers build it too */
     struct { VkStructureType sType; void *pNext; VkBool32 pipelineBinaries; } epb = {
         (VkStructureType)1000483000 /* VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR */, &e12, VK_TRUE };
@@ -718,8 +745,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* the fixed layouts of Binding ABI v2 (nvg_device.h): every band, one binding per index, one set per stage */
     static const VkShaderStageFlags stage_bit[NVG_LAYOUT_STAGES] = { VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_STAGE_VERTEX_BIT,
                                                                      VK_SHADER_STAGE_FRAGMENT_BIT };
-    const VkShaderStageFlags tess_bits = d->caps.tess_layout
-        ? (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0;
+    const VkShaderStageFlags tess_bits = (d->caps.tess_layout
+        ? (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0)
+        | (d->caps.mesh_layout ? VK_SHADER_STAGE_MESH_BIT_EXT : 0);   /* Metal's mesh function reads set 0 as the vertex function does */
     for (int s = 0; s < NVG_LAYOUT_STAGES; s++) {
         VkDescriptorSetLayoutBinding *b = d->args_binding[s];
         uint32_t n = 0;
@@ -1257,6 +1285,7 @@ VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const
     return r;
 }
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k) { return k->n; }
+void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->vis_sum_kernel = k; }
 
 /* ---- regions ------------------------------------------------------------------------------------------------------- */
 unsigned nvg_dispatch_regions(const uint32_t threads[3], const uint32_t tg[3], struct nvg_region out[8])
@@ -1761,10 +1790,13 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
         nu = (size_t)n2;
     }
     if (nvg_cmd_point(c, u, nu)) return -1;
+    uint64_t lva = 0;   /* entry 31: the levels table of the storage textures bound (nvg_texture_levels_table), or 0 */
+    if (nvg_texture_levels_gen && nvg_texture_levels_gen(c, NVG_LAYOUT_COMPUTE) && nvg_texture_levels_table(c, NVG_LAYOUT_COMPUTE, &lva)) return -1;
     struct chunk *k; uint32_t off;
     int r = upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &k, &off);
     if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
     memcpy(k->map + off, c->addr, sizeof c->addr);
+    memcpy(k->map + off + sizeof c->addr, &lva, 8);
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
     VkDescriptorSet set = k->set;
     if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, k->buffer))) return -1;

@@ -14,7 +14,9 @@ ws0=$(pgrep -x WindowServer | head -1)
   sysctl -n kern.bootargs
   ioreg -rxw0 -c XnuNvgRM | grep -E 'xnvg-pat|xnvg-pcie'
   ioreg -rxw0 -c NVGFramebuffer | grep -E 'nvg-hdr|gamma-|cursor-|vbl-|poll-|nvgfb-flips'
-  ioreg -rxw0 -c NVGAccelerator | grep -E 'pace-|nvga-copy-stats|pipe-transactions'
+  ioreg -rxw0 -c NVGAccelerator | grep -E 'pace-|nvga-copy-stats|pipe-transactions|nvga-lock-waits'
+  ioreg -rxw0 -c NVGFramebuffer | grep -E 'IOFBCurrentPixelClock|IOFBTransform'
+  "$X/tools/nvg-smi"
   "$X/metal/install/nvgmetal_install.sh" status
 } > "$D/ioreg.txt" 2>&1
 grep -E 'boot|xnvg-pat|xnvg-pcie|frontal' "$D/ioreg.txt" | cut -c1-200

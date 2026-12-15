@@ -198,6 +198,42 @@ static int graphics(VkPipelineLayout pl, const char *name, const uint32_t *vs, s
     return bad;
 }
 
+/* pb41m: a mesh + fragment pipeline (no vertex input or assembly state), on the graphics layout with the mesh stage */
+static int graphics_mesh(VkPipelineLayout pl, const char *name, const uint32_t *ms_, size_t mbytes, const uint32_t *fs, size_t fbytes) {
+    printf("ORACLE graphics %s mesh+fragment\n", name);
+    VkShaderModule m = module(ms_, mbytes), f = module(fs, fbytes);
+    if (!m || !f) FAIL("%s shader modules", name);
+    VkPipelineShaderStageCreateInfo st[2] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_MESH_BIT_EXT, m, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, f, "main", NULL } };
+    VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
+    VkPipelineRasterizationStateCreateInfo rs = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
+    rs.polygonMode = VK_POLYGON_MODE_FILL; rs.cullMode = VK_CULL_MODE_NONE; rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; rs.lineWidth = 1.0f;
+    VkPipelineMultisampleStateCreateInfo ms = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineColorBlendAttachmentState cba = { 0 };
+    cba.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
+    cb.attachmentCount = 1; cb.pAttachments = &cba;
+    VkDynamicState dyn[2] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo ds = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, 2, dyn };
+    VkFormat color = VK_FORMAT_R8G8B8A8_UNORM;
+    VkPipelineRenderingCreateInfo ren = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &color,
+                                          VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
+    VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, &ren,
+                                               (capture ? VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR : 0) | xflags };
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, NULL, NULL, NULL, &vp, &rs, &ms,
+                                        NULL, &cb, &ds, pl, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
+    VkPipeline p = VK_NULL_HANDLE;
+    VkResult r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &ci, NULL, &p);
+    DestroyShaderModule(dev, m, NULL); DestroyShaderModule(dev, f, NULL);
+    if (r) FAIL("%s mesh pipeline %d", name, r);
+    printf("ORACLE %s created\n", name);
+    int bad = export_all(name, p);
+    if (keep) *keep = p; else DestroyPipeline(dev, p, NULL);
+    return bad;
+}
+
 #define ALL (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
 
 /* pb43: a pipeline with nvg_render.c build_variant's create info (key 1: triangles, fill, no clamp) */
@@ -473,6 +509,18 @@ int main(int argc, char **argv) {
                gs[s] ? gs[s]->bindingCount : 0);
 
     int bad = 0;
+    if (argc > 2 && !strcmp(argv[2], "mesh")) {
+        /* pb41m (NVG_MESH=1, with the hook): the mesh stage's records and S3 state under the mesh graphics layout, and
+         * ovst (a vertex that stores) on the same layout */
+        printf("ORACLE mesh: mesh_layout %u vertex_stores %u\n", caps->mesh_layout, caps->vertex_stores);
+        if (!caps->mesh_layout) { nvg_device_destroy(d); printf("ORACLE FAIL no mesh layout (NVG_MESH=1?)\n"); return 3; }
+        bad |= graphics_mesh(gl, "omesh", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);
+        bad |= graphics_mesh(gl, "omesh32", or_omesh32_mesh, sizeof or_omesh32_mesh, or_otab_frag, sizeof or_otab_frag);
+        if (caps->vertex_stores) bad |= graphics(gl, "ovst_m", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "texel")) {
         printf("ORACLE probe features: mutable_descriptors %u tessellation %u\n", caps->mutable_descriptors, caps->tessellation);
         struct vset cb_, g0b, g1b, cm, g0m, g1m;
@@ -661,6 +709,9 @@ int main(int argc, char **argv) {
     if (caps->fragment_stores)   /* a written texture in a fragment function (fragmentStoresAndAtomics) */
         bad |= graphics(gl, "ostor", or_otab_vert, sizeof or_otab_vert, or_ostor_frag, sizeof or_ostor_frag);
     else printf("ORACLE ostor skipped: no fragmentStoresAndAtomics\n");
+    if (caps->vertex_stores)   /* pb41vs: a vertex function that writes (vertexPipelineStoresAndAtomics) */
+        bad |= graphics(gl, "ovst", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
+    else printf("ORACLE ovst skipped: no vertexPipelineStoresAndAtomics\n");
     bad |= graphics(gl, "gdonor", nvg_s3_donor_v, sizeof nvg_s3_donor_v, nvg_s3_donor_f, sizeof nvg_s3_donor_f);
     nvg_device_destroy(d);
     printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");

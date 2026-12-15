@@ -310,6 +310,11 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
         }
     }
     VkImageTiling tiling = VK_IMAGE_TILING_OPTIMAL;
+    if (row_bytes && (f->flags & NVG_TEXFMT_STORED_AS)) {
+        nvg_say(why, n, "%s is kept as another format of its size (Apple's XR bit layout has no Vulkan twin): a texture on a "
+                "buffer or an IOSurface would show those bytes, so only GPU-only textures of it are made", f->name);
+        return -1;
+    }
     if (row_bytes) {
         int blocks = (f->flags & NVG_TEXFMT_COMPRESSED) && (desc->usage & (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS);
         if (desc->type != NVG_TEX_2D || desc->mip_levels > 1 || samples > 1 || (f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) ||
@@ -376,13 +381,24 @@ static VkResult make_views(struct nvg_device *d, struct tdev *td, struct nvg_tex
                                    main_usage, &t->view)))
         return r;
     if (allowed & VK_IMAGE_USAGE_STORAGE_BIT) {
-        if (identity) p->storage = t->view;
+        /* a storage descriptor is one level (Vulkan): level `mip` here, and one view per further level, which the heap puts
+         * at the following indices (a Metal shader may pick the level by its lod) */
+        if (identity && mips <= 1) p->storage = t->view;
         else {
             VkComponentMapping id = { 0, 0, 0, 0 };
-            if ((r = mk_view(d, td, image, view_type(type), (VkFormat)p->fmt.vk, id, as, mip, mips, layer, layers,
+            if ((r = mk_view(d, td, image, view_type(type), (VkFormat)p->fmt.vk, id, as, mip, 1, layer, layers,
                              VK_IMAGE_USAGE_STORAGE_BIT, &p->storage)))
                 return r;
             p->storage_own = 1;
+        }
+        if (mips > 1) {
+            if (!(p->slv = calloc(mips - 1, sizeof *p->slv))) return VK_ERROR_OUT_OF_HOST_MEMORY;
+            p->nslv = mips - 1;
+            VkComponentMapping id = { 0, 0, 0, 0 };
+            for (uint32_t k = 1; k < mips; k++)
+                if ((r = mk_view(d, td, image, view_type(type), (VkFormat)p->fmt.vk, id, as, mip + k, 1, layer, layers,
+                                 VK_IMAGE_USAGE_STORAGE_BIT, &p->slv[k - 1])))
+                    return r;
         }
     }
     return VK_SUCCESS;
@@ -425,7 +441,7 @@ static void heap_index(struct nvg_device *d, struct nvg_texture *t)
     struct tpkg *p = tpkg(t);
     char w[160];
     VkImageView sv = (p->usage & VK_IMAGE_USAGE_SAMPLED_BIT) ? t->view : VK_NULL_HANDLE;
-    if (sv || p->storage) p->heap_index = nvg_args_heap_texture(d, sv, p->storage, w, sizeof w);
+    if (sv || p->storage) p->heap_index = nvg_args_heap_texture_levels(d, sv, p->storage, p->slv, p->nslv, w, sizeof w);
 #else
     (void)d; (void)t;
 #endif
@@ -821,7 +837,8 @@ static void release_now(struct nvg_device *d, void *arg)
     struct tpkg *p = tpkg(t);
     struct tdev *td = nvg_tex_dev(d);
 #ifdef NVG_TEX_HAVE_ARGS
-    if (p->heap_index) nvg_args_heap_release(d, NVG_ARGS_HEAP_TEXTURE, p->heap_index);
+    if (p->heap_index)
+        for (uint32_t k = 0; k <= p->nslv; k++) nvg_args_heap_release(d, NVG_ARGS_HEAP_TEXTURE, p->heap_index + k);
 #endif
     if (t->desc.type == NVG_TEX_BUFFER) {   /* a view of a buffer: nothing of an image, and its rid is the buffer's */
         if (p->bview) td->vk.DestroyBufferView(d->dev, p->bview, NULL);
@@ -832,6 +849,8 @@ static void release_now(struct nvg_device *d, void *arg)
     for (size_t i = 0; i < p->natt; i++) td->vk.DestroyImageView(d->dev, p->att[i].view, NULL);
     free(p->att);
     if (p->storage_own) td->vk.DestroyImageView(d->dev, p->storage, NULL);
+    for (uint32_t k = 0; k < p->nslv; k++) if (p->slv[k]) td->vk.DestroyImageView(d->dev, p->slv[k], NULL);
+    free(p->slv);
     if (t->view) td->vk.DestroyImageView(d->dev, t->view, NULL);
     if (p->root == t) {
         if (t->rid) {
@@ -1127,6 +1146,14 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
         return -1;
     }
     if (t->desc.sample_count > 1) { nvg_say(why, n, "a multisample texture has no CPU access"); return -1; }
+    {
+        struct nvg_texfmt xf;
+        if (!nvg_texfmt_get(t->desc.pixel_format, &xf) && (xf.flags & NVG_TEXFMT_STORED_AS)) {
+            nvg_say(why, n, "%s is kept as another format of its size: its bytes are not Apple's XR layout, so they are not "
+                    "handed to or taken from the CPU", xf.name);
+            return -1;
+        }
+    }
     if ((f->flags & NVG_TEXFMT_DEPTH) && (f->flags & NVG_TEXFMT_STENCIL)) {
         nvg_say(why, n, "a combined depth-stencil texture has no CPU access (copy each aspect with a blit)"); return -1;
     }
@@ -1319,6 +1346,7 @@ void nvg_tex_pin_rid(struct nvg_cmd *c, nvg_rid rid)
 /* ---- one move ------------------------------------------------------------------------------------------------- */
 struct old_img {   /* what the swap leaves behind, freed once the GPU is done with it */
     VkImage image; VkImageView view, storage; int storage_own;
+    VkImageView *slv; uint32_t nslv;
     struct att *att; size_t natt;
     struct nvg_allocation al;
 };
@@ -1329,6 +1357,8 @@ static void old_release(struct nvg_device *d, void *arg)
     for (size_t i = 0; i < o->natt; i++) td->vk.DestroyImageView(d->dev, o->att[i].view, NULL);
     free(o->att);
     if (o->storage_own && o->storage) td->vk.DestroyImageView(d->dev, o->storage, NULL);
+    for (uint32_t k = 0; k < o->nslv; k++) if (o->slv[k]) td->vk.DestroyImageView(d->dev, o->slv[k], NULL);
+    free(o->slv);
     if (o->view) td->vk.DestroyImageView(d->dev, o->view, NULL);
     td->vk.DestroyImage(d->dev, o->image, NULL);
     nvg_dev_free_memory(d, &o->al);
@@ -1337,6 +1367,7 @@ static void old_release(struct nvg_device *d, void *arg)
 struct move_job {
     struct nvg_device *d; struct tdev *td; struct nvg_texture *t;   /* t: a reference held by the job */
     VkImage image; VkImageView view, storage; int storage_own;      /* the new ones */
+    VkImageView *slv; uint32_t nslv;
     struct nvg_allocation al;
     uint64_t bytes;
 };
@@ -1351,6 +1382,8 @@ static void move_free_new(struct move_job *j)
 {
     struct tdev *td = j->td; struct nvg_device *d = j->d;
     if (j->storage_own && j->storage) td->vk.DestroyImageView(d->dev, j->storage, NULL);
+    for (uint32_t k = 0; k < j->nslv; k++) if (j->slv[k]) td->vk.DestroyImageView(d->dev, j->slv[k], NULL);
+    free(j->slv); j->slv = NULL; j->nslv = 0;
     if (j->view) td->vk.DestroyImageView(d->dev, j->view, NULL);
     if (j->image) td->vk.DestroyImage(d->dev, j->image, NULL);
     if (j->al.memory) nvg_dev_free_memory(d, &j->al);
@@ -1365,8 +1398,10 @@ static int move_swap(struct move_job *j)
     pthread_mutex_lock(&td->mu);
     const uint64_t was = p->bytes;
     o->image = t->image; o->view = t->view; o->storage = p->storage; o->storage_own = p->storage_own;
+    o->slv = p->slv; o->nslv = p->nslv;
     o->att = p->att; o->natt = p->natt; o->al = t->al;
     t->image = j->image; t->view = j->view; p->storage = j->storage; p->storage_own = j->storage_own;
+    p->slv = j->slv; p->nslv = j->nslv; j->slv = NULL; j->nslv = 0;
     p->att = NULL; p->natt = p->capatt = 0;
     t->al = j->al; p->bytes = j->bytes;
     atomic_fetch_add(&td->pg_moves, 1); atomic_fetch_add(&td->pg_bytes, was);   /* counted before the image counts as moved */
@@ -1375,7 +1410,10 @@ static int move_swap(struct move_job *j)
     if (m) m->image = t->image;
     pthread_mutex_unlock(&td->mu);
 #ifdef NVG_TEX_HAVE_ARGS
-    if (p->heap_index) nvg_args_heap_update_texture(d, p->heap_index, nvg_texture_sampled_view(t), p->storage);
+    if (p->heap_index) {
+        nvg_args_heap_update_texture(d, p->heap_index, nvg_texture_sampled_view(t), p->storage);
+        nvg_args_heap_update_levels(d, p->heap_index, p->slv, p->nslv);
+    }
 #endif
     if (nvg_dev_defer_fn(d, old_release, o)) { d->vk.DeviceWaitIdle(d->dev); old_release(d, o); }
     return 0;
@@ -1449,6 +1487,7 @@ static int page_out_begin(struct nvg_device *d, struct tdev *td, struct nvg_text
         tmp->p.fmt = p->fmt; tmp->p.usage = p->usage; tmp->t.package = &tmp->p;
         VkResult vr = make_views(d, td, &tmp->t, j->image, t->desc.type, 0, t->mips, 0, t->layers, t->desc.swizzle);
         j->view = tmp->t.view; j->storage = tmp->p.storage; j->storage_own = tmp->p.storage_own;
+        j->slv = tmp->p.slv; j->nslv = tmp->p.nslv;
         free(tmp);
         if (vr) goto fail;
     }

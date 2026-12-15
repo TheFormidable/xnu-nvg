@@ -1,0 +1,4 @@
+vissum ronda 6, 2026-12-15: HEAD 6623945a, NVGMETAL_BUILD PASS d1425040c07fc069
+sin NVG_MESH: pipeline mesh: mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader); FAIL pipeline mesh-resources; visibility 8192/4096 ambas; NVGMETAL_RENDER FAIL 242/243
+NVG_MESH=1: pipeline mesh: probe_mesh_resources: air2nvvm: [metadata] a mesh function needs --local-size (the pipeline's threads per mesh threadgroup); FAIL pipeline mesh-resources; visibility 8192/4096 ambas; NVGMETAL_RENDER FAIL 242/243
+Xid 0 en ambas; guard rc=0; WindowServer pid 159

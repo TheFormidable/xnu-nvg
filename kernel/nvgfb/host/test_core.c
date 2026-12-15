@@ -197,6 +197,19 @@ int main(void)
     enum nvgfb_status s;
     NvU32 changed = 0;
 
+    {   /* nvgfb_start_mode (nvgfbhz) */
+        static struct nvgfb_display P;
+        memset(&P, 0, sizeof P);
+        const NvU32 hz[4] = { 60000, 100000, 84905, 59940 };
+        for (int i = 0; i < 4; i++) { P.modes[i].width = 1920; P.modes[i].height = 1080; P.modes[i].refresh_mhz = hz[i]; }
+        P.modes[4].width = 1280; P.modes[4].height = 720; P.modes[4].refresh_mhz = 120000;
+        P.nmodes = 5; P.native = 0;
+        CHECK(nvgfb_start_mode(&P, 0) == 0);     /* default: native */
+        CHECK(nvgfb_start_mode(&P, 1) == 1);     /* fastest at the native raster, not the 720p one */
+        CHECK(nvgfb_start_mode(&P, 85) == 2);    /* at most 85 Hz */
+        CHECK(nvgfb_start_mode(&P, 30) == 0);    /* nothing below: native */
+        CHECK(nvgfb_start_mode(NULL, 1) == NVGFB_NO_INDEX);
+    }
     /* table checks */
     {
         struct NvKmsKapiFunctionsTable bad = T;

@@ -38,6 +38,8 @@ def records(refl):
                        set_=res['set'], binding=res['binding'], compute=refl['stage'] == 'kernel')
         elif k == 'smpheap':
             r.smp_heap(g, set_=res['set'], binding=res['binding'])
+        elif k == 'imgheap':
+            r.storage_heap(g, G.image_type(res['dim'], res['comp'] or 'f'), set_=res['set'], binding=res['binding'])
         elif k == 'ssbo':
             r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False),
                          half=res.get('comp') == 'f16')

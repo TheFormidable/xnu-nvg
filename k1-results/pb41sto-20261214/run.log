@@ -1,0 +1,45 @@
+ORACLE_BUILD PASS ~/xnu-nvg-work/wt-pb41sto/build/layout_oracle 38909ac9e54a0319
+0000000000000650 T _nvg_interpose_v1
+HOOK_BUILD PASS ~/xnu-nvg-work/wt-pb41sto/build/libair2nvvm_hook.dylib c84a35a84a6df8b5
+== o1 rc=0
+ORACLE device NVIDIA GeForce RTX 5050 vendor 0x10de id 0x2d83 pipeline_binary 1
+ORACLE layout compute id 45f0999ab0389469841e0f5092a38df7
+ORACLE layout graphics id bd5cc54c02dd199d9c210e24e25e626b
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE compute nvgl compute
+ORACLE nvgl created
+ORACLE nvgl-0 exported 8210 bytes key af95c16bc5c5a46f7381238d0f5e393405000000
+ORACLE compute nvgls compute
+ORACLE nvgls created
+ORACLE nvgls-0 exported 8843 bytes key 0becf2bed2c7b2ecd4d51086c2b16e1405000000
+ORACLE compute otex compute
+ORACLE otex created
+ORACLE otex-0 exported 8522 bytes key dc6e048299c2a277f2c6a1bb34ba309d05000000
+ORACLE compute oimg compute
+ORACLE oimg created
+ORACLE oimg-0 exported 8304 bytes key f8c939eef926f013c1a01c42a7f62ad005000000
+ORACLE compute oheap compute
+ORACLE oheap created
+ORACLE oheap-0 exported 9547 bytes key 0399ad4ece32bb93651f95d2f1566a0105000000
+ORACLE compute donor compute
+ORACLE donor created
+ORACLE donor-0 exported 5914 bytes key 1679960d9f35de3873793ebc1fb13d1805000000
+ORACLE graphics otab vertex+fragment
+ORACLE otab created
+ORACLE otab-0 exported 9222 bytes key bfe0df518f3b7d8ec47aa426cf04c03601000000
+ORACLE otab-1 exported 9558 bytes key b4ee31d4cca72da72ba6963a72dd723800000000
+ORACLE graphics ostor vertex+fragment
+ORACLE ostor created
+ORACLE ostor-0 exported 7966 bytes key bcd032fa2b5f8764b69d29dbd216413b01000000
+ORACLE ostor-1 exported 9559 bytes key b4ee31d4cca72da72ba6963a72dd723800000000
+ORACLE graphics gdonor vertex+fragment
+ORACLE gdonor created
+ORACLE gdonor-0 exported 6269 bytes key fa2519abf8c3ac97079af8b3bc30fa2e01000000
+ORACLE gdonor-1 exported 7298 bytes key 47d1e14aa2d9b8b08f019b8b6c2167f700000000
+ORACLE PASS
+o1: 12 layout dumps, 12 exports
+WindowServer before: 159 Mon Dec 14 17:16:13 2026    
+WindowServer after:  159 Mon Dec 14 17:16:13 2026    
+guard clean
