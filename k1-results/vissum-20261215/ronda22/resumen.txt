@@ -1,0 +1,8 @@
+Ronda 22 (offscreen, sin sudo/instalación). Bundle: /Library/GPUBundles/NVGMetal.bundle; sondas de wt-diario/build/siguiente.
+1) textures --only ws-size: NO cuelga. PASS 106/106, rc=0 antes de 40 s -> no hubo sample.
+2) render (NVG_S3_DUMP_REFUSED + NVG_S3_DUMP_ALL=1, timeout 90s): FAIL 276/278, rc=1, sin timeout.
+   - rog: 4096/4096 texels != 8 (areRasterOrderGroupsSupported 0).
+   - amplification: slice 1 4096/8192 mal (ff00ff00), supportsVertexAmplificationCount:2 = 0. Ya no SIGILL (ronda17).
+   - mesh/object: skipped (sin NVG_MESH=1).
+   - s3dump: 0 ficheros (carpeta vacía, eliminada). El bundle sí contiene NVG_S3_DUMP_*; la ruta de volcado NVuc S3 no se alcanzó en esta ejecución.
+3) Xid GPU: 0 (las 2 líneas "xid" de la ventana son de APFS). WindowServer pid 159, mismo arranque (00:55:07) antes/después.
