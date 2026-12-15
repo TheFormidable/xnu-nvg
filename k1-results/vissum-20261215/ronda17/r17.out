@@ -1,0 +1,50 @@
+HEAD 83ab5436
+a2n=0
+build=0
+NVGMETAL_BUILD PASS a1f9a6a6ae7d38d7 ~/xnu-nvg-work/wt-vissum/build/vissum/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+guard rc=0
+xid=0 ws=159
+guard rc=0
+xid=1 ws=159
+== render
+pipeline stencil  ok
+stencil-export status 4 0.144 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.131 ms
+barycentrics: 0 of 4096 pixels wrong
+== render-mesh
+pipeline stencil  ok
+stencil-export status 4 0.087 ms
+stencil-export: 0 of 4096 pixels wrong
+pipeline rog      render pipeline : probe_vertex_big + probe_fragment_rog: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8) (areRasterOrderGroupsSupported 0)
+FAIL pipeline rog
+pipeline bary     ok (supportsShaderBarycentricCoordinates 1)
+barycentrics   status 4 0.076 ms
+barycentrics: 0 of 4096 pixels wrong
+== compute
+guard rc=0
+xid=1 ws=159
+NVG_INPROC optional libnvidia-ml.so.1 (xnu-nvg NVML ~/xnu-nvg-work/wt-vissum/build/libnvg_nvml.dylib) deferred until the vendor closure dlopen()s it, sha256=7fae66eb28143190
+pipeline probe_stagein ok
+stagein: 0 of 1024 wrong
+pipeline probe_simdmat ok
+simdmat  status 4 0.325 ms
+simdmat: 0 of 64 wrong
+pipeline probe_vft ok (supportsFunctionPointers 0)
+vft: 0 of 300 wrong
+dylib @executable_path/nvgmetal_probe_dylib.metallib
+pipeline probe_dyn linked    Undefined symbol(s) for architecture 'air64':
+  '_Z15probe_dyn_scalef', referenced from:
+      probe_dyn in program_object_0
+FAIL dylib linked: user library
+pipeline probe_dyn preloaded Undefined symbol(s) for architecture 'air64':
+  '_Z15probe_dyn_scalef', referenced from:
+      probe_dyn in program_object_0
+FAIL dylib preloaded: user library
+NVGMETAL_COMPUTE FAIL 38/40
+== icb
+guard rc=0
+xid=1 ws=159
