@@ -1,0 +1,15 @@
+NVGMetal 0650 (dir build/nvgmetal-0650b: build/nvgmetal-0650 ya existía del 14-dic) 2026-12-15T06:54:24Z
+cabeza: 215ce79b S6/M42: el interlock del propio driver no serializa en la pila (ronda 25); ROG sin anunciar como la referencia, tanda lo informa como SKIP
+contiene: 215ce79b 086ed5ad ed42b433 c592a5d 1230739 (merge-base OK)
+pasos: air2nvvm/build_macos.sh, native/build_inproc.sh, metal/frontal/build_macos.sh (VT plugin dentro), metal/install/make_bundle.sh; rc 0, 0 errores
+AIR2NVVM_FUNCTION_CONSTANT_VECTOR PASS: component vector, reordered vector and scalar splat produce distinct GLVCs
+INPROC_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_vulkan.dylib
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0650b/nvgmetal-build/install/NVGMetal.bundle normal driver 620.70.06 frontal 15704e530f166fc5 1518 MiB
+NVGMETAL_BUILD PASS 43bd1ebe8330010c /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0650b/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+NVGMETAL_CHECK PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0650b/nvgmetal-build/install/NVGMetal.bundle normal frontal 15704e530f166fc5 1518 MiB
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0650b/nvgmetal-build/install/NVGMetal.bundle
+15704e530f166fc5f5089e30eab2993097243167b9631b00387d921f7a71d490  NVGMetal
+ac8089e22fea7fb012418871e7bba15f68a963b3f179e690be329485a54b16e0  NVGVideoDecoder
+a302b07697392577464ce45929706ce19f1034319ee3aed3419cc924e88a1feb  libnvg_vulkan.dylib
+ce6dc6a9f9ece8881ef92f6ff546a8e21d00d1dd42edf3df5a42f0793567ba6e  libnvg_abi.dylib
+instalar: sudo /Users/ike/xnu-nvg-work/wt-diario/metal/install/nvgmetal_install.sh install /Users/ike/xnu-nvg-work/wt-diario/build/nvgmetal-0650b/nvgmetal-build/install/NVGMetal.bundle
