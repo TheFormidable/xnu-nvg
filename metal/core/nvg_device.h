@@ -169,7 +169,8 @@ typedef VkResult (*nvg_kernel_build_fn)(void *ctx, VkPipelineLayout layout, cons
 #define NVG_ARGS_BINDINGS (128u + 32u + 128u + 1u)
 #define NVG_HEAP_BINDINGS 5u
 #define NVG_PIPELINE_SETS 3u
-enum { NVG_LAYOUT_COMPUTE = 0, NVG_LAYOUT_VERTEX = 1, NVG_LAYOUT_FRAGMENT = 2, NVG_LAYOUT_STAGES = 3 };
+/* NVG_LAYOUT_OBJECT: Metal's object function (M11), set 3 of the object layout; its set layout exists only with the mesh stage */
+enum { NVG_LAYOUT_COMPUTE = 0, NVG_LAYOUT_VERTEX = 1, NVG_LAYOUT_FRAGMENT = 2, NVG_LAYOUT_OBJECT = 3, NVG_LAYOUT_STAGES = 4 };
 /* The create infos of the three sets are given so the caller can hash them (nvg_s3_layout_id(3, sets, 1, push)). */
 VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                            const VkPushConstantRange **push);
@@ -181,7 +182,6 @@ VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const Vk
  * the record words of set 3 are measured by oracle otask (pb oracle). */
 VkPipelineLayout nvg_device_object_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[4],
                                           const VkPushConstantRange **push);
-VkDescriptorSetLayout nvg_device_object_set_layout(const struct nvg_device *d);
 /* the heap's set layout (set 2), for the package that owns the heap's pool and set */
 VkDescriptorSetLayout nvg_device_heap_layout(const struct nvg_device *d);
 /* the argument set layout of a stage (NVG_LAYOUT_*), for the packages that allocate their own sets */

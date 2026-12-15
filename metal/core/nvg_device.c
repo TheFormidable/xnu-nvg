@@ -794,11 +794,12 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
 
     /* the fixed layouts of Binding ABI v2 (nvg_device.h): every band, one binding per index, one set per stage */
     static const VkShaderStageFlags stage_bit[NVG_LAYOUT_STAGES] = { VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_STAGE_VERTEX_BIT,
-                                                                     VK_SHADER_STAGE_FRAGMENT_BIT };
+                                                                     VK_SHADER_STAGE_FRAGMENT_BIT, VK_SHADER_STAGE_TASK_BIT_EXT };
     const VkShaderStageFlags tess_bits = (d->caps.tess_layout
         ? (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0)
         | (d->caps.mesh_layout ? VK_SHADER_STAGE_MESH_BIT_EXT : 0);   /* Metal's mesh function reads set 0 as the vertex function does */
     for (int s = 0; s < NVG_LAYOUT_STAGES; s++) {
+        if (s == NVG_LAYOUT_OBJECT && !d->caps.mesh_layout) continue;   /* the task stage exists with the mesh stage alone */
         VkDescriptorSetLayoutBinding *b = d->args_binding[s];
         uint32_t n = 0;
         for (uint32_t i = 0; i < NVG_BIND_TEXTURE_COUNT; i++)
@@ -861,20 +862,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((r = d->vk.CreatePipelineLayout(d->dev, &pli, NULL, &d->layout))) { nvg_say(why, why_len, "pipeline layout: %d", r); goto fail; }
     VkPipelineLayoutCreateInfo gli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, NVG_PIPELINE_SETS, gsets, 1, &d->gpush };
     if ((r = d->vk.CreatePipelineLayout(d->dev, &gli, NULL, &d->glayout))) { nvg_say(why, why_len, "graphics layout: %d", r); goto fail; }
-    if (d->caps.mesh_layout) {   /* set 3 for object functions: the vertex set's bindings with the task stage alone */
-        memcpy(d->obj_binding, d->args_binding[NVG_LAYOUT_VERTEX], sizeof d->obj_binding);
-        d->obj_set_info = d->set_info[NVG_LAYOUT_VERTEX];
-        for (uint32_t i = 0; i < d->obj_set_info.bindingCount; i++) d->obj_binding[i].stageFlags = VK_SHADER_STAGE_TASK_BIT_EXT;
-        d->obj_set_info.pBindings = d->obj_binding;
-        if (d->obj_set_info.pNext) {
-            memcpy(d->obj_mut_list, d->mut_list[NVG_LAYOUT_VERTEX], sizeof d->obj_mut_list);
-            d->obj_mut_ci = d->mut_ci[NVG_LAYOUT_VERTEX]; d->obj_mut_ci.pMutableDescriptorTypeLists = d->obj_mut_list;
-            d->obj_set_info.pNext = &d->obj_mut_ci;
-        }
-        if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->obj_set_info, NULL, &d->obj_set_layout))) {
-            nvg_say(why, why_len, "object set layout: %d", r); goto fail;
-        }
-        VkDescriptorSetLayout osets[4] = { gsets[0], gsets[1], gsets[2], d->obj_set_layout };
+    if (d->caps.mesh_layout) {   /* the object layout: set 3 for object functions (set_layout[NVG_LAYOUT_OBJECT]) */
+        VkDescriptorSetLayout osets[4] = { gsets[0], gsets[1], gsets[2], d->set_layout[NVG_LAYOUT_OBJECT] };
         d->opush = d->gpush; d->opush.stageFlags |= VK_SHADER_STAGE_TASK_BIT_EXT;
         VkPipelineLayoutCreateInfo oli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, osets, 1, &d->opush };
         if ((r = d->vk.CreatePipelineLayout(d->dev, &oli, NULL, &d->olayout))) { nvg_say(why, why_len, "object layout: %d", r); goto fail; }
@@ -1123,7 +1112,6 @@ void nvg_device_destroy(struct nvg_device *d)
         if (d->layout) d->vk.DestroyPipelineLayout(d->dev, d->layout, NULL);
         if (d->glayout) d->vk.DestroyPipelineLayout(d->dev, d->glayout, NULL);
         if (d->olayout) d->vk.DestroyPipelineLayout(d->dev, d->olayout, NULL);
-        if (d->obj_set_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->obj_set_layout, NULL);
         for (int s = 0; s < NVG_LAYOUT_STAGES; s++) if (d->set_layout[s]) d->vk.DestroyDescriptorSetLayout(d->dev, d->set_layout[s], NULL);
         if (d->heap_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->heap_layout, NULL);
         if (d->empty_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->empty_layout, NULL);
@@ -1161,11 +1149,10 @@ VkPipelineLayout nvg_device_object_layout(const struct nvg_device *d, const VkDe
                                           const VkPushConstantRange **push)
 {
     if (!d->olayout) return VK_NULL_HANDLE;
-    if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; sets[3] = &d->obj_set_info; }
+    if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; sets[3] = &d->set_info[NVG_LAYOUT_OBJECT]; }
     if (push) *push = &d->opush;
     return d->olayout;
 }
-VkDescriptorSetLayout nvg_device_object_set_layout(const struct nvg_device *d) { return d->obj_set_layout; }
 VkDescriptorSetLayout nvg_device_heap_layout(const struct nvg_device *d) { return d->heap_layout; }
 VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stage)
 {
@@ -1680,7 +1667,7 @@ static int args_set_content(const VkWriteDescriptorSet *w, size_t n, struct args
 VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
 {
     struct nvg_device *d = c->d;
-    if (stage < 0 || stage >= NVG_LAYOUT_STAGES) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
+    if (stage < 0 || stage >= NVG_LAYOUT_STAGES || !d->set_layout[stage]) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
     VkWriteDescriptorSet w[NVG_ARGS_BINDINGS + 3];
     struct args_set_write sw[NVG_ARGS_BINDINGS];
     VkDescriptorImageInfo ii[NVG_ARGS_BINDINGS];
