@@ -289,7 +289,7 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
         if (x->rset & NVG_ICB_R_FILL) nvg_render_set_fill(c, x->fill);
         if (c->error) { e = -1; break; }
         if (x->kind == NVG_ICB_K_MESH)
-            e = nvg_render_draw_mesh(c, x->size, x->tg);
+            e = nvg_render_draw_mesh(c, x->size, x->tg, NULL);
         else if (x->kind == NVG_ICB_K_DRAW)
             e = nvg_render_draw(c, x->primitive, x->vertex_start, x->vertex_count, x->instance_count, x->base_instance);
         else

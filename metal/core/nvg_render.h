@@ -66,7 +66,7 @@ enum { NVG_STORE_DONT_CARE = 0, NVG_STORE_STORE = 1, NVG_STORE_RESOLVE = 2, NVG_
        NVG_STORE_UNKNOWN = 4, NVG_STORE_CUSTOM_RESOLVE = 5 };                                        /* MTLStoreAction */
 enum { NVG_DEPTH_RESOLVE_SAMPLE0 = 0, NVG_DEPTH_RESOLVE_MIN = 1, NVG_DEPTH_RESOLVE_MAX = 2 };          /* MTLMultisampleDepthResolveFilter */
 enum { NVG_STENCIL_RESOLVE_SAMPLE0 = 0, NVG_STENCIL_RESOLVE_DEPTH_RESOLVED_SAMPLE = 1 };              /* MTLMultisampleStencilResolveFilter */
-enum { NVG_RENDER_STAGE_VERTEX = 1, NVG_RENDER_STAGE_FRAGMENT = 2 };                                 /* MTLRenderStages */
+enum { NVG_RENDER_STAGE_VERTEX = 1, NVG_RENDER_STAGE_FRAGMENT = 2, NVG_RENDER_STAGE_OBJECT = 8 };                                 /* MTLRenderStages */
 /* MTLVertexFormat values are Apple's (1 UChar2 ... 55 FloatRGB9E5); MTLBlendFactor, MTLBlendOperation, MTLCompareFunction,
  * MTLStencilOperation and MTLColorWriteMask too. */
 
@@ -82,6 +82,8 @@ VkFormat nvg_vertex_format(uint32_t mtl_vertex_format, uint32_t *bytes);
  * fragment, set 2 the argument-buffer heap, 48 bytes of push), with its create infos for nvg_s3_layout_id. */
 VkPipelineLayout nvg_render_layout(struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                    const VkPushConstantRange **push);
+/* the layout of pipelines with an object function (sets 0, 1, heap, object set 3; push range with the task stage), or none */
+VkPipelineLayout nvg_render_object_layout(struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[4], const VkPushConstantRange **push);
 
 /* ---- render pipelines --------------------------------------------------------------------------------------------- */
 struct nvg_render_color_desc {
@@ -133,6 +135,8 @@ struct nvg_render_pipeline_desc {
     int stencil_export;                      /* the fragment writes [[stencil]] (air2nvvm_info.stencil_export): emulated by the encoder */
     int mesh;                                /* a mesh pipeline (MTLMeshRenderPipelineDescriptor): mesh + fragment, no vertex descriptor,
                                                 built per threadsPerMeshThreadgroup of the draws (nvg_render_mesh_pipeline_create) */
+    int object;                              /* ... with an object function (M11): Vulkan's task stage, its own set 3 and the
+                                                object layout (nvg_render_object_layout); built per threadsPerObjectThreadgroup too */
     uint8_t fetch_slot[8];                   /* ... and the fragment texture slot (binding 32 + slot) it reads that attachment's copy at
                                                 (air2nvvm_info.fetch_slot): the encoder copies the attachment to a scratch image
                                                 before the draw and binds it there */
@@ -144,9 +148,10 @@ struct nvg_render_pipeline_desc {
 typedef VkResult (*nvg_render_build_fn)(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
                                         VkPipeline *out, char *why, size_t why_len);
 
-/* Builds one variant of a mesh pipeline: as nvg_render_build_fn, for the draws' threadsPerMeshThreadgroup (mesh_local, each >= 1) */
+/* Builds one variant of a mesh pipeline: as nvg_render_build_fn, for the draws' threadsPerMeshThreadgroup (mesh_local[0..2], each
+ * >= 1) and threadsPerObjectThreadgroup (mesh_local[3..5], each >= 1 with an object function, else 0) */
 typedef VkResult (*nvg_render_mesh_build_fn)(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
-                                             const uint32_t mesh_local[3], VkPipeline *out, char *why, size_t why_len);
+                                             const uint32_t mesh_local[6], VkPipeline *out, char *why, size_t why_len);
 
 struct nvg_render_pipeline;
 /* A mesh pipeline (desc->mesh 1): checks the descriptor only (the stages are compiled per threadgroup size, at the first draw that
@@ -271,11 +276,13 @@ void nvg_render_set_tess_factor_scale(struct nvg_cmd *c, float scale);
 int nvg_render_draw_patches(struct nvg_cmd *c, uint32_t patch_start, uint32_t patch_count, const struct nvg_buffer *patch_index,
                             const struct nvg_buffer *cp_index, uint64_t cp_index_offset, uint32_t instance_count, uint32_t base_instance);
 
-/* drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: with a mesh pipeline (no object function):
- * groups[3] mesh threadgroups of mesh_local[3] threads. -1 when refused. */
-int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3]);
+/* drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: with a mesh pipeline: groups[3] mesh threadgroups
+ * of mesh_local[3] threads, or with an object function groups[3] object threadgroups of object_local[3] threads (ignored, may be
+ * NULL, without one). -1 when refused. */
+int nvg_render_draw_mesh(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t mesh_local[3], const uint32_t object_local[3]);
 /* drawMeshThreadgroupsWithIndirectBuffer: three uint32 threadgroup counts at off (M11) */
-int nvg_render_draw_mesh_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t mesh_local[3]);
+int nvg_render_draw_mesh_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t mesh_local[3],
+                                  const uint32_t object_local[3]);
 
 /* For the indirect draws of the arguments package: everything a draw binds (pipeline, state, tables, vertex and index
  * buffers, their uses), then the secondary command buffer to record the draw into; VK_NULL_HANDLE after nvg_cmd_fail.

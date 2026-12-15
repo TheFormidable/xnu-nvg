@@ -65,6 +65,7 @@ struct render_src {
     struct nvg_s3_id layout_id;
     const void *vair; size_t vair_len; char ventry[256]; char *vfc;
     const void *fair; size_t fair_len; char fentry[256]; char *ffc;
+    const void *oair; size_t oair_len; char oentry[256]; char *ofc;   /* a mesh pipeline's object function (M11), or none */
     uint32_t vfmt[31];   /* the vertex descriptor's formats by attribute index (tessellated pipelines: the pass-through stages' input types) */
 };
 
@@ -122,20 +123,27 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     int vn = 0, fn = 0;
     if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
     if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
+    const char *oa[2]; int on = 0;
+    if (k->ofc) { oa[on++] = "--fc"; oa[on++] = k->ofc; }
     struct nvg_shader_fn m = { k->vair, k->vair_len, k->ventry, { local[0], local[1], local[2] }, vn, va };
     struct nvg_shader_fn f = { k->fair, k->fair_len, k->fentry, { 0, 0, 0 }, fn, fa };
-    VkPipelineShaderStageCreateInfo st[2] = {
+    struct nvg_shader_fn o = { k->oair, k->oair_len, k->oentry, { local[3], local[4], local[5] }, on, oa };
+    /* nvg_s3_task_pipeline's order with an object function: task, mesh, fragment */
+    VkPipelineShaderStageCreateInfo st[3] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TASK_BIT_EXT, VK_NULL_HANDLE, k->oentry, NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_MESH_BIT_EXT, VK_NULL_HANDLE, k->ventry, NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, VK_NULL_HANDLE, k->fentry, NULL } };
     VkGraphicsPipelineCreateInfo c = *ci;
-    c.stageCount = 2; c.pStages = st;
+    const int obj = k->oair != NULL;
+    c.stageCount = obj ? 3 : 2; c.pStages = obj ? st : st + 1;
     char *err = NULL;
     NVGMTLCompileLock();
-    VkResult r = nvg_shader_render_pipeline(k->shader, k->s3, &c, &k->layout_id, rs, NULL, &m, 1, &f, out, &err);
+    VkResult r = nvg_shader_render_pipeline(k->shader, k->s3, &c, &k->layout_id, rs, obj ? &o : NULL, &m, 1, &f, out, &err);
     NVGMTLCompileUnlock();
     if (r) {
         char msg[1024];
-        snprintf(msg, sizeof msg, "%s (%ux%ux%u) + %s: %s", k->ventry, local[0], local[1], local[2], k->fentry, err ? err : "the compiler gave no reason");
+        snprintf(msg, sizeof msg, "%s%s%s (%ux%ux%u) + %s: %s", obj ? k->oentry : "", obj ? " + " : "", k->ventry, local[0], local[1], local[2],
+                 k->fentry, err ? err : "the compiler gave no reason");
         if (why && why_len) snprintf(why, why_len, "%s", msg);
         NVGMTLLog("mesh pipeline %s", msg);
     }
@@ -147,7 +155,7 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
 @public   /* make_mesh (outside the @implementation) fills them in, as make_render does */
     NVGMTLDevice *_device;
     NSString *_label;
-    id<MTLFunction> _vertex, _fragment;   /* their AIR stays alive while variants may be built */
+    id<MTLFunction> _vertex, _fragment, _object;   /* their AIR stays alive while variants may be built */
     struct render_src _src;
     struct nvg_render_pipeline *_p;
     BOOL _icb;
@@ -157,7 +165,7 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
 - (void)dealloc
 {
     nvg_render_pipeline_destroy(_device.core, _p);   /* its VkPipelines go once the GPU is done with them */
-    free(_src.vfc); free(_src.ffc);
+    free(_src.vfc); free(_src.ffc); free(_src.ofc);
 }
 - (struct nvg_render_pipeline *)core { return _p; }
 - (id<MTLDevice>)device { return _device; }
@@ -443,9 +451,9 @@ static NVGMTLRenderReflection *render_reflection(MTLRenderPipelineDescriptor *d,
 #pragma clang diagnostic pop
 
 /* the pipeline and, when asked for (BindingInfo = ArgumentInfo, BufferTypeInfo), its reflection */
-/* MTLMeshRenderPipelineDescriptor (Metal 3, NVG_MESH=1: the device's VK_EXT_mesh_shader): mesh + fragment. The mesh function is
- * compiled per threadsPerMeshThreadgroup at the first draw of each size (Metal gives it to the draw, Vulkan to the shader); object
- * functions are refused (they need a descriptor set of their own in the graphics layout: not yet) */
+/* MTLMeshRenderPipelineDescriptor (Metal 3, NVG_MESH=1: the device's VK_EXT_mesh_shader): [object +] mesh + fragment. The mesh
+ * and object functions are compiled per threadsPerMesh/ObjectThreadgroup at the first draw of each size (Metal gives them to the
+ * draw, Vulkan to the shader); an object function is Vulkan's task stage with set 3 of the object layout (M11, taskShader) */
 static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderPipelineDescriptor *d, MTLPipelineOption options,
                                             NSError **error)
 {
@@ -454,8 +462,15 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
         if (error) *error = pipe_error(label, @"mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)");
         return nil;
     }
-    if (d.objectFunction) { if (error) *error = pipe_error(label, @"object functions are not supported yet (mesh function only)"); return nil; }
-    NVGMTLFunction *mf = (NVGMTLFunction *)d.meshFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
+    NVGMTLFunction *mf = (NVGMTLFunction *)d.meshFunction, *ff = (NVGMTLFunction *)d.fragmentFunction, *of = (NVGMTLFunction *)d.objectFunction;
+    if (of) {
+        if (!nvg_device_caps(device.core)->task_stage) { if (error) *error = pipe_error(label, @"object functions need the device's task stage (taskShader)"); return nil; }
+        if (![of isKindOfClass:[NVGMTLFunction class]]) { if (error) *error = pipe_error(label, @"a function of another device"); return nil; }
+        if (of.functionType != MTLFunctionTypeObject) { if (error) *error = pipe_error(label, @"%@ is not an object function", of.name); return nil; }
+        if (d.objectLinkedFunctions.functions.count || d.objectLinkedFunctions.binaryFunctions.count) {
+            if (error) *error = pipe_error(label, @"linked functions in a mesh pipeline are not supported yet"); return nil;
+        }
+    }
     if (!mf) { if (error) *error = pipe_error(label, @"no mesh function"); return nil; }
     if (![mf isKindOfClass:[NVGMTLFunction class]] || (ff && ![ff isKindOfClass:[NVGMTLFunction class]])) {
         if (error) *error = pipe_error(label, @"a function of another device"); return nil;
@@ -483,17 +498,25 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
     pd.has_fragment = ff != nil;
     pd.max_vertex_amplification = (uint32_t)d.maxVertexAmplificationCount;
     pd.mesh = 1;
+    pd.object = of != nil;
     pd.viewport_index = air_may_write_viewport(mf.air.bytes, mf.air.length);
     if (!ff) for (unsigned i = 0; i < 8; i++) pd.color[i].write_mask = 0;
 
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
     NSError *se = nil;
-    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_VERTEX, device, mf, &se) || !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_FRAGMENT, device, ff, &se)) {
+    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_VERTEX, device, mf, &se) || !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_FRAGMENT, device, ff, &se) ||
+        !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_OBJECT, device, of, &se)) {
         if (error) *error = pipe_error(label, @"%@", se.localizedDescription);
         return nil;
     }
+    p->_object = of;
     struct render_src *k = &p->_src;
+    if (of) {
+        k->oair = of.air.bytes; k->oair_len = of.air.length;
+        snprintf(k->oentry, sizeof k->oentry, "%s", of.name.UTF8String);
+        if (of.fcArgument && !(k->ofc = strdup(of.fcArgument.UTF8String))) { if (error) *error = pipe_error(label, @"no memory"); return nil; }
+    }
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->vair = mf.air.bytes; k->vair_len = mf.air.length;
     if (ff) { k->fair = ff.air.bytes; k->fair_len = ff.air.length; }
@@ -503,9 +526,14 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
     if ((mf.fcArgument && !(k->vfc = strdup(mf.fcArgument.UTF8String))) || (ff.fcArgument && !(k->ffc = strdup(ff.fcArgument.UTF8String)))) {
         if (error) *error = pipe_error(label, @"no memory"); return nil;
     }
-    const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
-    if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
-    nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
+    const VkDescriptorSetLayoutCreateInfo *sets[4]; const VkPushConstantRange *push;
+    if (of) {   /* the object layout: sets 0, 1, heap and the object set 3 */
+        if (!nvg_render_object_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no object layout"); return nil; }
+        nvg_s3_layout_id(4, sets, 1, push, &k->layout_id);
+    } else {
+        if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
+        nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
+    }
     {   /* framebuffer fetch of the fragment function, as in a vertex pipeline */
         const char *fa[2]; int fn = 0;
         if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
@@ -824,6 +852,7 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     nvg_render_set_pipeline(_c, state ? ((NVGMTLRenderPipelineState *)state).core : NULL);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_VERTEX, state);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_FRAGMENT, state);
+    if (state && ((NVGMTLRenderPipelineState *)state)->_object) NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_OBJECT, state);
 }
 - (void)setDepthStencilState:(id<MTLDepthStencilState>)state
 {
@@ -961,31 +990,37 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 {
     nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
 }
-- (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { (void)b; (void)o; (void)i; }
-- (void)setObjectBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { (void)o; (void)i; }
-- (void)setObjectBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r { (void)b; (void)o; (void)r; }
-- (void)setObjectBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i { (void)bytes; (void)len; (void)i; }
-- (void)setObjectTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { (void)t; (void)i; }
-- (void)setObjectTextures:(const id<MTLTexture> __unsafe_unretained[])t withRange:(NSRange)r { (void)t; (void)r; }
-- (void)setObjectSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { (void)s; (void)i; }
-- (void)setObjectSamplerStates:(const id<MTLSamplerState> __unsafe_unretained[])s withRange:(NSRange)r { (void)s; (void)r; }
-- (void)setObjectSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i { (void)s; (void)lo; (void)hi; (void)i; }
-- (void)setObjectSamplerStates:(const id<MTLSamplerState> __unsafe_unretained[])s lodMinClamps:(const float[])lo lodMaxClamps:(const float[])hi
-                     withRange:(NSRange)r { (void)s; (void)lo; (void)hi; (void)r; }
-- (void)setObjectThreadgroupMemoryLength:(NSUInteger)len atIndex:(NSUInteger)i { (void)len; (void)i; }
+- (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_OBJECT, b, o, i); }
+- (void)setObjectBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_OBJECT, (uint32_t)i, o); }
+- (void)setObjectBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) set_buf(self, NVG_RENDER_STAGE_OBJECT, b[k], o[k], r.location + k);
+}
+- (void)setObjectBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
+{
+    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_OBJECT, (uint32_t)i, bytes, len);
+}
+/* threadgroup memory of an object function ([[threadgroup(n)]] sized by the encoder): not translated yet, so a draw that
+ * would need it is refused rather than run with no memory (0 bytes is what an unset index has) */
+- (void)setObjectThreadgroupMemoryLength:(NSUInteger)len atIndex:(NSUInteger)i
+{
+    if (len) [self refuse:[NSString stringWithFormat:@"setObjectThreadgroupMemoryLength: %lu bytes at %lu (threadgroup memory of object functions is not supported yet)", (unsigned long)len, (unsigned long)i]];
+}
 static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (uint32_t)v; }
 - (void)drawMeshThreadgroups:(MTLSize)g threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
-    (void)o;   /* no object function: Metal ignores the object threadgroup size then */
     if (_skip) return;
+    /* with an object function g counts object threadgroups of o threads (the core ignores o without one, as Metal does) */
     const uint32_t groups[3] = { clamp_u32(g.width), clamp_u32(g.height), clamp_u32(g.depth) };
     const uint32_t local[3] = { clamp_u32(m.width), clamp_u32(m.height), clamp_u32(m.depth) };
-    nvg_render_draw_mesh(_c, groups, local);
+    const uint32_t olocal[3] = { clamp_u32(o.width), clamp_u32(o.height), clamp_u32(o.depth) };
+    nvg_render_draw_mesh(_c, groups, local, olocal);
 }
 - (void)drawMeshThreads:(MTLSize)t threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
-    /* without an object stage the grid of threads is the mesh grid: whole threadgroups only (Metal's mesh grid is in threadgroups) */
-    const NSUInteger mw = m.width ? m.width : 1, mh = m.height ? m.height : 1, md = m.depth ? m.depth : 1;
+    /* the grid of threads is the object grid with an object function, else the mesh grid: whole threadgroups only */
+    const MTLSize g = (_pipeline && ((NVGMTLRenderPipelineState *)_pipeline)->_object) ? o : m;
+    const NSUInteger mw = g.width ? g.width : 1, mh = g.height ? g.height : 1, md = g.depth ? g.depth : 1;
     if (t.width % mw || t.height % mh || t.depth % md) {
         [self refuse:@"drawMeshThreads: a thread count that is not whole mesh threadgroups (partial threadgroups are not supported)"];
         return;
@@ -995,12 +1030,12 @@ static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (
 - (void)drawMeshThreadgroupsWithIndirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)off
                    threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
-    (void)o;   /* no object function: Metal ignores the object threadgroup size then */
     if (_skip) return;
     if (b && ![(id)b isKindOfClass:[NVGMTLBuffer class]]) { [self refuse:@"drawMeshThreadgroupsWithIndirectBuffer: a buffer that is not NVGMetal's"]; return; }
     [_cb keep:b];
     const uint32_t local[3] = { clamp_u32(m.width), clamp_u32(m.height), clamp_u32(m.depth) };
-    nvg_render_draw_mesh_indirect(_c, b ? ((NVGMTLBuffer *)b).core : NULL, (uint64_t)off, local);
+    const uint32_t olocal[3] = { clamp_u32(o.width), clamp_u32(o.height), clamp_u32(o.depth) };
+    nvg_render_draw_mesh_indirect(_c, b ? ((NVGMTLBuffer *)b).core : NULL, (uint64_t)off, local, olocal);
 }
 
 /* -- draws -- */
