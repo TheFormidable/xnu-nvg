@@ -66,7 +66,9 @@ static struct nvg_texture *mk_tex(uint32_t mtl, VkFormat vf, uint32_t samples, u
     VkImageUsageFlags u = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (usage & NVG_TEX_USAGE_RENDER_TARGET) u |= ds ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     if (usage & NVG_TEX_USAGE_READ) u |= VK_IMAGE_USAGE_SAMPLED_BIT;
-    VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, vf, { W, H, 1 }, 1, 1,
+    /* a rebuildable device's memory is exportable: an image bound to it names the handle type (VUID 02728) */
+    VkExternalMemoryImageCreateInfo ei = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+    VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, D->recover ? &ei : NULL, 0, VK_IMAGE_TYPE_2D, vf, { W, H, 1 }, 1, 1,
                              (VkSampleCountFlagBits)samples, VK_IMAGE_TILING_OPTIMAL, u, VK_SHARING_MODE_EXCLUSIVE, 0, NULL,
                              VK_IMAGE_LAYOUT_UNDEFINED };
     CHECK(DF(CreateImage)(nvg_device_vk(D), &ii, NULL, &t->image) == VK_SUCCESS);
@@ -75,7 +77,7 @@ static struct nvg_texture *mk_tex(uint32_t mtl, VkFormat vf, uint32_t samples, u
     int type = nvg_dev_pick_type(D, mr.memoryTypeBits, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
     CHECK(type >= 0);
     CHECK(nvg_dev_alloc_memory(D, (uint32_t)type, mr.size, mr.alignment, &t->al, NULL) == 0);
-    CHECK(DF(BindImageMemory)(nvg_device_vk(D), t->image, (VkDeviceMemory)t->al.memory, t->al.offset) == VK_SUCCESS);
+    CHECK(DF(BindImageMemory)(nvg_device_vk(D), t->image, nvg_dev_memory(D, t->al.memory), t->al.offset) == VK_SUCCESS);
     VkImageViewCreateInfo vi = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, t->image, VK_IMAGE_VIEW_TYPE_2D, vf, { 0, 0, 0, 0 },
                                  { ds ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
     CHECK(DF(CreateImageView)(nvg_device_vk(D), &vi, NULL, &t->view) == VK_SUCCESS);
@@ -1866,6 +1868,96 @@ static void t_bench(struct nvg_buffer *zero, int reps)
            (unsigned long long)st.sets, (unsigned long long)st.sets_reused, (unsigned long long)st.binds_skipped);
 }
 
+/* B5: a render pipeline, the segment pools and a command buffer held across the loss on a rebuilt device (own device in
+ * recover mode; the stand-in textures of this test are not the textures package's: they are made again by the test) */
+static void make_shaders(void)
+{
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof render_vert_spv, render_vert_spv };
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.vert) == VK_SUCCESS);
+    mi.codeSize = sizeof render_color_spv; mi.pCode = render_color_spv;
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.color) == VK_SUCCESS);
+}
+static void t_rebuild(void)
+{
+    char why[256];
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_render", NULL, 0 };
+    D = nvg_device_create(&info, why, sizeof why);
+    unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+    if (!D || !D->recover) { printf("test_render: rebuild skipped (%s)\n", D ? "no external memory fd" : why); if (D) nvg_device_destroy(D); D = NULL; return; }
+    gdpa = nvg_device_gdpa(D);
+    nvg_dev_set_args_hook(D, NVG_EXT_TEXTURE, &HOOK);
+    nvg_pq_set_image_lookup(nvg_device_queue(D), lookup, NULL);
+    VkResult vr;
+    Q = nvg_cq_create(nvg_device_queue(D), 0, &vr);
+    make_shaders();
+    const float zeros[2] = { 0, 0 };
+    struct nvg_buffer *zero = mkbuf(zeros, sizeof zeros), *vb = mkbuf(TRI, sizeof TRI);
+    RB = mkbuf(NULL, W * H * 4);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p = NULL;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0 && p);
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    uint32_t px[W * H];
+    struct nvg_cb *hcb = NULL;
+    for (int k = 0; p && k < 2; k++) {   /* the second one is held by the app across the loss */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        nvg_render_set_cull(c, NVG_CULL_NONE);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        if (k == 0) { run(c); readback(rt, px); CHECK_PX(px, 32, 20, RED); continue; }
+        hcb = nvg_cmd_cb(c); nvg_cb_retain(hcb);
+        CHECK(nvg_cb_commit(hcb) == 0);
+        nvg_cb_wait_completed(hcb);
+        nvg_cmd_release(c);
+    }
+    /* the stand-ins go before the loss (the test's own images); the pipeline, buffers and pools stay */
+    DF(DeviceWaitIdle)(nvg_device_vk(D));
+    nvg_device_collect(D);
+    free_texs();
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.vert, NULL);   /* the frontal's modules end with the lost device */
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.color, NULL);
+    nvg_pq_test_lose(nvg_device_queue(D));
+    const unsigned builds = bc.builds;
+    const int rb = nvg_device_rebuild(D, why, sizeof why);
+    printf("test_render: rebuild %d (%s)\n", rb, why);
+    CHECK(rb == 0);
+    if (!rb) {
+        CHECK(p && nvg_render_pipeline_variant_count(p) == 0);
+        make_shaders();   /* the frontal's shader modules are the app's functions made again on the new device */
+        bc.frag = SH.color;
+        rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        nvg_render_set_cull(c, NVG_CULL_NONE);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        readback(rt, px);
+        CHECK_PX(px, 32, 20, RED);
+        CHECK_PX(px, 20, 20, BLACK);
+        CHECK(bc.builds == builds + 1 && nvg_render_pipeline_variant_count(p) == 1);
+    }
+    if (hcb) nvg_cb_release(hcb);
+    nvg_render_pipeline_destroy(D, p);
+    nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, zero); nvg_buffer_destroy(D, RB); RB = NULL;
+    nvg_cq_destroy(Q); Q = NULL;
+    DF(DeviceWaitIdle)(nvg_device_vk(D));
+    nvg_device_collect(D);
+    free_texs();
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.vert, NULL);
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.color, NULL);
+    nvg_device_destroy(D); D = NULL;
+}
+
 int main(void)
 {
     char why[256];
@@ -1941,6 +2033,7 @@ int main(void)
     DF(DestroyShaderModule)(nvg_device_vk(D), SH.color, NULL);
     DF(DestroyShaderModule)(nvg_device_vk(D), SH.tex, NULL);
     nvg_device_destroy(D);
+    t_rebuild();
     printf("test_render: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
