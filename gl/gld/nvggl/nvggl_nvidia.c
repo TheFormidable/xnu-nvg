@@ -779,16 +779,21 @@ EXPORT void nvggl_nv_after_update(const char *why_called);
 static CGLError (*p_cgl_set_current)(CGLContextObj);
 static CGLError w_cgl_set_current(CGLContextObj ctx)
 {
+    t_inner++;
     CGLError r = p_cgl_set_current ? p_cgl_set_current(ctx) : kCGLBadContext;
-    if (!r && ctx && !t_busy)
+    t_inner--;
+    if (!r && ctx && !t_busy && !t_inner)
         nvggl_nv_after_update("CGLSetCurrentContext");
     return r;
 }
 static void (*p_nsgl_make_current)(id, SEL);
+static __thread int t_inner;   /* inside Apple's make current: its hooks decide nothing, the caller's frame will */
 static void w_nsgl_make_current(id self, SEL cmd)
 {
+    t_inner++;
     p_nsgl_make_current(self, cmd);
-    if (!t_busy && CGLGetCurrentContext())
+    t_inner--;
+    if (!t_busy && !t_inner && CGLGetCurrentContext())
         nvggl_nv_after_update("makeCurrentContext");
 }
 static void nsgl_swizzle(void)
@@ -1173,7 +1178,9 @@ static void log_unserved(const GLIFunctionDispatch *d, const GLIFunctionDispatch
 /* A context first seen without a drawable (gldUpdateDispatch) is the app's offscreen context, NVIDIA's, when the code
  * that made it current is the app's own: the first frame below CGL/GLEngine (and at most a few AppKit/objc frames, as
  * -[NSOpenGLContext makeCurrentContext], which Firefox uses) lies in an image outside the shared cache (the app, its
- * frameworks: libxul, Qt, SDL). A system framework's context (AppKit's layer surface, which composites a layer-backed
+ * frameworks: libxul, Qt, SDL). No AppKit frame is passed: K1 15-dic, Chess's window went grey once AppKit's own surface
+ * context (made current from AppKit code that Chess's flushBuffer called) counted as the app's; -[NSOpenGLContext
+ * makeCurrentContext] is decided from its own caller instead (w_nsgl_make_current). A system framework's context (AppKit's layer surface, which composites a layer-backed
  * NSOpenGLView at flush; CoreImage, WebKit, AVFoundation) stays Apple's. The first decisions are logged with stacks. */
 static int in_cache(const void *base)
 {
@@ -1212,7 +1219,7 @@ static int apps_offscreen_context(int log)
             continue;
         if (!in_cache(di.dli_fbase))
             app = 1, decided = 1, by = di.dli_fname;
-        else if ((strstr(di.dli_fname, "/AppKit.framework/") || strstr(di.dli_fname, "/libobjc")) && passed < 4)
+        else if (strstr(di.dli_fname, "/libobjc") && passed < 2)   /* objc_msgSend into our makeCurrentContext */
             passed++;
         else
             decided = 1, by = di.dli_fname;
@@ -1279,6 +1286,11 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
     struct nv_ctx *c = cgl ? find(cgl) : NULL;
     if (c && c->rend != cgl->rend)
         drop_ctx(c), c = NULL;
+    if (!c && cgl && !attach && t_inner) {   /* Apple's make current under ours: decided right after it returns */
+        pthread_mutex_unlock(&g_lock);
+        t_busy = 0;
+        return;
+    }
     if (!c && cgl && !attach && (known_apple(cgl) || !apps_offscreen_context(g_decisions++ < 8))) {
         if (!known_apple(cgl))
             remember_apple(cgl);
