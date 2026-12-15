@@ -45,13 +45,18 @@ static int kind_known(uint32_t stage, uint32_t k) {
     case NVG_S3_STAGE_COMPUTE: return k == 24 || k == 16 || k == 0x1210u || k == 23 || k == 55 || k == 58 || k == 83 || k == 60;
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
      * the instance index alone (nvg_s3_state_graphics_mem) */
-    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    /* 78 (no data, aux 0xffff0000) in a vertex stage that instances the views of a multiview pass in the shader
+     * (multiviewInShaderViewInstancing): the driver's own export of oracle omv (k1-results/vissum-20261215/omv, 013-0),
+     * whose state words are otab's */
+    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83 || k == 78;
     /* pb48: the kinds of the vertex stage's export (45 53 54 55 58 83) in both tessellation stages */
     case NVG_S3_STAGE_TESS_CONTROL: case NVG_S3_STAGE_TESS_EVAL: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     /* 16 and 0x1210 in a fragment stage: a BRX jump table in c[0x1] and its relocations (a switch NVIDIA's compiler
      * lowered to an indirect branch). pb46 (K1 24H241, layout_oracle switch): the driver's own export of such a
      * fragment carries both sections and the state nvg_s3_state_graphics builds, no word changed (s3_states.py: none) */
-    case NVG_S3_STAGE_FRAGMENT: return k == 16 || k == 0x1210u || k == 44 || k == 45 || k == 53;
+    /* 23 in a fragment stage: the driver's own export of a fragment under the pixel interlock (oracle ofsi, 010-4: its
+     * ticket loop's BSSY/BSYNC), whose state nvg_s3_state_fragment_interlock builds */
+    case NVG_S3_STAGE_FRAGMENT: return k == 16 || k == 0x1210u || k == 44 || k == 45 || k == 53 || k == 23;
     /* 0x4b in a mesh stage carries the threads per mesh threadgroup in its high half (pb41m omesh: 0x4004b at 4 threads,
      * NVGMetal's probe mesh-resources: 0x20004b at 32; omesh32 exports the state at 32) */
     case NVG_S3_STAGE_MESH: return (k & 0xffffu) == 0x4bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
