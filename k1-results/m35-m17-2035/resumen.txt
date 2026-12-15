@@ -1,0 +1,5 @@
+M35 MetalFX espacial: MetalTest metalfx_spatial abortaba "computeFunction must not be nil" en -[_MFXSpatialScalingEffectEFFECT_NAME_V1 initWithDevice:descriptor:] (ips).
+1) newLibraryWithURL: con NSURL sin esquema -> NSData Cocoa 256 -> nil (instalado).
+2) newComputePipelineStateWithDescriptor:error: (2 args) lo contesta MTLIOAccelDevice con nil.
+Arreglo 8e292c5c; mfxrun.m (960x540->1920x1080 RGBA16F) max diff 0,0099 vs bilineal: PASS con build nvgmetal-m35.
+M17 4:2:2: 240/241 rechazados en nvg_rules.c ("no packed 422 format among those the driver reported (n8)"); IOSurface yuvs/2vuy: "cannot be placed on an IOSurface plane; CPU route: no plain texel". Falta soporte.
