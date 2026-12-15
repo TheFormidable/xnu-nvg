@@ -834,6 +834,13 @@ static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStage
 }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)installName { return _library.nvgInstallName ?: @""; }
+/* the container, as Apple's compiler reads a dynamic library of MTLCompileOptions.libraries to resolve the extern
+ * functions of the source it links against it (as the reference driver's dylib answers it) */
+- (dispatch_data_t)airData
+{
+    NSData *d = _library.data;
+    return d.length ? dispatch_data_create(d.bytes, d.length, NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT) : dispatch_data_empty;
+}
 - (BOOL)serializeToURL:(NSURL *)url error:(NSError **)error
 {
     NSError *e = nil;

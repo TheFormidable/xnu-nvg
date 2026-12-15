@@ -21,6 +21,8 @@
  * Last line: NVGMETAL_ICB PASS k/n, or FAIL. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #import <IOKit/IOKitLib.h>
 #include <string.h>
 
@@ -337,7 +339,8 @@ int main(int argc, char **argv)
         xd.commandTypes = MTLIndirectCommandTypeDraw;
         xd.inheritPipelineState = NO; xd.inheritBuffers = NO;
         xd.maxVertexBufferBindCount = 2; xd.maxFragmentBufferBindCount = 0;
-        if (@available(macOS 14.0, *)) xd.inheritCullMode = NO;
+        /* inheritCullMode is not in every macOS that declares it (15.8: unrecognized selector, vissum ronda 17) */
+        if ([xd respondsToSelector:sel_registerName("setInheritCullMode:")]) ((void (*)(id, SEL, BOOL))objc_msgSend)(xd, sel_registerName("setInheritCullMode:"), NO);
         id<MTLIndirectCommandBuffer> xicb = rp ? [d newIndirectCommandBufferWithDescriptor:xd maxCommandCount:2 options:MTLResourceStorageModeShared] : nil;
         check(xicb != nil, @"raster: ICB");
         if (xicb) {
