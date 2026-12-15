@@ -1,0 +1,9 @@
+inicio: 2026-12-15 01:28:27
+windowserver before: 159 Tue Dec 15 00:55:07 2026    
+textures rc=0
+render rc=1
+fin: 2026-12-15 01:29:09
+xid lineas en ventana: 0
+windowserver after: 159 Tue Dec 15 00:55:07 2026    
+s3dump:        0 ficheros
+nota: zsh tiene builtin log; script corregido a /usr/bin/log y consultas rehechas a mano

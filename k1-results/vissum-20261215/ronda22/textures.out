@@ -1,0 +1,134 @@
+only      ws-size
+device NVIDIA GeForce RTX 5050 on NVGAccelerator
+cpu        SKIP (--only)
+refuse     SKIP (--only)
+blit       SKIP (--only)
+ds         SKIP (--only)
+d32        SKIP (--only)
+view       SKIP (--only)
+bc         SKIP (--only)
+sample     SKIP (--only)
+sample-ng  SKIP (--only)
+nil        SKIP (--only)
+fstore-buf SKIP (--only)
+read-array SKIP (--only)
+read-3d    SKIP (--only)
+rw         SKIP (--only)
+rw-ng      SKIP (--only)
+rw-buf     SKIP (--only)
+store      SKIP (--only)
+store-ng   SKIP (--only)
+size       SKIP (--only)
+linear    alignment 256
+linear     SKIP (--only)
+heap       SKIP (--only)
+ws-fmt     SKIP (--only)
+ws-view    SKIP (--only)
+ws-view    SKIP (--only)
+ws-smp     SKIP (--only)
+ws-size BGRA8 64x64 create 0.018 ms
+ws-size BGRA8 64x64 status 4 0.559 ms
+ws-size BGRA8 64x64 16384/16384 bytes
+ws-size RGBA16F 64x64 create 0.021 ms
+ws-size RGBA16F 64x64 status 4 0.830 ms
+ws-size RGBA16F 64x64 32768/32768 bytes
+ws-size D32F 64x64 create 0.291 ms
+ws-size D32F 64x64 status 4 0.169 ms
+ws-size D32F 64x64 16384/16384 bytes
+ws-size BGRA8 128x128 create 0.021 ms
+ws-size BGRA8 128x128 status 4 1.209 ms
+ws-size BGRA8 128x128 16384/16384 bytes
+ws-size RGBA16F 128x128 create 0.026 ms
+ws-size RGBA16F 128x128 status 4 0.196 ms
+ws-size RGBA16F 128x128 32768/32768 bytes
+ws-size D32F 128x128 create 0.228 ms
+ws-size D32F 128x128 status 4 0.141 ms
+ws-size D32F 128x128 16384/16384 bytes
+ws-size BGRA8 256x256 create 0.017 ms
+ws-size BGRA8 256x256 status 4 0.171 ms
+ws-size BGRA8 256x256 81920/81920 bytes
+ws-size RGBA16F 256x256 create 0.022 ms
+ws-size RGBA16F 256x256 status 4 0.185 ms
+ws-size RGBA16F 256x256 163840/163840 bytes
+ws-size D32F 256x256 create 0.226 ms
+ws-size D32F 256x256 status 4 0.176 ms
+ws-size D32F 256x256 81920/81920 bytes
+ws-size BGRA8 512x512 create 0.019 ms
+ws-size BGRA8 512x512 status 4 0.153 ms
+ws-size BGRA8 512x512 81920/81920 bytes
+ws-size RGBA16F 512x512 create 0.016 ms
+ws-size RGBA16F 512x512 status 4 0.170 ms
+ws-size RGBA16F 512x512 163840/163840 bytes
+ws-size D32F 512x512 create 0.223 ms
+ws-size D32F 512x512 status 4 0.185 ms
+ws-size D32F 512x512 81920/81920 bytes
+ws-size BGRA8 1024x1024 create 0.021 ms
+ws-size BGRA8 1024x1024 status 4 0.166 ms
+ws-size BGRA8 1024x1024 81920/81920 bytes
+ws-size RGBA16F 1024x1024 create 0.519 ms
+ws-size RGBA16F 1024x1024 status 4 0.187 ms
+ws-size RGBA16F 1024x1024 163840/163840 bytes
+ws-size D32F 1024x1024 create 0.242 ms
+ws-size D32F 1024x1024 status 4 0.160 ms
+ws-size D32F 1024x1024 81920/81920 bytes
+ws-size BGRA8 2048x2048 create 0.903 ms
+ws-size BGRA8 2048x2048 status 4 0.173 ms
+ws-size BGRA8 2048x2048 81920/81920 bytes
+ws-size RGBA16F 2048x2048 create 0.863 ms
+ws-size RGBA16F 2048x2048 status 4 0.209 ms
+ws-size RGBA16F 2048x2048 163840/163840 bytes
+ws-size D32F 2048x2048 create 0.915 ms
+ws-size D32F 2048x2048 status 4 0.115 ms
+ws-size D32F 2048x2048 81920/81920 bytes
+ws-size BGRA8 4096x4096 create 1.084 ms
+ws-size BGRA8 4096x4096 status 4 0.103 ms
+ws-size BGRA8 4096x4096 81920/81920 bytes
+ws-size RGBA16F 4096x4096 create 1.949 ms
+ws-size RGBA16F 4096x4096 status 4 1.439 ms
+ws-size RGBA16F 4096x4096 163840/163840 bytes
+ws-size D32F 4096x4096 create 2.225 ms
+ws-size D32F 4096x4096 status 4 0.301 ms
+ws-size D32F 4096x4096 81920/81920 bytes
+ws-size BGRA8 8192x8192 create 3.247 ms
+ws-size BGRA8 8192x8192 status 4 0.203 ms
+ws-size BGRA8 8192x8192 81920/81920 bytes
+ws-size RGBA16F 8192x8192 create 10.581 ms
+ws-size RGBA16F 8192x8192 status 4 0.730 ms
+ws-size RGBA16F 8192x8192 163840/163840 bytes
+ws-size D32F 8192x8192 create 4.818 ms
+ws-size D32F 8192x8192 status 4 0.247 ms
+ws-size D32F 8192x8192 81920/81920 bytes
+ws-size BGRA8 5120x2880 create 0.025 ms
+ws-size BGRA8 5120x2880 status 4 0.769 ms
+ws-size BGRA8 5120x2880 81920/81920 bytes
+ws-size RGBA16F 5120x2880 create 1.671 ms
+ws-size RGBA16F 5120x2880 status 4 0.177 ms
+ws-size RGBA16F 5120x2880 163840/163840 bytes
+ws-size D32F 5120x2880 create 1.526 ms
+ws-size D32F 5120x2880 status 4 0.159 ms
+ws-size D32F 5120x2880 81920/81920 bytes
+ws-size BGRA8 6016x3384 create 1.463 ms
+ws-size BGRA8 6016x3384 status 4 0.164 ms
+ws-size BGRA8 6016x3384 81920/81920 bytes
+ws-size RGBA16F 6016x3384 create 2.128 ms
+ws-size RGBA16F 6016x3384 status 4 0.200 ms
+ws-size RGBA16F 6016x3384 163840/163840 bytes
+ws-size D32F 6016x3384 create 0.711 ms
+ws-size D32F 6016x3384 status 4 0.148 ms
+ws-size D32F 6016x3384 81920/81920 bytes
+ws-size BGRA8 6144x3456 create 1.216 ms
+ws-size BGRA8 6144x3456 status 4 0.161 ms
+ws-size BGRA8 6144x3456 81920/81920 bytes
+ws-size RGBA16F 6144x3456 create 2.312 ms
+ws-size RGBA16F 6144x3456 status 4 0.191 ms
+ws-size RGBA16F 6144x3456 163840/163840 bytes
+ws-size D32F 6144x3456 create 0.732 ms
+ws-size D32F 6144x3456 status 4 0.165 ms
+ws-size D32F 6144x3456 81920/81920 bytes
+ws-linear  SKIP (--only)
+ws-tiled   SKIP (--only)
+ws-mip     SKIP (--only)
+ws-ios     SKIP (--only)
+ws-req     SKIP (--only)
+ws-perf    SKIP (--only)
+NVGMETAL_TEXTURES PASS 106/106
