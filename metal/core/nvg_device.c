@@ -413,6 +413,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const int want_bary = has_ext(ext, ne, "VK_KHR_fragment_shader_barycentric");
     /* raster order groups (AIR S6): fragment shader interlock, pixel ordered, as NVIDIA's compiler lowers it (begin/end.psi) */
     const int want_fsi = has_ext(ext, ne, "VK_EXT_fragment_shader_interlock");
+    /* programmable sample positions (Metal's setSamplePositions:count:): VK_EXT_sample_locations (no feature struct) */
+    const int want_sloc = has_ext(ext, ne, "VK_EXT_sample_locations");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
@@ -621,6 +623,20 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     } else if (mesh_env && mesh_env[0] == '1') fprintf(stderr, "nvg: NVG_MESH=1 but the device lacks VK_EXT_mesh_shader or meshShader\n");
     struct { VkStructureType sType; void *pNext; VkBool32 on; } ebary = { (VkStructureType)1000203000, NULL, VK_TRUE };
     struct { VkStructureType sType; void *pNext; VkBool32 sample, pixel, rate; } efsi = { (VkStructureType)1000251000, NULL, VK_FALSE, VK_TRUE, VK_FALSE };
+    if (want_sloc) {
+        PFN_vkGetPhysicalDeviceProperties2 sp2 = (PFN_vkGetPhysicalDeviceProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceProperties2");
+        /* VkPhysicalDeviceSampleLocationsPropertiesEXT, spelled out */
+        struct { VkStructureType sType; void *pNext; VkSampleCountFlags counts; VkExtent2D grid; float range[2]; uint32_t bits; VkBool32 variable; }
+            slp = { (VkStructureType)1000143003, NULL, 0, { 0, 0 }, { 0, 0 }, 0, 0 };
+        VkPhysicalDeviceProperties2 pp2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &slp };
+        if (sp2) {
+            sp2(d->phys, &pp2);
+            if (slp.counts && slp.range[1] >= 0.9375f) {
+                d->caps.sample_locations = slp.counts;
+                want[nw++] = "VK_EXT_sample_locations";
+            }
+        }
+    }
     if (want_fsi && ffsi.pixel) {
         d->caps.fs_interlock = 1;
         efsi.pNext = e13.pNext; e13.pNext = &efsi;

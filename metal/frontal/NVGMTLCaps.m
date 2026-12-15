@@ -68,6 +68,11 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(nvg_device_caps(self.core), claims(), (int64_t)family));
 }
+/* setSamplePositions:count: beyond the standard positions, on VK_EXT_sample_locations (M9) */
+- (BOOL)areProgrammableSamplePositionsSupported
+{
+    return (BOOL)ws("areProgrammableSamplePositionsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_SAMPLE_POSITIONS, NULL, 0));
+}
 /* [[barycentric_coord]] (centre, perspective or not) on VK_KHR_fragment_shader_barycentric (AIR S7) */
 - (BOOL)supportsShaderBarycentricCoordinates
 {

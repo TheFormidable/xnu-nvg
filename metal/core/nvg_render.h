@@ -195,6 +195,8 @@ struct nvg_render_pass_desc {
     uint32_t layers;                          /* renderTargetArrayLength: 0 = 1 */
     uint32_t default_samples;                 /* defaultRasterSampleCount, for a pass without attachments */
     const struct nvg_buffer *visibility_buffer; /* retained by the frontal until completion */
+    uint32_t nsample_positions;               /* setSamplePositions:count: other than the standard ones (0: none) */
+    float sample_positions[16][2];            /* x, y in [0, 15/16] of the pixel, top-left origin */
 };
 
 /* Begins a render encoder: checks the descriptor (why on failure; the command buffer is not failed: Metal returns nil

@@ -301,6 +301,9 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     if (is_cube(desc->type)) flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     if (desc->type == NVG_TEX_2D_ARRAY && desc->width == desc->height && layers >= 6) flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     if (desc->type == NVG_TEX_3D && (u & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
+    /* a multisample depth/stencil attachment can be drawn with programmable sample positions (VK_EXT_sample_locations) */
+    if (samples > 1 && (f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && nvg_device_caps(d)->sample_locations)
+        flags |= 0x00001000;   /* VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT */
     const void *next = NULL;
     if (mu & NVG_TEX_USAGE_PIXEL_FORMAT_VIEW) {
         flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;   /* any format of the same size: Metal's rule for views */
