@@ -1,0 +1,598 @@
+234 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: newTextureWithDescriptor:offset:bytesPerRow: (F) refused: the driver lays this linear image out with rows of N bytes
+109 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: newTextureWithDescriptor:offset:bytesPerRow: (F) refused: the memory given does not fit the image
+81 AppleSpell [com.apple.DataDeliveryServices:AutoAsset] Auto asset is not supported for query: <query: com.apple.MobileAsset.LinguisticDataAuto, locO: 1, iO: 1, latO: 1, cO: 0, <filter: {
+32 AppleSpell [com.apple.DataDeliveryServices:Default] Auto asset specifier: <private> is not supported
+15 kernel (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+12 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+10 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+10 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+10 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+9 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+8 keyboardservicesd [com.apple.DataDeliveryServices:Default] Auto asset specifier: <private> is not supported
+8 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+8 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+8 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+6 spotlightknowledged [com.apple.DataDeliveryServices:AutoAsset] Auto asset is not supported for query: <query: com.apple.MobileAsset.LinguisticDataAuto, locO: 1, iO: 1, latO: 1, cO: 0, <filter: {
+6 powerd [com.apple.powerd:batteryhealth] VAC-T unsupported
+6 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+6 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+6 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+6 keyboardservicesd [com.apple.DataDeliveryServices:AutoAsset] Auto asset is not supported for query: <query: com.apple.MobileAsset.LinguisticDataAuto, locO: 1, iO: 1, latO: 1, cO: 0, <filter: {
+6 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+6 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+5 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 80458965}[uuid:UUID]:627] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+5 StocksWidget (StocksCore) disallowing Apple News content because the current storefront is not supported
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+5 DictationIM [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+4 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 80458965}[uuid:UUID]:627] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+4 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 80458965}[uuid:UUID]:627] Result 45 setting darwin role to Background: Operation not supported, falling back to setting priority
+4 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.stocks.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 88354660}[uuid:UUID]:642] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+4 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+4 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+4 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+4 com.apple.appkit.xpc.openAndSavePanelService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+4 apsd [com.apple.apsd:stream] <private>: Keep alive proxying is not supported on any interface
+4 WeatherWidget [com.apple.weather:WeatherService] Weather alerts unsupported; location=<mask.hash: 'mk7DKOT7VxYWEYNRFPl32w=='>
+4 WeatherWidget [com.apple.weather:WeatherService] Next hour forecast unsupported; location=<mask.hash: 'mk7DKOT7VxYWEYNRFPl32w=='>
+4 WeatherWidget [com.apple.weather:WeatherService] Air quality unsupported; location=<mask.hash: 'mk7DKOT7VxYWEYNRFPl32w=='>
+3 spotlightknowledged [com.apple.DataDeliveryServices:Default] Auto asset specifier: <private> is not supported
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.weather.WeatherIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:675] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.stocks.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 88354660}[uuid:UUID]:642] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.shortcuts.ShortcutsWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 258884495}[uuid:UUID]:638] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.podcasts.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 103917511}[uuid:UUID]:639] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.mobiletimer-framework.MobileTimerIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:649] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.iCal.CalendarWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 26433730}[uuid:UUID]:657] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.iCal.CalendarWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 26433730}[uuid:UUID]:657] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.findmy.FindMyWidgetItems([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 69606713}[uuid:UUID]:628] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Photos.PhotosReliveWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 263667299}[uuid:UUID]:648] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.PeopleViewService.PeopleWidget-macOS([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 5528514}[uuid:UUID]:641] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Home.HomeEnergyWidgets([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 28583586}[uuid:UUID]:630] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.CalendarWidget.IntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:661] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+3 powerd TCPKeepAliveState: unsupported
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+3 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+3 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+3 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+3 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+3 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+2 tccd [com.apple.TCC:access] Failed to fetch responsible file descriptor: [45: Operation not supported]
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.weather.WeatherIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:675] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.stocks.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 88354660}[uuid:UUID]:642] Result 45 setting darwin role to Background: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.shortcuts.ShortcutsWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 258884495}[uuid:UUID]:638] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.reminders.macOSIntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:663] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.podcasts.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 103917511}[uuid:UUID]:639] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.mobiletimer-framework.MobileTimerIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:649] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.findmy.FindMyWidgetItems([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 69606713}[uuid:UUID]:628] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.clock.WorldClockWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 175396476}[uuid:UUID]:629] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.clock.WorldClockWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 175396476}[uuid:UUID]:629] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ScreenTimeWidgetApplication.ScreenTimeWidgetIntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:654] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Safari.SafariWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 12951721}[uuid:UUID]:651] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Safari.SafariWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 12951721}[uuid:UUID]:651] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Photos.PhotosReliveWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 263667299}[uuid:UUID]:648] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.PeopleViewService.SelectPerson-iOS([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:652] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.PeopleViewService.PeopleWidget-macOS([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 5528514}[uuid:UUID]:641] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Notes.IntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:658] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Home.HomeWidget.Interactive([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 28802503}[uuid:UUID]:655] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Home.HomeEnergyWidgets([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 28583586}[uuid:UUID]:630] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+2 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.CalendarWidget.IntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:661] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+2 photolibraryd [com.apple.photos.backend:Thumbnails] Removing unwanted thumbnail tables (unsupportedOnly: 1)...
+2 opendirectoryd [com.apple.opendirectoryd:auth] Verified password for <private> (UUID): Using ShadowHash result: SecureToken not supported
+2 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 kernel (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2 kernel (IOPlatformPluginFamily) X86PlatformPlugin::configResourceCallback - DeepSleep is not supported!
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+2 fsi_baseline [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+2 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+2 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x2080110b size=536 errno=95
+2 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+2 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc0384627 rc=-1 errno=95
+2 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc0384627 rc=-1 guest_errno=95
+1 xcodebuild [com.apple.DiskImages2:Default] -[DIStatFS logWithHeader:]: Input underlying FS: mounted on <private>, 4096 bytes block size, locally mounted from /dev/disk1s1, barriers not supported
+1 voicebankingd [com.apple.Accessibility:TTSVBDaemon] VoiceBanking speaking and training not supported on this platform. Forcing icloud tcc to denied.
+1 softwareupdated [com.apple.SoftwareUpdateMacController:SUMacController] [StartupController] Event alterations are not supported on non-internal builds
+1 searchpartyuseragent [com.apple.network:quic] quic_conn_log_summary [C3.1.2.1:2] [-001d8e7b3b56c06085059b7d33c90c8e7a82f40c]
+1 searchpartyuseragent [com.apple.network:quic] quic_conn_log_summary [C1.1.2.1:2] [-001c2ea47eb77f690a03e614552ed9ef0ae1e853]
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.weather.WeatherIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:675] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.wallpaper.extension.video([osservice<com.apple.wallpaper.agent(501)>:720])(501)>{vt hash: 27957940}:741] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.tips.Widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 243533148}[uuid:UUID]:637] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.tips.Widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 243533148}[uuid:UUID]:637] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.texttospeech.SiriAUSP([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1059] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.texttospeech.SiriAUSP([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1059] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.stocks.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 88354660}[uuid:UUID]:642] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.speech.MacinTalkFramework.WardaSynthesizer.x86-64([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1065] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.speech.MacinTalkFramework.WardaSynthesizer.x86-64([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1065] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.speech.MacinTalkFramework.MacinTalkAUSP([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1061] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.speech.MacinTalkFramework.MacinTalkAUSP([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1061] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.shortcuts.ShortcutsWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 258884495}[uuid:UUID]:638] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.reminders.macOSIntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:663] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.reminders.macOSIntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:663] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.reminders.WidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 238623124}[uuid:UUID]:659] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.reminders.WidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 238623124}[uuid:UUID]:659] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.quicklook.thumbnail.TextExtension([osservice<com.apple.quicklook.ThumbnailsAgent(501)>:719])(501)>{vt hash: 147707909}:1217] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.quicklook.thumbnail.TextExtension([osservice<com.apple.quicklook.ThumbnailsAgent(501)>:719])(501)>{vt hash: 147707909}:1217] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.podcasts.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 103917511}[uuid:UUID]:639] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.mobiletimer-framework.MobileTimerIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:649] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.fskit.msdos([osservice<com.apple.fskit.fskit_agent(501)>:721])(501)>{vt hash: 55280364}[uuid:UUID]:727] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.fskit.msdos([osservice<com.apple.filesystems.fskitd>:165])>{vt hash: 55280364}[uuid:UUID]:310] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.fskit.msdos([osservice<com.apple.filesystems.fskitd>:165])>{vt hash: 55280364}[uuid:UUID]:309] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.fskit.msdos([osservice<com.apple.filesystems.fskitd>:165])>{vt hash: 55280364}[uuid:UUID]:240] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.fskit.msdos([osservice<com.apple.filesystems.fskitd>:165])>{vt hash: 55280364}[uuid:UUID]:228] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.findmy.FindMyWidgetPeople([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 69606713}[uuid:UUID]:660] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.findmy.FindMyWidgetPeople([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 69606713}[uuid:UUID]:660] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.findmy.FindMyWidgetItems([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 69606713}[uuid:UUID]:628] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.calendar.CalendarIntentsExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 188675157}:1147] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.calendar.CalendarIntentsExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 188675157}:1147] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.calendar.CalendarIntentsExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 188675157}:1147] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ax.MauiTTSSupport.MauiAUSP([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1055] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ax.MauiTTSSupport.MauiAUSP([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1055] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ax.MauiTTSSupport.MauiAUSP([app<application.com.apple.Chess.1152921500311883709.1152921500311883714(501)>:6724])(501)>{vt hash: 0}:6734] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ax.MauiTTSSupport.MauiAUSP([app<application.com.apple.Chess.1152921500311883709.1152921500311883714(501)>:6692])(501)>{vt hash: 0}:6712] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ax.KonaTTSSupport.KonaSynthesizer([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1056] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ax.KonaTTSSupport.KonaSynthesizer([osservice<com.apple.accessibility.axassetsd(501)>:691])(501)>{vt hash: 0}:1056] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.VoiceMemos.VoiceMemosSettingsWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 223820127}[uuid:UUID]:631] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.VoiceMemos.VoiceMemosSettingsWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 223820127}[uuid:UUID]:631] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ViewBridgeAuxiliary(no host)>{vt hash: 0}:354:354] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ViewBridgeAuxiliary(no host)>{vt hash: 0}:339:339] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ViewBridgeAuxiliary(no host)(501)>{vt hash: 0}:667:667] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Sound-Settings.SoundIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 227346887}[uuid:UUID]:653] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Sound-Settings.SoundIntents([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 227346887}[uuid:UUID]:653] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ScreenTimeWidgetApplication.ScreenTimeWidgetIntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:654] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ScreenTimeWidgetApplication.ScreenTimeWidgetIntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:654] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ScreenTimeWidgetApplication.ScreenTimeWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 159773028}[uuid:UUID]:645] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.ScreenTimeWidgetApplication.ScreenTimeWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 159773028}[uuid:UUID]:645] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Safari.SafariLinkExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 12951721}:1148] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Safari.SafariLinkExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 12951721}:1148] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Safari.SafariLinkExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 12951721}:1148] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Photos.PhotosReliveWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 263667299}[uuid:UUID]:648] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.PeopleViewService.SelectPerson-iOS([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:652] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.PeopleViewService.SelectPerson-iOS([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:652] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.PeopleViewService.PeopleWidget-macOS([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 5528514}[uuid:UUID]:641] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Notes.WidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 46070389}[uuid:UUID]:646] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Notes.WidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 46070389}[uuid:UUID]:646] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Notes.IntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:658] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Notes.IntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:658] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.MobileSMS.MessagesActionExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 240390563}:1149] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.MobileSMS.MessagesActionExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 240390563}:1149] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.MobileSMS.MessagesActionExtension([osservice<com.apple.linkd(501)>:636])(501)>{vt hash: 240390563}:1149] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Home.HomeWidget.Interactive([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 28802503}[uuid:UUID]:655] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Home.HomeWidget.Interactive([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 28802503}[uuid:UUID]:655] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Home.HomeEnergyWidgets([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 28583586}[uuid:UUID]:630] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.CalendarWidget.IntentsExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 0}:661] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Batteries.BatteriesAvocadoWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 224486580}[uuid:UUID]:643] Result 45 setting darwin role to UserInteractiveNonFocal: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [xpcservice<com.apple.Batteries.BatteriesAvocadoWidgetExtension([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 224486580}[uuid:UUID]:643] Result 45 setting darwin role to None: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.wifi.WiFiAgent(501)>:790] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.talagent(501)>:565] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.softwareupdated(200)>:275] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.sharingd(501)>:595] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.sharingd(501)>:595] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.preference.displays.MirrorDisplays>:331] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.chronod(501)>:603] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.TextInputSwitcher(501)>:764] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.SoftwareUpdateNotificationManager(501)>:845] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.IOUIAgent(501)>:555] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.DictationIM(501)>:6732] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.DictationIM(501)>:6728] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.DictationIM(501)>:6711] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.DictationIM(501)>:6696] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.DictationIM(501)>:6670] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.DictationIM(501)>:6668] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.CoreLocationAgent(501)>:576] Result 45 setting darwin role to UserInteractive: Operation not supported, falling back to setting priority
+1 runningboardd [com.apple.runningboard:process] [osservice<com.apple.AppSSODaemon>:609] Result 45 setting darwin role to NonUserInteractive: Operation not supported, falling back to setting priority
+1 powerexperienced [com.apple.powerexperienced:RestrictedPerfMode] Restricted perf mode not supported on this platform
+1 powerd [com.apple.powerd:batteryAuth] not supported
+1 powerd [com.apple.powerd:adaptiveDisplay] Denying display state change for proximity on AC as feature is not supported
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 nvgmetal_render [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 nsurlsessiond [com.apple.network:quic] quic_conn_log_summary [C6.1.1.1:2] [-00846bcb94dc54b7dec541980d6b1e85be14158b]
+1 nsurlsessiond [com.apple.network:quic] quic_conn_log_summary [C4.1.1.1:2] [-00810232c4ce70d7e3fe62a43e687cdce5220551]
+1 nsurlsessiond [com.apple.network:quic] quic_conn_log_summary [C2.1.2.1:2] [-0050c331c21182af0ea4cb499de9ff20175cd17f]
+1 nfcd [com.apple.nfc:Logging] NFDriverOpen:4544 Hardware not supported
+1 networkserviceproxy [com.apple.network:quic] quic_conn_log_summary [C4.1.2.1:2] [-0070369728bbdf4300ae22e6a38cd10409b9eb58]
+1 nearbyd [com.apple.librose:client] UWB not supported
+1 mediaanalysisd [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 28 of 28 ready in 2529 ms (0 refused, 0 of another build)
+1 loginwindow [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for loginwindow: the runtime refused (-1000): ICD interface negotiation failed (VkResult -9, interface 5, facade /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib: refusing to host the vendor closure as root)
+1 log [com.apple.log:] log run noninteractively, parent: 6747 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "REFUSED" OR eventMessage CONTAINS[c] "refus" OR eventMessage CONTAINS "errno=95" OR eventMessage CONTAIN
+1 locationd [com.apple.locationd.Position:Microlocation] MicroLocations not supported on stationary Macs
+1 locationd [com.apple.locationd.Position:GeneralCLX] WifiService, notification 9 currently unsupported for mac, #Warning
+1 locationd [com.apple.locationd.Position:GeneralCLX] WifiService, notification 8 currently unsupported for mac, #Warning
+1 locationd [com.apple.locationd.Position:GeneralCLX] WifiService, notification 5 currently unsupported for mac, #Warning
+1 locationd [com.apple.locationd.Position:GeneralCLX] WifiService, notification 4 currently unsupported for mac, #Warning
+1 locationd [com.apple.locationd.Position:GeneralCLX] WifiService, notification 2 currently unsupported for mac, #Warning
+1 locationd [com.apple.locationd.Position:GeneralCLX] WifiService, notification 11 currently unsupported for mac, #Warning
+1 locationd [com.apple.locationd.Core:Harvester] {"msg":"gps harvesting is not supported"}
+1 locationd [com.apple.locationd.Core:Harvester] #warning routine not supported
+1 liquiddetectiond LDCM is not supported on this device.
+1 kernelmanagerd Received kext load notification: com.apple.kpi.unsupported
+1 kernel (NVGAccelerator) NVGA: vtables de la familia: differ: IOGraphicsAccelerator2 0/350, IOAccelResource2 0/79, IOAccelVidMemory 0/69, IOAccelSysMemory 0/66, IOAccelMemoryMap 0/57, IOAccelTask 0/51, IOAccelEventMachineFast2 0/95, IOAccelLegacyDisplayMachine 0/298, IOAccelLegacyDisplayPipe 0/318, IOAccelLegacySurface 0/334, IOAccelGLContext2 0/373, IOAccel2DContext2 0/368, IOAccelCLContext2 0/366, IOAccelVideoContext2 0/366, IOAccelDevice2 0/309, IOAccelSharedUserClient2 0/308, IOAccelCommandQueue 0/337 (virtual functions: this macOS/the driver); shorter: reported only, not a reason to refuse
+1 kernel (NVGAccelerator) NVGA: present: txn 821 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 820 waits 0 done 820 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 811 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 810 waits 0 done 810 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 810 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 809 waits 0 done 809 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 801 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 800 waits 0 done 800 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 800 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 799 waits 0 done 799 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 791 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 790 waits 0 done 790 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 781 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 780 waits 0 done 780 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 780 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 779 waits 0 done 779 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 78 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 78 waits 0 done 77 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 771 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 770 waits 0 done 770 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 770 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 769 waits 0 done 769 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 761 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 760 waits 0 done 760 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 752 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 751 waits 0 done 751 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 750 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 749 waits 0 done 749 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 741 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 740 waits 0 done 740 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 740 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 739 waits 0 done 739 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 731 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 730 waits 0 done 730 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 722 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 721 waits 0 done 721 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 720 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 719 waits 0 done 719 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 711 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 710 waits 0 done 710 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 710 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 709 waits 0 done 709 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 701 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 700 waits 0 done 700 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 700 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 699 waits 0 done 699 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 691 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 690 waits 0 done 690 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 682 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 681 waits 0 done 681 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 680 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 679 waits 0 done 679 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 671 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 670 waits 0 done 670 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 670 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 669 waits 0 done 669 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 661 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 660 waits 0 done 660 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 652 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 651 waits 0 done 651 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 650 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 649 waits 0 done 649 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 641 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 640 waits 0 done 640 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 640 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 639 waits 0 done 639 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 631 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 630 waits 0 done 630 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 630 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 629 waits 0 done 629 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 621 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 620 waits 0 done 620 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 611 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 610 waits 0 done 610 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 610 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 609 waits 0 done 609 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 601 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 600 waits 0 done 600 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 600 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 599 waits 0 done 599 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 591 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 590 waits 0 done 590 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 582 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 582 waits 0 done 582 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 580 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 580 waits 0 done 580 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 571 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 571 waits 0 done 571 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 570 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 570 waits 0 done 570 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 561 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 561 waits 0 done 561 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 560 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 560 waits 0 done 560 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 552 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 551 waits 0 done 551 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 550 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 549 waits 0 done 549 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 541 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 540 waits 0 done 540 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 540 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 539 waits 0 done 539 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 54 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 54 waits 0 done 54 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 8 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 531 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 530 waits 0 done 530 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 530 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 529 waits 0 done 529 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 521 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 520 waits 0 done 520 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 511 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 510 waits 0 done 510 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 510 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 509 waits 0 done 509 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 501 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 500 waits 0 done 500 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 500 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 499 waits 0 done 499 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 50 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 50 waits 0 done 50 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+1 kernel (NVGAccelerator) NVGA: present: txn 491 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 490 waits 0 done 490 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 482 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 481 waits 0 done 481 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 480 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 479 waits 0 done 479 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 471 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 470 waits 0 done 470 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 470 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 469 waits 0 done 469 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 461 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 460 waits 0 done 460 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 452 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 451 waits 0 done 451 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 450 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 449 waits 0 done 449 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 441 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 440 waits 0 done 440 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 440 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 439 waits 0 done 439 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 431 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 430 waits 0 done 430 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 430 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 429 waits 0 done 429 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 421 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 420 waits 0 done 420 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 412 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 411 waits 0 done 411 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 410 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 409 waits 0 done 409 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 401 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 400 waits 0 done 400 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 400 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 399 waits 0 done 399 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 391 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 390 waits 0 done 390 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 382 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 381 waits 0 done 381 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 380 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 379 waits 0 done 379 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 352 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 351 waits 0 done 351 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 351 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 350 waits 0 done 350 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 342 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 341 waits 0 done 341 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 341 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 340 waits 0 done 340 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 332 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 331 waits 0 done 331 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 323 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 322 waits 0 done 322 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 321 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 320 waits 0 done 320 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 312 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 311 waits 0 done 311 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 311 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 310 waits 0 done 310 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 302 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 301 waits 0 done 301 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 3 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 3 waits 0 done 3 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 0
+1 kernel (NVGAccelerator) NVGA: present: txn 293 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 292 waits 0 done 292 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 291 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 290 waits 0 done 290 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 282 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 281 waits 0 done 281 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 281 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 280 waits 0 done 280 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 272 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 271 waits 0 done 271 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 271 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 270 waits 0 done 270 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 262 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 261 waits 0 done 261 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 252 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 252 waits 0 done 252 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 251 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 251 waits 0 done 251 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 242 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 241 waits 0 done 241 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 241 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 240 waits 0 done 240 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 24 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 24 waits 0 done 23 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 0
+1 kernel (NVGAccelerator) NVGA: present: txn 232 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 231 waits 0 done 231 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 223 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 223 waits 0 done 223 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 221 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 221 waits 0 done 221 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 212 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 212 waits 0 done 212 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 211 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 211 waits 0 done 211 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 201 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 200 waits 0 done 200 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 200 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 199 waits 0 done 199 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 191 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 190 waits 0 done 190 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 189 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 188 waits 0 done 188 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 179 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 178 waits 0 done 178 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 178 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 177 waits 0 done 177 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 169 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 168 waits 0 done 168 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 160 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 159 waits 0 done 159 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 136 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 135 waits 0 done 135 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 135 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 135 waits 0 done 135 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 132 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 131 waits 0 done 131 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: present: txn 102 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 101 waits 0 done 101 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 3
+1 kernel (NVGAccelerator) NVGA: cache: bind of surface 25 plane 1 refused: 0x80000008
+1 kernel (NVGAccelerator) NVGA: cache: bind at grant/export refused: sin implementar en A3m; se rechaza
+1 kernel (NVGAccelerator) NVGA: AGDC command 0x941 (48 bytes in) unsupported
+1 kernel (NVGAccelerator) NVGA: AGDC command 0x925 (12 bytes in) unsupported
+1 kernel (NVGAccelerator) NVGA: AGDC command 0x3 (0 bytes in) unsupported
+1 donotdisturbd [com.apple.donotdisturb:SleepingTrigger] No action taken for request to refresh sleeping trigger; automatic entry not supported
+1 donotdisturbd [com.apple.donotdisturb:IDSSyncEngine] IDS sync engine is disabled because of unsupported device
+1 donotdisturbd [com.apple.donotdisturb:DrivingTrigger] No action taken for request to refresh driving trigger; automatic entry not supported
+1 corebrightnessd [com.apple.CoreBrightness.BacklightControl:default] color not supported | night shift supported
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 com.apple.dock.extra [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 cloudd [com.apple.network:quic] quic_conn_log_summary [C5.1.2.1:2] [-0084660daad1a84f598050023f0f38c1dbbddc4d]
+1 cloudd [com.apple.network:quic] quic_conn_log_summary [C3.1.2.1:2] [-006fde9b486fa3f6a5bc56eb5f3973d277afd5d8]
+1 cloudd [com.apple.network:quic] quic_conn_log_summary [C3.1.2.1:2] [-001547d4a4043df98808ba5007f628e7860470b4]
+1 cloudd [com.apple.network:quic] quic_conn_log_summary [C1.1.2.1:2] [-006632d6122857af32f952e86232e439d50c19ba]
+1 cloudd [com.apple.network:quic] quic_conn_log_summary [C1.1.2.1:2] [-0017f2608c025b4f402c56129c013139b61e284a]
+1 chrome_crashpad_handler [com.apple.network:quic] quic_conn_log_summary [C1.1.2.1:2] [-01fef14d2c88bff49ffd054d05888a3b08b168a5]
+1 cameracaptured [com.apple.cameracapture:] <<<< FigCaptureCMIOExtensionProvider >>>> -[FigCaptureCMIOExtensionProvider start]: <FigCaptureCMIOExtensionProvider: 0xADDR> cameracaptured not supported for camera driver service (null)
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 avconferenced [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 appleaccountd [com.apple.network:quic] quic_conn_log_summary [C1.1.1.1:2] [-0019c597341c1640686e4e0929ba603b394df78b]
+1 amfid [com.apple.MobileFileIntegrity:amfid] SEP init-state ratcheting not supported on this platform
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 25 plane 1 RG16Unorm 1920x1080: by the CPU route (a private image the CPU keeps in step); NVGA's routes: IOSurface 25 plane 1: the driver refused the import of its video memory (-2; NVGA status 0x80000002; alloc 8640000 vs granted 0, asked 8642560)
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 216 of 216 ready in 1290 ms (0 refused, 0 of another build)
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer texture by the copy route (first: format 80, 896x56, offset 7868416, bytesPerRow 7680; alias refused: the memory given does not fit the image
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 4 calls before (a refusal):
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x3d06 size=20 errno=22
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x3d06 size=20 errno=16
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 WindowServer [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 2 of 2 ready in 291 ms (0 refused, 0 of another build)
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 WallpaperVideoExtension [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 2 of 2 ready in 122 ms (0 refused, 0 of another build)
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 VTDecoderXPCService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 UIKitSystem [com.apple.FuseBoard:Common] Unable to create initialization context for client [xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 80458965}[uuid:UUID]:627] with an unsupported host: [osservice<com.apple.chronod(501)>:603]
+1 UIKitSystem [com.apple.FuseBoard:Common] Unable to create initialization context for client [xpcservice<com.apple.stocks.widget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 88354660}[uuid:UUID]:642] with an unsupported host: [osservice<com.apple.chronod(501)>:603]
+1 UIKitSystem [com.apple.FuseBoard:Common] Unable to create initialization context for client [xpcservice<com.apple.clock.WorldClockWidget([osservice<com.apple.chronod(501)>:603])(501)>{vt hash: 175396476}[uuid:UUID]:629] with an unsupported host: [osservice<com.apple.chronod(501)>:603]
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 TextInputSwitcher [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 TextInputMenuAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 18 of 18 ready in 102 ms (0 refused, 0 of another build)
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer texture by the copy route (first: format 80, 585x343, offset 256, bytesPerRow 2368; alias refused: the memory given does not fit the image
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 4 calls before (a refusal):
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 Terminal [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 Spotlight [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 SecurityAgent [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 SafeEjectGPUService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 PowerUIAgent [com.apple.powerui.smartcharging:utilities] No Battery Power; not supported
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 NotificationCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 8 of 8 ready in 757 ms (0 refused, 0 of another build)
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 Finder [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 CursorUIViewService [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 8 of 8 ready in 682 ms (0 refused, 0 of another build)
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 ControlCenter [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 CommCenter [com.apple.CommCenter:sysobs] #I Stockholm Helper not supported on this platform.
+1 CommCenter [com.apple.CommCenter:sysobs] #I Call status is not supported on this platform.
+1 CommCenter [com.apple.CommCenter:sim-apn.1] #I Skipping refresh as SIM APNs is not supported
+1 CommCenter [com.apple.CommCenter:DATA.ServiceController] #I load_APNFallbackKernelEventMonitor: APN Fallback is not supported
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 8 calls before (a refusal):
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 5 calls before (a refusal):
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade ioctl fd=X 0xc020462a rc=-1 errno=95
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0xdbf00 prot=0x3 flags=0x62 fd=X offset=0x0
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x62 fd=X offset=0x0
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_IOCTL fd=X request=0xc020462a rc=-1 guest_errno=95
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_CONTROL_REFUSED client=X object=X cmd=0x20810107 size=2 errno=95
+1 Claude [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #N: NVG_BINAPI_REFUSED_INPUT client=X object=X cmd=0x20810107 size=2 bytes=X diagnostic_only=1
+1 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 6 of 6 ready in 15 ms (0 refused, 0 of another build)
+1 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 6 of 6 ready in 13 ms (0 refused, 0 of another build)
+1 Chess [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 6 of 6 ready in 119 ms (0 refused, 0 of another build)
