@@ -429,7 +429,7 @@ void *vmap(struct page **pages, unsigned int count, unsigned long flags, pgprot_
     phys = kmalloc_array(count, sizeof(*phys), GFP_KERNEL);
     if (!c->vmap_pages || !phys) goto fail;
     for (i = 0; i < count; i++) { c->vmap_pages[i] = pages[i]; phys[i] = page_to_phys(pages[i]); }
-    kva = nvxnu_kpi_map_pages(phys, count, prot_cache(prot), &c->mem);
+    kva = nvxnu_kpi_map_ram_pages(phys, count, prot_cache(prot), &c->mem);
     kfree(phys);
     phys = NULL;
     if (!kva) goto fail;

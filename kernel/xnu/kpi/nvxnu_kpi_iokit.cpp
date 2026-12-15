@@ -362,7 +362,24 @@ static IOMemoryDescriptor *nvxnu_phys_descriptor(const unsigned long long *phys,
     return md;
 }
 
-static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
+/* cuc9/cuc11 (2026-12-12, 2026-12-15): nvidia-uvm's push end (channel spinlock held) wrote its 2 MiB-page pushbuffer
+ * through a kernel mapping and took a not-present write fault at a page boundary (hypothesis, not yet seen on the GPU:
+ * this mapping, a device pager filled lazily, with the fault taken where XNU cannot resolve it).
+ * Linux's vmap enters every PTE before returning. A physical descriptor maps through a device pager; enter each page
+ * now, where a fault may sleep: a read, and on write-back RAM an atomic add of 0 (a write that changes nothing, even
+ * against a concurrent GPU write), so the PTE is writable before any locked writer reaches it. */
+static void nvxnu_kmap_enter(mach_vm_address_t va, mach_vm_size_t len, int cache)
+{
+    for (mach_vm_size_t off = 0; off < len; off += PAGE_SIZE) {
+        volatile UInt32 *w = (volatile UInt32 *)(uintptr_t)(va + off);
+        if (cache == NVXNU_CACHE_WB)
+            (void)__atomic_fetch_add((UInt32 *)(uintptr_t)w, 0u, __ATOMIC_RELAXED);
+        else
+            (void)*w;
+    }
+}
+
+static void *nvxnu_map_descriptor_opts(IOMemoryDescriptor *md, int cache, void **map, int ram)
 {
     struct nvxnu_kmap *k;
 
@@ -381,13 +398,26 @@ static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
         IOFree(k, sizeof(*k));
         return NULL;
     }
+    if (ram)   /* RAM only: never touch MMIO (BAR registers can have read side effects) */
+        nvxnu_kmap_enter(k->map->getVirtualAddress(), k->map->getLength(), cache);
     *map = k;
     return (void *)k->map->getVirtualAddress();
+}
+
+static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
+{
+    return nvxnu_map_descriptor_opts(md, cache, map, 0);
 }
 
 extern "C" void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
 {
     return nvxnu_map_descriptor(nvxnu_phys_descriptor(phys, count, 0), cache, map);
+}
+
+/* RAM pages only (the layer's own, a process's wired pages, nvidia-uvm's chunks): every PTE entered before return. */
+extern "C" void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
+{
+    return nvxnu_map_descriptor_opts(nvxnu_phys_descriptor(phys, count, 0), cache, map, 1);
 }
 
 /* K1 (D-K28), third K1 boot: IOKit cannot describe physical address 0 (getPhysicalSegment takes address 0 for "no

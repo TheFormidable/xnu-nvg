@@ -490,7 +490,8 @@ void *NV_API_CALL nv_alloc_kernel_mapping(nv_state_t *nv, void *pAllocPrivate, N
         return NULL;
     for (i = 0; i < count; i++)
         phys[i] = at->pages[pageIndex + i].phys;
-    kva = nvxnu_kpi_map_pages(phys, (unsigned int)count, cache, &map);
+    kva = at->physical ? nvxnu_kpi_map_pages(phys, (unsigned int)count, cache, &map)          /* may be MMIO: untouched */
+                       : nvxnu_kpi_map_ram_pages(phys, (unsigned int)count, cache, &map);
     os_free_mem(phys);
     if (kva == NULL) {
         nv_printf(NV_DBG_ERRORS, "NVRM: failed to map pages!\n");
