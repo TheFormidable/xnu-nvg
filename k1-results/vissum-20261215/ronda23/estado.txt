@@ -1,0 +1,9 @@
+inicio: 2026-12-15 01:31:35
+windowserver before: 159 Tue Dec 15 00:55:07 2026    
+apartado pipelines/nvgmetal_render
+render rc=1
+restaurado pipelines/nvgmetal_render
+fin: 2026-12-15 01:31:38
+xid gpu lineas: 0
+windowserver after: 159 Tue Dec 15 00:55:07 2026    
+s3dump:        0 ficheros
