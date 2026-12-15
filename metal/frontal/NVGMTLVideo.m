@@ -30,6 +30,9 @@ static void register_decoder(void)
         if (!reg) { NVGMTLLog("video: no decoder in %s: %s", getprogname(), dlerror()); return; }
         int32_t e = reg();
         NVGMTLLog("video: H.264/HEVC decoder registered in %s: %d", getprogname(), e);
+        /* V1: the encoders (H.264/HEVC/AV1) live in the same library; not in the decode service, which never encodes */
+        int32_t (*enc)(void) = strncmp(getprogname(), "VTDecoderXPCService", 19) ? (int32_t (*)(void))dlsym(h, "NVGVideoEncoder_Register") : NULL;
+        if (enc) NVGMTLLog("video: encoders registered in %s: %d", getprogname(), enc());
     });
 }
 

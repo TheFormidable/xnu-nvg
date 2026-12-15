@@ -71,6 +71,15 @@ static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 static nvg_video *g_video;
 static char g_why[512];
 
+static void open_video(void);
+/* The process's nvg_video (NULL when the GPU is not reachable; why says why), shared with NVGVideoEncoder.c */
+nvg_video *NVGVideoPlugin_Video(const char **why)
+{
+    pthread_once(&g_once, open_video);
+    if (why) *why = g_why;
+    return g_video;
+}
+
 static void open_video(void)
 {
     /* the NVGMetal this library is packed with (Contents/MacOS), else the installed one */
@@ -319,10 +328,12 @@ static OSStatus copy_supported_property_dictionary(NVGObjectRef d, CFDictionaryR
     /* VideoToolbox asks the decoder only for the properties listed here */
     const void *ik[] = { kVTPropertyTypeKey, kVTPropertyReadWriteStatusKey }, *iv[] = { kVTPropertyType_Boolean, kVTPropertyReadWriteStatus_ReadOnly };
     CFDictionaryRef ro = CFDictionaryCreate(NULL, ik, iv, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    if (!ro) return NVG_VT_ERR_ALLOCATION;
-    const void *k[] = { kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder }, *v[] = { ro };
-    *out = CFDictionaryCreate(NULL, k, v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    CFRelease(ro);
+    const void *nk[] = { kVTPropertyTypeKey, kVTPropertyReadWriteStatusKey }, *nv[] = { kVTPropertyType_Number, kVTPropertyReadWriteStatus_ReadOnly };
+    CFDictionaryRef nro = CFDictionaryCreate(NULL, nk, nv, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!ro || !nro) { if (ro) CFRelease(ro); if (nro) CFRelease(nro); return NVG_VT_ERR_ALLOCATION; }
+    const void *k[] = { kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder, CFSTR("MaxDecoderPixelRate") }, *v[] = { ro, nro };
+    *out = CFDictionaryCreate(NULL, k, v, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFRelease(ro); CFRelease(nro);
     return *out ? NVG_VT_OK : NVG_VT_ERR_ALLOCATION;
 }
 
@@ -346,10 +357,25 @@ static void finalize(NVGObjectRef o)
 }
 
 static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoDecoder>", kCFStringEncodingUTF8); }
+/* V2: the pixel rate this decoder announces (MaxDecoderPixelRate: Screen Sharing's high-performance mode asks for it). 4K at
+ * 60 frames a second (QuickTime and avplay play 3840x2160 at 60 on the RTX 5050, K1 14-dic); NVGVIDEO_MAX_DECODER_PIXEL_RATE sets it. */
+static int64_t max_decoder_pixel_rate(void)
+{
+    const char *e = getenv("NVGVIDEO_MAX_DECODER_PIXEL_RATE"); char *end = NULL;
+    long long v = e ? strtoll(e, &end, 10) : 0;
+    return v > 0 && end && !*end ? (int64_t)v : (int64_t)3840 * 2160 * 60;
+}
+
 static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, void *out)
 {
-    (void)o; (void)a;
-    if (!out || !k || !CFEqual(k, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder)) return NVG_ERR_VALUE_NOT_AVAILABLE;
+    (void)o;
+    if (!out || !k) return NVG_ERR_VALUE_NOT_AVAILABLE;
+    if (CFEqual(k, CFSTR("MaxDecoderPixelRate"))) {
+        int64_t r = max_decoder_pixel_rate();
+        *(CFTypeRef *)out = CFNumberCreate(a, kCFNumberSInt64Type, &r);
+        return *(CFTypeRef *)out ? NVG_VT_OK : NVG_VT_ERR_ALLOCATION;
+    }
+    if (!CFEqual(k, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder)) return NVG_ERR_VALUE_NOT_AVAILABLE;
     *(CFTypeRef *)out = CFRetain(kCFBooleanTrue);       /* the caller releases it */
     return NVG_VT_OK;
 }
