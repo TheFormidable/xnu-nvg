@@ -38,7 +38,9 @@
  * 1d/2d/a2d for sm_120 emit the same opcode. Texture sample like TEX/TLD: class 0.
  * 2026-12-15 (K1 final3, S10 a_lod fragment, air.calculate_*_lod): 0xf69, which nvdisasm 13.5.76 names TMML with a
  * uniform-register sampler (0x00037f69 0x200004ff 0x0c0032ff 0x000f6200 = TMML.LOD.DXY.NODEP RZ, R3, R0, UR4, 2D, 0x2):
- * the LOD query of 0x36a, class 0. */
+ * the LOD query of 0x36a, class 0.
+ * 2026-12-15 (K1 final4, S10 a_texatomic kernel): 0xf93, which nvdisasm 13.5.76 names SUATOM with a uniform-register
+ * surface (0x02018f93 0x60ff0409 0x081f4000 = @!P0 SUATOM.D.2D.ADD.STRONG.SYS.IGN R1, [R2], R9, UR4): class 4 as 0x394. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -308,6 +310,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0xf6f, 0 },   /* TXQ */
     { 0xf89, 0 },   /* SHFL */
     { 0xf8c, 0 },   /* ATOMS */
+    { 0xf93, 4 },   /* SUATOM (uniform-register operand) */
     { 0xf97, 3 },   /* SULD */
     { 0xf9b, 4 },   /* SUST */
 };
