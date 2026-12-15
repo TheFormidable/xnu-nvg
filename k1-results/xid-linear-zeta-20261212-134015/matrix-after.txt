@@ -1,0 +1,10 @@
+surf d32s8 state: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf d32s8 nostate: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf d32 nostate: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf none nostate tex2: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+tex none nostate surf2: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf none nostate surf2: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf none nostate resolve: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf d32s8 state resolve: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+tex d32s8 state: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=
+surf none nostate: status 4 error - pixel [127, 127, 128, 255] | rc=0 xid=

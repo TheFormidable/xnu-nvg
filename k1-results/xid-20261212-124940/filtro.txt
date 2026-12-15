@@ -1,0 +1,2 @@
+2026-12-12 12:48:16.147 Df ControlCenter[393:b33] (NVGMetal) NVGMetal: binary archive /System/Library/PrivateFrameworks/RenderBox.framework/Resources/archive.metallib: not an NVGMetal archive (another maker's): taken as empty, its pipelines are compiled
+2026-12-12 12:48:16.994 Df kernel[0:e05] [   41.371058]: NVRM: Xid (PCI:0000:01:00): 69, pid=393, name=ControlCenter, Class Error: channel 0x00000015, Class 0000ce97, Offset 0000026c, Data 00000004, ErrorCode 00000080
