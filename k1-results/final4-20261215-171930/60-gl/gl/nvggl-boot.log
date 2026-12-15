@@ -1,0 +1,846 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 16:36:22.829 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 164 (NVGGL`nvggl_mapped)
+2026-12-15 16:36:22.833 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 164, NVGGL`nvggl_load)
+2026-12-15 16:36:22.833 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldInitializeLibrary a=[0x7ffb54ceabe0 0x7ffb54ceac60 0x3f 0x7ffb17a31d6f 0x7ffb17a31d58 0x80000010] s=[0x0 0x7fb0d3f14320] al=66 f0=0
+2026-12-15 16:36:22.834 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a0 libGFXShared.dylib+0x3d2bcbe0: 0xdd030000dd03  | 0xdd030000dd03  | 0xdd030000dd03  | 0x0
+2026-12-15 16:36:22.834 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a1 libGFXShared.dylib+0x3d2bcc60: 0x50403020100  | 0x0  | 0x0  | 0x0
+2026-12-15 16:36:22.834 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a3 libGFXShared.dylib`gfxIODataFlush: 0x4e058b48e5894855  | 0x374c085483d2b8f  | 0xc35dc031e0ff5d  | 0x415741e589485500
+2026-12-15 16:36:22.834 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a4 libGFXShared.dylib`gfxIODataBindSurface: 0x6d058b48e5894855  | 0x374c085483d2b8f  | 0x55c35dc031e0ff5d  | 0x8f4e058b48e58948
+2026-12-15 16:36:22.834 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : unreadable
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldInitializeLibrary ret=0xc553c41a47f800b0
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldGetVersion a=[0x7ff7b4de1fc0 0x7ff7b4de1bc0 0x7ff7b4de24c0 0x7ff7b4de23c0 0x0 0x0] s=[0x0 0x7fb0d3f14320] al=55 f0=0
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x7fb000000000  | 0x0  | 0x0  | 0x0
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fb000000000  | 0x0  | 0x0  | 0x0
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldGetVersion ret=0x1
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 3 of 1024 words changed (+0x0..+0x500), 0 now point into code: +0x0=0x2f6d657400000004  +0x400=0x7fb000007f00  +0x500=0x7fb000000011
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 4 of 1024 words changed (+0x0..+0x900), 0 now point into code: +0x0=0x2f6d657400000001  +0x400=0x2f6d657400000004  +0x800=0x7fb000007f00  +0x900=0x7fb000000011
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 1 of 1024 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x7fb000000011
+2026-12-15 16:36:22.864 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> a3: 2 of 1024 words changed (+0x0..+0x100), 0 now point into code: +0x0=0x7fb000007f00  +0x100=0x7fb000000011
+2026-12-15 16:36:22.866 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateDevice a=[0x7fb0d3f14338 0x3f 0x7fb0d3f14340 0x0 0x0 0x0] s=[0x0 0x7fb0d3f14320] al=0 f0=0
+2026-12-15 16:36:22.866 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:36:22.866 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:36:22.867 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateDevice ret=0x2721
+2026-12-15 16:36:22.867 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 2 of 1024 words changed (+0x8..+0x190), 0 now point into code: +0x8=0x100000000  +0x190=0x4000
+2026-12-15 16:36:22.867 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 2 of 1024 words changed (+0x0..+0x188), 0 now point into code: +0x0=0x100000000  +0x188=0x4000
+2026-12-15 16:36:22.867 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldTerminateLibrary a=[0x0 0x1f08000c 0x10de7848c 0x0 0x0 0x0] s=[0x0 0x7fb0d4040000] al=140 f0=0
+2026-12-15 16:36:22.867 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : unreadable
+2026-12-15 16:36:22.867 Df loginwindow[164:371] [com.theformidable.xnu-nvg.gl:nvggl]    a2 NVGGL`gldTerminateLibrary: 0xe3e900000074bb41  | 0x75bb41fffff8  | 0xbb41fffff8d8e900  | 0xfff8cde900000076
+2026-12-15 16:38:49.798 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 1306 (NVGGL`nvggl_mapped)
+2026-12-15 16:38:49.804 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA -[NSOpenGLContext makeCurrentContext] now goes through NVGGL
+2026-12-15 16:38:49.805 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for Safari, present
+2026-12-15 16:38:49.805 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 1306, NVGGL`nvggl_load)
+2026-12-15 16:38:49.805 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldInitializeLibrary a=[0x7ffb54ceabe0 0x7ffb54ceac60 0x3f 0x7ffb17a31d6f 0x7ffb17a31d58 0x80000010] s=[0x0 0x7fbb8aa0f420] al=66 f0=0
+2026-12-15 16:38:49.805 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 libGFXShared.dylib+0x3d2bcbe0: 0x950700009507  | 0x950700009507  | 0x950700009507  | 0x0
+2026-12-15 16:38:49.805 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 libGFXShared.dylib+0x3d2bcc60: 0x50403020100  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a3 libGFXShared.dylib`gfxIODataFlush: 0x4e058b48e5894855  | 0x374c085483d2b8f  | 0xc35dc031e0ff5d  | 0x415741e589485500
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 libGFXShared.dylib`gfxIODataBindSurface: 0x6d058b48e5894855  | 0x374c085483d2b8f  | 0x55c35dc031e0ff5d  | 0x8f4e058b48e58948
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : unreadable
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldInitializeLibrary ret=0x77b0f19d0f7a0035
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldGetVersion a=[0x7ff7b70c7ab0 0x7ff7b70c76b0 0x7ff7b70c7fb0 0x7ff7b70c7eb0 0x0 0x0] s=[0x0 0x7fbb8aa0f420] al=55 f0=0
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x7fbb00000000  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fbb00000000  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldGetVersion ret=0x1
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 3 of 1024 words changed (+0x0..+0x500), 0 now point into code: +0x0=0x2f6d657400000004  +0x400=0x7fbb00007f00  +0x500=0x7fbb00000011
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 4 of 1024 words changed (+0x0..+0x900), 0 now point into code: +0x0=0x2f6d657400000001  +0x400=0x2f6d657400000004  +0x800=0x7fbb00007f00  +0x900=0x7fbb00000011
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 1 of 1024 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x7fbb00000011
+2026-12-15 16:38:49.806 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a3: 2 of 1024 words changed (+0x0..+0x100), 0 now point into code: +0x0=0x7fbb00007f00  +0x100=0x7fbb00000011
+2026-12-15 16:38:49.807 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateDevice a=[0x7fbb8aa0f438 0x3f 0x7fbb8aa0f440 0x0 0x0 0x0] s=[0x0 0x7fbb8aa0f420] al=0 f0=0
+2026-12-15 16:38:49.807 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:49.807 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.680 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateDevice ret=0x0
+2026-12-15 16:38:50.682 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 358 of 1024 words changed (+0x0..+0x1ff0), 11 now point into code: +0x0=0x7fbb50008000  +0x8=0x1000100000000  +0x18=0x800000008  +0x20=0x100000001  +0x28=0x100000001  +0x30=0x100000001
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 357 of 1024 words changed (+0x0..+0x1fe8), 11 now point into code: +0x0=0x1000100000000  +0x10=0x800000008  +0x18=0x100000001  +0x20=0x100000001  +0x28=0x100000001  +0x30=0x3e800000000
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8ab3a820 0x0 0x0 0x7fbb8ab00dcc 0x7fbb8ab00dcc] s=[0x77b0f19d0f7a0035 0x7ff7b70c8168] al=0 f0=3.31562e-316
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x800  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x800  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:38:50.683 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8aa0ed80 0x0 0x0 0x7fbb8aa002e4 0x7fbb8aa002e4] s=[0x77b0f19d0f7a0035 0x7ff7b70c6bd8] al=0 f0=3.23791e-319
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x20000400002  | 0x400020000000200  | 0x20000004000200  | 0x20000100000000
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x20000400002  | 0x400020000000200  | 0x20000004000200  | 0x20000100000000
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8ab88b90 0x0 0x0 0x7fbb8ab0215c 0x7fbb8ab0215c] s=[0x77b0f19d0f7a0035 0x7ff7b70c6c28] al=0 f0=6.47582e-319
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:50.979 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:38:50.980 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 16:38:51.752 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8a87f050 0x0 0x0 0x7fbb8a801eec 0x7fbb8a801eec] s=[0x77b0f19d0f7a0035 0x7ff7b70c5708] al=0 f0=8.69196e-311
+2026-12-15 16:38:51.752 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:38:51.752 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:51.752 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x2080000020000000  | 0x900000020000000  | 0x2000100008000000  | 0x800020001000
+2026-12-15 16:38:51.752 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x2080000020000000  | 0x900000020000000  | 0x2000100008000000  | 0x800020001000
+2026-12-15 16:38:51.752 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:38:51.753 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8a8505c0 0x0 0x0 0x7fbb8a801344 0x7fbb8a801344] s=[0x77b0f19d0f7a0035 0x7ff7b70c63c8] al=0 f0=5.18065e-318
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x200000100  | 0x60000200000002  | 0x400002  | 0x10000000000
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x200000100  | 0x60000200000002  | 0x400002  | 0x10000000000
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:38:56.374 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8accf480 0x0 0x0 0x7fbb8ac032fc 0x7fbb8ac032f8] s=[0x77b0f19d0f7a0035 0x7ff7b70c6aa8] al=0 f0=1.11254e-308
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x8000000080001  | 0x80000  | 0x10000000000  | 0x100
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x80001000a0001  | 0x8000000080000  | 0x0  | 0x10000000100
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:39:08.214 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldPopulateRendererInfo a=[0x7fbb50008000 0x7fbb8accf480 0x0 0x0 0x7fbb8ac032fc 0x7fbb8ac032f8] s=[0x77b0f19d0f7a0035 0x7ff7b70c5708] al=0 f0=1.11254e-308
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x161910620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x950700000000
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x8000000080001  | 0x80000  | 0x10000000000  | 0x100
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x80001000a0001  | 0x8000000080000  | 0x0  | 0x10000000100
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateRendererInfo ret=0x0
+2026-12-15 16:39:08.240 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 9 of 1024 words changed (+0x8..+0x50), 0 now point into code: +0x8=0x7e71f01007f00  +0x10=0xa8480000000000d  +0x18=0x100108000000  +0x20=0x3f00000081  +0x28=0x1000400010002  +0x30=0x41600000003
+2026-12-15 17:15:40.272 Df Safari[1306:28a2] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL calls: gldCreateDevice=1 gldGetVersion=1 gldInitializeLibrary=1 gldPopulateRendererInfo=7 (4 entry points used, pid 1306)
+2026-12-15 17:21:42.862 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 6950 (NVGGL`nvggl_mapped)
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA CGLSetCurrentContext of /Users/ike/xnu-nvg-work/wt-diario/k1-results/final4-20261215-171930/60-gl/gl/glff now goes through NVGGL
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA CGLTexImageIOSurface2D of /Users/ike/xnu-nvg-work/wt-diario/k1-results/final4-20261215-171930/60-gl/gl/glff now goes through NVGGL
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for glff, present
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 6950, NVGGL`nvggl_load)
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldInitializeLibrary a=[0x7ffb54ceabe0 0x7ffb54ceac60 0x3f 0x7ffb17a31d6f 0x7ffb17a31d58 0x80000010] s=[0x0 0x7fc1088086e0] al=66 f0=0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 libGFXShared.dylib+0x3d2bcbe0: 0x390300003903  | 0x390300003903  | 0x390300003903  | 0x0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 libGFXShared.dylib+0x3d2bcc60: 0x50403020100  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 libGFXShared.dylib`gfxIODataFlush: 0x4e058b48e5894855  | 0x374c085483d2b8f  | 0xc35dc031e0ff5d  | 0x415741e589485500
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 libGFXShared.dylib`gfxIODataBindSurface: 0x6d058b48e5894855  | 0x374c085483d2b8f  | 0x55c35dc031e0ff5d  | 0x8f4e058b48e58948
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : unreadable
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldInitializeLibrary ret=0x64ea5a63c9fa00b0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldGetVersion a=[0x7ff7b32d7df0 0x7ff7b32d79f0 0x7ff7b32d82f0 0x7ff7b32d81f0 0x0 0x0] s=[0x0 0x7fc1088086e0] al=55 f0=0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x7fc100000000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fc100000000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldGetVersion ret=0x1
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 3 of 1024 words changed (+0x0..+0x500), 0 now point into code: +0x0=0x2f6d657400000004  +0x400=0x7fc100007f00  +0x500=0x7fc100000011
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 4 of 1024 words changed (+0x0..+0x900), 0 now point into code: +0x0=0x2f6d657400000001  +0x400=0x2f6d657400000004  +0x800=0x7fc100007f00  +0x900=0x7fc100000011
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 1 of 256 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x7fc100000011
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a3: 2 of 256 words changed (+0x0..+0x100), 0 now point into code: +0x0=0x7fc100007f00  +0x100=0x7fc100000011
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateDevice a=[0x7fc1088086f8 0x3f 0x7fc108808700 0x0 0x0 0x0] s=[0x0 0x7fc1088086e0] al=0 f0=0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:42.865 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.565 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateDevice ret=0x0
+2026-12-15 17:21:43.565 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 121 of 1024 words changed (+0x0..+0x1ff8), 6 now point into code: +0x0=0x7fc0f8008000  +0x8=0x1000100000000  +0x18=0x800000008  +0x20=0x100000001  +0x28=0x100000001  +0x30=0x100000001
+2026-12-15 17:21:43.565 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 120 of 1024 words changed (+0x0..+0x1ff0), 6 now point into code: +0x0=0x1000100000000  +0x10=0x800000008  +0x18=0x100000001  +0x20=0x100000001  +0x28=0x100000001  +0x30=0x3e800000000
+2026-12-15 17:21:43.565 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldChoosePixelFormat a=[0x7ff7b32d8490 0x7ff7b32d8670 0x7ffb17c35b1b 0x0 0x0 0x0] s=[0x7fc10882faa0 0x7ff7b32d84d0] al=0 f0=0
+2026-12-15 17:21:43.565 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x0  | 0x7fc1088064d0  | 0x7ff7b32d8670  | 0x7ff7b32d84d0
+2026-12-15 17:21:43.565 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x4  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.567 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 GLEngine`gliGetVersion: 0x7c75053e5894855  | 0x306c700000002  | 0x2000002c70000  | 0xe83d0ba58a3d8d48
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldChoosePixelFormat ret=0x0
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 1 of 256 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x7fc108831fb0
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyPixelFormat a=[0x7fc108831fb0 0x3f00000100 0x1 0x7fc108c0ce18 0x0 0x7fc108c00264] s=[0x7fc10882faa0 0x7fc1088064d0] al=0 f0=0
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x7fc108c05dc0  | 0x17c71501027f00  | 0x800000000000  | 0x180000000
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : unreadable
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fc108c0ce50  | 0x17c71501027f00  | 0x800000000000  | 0x180000000
+2026-12-15 17:21:43.568 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x4040  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.569 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateShareGroup a=[0x7fc0f8008000 0x7fc108c0c4c0 0x4 0x7fc109008200 0x7fc108c0023c 0x7fc108c0023c] s=[0x200000001 0x1] al=224 f0=8.48798e-314
+2026-12-15 17:21:43.569 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x390300000000
+2026-12-15 17:21:43.569 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x7fc109008200  | 0x7fc1088086e0  | 0x1027f00
+2026-12-15 17:21:43.569 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fc109009e00  | 0x7972617262694c2f  | 0x646e75425550472f  | 0x2e2f2e2e2f73656c
+2026-12-15 17:21:43.569 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x80d1100800000  | 0x888000000080911  | 0x11a22a2808880000  | 0x222280111222a28
+2026-12-15 17:21:43.569 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x80d1100800000  | 0x888000000080911  | 0x11a22a2808880000  | 0x222280111222a28
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateShareGroup ret=0x0
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 1 of 1024 words changed (+0x8..+0x8), 0 now point into code: +0x8=0x2
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 18 of 1024 words changed (+0x0..+0x128), 1 now point into code: +0x0=0x7fc108c0a5a0  +0x40=0x0  +0x48=0x0  +0x50=0x0  +0x60=0x7ffb54cead78 libGLImage.dylib`_ZL26glg_processor_default_data +0x68=0x4d55545a
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a4: 1 of 1024 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x80d1100800100
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a5: 1 of 1024 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x80d1100800100
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateContext a=[0x7fc108c0a5a0 0x7fc0f040c6b0 0x7fc108c0c2a8 0x7fc0f040c6c0 0x7fc0f04008e0 0x7fc0f040c920] s=[0x10cc36080 0x1c40] al=0 f0=1.24461e-60
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x7fc108c0a5a0  | 0x0  | 0x0
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x7fc108c0c2e8  | 0x17c71501027f00  | 0x800000000000  | 0x180000000
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x10004  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.572 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.682 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateContext ret=0x0
+2026-12-15 17:21:43.682 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 69 of 1024 words changed (+0x8..+0x1ff8), 0 now point into code: +0x8=0x3  +0x240=0x4d55545a  +0x248=0x20a000000000  +0x250=0x4d55545a00000000  +0x268=0xffffffffffffffff  +0x270=0xffff803ef73f581f
+2026-12-15 17:21:43.683 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 73 of 1024 words changed (+0x0..+0x268), 0 now point into code: +0x0=0x7fc0f0410000  +0x10=0x400000000008  +0x18=0x100004000  +0x20=0x108080400000001  +0x28=0x18c70240  +0x38=0x10000000001
+2026-12-15 17:21:43.683 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 246 of 1024 words changed (+0x2d8..+0x1ff8), 0 now point into code: +0x2d8=0x5af0000  +0x2e0=0x0  +0x2e8=0x60000  +0x2f0=0x1  +0x2f8=0x7fc108c0cf60  +0x300=0x7fc10a859960
+2026-12-15 17:21:43.683 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a3: 72 of 1024 words changed (+0x0..+0x258), 0 now point into code: +0x0=0x400000000008  +0x8=0x100004000  +0x10=0x108080400000001  +0x18=0x18c70240  +0x28=0x10000000001  +0x30=0x8080808
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c2a28 0x7fc1090c2d10 0x7fc1090c2a88 0x1401190800000000 0x6] s=[0x7fc1090c2d10 0x7fc1090c2d48] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x0
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001000  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c2ba8 0x7fc1090c2d48 0x7fc1090c2c08 0x7fc108800ecc 0x7fc108800ec8] s=[0x7fc1090c2d10 0x7fc1090c2d48] al=0 f0=0
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x1
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x800a1  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.684 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x800a1001800a1  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c3a28 0x7fc1090c3d10 0x7fc1090c3a88 0x1401190800000000 0x1] s=[0x7fc1090c3d10 0x7fc1090c3d48] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001001  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c3ba8 0x7fc1090c3d48 0x7fc1090c3c08 0x7fc108800edc 0x7fc108800ed8] s=[0x7fc1090c3d10 0x7fc1090c3d48] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x100000002
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x1001  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x100100003001  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc10883eec8 0x7fc10883f1b0 0x7fc10883ef28 0x1401190800000000 0x1] s=[0x7fc10883f1b0 0x7fc10883f1e8] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x200000002
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001002  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc10883f048 0x7fc10883f1e8 0x7fc10883f0a8 0x7fc108800ef4 0x7fc108800ef0] s=[0x7fc10883f1b0 0x7fc10883f1e8] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x200000003
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x1001  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x100100003001  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c4028 0x7fc1090c4310 0x7fc1090c4088 0x1401190800000000 0x1] s=[0x7fc1090c4310 0x7fc1090c4348] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x300000003
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001003  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c41a8 0x7fc1090c4348 0x7fc1090c4208 0x7fc108800efc 0x7fc108800efc] s=[0x7fc1090c4310 0x7fc1090c4348] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x300000004
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x400  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x400  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c4628 0x7fc1090c4910 0x7fc1090c4688 0x1401190800000000 0x1] s=[0x7fc1090c4910 0x7fc1090c4948] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x400000004
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001004  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c47a8 0x7fc1090c4948 0x7fc1090c4808 0x7fc108800f04 0x7fc108800f04] s=[0x7fc1090c4910 0x7fc1090c4948] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x400000005
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x100  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x100  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c4c28 0x7fc1090c4f10 0x7fc1090c4c88 0x1401190800000000 0x1] s=[0x7fc1090c4f10 0x7fc1090c4f48] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x500000005
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001005  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c4da8 0x7fc1090c4f48 0x7fc1090c4e08 0x7fc108800f0c 0x7fc108800f0c] s=[0x7fc1090c4f10 0x7fc1090c4f48] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x500000006
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x40  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x40  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c5228 0x7fc1090c5510 0x7fc1090c5288 0x1401190800000000 0x1] s=[0x7fc1090c5510 0x7fc1090c5548] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x600000006
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001006  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c53a8 0x7fc1090c5548 0x7fc1090c5408 0x7fc108800f14 0x7fc108800f14] s=[0x7fc1090c5510 0x7fc1090c5548] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x600000007
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x10  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x10  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc10883fc08 0x7fc10883fef0 0x7fc10883fc68 0x1401190800000000 0x1] s=[0x7fc10883fef0 0x7fc10883ff28] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x700000007
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001007  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8900000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc10883fd88 0x7fc10883ff28 0x7fc10883fde8 0x7fc108800f2c 0x7fc108800f2c] s=[0x7fc10883fef0 0x7fc10883ff28] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x700000008
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x1  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x1  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1088401c8 0x7fc1088404b0 0x7fc108840228 0x1401190800000000 0x1] s=[0x7fc1088404b0 0x7fc1088404e8] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x800000008
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001008  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc108840348 0x7fc1088404e8 0x7fc1088403a8 0x7fc108800f3c 0x7fc108800f38] s=[0x7fc1088404b0 0x7fc1088404e8] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x800000009
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x10010000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x1001000030010000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc108840788 0x7fc108840a70 0x7fc1088407e8 0x1401190800000000 0x1] s=[0x7fc108840a70 0x7fc108840aa8] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x900000009
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001009  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc108840908 0x7fc108840aa8 0x7fc108840968 0x7fc108800f54 0x7fc108800f50] s=[0x7fc108840a70 0x7fc108840aa8] al=0 f0=0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x90000000a
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.685 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x1001000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x100100003001000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldCreateTexture a=[0x7fc108c0a5a0 0x7fc1090c5828 0x7fc1090c5b10 0x7fc1090c5888 0x1401190800000000 0x1] s=[0x7fc1090c5b10 0x7fc1090c5b48] al=0 f0=2.96439e-323
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xa0000000a
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x40400000100100a  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldCreateSampler a=[0x7fc108c0a5a0 0x7fc1090c59a8 0x7fc1090c5b48 0x7fc1090c5a08 0x7fc108800f5c 0x7fc108800f58] s=[0x7fc1090c5b10 0x7fc1090c5b48] al=0 f0=0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xa0000000b
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x400610  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x40061000c00610  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreatePipelineProgram a=[0x7fc108c0a5a0 0x7fc1090c6428 0x7fc1090c65d0 0x7fc1090c6660 0xee97 0x7fc0f040db40] s=[0x7fc1090c65d0 0x0] al=0 f0=6.36599e-314
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1000000  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldCreatePipelineProgram a=[0x7fc108c0a5a0 0x7fc1090c7628 0x7fc1090c77d0 0x7fc1090c7860 0xee97 0x7fc0f040db60] s=[0x7fc1090c77d0 0x4] al=0 f0=6.36599e-314
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1040000  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldCreatePipelineProgram a=[0x7fc108c0a5a0 0x7fc1090c8800 0x7fc1090c89a8 0x7fc1090c8a38 0xee97 0x0] s=[0x7ff7b32d84b0 0x0] al=0 f0=6.36599e-314
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1008620  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:43.686 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldCreatePipelineProgram a=[0x7fc108c0a5a0 0x7fc1090c9a00 0x7fc1090c9ba8 0x7fc1090c9c38 0xee97 0x0] s=[0x7ff7b32d84d0 0x0] al=0 f0=6.36599e-314
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1048804  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateBuffer a=[0x7fc108c0a5a0 0x7fc108841d08 0x7fc108841d68 0x7fc108841e10 0x7fc108800f9c 0x7fc108800f98] s=[0x0 0x7fc108841ce0] al=0 f0=0
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53d10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x0  | 0x10088ba88e4
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0xffffffff  | 0xffffffff  | 0x0  | 0x0
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x4000040  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.687 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x40000400c000040  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldSetInteger a=[0x7fc0f0410000 0x2bd 0x7ff7b32d86f0 0x7fc10a01f890 0x1 0x7fc108800fa0] s=[0x0 0x7fc108841e70] al=0 f0=6.25802e-309
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf557f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x10  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x0  | 0x4d555458
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x48000000c8000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldSetInteger ret=0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldSetInteger a=[0x7fc0f0410000 0xde 0x7ff7b32d86bc 0x0 0x0 0x7fc1090cac00] s=[0x0 0x7fc108841e70] al=0 f0=6.25802e-309
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf557f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x200000001  | 0x0  | 0x8c0c2a000000000  | 0x7fc1
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0xb  | 0x0  | 0xb
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldSetInteger ret=0x0
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 1 of 1024 words changed (+0x28..+0x28), 0 now point into code: +0x28=0x100000000
+2026-12-15 17:21:43.688 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA context without drawable is the app's: NVIDIA's (/Users/ike/xnu-nvg-work/wt-diario/k1-results/final4-20261215-171930/60-gl/gl/glff); stack (* = outside the shared cache) | libnvggl_nv.dylib`w_cgl_set_current+110* | glff`main+196* | dyld`start+3056
+2026-12-15 17:21:43.692 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA on for glff (EGL 1.5; drawable size from the CGS surface), present through an IOSurface
+2026-12-15 17:21:43.692 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook CGLSetCurrentContext on thread 259: current CGL 0x7fc10a01da00 rend 0x7fc0f0400000, new
+2026-12-15 17:21:43.699 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldGetDeviceString a=[0x7fc0f8008000 0x1f02 0xffffff00 0x7fc1088086e0 0x7ff7b32d7dc8 0x0] s=[0x0 0x0] al=32 f0=0
+2026-12-15 17:21:43.699 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10cf53620 AppleMetalOpenGLRenderer+0x6d620 | 0x3  | 0x3f00000000  | 0x390300000000
+2026-12-15 17:21:43.699 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:43.699 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fc108808b70  | 0x7fc109008200  | 0x3f01027f00  | 0x7fc0f8008000
+2026-12-15 17:21:43.699 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x7ff7b32d8197  | 0x38c9fa00b0  | 0x7ff7ffff0208  | 0x7ff7b32d8190
+2026-12-15 17:21:43.699 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7fc10a01da00: Apple's context is "4.1 Metal - 89.4", NVIDIA's core profile
+2026-12-15 17:21:43.703 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 30 slots still Apple's: get_tex_parameter_pointerv_APPLE sample_pass pn_trianglesi_ATI pn_trianglesf_ATI enable_vertex_attrib_ARB disable_vertex_attrib_ARB is_vertex_attrib_enabled_ARB map_vertex_attrib1d_ARB map_vertex_attrib1f_ARB map_vertex_attrib2d_ARB map_vertex_attrib2f_ARB weightbv_ARB weightsv_ARB weightiv_ARB weightfv_ARB weightdv_ARB weightubv_ARB weightusv_ARB weightuiv_ARB weight_pointer_ARB vertex_blend_ARB stencil_func_separate_ATI bind_buffer_offset_EXT point_size_pointer vertex_point_sizef_APPLE insert_event_marker_EXT push_group_marker_EXT pop_group_marker_EXT label_object_with_responsible_process_APPLE multi_draw_elements_indirect_APPLE
+2026-12-15 17:21:43.703 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7fc10a01da00 at CGLSetCurrentContext: 944 of 975 GL entries, offscreen, framebuffer 0 at attach; 0x0, renderer "NVIDIA GeForce RTX 5050/PCIe/SSE2" version "4.1.0 NVIDIA 620.70.06" (975 slots: 975 GLEngine, 0 null, 0 elsewhere)
+2026-12-15 17:21:43.711 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA IOSurface 35 plane 0 -> texture 1 (0x84f5) 64x64 fmt 0x1908/0x80e1/0x8367: ok
+2026-12-15 17:21:43.715 Df glff[6950:c914] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL calls: gldChoosePixelFormat=1 gldCreateBuffer=1 gldCreateContext=1 gldCreateDevice=1 gldCreatePipelineProgram=4 gldCreateSampler=11 gldCreateShareGroup=1 gldCreateTexture=11 gldDestroyPixelFormat=1 gldGetDeviceString=1 gldGetVersion=1 gldInitializeLibrary=1 gldSetInteger=2 (13 entry points used, pid 6950)
+2026-12-15 17:21:43.901 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL mapped in pid 6966 (NVGGL`nvggl_mapped)
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA CGLSetCurrentContext of /Users/ike/xnu-nvg-work/wt-diario/k1-results/final4-20261215-171930/60-gl/gl/gl_legacy now goes through NVGGL
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL takeover /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib for gl_legacy, present
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL E4b-0 forwarder: 134/134 entry points resolved in Apple's renderer (pid 6966, NVGGL`nvggl_load)
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldInitializeLibrary a=[0x7ffb54ceabe0 0x7ffb54ceac60 0x3f 0x7ffb17a31d6f 0x7ffb17a31d58 0x80000010] s=[0x0 0x7fd86e90b520] al=66 f0=0
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 libGFXShared.dylib+0x3d2bcbe0: 0x3a0300003a03  | 0x3a0300003a03  | 0x3a0300003a03  | 0x0
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 libGFXShared.dylib+0x3d2bcc60: 0x50403020100  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 libGFXShared.dylib`gfxIODataFlush: 0x4e058b48e5894855  | 0x374c085483d2b8f  | 0xc35dc031e0ff5d  | 0x415741e589485500
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 libGFXShared.dylib`gfxIODataBindSurface: 0x6d058b48e5894855  | 0x374c085483d2b8f  | 0x55c35dc031e0ff5d  | 0x8f4e058b48e58948
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : unreadable
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldInitializeLibrary ret=0x75df9e3637d3004f
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldGetVersion a=[0x7ff7b025edf0 0x7ff7b025e9f0 0x7ff7b025f2f0 0x7ff7b025f1f0 0x0 0x0] s=[0x0 0x7fd86e90b520] al=55 f0=0
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x2f6d657400000000  | 0x2f7972617262694c  | 0x726f77656d617246  | 0x476e65704f2f736b
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x7fd800000000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fd800000000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldGetVersion ret=0x1
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 3 of 1024 words changed (+0x0..+0x500), 0 now point into code: +0x0=0x2f6d657400000004  +0x400=0x7fd800007f00  +0x500=0x7fd800000011
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 4 of 1024 words changed (+0x0..+0x900), 0 now point into code: +0x0=0x2f6d657400000001  +0x400=0x2f6d657400000004  +0x800=0x7fd800007f00  +0x900=0x7fd800000011
+2026-12-15 17:21:43.903 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 1 of 256 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x7fd800000011
+2026-12-15 17:21:43.904 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a3: 2 of 256 words changed (+0x0..+0x100), 0 now point into code: +0x0=0x7fd800007f00  +0x100=0x7fd800000011
+2026-12-15 17:21:43.904 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateDevice a=[0x7fd86e90b538 0x3f 0x7fd86e90b540 0x0 0x0 0x0] s=[0x0 0x7fd86e90b520] al=0 f0=0
+2026-12-15 17:21:43.904 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:43.904 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.600 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateDevice ret=0x0
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 87 of 1024 words changed (+0x0..+0xf00), 8 now point into code: +0x0=0x7fd860008000  +0x8=0x1000100000000  +0x18=0x800000008  +0x20=0x100000001  +0x28=0x100000001  +0x30=0x100000001
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 86 of 1024 words changed (+0x0..+0xef8), 8 now point into code: +0x0=0x1000100000000  +0x10=0x800000008  +0x18=0x100000001  +0x20=0x100000001  +0x28=0x100000001  +0x30=0x3e800000000
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldChoosePixelFormat a=[0x7ff7b025f490 0x7ff7b025f670 0x7ffb17c35b1b 0x0 0x0 0x0] s=[0x7fd86e92b320 0x7ff7b025f4d0] al=0 f0=0
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x0  | 0x7fd86e90abe0  | 0x7ff7b025f670  | 0x7ff7b025f4d0
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x1800000008  | 0x80000000b  | 0x180000000c  | 0x4
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 GLEngine`gliGetVersion: 0x7c75053e5894855  | 0x306c700000002  | 0x2000002c70000  | 0xe83d0ba58a3d8d48
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldChoosePixelFormat ret=0x0
+2026-12-15 17:21:44.604 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 1 of 256 words changed (+0x0..+0x0), 0 now point into code: +0x0=0x7fd86e92b3a0
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyPixelFormat a=[0x7fd86e92b3a0 0x3f00000100 0x1 0x7fd86e853840 0x0 0x7fd86e80140c] s=[0x7fd86e92b320 0x7fd86e90abe0] al=0 f0=0
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x7fd86e8525c0  | 0x17c71501027f00  | 0x800000000000  | 0x100080000000
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : unreadable
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fd86e853878  | 0x17c71501027f00  | 0x800000000000  | 0x100080000000
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x8  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateShareGroup a=[0x7fd860008000 0x7fd86e853a50 0x4 0x7fd86f00a000 0x7fd86e80140c 0x7fd86e801408] s=[0x100000001 0xff] al=32 f0=-1.8037e-313
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcb620 AppleMetalOpenGLRenderer+0x6d620 | 0x1  | 0x3f00000000  | 0x3a0300000000
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x7fd86f00a000  | 0x7fd86e90b520  | 0x1027f00
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fd86f00ec00  | 0x7972617262694c2f  | 0x646e75425550472f  | 0x2e2f2e2e2f73656c
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x180000008  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.605 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x8000000880000008  | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.607 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateShareGroup ret=0x0
+2026-12-15 17:21:44.607 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 1 of 1024 words changed (+0x8..+0x8), 0 now point into code: +0x8=0x2
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 89 of 1024 words changed (+0x0..+0x958), 7 now point into code: +0x0=0x7fd86e853a70  +0x20=0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 +0x28=0x1  +0x48=0x4  +0x50=0x7fd860008000  +0x58=0x7fd850008000
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a4: 6 of 1024 words changed (+0x0..+0x28), 0 now point into code: +0x0=0x80000008  +0x8=0x8080800000000000  +0x10=0x20041080808000  +0x18=0xa00108000200410  +0x20=0x1800010a001080  +0x28=0x80000
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a5: 5 of 1024 words changed (+0x8..+0x28), 0 now point into code: +0x8=0x0  +0x10=0x8080800080808000  +0x18=0x20041000200410  +0x20=0xa0010800a001080  +0x28=0x8000000180001
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateContext a=[0x7fd86e853a70 0x7fd8503ac6b0 0x7fd86e8525c8 0x7fd8503ac6c0 0x7fd8503a08e0 0x7fd8503ac920] s=[0x10fcae080 0xe20] al=0 f0=1.24461e-60
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x7fd86e853a70  | 0x0  | 0x0
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x17c71501027f00  | 0x800000000000  | 0x100080000000
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x10004  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.608 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.718 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldCreateContext ret=0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 320 of 1024 words changed (+0x8..+0x1ff8), 0 now point into code: +0x8=0x3  +0x240=0x4d55545a  +0x248=0x20a000000000  +0x250=0x4d55545a00000000  +0x268=0xffffffffffffffff  +0x270=0xffff8027917ac34f
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 73 of 1024 words changed (+0x0..+0x268), 0 now point into code: +0x0=0x7fd8503b0000  +0x10=0x400000000008  +0x18=0x100004000  +0x20=0x108080400000001  +0x28=0x18c70240  +0x38=0x10000000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a2: 22 of 1024 words changed (+0x438..+0x1de8), 0 now point into code: +0x438=0x3f800000  +0x440=0x0  +0x7a8=0x100000011  +0x7b0=0x0  +0x14b0=0x3  +0x16e8=0x4d55545a
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a3: 72 of 1024 words changed (+0x0..+0x258), 0 now point into code: +0x0=0x400000000008  +0x8=0x100004000  +0x10=0x108080400000001  +0x18=0x18c70240  +0x28=0x10000000001  +0x30=0x8080808
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e030028 0x7fd86e030310 0x7fd86e030088 0x1401190800000000 0x6] s=[0x7fd86e030310 0x7fd86e030348] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001000  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e0301a8 0x7fd86e030348 0x7fd86e030208 0x7fd86df00594 0x7fd86df00590] s=[0x7fd86e030310 0x7fd86e030348] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x1
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x1800a1010  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x800a1010800a1010  | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e012428 0x7fd86e012710 0x7fd86e012488 0x1401190800000000 0x1] s=[0x7fd86e012710 0x7fd86e012748] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001001  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e0125a8 0x7fd86e012748 0x7fd86e012608 0x7fd86df005a4 0x7fd86df005a0] s=[0x7fd86e012710 0x7fd86e012748] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x100000002
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x80080  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x8008000180080  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldCreateTexture a=[0x7fd86e853a70 0x7fd86df1a0d8 0x7fd86df1a3c0 0x7fd86df1a138 0x1401190800000000 0x1] s=[0x7fd86df1a3c0 0x7fd86df1a3f8] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x200000002
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001002  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldCreateSampler a=[0x7fd86e853a70 0x7fd86df1a258 0x7fd86df1a3f8 0x7fd86df1a2b8 0x7fd86df005bc 0x7fd86df005b8] s=[0x7fd86df1a3c0 0x7fd86df1a3f8] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x200000003
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x2002  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x200200006002  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e012a28 0x7fd86e012d10 0x7fd86e012a88 0x1401190800000000 0x1] s=[0x7fd86e012d10 0x7fd86e012d48] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x300000003
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001003  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e012ba8 0x7fd86e012d48 0x7fd86e012c08 0x7fd86df005c4 0x7fd86df005c4] s=[0x7fd86e012d10 0x7fd86e012d48] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x300000004
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x20  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x20  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e013028 0x7fd86e013310 0x7fd86e013088 0x1401190800000000 0x1] s=[0x7fd86e013310 0x7fd86e013348] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x400000004
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001004  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e0131a8 0x7fd86e013348 0x7fd86e013208 0x7fd86df005c4 0x7fd86df005c0] s=[0x7fd86e013310 0x7fd86e013348] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x400000005
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x20020820  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x2002082060020820  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e033c28 0x7fd86e033f10 0x7fd86e033c88 0x1401190800000000 0x1] s=[0x7fd86e033f10 0x7fd86e033f48] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x500000005
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001005  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e033da8 0x7fd86e033f48 0x7fd86e033e08 0x7fd86df005cc 0x7fd86df005c8] s=[0x7fd86e033f10 0x7fd86e033f48] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x500000006
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x200208  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x20020800600208  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e034228 0x7fd86e034510 0x7fd86e034288 0x1401190800000000 0x1] s=[0x7fd86e034510 0x7fd86e034548] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x600000006
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001006  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e0343a8 0x7fd86e034548 0x7fd86e034408 0x7fd86df005d4 0x7fd86df005d0] s=[0x7fd86e034510 0x7fd86e034548] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x600000007
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x2002  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x200200006002  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldCreateTexture a=[0x7fd86e853a70 0x7fd86df1ac38 0x7fd86df1af20 0x7fd86df1ac98 0x1401190800000000 0x1] s=[0x7fd86df1af20 0x7fd86df1af58] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x700000007
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001007  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8900000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldCreateSampler a=[0x7fd86e853a70 0x7fd86df1adb8 0x7fd86df1af58 0x7fd86df1ae18 0x7fd86df005ec 0x7fd86df005ec] s=[0x7fd86df1af20 0x7fd86df1af58] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x700000008
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x8  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x8  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldCreateTexture a=[0x7fd86e853a70 0x7fd86df1b198 0x7fd86df1b480 0x7fd86df1b1f8 0x1401190800000000 0x1] s=[0x7fd86df1b480 0x7fd86df1b4b8] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x800000008
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001008  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldCreateSampler a=[0x7fd86e853a70 0x7fd86df1b318 0x7fd86df1b4b8 0x7fd86df1b378 0x7fd86df005fc 0x7fd86df005f8] s=[0x7fd86df1b480 0x7fd86df1b4b8] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x800000009
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x2002000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x200200006002000  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldCreateTexture a=[0x7fd86e853a70 0x7fd86df1b6f8 0x7fd86df1b9e0 0x7fd86df1b758 0x1401190800000000 0x1] s=[0x7fd86df1b9e0 0x7fd86df1ba18] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x900000009
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x404000001001009  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldCreateSampler a=[0x7fd86e853a70 0x7fd86df1b878 0x7fd86df1ba18 0x7fd86df1b8d8 0x7fd86df00614 0x7fd86df00610] s=[0x7fd86df1b9e0 0x7fd86df1ba18] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0x90000000a
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012601  | 0x1812f812f812f  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x8008  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x800800018008  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldCreateTexture a=[0x7fd86e853a70 0x7fd86e034828 0x7fd86e034b10 0x7fd86e034888 0x1401190800000000 0x1] s=[0x7fd86e034b10 0x7fd86e034b48] al=0 f0=2.96439e-323
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xa0000000a
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x40400000100100a  | 0x3f800000  | 0x0  | 0x190985bd
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x8100000000  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldCreateSampler a=[0x7fd86e853a70 0x7fd86e0349a8 0x7fd86e034b48 0x7fd86e034a08 0x7fd86df0061c 0x7fd86df0061c] s=[0x7fd86e034b10 0x7fd86e034b48] al=0 f0=0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xa0000000b
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x20326012702  | 0x1290129012901  | 0xc47a00003f800000  | 0x447a0000
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x100000001  | 0x100000001  | 0x100000001  | 0x100000001
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x80  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.719 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x80  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateVertexArray a=[0x7fd86e853a70 0x7fd86e034e28 0x7fd86e034e88 0x7fd86e0353d8 0x903c 0x7fd86df00618] s=[0x7fd86e034e88 0x7fd86e034e00] al=0 f0=0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x204140600000000  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x8208000182080  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreatePipelineProgram a=[0x7fd86e853a70 0x7fd86e035c28 0x7fd86e035dd0 0x7fd86e035e60 0x903c 0x7fd8503adb40] s=[0x7fd86e035dd0 0x0] al=0 f0=6.36599e-314
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1000000  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldCreatePipelineProgram a=[0x7fd86e853a70 0x7fd86e036e28 0x7fd86e036fd0 0x7fd86e037060 0x903c 0x7fd8503adb60] s=[0x7fd86e036fd0 0x4] al=0 f0=6.36599e-314
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1040000  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldCreatePipelineProgram a=[0x7fd86e853a70 0x7fd86e038000 0x7fd86e0381a8 0x7fd86e038238 0x903c 0x0] s=[0x7ff7b025f4b0 0x0] al=0 f0=6.36599e-314
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1008620  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldCreatePipelineProgram a=[0x7fd86e853a70 0x7fd86e039200 0x7fd86e0393a8 0x7fd86e039438 0x903c 0x0] s=[0x7ff7b025f4d0 0x0] al=0 f0=6.36599e-314
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x1048804  | 0x0  | 0x0  | 0xffffffffffffffff
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x300000003  | 0x300000003  | 0x300000003  | 0x300000003
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldCreateBuffer a=[0x7fd86e853a70 0x7fd86df1d128 0x7fd86df1d188 0x7fd86df1d230 0x7fd86df0066c 0x7fd86df00668] s=[0x0 0x7fd86df1d100] al=0 f0=0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x0  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x0  | 0x0  | 0x0  | 0x10088ba88e4
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0xffffffff  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x10000100  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.720 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x1000010030000100  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldSetInteger a=[0x7fd8503b0000 0x2bd 0x7ff7b025f6f0 0x7fd86f876290 0x1 0x7fd86e801508] s=[0x0 0x7fd86e8521d0] al=0 f0=5.57355e-309
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x10  | 0x0  | 0x0  | 0x0
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x0  | 0x0  | 0x0  | 0x4d555458
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x4820000048200  | 0x2000000020000000  | 0x8000000080000000  | 0x4000000048
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldSetInteger ret=0x0
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldSetInteger a=[0x7fd8503b0000 0xde 0x7ff7b025f6bc 0x0 0x0 0x7fd86f883400] s=[0x0 0x7fd86e8521d0] al=0 f0=5.57355e-309
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x100000001  | 0x0  | 0x6e8525c000000000  | 0x7fd8
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldSetInteger ret=0x0
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 1 of 1024 words changed (+0x28..+0x28), 0 now point into code: +0x28=0x100000000
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a5: 1 of 1024 words changed (+0x28..+0x28), 0 now point into code: +0x28=0x100000000
+2026-12-15 17:21:44.721 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA context without drawable is the app's: NVIDIA's (/Users/ike/xnu-nvg-work/wt-diario/k1-results/final4-20261215-171930/60-gl/gl/gl_legacy); stack (* = outside the shared cache) | libnvggl_nv.dylib`w_cgl_set_current+110* | gl_legacy`main+173* | dyld`start+3056
+2026-12-15 17:21:44.725 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA on for gl_legacy (EGL 1.5; drawable size from the CGS surface), present through an IOSurface
+2026-12-15 17:21:44.725 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook CGLSetCurrentContext on thread 259: current CGL 0x7fd86f874400 rend 0x7fd8503a0000, new
+2026-12-15 17:21:44.730 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldGetDeviceString a=[0x7fd860008000 0x1f02 0x7fd8503ac6c0 0x7fd86e90b520 0x7ff7b025edc8 0x0] s=[0x0 0x0] al=32 f0=0
+2026-12-15 17:21:44.730 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcb620 AppleMetalOpenGLRenderer+0x6d620 | 0x3  | 0x3f00000000  | 0x3a0300000000
+2026-12-15 17:21:44.730 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : 0x400000000008  | 0x100004000  | 0x108080400000001  | 0x18c70240
+2026-12-15 17:21:44.730 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 : 0x7fd86e90ba20  | 0x7fd86f00a000  | 0x3f01027f00  | 0x7fd860008000
+2026-12-15 17:21:44.730 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x7ff7b025f197  | 0x3837d3004f  | 0x7ff7ffff0208  | 0x7ff7b025f190
+2026-12-15 17:21:44.730 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 0x7fd86f874400: Apple's context is "2.1 Metal - 89.4", NVIDIA's compatibility profile
+2026-12-15 17:21:44.733 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA 30 slots still Apple's: get_tex_parameter_pointerv_APPLE sample_pass pn_trianglesi_ATI pn_trianglesf_ATI enable_vertex_attrib_ARB disable_vertex_attrib_ARB is_vertex_attrib_enabled_ARB map_vertex_attrib1d_ARB map_vertex_attrib1f_ARB map_vertex_attrib2d_ARB map_vertex_attrib2f_ARB weightbv_ARB weightsv_ARB weightiv_ARB weightfv_ARB weightdv_ARB weightubv_ARB weightusv_ARB weightuiv_ARB weight_pointer_ARB vertex_blend_ARB stencil_func_separate_ATI bind_buffer_offset_EXT point_size_pointer vertex_point_sizef_APPLE insert_event_marker_EXT push_group_marker_EXT pop_group_marker_EXT label_object_with_responsible_process_APPLE multi_draw_elements_indirect_APPLE
+2026-12-15 17:21:44.733 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA took 0x7fd86f874400 at CGLSetCurrentContext: 944 of 975 GL entries, offscreen, framebuffer 0 at attach; 0x0, renderer "NVIDIA GeForce RTX 5050/PCIe/SSE2" version "4.6.0 NVIDIA 620.70.06" (975 slots: 975 GLEngine, 0 null, 0 elsewhere)
+2026-12-15 17:21:44.735 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldAttachDrawable a=[0x7fd8503b0000 0x0 0x0 0x0 0x7fd8503ab570 0x7fd86f00a000] s=[0x7fd86f874400 0x7fd8503ab570] al=0 f0=0
+2026-12-15 17:21:44.735 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.735 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x0  | 0x3f8000003f800000  | 0x3f8000003f800000  | 0x0
+2026-12-15 17:21:44.735 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x7fd86f00ec00  | 0x7972617262694c2f  | 0x646e75425550472f  | 0x2e2f2e2e2f73656c
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA hook gldAttachDrawable on thread 259: current CGL 0x0 rend 0x0, new
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldAttachDrawable ret=0x1
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 2 of 1024 words changed (+0xa8..+0xe8), 0 now point into code: +0xa8=0x3f0000003f000000  +0xe8=0x3f0000003f000000
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a4: 1 of 1024 words changed (+0x1368..+0x1368), 0 now point into code: +0x1368=0x7fd8503b00a8
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldPopulateContextDispatch a=[0x7fd8503b0000 0x7fd8503ab320 0x0 0x0 0x7fd870080600 0x7fd870091400] s=[0x7fd8503ac6c0 0x7fd8503a0000] al=32 f0=-5.48743e+303
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x8  | 0x8  | 0x8  | 0x8
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : 0x7fd870091400  | 0xa3  | 0x0  | 0x2
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x3f8000003f800002  | 0x7fd870080600  | 0x96
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldPopulateContextDispatch ret=0x7fd8503ab320
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a1: 25 of 1024 words changed (+0x0..+0xc0), 25 now point into code: +0x0=0x10ff99b45 AppleMetalOpenGLRenderer`_ZL8gldClearP13GLDContextRecj +0x8=0x10ff99b4e AppleMetalOpenGLRenderer`_ZL13gldDrawPixelsP13GLDContextRecPK9GLTCoord2iijjPKviP12GLDBufferRec +0x10=0x10ff99b57 AppleMetalOpenGLRenderer`_ZL13gldCopyPixelsP13GLDContextRecPK9GLTCoord2iiiij +0x18=0x10ff99b60 AppleMetalOpenGLRenderer`_ZL15gldRenderPointsP13GLDContextRecPK12GLDVertexRecij +0x20=0x10ff99b69 AppleMetalOpenGLRenderer`_ZL14gldRenderLinesP13GLDContextRecPK12GLDVertexRecij +0x28=0x10ff99b72 AppleMetalOpenGLRenderer`_ZL18gldRenderLineStripP13GLDContextRecPK12GLDVertexRecij
+2026-12-15 17:21:44.736 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a4: 170 of 1024 words changed (+0x0..+0x1a98), 25 now point into code: +0x0=0x10ff99b45 AppleMetalOpenGLRenderer`_ZL8gldClearP13GLDContextRecj +0x8=0x10ff99b4e AppleMetalOpenGLRenderer`_ZL13gldDrawPixelsP13GLDContextRecPK9GLTCoord2iijjPKviP12GLDBufferRec +0x10=0x10ff99b57 AppleMetalOpenGLRenderer`_ZL13gldCopyPixelsP13GLDContextRecPK9GLTCoord2iiiij +0x18=0x10ff99b60 AppleMetalOpenGLRenderer`_ZL15gldRenderPointsP13GLDContextRecPK12GLDVertexRecij +0x20=0x10ff99b69 AppleMetalOpenGLRenderer`_ZL14gldRenderLinesP13GLDContextRecPK12GLDVertexRecij +0x28=0x10ff99b72 AppleMetalOpenGLRenderer`_ZL18gldRenderLineStripP13GLDContextRecPK12GLDVertexRecij
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyVertexArray a=[0x7fd86e853a70 0x7fd86df1bdb0 0xe2f50 0x103 0x0 0x7fd86df00000] s=[0x7fd8503a0000 0x0] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcd7b0 AppleMetalOpenGLRenderer+0x6f7b0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55d00019030  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldUnbindBuffer a=[0x7fd8503b0000 0x7fd86df1d240 0x10 0x4 0x0 0x7fd86df00000] s=[0x7fd86df1d040 0x0] al=0 f0=1.28823e-231
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb5e8 AppleMetalOpenGLRenderer+0x6d5e8 | 0x1  | 0x7fd86e853a70  | 0x7fd86df1d188
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55800018b70  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyBuffer a=[0x7fd86e853a70 0x7fd86df1d240 0x10 0x4 0x0 0x7fd86df00000] s=[0x7fd86df1d100 0x0] al=0 f0=1.28823e-231
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb5e8 AppleMetalOpenGLRenderer+0x6d5e8 | 0x1  | 0x7fd86e853a70  | 0x7fd86df1d188
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55800018b70  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldUnbindPipelineProgram a=[0x7fd8503b0000 0x7fd86df1c6e0 0x0 0x1c40 0x0 0x7fd86e034e00] s=[0x7fd8503a0000 0x0] al=0 f0=-1.061e-314
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e0381a8
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyPipelineProgram a=[0x7fd86e853a70 0x7fd86df1c6e0 0x0 0x1c40 0x0 0x7fd86e034e00] s=[0x7fd8503a0000 0x0] al=0 f0=-1.061e-314
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e0381a8
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldUnbindPipelineProgram a=[0x7fd8503b0000 0x7fd86df1c380 0xe3900 0x0 0x0 0x7fd86df00000] s=[0x7fd8503a0000 0x0] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e035dd0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55300018680  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldDestroyPipelineProgram a=[0x7fd86e853a70 0x7fd86df1c380 0xe3900 0x0 0x0 0x7fd86df00000] s=[0x7fd8503a0000 0x0] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e035dd0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55300018680  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldUnbindPipelineProgram a=[0x7fd8503b0000 0x7fd86df1c9b0 0x0 0x1c40 0x0 0x7fd86e007fa6] s=[0x7fd8503a0000 0x4] al=0 f0=-1.061e-314
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e0393a8
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x81c0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldDestroyPipelineProgram a=[0x7fd86e853a70 0x7fd86df1c9b0 0x0 0x1c40 0x0 0x7fd86e007fa6] s=[0x7fd8503a0000 0x4] al=0 f0=-1.061e-314
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e0393a8
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x81c0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldUnbindPipelineProgram a=[0x7fd8503b0000 0x7fd86df1c410 0xe3c60 0x0 0x100007fd86df1ca4 0x7fd86df00000] s=[0x7fd8503a0000 0x4] al=0 f0=6.95336e-310
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e036fd0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55000018320  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldDestroyPipelineProgram a=[0x7fd86e853a70 0x7fd86df1c410 0xe3c60 0x0 0x100007fd86df1ca4 0x7fd86df00000] s=[0x7fd8503a0000 0x4] al=0 f0=6.95336e-310
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcb980 AppleMetalOpenGLRenderer+0x6d980 | 0x1  | 0x7fd86e853a70  | 0x7fd86e036fd0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x55000018320  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df19bb0 0x0 0x1c40 0x0 0x7fd86e007fa6] s=[0x7fd8503a0000 0xb] al=0 f0=-1.061e-314
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x100000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x81c0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df19bb0 0x0 0x1c40 0x0 0x7fd86e007fa6] s=[0x7fd86e030000 0xb] al=0 f0=-1.061e-314
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x100000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x81c0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df19c70 0xe3d80 0x0 0x7717fa1c 0x778f1216] s=[0x7fd86e030000 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x100000001  | 0x7fd86e853a70  | 0x7fd86e030348
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a4 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df19ef0 0x7cb400 0x0 0x0 0x7fd86e034e00] s=[0x7fd8503a0000 0xb] al=0 f0=nan
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x200000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df19ef0 0x7cb400 0x0 0x0 0x7fd86e034e00] s=[0x7fd86e012400 0xb] al=0 f0=nan
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x200000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #2 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df19fb0 0xe3f00 0x0 0x0 0x7fd86df00000] s=[0x7fd86e012400 0xb] al=0 f0=-2.86861e-309
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x200000001  | 0x7fd86e853a70  | 0x7fd86e012748
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x54b00018080  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1a490 0x7cc400 0x0 0x0 0x7fd86e007fa6] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x300000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x8180  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1a490 0x7cc400 0x0 0x0 0x7fd86e007fa6] s=[0x7fd86df1a0b0 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x300000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x8180  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #3 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1a550 0xe4080 0x0 0x100007fd86df19bb 0x7fd86df00000] s=[0x7fd86df1a0b0 0xb] al=0 f0=7.16747e-299
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x300000001  | 0x7fd86e853a70  | 0x7fd86df1a3f8
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x54800017f00  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1a610 0xe4580 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x400000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x54500017a00  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1a610 0xe4580 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e012a00 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x400000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x54500017a00  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #4 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1a6d0 0xe45e0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e012a00 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x400000001  | 0x7fd86e853a70  | 0x7fd86e012d48
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x544000179a0  | 0x4
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1a790 0x7cca00 0x0 0x0 0x7fd86e012400] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x500000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1a790 0x7cca00 0x0 0x0 0x7fd86e012400] s=[0x7fd86e013000 0xb] al=0 f0=0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x500000001  | 0x0  | 0x0
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.737 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #5 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1a850 0xe4760 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e013000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x500000001  | 0x7fd86e853a70  | 0x7fd86e013348
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x54100017820  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1a910 0x7cd000 0x0 0x0 0x7fd86e012400] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x600000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1a910 0x7cd000 0x0 0x0 0x7fd86e012400] s=[0x7fd86e033c00 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x600000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #6 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1a9d0 0xe48e0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e033c00 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x600000001  | 0x7fd86e853a70  | 0x7fd86e033f48
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53e000176a0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1aa90 0x7cd600 0x0 0x0 0x7fd86e012400] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x700000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1aa90 0x7cd600 0x0 0x0 0x7fd86e012400] s=[0x7fd86e034200 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x700000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #7 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1ab50 0xe4a60 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e034200 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x700000001  | 0x7fd86e853a70  | 0x7fd86e034548
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53b00017520  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1aff0 0x7cdc00 0x0 0x0 0x7fd86e033c00] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x800000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1aff0 0x7cdc00 0x0 0x0 0x7fd86e033c00] s=[0x7fd86df1ac10 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x800000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x2  | 0x0  | 0x2
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #8 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1b0b0 0xe4be0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86df1ac10 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x800000001  | 0x7fd86e853a70  | 0x7fd86df1af58
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x538000173a0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1b550 0xe50e0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x900000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53500016ea0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1b550 0xe50e0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86df1b170 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0x900000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53500016ea0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #9 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1b610 0xe5140 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86df1b170 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0x900000001  | 0x7fd86e853a70  | 0x7fd86df1b4b8
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53400016e40  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1bab0 0xe5640 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0xa00000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53100016940  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1bab0 0xe5640 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86df1b6d0 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0xa00000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x53100016940  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #10 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1bb70 0xe56a0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86df1b6d0 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0xa00000001  | 0x7fd86e853a70  | 0x7fd86df1ba18
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x530000168e0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldUnbindTexture a=[0x7fd8503b0000 0x7fd86df1bc30 0xe5ba0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd8503a0000 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0xb00000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x52d000163e0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldDestroyTexture a=[0x7fd86e853a70 0x7fd86df1bc30 0xe5ba0 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e034800 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbd48 AppleMetalOpenGLRenderer+0x6dd48 | 0xb00000001  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x52d000163e0  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #11 gldDestroySampler a=[0x7fd86e853a70 0x7fd86df1bcf0 0xe5c00 0x0 0xa00007fd86df1c38 0x7fd86df00000] s=[0x7fd86e034800 0xb] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x3  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a1 : 0x10ffcbcd8 AppleMetalOpenGLRenderer+0x6dcd8 | 0xb00000001  | 0x7fd86e853a70  | 0x7fd86e034b48
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a2 : unreadable
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x52c00016380  | 0x4
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyContext a=[0x7fd8503b0000 0x103 0x103 0x40 0x0 0x7fd86df00000] s=[0x7fd86f874400 0x0] al=0 f0=0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcd7f0 AppleMetalOpenGLRenderer+0x6f7f0 | 0x1  | 0x0  | 0x0
+2026-12-15 17:21:44.738 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0x52600016110  | 0x4
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> gldDestroyContext ret=0x0
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a0: 4 of 1024 words changed (+0x0..+0x78), 1 now point into code: +0x0=0x10ffcb918 AppleMetalOpenGLRenderer+0x6d918 +0x8=0xffffffff  +0x70=0x0  +0x78=0x0
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    -> a5: 11 of 1024 words changed (+0x10..+0x590), 0 now point into code: +0x10=0x51000015780  +0x238=0x91a80000d1a80000  +0x488=0x2100000029  +0x558=0x80000010800000  +0x560=0x4000402040004220  +0x568=0x40
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] #1 gldDestroyShareGroup a=[0x7fd86e853a70 0x6000000000000000 0x0 0x7ffb54cead08 0x0 0x7fd86e900000] s=[0x0 0x7fd8503a0000] al=0 f0=0
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a0 : 0x10ffcbd10 AppleMetalOpenGLRenderer+0x6dd10 | 0x1  | 0x0  | 0xb0000000b
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a3 libGFXShared.dylib+0x3d2bcd08: 0x0  | 0xffffffffffffffff  | 0xffff8004ab315317  | 0x4d55545a4d55545a
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl]    a5 : 0x0  | 0x0  | 0xd310003fce0  | 0x2
+2026-12-15 17:21:44.739 Df gl_legacy[6966:c966] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL calls: gldAttachDrawable=1 gldChoosePixelFormat=1 gldCreateBuffer=1 gldCreateContext=1 gldCreateDevice=1 gldCreatePipelineProgram=4 gldCreateSampler=11 gldCreateShareGroup=1 gldCreateTexture=11 gldCreateVertexArray=1 gldDestroyBuffer=1 gldDestroyContext=1 gldDestroyPipelineProgram=4 gldDestroyPixelFormat=1 gldDestroySampler=11 gldDestroyShareGroup=1 gldDestroyTexture=11 gldDestroyVertexArray=1 gldGetDeviceString=1 gldGetVersion=1 gldInitializeLibrary=1 gldPopulateContextDispatch=1 gldSetInteger=2 gldUnbindBuffer=1 gldUnbindPipelineProgram=4 gldUnbindTexture=11 (26 entry points used, pid 6966)
