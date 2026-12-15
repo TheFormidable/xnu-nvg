@@ -113,6 +113,9 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
         if (!(sample_bits(c) & b)) { say(why, why_len, "the device's color/depth/stencil/sampled sample counts lack %u", (unsigned)b); return 0; }
         return 1;
     }
+    case NVG_CLAIM_SAMPLE_POSITIONS:
+        if (!c->sample_locations) { say(why, why_len, "the device did not take VK_EXT_sample_locations"); return 0; }
+        return 1;
     case NVG_CLAIM_BARYCENTRICS:
         if (!c->barycentrics) { say(why, why_len, "the device did not take VK_KHR_fragment_shader_barycentric"); return 0; }
         return 1;

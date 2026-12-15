@@ -145,6 +145,16 @@
    "reference": "tier 2 formats (RGBA8, RGBA16F, RGBA32F...) need their storage formats measured on the GPU"
   },
   {
+   "metal": "areProgrammableSamplePositionsSupported",
+   "frontal": "SAMPLE_POSITIONS",
+   "requires": [
+    "VK_EXT_sample_locations"
+   ],
+   "test": "nvgmetal_render:sample-positions",
+   "state": "pending",
+   "reference": "reference: present. 15-dic (M9): setSamplePositions:count: other than the standard ones drawn with VK_EXT_sample_locations (pipeline variant with the state, the pass's locations set at the draw; multisample depth made SAMPLE_LOCATIONS_COMPATIBLE_DEPTH); GPU run pending"
+  },
+  {
    "metal": "supportsShaderBarycentricCoordinates",
    "frontal": "BARYCENTRICS",
    "requires": [

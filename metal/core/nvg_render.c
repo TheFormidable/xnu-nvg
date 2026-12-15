@@ -129,6 +129,7 @@ struct rdev {
     void (*CmdSetAttachmentFeedbackLoopEnableEXT)(VkCommandBuffer, VkImageAspectFlags);
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
     PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT;   /* caps.mesh_layout */
+    void (*CmdSetSampleLocationsEXT)(VkCommandBuffer, const void *);   /* caps.sample_locations */
 };
 
 #define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
@@ -152,6 +153,7 @@ static void *rdev_make(struct nvg_device *d)
     RPA(CmdBeginQuery); RPA(CmdEndQuery); RPA(CmdCopyQueryPoolResults);
     RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
     if (d->caps.mesh_layout) RPA(CmdDrawMeshTasksEXT);
+    if (d->caps.sample_locations) r->CmdSetSampleLocationsEXT = (void (*)(VkCommandBuffer, const void *))nvg_dev_proc(d, "vkCmdSetSampleLocationsEXT");
     if (d->caps.fetch_local)
         r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
     r->family = d->caps.queue_family;
@@ -406,7 +408,8 @@ static uint32_t pipeline_viewports(const struct nvg_render_pipeline *p)
     return m > NVG_RENDER_VIEWPORTS ? NVG_RENDER_VIEWPORTS : m ? m : 1;
 }
 
-/* key: topology class (1-3) | fill << 2 | clamp << 3 */
+/* key: topology class (1-3) | fill << 2 | clamp << 3 | mesh variant << 4 | NVG_KEY_SLOC (the pass's programmable sample positions) */
+#define NVG_KEY_SLOC 0x80000000u
 static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline *out, char *why, size_t why_len)
 {
     static const VkPrimitiveTopology topo[4] = { VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
@@ -428,6 +431,11 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
         VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE, VK_FALSE, 0, 0, 0, 1.0f };
     VkPipelineMultisampleStateCreateInfo ms = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, NULL, 0, p->samples, VK_FALSE, 0, NULL,
                                                 p->desc.alpha_to_coverage ? VK_TRUE : VK_FALSE, p->desc.alpha_to_one ? VK_TRUE : VK_FALSE };
+    /* VkPipelineSampleLocationsStateCreateInfoEXT (its locations are dynamic: the pass's, at the draw) */
+    struct { VkStructureType sType; const void *pNext; VkBool32 on; struct { VkStructureType sType; const void *pNext; VkSampleCountFlagBits per;
+             VkExtent2D grid; uint32_t n; const void *loc; } info; } msl = { (VkStructureType)1000143002, NULL, VK_TRUE,
+             { (VkStructureType)1000143000, NULL, p->samples, { 1, 1 }, 0, NULL } };
+    if (key & NVG_KEY_SLOC) ms.pNext = &msl;
     VkPipelineDepthStencilStateCreateInfo dss = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
     dss.minDepthBounds = 0; dss.maxDepthBounds = 1;
     VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE, VK_LOGIC_OP_COPY,
@@ -441,12 +449,13 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     /* a patch list has its own topology class: the last two states (topology, restart) are not dynamic then */
     /* a pipeline that reads attachments takes the feedback loop as dynamic state (fetch without copies): the encoder turns it on
      * for its draws; the others keep the state list they were validated with */
-    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 2];
+    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 3];
     const int mesh = p->desc.mesh;
     uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess || mesh ? 2u : 0u);   /* a mesh pipeline has no input assembly either */
     memcpy(dynf, dyn, ndyn * sizeof *dyn);
     if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
     if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
+    if (key & NVG_KEY_SLOC) dynf[ndyn++] = (VkDynamicState)1000143000;   /* VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
                                          p->depth_vk, p->stencil_vk };
@@ -456,7 +465,7 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
                                         VK_NULL_HANDLE, -1 };
     nvg_say(why, why_len, "ok");
     if (mesh) {
-        const uint32_t i = key >> 4;
+        const uint32_t i = (key & ~NVG_KEY_SLOC) >> 4;
         if (!i || i > p->nml) { nvg_say(why, why_len, "mesh variant %u has no threadgroup size", i); return VK_ERROR_INITIALIZATION_FAILED; }
         return p->mbuild(p->ctx, &ci, &p->rs, p->ml[i - 1], out, why, why_len);
     }
@@ -597,6 +606,7 @@ struct vis_query { VkQueryPool pool; uint32_t index; uint64_t offset; };
 struct vis_gpu;
 static void vis_gpu_free(struct vis_gpu *g);
 struct rcmd {
+    uint32_t nsloc; float sloc[16][2];   /* the pass's programmable sample positions (0: the standard ones) */
     struct nvg_cmd *c;
     struct rdev *r;
     struct segpool sp;
@@ -1019,6 +1029,16 @@ int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, ch
     if (ext.width > lim->maxFramebufferWidth || ext.height > lim->maxFramebufferHeight || layers > lim->maxFramebufferLayers)
         REFUSE("render target %ux%u x %u layers past the device's limits", ext.width, ext.height, layers);
     x->extent = ext; x->layers = layers; x->samples = samples;
+    x->nsloc = 0;
+    if (p->nsample_positions) {
+        if (!(c->d->caps.sample_locations & samples) || !x->r->CmdSetSampleLocationsEXT)
+            REFUSE("programmable sample positions at %u samples: the device's sampleLocationSampleCounts (0x%x) lack it", samples, c->d->caps.sample_locations);
+        if (p->nsample_positions != samples) REFUSE("%u sample positions for a %u-sample pass", p->nsample_positions, samples);
+        for (uint32_t i = 0; i < samples; i++)
+            if (!(p->sample_positions[i][0] >= 0 && p->sample_positions[i][0] <= 0.9375f && p->sample_positions[i][1] >= 0 && p->sample_positions[i][1] <= 0.9375f))
+                REFUSE("sample position %u (%g, %g) is outside [0, 15/16]", i, p->sample_positions[i][0], p->sample_positions[i][1]);
+        x->nsloc = samples; memcpy(x->sloc, p->sample_positions, sizeof x->sloc);
+    }
     if (standins_begin(x, why, why_len)) return -1;
     x->vis_buffer = p->visibility_buffer;
     x->vis_pass = x->vis_segment = x->nvis; x->vis_active = x->vis_resume = 0;
@@ -2051,7 +2071,7 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
     }
     char why[160];
     VkPipeline vp;
-    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3 | mk, &vp, why, sizeof why);
+    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3 | mk | (x->nsloc ? NVG_KEY_SLOC : 0), &vp, why, sizeof why);
     if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
     int local = 0;
     if (p->desc.fetch_mask) {
@@ -2065,7 +2085,14 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
     x->fetch_valid = 0; x->floop_valid = 0;   /* this draw writes the attachments */
     struct nvg_device *d = c->d;
     struct rdev *r = x->r;
-    if (vp != x->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vp); x->bound = vp; }
+    if (vp != x->bound) {
+        d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vp); x->bound = vp;
+        if (x->nsloc) {   /* VkSampleLocationsInfoEXT: one pixel's grid, the pass's positions */
+            struct { VkStructureType sType; const void *pNext; VkSampleCountFlagBits per; VkExtent2D grid; uint32_t n; const float *loc; }
+                li = { (VkStructureType)1000143000, NULL, (VkSampleCountFlagBits)x->samples, { 1, 1 }, x->nsloc, &x->sloc[0][0] };
+            r->CmdSetSampleLocationsEXT(cb, &li);
+        }
+    }
     {   /* a pipeline with another viewport count needs them all again */
         uint32_t n = pipeline_viewports(p);
         if (n != x->vp_recorded) { x->vp_recorded = n; x->dyn_dirty |= DYN_VIEWPORT | DYN_SCISSOR; }

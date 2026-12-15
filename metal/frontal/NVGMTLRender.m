@@ -30,7 +30,7 @@
 }
 - (BOOL)supportsPullModelInterpolation { return NO; }
 /* supportsShaderBarycentricCoordinates: the BARYCENTRICS claim (NVGMTLCaps.m) */
-- (BOOL)areProgrammableSamplePositionsSupported { return NO; }
+/* areProgrammableSamplePositionsSupported: the SAMPLE_POSITIONS claim (NVGMTLCaps.m) */
 /* Metal's (and Vulkan's standardSampleLocations) positions; AppleMetalOpenGLRenderer reads them and puts them on every
  * render pass descriptor it builds (Firefox's WebGL/WebRender, 14-dic): the pass then has positions that are the
  * standard ones, which are honoured with nothing programmed */
@@ -701,20 +701,22 @@ static NSString *attachment(MTLRenderPassAttachmentDescriptor *a, const char *wh
 }
 
 /* positions on the pass: none, or the standard ones for their count (what getDefaultSamplePositions:count: gives), are
- * what the GPU does anyway; any other set would need programmable positions, which this device does not claim */
-static NSString *sample_positions(MTLRenderPassDescriptor *d)
+ * what the GPU does anyway; any other set is programmed with VK_EXT_sample_locations (nvg_render_begin refuses it
+ * where the device lacks it at the pass's sample count) */
+static NSString *sample_positions(MTLRenderPassDescriptor *d, struct nvg_render_pass_desc *p)
 {
     NSUInteger n = [d getSamplePositions:NULL count:0];
     if (!n) return nil;
     MTLSamplePosition got[16];
-    if (n > 16) return [NSString stringWithFormat:@"%lu programmable sample positions are not supported", (unsigned long)n];
+    if (n > 16) return [NSString stringWithFormat:@"%lu sample positions (at most 16)", (unsigned long)n];
     [d getSamplePositions:got count:n];
     const MTLSamplePosition *std = std_positions(n);
     for (NSUInteger i = 0; std && i < n; i++)
         if (fabsf(got[i].x - std[i].x) > 1.f / 32 || fabsf(got[i].y - std[i].y) > 1.f / 32) { std = NULL; break; }
     if (std) return nil;
-    return [NSString stringWithFormat:@"programmable sample positions are not supported (%lu given, the first (%.4f, %.4f) is not the standard one)",
-            (unsigned long)n, got[0].x, got[0].y];
+    p->nsample_positions = (uint32_t)n;
+    for (NSUInteger i = 0; i < n; i++) { p->sample_positions[i][0] = got[i].x; p->sample_positions[i][1] = got[i].y; }
+    return nil;
 }
 
 static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_desc *p, NVGMTLCommandBuffer *cb)
@@ -744,7 +746,7 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     }
     if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
     if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
-    if ((bad = sample_positions(d))) return bad;
+    if ((bad = sample_positions(d, p))) return bad;
     /* counter sample buffers: sampled around the pass (NVGMTLSampleRenderPass, NVGMTLSync.m) */
     return nil;
 }
