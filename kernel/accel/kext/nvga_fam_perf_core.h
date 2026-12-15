@@ -85,6 +85,7 @@ struct nvga_perf_util_sample {
 struct nvga_perf_util_raw {
     uint32_t status;
     uint32_t count, tracker;
+    uint32_t sample_bytes;   /* sizeof(NV2080_CTRL_PERF_GPUMON_PERFMON_UTIL_SAMPLE): a tracker given in bytes is a slot times it */
     struct nvga_perf_util_sample s[NVGA_PERF_RING];
 };
 

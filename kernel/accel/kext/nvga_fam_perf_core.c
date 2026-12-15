@@ -114,16 +114,23 @@ uint32_t nvga_perf_take_util(struct nvga_perf_state *s, const struct nvga_perf_u
 {
     uint32_t why = NVGA_PERF_OK;
     s->util_reads++;
+    /* The header says tracker is a slot; the GSP of 620.70.06 on the RTX 5050 answers count 0 and tracker as a byte
+     * offset into samples[] (K1 13/14-dic: 3880, 24832, 26384 = slots 5, 32, 34 of 776 bytes), as the reference driver
+     * also found on an RTX 3080. A multiple of the sample size inside the ring is taken as that slot. */
+    uint32_t tracker = r->tracker;
+    if (tracker >= NVGA_PERF_RING && r->sample_bytes && tracker % r->sample_bytes == 0 &&
+        tracker / r->sample_bytes < NVGA_PERF_RING)
+        tracker /= r->sample_bytes;
     if (r->status != 0)
         why = NVGA_PERF_RM;
-    else if (r->tracker >= NVGA_PERF_RING || r->count > NVGA_PERF_RING)
+    else if (tracker >= NVGA_PERF_RING || r->count > NVGA_PERF_RING)
         why = NVGA_PERF_BAD_RING;
     if (why != NVGA_PERF_OK) {
         failed(&s->util_ok, &s->util_why, &s->util_fails, why, log_first);
         return why;
     }
     /* the newest sample is the one before tracker (NVIDIA's ctrl2080perf.h, full ring or not) */
-    uint32_t k = (r->tracker + NVGA_PERF_RING - 1) % NVGA_PERF_RING;
+    uint32_t k = (tracker + NVGA_PERF_RING - 1) % NVGA_PERF_RING;
     const uint64_t newest = r->s[k].ts_ns;
     if (newest == 0) {
         failed(&s->util_ok, &s->util_why, &s->util_fails, NVGA_PERF_NO_SAMPLE, log_first);

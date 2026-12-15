@@ -326,6 +326,16 @@ static void test_util(void)
     CHECK(nvga_perf_take_util(&s, &U, h0, NULL) == NVGA_PERF_BAD_RING);
     U.count = 3;
     CHECK(nvga_perf_take_util(&s, &U, h0, NULL) == NVGA_PERF_OK && util_keys(&s, h0, 0, 0, 0, 0, 0));
+    /* the GSP's tracker in bytes (K1: count 0, tracker 3880 = slot 5 of 776-byte samples): the slot it names */
+    ring_clear();
+    put(4, T + 10 * SEC, 2500, 0, 0, 0);
+    U.count = 0; U.sample_bytes = 776; U.tracker = 5 * 776;
+    CHECK(nvga_perf_take_util(&s, &U, h0 + 10 * SEC, NULL) == NVGA_PERF_OK && util_keys(&s, h0 + 10 * SEC, 25, 25, 0, 0, 0));
+    U.tracker = 5 * 776 + 4;   /* not a whole sample */
+    CHECK(nvga_perf_take_util(&s, &U, h0 + 10 * SEC, NULL) == NVGA_PERF_BAD_RING);
+    U.tracker = NVGA_PERF_RING * 776;   /* past the ring */
+    CHECK(nvga_perf_take_util(&s, &U, h0 + 10 * SEC, NULL) == NVGA_PERF_BAD_RING);
+    U.sample_bytes = 0;
 }
 
 /* ---- VRAM ---- */

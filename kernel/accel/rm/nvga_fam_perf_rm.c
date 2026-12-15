@@ -155,6 +155,7 @@ void nvga_perf_rm_read_util(struct nvga_perf_rm *p)
         return;
     u->count = g->count;
     u->tracker = g->tracker;
+    u->sample_bytes = (uint32_t) sizeof g->samples[0];
     for (uint32_t i = 0; i < NVGA_PERF_RING; i++) {
         const NV2080_CTRL_PERF_GPUMON_PERFMON_UTIL_SAMPLE *s = &g->samples[i];
         u->s[i].ts_ns = s->base.timeStamp;
