@@ -94,6 +94,10 @@ VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipeline
 VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *l,
                               const uint8_t *a, size_t al, const uint8_t *m, size_t ml, const uint8_t *f, size_t fl,
                               const struct nvg_s3_twin_spec *t, VkPipeline *o) NEVER()
+VkResult nvg_s3_task_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *l,
+                                    const uint8_t *a, size_t al, const uint8_t *m, size_t ml, const uint8_t *f, size_t fl,
+                                    const struct nvg_s3_twin_spec *t, const uint8_t *as, const uint8_t *ms, const uint8_t *fs,
+                                    VkPipeline *o) NEVER()
 void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) NEVER()
 void nvg_s3_state_compute_used(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t sh,
                                const struct nvg_s3_use *u) NEVER()
