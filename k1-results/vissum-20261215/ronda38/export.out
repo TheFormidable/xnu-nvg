@@ -1,0 +1,4 @@
+export exp: TASK export 0: key 20 B (slot 7), data 9020 B TASK export 1: key 20 B (slot 1), data 6755 B TASK export 2: key 20 B (slot 6), data 8896 B TASK ubodyn: left 11 right 22 (want 11 22); 0 of 4096 wrong TASK PASS ubodyn 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
