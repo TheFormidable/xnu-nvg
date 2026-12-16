@@ -21,7 +21,32 @@ struct samp {
     struct samp *next;
     struct nvg_sampler_desc m;        /* the Metal descriptor it was made from (has_m) */
     int has_m;
+    VkSamplerCreateInfo ci;           /* B5: made again with these on a rebuilt device */
+    VkSamplerReductionModeCreateInfo red;
 };
+/* B5 (nvg_texture.c): the samplers' Vulkan objects on a lost device go, and are made again on the new one */
+void nvg_sampler_rebuild_detach(struct nvg_device *d, struct tdev *td);
+int nvg_sampler_rebuild_attach(struct nvg_device *d, struct tdev *td);
+void nvg_sampler_rebuild_detach(struct nvg_device *d, struct tdev *td)
+{
+    pthread_mutex_lock(&td->mu);
+    for (struct samp *s = td->samplers; s; s = s->next) { td->vk.DestroySampler(d->dev, s->s.sampler, NULL); s->s.sampler = VK_NULL_HANDLE; }
+    pthread_mutex_unlock(&td->mu);
+}
+int nvg_sampler_rebuild_attach(struct nvg_device *d, struct tdev *td)
+{
+    int bad = 0;
+    pthread_mutex_lock(&td->mu);
+    for (struct samp *s = td->samplers; s && !bad; s = s->next) {
+        s->ci.pNext = s->red.sType ? &s->red : NULL;
+        if (td->vk.CreateSampler(d->dev, &s->ci, NULL, &s->s.sampler)) { s->s.sampler = VK_NULL_HANDLE; bad = 1; break; }
+#ifdef NVG_TEX_HAVE_ARGS
+        if (s->s.id) nvg_args_heap_update_sampler(d, (uint32_t)s->s.id, s->s.sampler);
+#endif
+    }
+    pthread_mutex_unlock(&td->mu);
+    return bad ? -1 : 0;
+}
 
 static void key_of(const VkSamplerCreateInfo *ci, uint32_t argbuf, struct skey *k)
 {
@@ -63,6 +88,9 @@ static int create(struct nvg_device *d, const VkSamplerCreateInfo *ci, uint32_t 
     VkResult r = td->vk.CreateSampler(d->dev, ci, NULL, &s->s.sampler);
     if (r) { free(s); return r; }
     s->key = k; s->refs = 1;
+    s->ci = *ci; s->ci.pNext = NULL;
+    for (const VkBaseInStructure *q = ci->pNext; q; q = q->pNext)
+        if (q->sType == VK_STRUCTURE_TYPE_SAMPLER_REDUCTION_MODE_CREATE_INFO) { s->red = *(const VkSamplerReductionModeCreateInfo *)q; s->red.pNext = NULL; }
 #ifdef NVG_TEX_HAVE_ARGS
     if (argbuf) {
         char w[160];

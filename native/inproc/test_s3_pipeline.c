@@ -166,6 +166,12 @@ int main(int argc, char **argv)
     CHECK(nvg_s3_nvuc_stage(vs, uc_len) == NVG_S3_STAGE_VERTEX && nvg_s3_nvuc_stage(fs, uc_len) == NVG_S3_STAGE_FRAGMENT, "NVuc stages");
 
     const char *why;
+    {   /* B5: a context moved to a rebuilt device (same driver, same global key) keeps working */
+        struct nvg_s3_ctx *c = new_ctx();
+        CHECK(c && nvg_s3_ctx_rebind(c, (VkDevice)(uintptr_t)0x20, f_gdpa) == 0, "rebind");
+        CHECK(c && nvg_s3_ctx_rebind(c, VK_NULL_HANDLE, f_gdpa) == -1, "rebind without a device");
+        nvg_s3_ctx_destroy(c);
+    }
     /* dynamic rendering, 4 samples (msaa-4): the rendering info reaches both the donation and the creation */
     VkFormat rgba8 = VK_FORMAT_R8G8B8A8_UNORM;
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &rgba8, VK_FORMAT_D32_SFLOAT, VK_FORMAT_UNDEFINED };

@@ -198,6 +198,7 @@ BOOL NVGMTLHangTrace(void)
 {
     if (!(self = [super init])) return nil;
     _device = device; _queue = queue; _retained = retained;
+    [device nvgRecoverIfLost];   /* B5: a device a fault ended is rebuilt before anything is recorded on it */
     if (!(_nvcmd = nvg_cmd_create(device.core, cq))) { NVGMTLLog("command buffer: the queue refused (no memory)"); return nil; }
     _cb = nvg_cmd_cb(_nvcmd);
     nvg_cb_retain(_cb);

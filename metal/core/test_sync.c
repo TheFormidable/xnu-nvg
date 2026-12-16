@@ -350,6 +350,61 @@ static struct nvg_device *open_dev(const char *app, char *why, size_t n)
     return d;
 }
 
+/* B5: events and counter buffers on a rebuilt device keep their values and work again; a shared event keeps it lost */
+static void rebuild(void)
+{
+    char why[256];
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+    struct nvg_device *d = open_dev("test_sync rebuild", why, sizeof why);
+    unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+    if (!d) { printf("test_sync: rebuild skipped (%s)\n", why); return; }
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    struct nvg_event *e = nvg_event_create(d, 0, why, sizeof why);
+    CHECK(e != NULL, "%s", why);
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    CHECK(nvg_cmd_signal_event(c, e, 7) == 0, "signal 7");
+    struct nvg_cb *k = commit(c);
+    CHECK(done_ok(k), "signal done");
+    nvg_cb_release(k);
+    CHECK(nvg_event_value(e, NULL) == 7, "value 7");
+    struct nvg_sync_clock clk;
+    nvg_sync_clock(d, &clk);
+    struct nvg_counter_buffer *cbuf = clk.timestamps ? nvg_counter_buffer_create(d, 4, why, sizeof why) : NULL;
+    nvg_pq_test_lose(nvg_device_queue(d));
+    int rb = nvg_device_rebuild(d, why, sizeof why);
+    printf("test_sync: rebuild %d (%s)\n", rb, why);
+    CHECK(rb == 0, "rebuilt: %s", why);
+    if (!rb) {
+        CHECK(nvg_event_value(e, NULL) == 7, "the event's value survives (%llu)", (unsigned long long)nvg_event_value(e, NULL));
+        CHECK(nvg_event_set_value(e, 9) == 0 && nvg_event_value(e, NULL) == 9, "host signal on the new device");
+        c = nvg_cmd_create(d, q);
+        CHECK(nvg_cmd_wait_event(c, e, 9) == 0 && nvg_cmd_signal_event(c, e, 11) == 0, "wait 9, signal 11");
+        if (cbuf) CHECK(nvg_cmd_sample_counter(c, cbuf, 0, 1) == 0, "a counter sample on the new device");
+        k = commit(c);
+        CHECK(done_ok(k), "GPU work on the new device");
+        nvg_cb_release(k);
+        CHECK(nvg_event_value(e, NULL) == 11, "value 11");
+        struct counter n = { PTHREAD_MUTEX_INITIALIZER, 0, 0 };
+        CHECK(nvg_event_notify(e, 11, on_note, &n) == 0 && hits(&n) == 1, "notification on the new device");
+    }
+    /* an exported event: another process holds its payload, the device stays lost */
+    if (!rb && nvg_device_caps(d)->external_semaphore_fd) {
+        struct nvg_event *x = nvg_event_create(d, NVG_EVENT_SHARED, why, sizeof why);
+        int fd = -1;
+        if (x && nvg_event_exportable(x) && nvg_event_export_fd(x, &fd) == 0) {
+            close(fd);
+            nvg_pq_test_lose(nvg_device_queue(d));
+            CHECK(nvg_device_rebuild(d, why, sizeof why) == -1 && strstr(why, "shared"), "shared event refuses: %s", why);
+        }
+        if (x) nvg_event_release(x);
+    }
+    if (cbuf) nvg_counter_buffer_destroy(d, cbuf);
+    nvg_event_release(e);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+}
+
 int main(void)
 {
     char why[256];
@@ -376,6 +431,7 @@ int main(void)
     }
     nvg_cq_destroy(q1); nvg_cq_destroy(q2);
     nvg_device_destroy(d);
+    rebuild();
     printf("test_sync: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

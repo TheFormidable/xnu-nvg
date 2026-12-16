@@ -82,6 +82,25 @@ struct nvg_s3_ctx *nvg_s3_ctx_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa,
     return c;
 }
 
+int nvg_s3_ctx_rebind(struct nvg_s3_ctx *c, VkDevice dev, PFN_vkGetDeviceProcAddr gdpa) {
+    if (!c || !dev || !gdpa) return -1;
+    struct nvg_s3_keys g; memset(&g, 0, sizeof g);
+    PFN_vkCreatePipelineBinariesKHR cb = (PFN_vkCreatePipelineBinariesKHR)gdpa(dev, "vkCreatePipelineBinariesKHR");
+    PFN_vkDestroyPipelineBinaryKHR db = (PFN_vkDestroyPipelineBinaryKHR)gdpa(dev, "vkDestroyPipelineBinaryKHR");
+    PFN_vkCreateComputePipelines cc = (PFN_vkCreateComputePipelines)gdpa(dev, "vkCreateComputePipelines");
+    PFN_vkCreateGraphicsPipelines cg = (PFN_vkCreateGraphicsPipelines)gdpa(dev, "vkCreateGraphicsPipelines");
+    if (!cb || !db || !cc || !cg || nvg_s3_keys_global(dev, gdpa, &g, NULL)) return -1;
+    c->dev = dev; c->gdpa = gdpa; c->create_bins = cb; c->destroy_bin = db; c->create_compute = cc; c->create_graphics = cg;
+    /* the keys hold for the same global key only: another one starts the cache again (donated anew) */
+    if (g.global_size != c->kc.dev.global_size || memcmp(g.global, c->kc.dev.global, g.global_size)) {
+        struct nvg_s3_device_id id = c->kc.dev;
+        id.global_size = g.global_size; memcpy(id.global, g.global, sizeof id.global);
+        nvg_s3_kc_free(&c->kc);
+        nvg_s3_kc_init(&c->kc, &id);
+    }
+    return 0;
+}
+
 void nvg_s3_ctx_destroy(struct nvg_s3_ctx *c) {
     if (!c) return;
     nvg_s3_kc_free(&c->kc);

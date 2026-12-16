@@ -67,6 +67,9 @@ void nvg_args_heap_update_texture(struct nvg_device *d, uint32_t index, VkImageV
 /* A texture buffer's index (same space as textures): uniform texel view at 3, storage texel view at 4. */
 uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, VkBufferView storage, char *why, size_t why_len);
 uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, size_t why_len);
+/* B5: an index that exists written again on a rebuilt device */
+void nvg_args_heap_update_texel(struct nvg_device *d, uint32_t index, VkBufferView uniform, VkBufferView storage);
+void nvg_args_heap_update_sampler(struct nvg_device *d, uint32_t index, VkSampler smp);
 /* The index dies now; it is handed out again once the GPU finished everything submitted until this call. */
 void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index);
 /* Binds set 2 in cb (every NVGMetal pipeline layout has the heap at set 2). -1 (and the command buffer's
@@ -150,6 +153,8 @@ int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const 
  * p and length multiples of the driver's minImportedHostPointerAlignment (a page). 0, or a VkResult, or -1 with the
  * reason; *nc is the import, given back to nvg_args_nocopy_destroy. */
 struct nvg_nocopy;
+/* B5: the nocopy is a package's own (dropped and made again by it on a rebuild), not the app's */
+void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc);
 int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
                            char *why, size_t why_len);
 /* Destroys the buffer, then, once the GPU finished with it, frees the import and runs done(ctx) (Metal's deallocator,

@@ -140,6 +140,14 @@ void nvg_pq_destroy_timeline(struct nvg_pq *pq, VkSemaphore sem);
 void nvg_pq_kick(struct nvg_pq *pq);
 /* Waits for everything submitted, then stops both threads. Command buffers must be released first. */
 void nvg_pq_destroy(struct nvg_pq *pq);
+/* B5 (device rebuild). nvg_pq_detach, on a lost queue only (-1 otherwise): stops its threads (committed work ends in
+ * error, notifications get -1), then destroys every object it and its logical queues made on the lost device (timelines,
+ * command pools, timestamp pools); the structs stay, command buffers the app still holds included, and the sync
+ * functions are forgotten (nvg_pq_set_sync again). nvg_pq_attach puts them on the new device: timelines made again at
+ * the values reached (physical and every logical queue's), threads restarted; a command buffer struct gets a new pool at
+ * its next use. Between the two the old device can be destroyed. */
+int nvg_pq_detach(struct nvg_pq *pq);
+VkResult nvg_pq_attach(struct nvg_pq *pq, VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue);
 /* The physical timeline: value of the last submission the GPU finished (for nvg_rid_retire), and of the last one
  * handed to the driver. */
 uint64_t nvg_pq_completed(struct nvg_pq *pq);
@@ -153,6 +161,8 @@ uint64_t nvg_pq_retired(struct nvg_pq *pq);
 /* waits, woken by completions (no polling), until nvg_pq_retired reaches want or the queue is lost; -1 past limit_ns */
 int nvg_pq_wait_retired(struct nvg_pq *pq, uint64_t want, uint64_t limit_ns);
 int nvg_pq_lost(struct nvg_pq *pq);
+/* host tests of the rebuild only (B5): the queue behaves as after a device loss */
+void nvg_pq_test_lose(struct nvg_pq *pq);
 /* Hazard tracking of this queue (nvg_exec.h). Resources are registered and removed under nvg_pq_hazards_lock; a
  * command buffer's first uses are resolved against it by the submit thread, in submission order, and run as a
  * prologue command buffer in the same VkSubmitInfo2. */
