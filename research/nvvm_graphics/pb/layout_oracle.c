@@ -536,6 +536,8 @@ int main(int argc, char **argv) {
                 hex("ORACLE layout object id", oid.b, sizeof oid.b);
                 bad |= graphics_task(ol, "otask", or_otask_task, sizeof or_otask_task, or_otaskm_mesh, sizeof or_otaskm_mesh,
                                      or_otab_frag, sizeof or_otab_frag);
+                bad |= graphics_task(ol, "otasksh", or_otasksh_task, sizeof or_otasksh_task, or_otaskm_mesh, sizeof or_otaskm_mesh,
+                                     or_otab_frag, sizeof or_otab_frag);   /* threadgroup memory in the object stage (ronda 54) */
                 bad |= graphics_mesh(ol, "omesh_o", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);   /* mesh alone, same layout */
             }
         }
