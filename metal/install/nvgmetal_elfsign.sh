@@ -21,6 +21,17 @@ if [ $# -eq 3 ]; then
   KC=$3
   [ -f "$(dirname "$KC")/keychain.pass" ] && security unlock-keychain -p "$(cat "$(dirname "$KC")/keychain.pass")" "$KC"
   SIGN+=(--keychain "$KC")
+  # codesign only finds the identity when KC is in the user search list (--keychain alone: "item could not be found"):
+  # add it for this run and put the list back exactly as it was on exit.
+  KC_ABS=$(cd "$(dirname "$KC")" && pwd)/$(basename "$KC")
+  kc_orig=()
+  while IFS= read -r l; do l=${l#"${l%%[![:space:]]*}"}; l=${l#\"}; l=${l%\"}; [ -n "$l" ] && kc_orig+=("$l"); done \
+    < <(security list-keychains -d user)
+  case " ${kc_orig[*]} " in
+    *" $KC_ABS "*) ;;
+    *) security list-keychains -d user -s "${kc_orig[@]}" "$KC_ABS"
+       kc_restore=1;;
+  esac
 fi
 M=$B/Contents/MacOS
 closure=$(ls "$M"/nvg-closure-*.manifest 2>/dev/null | head -1)
@@ -29,7 +40,7 @@ drv=$(nvgb_driver "$closure")
 V=$B/Contents/vendor-local/$drv
 [ -d "$V" ] || { echo "NVGMETAL_ELFSIGN NO_VENDOR: $V"; exit 2; }
 T=$(mktemp -d "${TMPDIR:-/tmp}/nvgelfsign.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "$T"; [ -n "${kc_restore:-}" ] && security list-keychains -d user -s "${kc_orig[@]}"' EXIT
 n=0
 for f in "$V"/*; do
   [ -f "$f" ] || continue
