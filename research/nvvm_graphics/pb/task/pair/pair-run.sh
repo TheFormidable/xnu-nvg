@@ -14,7 +14,7 @@ xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -Wno-mi
 mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
-for v in dd-push pp-s1 dd-s1 dd-s1-one dp-s1 pd-s1 pp-s0b1 dd-s0b1 pp-s3 dd-s3 dd-s3-one dp-s3 pd-s3; do
+for v in dp-s3 dp-s3-B dp-s3-F dp-s3-H dp-s3-X dp-s3-V dp-s3-P dp-s3-BFHXVP dd-s3-BFHXVP pd-s3-BFHXVP; do
   ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $v > "$D/$v.log" 2>&1 ); echo "rc $v $?" >> "$D/env.txt"
   grep '^PAIR' "$D/$v.log"
   sleep 3
