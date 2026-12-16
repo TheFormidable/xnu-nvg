@@ -1,0 +1,7 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 19:05:41.034 Df log[19062:22ab0] [com.apple.log:] log run noninteractively, parent: 19061 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 19:06:11.721 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146374 tx stats: # 3940 owait 80 1166us finish 3936 bar2 3924 f 1244 enter 258 fq 134 470 979us close 0us prep 279us flush 508us
+2026-12-15 19:06:38.592 Df kernel[0:75d] NVRM: Xid (PCI:0000:01:00): 109, pid=19343, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:06:46.549 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146394 tx stats: # 3960 owait 82 1150us finish 3956 bar2 3944 f 1250 enter 24 fq 71 276 508us close 0us prep 97us flush 414us
+2026-12-15 19:07:02.454 Df kernel[0:75d] [ 9064.351027]: NVRM: Xid (PCI:0000:01:00): 109, pid=19368, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:07:06.229 Df log[19386:2313c] [com.apple.log:] log run noninteractively, parent: 19385 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
