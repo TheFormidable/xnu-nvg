@@ -24,8 +24,8 @@ así que se rehace por encima.
 | P render | Pipelines registradas (variantes se rehacen en el siguiente draw), pools de segmentos y consultas de CB retenidos | hecho (test_render, también NVG_MESH=1) |
 | P present | Planos IOSurface reimportados (nueva concesión NVGA, misma reserva), imagen exacta rehecha; ruta de copia rehecha; cachés y páginas de la ruta CPU sueltas; buffer de la app sobre un plano ⇒ rechazo | hecho (test_present, memoria NVGA en 2.º dispositivo) |
 | P rt | Estructuras de aceleración vivas ⇒ rechazo (builds del dispositivo perdido); pools de CB retenidos | hecho (test_rt) |
-| F1 | Frontal: `nvgRecoverIfLost` al crear cada command buffer → `nvg_frontal_recover` (rebuild + `nvg_s3_ctx_rebind`); NGX arrancado ⇒ rechazo | hecho (sin compilar en Mac aún) |
-| G0 | GPU sin Xid: `tools/rebuild_core_probe.c` (`nvg_device_mark_lost` + rebuild en el driver real) | en curso |
+| F1 | Frontal: `nvgRecoverIfLost` al crear cada command buffer → `nvg_frontal_recover` (rebuild + `nvg_s3_ctx_rebind`); NGX arrancado ⇒ rechazo | hecho (bundle compilado en el Mac, NVGMETAL_BUILD PASS) |
+| G0 | GPU sin Xid: `tools/rebuild_core_probe.c` (`nvg_device_mark_lost` + rebuild en el driver real) | **validado 16-dic r5** (bf38cb9, RTX 5050): 22/0, dos reconstrucciones, mismas direcciones GPU y puntero CPU, bytes Shared/Private y texels conservados, 0 REFUSED, 0 Xid. Lecciones: perfil heap 0x9001000 (e1aa640); import SIN VkExportMemoryAllocateInfo (con él NVIDIA crea memoria nueva en la VA); el import no es re-exportable ⇒ se guarda el primer fd; los fd del ICD son de la tabla de la fachada ⇒ `fd_dup`/`fd_close` de `nvg_rebuild_entry` |
 | G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | espera el reinicio único (arreglo 8da6b47 del pánico NVGRM) |
 
 Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728).
