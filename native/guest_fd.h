@@ -75,6 +75,7 @@ int nvg_guest_os_event(int,int,struct nvg_os_event *);
 int nvg_guest_alloc_event(int,struct nvg_rm_alloc *,uint64_t);
 int nvg_guest_event_poll(const int *,const int16_t *,int16_t *,size_t,int);
 int nvg_guest_root_alloc(int,struct nvg_rm_alloc *);
+int nvg_guest_generic_alloc(int,struct nvg_rm_alloc *);
 int nvg_guest_context_dma39(int,struct nvg_context_dma39 *);
 int nvg_guest_root_free(int,struct nvg_rm_free *);
 int nvg_guest_heap(int,struct nvg_heap32 *);

@@ -72,8 +72,13 @@ static void mop_put(unsigned k,uint32_t type,uint32_t h,uint64_t voff,uint32_t p
     else if(type==2){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&size,8);memcpy(o+32,&flags,4);}
     else{memcpy(o+8,&h,4);memcpy(o+16,&voff,8);}
 }static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
+static unsigned generic_allocs,generic_frees,generic_controls;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
+    if(a->cls==0x4u){   /* R3: NV01_TIMER, no adapter: RM gets RM's parent name and the 8 bytes as asked */
+        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==8&&((const uint32_t*)(uintptr_t)a->params)[0]==0x11);
+        ((uint32_t*)(uintptr_t)a->params)[1]=0x22;generic_allocs++;a->object=0xbee0a004u;a->status=0;return 0;
+    }
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&(a->parent==0x789a||a->parent==0xbee19072u)&&!a->object&&a->size==24);
@@ -249,6 +254,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
     if(a->object==0x5c0c||a->object==0x5c0d||a->object==0x5c0e||a->object==0x5c0f||a->object==0x5c10){memlocal_frees++;a->status=0;return 0;}
     if(a->object==0x3e3e){assert(a->parent==0x6789);a->status=0;return 0;}   /* X4 sysmem */
+    if(a->object==0xbee0a004u){assert(a->parent==0x789a);generic_frees++;a->status=0;return 0;}   /* R3 */
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -550,6 +556,10 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==0x20800abcu||q->cmd==0x00040101u){   /* R2: controls with no adapter, on RM's object name */
+        assert(q->client==0x1234&&(q->cmd==0x20800abcu?q->object==0x789a:q->object==0xbee0a004u)&&q->size==12);
+        uint32_t *w=(uint32_t*)(uintptr_t)q->params;assert(w[0]==0x99);w[1]=0x42;generic_controls++;q->status=0;return 0;
+    }
     if(q->cmd==0x20810107u){   /* X5: BINAPI's 2-byte control, on RM's own BINAPI object */
         assert(q->client==0x1235&&q->object==0xbee01010u&&q->size==2&&((uint8_t*)(uintptr_t)q->params)[0]==0x5a);
         ((uint8_t*)(uintptr_t)q->params)[1]=0x77;q->status=0;return 0;
@@ -557,6 +567,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==0x410118u){   /* GET_MEM_PAGE_SIZE, on the client's own physical memory only */
         assert(q->client==0x1234&&q->object==0x9acb&&q->size==8);
         *(uint64_t*)(uintptr_t)q->params=0x10000;q->status=0;return 0;
+    }
+    if(q->cmd==0x2080110bu){   /* X7: FIFO_DISABLE_CHANNELS with RM's names */
+        const uint32_t *w=(const uint32_t*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==536&&w[1]==1&&*(const uint64_t*)(w+4)==0&&w[6]==0x1234&&(w[70]==0xbee04000u||w[70]==0xbee04001u));
+        q->status=0;return 0;
     }
     if(q->cmd==0x80170du){   /* FIFO_GET_CHANNELLIST: RM's handles in, ChIDs out, 0 for an unknown handle */
         struct {uint32_t count,pad;uint64_t handles,list;} *l=(void*)(uintptr_t)q->params;
@@ -2458,6 +2473,28 @@ int main(void){
         map_starts=starts;map_cpu_ends=cpu_ends;map_rm_ends=rm_ends;closes=closes0;   /* the later fixtures count from here */
         puts("RM_WORKER_SYSTEM_MEMORY_FIXTURE PASS: NVOS02 0x3e as RM's shim (native alloc NO_MAP + NVOS33 into map_fd), PCI/ALLOC/parent/handle refusal, native refusal, NO_MAP, free");
     }
+    {   /* R2/R3: what has no adapter goes to RM on RM's names */
+        uint32_t w[3]={0x99,0,0};
+        struct nvg_rm_control gq={.client=oroot.object,.object=osa.object,.cmd=0x20800abcu,.params=(uintptr_t)w,.size=12};
+        assert(!nvg_guest_gpu_info(oc,&gq)&&!gq.status&&w[1]==0x42&&generic_controls==1);
+        gq.object=0x7e7e7e;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22&&generic_controls==1);   /* not an object of ours */
+        gq.object=osa.object;gq.cmd=0x20803d99u;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==95);   /* OS_UNIX: carries fds */
+        gq.cmd=0x2080220au;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==95);                        /* watchdog hard disable */
+        uint32_t tp[2]={0x11,0};
+        struct nvg_rm_alloc64 ga={.root=oroot.object,.parent=osa.object,.object=0xfade0004,.cls=0x4,.params=(uintptr_t)tp,.size=8};
+        ga.size=0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)==-1&&!generic_allocs);ga.size=8;   /* size unknown here */
+        ga.parent=0x7e7e7e;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)==-1&&*e==22&&!generic_allocs);ga.parent=osa.object;
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)&&!ga.status&&tp[1]==0x22&&generic_allocs==1);
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)==-1&&*e==22&&generic_allocs==1);   /* name taken */
+        struct nvg_rm_alloc64 gm={.root=oroot.object,.parent=osa.object,.object=0xfade0071,.cls=0x71,.params=(uintptr_t)tp,.size=8};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&gm)==-1&&*e==95&&generic_allocs==1);   /* memory classes need an adapter */
+        w[0]=0x99;gq.cmd=0x00040101u;gq.object=ga.object;assert(!nvg_guest_gpu_info(oc,&gq)&&!gq.status&&generic_controls==2);   /* a control on it */
+        struct nvg_rm_free gf={.root=oroot.object,.parent=oda.object,.object=ga.object};
+        assert(nvg_guest_root_free(oc,&gf)==-1&&*e==22&&!generic_frees);   /* not its parent */
+        gf.parent=osa.object;assert(!nvg_guest_root_free(oc,&gf)&&!gf.status&&generic_frees==1);
+        assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22);
+        puts("RM_WORKER_GENERIC_FIXTURE PASS: control and class with no adapter to RM on RM's names, fd/watchdog/memory classes kept, parent/name checks, free");
+    }
     struct nvg_usermode_params mup={.bar1=1};
     struct nvg_rm_alloc64 ma={.root=oroot.object,.parent=osa.object,.object=0xbeefc360,.cls=NVG_RM_HOPPER_USERMODE,.params=(uintptr_t)&mup};
     assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status);
@@ -2839,6 +2876,14 @@ int main(void){
                         assert(!nvg_guest_root_free(oc,&ef3)&&!ef3.status);
                         engine_allocs=ea;engine_frees=ef;   /* the counts below are the bound channel's */
                     }
+                }
+                {   /* X7: FIFO_DISABLE_CHANNELS of this root's own channel, as RM's handles */
+                    uint32_t fd_[134]={0};fd_[0]=1;fd_[1]=1;fd_[6]=oroot.object;fd_[70]=channel_a.object;
+                    struct nvg_rm_control dq={.client=oroot.object,.object=osa.object,.cmd=0x2080110bu,.params=(uintptr_t)fd_,.size=536};
+                    assert(!nvg_guest_gpu_info(oc,&dq)&&!dq.status&&fd_[70]==channel_a.object);
+                    fd_[70]=0xdead;assert(nvg_guest_gpu_info(oc,&dq)==-1&&*e==22);fd_[70]=channel_a.object;   /* not a channel of ours */
+                    fd_[4]=1;assert(nvg_guest_gpu_info(oc,&dq)==-1&&*e==95);fd_[4]=0;                        /* kernel event pointer */
+                    puts("RM_WORKER_FIFO_DISABLE_FIXTURE PASS: own channels by RM's names, foreign channel and event pointer refusal");
                 }
                 {   /* NV0080_CTRL_CMD_FIFO_GET_CHANNELLIST: the ChID of this root's channel; an unknown handle goes as 0 */
                     uint32_t lh[2]={channel_a.object,0xdead},lc[2]={0,0};
