@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 t=$(mktemp -d)
-for s in oc_mesh.mesh oc_table.task oc_const.task; do
+for s in oc_mesh.mesh oc_table.task oc_const.task oc_push.task; do
   n=$(echo "$s" | tr . _)_spv
   glslangValidator -V --target-env vulkan1.2 --target-env spirv1.4 --vn "$n" -o "$t/$n.h" "$s" > /dev/null
 done
