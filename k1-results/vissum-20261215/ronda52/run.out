@@ -1,0 +1,10 @@
+OBJCORE_BUILD PASS /Users/ike/xnu-nvg-work/wt-pb41sto/build/object_core 99a042c4a0717b1e
+[const] OBJCORE committed const (builds 1) OBJCORE const status 4 out c0de0007 c0de0007 00000000 (want c0de0007 c0de0007 0) OBJCORE PASS const 
+[raw3mZ] OBJCORE raw: set 0 table type 8, set 3 table type 6, set 0 1 bindings, set 3 1 OBJCORE committed raw OBJCORE FAIL raw hang (fence -4) 
+[raw3mE] OBJCORE raw: set 0 table type 8, set 3 table type 6, set 0 289 bindings, set 3 1 OBJCORE committed raw OBJCORE FAIL raw hang (fence -4) 
+[raw3mQ] OBJCORE raw: set 0 table type 8, set 3 table type 6, set 0 289 bindings, set 3 1 OBJCORE committed raw OBJCORE FAIL raw hang (fence -4) 
+[raw3mZE] OBJCORE raw: set 0 table type 8, set 3 table type 6, set 0 1 bindings, set 3 1 OBJCORE committed raw OBJCORE raw out c0de0005 c0de0005 00000000 (want c0de0005 c0de0005 0; 9 = set 0's) OBJCORE PASS raw3mZE 
+[raw3mZEQ] OBJCORE raw: set 0 table type 8, set 3 table type 6, set 0 1 bindings, set 3 1 OBJCORE committed raw OBJCORE raw out c0de0005 c0de0005 00000000 (want c0de0005 c0de0005 0; 9 = set 0's) OBJCORE PASS raw3mZEQ 
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+GUARD FAIL: k1_xid_assert_lines rose 41 -> 44

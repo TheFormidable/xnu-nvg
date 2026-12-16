@@ -1,0 +1,10 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 19:13:05.351 Df log[21119:2540a] [com.apple.log:] log run noninteractively, parent: 21118 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 19:13:10.176 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146534 tx stats: # 4100 owait 86 1157us finish 4096 bar2 4084 f 1315 enter 32 fq 61 141 456us close 0us prep 94us flush 412us
+2026-12-15 19:13:35.354 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146554 tx stats: # 4120 owait 95 1099us finish 4116 bar2 4104 f 1316 enter 46 fq 14 25 56us close 0us prep 141us flush 424us
+2026-12-15 19:14:07.758 Df kernel[0:170ab] [ 9489.653721]: NVRM: Xid (PCI:0000:01:00): 109, pid=21347, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:14:16.720 Df kernel[0:170ab] [ 9498.615897]: NVRM: Xid (PCI:0000:01:00): 109, pid=21418, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:14:26.055 Df kernel[0:170ab] [ 9507.951391]: NVRM: Xid (PCI:0000:01:00): 109, pid=21531, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x33c07a
+2026-12-15 19:14:35.353 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146574 tx stats: # 4140 owait 100 1079us finish 4136 bar2 4124 f 1317 enter 1115 fq 24 49 177us close 0us prep 255us flush 718us
+2026-12-15 19:14:37.179 Df log[21702:25bf4] [com.apple.log:] log run noninteractively, parent: 21701 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 19:15:08.814 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146594 tx stats: # 4160 owait 100 1079us finish 4156 bar2 4144 f 1327 enter 77 fq 148 6440 1060us close 0us prep 245us flush 503us
