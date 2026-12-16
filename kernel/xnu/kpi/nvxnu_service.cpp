@@ -44,13 +44,56 @@ static bool module_started;
  *
  * The kext does nothing unless the boot asks for it: xnvg=1 in boot-args, set only by the independent K1 profile of
  * the separate OpenCore stick. Without that explicit gate, the kext starts no module and matches nothing. */
+/* B4, the boot guard (xnvgguard=1, set by the internal-disk installer with its bootguard job, tools/install/): NVRAM
+ * xnvg-starts counts starts that did not reach a stable desktop. Each start with the gate open adds one, written through at
+ * once; the job (xnvg-bootguard.sh) deletes it once WindowServer has stayed up. Two such starts in a row and the driver
+ * stays inert, so the Mac comes up on the firmware's framebuffer: `sudo nvram -d xnvg-starts` (or a good boot of the
+ * previous driver, which the job restores) opens it again. -xnvgoff closes the gate for one boot. Without xnvgguard=1
+ * (the K1 stick) nothing is counted. The decision is taken once per boot: kext start and probe both ask.
+ * xnvg-guard-on (an IOResources resource) is published when the gate is open: NVGAccelerator and NVGFramebuffer match
+ * only once it exists (IOResourceMatch), so a closed gate leaves all of them inert. */
+#define K1_GUARD_LIMIT 2
+static volatile SInt32 k1_guard_state;   /* 0 not decided, 1 open, 2 closed */
+static const char *k1_guard_refusal(void)
+{
+    int on = 0;
+    if (PE_parse_boot_argn("-xnvgoff", &on, sizeof(on)))
+        return "-xnvgoff: inert for this boot";
+    if (!PE_parse_boot_argn("xnvgguard", &on, sizeof(on)) || on != 1)
+        return nullptr;
+    if (k1_guard_state == 0 && OSCompareAndSwap(0, 3, &k1_guard_state)) {
+        unsigned n = 0;
+        IORegistryEntry *options = IORegistryEntry::fromPath("/options", gIODTPlane);
+        if (options != nullptr) {
+            OSData *d = OSDynamicCast(OSData, options->getProperty("xnvg-starts"));
+            if (d != nullptr && d->getLength() >= 1)
+                n = *(const uint8_t *)d->getBytesNoCopy();
+            if (n < K1_GUARD_LIMIT) {
+                uint8_t v = (uint8_t)(n + 1);
+                OSData *nd = OSData::withBytes(&v, 1);
+                if (nd != nullptr) {
+                    options->setProperty("xnvg-starts", nd);
+                    options->setProperty(kIONVRAMSyncNowPropertyKey, kOSBooleanTrue);
+                    nd->release();
+                }
+            }
+            options->release();
+        }
+        IOLog("XnuNvgRM: boot guard: %u start(s) without a stable desktop before this one%s\n", n,
+              n >= K1_GUARD_LIMIT ? ": the driver stays off (sudo nvram -d xnvg-starts)" : "");
+        k1_guard_state = n >= K1_GUARD_LIMIT ? 2 : 1;
+    }
+    while (k1_guard_state == 3)
+        IOSleep(1);
+    return k1_guard_state == 2 ? "boot guard: two starts without a stable desktop (sudo nvram -d xnvg-starts)" : nullptr;
+}
 static const char *k1_gate_refusal(void)
 {
     if (nvxnu_kpi_k1_level() < 1)
         return "xnvg absent or 0: inert";
     if (nvxnu_kpi_k1_level() > 1)
         return "xnvg above 1 is not defined yet";
-    return nullptr;
+    return k1_guard_refusal();
 }
 
 static XnuNvgRM *volatile k1_service;   /* the one GPU service, for the crumb property */
@@ -628,8 +671,10 @@ extern "C" kern_return_t nvxnu_kext_start(kmod_info_t *ki, void *data)
      * thread (XnuNvgRM::start), where a stall costs the GPU and nothing else. */
     if (refusal != nullptr)
         IOLog("XnuNvgRM: K1 gate closed (%s)\n", refusal);
-    else
+    else {
         IOLog("XnuNvgRM: K1 gate open; the RM starts with the GPU service, off the boot path\n");
+        IOService::publishResource("xnvg-guard-on");   /* NVGAccelerator and NVGFramebuffer wait for it (B4) */
+    }
     return KERN_SUCCESS;
 }
 
