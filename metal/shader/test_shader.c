@@ -12,7 +12,7 @@
  *       the render pipeline's order: the fragment (its links and live reads), then the other stage with them:
  *       <prefix>-f.* and <prefix>-v.*, and <prefix>.twin (the twin spec nvg_s3 gets)
  * NVG_SHADER_LR_RULES and NVG_SHADER_LR_LAYOUT (rules, lower.txt): a kernel's resolved record words from that layout;
- * NVG_SHADER_GLR_RULES, _VERTEX, _FRAGMENT: the same for vertex and fragment stages */
+ * NVG_SHADER_GLR_RULES, _VERTEX, _FRAGMENT: the same for vertex and fragment stages; NVG_SHADER_GLR_OBJECT: for object functions */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -79,6 +79,11 @@ int main(int argc, char **argv) {
     if (getenv("NVG_SHADER_GLR_RULES") && nvg_shader_set_graphics_layout(s, getenv("NVG_SHADER_GLR_RULES"), getenv("NVG_SHADER_GLR_VERTEX"),
                                                                          getenv("NVG_SHADER_GLR_FRAGMENT"))) {
         fprintf(stderr, "nvg_shader_set_graphics_layout failed\n");
+        return 2;
+    }
+    /* NVG_SHADER_GLR_OBJECT: nvg_shader_set_object_layout (object functions, model 5267: graphics-layout/object.txt) */
+    if (getenv("NVG_SHADER_GLR_OBJECT") && nvg_shader_set_object_layout(s, getenv("NVG_SHADER_GLR_OBJECT"))) {
+        fprintf(stderr, "nvg_shader_set_object_layout failed\n");
         return 2;
     }
     const char *prefix = argv[4], *mode = argv[5];

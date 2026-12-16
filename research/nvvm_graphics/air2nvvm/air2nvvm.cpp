@@ -283,6 +283,10 @@ struct Ctx {
   // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
   // covers entry 64+n: tableN entries.
   bool texHeap = false; unsigned tableN = kTableEntries;
+  // --table-push W (NVGMetal's object functions, M11): the address table is not set S binding 640 but device memory whose
+  // address is push words W, W+1 (nvg_render.h NVG_OBJECT_PUSH_TABLE); [[buffer(n)]] = a global load of entry n. The
+  // proprietary driver hands the task stage a wrong set 3 table (K1 rondas 45-53); push words reach it.
+  int tablePush = -1;
   // --heap-index raw (NVG Binding ABI v2, NVGMetal): a heap index is used as read, 0 being "no resource" that the heap
   // never writes (a handle 0 is the application's error, as in Metal). Default: MetalTest's form, where 0 selects 1.
   bool heapRaw = false;
@@ -443,6 +447,7 @@ struct Ctx {
   }
   void ensureTable() {
     if (table) return;
+    if (tablePush >= 0) fail("resource", "a texture or levels entry of the address table: the table is in memory (--table-push), not set 3");
     auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), tableN)}, "NVMTLTable");
     table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
                                GlobalValue::NotThreadLocal, 4);
@@ -613,8 +618,18 @@ struct Ctx {
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
-    ensureTable();
     bufferMask |= 1u << n;
+    if (tablePush >= 0) {   // the table's address from two push words (read once at the top of the entry), entry n from memory
+      Value *&base = cache["table.push"];
+      if (!base) {
+        IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+        Value *lo = B.CreateZExt(pushWord((unsigned)tablePush), B.getInt64Ty()), *hi = B.CreateZExt(pushWord((unsigned)tablePush + 1), B.getInt64Ty());
+        base = B.CreateIntToPtr(B.CreateOr(lo, B.CreateShl(hi, 32)), PointerType::get(C, 1));
+      }
+      Value *a = B.CreateAlignedLoad(B.getInt64Ty(), B.CreateInBoundsGEP(B.getInt64Ty(), base, B.getInt32(n)), Align(8));
+      return B.CreateIntToPtr(a, ptrTy);
+    }
+    ensureTable();
     Value *a = ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(n)));
     return B.CreateIntToPtr(a, ptrTy);
   }
@@ -3451,7 +3466,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 static int run(int argc, const char *const *argv, Io *io) {
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   bool linkAuto = false;
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1, tablePush = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -3481,6 +3496,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--tess") glvcOpts.tess = next();
       else if (a == "--no-smem-spill") glvcOpts.noSmemSpill = true;
       else if (a == "--set") setOverride = std::stoi(next());
+      else if (a == "--table-push") tablePush = std::stoi(next());
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
@@ -3568,6 +3584,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (X.patch != "quad" && X.patch != "triangle") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function");
       }
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
+    X.tablePush = tablePush;
     X.allSsbo = buffersArg == "ssbo";
     for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());

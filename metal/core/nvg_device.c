@@ -919,10 +919,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_SAMPLER_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLER, 1, stage_bit[s], NULL };
         for (uint32_t i = 0; i < NVG_BIND_STORAGE_COUNT; i++)
             b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, stage_bit[s], NULL };
-        /* the object stage's table is a plain uniform buffer (its offset in the descriptor): with a dynamic one in the task stage and
-         * another in the mesh stage, the driver gives the task the mesh's (K1 rondas 45-47, task_pair: dd FAIL, dp/pd/pp PASS) */
-        b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, s == NVG_LAYOUT_OBJECT ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
-                                                 : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, stage_bit[s], NULL };
+        b[n++] = (VkDescriptorSetLayoutBinding){ NVG_BIND_ADDRESS_TABLE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, stage_bit[s], NULL };
         if (s == NVG_LAYOUT_VERTEX) for (uint32_t i = 0; i < n; i++) b[i].stageFlags |= tess_bits;   /* the evaluation stage is Metal's post-tessellation vertex function */
         const void *pn = NULL;
         if (d->caps.texel_buffers) {
@@ -990,7 +987,7 @@ fail:
 
 /* the pool sizes of the chunks' and the command buffers' argument sets: with texel buffers the texture and storage bands are mutable, so their
  * sizes are of type MUTABLE with the list of what they may hold (VkMutableDescriptorTypeCreateInfoEXT in pNext) */
-static void pool_sizes(const struct nvg_device *d, VkDescriptorPoolSize ps[5], VkMutableDescriptorTypeListEXT ml[5],
+static void pool_sizes(const struct nvg_device *d, VkDescriptorPoolSize ps[4], VkMutableDescriptorTypeListEXT ml[4],
                        VkMutableDescriptorTypeCreateInfoEXT *mci, const void **pnext)
 {
     static const VkDescriptorType mut_tex[2] = { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER };
@@ -999,14 +996,13 @@ static void pool_sizes(const struct nvg_device *d, VkDescriptorPoolSize ps[5], V
     ps[1] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS_PER_POOL * NVG_BIND_TEXTURE_COUNT };
     ps[2] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_SAMPLER, SETS_PER_POOL * NVG_BIND_SAMPLER_COUNT };
     ps[3] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, SETS_PER_POOL * NVG_BIND_STORAGE_COUNT };
-    ps[4] = (VkDescriptorPoolSize){ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, SETS_PER_POOL };   /* the object stage's table */
     *pnext = NULL;
     if (!d->caps.texel_buffers) return;
     ps[1].type = ps[3].type = VK_DESCRIPTOR_TYPE_MUTABLE_EXT;
-    for (int i = 0; i < 5; i++) ml[i] = (VkMutableDescriptorTypeListEXT){ 0, NULL };
+    for (int i = 0; i < 4; i++) ml[i] = (VkMutableDescriptorTypeListEXT){ 0, NULL };
     ml[1] = (VkMutableDescriptorTypeListEXT){ 2, mut_tex };
     ml[3] = (VkMutableDescriptorTypeListEXT){ 2, mut_sto };
-    *mci = (VkMutableDescriptorTypeCreateInfoEXT){ VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, NULL, 5, ml };
+    *mci = (VkMutableDescriptorTypeCreateInfoEXT){ VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, NULL, 4, ml };
     *pnext = mci;
 }
 
@@ -1629,9 +1625,9 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
             pthread_mutex_lock(&d->mu);
             if (!d->pool_left) {
                 /* room for whole argument sets: the chunk writes only its table, a package may write the rest */
-                VkDescriptorPoolSize ps[5]; VkMutableDescriptorTypeListEXT ml[5]; VkMutableDescriptorTypeCreateInfoEXT mci; const void *pn;
+                VkDescriptorPoolSize ps[4]; VkMutableDescriptorTypeListEXT ml[4]; VkMutableDescriptorTypeCreateInfoEXT mci; const void *pn;
                 pool_sizes(d, ps, ml, &mci, &pn);
-                VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, pn, 0, SETS_PER_POOL, 5, ps };
+                VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, pn, 0, SETS_PER_POOL, 4, ps };
                 VkDescriptorPool p;
                 if ((r = d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) == VK_SUCCESS) {
                     if (!nvg_grow((void **)&d->pools, &d->cappools, d->npools + 1, sizeof *d->pools)) {
@@ -1764,9 +1760,9 @@ int nvg_cmd_commit_hooks(struct nvg_cmd *c)
 }
 static VkDescriptorPool make_pool(struct nvg_device *d)
 {
-    VkDescriptorPoolSize ps[5]; VkMutableDescriptorTypeListEXT ml[5]; VkMutableDescriptorTypeCreateInfoEXT mci; const void *pn;
+    VkDescriptorPoolSize ps[4]; VkMutableDescriptorTypeListEXT ml[4]; VkMutableDescriptorTypeCreateInfoEXT mci; const void *pn;
     pool_sizes(d, ps, ml, &mci, &pn);
-    VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, pn, 0, SETS_PER_POOL, 5, ps };
+    VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, pn, 0, SETS_PER_POOL, 4, ps };
     VkDescriptorPool p = VK_NULL_HANDLE;
     if (d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) return VK_NULL_HANDLE;
     return p;
@@ -1828,17 +1824,14 @@ static int args_set_content(const VkWriteDescriptorSet *w, size_t n, struct args
     }
     return 0;
 }
-VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table) { return nvg_cmd_args_set_at(c, stage, table, 0); }
-VkDescriptorSet nvg_cmd_args_set_at(struct nvg_cmd *c, int stage, VkBuffer table, uint64_t table_off)
+VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
 {
     struct nvg_device *d = c->d;
     if (stage < 0 || stage >= NVG_LAYOUT_STAGES || !d->set_layout[stage]) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
     VkWriteDescriptorSet w[NVG_ARGS_BINDINGS + 3];
     struct args_set_write sw[NVG_ARGS_BINDINGS];
     VkDescriptorImageInfo ii[NVG_ARGS_BINDINGS];
-    const int plain_table = stage == NVG_LAYOUT_OBJECT;   /* a plain uniform buffer: the offset is the descriptor's */
-    if (!plain_table) table_off = 0;
-    VkDescriptorBufferInfo bi = { table, table_off, TABLE_BYTES };
+    VkDescriptorBufferInfo bi = { table, 0, TABLE_BYTES };
     /* 1. what the packages bind for the stage, as content (the hooks fill dstSet with what they are given: nothing yet) */
     size_t n = 0;
     int plain = 1;
@@ -1853,12 +1846,12 @@ VkDescriptorSet nvg_cmd_args_set_at(struct nvg_cmd *c, int stage, VkBuffer table
     uint64_t hash = 0;
     if (plain) {
         /* 2. a set of this command buffer with the same content: bind it again */
-        hash = mix(mix(mix(14695981039346656037ull, (uint64_t)stage), (uint64_t)table), table_off);
+        hash = mix(mix(14695981039346656037ull, (uint64_t)stage), (uint64_t)table);
         for (size_t i = 0; i < n; i++)
             hash = mix(mix(hash, (uint64_t)sw[i].binding << 32 | sw[i].type), sw[i].view ^ sw[i].sampler << 1 ^ sw[i].layout);
         for (unsigned i = 0; i < c->naset; i++) {
             const struct args_set_entry *e = &c->aset[i];
-            if (e->hash == hash && e->stage == (uint32_t)stage && e->table == table && e->table_off == table_off && e->n == n &&
+            if (e->hash == hash && e->stage == (uint32_t)stage && e->table == table && e->n == n &&
                 (!n || !memcmp(c->asw + e->first, sw, n * sizeof *sw)))
                 return e->set;
         }
@@ -1869,7 +1862,7 @@ VkDescriptorSet nvg_cmd_args_set_at(struct nvg_cmd *c, int stage, VkBuffer table
     VkWriteDescriptorSet nw[4]; VkDescriptorImageInfo nt[NVG_BIND_TEXTURE_COUNT], ns[NVG_BIND_SAMPLER_COUNT];
     uint32_t nn = args_null_writes(d, set, nw, nt, ns);
     nw[nn] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_ADDRESS_TABLE, 0, 1,
-                                     plain_table ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
+                                     VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
     if (!plain) {
         d->vk.UpdateDescriptorSets(d->dev, nn + 1, nw, 0, NULL);   /* before the hooks' writes, which replace them */
         /* a write the content above does not describe: the hooks write into the set itself, as they always did */
@@ -1898,7 +1891,7 @@ VkDescriptorSet nvg_cmd_args_set_at(struct nvg_cmd *c, int stage, VkBuffer table
     c->aset_next = (c->aset_next + 1) % NVG_ARGS_SET_CACHE;
     if (c->naset < NVG_ARGS_SET_CACHE) c->naset++;
     if (n) memcpy(c->asw + c->nasw, sw, n * sizeof *sw);
-    c->aset[slot] = (struct args_set_entry){ set, table, hash, (uint32_t)stage, (uint32_t)n, c->nasw, table_off };
+    c->aset[slot] = (struct args_set_entry){ set, table, hash, (uint32_t)stage, (uint32_t)n, c->nasw };
     c->nasw += n;
     return set;
 }

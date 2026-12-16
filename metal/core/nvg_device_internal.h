@@ -245,7 +245,7 @@ struct nvg_cmd {
     VkDescriptorPool *dpools; size_t ndpools, capdpools; uint32_t dpool_left;   /* nvg_cmd_args_set */
     /* argument sets already written in this command buffer, by content (stage, table, the hooks' writes): a draw or
      * dispatch whose bindings are those of an earlier one binds the same set (written once, never updated after) */
-    struct args_set_entry { VkDescriptorSet set; VkBuffer table; uint64_t hash; uint32_t stage, n; size_t first; uint64_t table_off; }
+    struct args_set_entry { VkDescriptorSet set; VkBuffer table; uint64_t hash; uint32_t stage, n; size_t first; }
         aset[NVG_ARGS_SET_CACHE];
     unsigned naset, aset_next;
     struct args_set_write { uint32_t binding, type, layout, pad; uint64_t sampler, view; } *asw; size_t nasw, capasw;
@@ -326,9 +326,6 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
  * table written at 640 (table: the chunk buffer, dynamic offset given at bind time) and every hook's writes applied;
  * VK_NULL_HANDLE after nvg_cmd_fail */
 VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table);
-/* ... with the table at table_off of table: the object stage's table is a plain uniform buffer (no dynamic offset), so its set
- * holds the offset; the other stages' sets ignore it (their table's offset is the bind's dynamic one) */
-VkDescriptorSet nvg_cmd_args_set_at(struct nvg_cmd *c, int stage, VkBuffer table, uint64_t table_off);
 /* the command buffer's array of NVG_CMD_USES hazard uses for one dispatch/draw (NULL after nvg_cmd_fail) */
 struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c);
 /* every hook's prepare for stage (nvg_args_hook.prepare): 0, or -1 */
