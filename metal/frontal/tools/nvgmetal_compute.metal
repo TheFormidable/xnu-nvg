@@ -94,3 +94,9 @@ kernel void probe_vft(visible_function_table<float(float)> t [[buffer(0)]], devi
 {
     o[i] = (i % 3) == 2 ? -1.0f : t[i % 3](float(i));
 }
+// cube-write (ronda 57: Brave's ANGLE generateCubeMipmaps tripped air2nvvm): a storage cube written face by face,
+// (uint2 coord, uint face) as Metal's texturecube::write takes them; each texel = its x, y and face
+kernel void probe_cube_write(texturecube<float, access::write> t [[texture(0)]], uint3 g [[thread_position_in_grid]])
+{
+    t.write(float4(float(g.x) / 255.0, float(g.y) / 255.0, float(g.z) / 255.0, 1.0), g.xy, g.z);
+}
