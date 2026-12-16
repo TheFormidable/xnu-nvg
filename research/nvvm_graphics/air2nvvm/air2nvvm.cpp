@@ -968,7 +968,12 @@ struct Lower {
     }
     return adapt(rt);
   }
-  Value *toF32(Value *v) { return v->getType()->getScalarType()->isFloatTy() ? v : B.CreateFPExt(v, FixedVectorType::get(X.f32(), cast<FixedVectorType>(v->getType())->getNumElements())); }
+  Value *toF32(Value *v) {
+    if (v->getType()->getScalarType()->isFloatTy()) return v;
+    auto *vt = dyn_cast<FixedVectorType>(v->getType());
+    if (!vt || !vt->getScalarType()->isHalfTy()) fail("legalization", "texel of a texture write: not a float or half vector");
+    return B.CreateFPExt(v, FixedVectorType::get(X.f32(), vt->getNumElements()));
+  }
   Value *toI32(Value *v) {
     if (v->getType()->getScalarType()->isIntegerTy(32)) return v;
     Type *t = v->getType()->isVectorTy() ? (Type *)FixedVectorType::get(X.i32(), cast<FixedVectorType>(v->getType())->getNumElements()) : X.i32();
@@ -1098,18 +1103,23 @@ struct Lower {
     if (name.starts_with("air.write_texture_")) {
       TexInfo &t = texOf(arg(0), "texture write");
       if (!t.storage) fail("resource", "write to a texture not declared access::write/read_write");
-      // (texture, coord, [layer,] texel, [lod,] access)
-      unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr, *texel = arg(at++);
+      // (texture, coord, [layer,] texel, [lod,] access); a cube's: (texture, uint2 coord, face, texel, lod, access)
+      // (Brave's ANGLE generateCubeMipmaps, ronda 57)
+      if (t.dim == "cubearray") fail("unsupported", "write to a texturecube_array: its face and array operands are not measured yet");
+      const bool cube = t.dim == "cube";
+      unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr, *texel = arg(at++);
       Value *lod = at + 1 < n ? arg(at) : nullptr;
       bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms");
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
-      Value *x2 = spatial(t.dim) > 2 ? icomp(coord, 2) : UndefValue::get(I32);
+      Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
       bool f = t.comp == "f";
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
       B.CreateCall(X.decl(std::string("llvm.nvvm.surface.store.") + (f ? "v4f32" : "v4i32"), B.getVoidTy(), {I64, I64, I32, I32, I32, I32, vt}),
-                   {B.getInt64(0xd40 | dimCode(t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l, v});
+                   // a cube storage image is a 2D array of its faces to the surface instructions (NVIDIA's lowering of
+                   // imageStore(imageCube, ivec3(xy, face)), CPU oracle 16-dic: mode 0xd44, x, y, undef, face)
+                   {B.getInt64(0xd40 | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l, v});
       return nullptr;
     }
     if (name.starts_with("air.read_texture_")) {
@@ -1120,11 +1130,14 @@ struct Lower {
       TexInfo &t = texOf(arg(0), "texture read", sampledAccess ? name : StringRef());
       // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
       unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
-      Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
+      const bool cube = t.dim == "cube";
+      if (t.dim == "cubearray" || (cube && !t.storage))
+        fail("unsupported", "read of a " + t.dim + " texture" + (t.storage ? "" : " without access::read_write") + ": not measured yet");
+      Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr;   // a cube's: uint2 coord, face
       Value *lod = nullptr;
       if (t.dim != "buffer") lod = (at + 2 < n) ? arg(at + 1) : (at + 1 < n ? arg(at) : nullptr);
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
-      Value *x2 = spatial(t.dim) > 2 ? icomp(coord, 2) : UndefValue::get(I32);
+      Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
       Value *lv = lod ? B.CreateZExtOrTrunc(lod, I32) : B.getInt32(0);
       Type *rt = texelTy(t);
@@ -1133,7 +1146,7 @@ struct Lower {
       if (t.storage) {
         bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
-                         {B.getInt64(0x540 | dimCode(t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
+                         {B.getInt64(0x540 | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
         bool ms = StringRef(t.dim).starts_with("2dms");
         unsigned mode = ms ? 256 | dimCode(t.dim) : t.dim == "buffer" ? dimCode(t.dim) : 32 | dimCode(t.dim);

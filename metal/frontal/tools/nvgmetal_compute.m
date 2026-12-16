@@ -329,6 +329,32 @@ int main(int argc, char **argv)
                 }
             }
         }
+        {   /* cube-write: a storage cube written by faces (texturecube::write(color, uint2, face)), read back face by face */
+            id<MTLComputePipelineState> pc = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_cube_write"] error:&err];
+            printf("pipeline probe_cube_write %s\n", pc ? "ok" : err.localizedDescription.UTF8String);
+            check(pc != nil, @"pipeline probe_cube_write");
+            MTLTextureDescriptor *td = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm size:8 mipmapped:NO];
+            td.usage = MTLTextureUsageShaderWrite | MTLTextureUsageShaderRead; td.storageMode = MTLStorageModeShared;
+            id<MTLTexture> ct = pc ? [d newTextureWithDescriptor:td] : nil;
+            if (ct) {
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+                [e setComputePipelineState:pc]; [e setTexture:ct atIndex:0];
+                [e dispatchThreads:MTLSizeMake(8, 8, 6) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+                [e endEncoding]; [cb commit]; [cb waitUntilCompleted];
+                unsigned bad = 0;
+                for (unsigned f = 0; f < 6 && cb.status == MTLCommandBufferStatusCompleted; f++) {
+                    uint32_t px[64];
+                    [ct getBytes:px bytesPerRow:32 bytesPerImage:256 fromRegion:MTLRegionMake2D(0, 0, 8, 8) mipmapLevel:0 slice:f];
+                    for (unsigned i = 0; i < 64; i++) {
+                        uint32_t want = 0xff000000u | f << 16 | (i / 8) << 8 | (i % 8);
+                        if (px[i] != want) { if (bad < 4) printf("  cube-write face %u [%u] = 0x%08x (want 0x%08x)\n", f, i, px[i], want); bad++; }
+                    }
+                }
+                printf("cube-write: status %ld, %u of 384 wrong\n", (long)cb.status, bad);
+                check(cb.status == MTLCommandBufferStatusCompleted && !bad, [NSString stringWithFormat:@"cube-write: %u wrong", bad]);
+            }
+        }
         printf("NVGMETAL_COMPUTE %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed ? 1 : 0;
     }
