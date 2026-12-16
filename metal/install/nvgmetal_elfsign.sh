@@ -5,16 +5,23 @@
 # twin's signature with the kernel and maps the module's code from it, so no anonymous page is ever made executable
 # (AMFI refuses that in hardened and platform processes such as WindowServer). The ELF itself is kept: the loader still
 # checks the manifest's SHA-256 against the twin's section, and falls back to the ELF when a twin is missing or unusable.
-#   metal/install/nvgmetal_elfsign.sh BUNDLE [IDENTITY]
+#   metal/install/nvgmetal_elfsign.sh BUNDLE [IDENTITY [KEYCHAIN]]
 # BUNDLE: a bundle from make_bundle.sh (BUILD_OUT/install/NVGMetal.bundle). IDENTITY: a codesign identity (the leaf of
 # the AMFIAnchor CA, so platform processes accept it) or "-" (ad hoc, the default: enough to test the mapping with AMFI
-# off). Re-signs the bundle with the same identity and checks it (nvgb_verify). Changes nothing outside BUNDLE.
+# off). KEYCHAIN: the keychain that holds IDENTITY (tools/make_amfi_anchor.sh makes one, unlocked here with the
+# keychain.pass next to it). Re-signs the bundle with the same identity and checks it (nvgb_verify). Changes nothing outside BUNDLE.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: $0 BUNDLE [IDENTITY]" >&2; exit 2; }
+[ $# -ge 1 ] && [ $# -le 3 ] || { echo "usage: $0 BUNDLE [IDENTITY [KEYCHAIN]]" >&2; exit 2; }
 . "$here/nvgmetal_bundle.sh"
 B=$(cd "$1" && pwd)
 ID=${2:--}
+SIGN=(codesign -s "$ID" --force --timestamp=none)
+if [ $# -eq 3 ]; then
+  KC=$3
+  [ -f "$(dirname "$KC")/keychain.pass" ] && security unlock-keychain -p "$(cat "$(dirname "$KC")/keychain.pass")" "$KC"
+  SIGN+=(--keychain "$KC")
+fi
 M=$B/Contents/MacOS
 closure=$(ls "$M"/nvg-closure-*.manifest 2>/dev/null | head -1)
 [ -n "$closure" ] || { echo "NVGMETAL_ELFSIGN NO_MANIFEST: $M"; exit 2; }
@@ -32,7 +39,7 @@ for f in "$V"/*; do
   # 16 KiB alignment: the section's file offset is then page aligned (the __TEXT segment starts at file offset 0)
   printf '.section __TEXT,__nvg_elf\n.p2align 14\n.incbin "%s"\n' "$f" > "$T/w.s"
   clang -arch x86_64 -dynamiclib -nostdlib -lSystem -Wl,-install_name,"@rpath/$name.nvgx" "$T/w.s" -o "$T/$name.nvgx"
-  codesign -s "$ID" --force "$T/$name.nvgx" > /dev/null
+  "${SIGN[@]}" "$T/$name.nvgx" > /dev/null
   # the section is the ELF exactly (size and bytes), at a page-aligned offset
   read -r off size < <(otool -l "$T/$name.nvgx" | awk '/sectname __nvg_elf/ { s = 1 } s && $1 == "size" { sz = $2 } s && $1 == "offset" { print $2, sz; exit }')
   size=$((size))   # otool gives it in hex
@@ -44,8 +51,8 @@ for f in "$V"/*; do
 done
 chmod -R u+rwX,go+rX,go-w "$V"
 for f in "$M"/*; do
-  if [ "$(basename "$f")" != NVGMetal ]; then codesign -s "$ID" --force "$f" > /dev/null; fi
+  if [ "$(basename "$f")" != NVGMetal ]; then "${SIGN[@]}" "$f" > /dev/null; fi
 done
-codesign -s "$ID" --force "$B" > /dev/null
+"${SIGN[@]}" "$B" > /dev/null
 if probs=$(nvgb_verify "$B"); then echo "NVGMETAL_ELFSIGN PASS $B: $n twins, identity $ID"
 else echo "NVGMETAL_ELFSIGN FAIL $B: $probs"; exit 1; fi
