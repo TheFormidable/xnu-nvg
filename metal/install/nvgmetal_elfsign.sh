@@ -31,7 +31,7 @@ for f in "$V"/*; do
   name=$(basename "$f")
   # 16 KiB alignment: the section's file offset is then page aligned (the __TEXT segment starts at file offset 0)
   printf '.section __TEXT,__nvg_elf\n.p2align 14\n.incbin "%s"\n' "$f" > "$T/w.s"
-  clang -arch x86_64 -dynamiclib -nostdlib -Wl,-install_name,"@rpath/$name.nvgx" "$T/w.s" -o "$T/$name.nvgx"
+  clang -arch x86_64 -dynamiclib -nostdlib -lSystem -Wl,-install_name,"@rpath/$name.nvgx" "$T/w.s" -o "$T/$name.nvgx"
   codesign -s "$ID" --force "$T/$name.nvgx" > /dev/null
   # the section is the ELF exactly (size and bytes), at a page-aligned offset
   read -r off size < <(otool -l "$T/$name.nvgx" | awk '/sectname __nvg_elf/ { s = 1 } s && $1 == "size" { sz = $2 } s && $1 == "offset" { print $2, sz; exit }')
