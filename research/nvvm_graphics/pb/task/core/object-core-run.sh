@@ -24,12 +24,10 @@ while read -r v f; do
   sleep 3
 done <<'L'
 const -
-raw -
-raw3m -
-raw3t -
-raw3s -
-raw3i -
-raw3p -
-raw3tsi -
+raw3mZ -
+raw3mE -
+raw3mQ -
+raw3mZE -
+raw3mZEQ -
 L
 guard_end "$D/env.txt" || exit 10

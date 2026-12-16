@@ -56,7 +56,7 @@ static VkResult build_obj(void *ctx, const VkGraphicsPipelineCreateInfo *ci, con
     return r;
 }
 
-static VkDescriptorSetLayout raw_l3;
+static VkDescriptorSetLayout raw_l3, raw_l0;
 #define G(n) PFN_vk##n n = (PFN_vk##n)nvg_device_gdpa(D)(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
 /* raw: NVGMetal's layouts, everything else plain Vulkan */
 static int raw_draw(struct obj_ctx *oc, const char *var)
@@ -71,12 +71,14 @@ static int raw_draw(struct obj_ctx *oc, const char *var)
     VkPipelineLayout ol = nvg_device_object_layout(D, os, &op);
     if (!ol) FAIL("no object layout");
     /* raw3<parts>: set 3 rebuilt here from NVGMetal's bindings: m = only the table; t textures, s samplers, i storage images
-     * (each with the table); p = all of them as plain types (no mutable lists); the rest of the layout is NVGMetal's */
+     * (each with the table); p = all of them as plain types (no mutable lists); the rest of the layout is NVGMetal's, but
+     * Z: set 0 = only its table (dynamic, VERTEX|MESH|tess as NVGMetal's), E: sets 1 and 2 empty layouts, Q: no push range */
     static VkDescriptorSetLayoutBinding nb[400]; static VkMutableDescriptorTypeListEXT nml[400];
     static VkMutableDescriptorTypeCreateInfoEXT nmi; static VkDescriptorSetLayoutCreateInfo n3;
     if (!strncmp(var, "raw3", 4)) {
         const char *f = var + 4;
         const int plain = strchr(f, 'p') != NULL, all = plain && !strpbrk(f, "mtsi");
+        const int fZ = strchr(f, 'Z') != NULL, fE = strchr(f, 'E') != NULL, fQ = strchr(f, 'Q') != NULL;
         const VkMutableDescriptorTypeCreateInfoEXT *m = os[3]->pNext;
         uint32_t n = 0;
         for (uint32_t i = 0; i < os[3]->bindingCount; i++) {
@@ -97,7 +99,18 @@ static int raw_draw(struct obj_ctx *oc, const char *var)
                                               nvg_device_heap_layout(D), VK_NULL_HANDLE };
         if (CreateDescriptorSetLayout(dev, &n3, NULL, &l3)) FAIL("set 3 layout");
         sets[3] = l3;
-        VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, sets, 1, op };
+        static VkDescriptorSetLayoutBinding zb; static VkDescriptorSetLayoutCreateInfo z0;
+        if (fZ) {
+            for (uint32_t i = 0; i < os[0]->bindingCount; i++) if (os[0]->pBindings[i].binding == 640) zb = os[0]->pBindings[i];
+            z0 = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &zb };
+            if (CreateDescriptorSetLayout(dev, &z0, NULL, &sets[0])) FAIL("set 0 layout");
+            os[0] = &z0; raw_l0 = sets[0];
+        }
+        if (fE) {
+            VkDescriptorSetLayoutCreateInfo le = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL };
+            if (CreateDescriptorSetLayout(dev, &le, NULL, &sets[1]) || CreateDescriptorSetLayout(dev, &le, NULL, &sets[2])) FAIL("empty layouts");
+        }
+        VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, sets, fQ ? 0 : 1, op };
         if (CreatePipelineLayout(dev, &plci, NULL, &ol)) FAIL("pipeline layout");
         os[3] = &n3; raw_l3 = l3;
     }
@@ -124,7 +137,7 @@ static int raw_draw(struct obj_ctx *oc, const char *var)
     VkDescriptorPoolCreateInfo dpci = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, lm ? &pm : NULL, 0, 2, nps, ps };
     VkDescriptorPool dp; VkResult r;
     if ((r = CreateDescriptorPool(dev, &dpci, NULL, &dp))) FAIL("pool %d", r);
-    VkDescriptorSetLayout sl[2] = { nvg_device_set_layout(D, NVG_LAYOUT_VERTEX), raw_l3 ? raw_l3 : nvg_device_set_layout(D, NVG_LAYOUT_OBJECT) };
+    VkDescriptorSetLayout sl[2] = { raw_l0 ? raw_l0 : nvg_device_set_layout(D, NVG_LAYOUT_VERTEX), raw_l3 ? raw_l3 : nvg_device_set_layout(D, NVG_LAYOUT_OBJECT) };
     VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dp, 2, sl };
     VkDescriptorSet ds[2]; if ((r = AllocateDescriptorSets(dev, &dsai, ds))) FAIL("sets %d", r);
     struct nvg_buffer *out = NULL, *in = NULL, *in0 = NULL, *tab = NULL;
