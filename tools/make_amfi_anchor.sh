@@ -140,8 +140,10 @@ if [ ! -f "$KC" ]; then
   security set-keychain-settings "$KC"   # no auto-lock timeout
   security unlock-keychain -p "$(cat keychain.pass)" "$KC"
   security import leaf.p12 -k "$KC" -P "$P12PW" -T /usr/bin/codesign >/dev/null
-  security import intermediate.cert.pem -k "$KC" >/dev/null
-  security import root.cert.pem -k "$KC" >/dev/null
+  # leaf.p12 already carries the intermediate: a duplicate import is fine, any other error is not.
+  kc_import() { out=$(security import "$1" -k "$KC" 2>&1) || case "$out" in *"already exists"*) ;; *) echo "$out" >&2; return 1;; esac; }
+  kc_import intermediate.cert.pem
+  kc_import root.cert.pem
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$(cat keychain.pass)" "$KC" >/dev/null
 fi
 
