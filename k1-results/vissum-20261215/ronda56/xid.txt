@@ -1,0 +1,6 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 19:40:27.248 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 147254 tx stats: # 4820 owait 163 783us finish 4743 bar2 4731 f 1576 enter 447 fq 27 61 110us close 0us prep 420us flush 670us
+2026-12-15 19:40:32.221 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 147274 tx stats: # 4840 owait 163 783us finish 4763 bar2 4751 f 1581 enter 8 fq 32 43 148us close 0us prep 92us flush 447us
+2026-12-15 19:40:35.202 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 147294 tx stats: # 4860 owait 163 783us finish 4783 bar2 4771 f 1581 enter 94 fq 18 23 55us close 2us prep 621us flush 1544us
+2026-12-15 19:41:25.648 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 147314 tx stats: # 4880 owait 163 783us finish 4803 bar2 4791 f 1584 enter 515 fq 48 96 527us close 0us prep 867us flush 739us
+2026-12-15 19:42:35.392 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 147334 tx stats: # 4900 owait 163 783us finish 4823 bar2 4811 f 1592 enter 80 fq 52 123 452us close 0us prep 272us flush 532us

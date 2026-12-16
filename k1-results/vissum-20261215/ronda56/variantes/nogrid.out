@@ -1,0 +1,4 @@
+pipeline ob_nogrid ok
+nogrid: left 0x00000000 (want 00000000), right 0x00000000 (want 00000000); 0 wrong
+NVGMETAL_OBJECT PASS nogrid
+rc=0

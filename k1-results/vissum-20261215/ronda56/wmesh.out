@@ -1,0 +1,53 @@
+ORACLE_BUILD PASS /Users/ike/xnu-nvg-work/wt-pb41sto/build/layout_oracle 6f3fe58e9b3d5f99
+0000000000000650 T _nvg_interpose_v1
+HOOK_BUILD PASS /Users/ike/xnu-nvg-work/wt-pb41sto/build/libair2nvvm_hook.dylib c84a35a84a6df8b5
+== o1 rc=0
+ORACLE device NVIDIA GeForce RTX 5050 vendor 0x10de id 0x2d83 pipeline_binary 1
+ORACLE layout compute id 0d61686aa4a7473312492344e0313f6d
+ORACLE layout graphics id 791a3a1549699204f5a95af91d47ef86
+ORACLE sets compute 0: 289 bindings, graphics 0: 289 bindings
+ORACLE sets compute 1: 0 bindings, graphics 1: 289 bindings
+ORACLE sets compute 2: 5 bindings, graphics 2: 5 bindings
+ORACLE mesh: mesh_layout 1 vertex_stores 1
+ORACLE graphics omesh mesh+fragment
+ORACLE omesh created
+ORACLE omesh-0 exported 9173 bytes key bfe0df518f3b7d8e959aec78e78feb3f01000000
+ORACLE omesh-1 exported 11639 bytes key e5d6b00208b5d2cb6ec1052c33fcc2f907000000
+ORACLE graphics omesh32 mesh+fragment
+ORACLE omesh32 created
+ORACLE omesh32-0 exported 9222 bytes key bfe0df518f3b7d8e959aec78e78feb3f01000000
+ORACLE omesh32-1 exported 11633 bytes key 5ad21840f78012d6ed7d86dfc129d7b207000000
+ORACLE graphics ovst_m vertex+fragment
+ORACLE ovst_m created
+ORACLE ovst_m-0 exported 10648 bytes key 656c7351e89df7532c2e29cec9f5f21c00000000
+ORACLE ovst_m-1 exported 9222 bytes key bfe0df518f3b7d8e959aec78e78feb3f01000000
+ORACLE layout object id f78fdc79700c3ceee031c101916c8904
+ORACLE graphics otask task+mesh+fragment
+ORACLE otask created
+ORACLE otask-0 exported 9223 bytes key bfe0df518f3b7d8ef81a14e32a8e48b701000000
+ORACLE otask-1 exported 9791 bytes key ee8912100fd1e58ea2d2e43a8b247fad06000000
+ORACLE otask-2 exported 9736 bytes key 2bc85676b3ffbaa37697ff1980e7929407000000
+ORACLE graphics otasksh task+mesh+fragment
+ORACLE otasksh created
+ORACLE otasksh-0 exported 9905 bytes key 6b2dbe9bd04fe34cc268e26b75a9650b06000000
+ORACLE otasksh-1 exported 9222 bytes key bfe0df518f3b7d8ef81a14e32a8e48b701000000
+ORACLE otasksh-2 exported 9737 bytes key 2bc85676b3ffbaa37697ff1980e7929407000000
+ORACLE graphics otasksh2 task+mesh+fragment
+ORACLE otasksh2 created
+ORACLE otasksh2-0 exported 9223 bytes key bfe0df518f3b7d8ef81a14e32a8e48b701000000
+ORACLE otasksh2-1 exported 10043 bytes key 1c370cb4a683a991c2484ffdc62a354e06000000
+ORACLE otasksh2-2 exported 9736 bytes key 2bc85676b3ffbaa37697ff1980e7929407000000
+ORACLE graphics otasksh3 task+mesh+fragment
+ORACLE otasksh3 created
+ORACLE otasksh3-0 exported 9223 bytes key bfe0df518f3b7d8ef81a14e32a8e48b701000000
+ORACLE otasksh3-1 exported 9736 bytes key 2bc85676b3ffbaa37697ff1980e7929407000000
+ORACLE otasksh3-2 exported 9860 bytes key 572ef3039747d1d2eef0ea894d8102ef06000000
+ORACLE graphics omesh_o mesh+fragment
+ORACLE omesh_o created
+ORACLE omesh_o-0 exported 9222 bytes key bfe0df518f3b7d8ef81a14e32a8e48b701000000
+ORACLE omesh_o-1 exported 11639 bytes key e5d6b00208b5d2cb33e5aa8c9cbe662507000000
+ORACLE PASS
+o1: 20 layout dumps, 20 exports
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
