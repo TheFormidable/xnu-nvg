@@ -171,3 +171,13 @@ fragment float4 probe_fragment_amp(probe_amp_out i [[stage_in]], ushort view [[a
 {
     return float4(i.c.rg, float(view) * 0.5, 1.0);
 }
+
+// texenv (ronda 59: ANGLE's fragment shaders in Brave/ChatGPT): the texture and sampler kept in private memory, a struct
+// of references passed to a function that is not inlined, as ANGLE's ANGLE_TextureEnv; each pixel samples its texel
+struct probe_texenv { thread texture2d<float> &t; thread sampler &s; };
+__attribute__((noinline)) static float4 probe_texenv_body(thread probe_texenv &e, float2 uv) { return e.t.sample(e.s, uv); }
+fragment float4 probe_fragment_texenv(float4 p [[position]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]])
+{
+    probe_texenv e{t, s};
+    return probe_texenv_body(e, p.xy / 64.0);
+}
