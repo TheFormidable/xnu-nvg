@@ -278,8 +278,8 @@ en la siguiente tanda con `tools/k1_todo.sh`. Al cerrar una fila, marcarla aquí
 | Fila | Sitio | Rechazo | Estado |
 |---|---|---|---|
 | R1 | vfd.c `fb_index_allowed` | FB_INFO_V2 fuera de lista corta | **Hecho**: cota `<=0x44` (FB_INFO_INDEX_MAX del RM) |
-| R2 | vfd.c subdevice_query `default` / guest_entry NVG_CONTROL_REFUSED | controles fuera de lista | A: fallback genérico con traducción de handles (`handle_native` sacado de `handle_kind`), solo controles sin handles embebidos |
-| R3 | NVG_ALLOC64_REFUSED (`nvg_vfd_root_alloc`) | clases fuera de lista | A: fallback `root_alloc` con parent traducido y tabla guest/native para el free |
+| R2 | vfd.c subdevice_query `default` / guest_entry NVG_CONTROL_REFUSED | controles fuera de lista | **Hecho** (CPU): `generic_control` al RM con el objeto traducido (`handle_native`) y copia acotada; fuera OS_UNIX 0x3d (fds) y 0x2080220a (watchdog duro) |
+| R3 | NVG_ALLOC64_REFUSED (`nvg_vfd_root_alloc`) | clases fuera de lista | **Hecho** (CPU): `nvg_vfd_generic_alloc` con padre traducido, tabla `generic[]` y poda tras cada free; fuera raíces, eventos y memoria |
 | R4 | NVG_TSG/CHANNEL/CTXSHARE/CUDA_RESERVE (vaspace) | hVASpace secundaria (`xva`) | **Hecho** TSG y CTXSHARE (`va_native_for`; la VA no se libera con ellos vivos). CHANNEL sigue rechazado en VA secundaria (sus tramos se validan contra la primaria) y CUDA_RESERVE es perfil CUDA |
 | R5 | NVG_CHANNEL_REFUSED flags/engine, NVG_ICD_CHANNEL `unreviewed_parameter` | flags NVOS04 y campos internos | A: pasar flags (el RM tira lo privilegiado), campos internos a 0 |
 | R6 | NVG_ICD_ENGINE_REFUSED | clase fuera de `worker_engine_slot`, canal sin bind | A |
