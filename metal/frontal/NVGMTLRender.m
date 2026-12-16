@@ -730,7 +730,12 @@ static NSString *attachment(MTLRenderPassAttachmentDescriptor *a, const char *wh
     [cb keep:a.texture];
     o->level = (uint32_t)a.level; o->slice = (uint32_t)a.slice; o->depth_plane = (uint32_t)a.depthPlane;
     o->load = (uint32_t)a.loadAction; o->store = (uint32_t)a.storeAction;
-    if (a.storeActionOptions != MTLStoreActionOptionNone) return [NSString stringWithFormat:@"%s attachment: store action options (custom sample positions) are not supported", what];
+    /* custom sample positions on a colour attachment: every sample is stored as drawn, with the pass's positions (M9),
+     * so the option changes nothing there; depth and stencil keep the refusal (their contents across a layout transition
+     * follow the sample locations, which no barrier here carries yet) */
+    if (a.storeActionOptions & ~(MTLStoreActionOptions)MTLStoreActionOptionCustomSamplePositions ||
+        (a.storeActionOptions && ![a isKindOfClass:[MTLRenderPassColorAttachmentDescriptor class]]))
+        return [NSString stringWithFormat:@"%s attachment: store action options (custom sample positions) are not supported", what];
     if (a.resolveTexture) {
         if (!(o->resolve = tex_core(a.resolveTexture))) return [NSString stringWithFormat:@"%s attachment: the resolve texture is not a texture of this device", what];
         [cb keep:a.resolveTexture];
@@ -957,7 +962,9 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 - (void)setStencilStoreAction:(MTLStoreAction)a { nvg_render_set_store_action(_c, NVG_RENDER_ATTACHMENT_STENCIL, (uint32_t)a); }
 - (void)setColorStoreActionOptions:(MTLStoreActionOptions)o atIndex:(NSUInteger)i
 {
-    if (o != MTLStoreActionOptionNone) [self refuse:[NSString stringWithFormat:@"store action options on color %lu are not supported", (unsigned long)i]];
+    /* custom sample positions on colour: nothing changes in how its samples are stored (attachment() above) */
+    if (o & ~(MTLStoreActionOptions)MTLStoreActionOptionCustomSamplePositions)
+        [self refuse:[NSString stringWithFormat:@"store action options %#lx on color %lu are not supported", (unsigned long)o, (unsigned long)i]];
 }
 - (void)setDepthStoreActionOptions:(MTLStoreActionOptions)o { if (o != MTLStoreActionOptionNone) [self refuse:@"depth store action options are not supported"]; }
 - (void)setStencilStoreActionOptions:(MTLStoreActionOptions)o { if (o != MTLStoreActionOptionNone) [self refuse:@"stencil store action options are not supported"]; }
