@@ -1,0 +1,4 @@
+pipeline ob_cbuf ok
+cbuf: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS cbuf
+rc=0
