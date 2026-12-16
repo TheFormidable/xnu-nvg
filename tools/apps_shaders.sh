@@ -25,6 +25,7 @@ python3 "$X/metal/tools/juegos/metallibs.py" "$O/ext" "${args[@]}" > "$O/metalli
 cp "$O/ext/metallibs.json" "$O/" 2>/dev/null
 mkdir -p "$O/ml"; for m in "$O"/ext/metallibs/*.metallib; do [ -f "$m" ] && ln -sf "$m" "$O/ml/"; done
 echo "metallibs $(ls "$O/ml" | wc -l | tr -d ' ')"
-WS_PIPELINES_ALL=1 python3 "$X/metal/shader/ws_pipelines.py" "$W/ws_pipelines" "$F" "$O/ml" "$O/ws" 4 > "$O/ws.log" 2>&1; echo "ws_pipelines rc=$?"
+WS_PIPELINES_ALL=1 python3 "$X/metal/shader/ws_pipelines.py" "$W/ws_pipelines" "$F" "$O/ml" "$O/ws" 4 > "$O/ws.log" 2>&1; wr=$?; echo "ws_pipelines rc=$wr"
 for f in RESUMEN.md functions.tsv causes.tsv; do cp "$O/ws/$f" "$O/" 2>/dev/null; done
 tail -1 "$O/ws.log"
+exit $wr

@@ -4,7 +4,7 @@
 set -euo pipefail
 O=$1; LC=${2:-${LLVM_CONFIG:-llvm-config-18}}
 here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); A2=$X/research/nvvm_graphics/air2nvvm
-VK=${VULKAN_INCLUDE:-/usr/include}
+VK=${VULKAN_INCLUDE:-}; [ -n "$VK" ] || { [ "$(uname -s)" = Darwin ] && VK=$X/vendor-local/Vulkan-Headers/include || VK=/usr/include; }
 mkdir -p "$O"
 [ "$(uname -s)" = Darwin ] || LLVM_CONFIG=$LC sh "$A2/build.sh" --lib "$O" 2> "$O/air2nvvm-build.log"
 cf="-std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -D_GNU_SOURCE -I$VK -I$X/native/inproc -I$X/metal/core -I$X/metal/shader -I$A2"
