@@ -316,8 +316,9 @@ int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint
                                      uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset);
 
 /* the render package's statistics for tests: segments begun, argument sets made, draws, bindings not recorded again */
-/* sets: argument sets made; sets_reused: draws that kept the last set with the packages' bindings (the same writes) */
-struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped, breaks, sets_reused; };
+/* sets: argument sets made; sets_reused: draws that kept the last set with the packages' bindings (the same writes);
+ * unbound: address table entries written with the zero buffer's address (nothing bound there: nvg_dev_zero_address) */
+struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped, breaks, sets_reused, unbound; };
 struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c);
 /* Draws that read [[color(n)]] so far in this process: through copies of the attachments, and without copies (caps.fetch_local) */
 void nvg_render_fetch_counts(uint64_t *copies, uint64_t *local);

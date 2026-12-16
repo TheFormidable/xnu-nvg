@@ -1896,6 +1896,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         int r = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &buf, &off, &st->table_va);
         if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
         memcpy(cpu, st->addr, sizeof st->addr);
+        nvg_table_fill_unbound(c, (uint64_t *)cpu, &x->st.unbound);
         ((uint64_t *)cpu)[NVG_ADDRESS_TABLE_ENTRIES] = lva;   /* entry 31: the levels table, or 0 */
         if (buf != st->set_buffer) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
         st->dyn_off = (uint32_t)off;

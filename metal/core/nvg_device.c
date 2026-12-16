@@ -1217,6 +1217,14 @@ void nvg_device_destroy(struct nvg_device *d)
             }
             if (!any) break;
         }
+        struct nvg_buffer *z = atomic_exchange(&d->zero_buf, NULL);
+        if (z) {
+            nvg_buffer_destroy(d, z);
+            pthread_mutex_lock(&d->mu);
+            collect_locked(d, UINT64_MAX, UINT64_MAX);
+            pthread_mutex_unlock(&d->mu);
+            run_ready(d);
+        }
         pthread_mutex_lock(&d->mu);
         while (d->free_chunks) { struct chunk *k = d->free_chunks; d->free_chunks = k->next; chunk_destroy(d, k); }
         while (d->free_uses) { void *u = d->free_uses; memcpy(&d->free_uses, u, sizeof u); free(u); }
@@ -1426,6 +1434,38 @@ void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
         d->vk.DeviceWaitIdle(d->dev);   /* no memory to park it: release it once the GPU is idle */
         pthread_mutex_lock(&d->mu); buffer_release(d, b); pthread_mutex_unlock(&d->mu);
     }
+}
+
+uint64_t nvg_dev_zero_address(struct nvg_device *d)
+{
+    struct nvg_buffer *z = atomic_load(&d->zero_buf);
+    if (z) return z->address;
+    if (__atomic_load_n(&d->zero_failed, __ATOMIC_RELAXED)) return 0;
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;   /* one maker at a time; nvg_buffer_create takes d->mu */
+    pthread_mutex_lock(&mu);
+    if (!(z = atomic_load(&d->zero_buf)) && !d->zero_failed) {
+        if (nvg_buffer_create(d, NVG_ZERO_BUFFER_BYTES, NVG_STORAGE_SHARED, &z) || !z || !z->address) {
+            if (z) nvg_buffer_destroy(d, z);
+            z = NULL;
+            __atomic_store_n(&d->zero_failed, 1, __ATOMIC_RELAXED);
+        } else {
+            memset(z->contents, 0, NVG_ZERO_BUFFER_BYTES);   /* Shared starts zeroed; said again, it is what the table relies on */
+            atomic_store(&d->zero_buf, z);
+        }
+    }
+    pthread_mutex_unlock(&mu);
+    return z ? z->address : 0;
+}
+
+void nvg_table_fill_unbound(struct nvg_cmd *c, uint64_t *table, uint64_t *count)
+{
+    uint64_t z = 0, n = 0;
+    for (uint32_t i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) {
+        if (table[i]) continue;
+        if (!z && !(z = nvg_dev_zero_address(c->d))) return;   /* none: the entries stay 0, as before */
+        table[i] = z; n++;
+    }
+    if (count) *count += n;
 }
 
 int nvg_buffer_requirements(struct nvg_device *d, uint64_t length, uint64_t *size, uint64_t *align)

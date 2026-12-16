@@ -725,6 +725,12 @@ static void t_indexed(void)
     nvg_render_end(c);
     struct nvg_render_stats st = nvg_render_stats(c);
     CHECK(st.draws == 3 && st.segments == 1);
+    /* the entries nothing is bound to hold the zero buffer's address, never 0 (Xid 109, No Man's Sky 15-dic) */
+    CHECK(st.unbound > 0);
+    {
+        const uint64_t z = nvg_dev_zero_address(D);
+        CHECK(z != 0 && z == nvg_dev_zero_address(D));
+    }
     run(c);
     uint32_t px[W * H];
     readback(rt, px);
