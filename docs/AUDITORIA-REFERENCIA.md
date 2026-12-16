@@ -241,7 +241,7 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
 | X4 | ioctl 0xc0384627 (NVOS02) de clase 0x3e (NV01_MEMORY_SYSTEM), flags 0x2010/0x1010, 4 KiB, con map_fd | 4–6 por proceso Metal | Solo se admitían las clases 0x3f/0x40 | **Hecho** (CPU, falta GPU): como el shim del propio RM (`_rmAllocMemorySystem`): NVOS02 nativo con MAPPING=NO_MAP y sin fd (la conversión de flags la hace NVIDIA) + NVOS33 del mismo objeto en el map_fd por la ruta de mapeo persistente; pMemory = desplazamiento de mmap. `nvg_vfd_alloc_system_memory`, fixture RM_WORKER_SYSTEM_MEMORY |
 | X5 | CONTROL 0x20810107 BINAPI (2 B) | 1 por proceso | Control privado conocido (STAGE-144) | **Hecho** (CPU): NV2081 de menos de 4 B al RM sobre el BINAPI traducido (`worker_binapi_query`) |
 | X6 | CONTROL 0x1f0 SYSTEM_GET_FEATURES, 0x13a P2P_CAPS_MATRIX, 0x2080019f SKYLINE, 0x208001a3 FABRIC_PROBE, 0x2080182b C2C_INFO, 0x20810108 | 1 cada uno, en CUDA | No están en la lista de solo salida | Hilo CUDA: candidatos para el 801 de cuDevicePrimaryCtxRetain |
-| X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | Hilo paridad: el ICD sigue sin problema (0 Xid) |
+| X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | **Hecho** (CPU, local tras final2): pares (cliente, canal) propios traducidos a RM, `worker_fifo_disable` |
 | X8 | AGDC 0x711 (6508 B) y 0x2001 (4 B) | 15 + 2 en el kernel | NVGA no los implementa | Hilo paridad (posible gamma por pipe, 75205f4f) |
 | X9 | `loginwindow`: «refusing to host the vendor closure as root» | 1 | Norma: sin ICD como root | No aplica |
 
@@ -278,8 +278,8 @@ en la siguiente tanda con `tools/k1_todo.sh`. Al cerrar una fila, marcarla aquí
 | Fila | Sitio | Rechazo | Estado |
 |---|---|---|---|
 | R1 | vfd.c `fb_index_allowed` | FB_INFO_V2 fuera de lista corta | **Hecho**: cota `<=0x44` (FB_INFO_INDEX_MAX del RM) |
-| R2 | vfd.c subdevice_query `default` / guest_entry NVG_CONTROL_REFUSED | controles fuera de lista | A: fallback genérico con traducción de handles (`handle_native` sacado de `handle_kind`), solo controles sin handles embebidos |
-| R3 | NVG_ALLOC64_REFUSED (`nvg_vfd_root_alloc`) | clases fuera de lista | A: fallback `root_alloc` con parent traducido y tabla guest/native para el free |
+| R2 | vfd.c subdevice_query `default` / guest_entry NVG_CONTROL_REFUSED | controles fuera de lista | **Hecho** (CPU): `generic_control` al RM con el objeto traducido (`handle_native`) y copia acotada; fuera OS_UNIX 0x3d (fds) y 0x2080220a (watchdog duro) |
+| R3 | NVG_ALLOC64_REFUSED (`nvg_vfd_root_alloc`) | clases fuera de lista | **Hecho** (CPU): `nvg_vfd_generic_alloc` con padre traducido, tabla `generic[]` y poda tras cada free; fuera raíces, eventos y memoria |
 | R4 | NVG_TSG/CHANNEL/CTXSHARE/CUDA_RESERVE (vaspace) | hVASpace secundaria (`xva`) | **Hecho** TSG y CTXSHARE (`va_native_for`; la VA no se libera con ellos vivos). CHANNEL sigue rechazado en VA secundaria (sus tramos se validan contra la primaria) y CUDA_RESERVE es perfil CUDA |
 | R5 | NVG_CHANNEL_REFUSED flags/engine, NVG_ICD_CHANNEL `unreviewed_parameter` | flags NVOS04 y campos internos | A: pasar flags (el RM tira lo privilegiado), campos internos a 0 |
 | R6 | NVG_ICD_ENGINE_REFUSED | clase fuera de `worker_engine_slot`, canal sin bind | A |

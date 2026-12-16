@@ -510,6 +510,16 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
+    /* R3: a class with no adapter here goes to RM as asked, under RM's name for its parent (vfd.c nvg_vfd_generic_alloc
+     * decides which classes may and copies the parameters); the parameter size must be given, since RM's per-class
+     * size is not known here */
+    if(x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY&&x.root&&x.parent&&x.object&&!x.rights&&!(x.flags&~NVG_ALLOC64_FINN_SERIALIZED)&&
+       !(x.flags&NVG_ALLOC64_FINN_SERIALIZED)&&(x.size||!x.params)){
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=x.params,.size=x.size,.status=x.status};
+        int rc=nvg_guest_generic_alloc(fd,&a);
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
     if((x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY)||x.root||x.parent||x.object||x.params||x.rights||x.size||
        (x.flags&~NVG_ALLOC64_FINN_SERIALIZED)){
         *nvg_errno_location()=95;return -1;
