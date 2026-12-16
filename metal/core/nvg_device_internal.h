@@ -183,6 +183,9 @@ struct nvg_device {
      * valid null descriptor and is_null_texture compares its handle with heap entry 0 */
     VkImageView null_view;
     VkSampler null_sampler;
+    /* nvg_dev_zero_address: a zeroed Shared buffer whose address stands in an address table's entries nothing is bound to */
+    struct nvg_buffer *_Atomic zero_buf;
+    uint32_t zero_failed;
     int (*commit_hook[NVG_EXT_SLOTS])(struct nvg_cmd *);   /* nvg_dev_commit_hook */
     /* the packages' own per-device state (nvg_dev_ext_set): destroyed with the device, after the GPU is idle and every
      * deferred release ran */
@@ -300,6 +303,16 @@ int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void 
 /* a package's per-device state, made on first use under d->mu by make (which must not take d->mu or allocate through
  * nvg_dev_alloc_memory; NULL: no memory); destroy runs at device destruction, without d->mu, after the GPU is idle and
  * every deferred release ran. Returns the slot's state. */
+/* The address an address table holds for a [[buffer(n)]] nothing is bound to: a zeroed buffer of NVG_ZERO_BUFFER_BYTES
+ * made once per device, so that a shader reading an unbound argument (its uniforms, an argument buffer's texture and
+ * sampler handles) reads zeros (handle 0: the heap's null descriptor) instead of virtual address 0, which on the 5050
+ * left the 3D engine stalled until CTX SWITCH TIMEOUT (Xid 109, No Man's Sky 15-dic). 0 if it cannot be made. Not under
+ * d->mu. */
+#define NVG_ZERO_BUFFER_BYTES 65536u
+uint64_t nvg_dev_zero_address(struct nvg_device *d);
+/* an address table being uploaded (NVG_ADDRESS_TABLE_ENTRIES entries): its 0 entries get nvg_dev_zero_address; how many
+ * were filled is added to *count when count is not NULL */
+void nvg_table_fill_unbound(struct nvg_cmd *c, uint64_t *table, uint64_t *count);
 void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *));
 /* B5: a package's rebuild hooks for its slot (nvg_device_rebuild): detach(d, state) with the lost device still there,
  * destroys every Vulkan object the package made on it, keeping its own structs; attach(d, state) on the new device makes

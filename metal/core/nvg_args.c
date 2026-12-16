@@ -828,6 +828,7 @@ int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, ui
         nvg_cmd_fail(c, e, "upload memory for the address table: %d", e); return -1;
     }
     memcpy(cpu, c->addr, sizeof c->addr);
+    nvg_table_fill_unbound(c, (uint64_t *)cpu, NULL);
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
     VkDescriptorSet set = c->chunks->set;   /* the chunk nvg_cmd_upload just used: its set's binding 640 is that buffer */
     if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, tb))) return -1;
