@@ -990,6 +990,38 @@ int main(int argc, char **argv)
                 }
             }
         }
+        {   /* ---- texenv (ronda 59): a fragment that keeps its texture and sampler in private memory (ANGLE's pattern) ---- */
+            MTLRenderPipelineDescriptor *td = [MTLRenderPipelineDescriptor new];
+            td.vertexFunction = [lib newFunctionWithName:@"probe_vertex_big"]; td.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_texenv"];
+            td.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> tp = td.fragmentFunction ? [d newRenderPipelineStateWithDescriptor:td error:&err] : nil;
+            printf("pipeline texenv %s\n", tp ? "ok" : err.localizedDescription.UTF8String);
+            check(tp != nil, @"pipeline texenv");
+            if (tp) {
+                MTLTextureDescriptor *sd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:64 height:64 mipmapped:NO];
+                sd.usage = MTLTextureUsageShaderRead;
+                id<MTLTexture> src = [d newTextureWithDescriptor:sd];
+                static uint32_t px[64 * 64];
+                for (unsigned i = 0; i < 64 * 64; i++) px[i] = 0xff000000u | (i % 64) << 2 | (i / 64) << 10 | 0x40 << 16;
+                [src replaceRegion:MTLRegionMake2D(0, 0, 64, 64) mipmapLevel:0 withBytes:px bytesPerRow:256];
+                MTLSamplerDescriptor *smd = [MTLSamplerDescriptor new]; smd.minFilter = smd.magFilter = MTLSamplerMinMagFilterNearest;
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear; rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:tp]; [e setFragmentTexture:src atIndex:0]; [e setFragmentSamplerState:[d newSamplerStateWithDescriptor:smd] atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                if (commit(cb, @"texenv")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"texenv");
+                    unsigned bad = 0; const uint32_t *v = rb.contents;
+                    for (unsigned i = 0; rb && i < 64 * 64; i++) if (v[i] != px[i]) { if (bad < 4) printf("  texenv [%u] = 0x%08x (want 0x%08x)\n", i, v[i], px[i]); bad++; }
+                    printf("texenv: first pixel 0x%08x (want %08x); %u wrong\n", rb ? v[0] : 0, px[0], bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"texenv: %u wrong", bad]);
+                }
+            }
+        }
         /* ---- mesh-object-tg (M11): the same with the object function's threadgroup memory (setObjectThreadgroupMemoryLength) ---- */
         if ([d respondsToSelector:@selector(newRenderPipelineStateWithMeshDescriptor:options:reflection:error:)]) {
             MTLMeshRenderPipelineDescriptor *md = [MTLMeshRenderPipelineDescriptor new];

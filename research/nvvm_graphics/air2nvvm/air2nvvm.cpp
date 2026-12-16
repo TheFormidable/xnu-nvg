@@ -40,6 +40,7 @@
 #include "llvm/Analysis/ValueTracking.h"
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/Transforms/Utils/Local.h"
+#include "llvm/Transforms/Scalar/SROA.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/Analysis/Utils/Local.h"
 #include "llvm/IR/CFG.h"
@@ -4482,6 +4483,25 @@ static int run(int argc, const char *const *argv, Io *io) {
         InlineFunctionInfo ifi;
         if (!InlineFunction(*ci, ifi).isSuccess()) fail("legalization", "cannot inline " + ci->getCalledFunction()->getName());
         again = true;
+      }
+    }
+    // a resource kept in private memory (ANGLE's fragment shaders, Brave and ChatGPT's Chromium, ronda 59: main0 stores
+    // the texture and the sampler into metal::texture2d / metal::sampler allocas and their addresses into an
+    // ANGLE_TextureEnv it passes by reference): with everything inlined, SROA turns those allocas back into values, so
+    // each load of a handle is the handle. Run only when a handle is stored, so no other shader's IR changes.
+    {
+      bool stored = false;
+      for (Function *p : X.placeholder) if (p)
+        for (User *u : p->users())
+          for (User *uu : u->users()) if (auto *st = dyn_cast<StoreInst>(uu); st && st->getValueOperand() == u) stored = true;
+      if (stored) {
+        LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+        PassBuilder pb;
+        pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+        pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+        FunctionPassManager fpm;
+        fpm.addPass(SROAPass(SROAOptions::PreserveCFG)); fpm.addPass(SROAPass(SROAOptions::PreserveCFG));
+        fpm.run(*entry, fam);
       }
     }
     // a resource passed through a struct (CoreImage's stitched kernels: airstitcher._ci_sampler_builder packs the
