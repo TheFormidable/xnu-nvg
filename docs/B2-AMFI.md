@@ -46,8 +46,8 @@ runtime carguen NVGMetal y el cierre ELF de NVIDIA.
 
 | # | Qué | Estado |
 |---|---|---|
-| A1 | Cargador: gemelo firmado y código mapeado desde el fichero | escrito (rama claude/b2-amfi) |
-| A2 | `nvgmetal_elfsign.sh`: gemelos y nueva firma del bundle | escrito |
-| A3 | Mac, AMFI apagado (sin reinicio): bundle con gemelos ad hoc → sondas compute/render PASS y log "N executable ranges from the signed wrapper" | pendiente |
+| A1 | Cargador: gemelo firmado y código mapeado desde el fichero | hecho (0b469d9, 44d0eba) |
+| A2 | `nvgmetal_elfsign.sh`: gemelos y nueva firma del bundle | hecho (55 gemelos, 2,3 GB el bundle) |
+| A3 | Mac, AMFI apagado (sin reinicio): bundle con gemelos ad hoc → sondas compute/render PASS y log "N executable ranges from the signed wrapper" | **PASS 16-dic**: compute 44/44, render 277/278 (solo rog, S6/M42 de siempre), 5 módulos con su código desde el gemelo, vmmap sin r-x anónimas, 0 Xid |
 | A4 | Mac: CA de Isaac (`make_amfi_anchor.sh`) y firma de bundle y gemelos con ella; `codesign -dv` muestra la cadena | pendiente (las claves solo en el Mac de Isaac) |
 | A5 | Reinicio con AMFIAnchor y sin `amfi_get_out_of_my_way`: WindowServer con NVGMetal, 0 rechazos AMFI en `log show --predicate 'sender == "AppleMobileFileIntegrity"'` | va en un reinicio (USB K1 aparte, con vuelta atrás) |
