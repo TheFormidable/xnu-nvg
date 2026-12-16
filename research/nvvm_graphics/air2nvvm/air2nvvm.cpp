@@ -4494,7 +4494,9 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (Function *p : X.placeholder) if (p)
         for (User *u : p->users())
           for (User *uu : u->users()) if (auto *st = dyn_cast<StoreInst>(uu); st && st->getValueOperand() == u) stored = true;
-      if (stored) {
+      // not with array<sampler, n> arguments: their arrays (X.smpArrays) are allocas the sampler lowering reads later,
+      // which SROA would rewrite or delete (audit3 s10_samplers crashed, ronda 60)
+      if (stored && X.smpArrays.empty()) {
         LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
         PassBuilder pb;
         pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
