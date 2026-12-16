@@ -1,0 +1,80 @@
+# air2nvvm k1-results/vissum-20261215/ronda57/cubemip/generateCubeMipmaps.air --entry generateCubeMipmaps --local-size 8,8,1 -o cm.bc
+Assertion failed: (isa<To>(Val) && "cast<Ty>() argument of incompatible type!"), function cast, file Casting.h, line 578.
+rc=134
+
+# lldb -b -o run -o bt
+(lldb) target create "./build/air2nvvm"
+Current executable set to '/Users/ike/xnu-nvg-work/wt-vissum/build/air2nvvm' (x86_64).
+(lldb) settings set -- target.run-args  "k1-results/vissum-20261215/ronda57/cubemip/generateCubeMipmaps.air" "--entry" "generateCubeMipmaps" "--local-size" "8,8,1" "-o" "/private/tmp/claude-501/s/186296524785/scratchpad/cm/cm.bc"
+(lldb) run
+Assertion failed: (isa<To>(Val) && "cast<Ty>() argument of incompatible type!"), function cast, file Casting.h, line 578.
+warning: air2nvvm was compiled with optimization - stepping may behave oddly; variables may not be available.
+Process 65733 launched: '/Users/ike/xnu-nvg-work/wt-vissum/build/air2nvvm' (x86_64)
+Process 65733 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = hit program assert
+    frame #4: 0x0000000101aad673 air2nvvm`decltype(auto) llvm::cast<llvm::FixedVectorType, llvm::Type>(Val=<unavailable>) at Casting.h:578:3 [opt] [inlined]
+   575 	
+   576 	template <typename To, typename From>
+   577 	[[nodiscard]] inline decltype(auto) cast(From *Val) {
+-> 578 	  assert(isa<To>(Val) && "cast<Ty>() argument of incompatible type!");
+    	  ^
+   579 	  return CastInfo<To, From *>::doCast(Val);
+   580 	}
+   581 	
+Target 0: (air2nvvm) stopped.
+
+# lldb -b -o run -o 'thread backtrace'
+(lldb) target create "./build/air2nvvm"
+Current executable set to '/Users/ike/xnu-nvg-work/wt-vissum/build/air2nvvm' (x86_64).
+(lldb) settings set -- target.run-args  "k1-results/vissum-20261215/ronda57/cubemip/generateCubeMipmaps.air" "--entry" "generateCubeMipmaps" "--local-size" "8,8,1" "-o" "/private/tmp/claude-501/s/186296524785/scratchpad/cm/cm.bc"
+(lldb) run
+Assertion failed: (isa<To>(Val) && "cast<Ty>() argument of incompatible type!"), function cast, file Casting.h, line 578.
+warning: air2nvvm was compiled with optimization - stepping may behave oddly; variables may not be available.
+Process 66376 launched: '/Users/ike/xnu-nvg-work/wt-vissum/build/air2nvvm' (x86_64)
+Process 66376 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = hit program assert
+    frame #4: 0x0000000101aad673 air2nvvm`decltype(auto) llvm::cast<llvm::FixedVectorType, llvm::Type>(Val=<unavailable>) at Casting.h:578:3 [opt] [inlined]
+   575 	
+   576 	template <typename To, typename From>
+   577 	[[nodiscard]] inline decltype(auto) cast(From *Val) {
+-> 578 	  assert(isa<To>(Val) && "cast<Ty>() argument of incompatible type!");
+    	  ^
+   579 	  return CastInfo<To, From *>::doCast(Val);
+   580 	}
+   581 	
+Target 0: (air2nvvm) stopped.
+
+# lldb -b -o run -k 'bt 40'
+(lldb) target create "./build/air2nvvm"
+Current executable set to '/Users/ike/xnu-nvg-work/wt-vissum/build/air2nvvm' (x86_64).
+(lldb) settings set -- target.run-args  "k1-results/vissum-20261215/ronda57/cubemip/generateCubeMipmaps.air" "--entry" "generateCubeMipmaps" "--local-size" "8,8,1" "-o" "/private/tmp/claude-501/s/186296524785/scratchpad/cm/cm.bc"
+(lldb) run
+Assertion failed: (isa<To>(Val) && "cast<Ty>() argument of incompatible type!"), function cast, file Casting.h, line 578.
+warning: air2nvvm was compiled with optimization - stepping may behave oddly; variables may not be available.
+Process 66388 launched: '/Users/ike/xnu-nvg-work/wt-vissum/build/air2nvvm' (x86_64)
+Process 66388 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = hit program assert
+    frame #4: 0x0000000101aad673 air2nvvm`decltype(auto) llvm::cast<llvm::FixedVectorType, llvm::Type>(Val=<unavailable>) at Casting.h:578:3 [opt] [inlined]
+   575 	
+   576 	template <typename To, typename From>
+   577 	[[nodiscard]] inline decltype(auto) cast(From *Val) {
+-> 578 	  assert(isa<To>(Val) && "cast<Ty>() argument of incompatible type!");
+    	  ^
+   579 	  return CastInfo<To, From *>::doCast(Val);
+   580 	}
+   581 	
+Target 0: (air2nvvm) stopped.
+(lldb) bt 40
+* thread #1, queue = 'com.apple.main-thread', stop reason = hit program assert
+    frame #0: 0x00007ff813753846 libsystem_kernel.dylib`__pthread_kill + 10
+    frame #1: 0x00007ff81378eb12 libsystem_pthread.dylib`pthread_kill + 259
+    frame #2: 0x00007ff8136ad476 libsystem_c.dylib`abort + 126
+    frame #3: 0x00007ff8136ac698 libsystem_c.dylib`__assert_rtn + 314
+  * frame #4: 0x0000000101aad673 air2nvvm`decltype(auto) llvm::cast<llvm::FixedVectorType, llvm::Type>(Val=<unavailable>) at Casting.h:578:3 [opt] [inlined]
+    frame #5: 0x0000000101aad654 air2nvvm`Lower::toF32() (.cold.1) at air2nvvm.cpp:971:131 [opt]
+    frame #6: 0x00000001000731d0 air2nvvm`decltype(auto) llvm::cast<llvm::FixedVectorType, llvm::Type>(Val=<unavailable>) at Casting.h:578:3 [opt] [inlined]
+    frame #7: 0x00000001000731c6 air2nvvm`Lower::toF32(this=<unavailable>, v=0x00007f844b942890) at air2nvvm.cpp:971:131 [opt]
+    frame #8: 0x0000000100062e41 air2nvvm`Lower::texture(this=0x00007ff7bfefd830, ci=<unavailable>, name=(Data = "air.write_texture_cube.v4f32", Length = 28)) at air2nvvm.cpp:1109:22 [opt]
+    frame #9: 0x000000010003e132 air2nvvm`Lower::call(this=0x00007ff7bfefd830, ci=<unavailable>) at air2nvvm.cpp:2233:11 [opt]
+    frame #10: 0x0000000100017e3d air2nvvm`run(argc=<unavailable>, argv=<unavailable>, io=0x0000000000000000) at air2nvvm.cpp:4676:17 [opt]
+    frame #11: 0x00007ff8133e9530 dyld`start + 3056
