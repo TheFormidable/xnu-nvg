@@ -34,6 +34,7 @@ struct present_dev {
     struct nvg_cq *cq;                 /* the copy route's command buffers (copies in), made at the first one */
     struct nvg_buffer_view *views;     /* textures over a buffer by the copy route (nvg_present_buffer_view_create) */
     struct nvg_cpu_source *cpu_sources;   /* textures the CPU fills from an IOSurface before each use (nvg_present_cpu_source_add) */
+    atomic_int rb_hooked;              /* B5 hooks registered */
 };
 struct nvg_cpu_source {
     struct nvg_texture *tex;           /* not owned */
@@ -113,7 +114,16 @@ static void pd_destroy(struct nvg_device *d, void *p)
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
 }
-static struct present_dev *pd_of(struct nvg_device *d, int make) { return nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy); }
+static int rb_can(struct nvg_device *d, void *p, char *why, size_t n);
+static void rb_detach(struct nvg_device *d, void *p);
+static int rb_attach(struct nvg_device *d, void *p);
+static struct present_dev *pd_of(struct nvg_device *d, int make)
+{
+    struct present_dev *pd = nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy);
+    /* B5 hooks once (not in pd_make: nvg_dev_ext holds d->mu, which nvg_dev_ext_rebuild takes) */
+    if (pd && !atomic_load(&pd->rb_hooked) && !atomic_exchange(&pd->rb_hooked, 1)) nvg_dev_ext_rebuild(d, NVG_EXT_PRESENT, rb_can, rb_detach, rb_attach);
+    return pd;
+}
 
 enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32, LOG_SEED = 64,
        LOG_REFRESH_MOVED = 128, LOG_NOT_OWNER = 256, LOG_COMPOSITOR = 512, LOG_READER = 1024, LOG_CPU_IN = 2048,
@@ -168,6 +178,7 @@ struct nvg_present_stats nvg_present_stats(struct nvg_device *d)
     pthread_mutex_lock(&pd->mu); s = pd->st; pthread_mutex_unlock(&pd->mu);
     return s;
 }
+
 
 /* ---- the rules ------------------------------------------------------------------------------------------------------ */
 int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, char *why, size_t why_len)
@@ -397,7 +408,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
                 return tr ? tr : VK_ERROR_OUT_OF_HOST_MEMORY;
             }
             st->tex = t; st->memory = shared; st->mem_refs = refs; st->surface = p->surface; st->plane = p->plane;
-            st->bytes = bytes; st->owner = p->owner; st->seed = seed; st->block = xblock; st->alloc = xalloc;
+            st->bytes = bytes; st->owner = p->owner; st->seed = seed; st->block = xblock; st->alloc = xalloc; st->mtype = type;
             if (k.log) {
                 char line[160];
                 snprintf(line, sizeof line, "IOSurface %u plane %u: another texture on the memory this process imported already",
@@ -431,7 +442,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
             if (st) {
                 /* seed as the memory last saw it: a CPU write since then is granted again at the first commit */
                 st->tex = t; st->memory = e->memory; st->surface = p->surface; st->plane = p->plane; st->bytes = bytes;
-                st->alloc = e->alloc; st->owner = p->owner; st->seed = e->seed; st->block = e->block;
+                st->alloc = e->alloc; st->owner = p->owner; st->seed = e->seed; st->block = e->block; st->mtype = type;
                 if (k.surface_release) k.surface_release(k.ctx, e->owner);
                 free(e);
                 pthread_mutex_lock(&pd->mu);
@@ -499,7 +510,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     struct nvg_surface_texture *st = calloc(1, sizeof *st);
     if (!st) { nvg_texture_destroy(d, t); d->vk.FreeMemory(d->dev, mem, NULL); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     st->tex = t; st->memory = mem; st->surface = p->surface; st->plane = p->plane; st->bytes = bytes;
-    st->owner = p->owner; st->seed = seed; st->alloc = alloc;
+    st->owner = p->owner; st->seed = seed; st->alloc = alloc; st->mtype = type;
     /* the name of the video memory now: a later DIRTY that names it says MOVED once NVGA moved the plane */
     struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
     const int sse = k.surf_state(k.ctx, &s);
@@ -1380,6 +1391,7 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
 void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct nvg_nocopy *nc, void (*done)(void *ctx),
                              void *ctx) __attribute__((weak));
 struct p3_unpin { void (*release)(void *, void *); void *ctx, *owner; };
+void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc) __attribute__((weak));
 static void p3_unpinned(void *x)
 {
     struct p3_unpin *u = x;
@@ -1414,6 +1426,7 @@ static int p3_direct(struct nvg_device *d, struct present_dev *pd, struct nvg_su
         const uintptr_t lo = (uintptr_t)base & ~(uintptr_t)(al - 1), hi = ((uintptr_t)base + last + al - 1) & ~(uintptr_t)(al - 1);
         if (!(nvg_args_buffer_nocopy(d, (void *)lo, (uint64_t)(hi - lo), &b, &nc, why, sizeof why)) && b) {
             ok = 1;
+            if (nvg_args_nocopy_internal) nvg_args_nocopy_internal(d, nc);   /* dropped and made again here on a rebuild */
             pthread_mutex_lock(&pd->mu);
             st->hbuf = b; st->hnc = nc; st->hbase = base; st->hoff = (uint64_t)((uintptr_t)base - lo); st->hstate = 1;
             pthread_mutex_unlock(&pd->mu);
@@ -2051,4 +2064,104 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     }
     pc->armed = 1;
     return r;
+}
+
+/* ---- B5: a rebuilt device ----------------------------------------------------------------------------------------- *
+ * NVGA's video memory outlives the lost device: each plane this process imported is imported again (a new grant, the
+ * same block) and the textures package's image on it made again (nvg_tex_rebind); the copy route's plane buffers too.
+ * The caches (idle imports, idle P3/P2 images) go; the CPU route's imports of the plane's own pages go and are made again
+ * at their next use. A buffer the app sees over a plane (nvg_present_buffer_create) cannot keep its GPU address. */
+int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory memory) __attribute__((weak));
+static int rb_can(struct nvg_device *d, void *p, char *why, size_t n)
+{
+    (void)d;
+    struct present_dev *pd = p;
+    int bad = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st && !bad; st = st->next) bad = st->buf && !st->tex && !st->copy && !st->cpu;
+    pthread_mutex_unlock(&pd->mu);
+    if (bad) { nvg_say(why, n, "a buffer over an IOSurface plane cannot keep its GPU address"); return 0; }
+    return 1;
+}
+static void rb_detach(struct nvg_device *d, void *p)
+{
+    struct present_dev *pd = p;
+    idle_trim(d, pd, 1);
+    p3_evict(d, pd, 1);
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
+        if (st->hbuf) {   /* the CPU route's pages: imported again at the next use (hstate 0) */
+            struct nvg_buffer *hb = st->hbuf; struct nvg_nocopy *hn = st->hnc;
+            st->hbuf = NULL; st->hnc = NULL; st->hbase = NULL; st->hstate = 0;
+            pthread_mutex_unlock(&pd->mu);
+            nvg_args_nocopy_destroy(d, hb, hn, NULL, NULL);
+            pthread_mutex_lock(&pd->mu);
+        }
+        if (!st->memory || st->cpu) continue;
+        int first = 1;
+        for (struct nvg_surface_texture *o = pd->list; o != st; o = o->next) if (o->rb_old == st->memory) first = 0;
+        if (first) d->vk.FreeMemory(d->dev, st->memory, NULL);   /* what is bound to it goes with the textures and the core */
+        st->rb_old = st->memory; st->memory = VK_NULL_HANDLE;
+    }
+    pthread_mutex_unlock(&pd->mu);
+}
+static int rb_import(struct nvg_device *d, const struct nvg_present_kernel *k, const struct nvg_surface_texture *st,
+                     uint64_t alloc, uint32_t type, int address, VkDeviceMemory *out)
+{
+    uint64_t need = ((alloc > st->bytes ? alloc : st->bytes) + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
+    struct nvga_surf_state s0 = { .surface = st->surface, .plane = st->plane, .status = UINT32_MAX };
+    /* the reservation NVGA kept (pages: never grown or shrunk) */
+    if (!k->surf_state(k->ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes >= alloc)
+        need = (s0.bytes + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
+    int fd = -1;
+    if (k->vram_fd(k->ctx, st->surface, st->plane, need, alloc, type, &fd) || fd < 0) return -1;
+    VkImportMemoryFdInfoKHR imp = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fd };
+    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &imp, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
+    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, address ? (void *)&fl : (void *)&imp, alloc, type };
+    if (d->vk.AllocateMemory(d->dev, &ai, NULL, out)) { k->vram_fd_close(k->ctx, fd); *out = VK_NULL_HANDLE; return -1; }
+    return 0;
+}
+static int rb_attach(struct nvg_device *d, void *p)
+{
+    struct present_dev *pd = p;
+    pthread_mutex_lock(&pd->mu);
+    const struct nvg_present_kernel k = pd->k;
+    pthread_mutex_unlock(&pd->mu);
+    int bad = 0;
+    for (;;) {   /* one entry at a time (the kernel's calls are not made under pd->mu) */
+        struct nvg_surface_texture *st = NULL;
+        pthread_mutex_lock(&pd->mu);
+        for (struct nvg_surface_texture *x = pd->list; x && !st; x = x->next) if (x->rb_old) st = x;
+        VkDeviceMemory mem = VK_NULL_HANDLE;
+        if (st) for (struct nvg_surface_texture *x = pd->list; x && !mem; x = x->next) if (x != st && x->memory && x->rb_new_of == st->rb_old) mem = x->memory;
+        pthread_mutex_unlock(&pd->mu);
+        if (!st) break;
+        const VkDeviceMemory old = st->rb_old;
+        struct nvg_buffer *b = st->buf;
+        if (!mem && !bad) {
+            if (b) bad = rb_import(d, &k, st, b->al.size, b->al.memory_type, 1, &mem);
+            else bad = rb_import(d, &k, st, st->alloc, st->mtype, 0, &mem);
+        }
+        if (!bad && b) {   /* the copy route's plane buffer (its address is the package's own) */
+            VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+            VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, b->length, PRESENT_BUFFER_USAGE, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+            if (d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer)) { b->buffer = VK_NULL_HANDLE; bad = 1; }
+            else if (d->vk.BindBufferMemory(d->dev, b->buffer, mem, 0)) bad = 1;
+            else {
+                VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
+                b->address = d->vk.GetBufferDeviceAddress(d->dev, &bai);
+                b->al.memory = (uint64_t)mem;
+            }
+        }
+        if (!bad && st->tex && !st->copy && (!nvg_tex_rebind || nvg_tex_rebind(d, st->tex, mem))) bad = 1;
+        pthread_mutex_lock(&pd->mu);
+        st->rb_old = VK_NULL_HANDLE; st->memory = mem; st->rb_new_of = old;
+        pthread_mutex_unlock(&pd->mu);
+        if (bad) break;
+    }
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *x = pd->list; x; x = x->next) x->rb_new_of = VK_NULL_HANDLE;
+    pthread_mutex_unlock(&pd->mu);
+    if (bad) fprintf(stderr, "nvg: rebuild: an IOSurface plane could not be imported again\n");
+    return bad ? -1 : 0;
 }

@@ -200,6 +200,17 @@ static inline int cuda_cached_sysmem_profile(const struct nvg_heap_alloc *a){
            a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
 }
 static inline int cuda_client_sysmem_profile(const struct nvg_heap_alloc *a){return cuda_sysmem_profile(a)||cuda_cached_sysmem_profile(a);}
+static inline int heap_extra_profile(const struct nvg_heap_alloc *a);
+#define NVG_NVOS32_FIXED_ADDRESS 0x10u   /* NVOS32_ALLOC_FLAGS_FIXED_ADDRESS_ALLOCATE (nvos.h 620.70.06) */
+/* B5 (device rebuild after a GPU fault, bufferDeviceAddressCaptureReplay): the ICD asks for the VA of a replayed or
+ * imported allocation at its captured address, FIXED_ADDRESS_ALLOCATE with offset = that address (K1 15-dic recover_probe:
+ * flags 0xa0110, attr 0x1002000, attr2 4, 64 KiB alignment, begin 0xe000000000). Admitted when the same request without
+ * the flag and the address is one of the VA profiles (kind 2); alloc_extra_heap checks the address against the range. */
+static inline int heap_fixed_va_profile(const struct nvg_heap_alloc *a){
+    if(!(a->flags&NVG_NVOS32_FIXED_ADDRESS)||!(a->flags&0x80000u)||!a->offset)return 0;
+    struct nvg_heap_alloc b=*a;b.flags&=~NVG_NVOS32_FIXED_ADDRESS;b.offset=0;
+    return heap_extra_profile(&b)==2;
+}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a)||gl_phys_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_client_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
@@ -227,6 +238,9 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
          * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
          * OS descriptor's pages with the coherency it records for them. */
         if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
+        /* B5 (K1 15-dic recover_probe): the VA of an imported host-visible export (OPAQUE_FD of a 0x400d heap): the same
+         * family with the default physicality (0xa2800000: PAGE_SIZE_4KB|LOCATION_PCI|WRITE_BACK), which the ICD cannot know */
+        if(a->attr2==4&&a->attr==0xa2800000u)return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
@@ -257,7 +271,9 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     /* Stage 145: the VA of device-local memory RM placed noncontiguous (attr PAGE_SIZE_BIG|PHYSICALITY_NONCONTIGUOUS,
      * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. COMPR_ANY
      * (0x9002000) with the default ZBC (attr2 4): 16.5 MiB, K1 24H241 17:40, WindowServer; refused it spilled. */
-    if(a->flags==0xa0100u&&(a->attr==0x9000000u||a->attr==0x9002000u)&&(a->attr2==4||a->attr2==5||a->attr2==6)&&
+    /* B5 (K1 16-dic rebuild_core_probe): the exportable form of the same noncontiguous device-local memory (recover mode:
+     * every allocation is OPAQUE_FD exportable) maps with COMPR = REQUIRED (0x9001000), as 0x11001000 is to 0x11000000 */
+    if(a->flags==0xa0100u&&(a->attr==0x9000000u||a->attr==0x9002000u||a->attr==0x9001000u)&&(a->attr2==4||a->attr2==5||a->attr2==6)&&
        a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;

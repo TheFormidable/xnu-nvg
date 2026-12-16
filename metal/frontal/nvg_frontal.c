@@ -131,10 +131,32 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
         snprintf(why, why_len, "S3 pipeline context refused (pipeline binary entry points or the global key)"); goto fail;
     }
     nvg_s3_ctx_task_table(f->s3, caps->task_stage);   /* object functions: task donors that read the object layout's table */
+    /* B5: a rebuilt device's host-visible memory shows again at the app's old CPU addresses */
+    nvg_device_set_cpu_rebind(f->device, nvg_frontal_runtime_cpu_rebind(f->runtime));
+    {
+        int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
+        nvg_frontal_runtime_fd_ops(f->runtime, &fd_dup, &fd_close);
+        nvg_device_set_fd_ops(f->device, fd_dup, fd_close);
+    }
     return 0;
 fail:
     nvg_frontal_close(f);
     return -1;
+}
+
+int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
+{
+    snprintf(why, why_len, "ok");
+    if (!f || !f->device || !nvg_device_lost(f->device)) return 1;
+    if (f->ngx && nvg_ngx_started(f->ngx)) { snprintf(why, why_len, "DLSS (NGX) features live on the lost device"); return -1; }
+    const int r = nvg_device_rebuild(f->device, why, why_len);
+    if (r) return r < 0 ? -1 : 1;
+    if (nvg_s3_ctx_rebind(f->s3, nvg_device_vk(f->device), nvg_device_gdpa(f->device))) {
+        snprintf(why, why_len, "the S3 pipeline context could not move to the rebuilt device");
+        nvg_device_mark_lost(f->device);   /* pipelines would be made on the old VkDevice: never */
+        return -1;
+    }
+    return 0;
 }
 
 void nvg_frontal_close(struct nvg_frontal *f)

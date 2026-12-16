@@ -15,6 +15,7 @@
 #include <stdarg.h>
 #include "../../include/nvg_log.h"
 #include <unistd.h>
+#include <pthread.h>
 #include "nvg_frontal.h"
 #include "nvg_shader_cache.h"
 #include "builtin/nvg_vis_sum_air.h"
@@ -464,6 +465,20 @@ static void nvg_crash_log(void)
 }
 
 - (struct nvg_device *)core { return _core; }
+- (void)nvgRecoverIfLost
+{
+    if (!_core || !nvg_device_lost(_core)) return;
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    static char last[256];
+    pthread_mutex_lock(&mu);
+    char why[256];
+    NVGMTLCompileLock();   /* no pipeline is made on the S3 context while it moves to the new device */
+    const int r = nvg_frontal_recover(&_f, why, sizeof why);
+    NVGMTLCompileUnlock();
+    if (r == 0) { NVGMTLLog("device rebuilt after a GPU fault (generation %u)", nvg_device_generation(_core)); last[0] = 0; }
+    else if (r < 0 && strcmp(last, why)) { NVGMTLLog("device lost, not rebuilt: %s", why); snprintf(last, sizeof last, "%s", why); }
+    pthread_mutex_unlock(&mu);
+}
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
 - (struct nvg_s3_ctx *)s3 { return _f.s3; }
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }

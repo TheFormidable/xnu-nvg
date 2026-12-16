@@ -1154,6 +1154,124 @@ static void recycle(struct nvg_device *d, struct nvg_cq *q)
     nvg_device_collect(d);
 }
 
+/* B5: textures, views, a linear texture over a buffer and a sampler survive a device rebuild (own device, recover mode) */
+static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
+{
+    (void)q0;
+    char why[256];
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_textures", NULL, 0 };
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+    (void)d0;
+    if (!d || !d->recover) { printf("test_textures: rebuild skipped (%s)\n", d ? "no external memory fd" : why); if (d) nvg_device_destroy(d); return; }
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    CHECK(q != NULL);
+    if (!q) { nvg_device_destroy(d); return; }
+    struct nvg_texture *pt = mk(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 3, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE, NVG_STORAGE_PRIVATE));
+    struct nvg_texture *st = mk(d, desc2(NVG_TEX_2D_ARRAY, RGBA8, 8, 8, 1, 2, 3, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED));
+    struct nvg_buffer *lb = NULL, *out = NULL;
+    CHECK(nvg_buffer_create(d, 64 * 1024, NVG_STORAGE_SHARED, &lb) == 0);
+    CHECK(nvg_buffer_create(d, 16 * 16 * 4, NVG_STORAGE_SHARED, &out) == 0);
+    struct nvg_texture *v = NULL, *lt = NULL;
+    struct nvg_sampler *smp = NULL;
+    if (!pt || !st || !lb || !out) goto done;
+    uint32_t o0[3] = { 0, 0, 0 }, s4[3] = { 4, 4, 1 }, s8[3] = { 8, 8, 1 };
+    /* contents before the loss: Private through the GPU, Shared, a level and slice of a view */
+    uint32_t pix[16 * 16];
+    for (uint32_t y = 0; y < 8; y++) for (uint32_t x = 0; x < 8; x++) ((uint32_t *)out->contents)[y * 8 + x] = px(x, y, 0, 3);
+    {
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        nvg_blit_buffer_to_texture(c, out, 0, 32, 0, s8, pt, 0, 1, o0);
+        run(c);
+    }
+    for (uint32_t y = 0; y < 4; y++) for (uint32_t x = 0; x < 4; x++) pix[y * 4 + x] = px(x, y, 2, 7);
+    CHECK(nvg_texture_replace(d, st, 1, 2, o0, s4, pix, 4 * 4, 0, why, sizeof why) == 0);
+    CHECK(nvg_texture_create_view(d, st, RGBA8, NVG_TEX_2D, 1, 1, 2, 1, 0, &v, why, sizeof why) == 0 && v);
+    struct nvg_texture_desc ld = desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED);
+    const uint64_t al = nvg_texture_linear_alignment(d, RGBA8);
+    const uint64_t bpr = (16 * 4 + al - 1) / al * al;
+    int lr = nvg_texture_create_on_buffer(d, &ld, lb, 0, bpr, &lt, why, sizeof why);
+    if (lr) fprintf(stderr, "  rebuild linear: %s\n", why);
+    CHECK(lr == 0 && lt);
+    for (uint32_t y = 0; y < 16; y++) for (uint32_t x = 0; x < 16; x++) ((uint32_t *)lb->contents)[y * (bpr / 4) + x] = px(x, y, 0, 5);
+    VkSamplerCreateInfo sci = { .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR,
+                                .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT, .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                                .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT, .maxLod = 4 };
+    CHECK(nvg_sampler_create(d, &sci, &smp) == 0 && smp);
+    const uint64_t sid = smp ? smp->id : 0;
+    const VkImageView pview = pt->view;
+    const nvg_rid prid = pt->rid;
+    /* the loss and the rebuild */
+    nvg_pq_test_lose(nvg_device_queue(d));
+    const uint32_t gen = nvg_device_generation(d);
+    const int rb = nvg_device_rebuild(d, why, sizeof why);
+    printf("test_textures: rebuild %d (%s)\n", rb, why);
+    CHECK(rb == 0 && nvg_device_generation(d) == gen + 1);
+    if (rb) goto done;
+    CHECK(pt->rid == prid && pt->view);
+    (void)pview;
+    /* contents kept, objects usable on the new device */
+    uint32_t back[16 * 16];
+    int ok = 1;
+    {   /* the Private level the GPU wrote before the loss */
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        CHECK(c != NULL);
+        if (c) {
+            memset(out->contents, 0, 16 * 16 * 4);
+            nvg_blit_texture_to_buffer(c, pt, 0, 1, o0, s8, out, 0, 32, 0);
+            run(c);
+            for (uint32_t y = 0; y < 8; y++) for (uint32_t x = 0; x < 8; x++) ok &= ((const uint32_t *)out->contents)[y * 8 + x] == px(x, y, 0, 3);
+            CHECK(ok);
+        }
+    }
+    CHECK(nvg_texture_read(d, st, 1, 2, o0, s4, back, 4 * 4, 0, why, sizeof why) == 0);
+    ok = 1;
+    for (uint32_t y = 0; y < 4; y++) for (uint32_t x = 0; x < 4; x++) ok &= back[y * 4 + x] == px(x, y, 2, 7);
+    CHECK(ok);
+    roundtrip(d, st, 0, 1, o0, s4, 11);
+    if (v) {   /* the view reads its parent's level 1, slice 2 through the GPU */
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        CHECK(c != NULL);
+        if (c) {
+            memset(out->contents, 0, 16 * 16 * 4);
+            nvg_blit_texture_to_buffer(c, v, 0, 0, o0, s4, out, 0, 16, 0);
+            run(c);
+            ok = 1;
+            for (uint32_t y = 0; y < 4; y++) for (uint32_t x = 0; x < 4; x++) ok &= ((const uint32_t *)out->contents)[y * 4 + x] == px(x, y, 2, 7);
+            CHECK(ok);
+        }
+    }
+    if (lt) {   /* the linear texture still shows the buffer's bytes */
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        if (c) {
+            memset(out->contents, 0, 16 * 16 * 4);
+            nvg_blit_texture_to_buffer(c, lt, 0, 0, o0, s8, out, 0, 32, 0);
+            run(c);
+            ok = 1;
+            for (uint32_t y = 0; y < 8; y++) for (uint32_t x = 0; x < 8; x++) ok &= ((const uint32_t *)out->contents)[y * 8 + x] == px(x, y, 0, 5);
+            CHECK(ok);
+        }
+    }
+    if (smp) CHECK(smp->sampler && smp->id == sid);
+#ifdef TEST_WITH_ARGS
+    CHECK(nvg_args_heap_set(d) != VK_NULL_HANDLE && nvg_args_heap_info(d).ok);
+#endif
+    CHECK(nvg_device_rebuild(d, why, sizeof why) == 1);
+done:
+    if (smp) nvg_sampler_destroy(d, smp);
+    if (lt) nvg_texture_destroy(d, lt);
+    if (v) nvg_texture_destroy(d, v);
+    if (st) nvg_texture_destroy(d, st);
+    if (pt) nvg_texture_destroy(d, pt);
+    nvg_buffer_destroy(d, out);
+    nvg_buffer_destroy(d, lb);
+    nvg_device_collect(d);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+}
+
 int main(int argc, char **argv)
 {
     char why[256];
@@ -1180,7 +1298,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
-            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 } };
+            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "rebuild", rebuild } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);

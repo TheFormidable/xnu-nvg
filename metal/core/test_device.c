@@ -438,6 +438,106 @@ static void defer_after_commit_tests(struct nvg_device *d, struct nvg_cq *q)
     printf("defer after commit: %d of 200 released before their command buffer finished\n", early);
 }
 
+/* B5: a kernel whose module is made with each pipeline (on whatever device the kernel's is now) */
+static VkResult build_fresh(void *ctx, VkPipelineLayout layout, const uint32_t local[3], const uint32_t tg[NVG_TG_SLOTS], VkPipeline *out)
+{
+    struct build_ctx *b = ctx;
+    VkDevice dev = nvg_device_vk(b->d);
+    PFN_vkCreateShaderModule csm = (PFN_vkCreateShaderModule)nvg_device_gdpa(b->d)(dev, "vkCreateShaderModule");
+    PFN_vkDestroyShaderModule dsm = (PFN_vkDestroyShaderModule)nvg_device_gdpa(b->d)(dev, "vkDestroyShaderModule");
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof device_kernel_spv, device_kernel_spv };
+    if (csm(dev, &mi, NULL, &b->module)) return VK_ERROR_INITIALIZATION_FAILED;
+    VkResult r = build(ctx, layout, local, tg, out);
+    dsm(dev, b->module, NULL);
+    return r;
+}
+/* B5: after a loss the device is made again; buffers keep contents, CPU and GPU work goes on */
+static void rebuild_tests(const struct nvg_device_info *info0)
+{
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+    char why[256];
+    struct nvg_device_info info = *info0;
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+    if (!d || !d->recover) { printf("test_device: rebuild skipped (%s)\n", d ? "no external memory fd" : why); if (d) nvg_device_destroy(d); return; }
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    struct nvg_buffer *in = mk(d, 4096 * 4, NVG_STORAGE_SHARED), *priv = mk(d, 4096 * 4, NVG_STORAGE_PRIVATE),
+                      *out = mk(d, 4096 * 4, NVG_STORAGE_SHARED);
+    uint32_t *src = in->contents;
+    for (uint32_t i = 0; i < 4096; i++) src[i] = i * 3 + 5;
+    struct build_ctx bc = { d, VK_NULL_HANDLE, 0 };
+    struct nvg_kernel *k = nvg_kernel_create(d, build_fresh, &bc, 0);
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    CHECK(nvg_blit_copy_buffer(c, in, 0, priv, 0, 4096 * 4) == 0);
+    run(d, q, c);
+    struct nvg_cmd *held = nvg_cmd_create(d, q);   /* the app still holds a finished command buffer across the loss */
+    CHECK(nvg_blit_copy_buffer(held, in, 0, out, 0, 64) == 0);
+    struct nvg_cb *hcb = nvg_cmd_cb(held); nvg_cb_retain(hcb);
+    CHECK(nvg_cb_commit(hcb) == 0);
+    nvg_cb_wait_completed(hcb);
+    /* the loss */
+    nvg_pq_test_lose(nvg_device_queue(d));
+    struct nvg_cmd *lost = nvg_cmd_create(d, q);
+    CHECK(lost != NULL);
+    if (lost) {   /* recorded on the lost device: it ends in error, as a removed device's */
+        struct nvg_cb *lcb = nvg_cmd_cb(lost); nvg_cb_retain(lcb);
+        CHECK(nvg_cb_commit(lcb) == 0);
+        nvg_cmd_release(lost);
+        nvg_cb_wait_completed(lcb);
+        CHECK(nvg_cb_status(lcb) == NVG_CB_ERROR);
+        nvg_cb_release(lcb);
+    }
+    const uint32_t gen = nvg_device_generation(d);
+    const int rb = nvg_device_rebuild(d, why, sizeof why);
+    printf("test_device: rebuild %d (%s)\n", rb, why);
+    CHECK(rb == 0);
+    if (rb) { printf("test_device: rebuild failed, rest skipped\n"); return; }
+    CHECK(nvg_device_generation(d) == gen + 1 && !nvg_pq_lost(nvg_device_queue(d)));
+    CHECK(nvg_device_rebuild(d, why, sizeof why) == 1);   /* not lost: nothing to do */
+    /* CPU contents and the Private bytes the GPU wrote before the loss */
+    src = in->contents;
+    int good = 1;
+    for (uint32_t i = 0; i < 4096; i++) good &= src[i] == i * 3 + 5;
+    CHECK(good);
+    c = nvg_cmd_create(d, q);
+    CHECK(c != NULL);
+    if (c) {
+        CHECK(nvg_blit_copy_buffer(c, priv, 0, out, 0, 4096 * 4) == 0);
+        run(d, q, c);
+        uint32_t *o = out->contents;
+        good = 1;
+        for (uint32_t i = 0; i < 4096; i++) good &= o[i] == i * 3 + 5;
+        CHECK(good);
+    }
+    /* a kernel's variants are made again on the new device */
+    c = nvg_cmd_create(d, q);
+    if (c) {
+        nvg_compute_begin(c);
+        nvg_compute_set_kernel(c, k);
+        nvg_compute_set_buffer(c, 0, in, 0);
+        nvg_compute_set_buffer(c, 1, out, 0);
+        uint32_t m1[2] = { 2, 1 };
+        nvg_compute_set_bytes(c, 2, m1, sizeof m1);
+        nvg_compute_set_buffer(c, 3, NULL, 0);
+        uint32_t g64[3] = { 64, 1, 1 }, n16[3] = { 16, 1, 1 };
+        CHECK(nvg_compute_dispatch_groups(c, n16, g64) == 0);
+        nvg_compute_end(c);
+        run(d, q, c);
+        uint32_t *o = out->contents;
+        good = 1;
+        for (uint32_t i = 0; i < 1024; i++) good &= o[i] == (i * 3 + 5) * 2 + 1;
+        CHECK(good);
+        CHECK(bc.builds == 1);
+    }
+    nvg_cmd_release(held);
+    nvg_cb_release(hcb);
+    nvg_kernel_destroy(d, k);
+    nvg_buffer_destroy(d, in); nvg_buffer_destroy(d, priv); nvg_buffer_destroy(d, out);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+}
+
 int main(void)
 {
     regions();
@@ -500,6 +600,7 @@ int main(void)
     }
     nvg_device_destroy(d);
     CHECK(ext_destroyed == 1 && cmd_ext_made == 1 && cmd_ext_freed == 1);
+    rebuild_tests(&info);
     /* NVG_TESSELLATION=1: the graphics layout takes the control and evaluation stages (set 0's bands, the heap, the push range) where
      * the device has tessellationShader; the fixed layout stays as it was without it */
     {

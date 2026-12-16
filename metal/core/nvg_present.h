@@ -157,6 +157,9 @@ struct nvg_surface_texture {
     void *hbase;
     uint64_t hoff;                 /* the plane's first byte in hbuf */
     int hstate;
+    uint32_t mtype;                /* P1 texture: the memory type of its import (B5: imported again on a rebuilt device) */
+    VkDeviceMemory rb_old;         /* B5: the lost device's import, between detach and attach */
+    VkDeviceMemory rb_new_of;      /* B5, during attach: the old import this entry's new one replaces (shared imports) */
 };
 /* newTextureWithDescriptor:iosurface:plane:. Three routes, each only for a plane the one before refused, so a window's
  * texture is never nil for a reason of the plane's geometry or NVGA's grants (the reference driver's rule too: SkyLight aborts on

@@ -61,6 +61,28 @@ EXPORT int nvg_surface_vram_fd_v1(uint32_t surface, uint32_t plane, uint64_t byt
     int (*f)(uint32_t, uint32_t, uint64_t) = (int (*)(uint32_t, uint32_t, uint64_t))nvg_inproc_abi_symbol("nvg_guest_surface_token");
     return f ? f(surface, plane, bytes) : -1;
 }
+/* B5 (device rebuild): vfd.c nvg_vfd_cpu_rebind / nvg_vfd_cpu_unbind. 0 or an errno. */
+EXPORT int nvg_backend_cpu_rebind_v1(uint64_t old, uint64_t now, uint64_t bytes) {
+    if (nvg_inproc_load()) return 5;
+    int (*f)(uint64_t, uint64_t, uint64_t) = (int (*)(uint64_t, uint64_t, uint64_t))nvg_inproc_abi_symbol("nvg_vfd_cpu_rebind");
+    return f ? f(old, now, bytes) : 95;
+}
+EXPORT int nvg_backend_cpu_unbind_v1(uint64_t old, uint64_t bytes) {
+    if (nvg_inproc_load()) return 5;
+    int (*f)(uint64_t, uint64_t) = (int (*)(uint64_t, uint64_t))nvg_inproc_abi_symbol("nvg_vfd_cpu_unbind");
+    return f ? f(old, bytes) : 95;
+}
+/* B5: the ICD's descriptors are the facade's (guest_fd.c): dup and close them there, never with libc's */
+EXPORT int nvg_backend_fd_dup_v1(int fd) {
+    if (nvg_inproc_load()) return -1;
+    int (*f)(int) = (int (*)(int))nvg_inproc_abi_symbol("nvg_guest_dup_abi");
+    return f ? f(fd) : -1;
+}
+EXPORT int nvg_backend_fd_close_v1(int fd) {
+    if (nvg_inproc_load()) return -1;
+    int (*f)(int) = (int (*)(int))nvg_inproc_abi_symbol("nvg_guest_close");
+    return f ? f(fd) : -1;
+}
 EXPORT int nvg_surface_vram_close_v1(int fd) {
     if (nvg_inproc_load()) return -1;
     int (*f)(int) = (int (*)(int))nvg_inproc_abi_symbol("nvg_guest_close");
