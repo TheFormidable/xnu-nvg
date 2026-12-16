@@ -1,0 +1,1 @@
+/Users/ike/xnu-nvg-work/wt-diario/../vt-census/qt/iuno.mp4: 'avc1' 3840x2160 8-bit, software, 60 samples, 59 frames, 0 errors -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/final6-20261215-200926/50-mtl-sondas/iuno-sw.md5
