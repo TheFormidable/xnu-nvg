@@ -114,6 +114,11 @@ struct nvg_tess_desc {
 #define NVG_STENCIL_PUSH_WORD 7u    /* [[stencil]] export: the bit the draw writes (0: the first pass), air2nvvm kStencilPushWord */
 #define NVG_TESS_PUSH_SCALE   8u    /* the factor scale, float bits */
 #define NVG_TESS_PUSH_FACTORS 10u   /* the factor buffer's device address, low and high words (for a constant step, already the first entry) */
+/* an object function's address table: its device address, low and high words (air2nvvm --table-push). Set 3's table reaches
+ * the task stage wrong on the proprietary driver: with a dynamic uniform buffer in the task and another in the mesh stage
+ * the task reads the mesh's, and a plain one hangs the GPU once the layout's other sets are NVGMetal's (K1 rondas 45-53,
+ * research/nvvm_graphics/pb/task); push words reach it. Mesh and tessellation never share a pipeline, so the words are free. */
+#define NVG_OBJECT_PUSH_TABLE 10u
 #define NVG_RENDER_VIEWPORTS 16   /* Metal's most viewports and scissor rectangles */
 struct nvg_render_pipeline_desc {
     struct nvg_tess_desc tess;
