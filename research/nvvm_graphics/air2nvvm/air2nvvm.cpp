@@ -3224,9 +3224,17 @@ struct Records {
       add(m, false);
     }
   }
-  void sharedArray(uint32_t count, uint32_t elemTy, uint32_t elemSize) {
-    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | CLS_SHARED; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count; add(a, true);
-    Rec e = blank(); e[2] = USED | CLS_SHARED; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[34] = elemTy; add(e, false);
+  // task: the ICD's records of a task stage's shared block (ronda 55, otasksh: GLSL shared vec4[4] under the object
+  // layout) add the array's stride (w31) and the element's placement class 4 (w26: the task's ISBE storage, after the
+  // payload; the compiler places it, [0x80] there). Without them NVIDIA's compiler drops the block's stores and loads
+  // (ronda 54's mesh-object-tg drew nothing)
+  void sharedArray(uint32_t count, uint32_t elemTy, uint32_t elemSize, bool task = false) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | CLS_SHARED; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count;
+    if (task) a[31] = elemSize;
+    add(a, true);
+    Rec e = blank(); e[2] = USED | CLS_SHARED; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[34] = elemTy;
+    if (task) e[26] = 4;
+    add(e, false);
   }
   // a task payload (object/mesh [[payload]]): NVIDIA's records of a uint[N] taskPayloadSharedEXT (pb37, CPU lowerings
   // of task and mesh): the threadgroup array's two records with class 0 and word 3 = 0x80 (the payload storage). The
@@ -3283,7 +3291,9 @@ static Records records(const std::vector<Res> &res, const std::string &stage) {
     else if (k == "shared" || k == "payload") {
       uint32_t unit = x.comp == "u8" ? 1 : x.comp == "u16" ? 2 : 4;
       if (x.bytes % unit) fail("resource", "GLVC record: threadgroup block " + x.glob + " is not whole units");
-      (r.*(k == "shared" ? &Records::sharedArray : &Records::payloadArray))(x.bytes / unit, unit == 1 ? 0x09 : unit == 2 ? 0x11 : TY_U32, unit);
+      uint32_t ty = unit == 1 ? 0x09 : unit == 2 ? 0x11 : TY_U32;
+      if (k == "shared") r.sharedArray(x.bytes / unit, ty, unit, stage == "object");
+      else r.payloadArray(x.bytes / unit, ty, unit);
     } else fail("resource", "GLVC record: resource kind " + k);
   }
   return r;
@@ -3423,6 +3433,15 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
   uint64_t h0 = 0, h1 = 0; for (int i = 0; i < 8; ++i) { h0 = h0 << 8 | d[i]; h1 = h1 << 8 | d[8 + i]; }
   uint32_t shared = 0;
   for (const Rec &w : r.recs) if ((w[2] & 0xffff) == 0 && (w[2] & CLS_SHARED) && (w[2] & VAR) && w[1] == 2) shared += w[22];
+  if (shared && model == 5267) {
+    // a task stage's shared block lives in its ISBE storage after the payload: the ICD's totalSharedMemory for otasksh
+    // (ronda 55: 64-byte block, 20-byte payload) is 0x80, also the NVuc header's word at 0x32. Until more points are
+    // measured (otasksh2/3), the larger of the two readings that give 0x80 there: the block rounded to 128 bytes, or
+    // the payload rounded to 64 plus the block (more is only more storage reserved)
+    uint32_t pay = 0;
+    for (const Rec &w : r.recs) if ((w[2] & VAR) && w[3] == 0x80 && (w[2] & 0xffff) == 0 && !(w[2] & CLS_SHARED)) pay += w[22];
+    shared = std::max((shared + 127) / 128 * 128, (pay + 63) / 64 * 64 + shared);
+  }
   for (const char *s : {"dp", "cgopts"}) {
     size_t ta, tz, oa, oz;
     if (!section(dt, s, ta, tz)) fail("stage", std::string("device template has no ") + s);
