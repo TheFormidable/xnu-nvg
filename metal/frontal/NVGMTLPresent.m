@@ -23,6 +23,7 @@
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurfaceRef.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <errno.h>
 #include <os/lock.h>
 #include <stdatomic.h>
@@ -522,6 +523,15 @@ static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fi
 @implementation NVGMTLCommandBuffer (Present)
 - (void)nvgPresent:(id<MTLDrawable>)drawable with:(void (^)(void))present
 {
+    /* M20: a drawable the app made itself (not a CAMetalDrawable) may call the scheduled-present handler it stores from
+     * -present without checking it (Parallels' AsyncDrawable, as the driver of reference found): such a drawable that
+     * answers the selector gets an empty handler first. A CAMetalDrawable keeps its own path. */
+    static Protocol *ca_drawable;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ ca_drawable = NSProtocolFromString(@"CAMetalDrawable"); });
+    SEL scheduled = sel_registerName("addPresentScheduledHandler:");
+    if (!(ca_drawable && [(id)drawable conformsToProtocol:ca_drawable]) && [(id)drawable respondsToSelector:scheduled])
+        ((void (*)(id, SEL, void (^)(id<MTLDrawable>)))objc_msgSend)(drawable, scheduled, ^(id<MTLDrawable> d) { (void)d; });
 #ifdef NVGMTL_HAVE_TEXTURES
     id tex = [(id)drawable respondsToSelector:@selector(texture)] ? [(id)drawable texture] : nil;
     struct nvg_cmd *c = [self cmd];
