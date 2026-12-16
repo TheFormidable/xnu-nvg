@@ -526,7 +526,7 @@ static VkResult VKAPI_CALL w_GetPhysicalDevicePresentRectanglesKHR(VkPhysicalDev
 }
 
 /* ---- dispatch ------------------------------------------------------------------------------------------------------- */
-#define W(name) { #name, (PFN_vkVoidFunction)w_##name }
+#define W(name) { "vk" #name, (PFN_vkVoidFunction)w_##name }
 struct entry { const char *name; PFN_vkVoidFunction fn; };
 static const struct entry dev_entries[] = {
     { "vkGetDeviceProcAddr", (PFN_vkVoidFunction)w_GetDeviceProcAddr }, { "vkDestroyDevice", (PFN_vkVoidFunction)w_DestroyDevice },
