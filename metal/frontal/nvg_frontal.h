@@ -54,4 +54,6 @@ void nvg_frontal_runtime_close(void *runtime);
 void *nvg_frontal_runtime_symbol(void *runtime, const char *name);   /* nvg_runtime_backend_symbol */
 typedef int (*nvg_frontal_cpu_rebind_fn)(uint64_t old, uint64_t now, uint64_t bytes);
 nvg_frontal_cpu_rebind_fn nvg_frontal_runtime_cpu_rebind(void *runtime);
+/* B5: dup and close of the ICD's descriptors (the facade's table); both NULL with an older runtime */
+void nvg_frontal_runtime_fd_ops(void *runtime, int (**dup_fn)(int), int (**close_fn)(int));
 #endif

@@ -62,6 +62,8 @@ int nvg_device_lost(struct nvg_device *d);
 void nvg_device_mark_lost(struct nvg_device *d);
 int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len);
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t old, uint64_t now, uint64_t bytes));
+/* dup and close of the ICD's memory descriptors (a facade keeps them in its own table); NULL: libc's */
+void nvg_device_set_fd_ops(struct nvg_device *d, int (*dup_fn)(int fd), int (*close_fn)(int fd));
 uint32_t nvg_device_generation(const struct nvg_device *d);
 /* Waits for the GPU, then frees everything. Buffers, kernels and command buffers must be gone. */
 void nvg_device_destroy(struct nvg_device *d);

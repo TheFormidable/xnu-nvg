@@ -139,6 +139,10 @@ typedef struct nvg_rebuild_entry {
     nvg_header h;
     int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
     int (*cpu_unbind)(uint64_t old, uint64_t bytes);
+    /* the ICD's descriptors (vkGetMemoryFdKHR) live in the facade's table, not the process's: their dup and close.
+     * dup: the new descriptor or -1; close: 0 or -1. Added at the end: filled only when h.size covers them. */
+    int (*fd_dup)(int fd);
+    int (*fd_close)(int fd);
 } nvg_rebuild_entry;
 nvg_result nvg_runtime_rebuild(nvg_runtime *rt, nvg_rebuild_entry *out);
 /* NVIDIA's own EGL/GL (NVGGL): the EGL vendor entry point of libEGL_nvidia from the runtime's ELF closure, typed as

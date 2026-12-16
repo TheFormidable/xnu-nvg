@@ -237,10 +237,15 @@ EXPORT nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out) {
 }
 
 EXPORT nvg_result nvg_runtime_rebuild(nvg_runtime *rt, nvg_rebuild_entry *out) {
-    if (!rt || !header_ok(out, NVG_STRUCT_REBUILD_ENTRY, sizeof *out)) return -EINVAL;
+    if (!rt || !header_ok(out, NVG_STRUCT_REBUILD_ENTRY, offsetof(nvg_rebuild_entry, fd_dup))) return -EINVAL;
     out->cpu_rebind = (int (*)(uint64_t, uint64_t, uint64_t))dlsym(rt->lib, "nvg_backend_cpu_rebind_v1");
     out->cpu_unbind = (int (*)(uint64_t, uint64_t))dlsym(rt->lib, "nvg_backend_cpu_unbind_v1");
     if (!out->cpu_rebind || !out->cpu_unbind) return fail(rt, NVG_E_UNSUPPORTED, "the facade does not export the rebuild entry points%s", NULL);
+    if (out->h.size >= sizeof *out) {
+        out->fd_dup = (int (*)(int))dlsym(rt->lib, "nvg_backend_fd_dup_v1");
+        out->fd_close = (int (*)(int))dlsym(rt->lib, "nvg_backend_fd_close_v1");
+        if (!out->fd_dup || !out->fd_close) return fail(rt, NVG_E_UNSUPPORTED, "the facade does not export the rebuild entry points%s", NULL);
+    }
     return NVG_OK;
 }
 
