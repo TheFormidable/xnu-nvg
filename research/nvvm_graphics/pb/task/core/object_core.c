@@ -56,9 +56,10 @@ static VkResult build_obj(void *ctx, const VkGraphicsPipelineCreateInfo *ci, con
     return r;
 }
 
+static VkDescriptorSetLayout raw_l3;
 #define G(n) PFN_vk##n n = (PFN_vk##n)nvg_device_gdpa(D)(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
 /* raw: NVGMetal's layouts, everything else plain Vulkan */
-static int raw_draw(struct obj_ctx *oc)
+static int raw_draw(struct obj_ctx *oc, const char *var)
 {
     VkDevice dev = nvg_device_vk(D);
     G(CreateDescriptorPool) G(AllocateDescriptorSets) G(UpdateDescriptorSets) G(CreateCommandPool) G(AllocateCommandBuffers)
@@ -69,6 +70,37 @@ static int raw_draw(struct obj_ctx *oc)
     const VkDescriptorSetLayoutCreateInfo *os[4]; const VkPushConstantRange *op = NULL;
     VkPipelineLayout ol = nvg_device_object_layout(D, os, &op);
     if (!ol) FAIL("no object layout");
+    /* raw3<parts>: set 3 rebuilt here from NVGMetal's bindings: m = only the table; t textures, s samplers, i storage images
+     * (each with the table); p = all of them as plain types (no mutable lists); the rest of the layout is NVGMetal's */
+    static VkDescriptorSetLayoutBinding nb[400]; static VkMutableDescriptorTypeListEXT nml[400];
+    static VkMutableDescriptorTypeCreateInfoEXT nmi; static VkDescriptorSetLayoutCreateInfo n3;
+    if (!strncmp(var, "raw3", 4)) {
+        const char *f = var + 4;
+        const int plain = strchr(f, 'p') != NULL, all = plain && !strpbrk(f, "mtsi");
+        const VkMutableDescriptorTypeCreateInfoEXT *m = os[3]->pNext;
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < os[3]->bindingCount; i++) {
+            VkDescriptorSetLayoutBinding b = os[3]->pBindings[i];
+            const VkMutableDescriptorTypeListEXT *l = b.descriptorType == VK_DESCRIPTOR_TYPE_MUTABLE_EXT && m ? &m->pMutableDescriptorTypeLists[i] : NULL;
+            const VkDescriptorType base = l ? l->pDescriptorTypes[0] : b.descriptorType;
+            int keep = b.binding == 640 || all || (strchr(f, 't') && base == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) ||
+                       (strchr(f, 's') && base == VK_DESCRIPTOR_TYPE_SAMPLER) || (strchr(f, 'i') && base == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE);
+            if (!keep) continue;
+            if (plain) b.descriptorType = base;
+            nml[n] = !plain && l ? *l : (VkMutableDescriptorTypeListEXT){ 0, NULL };
+            nb[n++] = b;
+        }
+        nmi = (VkMutableDescriptorTypeCreateInfoEXT){ VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, NULL, n, nml };
+        n3 = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, m && !plain ? &nmi : NULL, 0, n, nb };
+        G(CreateDescriptorSetLayout) G(CreatePipelineLayout)
+        VkDescriptorSetLayout l3, sets[4] = { nvg_device_set_layout(D, NVG_LAYOUT_VERTEX), nvg_device_set_layout(D, NVG_LAYOUT_FRAGMENT),
+                                              nvg_device_heap_layout(D), VK_NULL_HANDLE };
+        if (CreateDescriptorSetLayout(dev, &n3, NULL, &l3)) FAIL("set 3 layout");
+        sets[3] = l3;
+        VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, sets, 1, op };
+        if (CreatePipelineLayout(dev, &plci, NULL, &ol)) FAIL("pipeline layout");
+        os[3] = &n3; raw_l3 = l3;
+    }
     VkDescriptorType t3 = VK_DESCRIPTOR_TYPE_MAX_ENUM, t0 = VK_DESCRIPTOR_TYPE_MAX_ENUM;
     for (uint32_t i = 0; i < os[3]->bindingCount; i++) if (os[3]->pBindings[i].binding == 640) t3 = os[3]->pBindings[i].descriptorType;
     for (uint32_t i = 0; i < os[0]->bindingCount; i++) if (os[0]->pBindings[i].binding == 640) t0 = os[0]->pBindings[i].descriptorType;
@@ -76,7 +108,7 @@ static int raw_draw(struct obj_ctx *oc)
     /* the pool: the layouts' own pNext (mutable lists) work for the pool sizes as NVGMetal's pools do */
     VkDescriptorPoolSize ps[8]; uint32_t nps = 0;
     VkMutableDescriptorTypeListEXT ml[8]; memset(ml, 0, sizeof ml);
-    const VkMutableDescriptorTypeCreateInfoEXT *lm = os[3]->pNext;
+    const VkMutableDescriptorTypeCreateInfoEXT *lm = os[0]->pNext ? os[0]->pNext : os[3]->pNext;
     for (int s = 0; s < 4; s += 3)
         for (uint32_t i = 0; i < os[s]->bindingCount; i++) {
             const VkDescriptorSetLayoutBinding *b = &os[s]->pBindings[i];
@@ -92,7 +124,7 @@ static int raw_draw(struct obj_ctx *oc)
     VkDescriptorPoolCreateInfo dpci = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, lm ? &pm : NULL, 0, 2, nps, ps };
     VkDescriptorPool dp; VkResult r;
     if ((r = CreateDescriptorPool(dev, &dpci, NULL, &dp))) FAIL("pool %d", r);
-    VkDescriptorSetLayout sl[2] = { nvg_device_set_layout(D, NVG_LAYOUT_VERTEX), nvg_device_set_layout(D, NVG_LAYOUT_OBJECT) };
+    VkDescriptorSetLayout sl[2] = { nvg_device_set_layout(D, NVG_LAYOUT_VERTEX), raw_l3 ? raw_l3 : nvg_device_set_layout(D, NVG_LAYOUT_OBJECT) };
     VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dp, 2, sl };
     VkDescriptorSet ds[2]; if ((r = AllocateDescriptorSets(dev, &dsai, ds))) FAIL("sets %d", r);
     struct nvg_buffer *out = NULL, *in = NULL, *in0 = NULL, *tab = NULL;
@@ -153,7 +185,7 @@ static int raw_draw(struct obj_ctx *oc)
     const uint32_t *o = out->contents;
     int ok = o[0] == 0xC0DE0005u && o[1] == 0xC0DE0005u && o[2] == 0;
     printf("OBJCORE raw out %08x %08x %08x (want c0de0005 c0de0005 0; 9 = set 0's)\n", o[0], o[1], o[2]);
-    printf("OBJCORE %s raw\n", ok ? "PASS" : "FAIL");
+    printf("OBJCORE %s %s\n", ok ? "PASS" : "FAIL", var);
     return ok ? 0 : 1;
 }
 
@@ -163,7 +195,7 @@ int main(int argc, char **argv)
     if (argc < 3) { printf("usage: object_core <ICD library> <table|const|table0>\n"); return 2; }
     var = argv[2];
     const int tconst = !strcmp(var, "const"), t0 = !strcmp(var, "table0");
-    const int raw = !strcmp(var, "raw");
+    const int raw = !strncmp(var, "raw", 3);
     if (!tconst && !t0 && !raw && strcmp(var, "table")) FAIL("unknown variant");
     void *h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!h) FAIL("dlopen %s", dlerror());
@@ -187,7 +219,7 @@ int main(int argc, char **argv)
         tconst ? sizeof oc_const_task_spv : sizeof oc_table_task_spv, tconst ? oc_const_task_spv : oc_table_task_spv };
     VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof oc_mesh_mesh_spv, oc_mesh_mesh_spv };
     if (csm(nvg_device_vk(D), &ti, NULL, &oc.task) || csm(nvg_device_vk(D), &mi, NULL, &oc.mesh)) FAIL("shader modules");
-    if (raw) return raw_draw(&oc);
+    if (raw) return raw_draw(&oc, var);
     struct nvg_render_pipeline_desc pd;
     memset(&pd, 0, sizeof pd);
     pd.samples = 1; pd.rasterization = 0; pd.has_fragment = 0; pd.mesh = 1; pd.object = 1;
