@@ -64,7 +64,7 @@ static int raw_draw(struct obj_ctx *oc, const char *var)
     VkDevice dev = nvg_device_vk(D);
     G(CreateDescriptorPool) G(AllocateDescriptorSets) G(UpdateDescriptorSets) G(CreateCommandPool) G(AllocateCommandBuffers)
     G(BeginCommandBuffer) G(EndCommandBuffer) G(CmdBindPipeline) G(CmdBindDescriptorSets) G(CmdPipelineBarrier) G(CreateFence)
-    G(WaitForFences) G(QueueSubmit) G(GetDeviceQueue) G(CmdBeginRendering) G(CmdEndRendering)
+    G(WaitForFences) G(QueueSubmit) G(GetDeviceQueue) G(CmdBeginRendering) G(CmdEndRendering) G(CmdPushConstants)
     PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT)nvg_device_gdpa(D)(dev, "vkCmdDrawMeshTasksEXT");
     if (!CmdDrawMeshTasksEXT) FAIL("missing vkCmdDrawMeshTasksEXT");
     const VkDescriptorSetLayoutCreateInfo *os[4]; const VkPushConstantRange *op = NULL;
@@ -184,6 +184,10 @@ static int raw_draw(struct obj_ctx *oc, const char *var)
     CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, ol, 0, 1, &ds[0], t0 == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, &d0);
     CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, ol, 3, 1, &ds[1], t3 == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, &d3);
     if (t0 != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) FAIL("set 0 table not dynamic");
+    if (!strcmp(var, "rawpush")) {
+        const uint64_t ta = tab->address + 768;
+        CmdPushConstants(cmd, ol, op->stageFlags, 40, 8, &ta);
+    }
     CmdDrawMeshTasksEXT(cmd, 1, 1, 1);
     CmdEndRendering(cmd);
     VkMemoryBarrier hb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
@@ -228,8 +232,10 @@ int main(int argc, char **argv)
     if (!Q) FAIL("queue %d", vr);
     PFN_vkCreateShaderModule csm = (PFN_vkCreateShaderModule)nvg_device_gdpa(D)(nvg_device_vk(D), "vkCreateShaderModule");
     struct obj_ctx oc = { 0 };
+    const int tpush = !strcmp(var, "rawpush");   /* raw with the task's table address in push bytes 40-47 (oc_push.task) */
     VkShaderModuleCreateInfo ti = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0,
-        tconst ? sizeof oc_const_task_spv : sizeof oc_table_task_spv, tconst ? oc_const_task_spv : oc_table_task_spv };
+        tconst ? sizeof oc_const_task_spv : tpush ? sizeof oc_push_task_spv : sizeof oc_table_task_spv,
+        tconst ? oc_const_task_spv : tpush ? oc_push_task_spv : oc_table_task_spv };
     VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof oc_mesh_mesh_spv, oc_mesh_mesh_spv };
     if (csm(nvg_device_vk(D), &ti, NULL, &oc.task) || csm(nvg_device_vk(D), &mi, NULL, &oc.mesh)) FAIL("shader modules");
     if (raw) return raw_draw(&oc, var);
