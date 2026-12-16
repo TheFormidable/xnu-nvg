@@ -263,7 +263,7 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     return 0;
 }
 /* B2: <name>.nvgx, a Mach-O whose __TEXT,__nvg_elf section is the module's ELF byte for byte (page aligned), signed
- * (codesign). 0 with the ELF's bytes in *elf/*elfn and the signature registered with the kernel (F_ADDFILESIGS_RETURN);
+ * (codesign). 0 with the ELF's bytes in *elf and *elfn and the signature registered with the kernel (F_ADDFILESIGS_RETURN);
  * 1 when there is no wrapper; -1 when there is one that cannot be used (its reason noted: the plain ELF is used). */
 static int wrapper_open(struct module *m, const char *dir, const unsigned char **elf, size_t *elfn) {
     char path[PATH_MAX];
@@ -301,7 +301,7 @@ static int wrapper_open(struct module *m, const char *dir, const unsigned char *
     if (!why && (!sn || so % 4096 || so + sn > len)) why = "no page-aligned __TEXT,__nvg_elf";
     if (!why && (!csn || cso + csn > len)) why = "not signed (no LC_CODE_SIGNATURE)";
     if (!why) {
-        fsignatures_t fs = { 0, (void *)(uintptr_t)cso, (size_t)csn };
+        fsignatures_t fs = { .fs_file_start = 0, .fs_blob_start = (void *)(uintptr_t)cso, .fs_blob_size = (size_t)csn };
         if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) why = strerror(errno);
     }
     if (why) { munmap((void *)raw, len); close(fd); note("%s.nvgx: %s: plain ELF", m->name, why); return -1; }
