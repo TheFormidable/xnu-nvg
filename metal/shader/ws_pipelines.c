@@ -16,6 +16,7 @@
  *         R <id> <vertex air> <vertex entry> <vertex fc> <fragment air> <fragment entry> <fragment fc> <render state>
  *       render state: "<MTLPixelFormat>:<blend 0|1>[,<format>:<blend>...]" (blend 1: Metal's premultiplied source over,
  *       one / one minus source alpha, add, as CoreAnimation composites); every attachment writes all channels.
+ *         S <id> <air> <entry> <fc> <vertex|fragment>   one stage alone, to its NVuc (no pair to make a pipeline with)
  *       one result per job on stdout: "<id>\tOK\t<detail>" or "<id>\tFAIL\t<stage>\t<reason>"
  *   ws_pipelines run ... <dump dir> < jobs
  *       the same, and for each job that fails after its stages compiled (S3 state or blob), each stage's NVuc and GLVC
@@ -236,6 +237,24 @@ static int run(int argc, char **argv)
                 nvg_shader_stage_free(&vs); nvg_shader_stage_free(&fs);
             }
             free(va); free(fa);
+        } else if (!strcmp(f[0], "S") && nf >= 6) {
+            /* one render stage alone (a library with a lone vertex or fragment function: Dawn, SPIRV-Cross, ANGLE): the
+             * stage as the plan compiles it, to its NVuc, BGRA8 with blending for a fragment, every vertex output live */
+            size_t an = 0; uint8_t *air = slurp(f[2], &an);
+            struct nvg_render_state rs;
+            if (!air || render_state("80:1", &rs)) { printf("%s\tFAIL\tinput\tread %s\n", f[1], f[2]); free(air); fflush(stdout); continue; }
+            const char *a[2]; int na = fc_args(f[4], a);
+            struct nvg_shader_fn fn = { air, an, f[3], { 0, 0, 0 }, na, a };
+            const int frag = !strcmp(f[5], "fragment");
+            struct nvg_shader_stage st; memset(&st, 0, sizeof st);
+            int r = nvg_shader_stage_nvuc(s, &fn, frag ? AIR2NVVM_FRAGMENT : AIR2NVVM_VERTEX, &rs, NULL, NULL, &st);
+            if (r) { char *e = st.error ? strdup(st.error) : NULL; if (e) one_line(e); printf("%s\tFAIL\tstage\t%s\n", f[1], e ? e : "?"); free(e); }
+            else {
+                struct nvg_s3_mem m; int mr = nvg_s3_nvuc_memory(st.nvuc, st.nvuc_len, &m);
+                printf("%s\tOK\t%s alone: nvuc %zu memory %d%s\n", f[1], f[5], st.nvuc_len, mr, mr == 0 && m.unknown_op ? " (an unknown opcode, taken as touching memory)" : "");
+            }
+            nvg_shader_stage_free(&st);
+            free(air);
         } else printf("%s\tFAIL\tinput\tunknown job %s\n", f[1], f[0]);
         free(err);
         fflush(stdout);

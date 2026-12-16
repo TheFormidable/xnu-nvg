@@ -172,6 +172,17 @@ for v in verts:
             jid = 'v:%s:%s+%s:%s' % (v[0], v[2], fr[2], vn)
             add(jid, 'R\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t80:1\n' % (jid, v[3], v[2], fc_text(v[4], assign), fr[3], fr[2], fc_text(fr[4], assign)),
                 v[0], v[2], '%s with %s' % (vn, fr[2]))
+# 3. what has no pair at all (a library holding one vertex or one fragment: Dawn, SPIRV-Cross, ANGLE): the stage alone
+for fr in frags:
+    if candidates(fr): continue
+    for vn, assign in variants(fr[4]):
+        jid = 's:%s:%s:%s' % (fr[0], fr[2], vn)
+        add(jid, 'S\t%s\t%s\t%s\t%s\tfragment\n' % (jid, fr[3], fr[2], fc_text(fr[4], assign)), fr[0], fr[2], vn + ', alone')
+for v in verts:
+    if v[2] + '@' + v[0] in paired_verts or any(f[0] == v[0] and prec(f[2]) == prec(v[2]) for f in frags): continue
+    for vn, assign in variants(v[4]):
+        jid = 's:%s:%s:%s' % (v[0], v[2], vn)
+        add(jid, 'S\t%s\t%s\t%s\t%s\tvertex\n' % (jid, v[3], v[2], fc_text(v[4], assign)), v[0], v[2], vn + ', alone')
 res = run_jobs(jobs)
 
 with open(OUT + '/results.tsv', 'w') as t:
