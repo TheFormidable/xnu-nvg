@@ -1,0 +1,10 @@
+inicio 2026-12-15 19:47:45 commit 4d75bddd
+cerrojo tomado 19:47:45
+apps_shaders: ws_pipelines build failed
+In file included from /Users/ike/xnu-nvg-work/wt-vissum/metal/shader/ws_pipelines.c:31:
+/Users/ike/xnu-nvg-work/wt-vissum/metal/shader/nvg_shader.h:27:10: fatal error: 'vulkan/vulkan.h' file not found
+   27 | #include <vulkan/vulkan.h>
+      |          ^~~~~~~~~~~~~~~~~
+1 error generated.
+apps rc=2
+cerrojo soltado 19:47:46
