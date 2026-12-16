@@ -50,7 +50,7 @@ efi_find() {
   dev=$(diskutil list "$root" | awk '$2 == "EFI" {print $NF; exit}')
   [ -n "$dev" ] || return 1
   v=$(diskutil info "$dev" | sed -n 's/^ *Mount Point: *//p')
-  if [ -z "$v" ]; then diskutil mount readOnly "$dev" >/dev/null 2>&1 || diskutil mount "$dev" >/dev/null 2>&1 || return 1
+  if [ -z "$v" ]; then diskutil mount readOnly "$dev" >/dev/null 2>&1 || diskutil mount "$dev" >/dev/null 2>&1 || { EFIDEV=$dev; return 4; }
     v=$(diskutil info "$dev" | sed -n 's/^ *Mount Point: *//p'); fi
   [ "$(diskutil info "$dev" | sed -n 's/^ *Device Location: *//p')" = Internal ] || return 2
   [ -f "$v/EFI/OC/OpenCore.efi" ] && [ -f "$v/EFI/OC/config.plist" ] || return 3
@@ -118,6 +118,7 @@ plan)
          $PB -c "Set :NVRAM:Add:$G:boot-args $(new_args)" "$O/config-xnvg.plist" && plutil -lint "$O/config-xnvg.plist" >/dev/null && echo "config-xnvg.plist: $O (lint ok)";;
       2) echo "STOP for instalar: the EFI partition of the start disk is not internal";;
       3) echo "STOP for instalar: no OpenCore on the start disk's EFI ($EFIDEV)";;
+      4) echo "internal EFI $EFIDEV not mounted: mounting it (read-only) needs sudo; run: sudo $0 plan $DIR";;
       *) echo "STOP for instalar: no EFI partition found for the start disk";;
     esac
     echo "collection now: $( [ -f "$KC" ] && ids_of "$KC" | tr '\n' ' ')"
