@@ -24,12 +24,7 @@ while read -r v f; do
   sleep 3
 done <<'L'
 const -
-table0 -
 table -
-table v+t
-table0 v+t
-const v+t
-table o+m
-table v+t,o+m
+raw -
 L
 guard_end "$D/env.txt" || exit 10
