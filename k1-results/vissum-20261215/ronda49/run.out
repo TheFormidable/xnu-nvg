@@ -1,0 +1,13 @@
+PAIR PASS dp-s3 code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-B code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-F code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-H code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-X code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-V code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-P code 5 out c0de0005 c0de0005 00000000
+PAIR PASS dp-s3-BFHXVP code 5 out c0de0005 c0de0005 00000000
+PAIR FAIL dd-s3-BFHXVP code 9 out c0de0009 c0de0009 00000000
+PAIR FAIL pd-s3-BFHXVP code 0 out 00000000 00000000 00000000
+WindowServer before: 159 Tue Dec 15 16:36:01 2026    
+WindowServer after:  159 Tue Dec 15 16:36:01 2026    
+guard clean
