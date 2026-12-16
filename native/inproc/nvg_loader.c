@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <mach-o/loader.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -49,6 +50,10 @@ struct module {
     struct expo *exp; size_t nexp, capexp;
     struct prov_entry vexp[8]; unsigned nvexp;   /* optional module only: names it resolves with dlvsym (V lines) */
     unsigned char *base;
+    /* B2: the module's ELF inside a signed Mach-O (<name>.nvgx, tools/nvg_elfsign.sh): its executable ranges are then
+     * mapped from that file, whose pages the kernel checks against the signature, instead of anonymous memory made
+     * executable (refused with AMFI on in hardened and platform processes). wfd -1: plain ELF. */
+    int wfd; uint64_t woff; const unsigned char *wraw; size_t wlen;
 };
 struct provider { unsigned slot; char name[32]; struct prov_entry *e; size_t n, cap; };
 
@@ -257,11 +262,104 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     if (data) { *data = p; *len = (size_t)st.st_size; } else munmap(p, (size_t)st.st_size);
     return 0;
 }
+/* B2: <name>.nvgx, a Mach-O whose __TEXT,__nvg_elf section is the module's ELF byte for byte (page aligned), signed
+ * (codesign). 0 with the ELF's bytes in *elf and *elfn and the signature registered with the kernel (F_ADDFILESIGS_RETURN);
+ * 1 when there is no wrapper; -1 when there is one that cannot be used (its reason noted: the plain ELF is used). */
+static int wrapper_open(struct module *m, const char *dir, const unsigned char **elf, size_t *elfn) {
+    char path[PATH_MAX];
+    const char *off = getenv("NVG_ELF_SIGNED");
+    m->wfd = -1;
+    if (off && !strcmp(off, "0")) return 1;
+    if (snprintf(path, sizeof path, "%s/%s.nvgx", dir, m->name) >= (int)sizeof path) return 1;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 1;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < (off_t)sizeof(struct mach_header_64) || st.st_size > (640ll << 20)) {
+        close(fd); note("%s.nvgx: not a regular file of a sane size: plain ELF", m->name); return -1;
+    }
+    size_t len = (size_t)st.st_size;
+    const unsigned char *raw = mmap(NULL, len, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (raw == MAP_FAILED) { close(fd); note("%s.nvgx: map: %s: plain ELF", m->name, strerror(errno)); return -1; }
+    const struct mach_header_64 *h = (const void *)raw;
+    uint64_t so = 0, sn = 0, cso = 0, csn = 0;
+    const char *why = NULL;
+    if (h->magic != MH_MAGIC_64 || h->cputype != CPU_TYPE_X86_64 || sizeof *h + (uint64_t)h->sizeofcmds > len) why = "not an x86_64 Mach-O";
+    for (uint32_t i = 0, at = sizeof *h; !why && i < h->ncmds; i++) {
+        const struct load_command *lc = (const void *)(raw + at);
+        if (at + 8ull > sizeof *h + h->sizeofcmds || lc->cmdsize < 8 || at + (uint64_t)lc->cmdsize > sizeof *h + h->sizeofcmds) { why = "load commands"; break; }
+        if (lc->cmd == LC_SEGMENT_64 && lc->cmdsize >= sizeof(struct segment_command_64)) {
+            const struct segment_command_64 *sg = (const void *)lc;
+            const struct section_64 *sc = (const void *)(sg + 1);
+            for (uint32_t k = 0; k < sg->nsects && (uint64_t)(k + 1) * sizeof *sc + sizeof *sg <= lc->cmdsize; k++)
+                if (!strncmp(sc[k].sectname, "__nvg_elf", 16) && !strncmp(sc[k].segname, "__TEXT", 16)) { so = sc[k].offset; sn = sc[k].size; }
+        } else if (lc->cmd == LC_CODE_SIGNATURE && lc->cmdsize >= sizeof(struct linkedit_data_command)) {
+            const struct linkedit_data_command *cs = (const void *)lc;
+            cso = cs->dataoff; csn = cs->datasize;
+        }
+        at += lc->cmdsize;
+    }
+    if (!why && (!sn || so % 4096 || so + sn > len)) why = "no page-aligned __TEXT,__nvg_elf";
+    if (!why && (!csn || cso + csn > len)) why = "not signed (no LC_CODE_SIGNATURE)";
+    if (!why) {
+        fsignatures_t fs = { .fs_file_start = 0, .fs_blob_start = (void *)(uintptr_t)cso, .fs_blob_size = (size_t)csn };
+        if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) why = strerror(errno);
+    }
+    if (why) { munmap((void *)raw, len); close(fd); note("%s.nvgx: %s: plain ELF", m->name, why); return -1; }
+    m->wfd = fd; m->woff = so; m->wraw = raw; m->wlen = len;
+    *elf = raw + so; *elfn = (size_t)sn;
+    return 0;
+}
+static void wrapper_close(struct module *m) {
+    if (m->wraw) munmap((void *)m->wraw, m->wlen);
+    if (m->wfd >= 0) close(m->wfd);
+    m->wraw = NULL; m->wfd = -1;
+}
+/* the module's final protections: an executable range from its signed wrapper when the relocated bytes there are the
+ * file's own (no relocation wrote into code), else mprotect as before */
+static int protect_module(struct module *m) {
+    unsigned from_file = 0;
+    for (unsigned k = 0; k < m->nprot; k++) {
+        int prot = (m->prot[k].prot & 1 ? PROT_READ : 0) | (m->prot[k].prot & 2 ? PROT_WRITE : 0) | (m->prot[k].prot & 4 ? PROT_EXEC : 0);
+        uint64_t o = m->prot[k].off, n = m->prot[k].size, fo = UINT64_MAX, cmp = 0;
+        /* a code segment without bss whose file offset and address agree in the page: the tail of its last page shows
+         * the file's next bytes, as an ELF loader's own file mapping does */
+        if (m->wfd >= 0 && prot == (PROT_READ | PROT_EXEC) && !(o % 4096) && !(n % 4096))
+            for (unsigned i = 0; i < m->nload; i++) {
+                uint64_t va = m->load[i].va, end = va + m->load[i].filesz;
+                if (o >= va && o < end && o + n <= ((end + 4095) & ~4095ull) && m->load[i].memsz == m->load[i].filesz &&
+                    (m->load[i].off - va) % 4096 == 0) {
+                    fo = m->woff + m->load[i].off + (o - va);
+                    cmp = (o + n < end ? o + n : end) - o;
+                }
+            }
+        if (fo != UINT64_MAX && fo + n <= m->wlen && !memcmp(m->base + o, m->wraw + fo, cmp)) {
+            void *at = mmap(m->base + o, n, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_FIXED, m->wfd, (off_t)fo);
+            if (at == MAP_FAILED) REFUSE("map %s code from its signed wrapper: %s", m->name, strerror(errno));
+            from_file++;
+            continue;
+        }
+        if (mprotect(m->base + o, n, prot)) REFUSE("mprotect %s: %s", m->name, strerror(errno));
+    }
+    if (m->wfd >= 0) note("%s: %u executable ranges from the signed wrapper", m->name, from_file);
+    wrapper_close(m);
+    return 0;
+}
 static int map_module(struct module *m, const char *dir) {
     char path[PATH_MAX], sha[65]; unsigned char *raw; size_t len;
     if (snprintf(path, sizeof path, "%s/%s", dir, m->name) >= (int)sizeof path) REFUSE("path too long");
-    if (file_sha256(path, sha, &raw, &len)) return -1;
-    if (strcmp(sha, m->sha)) { munmap(raw, len); REFUSE("%s: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
+    const unsigned char *welf = NULL; size_t welfn = 0;
+    if (!wrapper_open(m, dir, &welf, &welfn)) {
+        unsigned char d[32]; CC_SHA256(welf, (CC_LONG)welfn, d);
+        for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
+        if (strcmp(sha, m->sha)) { wrapper_close(m); REFUSE("%s.nvgx: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
+        /* a private copy of the bytes, as the plain path has (the wrapper stays open for the code mappings) */
+        raw = mmap(NULL, welfn, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (raw == MAP_FAILED) { wrapper_close(m); REFUSE("%s: copy: %s", m->name, strerror(errno)); }
+        memcpy(raw, welf, welfn); len = welfn;
+    } else {
+        if (file_sha256(path, sha, &raw, &len)) return -1;
+        if (strcmp(sha, m->sha)) { munmap(raw, len); REFUSE("%s: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
+    }
     if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { munmap(raw, len); REFUSE("%s: not ELF64", m->name); }
     uint64_t phoff; uint16_t phnum; memcpy(&phoff, raw + 32, 8); memcpy(&phnum, raw + 56, 2);
     if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { munmap(raw, len); REFUSE("%s: program headers differ", m->name); }
@@ -501,10 +599,7 @@ static int optional_load(unsigned id) {
         if (resolve_target(m->vexp[j].kind, m->vexp[j].target, 0, &addr)) return optional_fail(k);
         if (exps(m->id, m->vexp[j].name, m->vexp[j].version, (uintptr_t)addr, 0)) { set_error("late link versioned export %s", m->vexp[j].name); return optional_fail(k); }
     }
-    for (unsigned j = 0; j < m->nprot; j++) {
-        int prot = (m->prot[j].prot & 1 ? PROT_READ : 0) | (m->prot[j].prot & 2 ? PROT_WRITE : 0) | (m->prot[j].prot & 4 ? PROT_EXEC : 0);
-        if (mprotect(m->base + m->prot[j].off, m->prot[j].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
-    }
+    if (protect_module(m)) return optional_fail(k);
     if (OSPEC[k].id == 35u) {
         /* The NGX core finds the driver's builtin snippets (libnvidia-ngx-builtin-dlssd, Ray Reconstruction) in its
          * own directory, taken from dladdr's dli_fname (s148/ngx/ngx-analisis.md 2.6, step 4). glibc reports the path
@@ -872,10 +967,7 @@ static int load(void) {
     if (link_registry()) return -1;
     for (unsigned i = 0; i < M.nmod; i++) {
         struct module *m = &M.mod[i];
-        for (unsigned k = 0; k < m->nprot; k++) {
-            int prot = (m->prot[k].prot & 1 ? PROT_READ : 0) | (m->prot[k].prot & 2 ? PROT_WRITE : 0) | (m->prot[k].prot & 4 ? PROT_EXEC : 0);
-            if (mprotect(m->base + m->prot[k].off, m->prot[k].size, prot)) REFUSE("mprotect %s: %s", m->name, strerror(errno));
-        }
+        if (protect_module(m)) return -1;
         note("mapped %s base=%p span=0x%llx sha256=%.16s relocations=%llu", m->name, (void *)m->base, (unsigned long long)m->span, m->sha, (unsigned long long)m->count);
     }
     /* NVG_OFFLINE_COMPILE=1 (metal/shader/ws_pipelines on the Mac): the vendor modules are mapped and initialized for
