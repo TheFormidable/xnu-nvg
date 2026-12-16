@@ -393,6 +393,14 @@ NSString *NVGMTLRenderLinkingRefusal(MTLRenderPipelineDescriptor *d)
     return r;
 }
 
+NSString *NVGMTLMeshLinkingRefusal(MTLMeshRenderPipelineDescriptor *d)
+{
+    NSString *r = linked_refusal(d.objectLinkedFunctions, @"object ");
+    if (!r) r = linked_refusal(d.meshLinkedFunctions, @"mesh ");
+    if (!r) r = linked_refusal(d.fragmentLinkedFunctions, @"fragment ");
+    return r;
+}
+
 NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
 {
     if (!o) return nil;

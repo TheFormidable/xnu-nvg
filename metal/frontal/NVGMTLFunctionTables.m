@@ -64,7 +64,7 @@
 @end
 
 /* ==== the functions a pipeline's tables can name (set by the pipeline makers: NVGMTLSetTableFunctions) ============== */
-static char kTableKey[3], kDescKey;
+static char kTableKey[5], kDescKey;   /* 0 compute, 1 vertex, 2 fragment, 3 object, 4 mesh */
 void NVGMTLSetTableFunctions(id pipeline, int stage, MTLLinkedFunctions *l)
 {
     NSArray *a = [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.binaryFunctions ?: @[]];
@@ -105,7 +105,7 @@ static id<MTLFunctionHandle> handle_for(id pipeline, int stage, id<MTLFunction> 
 @end
 
 @implementation NVGMTLRenderPipelineState (FunctionTables)
-static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 : 1; }
+static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 : s & MTLRenderStageObject ? 3 : s & MTLRenderStageMesh ? 4 : 1; }
 - (id<MTLFunctionHandle>)functionHandleWithFunction:(id<MTLFunction>)f stage:(MTLRenderStages)s
 {
     return handle_for(self, stage_of(s), f, "functionHandleWithFunction:stage:");
@@ -118,6 +118,17 @@ static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 :
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithAdditionalBinaryFunctions:(MTLRenderPipelineFunctionsDescriptor *)fd error:(NSError **)error
 {
     NSArray *dd = objc_getAssociatedObject(self, &kDescKey);
+    if ([dd.firstObject isKindOfClass:[MTLMeshRenderPipelineDescriptor class]]) {   /* mesh pipeline: only the fragment stage takes additions */
+        MTLMeshRenderPipelineDescriptor *m = [dd.firstObject copy];
+        if (fd.vertexAdditionalBinaryFunctions.count) {
+            if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newRenderPipelineStateWithAdditionalBinaryFunctions: a mesh pipeline has no vertex stage");
+            return nil;
+        }
+        MTLLinkedFunctions *f = m.fragmentLinkedFunctions ? [m.fragmentLinkedFunctions copy] : [MTLLinkedFunctions linkedFunctions];
+        f.binaryFunctions = [(f.binaryFunctions ?: @[]) arrayByAddingObjectsFromArray:fd.fragmentAdditionalBinaryFunctions ?: @[]];
+        m.fragmentLinkedFunctions = f;
+        return [self.device newRenderPipelineStateWithMeshDescriptor:m options:(MTLPipelineOption)[dd[1] unsignedIntegerValue] reflection:NULL error:error];
+    }
     MTLRenderPipelineDescriptor *d = [dd.firstObject copy];
     if (![d isKindOfClass:[MTLRenderPipelineDescriptor class]]) {
         if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newRenderPipelineStateWithAdditionalBinaryFunctions: the pipeline was not made from a render descriptor");
