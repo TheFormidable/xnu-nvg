@@ -3434,13 +3434,10 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
   uint32_t shared = 0;
   for (const Rec &w : r.recs) if ((w[2] & 0xffff) == 0 && (w[2] & CLS_SHARED) && (w[2] & VAR) && w[1] == 2) shared += w[22];
   if (shared && model == 5267) {
-    // a task stage's shared block lives in its ISBE storage after the payload: the ICD's totalSharedMemory for otasksh
-    // (ronda 55: 64-byte block, 20-byte payload) is 0x80, also the NVuc header's word at 0x32. Until more points are
-    // measured (otasksh2/3), the larger of the two readings that give 0x80 there: the block rounded to 128 bytes, or
-    // the payload rounded to 64 plus the block (more is only more storage reserved)
-    uint32_t pay = 0;
-    for (const Rec &w : r.recs) if ((w[2] & VAR) && w[3] == 0x80 && (w[2] & 0xffff) == 0 && !(w[2] & CLS_SHARED)) pay += w[22];
-    shared = std::max((shared + 127) / 128 * 128, (pay + 63) / 64 * 64 + shared);
+    // a task stage's shared block lives in its ISBE storage after the payload (the compiler places it): the ICD's
+    // totalSharedMemory (also the NVuc header's word at 0x32) is the block rounded up to 128 bytes, whatever the payload
+    // (rondas 55-56, otasksh/2/3: 64 B with a 20 or 116-byte payload and 12 B, all 0x80)
+    shared = (shared + 127) / 128 * 128;
   }
   for (const char *s : {"dp", "cgopts"}) {
     size_t ta, tz, oa, oz;
