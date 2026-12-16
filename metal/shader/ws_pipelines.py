@@ -18,7 +18,11 @@ WS_PIPELINES_ALL=1: every *.metallib of <metallib dir>, each its own library (na
 usage: ws_pipelines.py <ws_pipelines binary> <NVIDIA lib dir> <metallib dir> <out dir> [jobs=4]
 Writes <out>/results.tsv (one row per job), <out>/functions.tsv (one row per function: PASS if every variant of it
 reached an S3 blob, else the first failure) and <out>/RESUMEN.md."""
-import collections, concurrent.futures as cf, os, re, subprocess, sys
+import collections, concurrent.futures as cf, os, re, shutil, subprocess, sys
+# llvm-dis for the function constants: $LLVM_DIS, else the first on PATH or in MacPorts' LLVM (the Mac: llvm-20)
+DIS = os.environ.get('LLVM_DIS') or next((x for x in ('llvm-dis-18', 'llvm-dis-20', 'llvm-dis-19', 'llvm-dis') if shutil.which(x)), None) \
+    or next((p for p in ('/opt/local/libexec/llvm-%d/bin/llvm-dis' % v for v in (20, 19, 18)) if os.access(p, os.X_OK)), None)
+if not DIS: sys.exit('ws_pipelines.py: no llvm-dis (set LLVM_DIS)')
 
 B, L, MLD, OUT = sys.argv[1:5]
 J = int(sys.argv[5]) if len(sys.argv) > 5 else 4
@@ -48,7 +52,7 @@ for lib, suffix in LIBS:
     lp.check_returncode(); out = lp.stdout
     for line in out.splitlines():
         _, ty, name, air = line.split('\t')
-        ll = subprocess.run(['llvm-dis-18', air, '-o', '-'], capture_output=True, text=True).stdout
+        ll = subprocess.run([DIS, air, '-o', '-'], capture_output=True, text=True).stdout
         nodes = dict(re.findall(r'^!(\d+) = (?:distinct )?!\{(.*)\}$', ll, re.M))
         m = re.search(r'^!air\.function_constants = !\{(.*)\}$', ll, re.M)
         consts = []
