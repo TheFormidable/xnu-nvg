@@ -1,0 +1,22 @@
+#version 450
+// M11 (16-dic) oracle: an object function with threadgroup memory (Metal [[threadgroup(0)]], GLSL shared) under the
+// object layout: ronda 54's mesh-object-tg came out black because NVIDIA's compiler dropped air2nvvm's shared block in
+// the task stage. The records and lowering the ICD gives a task stage's shared variable, its NVuc and S3 state.
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x = 4) in;
+layout(set = 3, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(buffer_reference, scalar) buffer P { vec4 v[]; };
+struct Pay { vec4 c; uint n; };
+taskPayloadSharedEXT Pay pay;
+shared vec4 sh[4];
+void main() {
+    uint g = gl_WorkGroupID.x, i = gl_LocalInvocationIndex;
+    P p = P(t[0]);
+    sh[i] = p.v[g] * 0.25;
+    barrier();
+    if (i == 0u) { pay.c = sh[0] + sh[1] + sh[2] + sh[3]; pay.n = g; }
+    EmitMeshTasksEXT(1, 1, 1);
+}
