@@ -139,7 +139,7 @@ int main(void) {
     uc_with(uc, sizeof uc, b, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.global_load && !m.global_store);
     uc_with(uc, sizeof uc, c, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.surface_store && !m.surface_load);
     uc_with(uc, sizeof uc, d, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.surface_load && m.global_store);
-    uc_with(uc, sizeof uc, e, 1); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_UNSUPPORTED && m.unknown_op == 0xfff);
+    uc_with(uc, sizeof uc, e, 1); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.unknown_op == 0xfff && m.global_load && !m.global_store);
     CHECK(nvg_s3_nvuc_memory((const uint8_t *)"nope", 4, &m) == NVG_S3_BAD_NVUC);
     /* pb43's instructions as nvdisasm named them: ALD R0, a[0x2f8] / a[0x2fc]; IPA.CONSTANT R0, a[0x80] / IPA.PASS R0, a[0x7c] */
     static const uint32_t ald_inst[][4] = { { 0xff007321, 0x0002f8ff, 0, 0x000e2200 }, { 0x0000794d, 0, 0, 0 } },
