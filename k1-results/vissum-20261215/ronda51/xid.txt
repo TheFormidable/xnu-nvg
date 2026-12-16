@@ -1,0 +1,13 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-15 19:09:06.861 Df log[19642:23826] [com.apple.log:] log run noninteractively, parent: 19641 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-15 19:09:13.557 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146434 tx stats: # 4000 owait 83 1148us finish 3996 bar2 3984 f 1270 enter 407 fq 61 318 625us close 0us prep 416us flush 595us
+2026-12-15 19:09:36.912 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146454 tx stats: # 4020 owait 83 1148us finish 4016 bar2 4004 f 1279 enter 9 fq 62 78 488us close 0us prep 87us flush 403us
+2026-12-15 19:10:06.027 Df kernel[0:170ab] [ 9247.923248]: NVRM: Xid (PCI:0000:01:00): 109, pid=19680, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:10:15.128 Df kernel[0:170ab] [ 9257.024315]: NVRM: Xid (PCI:0000:01:00): 109, pid=19755, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:10:24.160 Df kernel[0:170ab] NVRM: Xid (PCI:0000:01:00): 109, pid=19968, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:10:33.715 Df kernel[0:170ab] [ 9275.612121]: NVRM: Xid (PCI:0000:01:00): 109, pid=20129, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:10:35.852 Df kernel[0:21f] (apfs) tx_flush:1362: disk1 xid 146474 tx stats: # 4040 owait 84 1172us finish 4036 bar2 4024 f 1292 enter 313 fq 198 2366 1677us close 0us prep 260us flush 590us
+2026-12-15 19:10:42.162 Df kernel[0:170ab] [ 9284.058338]: NVRM: Xid (PCI:0000:01:00): 109, pid=20269, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:10:51.093 Df kernel[0:170ab] [ 9292.989516]: NVRM: Xid (PCI:0000:01:00): 109, pid=20305, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:10:59.891 Df kernel[0:24868] [ 9301.790645]: NVRM: Xid (PCI:0000:01:00): 109, pid=20341, name=object_core, channel 0x00000079, errorString CTX SWITCH TIMEOUT, Info 0x5c07a
+2026-12-15 19:11:03.674 Df log[20417:248f0] [com.apple.log:] log run noninteractively, parent: 20416 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
