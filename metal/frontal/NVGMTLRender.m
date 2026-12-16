@@ -471,9 +471,6 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
         if (!nvg_device_caps(device.core)->task_stage) { if (error) *error = pipe_error(label, @"object functions need the device's task stage (taskShader)"); return nil; }
         if (![of isKindOfClass:[NVGMTLFunction class]]) { if (error) *error = pipe_error(label, @"a function of another device"); return nil; }
         if (of.functionType != MTLFunctionTypeObject) { if (error) *error = pipe_error(label, @"%@ is not an object function", of.name); return nil; }
-        if (d.objectLinkedFunctions.functions.count || d.objectLinkedFunctions.binaryFunctions.count) {
-            if (error) *error = pipe_error(label, @"linked functions in a mesh pipeline are not supported yet"); return nil;
-        }
     }
     if (!mf) { if (error) *error = pipe_error(label, @"no mesh function"); return nil; }
     if (![mf isKindOfClass:[NVGMTLFunction class]] || (ff && ![ff isKindOfClass:[NVGMTLFunction class]])) {
@@ -485,11 +482,13 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
         if (error) *error = pipe_error(label, @"the bundle has no measured graphics layout (Resources/graphics-layout/rules.txt, vertex.txt, fragment.txt)");
         return nil;
     }
-    if (d.meshLinkedFunctions.functions.count || d.meshLinkedFunctions.binaryFunctions.count ||
-        d.fragmentLinkedFunctions.binaryFunctions.count) {
-        if (error) *error = pipe_error(label, @"linked functions in a mesh pipeline are not supported yet"); return nil;
-    }
-    if (ff && !(ff = NVGMTLLinkFunction(ff, d.fragmentLinkedFunctions, nil /* MTLMeshRenderPipelineDescriptor has no preloaded libraries */, error))) return nil;
+    /* linked functions of every stage, as a render pipeline's (direct calls and table calls, NVGMTLLinkFunction): the mesh
+     * descriptor has no preloaded libraries */
+    NSString *linking = NVGMTLMeshLinkingRefusal(d);
+    if (linking) { if (error) *error = pipe_error(label, @"%@", linking); return nil; }
+    if (!(mf = NVGMTLLinkFunction(mf, d.meshLinkedFunctions, nil, error))) return nil;
+    if (of && !(of = NVGMTLLinkFunction(of, d.objectLinkedFunctions, nil, error))) return nil;
+    if (ff && !(ff = NVGMTLLinkFunction(ff, d.fragmentLinkedFunctions, nil, error))) return nil;
     struct nvg_render_pipeline_desc pd;
     memset(&pd, 0, sizeof pd);
     color_desc(d.colorAttachments, &pd);
@@ -630,7 +629,10 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
                                                             reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
 { if (error) *error = nil;
     if (reflection) *reflection = nil;
-    return make_mesh(self, d, options, error);
+    id<MTLRenderPipelineState> p = make_mesh(self, d, options, error);
+    if (p) { NVGMTLSetTableFunctions(p, 2, d.fragmentLinkedFunctions); NVGMTLSetTableFunctions(p, 3, d.objectLinkedFunctions);
+             NVGMTLSetTableFunctions(p, 4, d.meshLinkedFunctions); NVGMTLSetPipelineDescriptor(p, d, options); }
+    return p;
 }
 - (void)newRenderPipelineStateWithMeshDescriptor:(MTLMeshRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                completionHandler:(MTLNewRenderPipelineStateWithReflectionCompletionHandler)handler
@@ -639,6 +641,8 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSError *e = nil;
         id<MTLRenderPipelineState> p = make_mesh(self, dc, options, &e);
+        if (p) { NVGMTLSetTableFunctions(p, 2, dc.fragmentLinkedFunctions); NVGMTLSetTableFunctions(p, 3, dc.objectLinkedFunctions);
+                 NVGMTLSetTableFunctions(p, 4, dc.meshLinkedFunctions); NVGMTLSetPipelineDescriptor(p, dc, options); }
         NVGMTLDeliver(^{ handler(p, nil, e); });
     });
 }
