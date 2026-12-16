@@ -166,9 +166,14 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
             size_t lo = 0, hi = sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0];
             while (lo < hi) { size_t mid = (lo + hi) / 2; if (nvg_s3_opclass[mid].op < op) lo = mid + 1; else hi = mid; }
             if (lo == sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0] || nvg_s3_opclass[lo].op != op) {
-                m->unknown_op = op;
-                for (unsigned w = 0; w < 4; w++) m->unknown_words[w] = rd32(c + at + 4*w);
-                return NVG_S3_UNSUPPORTED;
+                /* an opcode no disassembled NVuc has shown: taken as touching memory (a global load: +0x2dc = 5, the
+                 * state every stage the GPU has run with a table takes), not refused; the first one is kept for the log */
+                if (!m->unknown_op) {
+                    m->unknown_op = op;
+                    for (unsigned w = 0; w < 4; w++) m->unknown_words[w] = rd32(c + at + 4*w);
+                }
+                m->global_load = 1;
+                continue;
             }
             switch (nvg_s3_opclass[lo].cls) {
             case 1: m->global_load = 1; break;

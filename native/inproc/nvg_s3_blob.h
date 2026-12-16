@@ -140,8 +140,8 @@ void nvg_s3_state_tess_control(uint8_t state[NVG_S3_STATE_SIZE], int global);
 int nvg_s3_state_tess_eval(uint8_t state[NVG_S3_STATE_SIZE], const struct nvg_s3_tess *t, int global);
 
 /* The memory instructions of an NVuc's code, from the opcode classes nvdisasm named (nvg_s3_opclass.h). Returns
- * NVG_S3_OK, NVG_S3_BAD_NVUC, or NVG_S3_UNSUPPORTED with the first opcode the table has never seen in *unknown_op
- * (its class cannot be told, so no state is guessed for it). */
+ * NVG_S3_OK or NVG_S3_BAD_NVUC. An opcode the table has never seen is taken as touching memory (global_load), the
+ * prudent class, and the first one is in unknown_op / unknown_words (0: none) for the caller's log. */
 /* instance_id: an ALD of a[0x2f8] (gl_InstanceIndex, Metal [[instance_id]]); flat_input: an IPA in constant mode (a
  * flat varying). pb43's exports name both: v_inst and v_quad's vertex (ALD a[0x2f8]) carry +0x000 = 0x10000, v_quad's
  * fragment (IPA.CONSTANT) +0x028 = 1, and the vertex index alone (v_const, ALD a[0x2fc]) or IPA.PASS change nothing. */
