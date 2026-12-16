@@ -5,7 +5,10 @@
  * (stores 0xC0DE0000 + payload at [[buffer(1)]][group] of set 0's table, no primitives, rasterization off).
  * The vertex/mesh [[buffer(0)]] holds { 2, 9 } and the fragment's { 2, 11 }: the code tells which table the task saw
  * (5 its own, set 3; 9 set 0's; 11 set 1's; 0 none).
- * usage: NVG_MESH=1 object_core <ICD library> <table|const|table0>   (table0: the task's buffer says 0 groups)
+ * usage: NVG_MESH=1 object_core <ICD library> <table|const|table0|raw|rawdyn>   (table0: the task's buffer says 0 groups;
+ * raw: NVGMetal's object layout and set layouts, but sets, pipeline and commands made here without the encoder: set 0's
+ * table dynamic, set 3's as the layout says; rawdyn: the same pipeline with a dynamic offset count of 1 for set 3 too if the
+ * layout's set 3 table is dynamic)
  * Prints OBJCORE PASS|FAIL <variant>; not completed in 20 s: OBJCORE FAIL <variant> hang, exit 3.
  * OBJCORE_ANY_DEVICE=1: any device (cloud self-test on lavapipe). */
 #include "nvg_render.h"
@@ -53,13 +56,115 @@ static VkResult build_obj(void *ctx, const VkGraphicsPipelineCreateInfo *ci, con
     return r;
 }
 
+#define G(n) PFN_vk##n n = (PFN_vk##n)nvg_device_gdpa(D)(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
+/* raw: NVGMetal's layouts, everything else plain Vulkan */
+static int raw_draw(struct obj_ctx *oc)
+{
+    VkDevice dev = nvg_device_vk(D);
+    G(CreateDescriptorPool) G(AllocateDescriptorSets) G(UpdateDescriptorSets) G(CreateCommandPool) G(AllocateCommandBuffers)
+    G(BeginCommandBuffer) G(EndCommandBuffer) G(CmdBindPipeline) G(CmdBindDescriptorSets) G(CmdPipelineBarrier) G(CreateFence)
+    G(WaitForFences) G(QueueSubmit) G(GetDeviceQueue) G(CmdBeginRendering) G(CmdEndRendering)
+    PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT)nvg_device_gdpa(D)(dev, "vkCmdDrawMeshTasksEXT");
+    if (!CmdDrawMeshTasksEXT) FAIL("missing vkCmdDrawMeshTasksEXT");
+    const VkDescriptorSetLayoutCreateInfo *os[4]; const VkPushConstantRange *op = NULL;
+    VkPipelineLayout ol = nvg_device_object_layout(D, os, &op);
+    if (!ol) FAIL("no object layout");
+    VkDescriptorType t3 = VK_DESCRIPTOR_TYPE_MAX_ENUM, t0 = VK_DESCRIPTOR_TYPE_MAX_ENUM;
+    for (uint32_t i = 0; i < os[3]->bindingCount; i++) if (os[3]->pBindings[i].binding == 640) t3 = os[3]->pBindings[i].descriptorType;
+    for (uint32_t i = 0; i < os[0]->bindingCount; i++) if (os[0]->pBindings[i].binding == 640) t0 = os[0]->pBindings[i].descriptorType;
+    printf("OBJCORE raw: set 0 table type %d, set 3 table type %d, set 0 %u bindings, set 3 %u\n", t0, t3, os[0]->bindingCount, os[3]->bindingCount);
+    /* the pool: the layouts' own pNext (mutable lists) work for the pool sizes as NVGMetal's pools do */
+    VkDescriptorPoolSize ps[8]; uint32_t nps = 0;
+    VkMutableDescriptorTypeListEXT ml[8]; memset(ml, 0, sizeof ml);
+    const VkMutableDescriptorTypeCreateInfoEXT *lm = os[3]->pNext;
+    for (int s = 0; s < 4; s += 3)
+        for (uint32_t i = 0; i < os[s]->bindingCount; i++) {
+            const VkDescriptorSetLayoutBinding *b = &os[s]->pBindings[i];
+            const VkMutableDescriptorTypeCreateInfoEXT *m = os[s]->pNext;
+            const VkMutableDescriptorTypeListEXT *l = b->descriptorType == VK_DESCRIPTOR_TYPE_MUTABLE_EXT && m ? &m->pMutableDescriptorTypeLists[i] : NULL;
+            uint32_t k = 0;
+            for (; k < nps; k++) if (ps[k].type == b->descriptorType && (!l || (ml[k].descriptorTypeCount == l->descriptorTypeCount &&
+                                     !memcmp(ml[k].pDescriptorTypes, l->pDescriptorTypes, l->descriptorTypeCount * sizeof *l->pDescriptorTypes)))) break;
+            if (k == nps) { if (nps == 8) FAIL("pool sizes"); ps[nps] = (VkDescriptorPoolSize){ b->descriptorType, 0 }; if (l) ml[nps] = *l; nps++; }
+            ps[k].descriptorCount += b->descriptorCount;
+        }
+    VkMutableDescriptorTypeCreateInfoEXT pm = { VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT, NULL, nps, ml };
+    VkDescriptorPoolCreateInfo dpci = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, lm ? &pm : NULL, 0, 2, nps, ps };
+    VkDescriptorPool dp; VkResult r;
+    if ((r = CreateDescriptorPool(dev, &dpci, NULL, &dp))) FAIL("pool %d", r);
+    VkDescriptorSetLayout sl[2] = { nvg_device_set_layout(D, NVG_LAYOUT_VERTEX), nvg_device_set_layout(D, NVG_LAYOUT_OBJECT) };
+    VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dp, 2, sl };
+    VkDescriptorSet ds[2]; if ((r = AllocateDescriptorSets(dev, &dsai, ds))) FAIL("sets %d", r);
+    struct nvg_buffer *out = NULL, *in = NULL, *in0 = NULL, *tab = NULL;
+    if (nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &out) || nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &in) ||
+        nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &in0) || nvg_buffer_create(D, 4096, NVG_STORAGE_SHARED, &tab)) FAIL("buffers");
+    memset(out->contents, 0, 4096); memset(tab->contents, 0, 4096);
+    ((uint32_t *)in0->contents)[0] = 2; ((uint32_t *)in0->contents)[1] = 9;
+    ((uint32_t *)in->contents)[0] = 2; ((uint32_t *)in->contents)[1] = 5;
+    uint64_t *tv = tab->contents;   /* the mesh's table at 256 (entries 0 in0, 1 out), the object's at 768 (entry 0 in) */
+    tv[32] = in0->address; tv[33] = out->address; tv[96] = in->address;
+    VkDescriptorBufferInfo b0 = { tab->buffer, 0, 256 }, b3 = { tab->buffer, t3 == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC ? 0 : 768, 256 };
+    VkWriteDescriptorSet w[2] = {
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds[0], 640, 0, 1, t0, NULL, &b0, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds[1], 640, 0, 1, t3, NULL, &b3, NULL } };
+    UpdateDescriptorSets(dev, 2, w, 0, NULL);
+    VkPipelineShaderStageCreateInfo st[2] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TASK_BIT_EXT, oc->task, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_MESH_BIT_EXT, oc->mesh, "main", NULL } };
+    VkViewport vp = { 0, 0, 16, 16, 0, 1 }; VkRect2D sc = { { 0, 0 }, { 16, 16 } };
+    VkPipelineViewportStateCreateInfo vs = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, &vp, 1, &sc };
+    VkPipelineRasterizationStateCreateInfo rs = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
+    rs.rasterizerDiscardEnable = VK_TRUE; rs.lineWidth = 1;
+    VkPipelineMultisampleStateCreateInfo ms = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
+    VkGraphicsPipelineCreateInfo gci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 2, st, NULL, NULL, NULL, &vs, &rs,
+                                         &ms, NULL, NULL, NULL, ol, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, -1 };
+    G(CreateGraphicsPipelines)
+    VkPipeline pipe; if ((r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gci, NULL, &pipe))) FAIL("pipeline %d", r);
+    uint32_t fam = nvg_device_caps(D)->queue_family;
+    VkQueue q; GetDeviceQueue(dev, fam, 0, &q);
+    VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
+    VkCommandPool pool; if (CreateCommandPool(dev, &cpci, NULL, &pool)) FAIL("command pool");
+    VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, pool, 0, 1 };
+    VkCommandBuffer cmd; if (AllocateCommandBuffers(dev, &cai, &cmd)) FAIL("command buffer");
+    VkFenceCreateInfo fci = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VkFence fence; if (CreateFence(dev, &fci, NULL, &fence)) FAIL("fence");
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+    BeginCommandBuffer(cmd, &cbi);
+    VkRenderingInfo rinfo = { VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, 0, { { 0, 0 }, { 16, 16 } }, 1, 0, 0, NULL, NULL, NULL };
+    CmdBeginRendering(cmd, &rinfo);
+    CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    const uint32_t d0 = 256, d3 = 768;
+    CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, ol, 0, 1, &ds[0], t0 == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, &d0);
+    CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, ol, 3, 1, &ds[1], t3 == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, &d3);
+    if (t0 != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) FAIL("set 0 table not dynamic");
+    CmdDrawMeshTasksEXT(cmd, 1, 1, 1);
+    CmdEndRendering(cmd);
+    VkMemoryBarrier hb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
+    CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
+    EndCommandBuffer(cmd);
+    VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cmd, 0, NULL };
+    signal(SIGALRM, on_alarm); alarm(20);
+    if ((r = QueueSubmit(q, 1, &si, fence))) FAIL("submit %d", r);
+    printf("OBJCORE committed raw\n");
+    if ((r = WaitForFences(dev, 1, &fence, VK_TRUE, 15000000000ull))) { printf("OBJCORE FAIL raw hang (fence %d)\n", r); _exit(3); }
+    alarm(0);
+    const uint32_t *o = out->contents;
+    int ok = o[0] == 0xC0DE0005u && o[1] == 0xC0DE0005u && o[2] == 0;
+    printf("OBJCORE raw out %08x %08x %08x (want c0de0005 c0de0005 0; 9 = set 0's)\n", o[0], o[1], o[2]);
+    printf("OBJCORE %s raw\n", ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc < 3) { printf("usage: object_core <ICD library> <table|const|table0>\n"); return 2; }
     var = argv[2];
     const int tconst = !strcmp(var, "const"), t0 = !strcmp(var, "table0");
-    if (!tconst && !t0 && strcmp(var, "table")) FAIL("unknown variant");
+    const int raw = !strcmp(var, "raw");
+    if (!tconst && !t0 && !raw && strcmp(var, "table")) FAIL("unknown variant");
     void *h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!h) FAIL("dlopen %s", dlerror());
     VkResult (*neg)(uint32_t *) = (VkResult (*)(uint32_t *))dlsym(h, "vk_icdNegotiateLoaderICDInterfaceVersion");
@@ -82,6 +187,7 @@ int main(int argc, char **argv)
         tconst ? sizeof oc_const_task_spv : sizeof oc_table_task_spv, tconst ? oc_const_task_spv : oc_table_task_spv };
     VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof oc_mesh_mesh_spv, oc_mesh_mesh_spv };
     if (csm(nvg_device_vk(D), &ti, NULL, &oc.task) || csm(nvg_device_vk(D), &mi, NULL, &oc.mesh)) FAIL("shader modules");
+    if (raw) return raw_draw(&oc);
     struct nvg_render_pipeline_desc pd;
     memset(&pd, 0, sizeof pd);
     pd.samples = 1; pd.rasterization = 0; pd.has_fragment = 0; pd.mesh = 1; pd.object = 1;
