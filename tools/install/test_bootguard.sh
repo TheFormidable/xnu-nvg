@@ -19,7 +19,7 @@ cat > "$T/bin/pgrep" <<'EOF'
 #!/bin/bash
 # one pid per call, from the list in $XNVG_GUARD_ROOT/pids (the last one repeats)
 f=$XNVG_GUARD_ROOT/pids; [ -s "$f" ] || exit 1
-p=$(head -1 "$f"); [ "$(wc -l < "$f")" -gt 1 ] && sed -i 1d "$f"; [ "$p" = - ] && exit 1; echo "$p"
+p=$(head -1 "$f"); [ "$(wc -l < "$f")" -gt 1 ] && { tail -n +2 "$f" > "$f.t"; mv "$f.t" "$f"; }; [ "$p" = - ] && exit 1; echo "$p"
 EOF
 cat > "$T/bin/ioreg" <<'EOF'
 #!/bin/bash
@@ -60,9 +60,9 @@ run c "xnvg=1 xnvgguard=1" 100 101 102 103 104 105 106 107 108
 printf '%%01' > "$R/nvram/xnvg-starts"; for i in 1 2 3; do : > "$R/Library/Logs/DiagnosticReports/WindowServer-$i.ips"; done
 IOREG_HAS="XnuNvgRM NVGFramebuffer" CONSOLE=root go
 ok "a WindowServer loop sets xnvg-starts to 2" '[ "$(cat $T/c/nvram/xnvg-starts)" = %02 ]'
-ok "and restarts once from the login window" '[ "$(wc -l < $T/c/shutdown)" = 1 ]'
+ok "and restarts once from the login window" '[ "$(wc -l < $T/c/shutdown | tr -d " ")" = 1 ]'
 IOREG_HAS="XnuNvgRM NVGFramebuffer" CONSOLE=root go
-ok "a second loop does not restart again" '[ "$(wc -l < $T/c/shutdown)" = 1 ]'
+ok "a second loop does not restart again" '[ "$(wc -l < $T/c/shutdown | tr -d " ")" = 1 ]'
 # 4. a loop on someone else's display (NVGFramebuffer absent) changes nothing
 run d "xnvg=1 xnvgguard=1" 100 101 102 103 104 105 106 107 108; printf '%%01' > "$R/nvram/xnvg-starts"
 IOREG_HAS="XnuNvgRM" CONSOLE=root go
@@ -71,7 +71,7 @@ ok "a loop without NVGFramebuffer neither turns the driver off nor restarts" '[ 
 run e "xnvg=1 xnvgguard=1" 100; printf '%%02' > "$R/nvram/xnvg-starts"
 S="$R/Library/Application Support/xnu-nvg/bootguard"; mkdir -p "$S"; printf '#!/bin/bash\ntouch "%s/did-restore"\n' "$R" > "$S/restore.sh"; chmod +x "$S/restore.sh"
 IOREG_HAS="" CONSOLE=root go
-ok "a closed gate restores the previous driver" '[ -e $T/e/did-restore ] && [ ! -e $T/e/nvram/xnvg-starts ] && [ "$(wc -l < $T/e/shutdown)" = 1 ]'
+ok "a closed gate restores the previous driver" '[ -e $T/e/did-restore ] && [ ! -e $T/e/nvram/xnvg-starts ] && [ "$(wc -l < $T/e/shutdown | tr -d " ")" = 1 ]'
 # 6. closed gate without a previous driver: it only logs
 run f "xnvg=1 xnvgguard=1" 100; printf '%%02' > "$R/nvram/xnvg-starts"
 IOREG_HAS="" CONSOLE=root go
