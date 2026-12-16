@@ -48,6 +48,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--runtime") && i + 1 < argc) rtp = argv[++i];
     PFN_vkGetInstanceProcAddr gipa = NULL;
     int (*cpu_rebind)(uint64_t, uint64_t, uint64_t) = NULL;
+    int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
 #ifdef __APPLE__
     void *h = dlopen(rtp ? rtp : RUNTIME_DEFAULT, RTLD_NOW | RTLD_LOCAL);
     if (!h) { printf("dlopen: %s\n", dlerror()); return 1; }
@@ -61,8 +62,9 @@ int main(int argc, char **argv)
     nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
     if (vk_fn(rt, &ve) || !ve.get_instance_proc_addr) { printf("nvg_runtime_vk failed\n"); return 1; }
     gipa = (PFN_vkGetInstanceProcAddr)(void *)ve.get_instance_proc_addr;
-    nvg_rebuild_entry rbe = { { NVG_STRUCT_REBUILD_ENTRY, sizeof rbe }, NULL, NULL };
+    nvg_rebuild_entry rbe = { { NVG_STRUCT_REBUILD_ENTRY, sizeof rbe }, NULL, NULL, NULL, NULL };
     if (rb_fn && !rb_fn(rt, &rbe)) cpu_rebind = rbe.cpu_rebind;
+    fd_dup = rbe.fd_dup; fd_close = rbe.fd_close;
     setenv("NVG_RECOVER", "1", 1);
 #else
     (void)rtp;
@@ -71,7 +73,7 @@ int main(int argc, char **argv)
     gipa = (PFN_vkGetInstanceProcAddr)dlsym(h, "vkGetInstanceProcAddr");
     setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
 #endif
-    printf("info facade cpu_rebind: %s\n", cpu_rebind ? "yes" : "no");
+    printf("info facade cpu_rebind: %s, fd ops: %s\n", cpu_rebind ? "yes" : "no", fd_dup ? "yes" : "no");
     char why[256];
     struct nvg_device_info info = { gipa, 0, 0, "rebuild-core-probe", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
@@ -79,6 +81,7 @@ int main(int argc, char **argv)
     printf("info device %s, recover mode %d\n", nvg_device_caps(d)->props.deviceName, d->recover);
     if (!d->recover) { printf("FAIL recover mode off (no exportable memory or no capture replay)\n"); return 1; }
     nvg_device_set_cpu_rebind(d, cpu_rebind);
+    nvg_device_set_fd_ops(d, fd_dup, fd_close);
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
     const uint32_t N = 1 << 18;

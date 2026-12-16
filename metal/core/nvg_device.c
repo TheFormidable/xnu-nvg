@@ -63,6 +63,8 @@ static void map_drop(struct nvg_device *d, uint64_t memory)
     for (size_t i = 0; i < d->nmaps; i++)
         if (d->maps[i].memory == memory) { d->maps[i] = d->maps[--d->nmaps]; return; }
 }
+static int fd_dup_(struct nvg_device *d, int fd) { return d->fd_dup ? d->fd_dup(fd) : dup(fd); }
+static void fd_close_(struct nvg_device *d, int fd) { if (fd >= 0) (void)(d->fd_close ? d->fd_close(fd) : close(fd)); }
 static int rmem_put(struct nvg_device *d, struct rmem x)
 {
     pthread_mutex_lock(&d->rmu);
@@ -78,7 +80,7 @@ static VkDeviceMemory rmem_drop(struct nvg_device *d, uint64_t key)
     for (size_t i = 0; i < d->nrmem; i++)
         if (d->rmem[i].key == key) {
             m = d->rmem[i].cur;
-            if (d->rmem[i].fd >= 0) close(d->rmem[i].fd);
+            fd_close_(d, d->rmem[i].fd);
             d->rmem[i] = d->rmem[--d->nrmem];
             break;
         }
@@ -1238,7 +1240,7 @@ void nvg_device_destroy(struct nvg_device *d)
     free(d->pools); free(d->maps); free(d->def); free(d->ready); free(d->free_dpools);
     pthread_mutex_destroy(&d->mu);
     pthread_mutex_destroy(&d->rmu);
-    for (size_t i = 0; i < d->nrmem; i++) if (d->rmem[i].fd >= 0) close(d->rmem[i].fd);
+    for (size_t i = 0; i < d->nrmem; i++) fd_close_(d, d->rmem[i].fd);
     free(d->rmem); free(d->bufs); free(d->info_app);
     free(d);
 }
@@ -2118,6 +2120,11 @@ void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(st
     pthread_mutex_lock(&d->mu); d->ext_finish[slot] = finish; pthread_mutex_unlock(&d->mu);
 }
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t, uint64_t, uint64_t)) { d->cpu_rebind = fn; }
+void nvg_device_set_fd_ops(struct nvg_device *d, int (*dup_fn)(int), int (*close_fn)(int))
+{
+    d->fd_dup = dup_fn && close_fn ? dup_fn : NULL;
+    d->fd_close = dup_fn && close_fn ? close_fn : NULL;
+}
 uint32_t nvg_device_generation(const struct nvg_device *d) { return d->generation; }
 int nvg_device_lost(struct nvg_device *d) { return nvg_pq_lost(d->pq); }
 void nvg_device_mark_lost(struct nvg_device *d) { nvg_pq_test_lose(d->pq); }
@@ -2196,13 +2203,13 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     for (size_t i = 0; i < nm && !bad; i++) {
         VkMemoryGetFdInfoKHR gi = { VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, NULL, d->rmem[i].cur, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
         fds[i] = -1;
-        if (d->rmem[i].fd >= 0) { if ((fds[i] = dup(d->rmem[i].fd)) < 0) bad = 1; }
+        if (d->rmem[i].fd >= 0) { if ((fds[i] = fd_dup_(d, d->rmem[i].fd)) < 0) bad = 1; }
         else if (get_fd(d->dev, &gi, &fds[i]) || fds[i] < 0) bad = 1;
     }
     pthread_mutex_unlock(&d->rmu);
     if (bad) {
         nvg_say(why, why_len, "memory export failed: the device stays lost");
-        for (size_t i = 0; fds && i < nm; i++) if (fds[i] >= 0) close(fds[i]);
+        for (size_t i = 0; fds && i < nm; i++) fd_close_(d, fds[i]);
         free(fds);
         return -1;   /* objects already destroyed: the device is lost for good, as before */
     }
@@ -2230,7 +2237,7 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     if (fail) {
         nvg_say(why, why_len, "new device: %s", fail == 1 ? nwhy : "not the same memory types");
         if (n) nvg_device_destroy(n);
-        for (size_t i = 0; i < nm; i++) close(fds[i]);
+        for (size_t i = 0; i < nm; i++) fd_close_(d, fds[i]);
         free(fds);
         return -1;
     }
@@ -2244,7 +2251,7 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
         /* an import only: with VkExportMemoryAllocateInfo in the chain NVIDIA's driver made new memory at the captured
          * address and left the fd unused (K1 16-dic rebuild_core_probe r2/r3: same addresses, the bytes gone). The import
          * cannot be exported again (VUID-VkMemoryGetFdInfoKHR-handleType-00671): the first fd is kept and dup'd. */
-        if (m->fd < 0 && (m->fd = dup(fds[i])) < 0) { bad = 1; break; }
+        if (m->fd < 0 && (m->fd = fd_dup_(d, fds[i])) < 0) { bad = 1; break; }
         VkImportMemoryFdInfoKHR im = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fds[i] };
         VkMemoryOpaqueCaptureAddressAllocateInfo ca = { VK_STRUCTURE_TYPE_MEMORY_OPAQUE_CAPTURE_ADDRESS_ALLOCATE_INFO, &im, m->capture };
         VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, d->recover == 1 ? (void *)&ca : (void *)&im,
@@ -2252,7 +2259,8 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
                                          (d->recover == 1 ? VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT : 0), 0 };
         VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, m->size, m->type };
         VkDeviceMemory nm_ = VK_NULL_HANDLE;
-        if (d->vk.AllocateMemory(d->dev, &ai, NULL, &nm_)) { bad = 1; break; }
+        VkResult ir = d->vk.AllocateMemory(d->dev, &ai, NULL, &nm_);
+        if (ir) { bad = (int)ir; break; }
         fds[i] = -1;   /* the import owns it */
         m->cur = nm_;
         if (m->map) {
@@ -2272,9 +2280,9 @@ int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
     d->generation++;
     pthread_mutex_unlock(&d->rmu);
     pthread_mutex_unlock(&d->mu);
-    for (size_t i = 0; i < nm; i++) if (fds[i] >= 0) close(fds[i]);
+    for (size_t i = 0; i < nm; i++) fd_close_(d, fds[i]);
     free(fds);
-    if (bad) { nvg_say(why, why_len, "memory import failed"); return -1; }
+    if (bad) { nvg_say(why, why_len, "memory import failed (%d)", bad); return -1; }
     /* 7. the queue, then the core's buffers at their addresses, then the packages */
     VkQueue q;
     d->vk.GetDeviceQueue(d->dev, nvg_pq_family(d->pq), 0, &q);

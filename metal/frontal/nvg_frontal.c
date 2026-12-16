@@ -132,6 +132,11 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     }
     /* B5: a rebuilt device's host-visible memory shows again at the app's old CPU addresses */
     nvg_device_set_cpu_rebind(f->device, nvg_frontal_runtime_cpu_rebind(f->runtime));
+    {
+        int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
+        nvg_frontal_runtime_fd_ops(f->runtime, &fd_dup, &fd_close);
+        nvg_device_set_fd_ops(f->device, fd_dup, fd_close);
+    }
     return 0;
 fail:
     nvg_frontal_close(f);
