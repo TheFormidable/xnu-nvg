@@ -24,6 +24,7 @@
 #include "testdata/test_render_mesh_spv.h"
 #include "testdata/test_render_task_spv.h"
 #include "testdata/test_render_vis_spv.h"
+#include "testdata/test_render_store_spv.h"
 
 static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -824,6 +825,53 @@ static void t_step_rate(void)
     CHECK_PX(px, 36, 36, BLACK);
     nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, ob);
     nvg_render_pipeline_destroy(D, p);
+}
+
+/* 4c. C-126 / C-158: a fragment function with no colour output that only writes a buffer, in a pass without
+ * attachments (renderTargetWidth/Height): a valid pipeline, and every covered pixel writes its word */
+static void t_no_color(struct nvg_buffer *zero)
+{
+    char why[200];
+    VkShaderModule fs = VK_NULL_HANDLE;
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof render_store_spv, render_store_spv };
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &fs) == VK_SUCCESS);
+    struct build_ctx bc = { fs, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    memset(&pd.color[0], 0, sizeof pd.color[0]);   /* no colour attachment at all */
+    struct nvg_render_pipeline *p = NULL;
+    int r = nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why);
+    if (r) fprintf(stderr, "  no-colour pipeline: %s\n", why);
+    CHECK(r == 0 && p);
+    const struct vtx q[6] = { { -1, 1, 0.5f, 1, 1, 1, 1, 1 }, { 1, 1, 0.5f, 1, 1, 1, 1, 1 }, { -1, -1, 0.5f, 1, 1, 1, 1, 1 },
+                              { -1, -1, 0.5f, 1, 1, 1, 1, 1 }, { 1, 1, 0.5f, 1, 1, 1, 1, 1 }, { 1, -1, 0.5f, 1, 1, 1, 1, 1 } };
+    struct nvg_buffer *vb = mkbuf(q, sizeof q), *ob = mkbuf(NULL, 64 * 64 * 4);
+    memset(ob->contents, 0, 64 * 64 * 4);
+    if (p) {
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp;
+        memset(&pp, 0, sizeof pp);
+        pp.width = 64; pp.height = 64;
+        r = nvg_render_begin(c, &pp, why, sizeof why);
+        if (r) fprintf(stderr, "  pass without attachments: %s\n", why);
+        CHECK(r == 0);
+        nvg_render_set_pipeline(c, p);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 0);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, zero, 0);
+        CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, &SCALE1, sizeof SCALE1) == 0);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_FRAGMENT, 0, ob, 0);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        const uint32_t *o = ob->contents;
+        int all = 1;
+        for (uint32_t y = 0; y < 64; y++)
+            for (uint32_t x = 0; x < 64; x++) all &= o[y * 64 + x] == (0xC0FFEE00u | x);
+        if (!all) fprintf(stderr, "  no-colour pass: word (0,0) %08x, (63,63) %08x\n", o[0], o[64 * 64 - 1]);
+        CHECK(all);
+    }
+    nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, ob);
+    if (p) nvg_render_pipeline_destroy(D, p);
+    DF(DestroyShaderModule)(nvg_device_vk(D), fs, NULL);
 }
 
 /* 5. MSAA: 4 samples resolved into a one-sample texture */
@@ -2126,6 +2174,7 @@ int main(void)
     t_depth_blend(zero);
     t_indexed();
     t_step_rate();
+    t_no_color(zero);
     t_msaa(zero);
     t_stencil(zero);
     t_segments(zero);
