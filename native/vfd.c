@@ -45,7 +45,7 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define DISCOVERY_SPARSE_BIND_MAX 256
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
-struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
+struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed,whole;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
 struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
@@ -4201,11 +4201,11 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
     int rc=pmap_end(context,o->cookie,objects[j].cookie,r->handle,map_device_native(r,s),s->native,&s->map,cpu_only,status);
     if(rc)NVG_UNCERTAIN(o);
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
-        uint64_t bytes=s->map.bytes;
+        uint64_t bytes=s->whole?s->whole:s->map.bytes;   /* R7: the heap's size, not the window's */
         /* a heap mappable only by the MAP_FIXED request stays so (RM was sent native flags 0 for it) */
         uint32_t request=nvg_map_cuda_fixed_flags(s->guest_flags)?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
         if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
-        s->map_target=s->claimed=s->updated=s->guest_flags=s->via_device=0;s->fixed=0;s->map=(struct nvg_persistent_map){0};
+        s->map_target=s->claimed=s->updated=s->guest_flags=s->via_device=0;s->fixed=s->whole=0;s->map=(struct nvg_persistent_map){0};
         if(s->cls==NVG_HEAP_MAP_KIND){s->map.bytes=bytes;s->map.request_flags=request;}
         objects[j].map_sink=0;release_object(j);
     }
@@ -4219,7 +4219,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
     const int cuda_fixed=nvg_map_cuda_fixed_flags(guest_flags)&&nvg_worker_map_profile(arg->length,0);
     const int cuda_direct=cuda_fixed&&guest_flags==NVG_MAP_FIXED_DIRECT_CUDA_FLAGS;
     const uint32_t native_flags=cuda_usermode?0:cuda_fixed?(cuda_direct?0x8000u:0):cuda_rusd?1:guest_flags;
-    if(arg->offset||arg->linear||(!cuda_usermode&&!cuda_rusd&&!cuda_fixed&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
+    if((arg->offset&4095u)||arg->linear||(arg->offset&&(cuda_usermode||cuda_rusd||cuda_fixed))||(!cuda_usermode&&!cuda_rusd&&!cuda_fixed&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
     pthread_mutex_lock(&lock);
     int i=find(control),j=find(target),rc=9;
     if(ready&&i>=0&&j>=0){
@@ -4234,7 +4234,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
         else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
-                  (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&
+                  (s->cls==NVG_HEAP_MAP_KIND&&(arg->offset?arg->offset<s->map.bytes&&arg->length<=s->map.bytes-arg->offset&&s->map.request_flags!=NVG_MAP_FIXED_CUDA_FLAGS:arg->length==s->map.bytes)&&
                    (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed&&(!cuda_direct||s->device_ok):(arg->flags==0||arg->flags==0x8000u)))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
@@ -4245,7 +4245,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                     for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++)
                         if(mapping_at(&objects[a].roots[b],k)->map_target==target_id)rc=16;
             if(!rc){
-                uint32_t status=UINT32_MAX;struct nvg_persistent_map p={.bytes=arg->length,.request_flags=native_flags};
+                uint32_t status=UINT32_MAX;struct nvg_persistent_map p={.bytes=arg->length,.request_flags=native_flags,.offset=arg->offset};const uint64_t whole=s->map.bytes;
                 const unsigned via=arg->device!=r->subdevice_guest;
                 rc=pmap_start(context,o->cookie,d->cookie,r->handle,via?r->device_native:r->subdevice_native,s->native,&p,&status);
                 if(!rc&&(status==UINT32_MAX||(!status&&(!p.rm_live||!p.io_live||!p.address||
@@ -4253,7 +4253,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                     p.bytes!=arg->length||p.request_flags!=native_flags||!nvg_map_reply_profile_valid(p.reply_flags,native_flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
                 const int cuda_guest=cuda_usermode||cuda_rusd||cuda_fixed;
-                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->via_device=via;s->guest_flags=cuda_guest?guest_flags:0;s->fixed=0;d->map_sink=1;d->refs++;}
+                if(p.rm_live||p.io_live){s->map=p;s->whole=whole;s->map_target=target_id;s->via_device=via;s->guest_flags=cuda_guest?guest_flags:0;s->fixed=0;d->map_sink=1;d->refs++;}
                 if(rc){if(!p.safe_failure||p.rm_live||p.io_live)NVG_UNCERTAIN(o);}
                 else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags|(cuda_guest?guest_flags:0);}}
                 fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u guest_flags=0x%x hdevice=%s\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1,guest_flags,via?"device":"subdevice");

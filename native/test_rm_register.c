@@ -294,7 +294,7 @@ static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint3
         *status=0;map_starts++;return 0;
     }
     if(memory==3){assert(d==17&&out->bytes==524288&&out->request_flags==0x8000);}
-    else if(memory==2){assert(d==17&&out->bytes==262144&&!out->request_flags);}
+    else if(memory==2){assert(d==17&&((out->bytes==262144&&!out->offset)||(out->bytes==0x10000&&out->offset==0x10000))&&!out->request_flags);}
     else if(memory==1){assert(d==17&&((out->bytes==131072&&!out->request_flags)||(out->bytes==12288&&out->request_flags==0x8000)));}
     else if(memory==0xbee01002u){assert(d==17&&out->bytes==NVG_WORKER_RUSD_BYTES&&out->request_flags==1);}
     else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->bytes==65536&&!out->request_flags);
@@ -2740,6 +2740,18 @@ int main(void){
         struct nvg_linux_map_mem hm={.root=oroot.object,.device=osa.object,.memory=hp.data.alloc.memory,.length=hp.data.alloc.size,.flags=k==1?0x8000:0,.fd=mf};
         struct nvg_linux_map_mem wrong=hm;wrong.memory=0xdead;
         assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&wrong)==-1&&*e==22);
+        if(k==2){   /* R7: a 4 KiB-aligned window of the heap, as NVOS33 offset/length; the heap maps whole again after */
+            int wf=nvg_guest_open("/dev/nvidiactl",2,0);assert(wf>=3);
+            struct nvg_linux_map_mem w=hm;w.fd=wf;unsigned before=map_starts;
+            w.offset=0x10;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95);
+            w.offset=0x40000;w.length=0x10000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95);
+            w.offset=0x30000;w.length=0x20000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95&&map_starts==before);
+            w.offset=0x10000;w.length=0x10000;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)&&!w.status&&map_starts==before+1);
+            struct nvg_linux_unmap_mem wu={.root=w.root,.device=w.device,.memory=w.memory,.linear=NVG_WORKER_MAP_OFFSET};
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&wu)&&!wu.status);
+            assert(!nvg_guest_close(wf));
+            puts("RM_WORKER_MAP_WINDOW_FIXTURE PASS: aligned offset window to RM, unaligned/outside refused, whole map after unmap");
+        }
         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&hm)&&!hm.status);
         uint64_t mapped=0;
         assert(nvg_guest_map_claim(mf,hm.length,7,1,0,&mapped)==-1&&*e==95);
@@ -3282,8 +3294,8 @@ int main(void){
     }
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==17&&   /* 17: the four MAP_FIXED fixtures' own sink fds */
-           regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==18&&   /* 17: the four MAP_FIXED fixtures' own sink fds, +1 the R7 window */
+           regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==8&&map_rm_ends==8);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());

@@ -257,14 +257,14 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
     if(rc){p->safe_failure=1;return rc;}
     if(index>INT32_MAX||!(caps&1)){p->safe_failure=1;return 95;}
     if(!nvg_worker_map_profile(p->bytes,p->request_flags)){p->safe_failure=1;return 95;}
-    struct nvg_map_request q={.root=root,.device=sub,.memory=memory,.length=p->bytes,.flags=p->request_flags,.status=UINT32_MAX,.fd=(int32_t)index},reply={.status=UINT32_MAX};
+    struct nvg_map_request q={.root=root,.device=sub,.memory=memory,.offset=p->offset,.length=p->bytes,.flags=p->request_flags,.status=UINT32_MAX,.fd=(int32_t)index},reply={.status=UINT32_MAX};
     uint64_t t_rm=map_now_us();
     rc=map_escape((io_connect_t)control,NVG_ESC_MAP,&q,&reply,sizeof(reply));
     t_rm=map_now_us()-t_rm;
     if(rc)return rc;
     *status=reply.status;
     unsigned mismatch=(reply.root!=root?1u:0u)|(reply.device!=sub?2u:0u)|
-        (reply.memory!=memory?4u:0u)|(reply.offset?8u:0u)|(reply.length!=q.length?16u:0u)|
+        (reply.memory!=memory?4u:0u)|(reply.offset!=q.offset?8u:0u)|(reply.length!=q.length?16u:0u)|
         (reply.fd!=q.fd?32u:0u);
     fprintf(stderr,"NVG_MAP_RM_REPLY status=0x%x flags=0x%x bytes=%llu identity_mismatch=0x%x linear_present=%u\n",
         reply.status,reply.flags,(unsigned long long)reply.length,mismatch,!!reply.linear);
