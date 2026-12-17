@@ -1,0 +1,39 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 18:23:23.849 Df kernel[0:1e9] (NVGAccelerator) NVGA: AGDC up on VGA (calls so far 2)
+2026-12-17 18:23:23.849 Df kernel[0:73a] (NVGAccelerator) NVGA: AGDC command 0x3 (0 bytes in) unsupported
+2026-12-17 18:23:23.851 Df kernel[0:751] (NVGAccelerator) NVGA: AGDC command 0x941 (48 bytes in) unsupported
+2026-12-17 18:23:24.438 Df kernelmanagerd[120:3ae] Received kext load notification: com.apple.AGDCPluginDisplayMetrics
+2026-12-17 18:23:25.562 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2026-12-17 18:23:25.563 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x2001 (4 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x925 (12 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.564 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x711 (6508 bytes in) unsupported
+2026-12-17 18:23:25.574 Df kernel[0:335] (NVGAccelerator) NVGA: AGDC command 0x925 (12 bytes in) unsupported
+2026-12-17 18:23:27.838 E  WindowServer[159:335] [com.apple.CoreDisplay:default] [ERROR] - GetThermalCompensationAttributes: can't get framebuffer red gamma scaling factor on port 62979 (e00002ce)
+2026-12-17 18:23:27.838 E  WindowServer[159:335] [com.apple.CoreDisplay:default] [ERROR] - GetThermalCompensationAttributes: can't get framebuffer green gamma scaling factor on port 62979 (e00002ce)
+2026-12-17 18:23:27.838 E  WindowServer[159:335] [com.apple.CoreDisplay:default] [ERROR] - GetThermalCompensationAttributes: can't get framebuffer blue gamma scaling factor on port 62979 (e00002ce)
+2026-12-17 18:23:32.755 Df kernel[0:92a] (AppleGraphicsDeviceControl) AGDCC: Unauthorized client 'PerfPowerServices' blocked (IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVGADeviceControl)
+2026-12-17 18:23:49.093 E  kernelmanager_helper[294:979] Couldn't load bundle 'com.nullmoth.NVRMAGDC' from history: Could not find: No bundle at /Library/Extensions/NVRMAGDC.kext
+2026-12-17 18:23:50.713 E  kernelmanager_helper[294:979] Couldn't load bundle 'com.nullmoth.NVRMAGDC' from history: Could not find: No bundle at /Library/Extensions/NVRMAGDC.kext
+2026-12-17 18:25:50.389 Df log[2341:3665] [com.apple.log:] log run noninteractively, parent: 2340 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "gamma" OR eventMessage CONTAINS "AGDC"'
+2026-12-17 18:26:00.162 Df log[2413:37e2] [com.apple.log:] log run noninteractively, parent: 2412 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "gamma" OR eventMessage CONTAINS "AGDC"'
+2026-12-17 18:29:02.183 Df kernel[0:5166] map_with_linking_np: [4111(gamma_probe)]: region 0, not code signed
+2026-12-17 18:29:02.187 Df tccd[160:4f5e] [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=4111.1, attribution={responsible={TCCDProcess: identifier=com.anthropic.claude-code, pid=702, auid=501, euid=501, responsible_path=/Users/ike/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude, binary_path=/Users/ike/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude}, requesting={TCCDProcess: identifier=<ID of InvalidCode>, pid=4111, auid=501, euid=501, binary_path=/Users/ike/xnu-nvg-work/wt-dpgamma/k1-results/gamma-reinicio6-20261217-1825/gamma_probe}, },
+2026-12-17 18:29:02.217 Df tccd[160:5169] [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=159.164, attribution={responsible={TCCDProcess: identifier=com.anthropic.claude-code, pid=702, auid=501, euid=501, responsible_path=/Users/ike/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude, binary_path=/Users/ike/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude}, accessing={TCCDProcess: identifier=<ID of InvalidCode>, pid=4111, auid=501, euid=501, binary_path=/Users/ike/xnu-nvg-work/wt-dpgamma/k1-results/gamma-reinicio6-20261217-1825/gamma_probe}, requesting={TCCDProcess: identifier=com.apple.WindowServer, pid=159, auid=88, euid=88, binary_path=/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer}, },
+2026-12-17 18:29:02.217 Df tccd[160:5169] [com.apple.TCC:access] requestor: TCCDProcess: identifier=com.apple.WindowServer, pid=159, auid=88, euid=88, binary_path=/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer is checking access for accessor TCCDProcess: identifier=<ID of InvalidCode>, pid=4111, auid=501, euid=501, binary_path=/Users/ike/xnu-nvg-work/wt-dpgamma/k1-results/gamma-reinicio6-20261217-1825/gamma_probe
+2026-12-17 18:29:02.246 Df tccd[160:5169] [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=159.165, attribution={responsible={TCCDProcess: identifier=com.anthropic.claude-code, pid=702, auid=501, euid=501, responsible_path=/Users/ike/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude, binary_path=/Users/ike/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude}, accessing={TCCDProcess: identifier=<ID of InvalidCode>, pid=4111, auid=501, euid=501, binary_path=/Users/ike/xnu-nvg-work/wt-dpgamma/k1-results/gamma-reinicio6-20261217-1825/gamma_probe}, requesting={TCCDProcess: identifier=com.apple.WindowServer, pid=159, auid=88, euid=88, binary_path=/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer}, },
+2026-12-17 18:29:02.246 Df tccd[160:5169] [com.apple.TCC:access] requestor: TCCDProcess: identifier=com.apple.WindowServer, pid=159, auid=88, euid=88, binary_path=/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer is checking access for accessor TCCDProcess: identifier=<ID of InvalidCode>, pid=4111, auid=501, euid=501, binary_path=/Users/ike/xnu-nvg-work/wt-dpgamma/k1-results/gamma-reinicio6-20261217-1825/gamma_probe
+2026-12-17 18:29:06.799 Df kernel[0:1d5] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-17 18:29:31.649 Df log[4244:5494] [com.apple.log:] log run noninteractively, parent: 4226 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "gamma" OR eventMessage CONTAINS "AGDC"'

@@ -1,0 +1,1 @@
+plane with no gamma (WindowServer, desde el arranque): 0
