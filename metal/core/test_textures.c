@@ -312,6 +312,13 @@ static void blits(struct nvg_device *d, struct nvg_cq *q)
     nvg_blit_texture_to_buffer(c, dd, 0, 0, o0, s1, out, 0, 32, 0);
     CHECK(nvg_cmd_error(c) == -1 && strstr(nvg_cmd_error_text(c), "DepthFromDepthStencil"));
     nvg_cmd_release(c);
+    /* C-110: a buffer -> texture copy that fails names the format, the texture's size and the region */
+    c = nvg_cmd_create(d, q);
+    nvg_blit_buffer_to_texture(c, in, 4096, 64, 0, s16, b, 0, 0, o0);   /* 1024 bytes asked at 4096 of a 2048-byte buffer */
+    CHECK(nvg_cmd_error(c) == -1 && strstr(nvg_cmd_error_text(c), "past the buffer") && strstr(nvg_cmd_error_text(c), "RGBA8Unorm") &&
+          strstr(nvg_cmd_error_text(c), "16x16x1") && strstr(nvg_cmd_error_text(c), "(0,0,0)+(16,16,1)"));
+    if (nvg_cmd_error(c)) printf("test_textures: C-110 %s\n", nvg_cmd_error_text(c));
+    nvg_cmd_release(c);
     /* depth and stencil of a D32S8 texture, each up from a buffer and back to a buffer, compared (the GPU probe's blit-ds) */
     float *dv = in->contents;
     uint8_t *sv = (uint8_t *)in->contents + 512;
