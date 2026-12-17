@@ -212,6 +212,15 @@ int main(void)
         CHECK(nvgfb_start_mode(&P, 30) == 0);    /* nothing below: native */
         CHECK(nvgfb_start_mode(NULL, 1) == NVGFB_NO_INDEX);
     }
+    {   /* C-146: the refresh macOS is told (and the display link paces GL's swap interval by) is the mode's own:
+         * 100 Hz from NVKMS's RRx1k, or from the timing when NVKMS leaves it 0 -- never a fixed 60 */
+        struct NvKmsKapiDisplayModeTimings t;
+        memset(&t, 0, sizeof t);
+        t.hTotal = 2200; t.vTotal = 1125; t.pixelClockHz = 247500000u;
+        CHECK(nvgfb_refresh_mhz(&t) == 100000);
+        t.refreshRate = 143856;
+        CHECK(nvgfb_refresh_mhz(&t) == 143856);
+    }
     /* table checks */
     {
         struct NvKmsKapiFunctionsTable bad = T;
