@@ -1,0 +1,2 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK SKIP CUDA gpu - bloqueado por el pánico de UVM FREE (NVGRM A1083373-FA8F-3167-9ECF-8BF50E6276CC; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)
