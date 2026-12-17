@@ -4438,6 +4438,18 @@ static int run(int argc, const char *const *argv, Io *io) {
                           {X.i32(), B.getInt8Ty(), fl ? X.f32() : X.i32()});
           unsigned k = v->getType()->isVectorTy() ? cast<FixedVectorType>(v->getType())->getNumElements() : 1;
           for (unsigned c = 0; c < k; ++c) B.CreateCall(f, {B.getInt32(rt), B.getInt8(c), k > 1 ? B.CreateExtractElement(v, c) : v});
+        } else if (kind == "air.clip_distance" && vs) {
+          // a vertex function's clip distances: NVIDIA's lowering of gl_ClipDistance[N] in a vertex shader (CPU oracle
+          // 17-dic, cv.vert) writes distance i with write.attribute.f32 at slot 8 + i, properties (8 + i, 5, 1), as
+          // the mesh path above (pb35 cclip). Metal's member is a float, or an array or vector of up to 8 floats
+          Value *v = field(i); Type *t = v->getType();
+          unsigned k = t->isArrayTy() ? (unsigned)t->getArrayNumElements() : t->isVectorTy() ? cast<FixedVectorType>(t)->getNumElements() : 1;
+          if (!k || k > 8) fail("metadata", "clip distance array size beyond 8");
+          for (unsigned c = 0; c < k; ++c) {
+            Value *e = t->isArrayTy() ? B.CreateExtractValue(v, c) : t->isVectorTy() ? B.CreateExtractElement(v, c) : v;
+            if (!e->getType()->isFloatingPointTy()) fail("metadata", "clip distance that is not a float");
+            X.writeAttr(to32(e), 0, 8 + c); X.prop({(int)(8 + c), 5, 1});
+          }
         } else if (kind == "air.point_size" && vs) {
           X.writeAttr(to32(field(i)), 0, 6);
         } else if (kind == "air.render_target_array_index" && vs) {
