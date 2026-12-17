@@ -1,0 +1,1 @@
+vacío: ninguna etapa rechazada en render ni compute (NVG_REFUSED_DIR=~/xnu-nvg-work/refused-r65 no llegó a crearse)
