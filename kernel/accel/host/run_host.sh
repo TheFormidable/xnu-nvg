@@ -79,6 +79,11 @@ $CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga
 # utilization ring and its age, VRAM, keys withdrawn instead of made up
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_perf_core.c" "$A/host/test_nvga_fam_perf.c" -o "$O/test_nvga_fam_perf"
 "$O/test_nvga_fam_perf"
+# 0.6.46: gamma by the pipe (kext/nvga_gamma_core.c): the AGDC gamma entry and the float table to the 16-bit LUT
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_gamma_core.c" "$A/host/test_nvga_gamma.c" -o "$O/test_nvga_gamma"
+"$O/test_nvga_gamma"
+printf '#include "nvga_gamma_core.h"\nint main(void) { return 0; }\n' > "$O/gamma_core.cpp"
+${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/gamma_core.cpp"
 # A8 (spec 08 §1-§3): late registration of framebuffers (kext/nvga_fam_fbreg_core.c): the head table, the walk and its
 # stops, giving the count back after a NULL pipe, the arming levels; the header also as C++, as the kext includes it
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_fbreg_core.c" "$A/host/test_nvga_fam_fbreg.c" -o "$O/test_nvga_fam_fbreg"

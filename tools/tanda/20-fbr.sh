@@ -12,7 +12,9 @@ if clang -O1 -framework ApplicationServices "$H/gamma_probe.c" -o "$R/gamma_prob
   fb2=$(ior NVGFramebuffer); g1=$(num "$fb2" gamma-commits); f1=$(num "$fb2" gamma-fails)
   if [ "$g1" -gt "$g0" ] && [ "$f1" = "$f0" ]; then check PASS FBR "Gamma (LUT)" "gamma-commits $g0 -> $g1, fails $f1"
   elif printf '%s' "$ba" | grep -q 'nvgfbgamma=0'; then check SKIP FBR "Gamma (LUT)" "nvgfbgamma=0"
-  else check FAIL FBR "Gamma (LUT)" "gamma-commits $g0 -> $g1, fails $f0 -> $f1"; fi
+  else  # NVGA 0.6.46: with the display pipe the table comes through it (seen/applied/bad), not straight from WindowServer
+    gp=$(ioreg -lw0 -r -c NVGAccelerator -k nvga-present | grep -o '"gamma-pipe-[a-z]*"=[0-9a-fx]*' | tr '\n' ' ')
+    check FAIL FBR "Gamma (LUT)" "gamma-commits $g0 -> $g1, fails $f0 -> $f1; pipe: ${gp:-no gamma-pipe keys (NVGA < 0.6.46)}"; fi
 else check SKIP FBR "Gamma (LUT)" "gamma_probe did not build: $(head -1 "$R/gamma_probe.err")"; fi
 v=$(num "$fb" vrr-on)
 check SKIP FBR "VRR" "MP242L has no VRR (vrr-on=$v): not checkable here"
