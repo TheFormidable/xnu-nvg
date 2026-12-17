@@ -1,0 +1,6 @@
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — keys published, utilization reads 317 -> 320 in 3 s
+CHECK FAIL ACC Captura / screen sharing — screencapture gave 43607 bytes (1920 1080 ) 
+CHECK PASS ACC Desalojo de residencia — NVG_PAGEABLE=1 MetalTest in paridad-20261215-010100
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK FAIL ACC Estabilidad en uso largo (0 Xid) — 1 Xid since boot (last 109), WindowServer up 05:54
+CHECK PASS ACC Superficies multiplano (nv12 plano 1) — nvgmetal_present: 10 nv12/420v/420f checks ok
