@@ -280,6 +280,9 @@ void nvgfb_modes_finish(struct nvgfb_display *p);
  * fastest refresh NVKMS validated at the native raster, N the fastest at most N Hz there. */
 NvU32 nvgfb_start_mode(const struct nvgfb_display *p, NvU32 hz);
 NvU32 nvgfb_refresh_mhz(const struct NvKmsKapiDisplayModeTimings *t);
+/* C-047: the largest pixel clock (Hz) and refresh (whole Hz, rounded up) among the modes of every connected display,
+ * for the timing range macOS checks its modes against (kIOFBTimingRange). 0 and 0 with no mode. */
+void nvgfb_timing_limits(const struct nvgfb_dev *d, NvU64 *max_clk_hz, NvU32 *max_hz);
 
 /* ---- surfaces (pure helpers) ------------------------------------------------------------------------------- */
 

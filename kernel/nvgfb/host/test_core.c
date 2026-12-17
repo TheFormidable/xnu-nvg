@@ -244,6 +244,20 @@ int main(void)
     CHECK(D.disp[0].modes[0].width == 2560 && D.disp[0].modes[0].refresh_mhz > D.disp[0].modes[1].refresh_mhz);
     CHECK(D.disp[0].native == 0 && D.disp[0].modes[0].preferred && D.disp[0].modes[0].native);
     CHECK(D.disp[0].modes[2].width == 1920);
+    {   /* C-047: the timing range macOS gets covers every mode of every connected display */
+        NvU64 clk = 0; NvU32 hz = 0, i, k;
+        NvU64 want_clk = 0; NvU32 want_hz = 0;
+        nvgfb_timing_limits(&D, &clk, &hz);
+        for (i = 0; i < D.ndisplays; i++)
+            for (k = 0; D.disp[i].connected && k < D.disp[i].nmodes; k++) {
+                const struct nvgfb_mode *m = &D.disp[i].modes[k];
+                if (m->kmode.timings.pixelClockHz > want_clk) want_clk = m->kmode.timings.pixelClockHz;
+                if ((m->refresh_mhz + 999u) / 1000u > want_hz) want_hz = (m->refresh_mhz + 999u) / 1000u;
+            }
+        CHECK(want_clk && clk == want_clk && hz == want_hz);
+        nvgfb_timing_limits(NULL, &clk, &hz);
+        CHECK(clk == 0 && hz == 0);
+    }
     CHECK(D.disp[0].modes[1].refresh_mhz > 59000 && D.disp[0].modes[1].refresh_mhz < 61000);
     CHECK(D.disp[0].modes[0].refresh_mhz > 164000 && D.disp[0].modes[0].refresh_mhz < 166000);
     CHECK(D.disp[0].connector_type == NVKMS_CONNECTOR_TYPE_DP && D.disp[0].physical_index == 1);
