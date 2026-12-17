@@ -71,8 +71,10 @@ pruebas)   # after the reboot: the whole K1 check (docs/TANDA-SIGUIENTE.md); on-
     "$t" "$R/$n" 2>&1 | tee "$R/$n/out.txt" | grep -E '^CHECK ' || true
   done
   grep -h '^CHECK ' "$R"/*/out.txt > "$R/checks.txt" 2>/dev/null
-  echo; echo "RESUMEN: $(grep -c ' PASS ' "$R/checks.txt") PASS, $(grep -c ' FAIL ' "$R/checks.txt") FAIL, $(grep -c ' SKIP ' "$R/checks.txt") SKIP -> $R/checks.txt"
-  grep ' FAIL ' "$R/checks.txt" ;;
+  # the status is the 2nd field (CHECK PASS|FAIL|SKIP ...): a SKIP whose detail says FAIL is still a SKIP
+  st() { awk -v s="$1" '$2 == s' "$R/checks.txt"; }
+  echo; echo "RESUMEN: $(st PASS | wc -l | tr -d ' ') PASS, $(st FAIL | wc -l | tr -d ' ') FAIL, $(st SKIP | wc -l | tr -d ' ') SKIP -> $R/checks.txt"
+  st FAIL ;;
 apps)   # pixels of real apps on screen (Isaac launches it: it opens windows)
   exec "$X/tools/pixeles/apps_pixeles.sh" "${@:2}" ;;
 vuelta-atras)
