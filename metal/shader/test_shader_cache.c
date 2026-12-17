@@ -252,10 +252,14 @@ int main(int argc, char **argv) {
         if (jf) { jt[fread(jt, 1, sizeof jt - 1, jf)] = 0; fclose(jf); }
         CHECK(strstr(jt, "stage kernel\n") && strstr(jt, "arg --fc\n") && strstr(jt, "error air2nvvm: [test] unknown stage") &&
               strstr(jt, "arg @templates\n"));
+        const char *ra[2] = { "--entry", "f" };
+        nvg_shader_keep_refused("9 reflect", 9, 2, ra, "reflection", "air2nvvm: [test]");   /* the frontal's own reflection */
+        nvg_shader_keep_refused("9 reflect", 9, 2, ra, "reflection", "air2nvvm: [test]");
+        CHECK(count_files(rd, ".job") == 3 && count_files(rd, ".air") == 3);
         setenv("NVG_REFUSED_DIR", "0", 1);
         CHECK(stage(s, "9 refused", AIR2NVVM_KERNEL, NULL, NULL, "0=4", &b) == NVG_SHADER_REFUSED);
         nvg_shader_stage_free(&b);
-        CHECK(count_files(rd, ".job") == 2);
+        CHECK(count_files(rd, ".job") == 3);
     }
 
     /* a kernel's reflection alone (what a compute pipeline reads before it compiles): stored once, and not confused
