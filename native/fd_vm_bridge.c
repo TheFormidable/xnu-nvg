@@ -201,7 +201,15 @@ static int vm_op(void *p,size_t length,int op,int arg,int posix){
     int old_guest=*nvg_errno_location();
     if(!n||((uintptr_t)p%PAGE))return posix?22:fail(EINVAL);
     pthread_mutex_lock(&vm_lock);
-    int i=tracked(p,n,op==0);
+    /* munmap of part of one mapping is Linux's (libcuda trims an over-sized reservation to its alignment, cuc10/cuc12):
+     * the head, the tail, or the middle (which splits the record in two, so one free record is needed first) */
+    int i=tracked(p,n,0);
+    int split=-1;
+    if(i>=0&&op==0&&(uintptr_t)p!=regions[i].base&&(uintptr_t)p+n!=regions[i].base+regions[i].length){
+        for(int k=0;k<regions_hw&&split<0;k++)if(!regions[k].length)split=k;
+        if(split<0&&regions_hw<LIMIT)split=regions_hw;
+        if(split<0)i=-1;
+    }
     if(i<0){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_UNTRACKED",p,n,op);return posix?22:fail(EINVAL);}
     int old=errno,rc=-1,e=EINVAL;
     switch(op){
@@ -212,7 +220,13 @@ static int vm_op(void *p,size_t length,int op,int arg,int posix){
         case 4:rc=madvise(p,n,arg);break;
     }
     e=errno;errno=old;
-    if(!rc&&op==0)regions[i]=(struct region){0,0};
+    if(!rc&&op==0){
+        struct region *r=&regions[i];uintptr_t b=(uintptr_t)p,end=r->base+r->length;
+        if(b==r->base&&n==r->length)*r=(struct region){0,0};
+        else if(b==r->base){r->base+=n;r->length-=n;}
+        else if(b+n==end)r->length-=n;
+        else{regions[split]=(struct region){b+n,end-(b+n)};r->length=b-r->base;if(split==regions_hw)regions_hw++;}
+    }
     pthread_mutex_unlock(&vm_lock);
     if(posix){*nvg_errno_location()=old_guest;return rc?linux_error(e):0;}
     return rc?fail(e):0;

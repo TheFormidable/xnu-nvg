@@ -999,6 +999,10 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
         }
         /* UVM_CREATE_EXTERNAL_RANGE {base,length,rmStatus}: recorded once nvidia-uvm said NV_OK. UVM_FREE {base,rmStatus}
          * and UVM_UNMAP_EXTERNAL {base,length,gpuUuid,rmStatus} drop records whatever the outcome (only ever narrower). */
+        if(uvm_trace()&&(cmd==0x44u||cmd==0x49u||cmd==0x22u)&&arg){   /* base and length (ALLOC_SEMAPHORE_POOL, CREATE_EXTERNAL_RANGE, FREE) */
+            uint64_t bl[2]={0,0};
+            if(!uvm_copy(bl,arg,cmd==0x22u?8:16,1))fprintf(stderr,"NVG_UVM_RANGE request=0x%x base=0x%llx length=0x%llx\n",cmd,(unsigned long long)bl[0],(unsigned long long)bl[1]);
+        }
         if((cmd==0x49u||cmd==0x22u||cmd==0x42u)&&arg){
             unsigned char q[24];uint64_t serial=0,base=0,length=0;uint32_t status=1;
             if(!uvm_copy(q,arg,cmd==0x22u?16:24,1)&&!nvg_uvm_serial(token,&serial)){
