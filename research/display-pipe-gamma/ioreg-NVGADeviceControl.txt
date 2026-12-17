@@ -1,0 +1,14 @@
++-o NVGADeviceControl  <class NVGADeviceControl, id 0x10000045c, registered, matched, active, busy 0 (9 ms), retain 8>
+  | {
+  |   "nvga-agdc-calls" = 81
+  |   "IOUserClientClass" = "AppleGraphicsDeviceControlClient"
+  |   "nvga-agdc-last-refused" = 1811
+  | }
+  | 
+  +-o AppleGraphicsDeviceControlClient  <class AppleGraphicsDeviceControlClient, id 0x1000004f6, !registered, !matched, active, busy 0, retain 5>
+      {
+        "IOUserClientCreator" = "pid 159, WindowServer"
+        "IOUserClientDefaultLocking" = Yes
+      }
+      
+

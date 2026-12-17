@@ -1,0 +1,76 @@
+string literal: "     Gamma Transfer Table Info\n"
+string literal: "    Gamma Transfer Table\n"
+string literal: "%s/surface_0x%08x_gamma.txt"
+string literal: "%s: Gamma values blu: %f ... %f ... %f"
+string literal: "%s: Gamma values gre: %f ... %f ... %f"
+string literal: "%s: Gamma values red: %f ... %f ... %f"
+string literal: "%s: Null gamma table"
+string literal: "%s: can't get framebuffer blue gamma scaling factor on port %d (%x)"
+string literal: "%s: can't get framebuffer green gamma scaling factor on port %d (%x)"
+string literal: "%s: can't get framebuffer red gamma scaling factor on port %d (%x)"
+string literal: "%s: can't set device gamma (0x%x)"
+string literal: "%s: can't set framebuffer blue gamma scaling factor on port %d (%x)"
+string literal: "%s: can't set framebuffer green gamma scaling factor on port %d (%x)"
+string literal: "%s: can't set framebuffer red gamma scaling factor on port %d (%x)"
+string literal: "%s: display 0x%08x: device %p: port 0x%08x: IOFBSetGamma (%s) (ret 0x%x)"
+string literal: "AMBDSetGamma"
+string literal: "AMBDsetSystemGammaMode"
+string literal: "Attempting to get 3-channel gamma table capabilities from plane with no 3-channel gamma table support"
+string literal: "Attempting to get capabilities from plane with no gamma"
+string literal: "CGError set_gamma_transfer(MPPriv *, MPGammaTransfer *, const char *, bool)"
+string literal: "CGXInitializeGamma - auto initializing"
+string literal: "CGXInitializeGamma"
+string literal: "ColorSyncCreateGammaTablesFromVCGT"
+string literal: "DataDump - DumpGammaTransferData\n"
+string literal: "Display: 0x%08x, using last created GPU Gamma2 Table"
+string literal: "Failed to set transaction pipe gamma"
+string literal: "Failed to set transaction pipe gamma: %s"
+string literal: "HDR_gamma"
+string literal: "IOFBSetHibernateGamma failed to get gamma data"
+string literal: "IOFBSetHibernateGamma return code: %#x"
+string literal: "Pipe Gamma Table [%f..%f..%f]"
+string literal: "SetSystemGamma %f\n"
+string literal: "SetSystemGamma cleared\n"
+string literal: "Trad_Gamma_SDR"
+string literal: "Unable to find necessary entry points in AmbientDisplay to enable/disable system gamma in AMBD."
+string literal: "Update system gamma state in AMBD on display 0x%08x: disableSystemGamma = %s, disableAutoBlackLevel = %s, systemGamma = %f"
+string literal: "WSDisplayPipeTransactionSetPipePostGammaTable returned error %08x tid: %08x\n"
+string literal: "com.apple.CoreDisplay.DisplaySurfaceDumpGammaTransferData"
+string literal: "com.apple.CoreDisplay.SetSystemGamma"
+string literal: "get_boot_gamma"
+string literal: "int _CDS_SetDisplayTransferByFormula(mach_port_t, CGSDisplayNumber, gamma_formula_t, int)"
+string literal: "logGammaTransferInfoForDevice"
+string literal: "overGamma: %lf"
+string literal: "set_gamma"
+string literal: "std::tuple<uint32_t, uint64_t> CoreDisplay::IOPCapabilities::GammaChannelTableEntryCountAndType() const"
+string literal: "void CGXInitializeGamma(float, bool)_block_invoke"
+string literal: "void CoreDisplay::IOPTransaction::CommitPipeGamma()"
+string literal: "void CoreDisplay::RegisterForDumpGammaTransferData()_block_invoke_2"
+string literal: "void CoreDisplay::RegisterForSetSystemGamma()_block_invoke_2"
+string literal: "void CoreDisplay::UpdateSystemGammaStateInAMBD(CGDirectDisplayID, bool, bool, float)"
+string literal: "void CoreDisplay::logGammaTransferInfoForDevice(CGXDisplayDevice *)"
+string literal: "void set_gamma_tables_on_display_pipe(const CGXDisplayDevice *)"
+; __ZL19restoreDisplayGammaPvd
+; __ZL20gGammaRestorePending
+; __ZL20is_gamma_initialized
+; __ZL25initialize_gamma_callbackPvd
+; __ZL25initialize_gamma_failsafePvd
+; __ZN11CoreDisplay20useSystemGammaInAMBDE
+; __ZN11CoreDisplayL17useIOP_gamma_onIGE
+; __ZN11CoreDisplayL18useIOP_gamma_onAMDE
+; __ZN11CoreDisplayL18useIOP_gamma_onAPVE
+; __ZN11CoreDisplayL19systemGammaOverrideE
+; __ZN11CoreDisplayL21useIOP_gamma_onNVIDIAE
+; __ZZ18CGXInitializeGammaE42stop_deferring_display_reconfig_was_called
+; __ZZ18CGXInitializeGammaE9predicate
+; __ZZL25initialize_gamma_callbackPvdE7retries
+; __ZZN11CoreDisplayL25RegisterForSetSystemGammaEvE11_tokenDebug
+; __ZZN11CoreDisplayL25RegisterForSetSystemGammaEvE9predicate
+; __ZZN11CoreDisplayL28UpdateSystemGammaStateInAMBDEjbbfE12AMBDSetGamma
+; __ZZN11CoreDisplayL28UpdateSystemGammaStateInAMBDEjbbfE22AMBDsetSystemGammaMode
+; __ZZN11CoreDisplayL28UpdateSystemGammaStateInAMBDEjbbfE24AMBDsetCompensationState
+; __ZZN11CoreDisplayL28UpdateSystemGammaStateInAMBDEjbbfE9predicate
+; __ZZN11CoreDisplayL32RegisterForDumpGammaTransferDataEvE11_tokenDebug
+; __ZZN11CoreDisplayL32RegisterForDumpGammaTransferDataEvE9predicate
+; ___CGXInitializeGamma_block_invoke
+; _gCGXDisplayPipeGammaEnabled
