@@ -53,13 +53,22 @@ int main(void){
     assert(nvg_mprotect(p,4096,5)==-1&&*e==95);
     assert(nvg_mmap(NULL,4096,3,0x32,-1,0)==MAP_FAILED);
     assert(nvg_mmap(NULL,4096,5,0x22,-1,0)==MAP_FAILED);
-    assert(nvg_munmap(p+4096,4096)==-1&&p[4096]==17);
     assert(!nvg_madvise(p,8192,0));
     *e=77;assert(!nvg_posix_madvise(p,8192,1)&&*e==77);
     assert(nvg_posix_madvise(p,8192,99)==22&&*e==77);
     if(!nvg_mlock(p,4096))assert(!nvg_munlock(p,4096));
-    assert(!nvg_munmap(p,8192));
+    assert(!nvg_munmap(p+4096,4096)&&p[0]==42);   /* the tail of a mapping, as Linux (libcuda trims its reservations) */
+    assert(nvg_mprotect(p+4096,4096,1)==-1);       /* gone from the record */
+    assert(!nvg_munmap(p,4096));
     assert(nvg_mprotect(p,4096,1)==-1);
+    {   /* head and middle: the middle splits the record in two */
+        char *q=nvg_mmap(NULL,0x5000,3,0x22,-1,0);assert(q!=MAP_FAILED);q[0x1000]=1;q[0x3000]=3;q[0x4000]=4;
+        assert(!nvg_munmap(q,0x1000)&&q[0x1000]==1);
+        assert(!nvg_munmap(q+0x2000,0x1000)&&q[0x1000]==1&&q[0x3000]==3);
+        assert(nvg_mprotect(q+0x2000,0x1000,1)==-1&&!nvg_mprotect(q+0x3000,0x2000,3)&&!nvg_mprotect(q+0x1000,0x1000,3));
+        assert(nvg_munmap(q+0x1000,0x3000)==-1);   /* across a hole: not one mapping */
+        assert(!nvg_munmap(q+0x1000,0x1000)&&!nvg_munmap(q+0x3000,0x2000));
+    }
     p=nvg_mmap64(NULL,4096,3,1,fd,0);assert(p!=MAP_FAILED&&!memcmp(p,"abcd",4));
     p[0]='z';assert(!nvg_munmap(p,4096));
     assert(nvg_lseek64(fd,0,0)==0&&nvg_read(fd,text,1)==1&&text[0]=='z');
