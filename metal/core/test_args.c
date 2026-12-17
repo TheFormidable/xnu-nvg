@@ -151,6 +151,17 @@ static void pure_tests(void)
     CHECK(nvg_reflect_parse(reflect_json, sizeof reflect_json - 1, &r, why, sizeof why) == 0);
     CHECK(!strcmp(r.stage, "kernel") && r.local[0] == 4 && r.local[1] == 2 && r.buffer_mask == 3 && r.max_total_threads == 256);
     CHECK(r.has_arguments && r.nargs == 3);
+    if (r.nargs == 3) {   /* SEL-002: the pointer types of the buffers (MTLPointerType): element, size, alignment, argument buffer */
+        struct nvg_reflect_pointer pt;
+        CHECK(nvg_reflect_arg_pointer(&r.args[0], &pt) == 0 && pt.element_type == NVG_DT_STRUCT && pt.data_size == 56 &&
+              pt.alignment == 16 && pt.is_argument_buffer && pt.access == r.args[0].access);
+        CHECK(nvg_reflect_arg_pointer(&r.args[1], &pt) == 0 && pt.element_type == NVG_DT_UINT && pt.data_size == 4 &&
+              pt.alignment == 4 && !pt.is_argument_buffer);
+        CHECK(nvg_reflect_arg_pointer(&r.args[2], &pt) == -1);   /* a texture */
+        CHECK(r.args[0].nmembers > 2 && nvg_reflect_member_pointer(&r.args[0].members[2], &pt) == 0 && pt.element_type == NVG_DT_UINT &&
+              pt.data_size == 4 && pt.alignment == 4 && !pt.is_argument_buffer);
+        CHECK(nvg_reflect_member_pointer(&r.args[0].members[0], &pt) == -1);   /* a texture member */
+    }
     if (r.nargs == 3) {
         CHECK(!strcmp(r.args[0].name, "args") && r.args[0].kind == NVG_ARG_BUFFER && r.args[0].indirect && r.args[0].nmembers == 6);
         CHECK(r.args[1].kind == NVG_ARG_BUFFER && r.args[1].index == 1 && r.args[1].access == NVG_BIND_READ_WRITE && r.args[1].data_type == 33);

@@ -194,6 +194,12 @@ void nvg_reflect_free(struct nvg_reflect *r);
 uint32_t nvg_reflect_data_type(const char *type_name);
 /* MTLTextureType of an AIR texture spelling ("texture2d<float, sample>", "depthcube_array<float>"); UINT32_MAX when none */
 uint32_t nvg_reflect_texture_type(const char *type_name);
+/* SEL-002: MTLPointerType of a buffer argument or of a buffer member of an argument buffer: what it points at (a struct, or
+ * the MTLDataType of its element), the element's size and alignment, its access, and whether it points at an argument
+ * buffer. 0, or -1 when it is not a buffer. */
+struct nvg_reflect_pointer { uint32_t element_type, data_size, alignment, access, is_argument_buffer; };
+int nvg_reflect_arg_pointer(const struct nvg_reflect_arg *a, struct nvg_reflect_pointer *out);
+int nvg_reflect_member_pointer(const struct nvg_reflect_member *m, struct nvg_reflect_pointer *out);
 /* MTLDataType of a texture's components ("depth2d<float>" Float, "texture2d<half, sample>" Half): textureDataType; 0 when none */
 uint32_t nvg_reflect_texture_data_type(const char *type_name);
 /* 1 for a depth texture spelling (depth2d, depthcube, ...): isDepthTexture */
