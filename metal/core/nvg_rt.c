@@ -9,7 +9,6 @@
 #include <string.h>
 
 #define RT_POOL_QUERIES 64u
-#define RT_MAX_POOLS    8u
 
 struct rt_dev {                     /* the device's entry points, loaded once */
     PFN_vkCreateAccelerationStructureKHR Create;
@@ -143,7 +142,7 @@ struct rt_cmd {
     struct fixup *fx; size_t nfx, capfx;
     int hooked;
     struct rt_dev *rt;
-    VkQueryPool pool[RT_MAX_POOLS]; unsigned npools, used;   /* used: queries taken in the last pool */
+    VkQueryPool *pool; unsigned npools, cappools, used;   /* pools grow: no cap of our own */   /* used: queries taken in the last pool */
 };
 
 static int commit_fixups(struct nvg_cmd *c, void *arg)
@@ -195,7 +194,7 @@ static void rtc_release(struct nvg_cmd *c, void *p)
     struct rt_cmd *x = p;
     for (unsigned i = 0; x->rt && i < x->npools; i++) x->rt->DestroyPool(c->d->dev, x->pool[i], NULL);
     for (size_t i = 0; i < x->nfx; i++) free(x->fx[i].blas);
-    free(x->fx); free(x);
+    free(x->pool); free(x->fx); free(x);
 }
 static struct rt_cmd *rtc_get(struct nvg_cmd *c)
 {
@@ -634,7 +633,12 @@ int nvg_as_write_compacted_size(struct nvg_cmd *c, struct nvg_as *as, const stru
     struct rt_cmd *x = rtc_get(c);
     if (!x) return -1;
     if (!x->npools || x->used == RT_POOL_QUERIES) {
-        if (x->npools == RT_MAX_POOLS) { nvg_cmd_fail(c, -1, "more than %u compacted size writes in one command buffer", RT_MAX_POOLS * RT_POOL_QUERIES); return -1; }
+        if (x->npools == x->cappools) {
+            unsigned cap = x->cappools ? x->cappools * 2 : 8;
+            VkQueryPool *np = realloc(x->pool, cap * sizeof *np);
+            if (!np) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "no memory for a query pool"); return -1; }
+            x->pool = np; x->cappools = cap;
+        }
         VkQueryPoolCreateInfo qi = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, RT_POOL_QUERIES, 0 };
         VkResult r = rt->CreatePool(d->dev, &qi, NULL, &x->pool[x->npools]);
         if (r) { nvg_cmd_fail(c, r, "vkCreateQueryPool: %d", r); return -1; }

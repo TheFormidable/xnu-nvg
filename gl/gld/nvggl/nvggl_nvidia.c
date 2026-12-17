@@ -60,7 +60,7 @@ static void w_swap(GLIContext ctx);
 #include "nvggl_ext.h"
 
 #define EXPORT __attribute__((visibility("default")))
-#define NVGGL_MAX_CTX 64
+#define NVGGL_MAX_CTX 4096   /* GL contexts at once in one process: no cap of our own; loops stop at g_nctx */
 #define SLOTS (sizeof(GLIFunctionDispatch) / sizeof(void *))
 
 struct nv_ctx {
@@ -116,6 +116,7 @@ static void (*gl_finish)(void);
 static EGLDisplay g_dpy;
 static EGLConfig g_cfg[2];              /* [0] RGBA8 + depth 24 + stencil 8, [1] RGBA8 only (E1's validated config) */
 static struct nv_ctx g_ctx[NVGGL_MAX_CTX];
+static int g_nctx;   /* high-water mark of g_ctx */
 static EGLSurface (*p_create_pb)(EGLDisplay, EGLConfig, const EGLint *);
 static EGLContext (*p_create_ctx)(EGLDisplay, EGLConfig, EGLContext, const EGLint *);
 static EGLBoolean (*p_destroy_surface)(EGLDisplay, EGLSurface);
@@ -261,9 +262,11 @@ static int guard(const GLIFunctionDispatch *d, char *why, size_t n)
 
 static struct nv_ctx *find(CGLContextObj cgl)
 {
-    for (int i = 0; i < NVGGL_MAX_CTX; i++)
+    for (int i = 0; i < g_nctx; i++)
         if (g_ctx[i].cgl == cgl)
             return &g_ctx[i];
+    if (!cgl && g_nctx < NVGGL_MAX_CTX)
+        return &g_ctx[g_nctx++];
     return NULL;
 }
 
@@ -608,7 +611,7 @@ struct nv_iost {
     size_t row;
     uint64_t bytes;
 };
-#define NVGGL_MAX_IOST 256
+#define NVGGL_MAX_IOST 65536   /* IOSurface textures at once: no cap of our own; loops stop at g_niost */
 static struct nv_iost g_iost[NVGGL_MAX_IOST];
 static int g_niost;
 static CGLError (*p_cgl_tex_iosurface)(CGLContextObj, GLenum, GLenum, GLsizei, GLsizei, GLenum, GLenum, IOSurfaceRef, GLuint);
@@ -1485,7 +1488,7 @@ static int apps_offscreen_context(int log)
 }
 
 /* Apple's contexts decided once (by GLEngine context: a CGL address can be reused) */
-#define NVGGL_MAX_APPLE 64
+#define NVGGL_MAX_APPLE 4096
 static struct { CGLContextObj cgl; GLIContext rend; } g_apple[NVGGL_MAX_APPLE];
 static int g_napple, g_decisions;
 static int known_apple(CGLContextObj cgl)
@@ -1953,7 +1956,7 @@ static void w_swap(GLIContext ctx)
         t_busy = 1;
         pthread_mutex_lock(&g_lock);
         struct nv_ctx *c = NULL;
-        for (int i = 0; i < NVGGL_MAX_CTX && !c; i++)
+        for (int i = 0; i < g_nctx && !c; i++)
             if (g_ctx[i].cgl && g_ctx[i].cgl->rend == ctx)
                 c = &g_ctx[i];
         if (c) {
@@ -1969,7 +1972,7 @@ static void w_swap(GLIContext ctx)
     if (!apple_swap) {   /* not one of ours (or re-entered): whatever Apple's table of the current context has */
         CGLContextObj cc = CGLGetCurrentContext();
         struct nv_ctx *k = NULL;
-        for (int i = 0; i < NVGGL_MAX_CTX && !k; i++)
+        for (int i = 0; i < g_nctx && !k; i++)
             if (g_ctx[i].cgl && g_ctx[i].cgl->rend == ctx)
                 k = &g_ctx[i];
         apple_swap = k ? k->apple.swap_APPLE : cc && cc->rend == ctx && cc->disp.swap_APPLE != w_swap ? cc->disp.swap_APPLE : NULL;
