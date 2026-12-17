@@ -1,0 +1,34 @@
+2026-12-17 18:35:45.470750-0500 0x8e24     Default     0x0                  8149   0    log: [com.apple.log:] log run noninteractively, parent: 8148 (bash), args: 'log' 'show' '--start' '2026-12-17 18:35:45' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "_REFUSED" OR eventMessage CONTAINS[c] "vkCreateVideoSession" OR even
+2026-12-17 18:35:46.095550-0500 0x8e5b     Default     0x0                  8180   0    log: [com.apple.log:] log run noninteractively, parent: 8179 (bash), args: 'log' 'show' '--start' '2026-12-17 18:35:46' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "_REFUSED" OR eventMessage CONTAINS[c] "vkCreateVideoSession" OR even
+2026-12-17 18:35:46.714904-0500 0x8e96     Default     0x0                  8211   0    log: [com.apple.log:] log run noninteractively, parent: 8210 (bash), args: 'log' 'show' '--start' '2026-12-17 18:35:46' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "_REFUSED" OR eventMessage CONTAINS[c] "vkCreateVideoSession" OR even
+2026-12-17 18:35:47.338508-0500 0x8ecb     Default     0x0                  8242   0    log: [com.apple.log:] log run noninteractively, parent: 8241 (bash), args: 'log' 'show' '--start' '2026-12-17 18:35:47' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "_REFUSED" OR eventMessage CONTAINS[c] "vkCreateVideoSession" OR even
+2026-12-17 18:35:47.961296-0500 0x8f08     Default     0x0                  8278   0    log: [com.apple.log:] log run noninteractively, parent: 8277 (bash), args: 'log' 'show' '--start' '2026-12-17 18:35:47' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "_REFUSED" OR eventMessage CONTAINS[c] "vkCreateVideoSession" OR even
+2026-12-17 18:36:23.172023-0500 0x9350     Default     0x0                  8513   0    log: [com.apple.log:] log run noninteractively, parent: 8512 (bash), args: 'log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-17 18:36:29.023678-0500 0x938b     Default     0x0                  8529   0    log: [com.apple.log:] log run noninteractively, parent: 4290 (bash), args: 'log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-17 18:36:44.110913-0500 0x95bc     Default     0x0                  8723   0    log: [com.apple.log:] log run noninteractively, parent: 8657 (bash), args: 'log' 'show' '--last' '45m' '--style' 'compact' '--predicate' 'process == "kernel" AND (eventMessage CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "XnuNvgRM" OR eventMessage CONTAINS[c] "Xid")'
+2026-12-17 18:38:11.859889-0500 0x9cfc     Default     0x0                  9237   0    log: [com.apple.log:] log run noninteractively, parent: 9234 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-17 18:48:24.721062-0500 0xf89f     Default     0x0                  15713  0    log: [com.apple.log:] log run noninteractively, parent: 15701 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "Xid"'
+---
+total 135528
+-rw-rw----@ 1 root  _analyticsusers     4625 Dec 17 18:32 ws_gpu_2026-12-17-183231_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    82655 Dec 17 17:39 WindowServer-2026-12-17-173909.ips
+-rw-rw----@ 1 root  _analyticsusers     8273 Dec 17 16:04 ditto_2026-12-17-160406_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers   746804 Dec 17 15:56 shutdown_stall_2026-12-17-155643_Mac-Pro-de-ike.shutdownStall
+-rw-rw----@ 1 root  _analyticsusers    16748 Dec 17 11:57 ditto_2026-12-17-115741_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    18100 Dec 17 11:54 cp_2026-12-17-115411_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    35977 Dec 17 11:42 cp_2026-12-17-114218_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    12519 Dec 17 10:35 ditto_2026-12-17-103505_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    28077 Dec 17 10:03 cp_2026-12-17-100304_Mac-Pro-de-ike.diag
+---
+total 16224
+-rw-------@ 1 ike  _analyticsusers    6892 Dec 17 18:35 test_abi_runtime-2026-12-10-153935.0003.ips
+-rw-------@ 1 ike  _analyticsusers    6849 Dec 17 18:35 test_abi_runtime-2026-12-10-153422.0003.ips
+-rw-------@ 1 ike  _analyticsusers    6849 Dec 17 18:35 test_abi_runtime-2026-12-10-153422.0002.ips
+-rw-------@ 1 ike  _analyticsusers    6899 Dec 17 18:35 test_abi_runtime-2026-12-10-152319.0002.ips
+-rw-------@ 1 ike  _analyticsusers    6994 Dec 17 18:35 test_abi_runtime-2026-12-15-191015.000.ips
+-rw-------@ 1 ike  _analyticsusers    9061 Dec 17 17:59 claude-2026-12-17-175906.ips
+-rw-------@ 1 ike  _analyticsusers  236688 Dec 17 17:29 No Man's Sky-2026-12-17-172900.ips
+-rw-------@ 1 ike  _analyticsusers   16894 Dec 17 16:09 LocalAuthenticationRemoteService-2026-12-11-155914.ips
+-rw-------@ 1 ike  _analyticsusers   21147 Dec 17 15:58 LinkedNotesUIService-2026-12-17-155813.ips
+--- WS
+Timestamp                       Thread     Type        Activity             PID    TTL  

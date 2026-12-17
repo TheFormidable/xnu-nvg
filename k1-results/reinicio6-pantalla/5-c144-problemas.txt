@@ -1,0 +1,4 @@
+2026-12-17 18:23:27.890734-0500 0x335      Default     0x0                  0      0    kernel: (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-17 18:23:27.900453-0500 0x335      Default     0x0                  0      0    kernel: (NVGFramebuffer) NVGFB: cursor image 32x32 hot 4,4: ok
+2026-12-17 18:23:27.906471-0500 0x335      Default     0x0                  0      0    kernel: (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-17 18:35:49.038311-0500 0x335      Default     0x0                  0      0    kernel: (NVGFramebuffer) NVGFB: cursor conversion declined (1)

@@ -1,0 +1,6 @@
+Timestamp                       Thread     Type        Activity             PID    TTL  
+2026-12-17 18:23:23.805565-0500 0x71e      Default     0x0                  0      0    kernel: (NVGFramebuffer) NVGFramebuffer: kernel console silenced before the first scanout
+2026-12-17 18:47:46.443593-0500 0xf69c     Default     0x0                  15609  0    log: [com.apple.log:] log run noninteractively, parent: 15608 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS[c] "console" AND (sender CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "NVG")'
+ioreg framebufferConsole*:
+console reserve: OK (firmware console VRAM kept reserved)
+rc=0
