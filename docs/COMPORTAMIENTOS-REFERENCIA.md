@@ -355,3 +355,15 @@ GL: C-118, SEL-005. RMP: C-132. VID: C-056.
 
 Recuento hecho contando las filas de la tabla con estado "NUEVA" (las que dicen "comprobar" cuentan como NUEVA hasta que
 se lea o se pruebe el código señalado). C-109 y C-116 remiten a AIR-001/AIR-002 y no se cuentan dos veces.
+
+## Guardia: comprobación de parecido (tanda P1, 17-dic)
+
+`metal/tools/sala_limpia/parecido.sh <árbol externo> <commits…>` compara solo las líneas añadidas por los commits de los
+escritores (que no vieron la referencia) con el código fuente de la referencia (C/ObjC/C++/Rust), con
+`kernel/accel/tools/clean_room_similarity.py`. No imprime código ajeno. El clon externo se borra al acabar.
+
+Resultado (norm k=24, 15 commits, 1.239 líneas): `air2nvvm.cpp` 0,8 %, `metal_math.c` 0,0 %, `nvg_heap.c` 0,8 %,
+`nvg_render.c` 3,5 %, `nvg_texture.c` 5,0 %, `nvg_args.c` 6,7 % (calibración histórica 0–6 %). Valores altos solo en
+ficheros mínimos o de prueba: `NVGMTLCommands.m` 1/3 gramas, `test_vertex_attrs.c` 22,7 % (lectura de fichero +
+`snprintf` y literales JSON; 7 de esos gramas también están en nuestros tests previos). Identificadores compartidos
+fuera de base: solo API pública de Apple/IOKit/libc (`attributeIndex`, `IOServiceMatching`, `SEEK_END`…). Veredicto: sin copia.
