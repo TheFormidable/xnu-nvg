@@ -38,7 +38,7 @@ OpenGL). Lo que falta, con su estado y dueño. "K1" = se valida en el próximo a
 
 | # | Qué | Estado | Dueño |
 |---|---|---|---|
-| C1 | Parpadeo global (todas las ventanas, vídeo de Angry Birds, barra de QuickTime) | Causa: la generación de NVGA se movía al abrir el hold, antes de la escritura. 450aed5 (NVGMetal solo con ready=1) + NVGA 0.6.40 (gen al terminar). Instalado en 0652: falta que Isaac confirme | Auditoría |
+| C1 | Parpadeo global (todas las ventanas, vídeo de Angry Birds, barra de QuickTime) | Causa: la generación de NVGA se movía al abrir el hold, antes de la escritura. 450aed5 (NVGMetal solo con ready=1) + NVGA 0.6.40 (gen al terminar). Instalado en 0652. **17-dic RESUELTO**: Isaac confirma que el vídeo de Apple Arcade de Angry Birds no parpadea con reinicio3-usb/final14 | Auditoría |
 | C2 | App de Claude en blanco 1 s (proceso GPU de Electron, SIGSEGV) desde la 0650 | Sospecha: 8f3cd55 mandaba texture buffers a la ruta de copia sin VkImage → 5077b9a (solo 2D color). Interruptores: `NVG_BUFFER_VIEW=0`, `NVG_CRASH_LOG=1` en `/Users/Shared/xnu-nvg/env.txt` | Auditoría |
 | C3 | Familias Mac2/Common1-3, BC, MSAA, ARGBUF Tier2 en NO (ANGLE exige Mac2) | Common3 ya no exige ICB por GPU (4cdb187). `k1_todo.sh` las prueba con `NVGMETAL_PROBE_CLAIMS`; si pasan, encender en `nvgmetal-caps.json` | Auditoría (K1) |
 | C4 | Brave/VSBM falla, Firefox sí | Depende de C3 (Mac2) y del gemelo WebGL | WebGL |
