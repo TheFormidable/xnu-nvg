@@ -2358,6 +2358,87 @@ struct Lower {
       if (n.starts_with("air.dfdx")) r = d("dfdx", v);
       else if (n.starts_with("air.dfdy")) r = d("dfdy", v);
       else r = B.CreateFAdd(B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdx", v)), B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdy", v)));
+    } else if (n.starts_with("air.simdgroup_async_copy_1d") || n.starts_with("air.simdgroup_async_copy_2d")) {
+      // simdgroup_event::async_copy, done synchronously: the simdgroup's active lanes share the elements (lane rank r
+      // of k takes r, r + k, ...), then the event is a non-null handle whose wait is the simdgroup barrier. Operands
+      // (the MSL header's __metal_simdgroup_async_copy_*):
+      //   1d: elem size, elem align, dst, src, n elements
+      //   2d: elem size, elem align, dst, dst elements per row, dst elem stride, dst tile (w, h),
+      //       src, src elements per row, src elem stride, src tile (w, h), src offset (x, y), clamp mode
+      //   the dst tile is written whole; an element outside the src tile is 0 (clamp_to_zero, 0) or the nearest edge
+      //   element (clamp_to_edge, 1)
+      X.usesSubgroup = true;
+      bool two = n.starts_with("air.simdgroup_async_copy_2d");
+      auto a = [&](unsigned i) { return ci->getArgOperand(i); };
+      auto *esz = dyn_cast<ConstantInt>(a(0)), *eal = dyn_cast<ConstantInt>(a(1));
+      if (!esz || !eal || ci->arg_size() < (two ? 12u : 5u)) fail("intrinsic", n.str() + " with an element size that is not a constant");
+      uint64_t size = esz->getZExtValue(), align = eal->getZExtValue();
+      unsigned wb = size % 4 == 0 && align % 4 == 0 ? 4 : size % 2 == 0 && align % 2 == 0 ? 2 : 1;   // the word copied
+      Type *W = IntegerType::get(X.C, wb * 8), *I64 = B.getInt64Ty();
+      uint64_t words = size / wb;
+      Value *mask = ballot(B.getTrue()), *lane = X.sreg(12);
+      Value *rank = B.CreateZExt(B.CreateUnaryIntrinsic(Intrinsic::ctpop, B.CreateAnd(mask, B.CreateSub(B.CreateShl(B.getInt32(1), lane), B.getInt32(1)))), I64);
+      Value *cnt = B.CreateZExt(B.CreateUnaryIntrinsic(Intrinsic::ctpop, mask), I64);
+      auto i64 = [&](Value *v) { return B.CreateZExtOrTrunc(v, I64); };
+      auto el = [&](Value *v, unsigned k) { return i64(B.CreateExtractElement(v, uint64_t(k))); };
+      Value *dst = a(2), *src, *total, *dW = nullptr, *dEpr = nullptr, *dSt = nullptr, *sEpr = nullptr, *sSt = nullptr, *sW = nullptr,
+            *sH = nullptr, *oX = nullptr, *oY = nullptr, *edge = nullptr;
+      if (two) {
+        dEpr = i64(a(3)); dSt = i64(a(4)); dW = el(a(5), 0); Value *dH = el(a(5), 1);
+        src = a(6); sEpr = i64(a(7)); sSt = i64(a(8)); sW = el(a(9), 0); sH = el(a(9), 1);
+        oX = el(a(10), 0); oY = el(a(10), 1);
+        edge = B.CreateICmpNE(B.CreateZExtOrTrunc(a(11), X.i32()), B.getInt32(0));
+        total = B.CreateMul(dW, dH);
+      } else { src = a(3); total = i64(a(4)); }
+      // for (e = rank; e < total; e += cnt)
+      Function *fn = B.GetInsertBlock()->getParent();
+      BasicBlock *pre = B.GetInsertBlock(), *body = BasicBlock::Create(X.C, "acopy.body", fn), *done = BasicBlock::Create(X.C, "acopy.done", fn);
+      BasicBlock *rest = pre->splitBasicBlock(ci, "acopy.after");
+      pre->getTerminator()->eraseFromParent();
+      B.SetInsertPoint(pre);
+      B.CreateCondBr(B.CreateICmpULT(rank, total), body, done);
+      B.SetInsertPoint(body);
+      PHINode *e = B.CreatePHI(I64, 2); e->addIncoming(rank, pre);
+      Value *dOff, *sOff, *zero = B.getFalse();
+      if (two) {
+        Value *x = B.CreateURem(e, dW), *y = B.CreateUDiv(e, dW);
+        Value *sx = B.CreateAdd(x, oX), *sy = B.CreateAdd(y, oY);   // signed offsets: wrap, then the unsigned test
+        Value *in = B.CreateAnd(B.CreateICmpULT(sx, sW), B.CreateICmpULT(sy, sH));
+        auto clampTo = [&](Value *v, Value *n) {   // [0, n - 1] of a signed coordinate
+          Value *c = B.CreateSelect(B.CreateICmpSLT(v, B.getInt64(0)), B.getInt64(0), v);
+          Value *top = B.CreateSub(n, B.getInt64(1));
+          return B.CreateSelect(B.CreateICmpSGT(c, top), top, c);
+        };
+        sx = B.CreateSelect(in, sx, clampTo(sx, sW)); sy = B.CreateSelect(in, sy, clampTo(sy, sH));
+        zero = B.CreateAnd(B.CreateNot(in), B.CreateOr(B.CreateNot(edge), B.CreateOr(B.CreateICmpEQ(sW, B.getInt64(0)), B.CreateICmpEQ(sH, B.getInt64(0)))));
+        dOff = B.CreateAdd(B.CreateMul(y, dEpr), B.CreateMul(x, dSt));
+        sOff = B.CreateAdd(B.CreateMul(sy, sEpr), B.CreateMul(sx, sSt));
+      } else dOff = sOff = e;
+      for (uint64_t k = 0; k < words; ++k) {
+        Value *di = B.CreateAdd(B.CreateMul(dOff, B.getInt64(words)), B.getInt64(k)), *si = B.CreateAdd(B.CreateMul(sOff, B.getInt64(words)), B.getInt64(k));
+        Value *sp = B.CreateGEP(W, src, si);
+        Value *v = two ? B.CreateSelect(zero, ConstantInt::get(W, 0), B.CreateLoad(W, B.CreateSelect(zero, B.CreateGEP(W, src, B.getInt64(0)), sp)))
+                       : (Value *)B.CreateLoad(W, sp);
+        B.CreateStore(v, B.CreateGEP(W, dst, di));
+      }
+      Value *nx = B.CreateAdd(e, cnt); e->addIncoming(nx, B.GetInsertBlock());
+      B.CreateCondBr(B.CreateICmpULT(nx, total), body, done);
+      B.SetInsertPoint(done);
+      B.CreateBr(rest);
+      B.SetInsertPoint(ci);
+      // the event: any non-null handle (the copy is complete)
+      Type *rt = ci->getType();
+      if (rt->isPointerTy()) r = B.CreateIntToPtr(B.getInt64(1), rt);
+      else if (rt->isIntegerTy()) r = ConstantInt::get(rt, 1);
+      else if (!rt->isVoidTy()) fail("intrinsic", n.str() + " returning an event that is neither a pointer nor an integer");
+    } else if (n == "air.wait_simdgroup_events") {
+      // every copy is complete when it returns; the wait orders the lanes' writes for the simdgroup (simdgroup barrier)
+      B.CreateCall(X.decl("llvm.nvvm.membar", B.getVoidTy(), {X.i32()}), {B.getInt32(17)});
+    } else if (n.starts_with("air.get_null_simdgroup_event")) {
+      r = Constant::getNullValue(ci->getType());
+    } else if (n.starts_with("air.is_null_simdgroup_event")) {
+      Value *ev = ci->getArgOperand(0);
+      r = B.CreateZExtOrTrunc(ev->getType()->isPointerTy() ? B.CreateIsNull(ev) : B.CreateICmpEQ(ev, Constant::getNullValue(ev->getType())), ci->getType());
     } else if (n.starts_with("air.simdgroup_matrix_8x8_")) {
       // simdgroup_matrix<T, 8, 8> (AIR: a <64 x T> value, row-major r * 8 + c). Correct first: every thread holds the
       // whole matrix (loads read all 64 elements, the product is the full 8x8x8 in the result's type), and a store writes
