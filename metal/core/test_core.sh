@@ -111,3 +111,14 @@ for t in "$here"/test_pkg_*.sh; do
     [ -e "$t" ] || continue
     sh "$t" || { echo "$(basename "$t") FAIL"; exit 1; }
 done
+
+# MTLFunction vertexAttributes / stageInputAttributes (SEL-001): air2nvvm_vertex_attributes on the translator's fixtures
+# (libair2nvvm needs LLVM 20 or later; skipped without it)
+lc=${LLVM_CONFIG:-$(command -v llvm-config-20 || true)}
+if [ -n "$lc" ] && [ "$($lc --version | cut -d. -f1)" -ge 20 ] 2>/dev/null; then
+    sh "$root/research/nvvm_graphics/tools/check_vertex_attributes.sh" "$lc" 2>/dev/null | grep "test_vertex_attrs" \
+        | tee "$out.va" && grep -q " 0 failures" "$out.va" || { rm -f "$out.va"; echo "test_vertex_attrs FAIL"; exit 1; }
+    rm -f "$out.va"
+else
+    echo "test_vertex_attrs skipped: no LLVM 20"
+fi

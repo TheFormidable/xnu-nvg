@@ -76,6 +76,14 @@ void air2nvvm_out_free(struct air2nvvm_out *out);
  * args come from the stitching arguments when the function has them (their order and names), else from the inputs. */
 char *air2nvvm_visible_reflection(const void *air, size_t air_len, const char *name);
 
+/* MTLFunction's vertexAttributes (a vertex function's [[attribute(n)]] inputs: [[stage_in]] fields, per-patch inputs and
+ * patch_control_point<T> fields) and stageInputAttributes (a kernel's [[stage_in]] fields) for function `name`, from its
+ * input metadata: one JSON array, malloc'd, the caller frees it; NULL when the AIR has no such function.
+ *   [{"name":"pos","index":0,"type":"float2","active":1,"patch":0,"cp":0}, ...]
+ * index: the attribute's location; active: the function uses the input; patch: a per-patch input (isPatchData); cp: a
+ * control point field (isPatchControlPointData). Other functions, or no such inputs: []. */
+char *air2nvvm_vertex_attributes(const void *air, size_t air_len, const char *name);
+
 /* MTLLinkedFunctions' functions / privateFunctions: the definitions in mods[0..n) (each a function's AIR, any form
  * air2nvvm_translate reads) that the module defining `entry` calls are linked into it (LLVM Linker, only what is
  * needed; their stage metadata is dropped). *out: the linked module as bitcode, malloc'd (the caller frees it), to
