@@ -1320,6 +1320,11 @@ static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struc
         return -1;
     }
     if (t->desc.sample_count > 1) { nvg_say(why, n, "a multisample texture has no CPU access"); return -1; }
+    if (!t->image) {   /* C-105: an import its owner has not made again since a rebuild, or a lost device */
+        nvg_say(why, n, "%s: %s has no image behind it (%ux%u, level %u, slice %u)", upload ? "replaceRegion" : "getBytes",
+                tpkg(t)->fmt.name, t->desc.width, t->desc.height, mip, slice);
+        return -1;
+    }
     {
         struct nvg_texfmt xf;
         if (!nvg_texfmt_get(t->desc.pixel_format, &xf) && (xf.flags & NVG_TEXFMT_STORED_AS)) {

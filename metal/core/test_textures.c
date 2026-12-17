@@ -1288,6 +1288,24 @@ static void recycle(struct nvg_device *d, struct nvg_cq *q)
     nvg_device_collect(d);
 }
 
+/* C-105: a texture whose image is gone (an import waiting for its owner after a rebuild): replaceRegion and getBytes
+ * are refused with the reason, never a copy into a null image */
+static void unbacked(struct nvg_device *d, struct nvg_cq *q)
+{
+    (void)q;
+    char why[256];
+    struct nvg_texture *t = mk(d, desc2(NVG_TEX_2D, RGBA8, 8, 8, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+    if (!t) return;
+    uint32_t o0[3] = { 0, 0, 0 }, s4[3] = { 4, 4, 1 }, pix[16] = { 0 };
+    const VkImage keep = t->image;
+    t->image = VK_NULL_HANDLE;
+    CHECK(nvg_texture_replace(d, t, 0, 0, o0, s4, pix, 16, 0, why, sizeof why) == -1 && strstr(why, "no image"));
+    CHECK(nvg_texture_read(d, t, 0, 0, o0, s4, pix, 16, 0, why, sizeof why) == -1 && strstr(why, "no image"));
+    t->image = keep;
+    CHECK(nvg_texture_replace(d, t, 0, 0, o0, s4, pix, 16, 0, why, sizeof why) == 0);
+    nvg_texture_destroy(d, t);
+}
+
 /* B5: textures, views, a linear texture over a buffer and a sampler survive a device rebuild (own device, recover mode) */
 static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
 {
@@ -1432,7 +1450,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "heap_lazy", heap_lazy }, { "copy_formats", copy_formats }, { "compute", compute },
-            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "rebuild", rebuild } };
+            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "unbacked", unbacked }, { "rebuild", rebuild } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);
