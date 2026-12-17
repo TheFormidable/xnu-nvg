@@ -35,6 +35,7 @@
  *   memoryless / restart / dynamic-stride  (M15, M22, M7) a Memoryless depth attachment hides a quad behind another; a
  *             triangle strip cut by 0xffff leaves the centre black; a quad whose vertices are 64 bytes apart by setVertexBuffer:
  *             offset:attributeStride: (MTLBufferLayoutStrideDynamic) covers the target
+ *   mesh-object-icb (M11) mesh-object-tg drawn from an indirect command buffer
  *   mesh-object-tg (M11) the same with [[threadgroup(0)]] memory of 64 bytes set by setObjectThreadgroupMemoryLength
  *   mesh-object  (M11) an object function (2 threadgroups of 4, colour from its [[buffer(0)]]) sends a payload to one mesh
  *             threadgroup each: left half ff996633, right half ff0099cc; skipped without the mesh or task stage
@@ -1111,6 +1112,61 @@ int main(int argc, char **argv)
                     printf("mesh-object-tex: left 0x%08x (want ff996633), right 0x%08x (want ff0099cc); %u wrong\n",
                            rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0, bad);
                     check(rb && !bad, [NSString stringWithFormat:@"mesh-object-tex: %u wrong", bad]);
+                }
+            }
+        }
+        /* ---- mesh-object-icb (M11, 17-dic): mesh-object-tg as a mesh draw of an indirect command buffer (its object buffer,
+         *      threadgroup memory and object threadgroup size set on the command) ---- */
+        if ([d respondsToSelector:@selector(newRenderPipelineStateWithMeshDescriptor:options:reflection:error:)]) {
+            MTLMeshRenderPipelineDescriptor *md = [MTLMeshRenderPipelineDescriptor new];
+            md.objectFunction = [lib newFunctionWithName:@"probe_object_tg"];
+            md.meshFunction = [lib newFunctionWithName:@"probe_object_mesh"]; md.fragmentFunction = [lib newFunctionWithName:@"probe_mesh_fragment"];
+            md.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            md.supportIndirectCommandBuffers = YES;
+            id<MTLRenderPipelineState> op = md.objectFunction && md.meshFunction
+                ? [d newRenderPipelineStateWithMeshDescriptor:md options:MTLPipelineOptionNone reflection:nil error:&err] : nil;
+            printf("pipeline objecticb %s\n", op ? "ok" : err.localizedDescription.UTF8String);
+            if (!op && ([err.localizedDescription containsString:@"mesh stage (NVG_MESH=1"] || [err.localizedDescription containsString:@"task stage"]))
+                printf("mesh-object-icb: skipped (device without the mesh or task stage)\n");
+            else check(op != nil, @"pipeline mesh-object-icb");
+            MTLIndirectCommandBufferDescriptor *idd = [MTLIndirectCommandBufferDescriptor new];
+            idd.commandTypes = MTLIndirectCommandTypeDrawMeshThreadgroups;
+            idd.inheritPipelineState = YES; idd.inheritBuffers = NO;
+            idd.maxObjectBufferBindCount = 1; idd.maxMeshBufferBindCount = 0; idd.maxFragmentBufferBindCount = 0;
+            id<MTLIndirectCommandBuffer> icb = op ? [d newIndirectCommandBufferWithDescriptor:idd maxCommandCount:1 options:0] : nil;
+            if (op) check(icb != nil, @"mesh-object-icb: indirect command buffer");
+            if (op && icb) {
+                const float cols[8] = { 0.2f, 0.4f, 0.6f, 1, 0.8f, 0.6f, 0.0f, 1 };
+                id<MTLBuffer> cb0 = [d newBufferWithBytes:cols length:sizeof cols options:MTLResourceStorageModeShared];
+                id<MTLIndirectRenderCommand> ic = [icb indirectRenderCommandAtIndex:0];
+                [ic setObjectBuffer:cb0 offset:0 atIndex:0];
+                [ic setObjectThreadgroupMemoryLength:64 atIndex:0];
+                [ic drawMeshThreadgroups:MTLSizeMake(2, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(4, 1, 1)
+                  threadsPerMeshThreadgroup:MTLSizeMake(8, 1, 1)];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:op];
+                [e useResource:cb0 usage:MTLResourceUsageRead stages:MTLRenderStageObject];
+                [e executeCommandsInBuffer:icb withRange:NSMakeRange(0, 1)];
+                [e endEncoding];
+                if (commit(cb, @"mesh-object-icb")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"mesh-object-icb");
+                    const uint32_t *px = rb.contents;
+                    unsigned bad = 0;
+                    for (int y = 0; rb && y < 64; y++)
+                        for (int x = 0; x < 64; x++) {
+                            const uint32_t v = px[y * 64 + x], want = x < 32 ? 0xff996633u : 0xff0099ccu;
+                            int dr = (int)(v & 0xff) - (int)(want & 0xff), dg = (int)((v >> 8) & 0xff) - (int)((want >> 8) & 0xff),
+                                db = (int)((v >> 16) & 0xff) - (int)((want >> 16) & 0xff);
+                            bad += abs(dr) > 1 || abs(dg) > 1 || abs(db) > 1;
+                        }
+                    printf("mesh-object-icb: left 0x%08x (want ff996633), right 0x%08x (want ff0099cc); %u wrong\n",
+                           rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0, bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"mesh-object-icb: %u wrong", bad]);
                 }
             }
         }
