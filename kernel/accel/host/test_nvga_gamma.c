@@ -40,6 +40,10 @@ int main(void)
     static uint32_t w[4096][3];
     for (int i = 0; i < 4096; i++) w[i][0] = w[i][1] = w[i][2] = fb(1.0f - (float) i / 4095.0f);
     T(nvga_gamma_to_u16(&w[0][0], 4096, fb(0), fb(1), o, 1024) == 0 && o[0] == 65535 && o[1023] == 0);
+    /* a dark table is reported dark */
+    { uint16_t d[6] = { 0, 10, 0, 0x0fff, 0, 3 }; T(nvga_gamma_peak(d, 2) == 0x0fff); T(nvga_gamma_peak(d, 2) < NVGA_GAMMA_MIN_PEAK);
+      T(nvga_gamma_peak(NULL, 2) == 0); }
+    T(nvga_gamma_to_u16(&t[0][0], 256, fb(0), fb(1), o, 1024) == 0 && nvga_gamma_peak(o, 1024) == 65535);
     printf("test_nvga_gamma: %d/%d\n", runs - fails, runs);
     return fails != 0;
 }

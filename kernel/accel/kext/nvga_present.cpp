@@ -1453,7 +1453,9 @@ static void ps_gamma_take(struct nvga_pipe_state *s, const void *txn)
     // the count and the entries (K1 reinicio6: 14 of 15 tables with garbage there, one applied with a garbage range).
     // The range is the one AGDC advertises (nvga_gamma_agdc_entry): 0.0 to 1.0.
     const uint32_t lo = 0x00000000u, hi = 0x3f800000u;
-    if (nvga_gamma_to_u16(&g_gam.in[0][0], m, lo, hi, g_gam.lut, NVGA_GAMMA_ENTRIES) != 0) {
+    if (nvga_gamma_to_u16(&g_gam.in[0][0], m, lo, hi, g_gam.lut, NVGA_GAMMA_ENTRIES) != 0 ||
+        nvga_gamma_peak(g_gam.lut, NVGA_GAMMA_ENTRIES) < NVGA_GAMMA_MIN_PEAK) {   // a dark table leaves the screen black
+
         g_gam.bad++;
         IOLockUnlock(g_gam.lock);
         return;

@@ -65,3 +65,12 @@ int nvga_gamma_to_u16(const uint32_t *rgb, uint32_t n, uint32_t min_bits, uint32
     }
     return 0;
 }
+
+uint16_t nvga_gamma_peak(const uint16_t *out, uint32_t m)
+{
+    uint16_t p = 0;
+    for (uint32_t i = 0; out && i < 3 * m; i++)
+        if (out[i] > p)
+            p = out[i];
+    return p;
+}
