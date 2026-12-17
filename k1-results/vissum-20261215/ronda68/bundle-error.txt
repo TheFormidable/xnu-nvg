@@ -1,0 +1,7 @@
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_compute.m:275:111: error: property 'maxCommandBufferCount' not found on object of type '__strong id<MTLCommandQueue>'
+  275 |             printf("gaps: newCommandQueueWithDescriptor %s (max %lu)\n", q2 ? "ok" : "nil", (unsigned long)q2.maxCommandBufferCount);
+      |                                                                                                               ^
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/tools/nvgmetal_compute.m:276:35: error: property 'maxCommandBufferCount' not found on object of type '__strong id<MTLCommandQueue>'
+  276 |             check(q2 != nil && q2.maxCommandBufferCount == 16, @"gaps: newCommandQueueWithDescriptor");
+      |                                   ^
+2 errors generated.
