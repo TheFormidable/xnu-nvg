@@ -292,3 +292,36 @@ en la siguiente tanda con `tools/k1_todo.sh`. Al cerrar una fila, marcarla aquí
 | C | EXTENDED_INDEX y LCE_SHIM (= comprobación del RM), logs de FREE/DMA/OS_EVENT, NVG_E_REFUSED (nvg_ngi), FORK_EXEC/OPTIONAL/UNWIND, NVGA_FBREG_ROLLBACK | — | no aplica |
 
 Orden: R2+R3 (lo que más desbloquea), R4, R7, R8, resto.
+
+## Topes y tablas fijas propias (17-dic, hilo «Rechazar solo lo que rechaza la referencia»)
+
+Norma de Isaac (17-dic 20:50Z): **rechazar solo lo que rechaza la referencia**. La referencia no tiene capa entre el
+código de NVIDIA y el RM (sus tablas son las del RM: 32768 clientes, 8192 mapeos en el kext), ni tabla de VRAM en su
+acelerador. Barrido: ~220 `#define *_MAX/LIMIT` en kernel/, native/, metal/, gl/; se quitan los que rechazan algo que la
+referencia o Linux aceptan; se quedan los límites de especificación (códecs, Metal, ELD), los de Linux (1024 descriptores,
+poll > RLIMIT_NOFILE) y los del ABI del RM (NVG_ATTACH_FD_MAX 32, 4096 operaciones de NV00FE).
+
+| Fila | Sitio | Antes | Ahora | Commit |
+|---|---|---|---|---|
+| T1 | vfd.c canales/eventos/notificadores/semáforos/mappers/TSG/genéricos/VA secundarias por cliente RM | 32/512/64/16/32/8/64/2, lleno = ENOSPC | tabla al primer uso con tope muy por encima del RM (4096–65536), bucles hasta la marca alta | dd52adf |
+| T2 | vfd.c subcontextos por TSG, semáforos por canal, motores por canal | 4/16/16 | 64 (VEIDs del RM)/64/32 | dd52adf |
+| T3 | vfd.c objetos, descriptores, clientes por descriptor | 8192/128/8 | 131072/65536/64, marca alta | dd52adf |
+| T4 | vfd.c FIFO_GET_CHANNELLIST | count ≤ 32, si no 95 | sin tope; count 0 o listas nulas = INVALID_ARGUMENT como el RM | dd52adf |
+| T5 | vfd.c registros UVM, mapeos retirados | 64/1024 | 65536, marca alta | dd52adf |
+| T6 | native mapeos VM, mutex/cond/rwlock, semáforos | 4096 | 65536 (vm.max_map_count), marca alta | 9e5dcd9 |
+| T7 | native eventfd, sockets, iovec, fds por mensaje, iconv | 64/64/64/16/128 | 1024/1024/1024 (UIO_MAXIOV)/253 (SCM_MAX_FD)/4096 | 9e5dcd9 |
+| T8 | NVGMetal variantes de pipeline (kernel 16, render 12, tamaños de malla 12) | VK_ERROR_TOO_MANY_OBJECTS | crecen | 657cc3e |
+| T9 | NVGMetal pools de consultas RT | 8 → falla el command buffer | crecen | 657cc3e |
+| T10 | NVGGL contextos, texturas IOSurface | 64 REFUSED / 256 kCGLBadAlloc | 4096/65536, marca alta | 657cc3e |
+| T11 | XnuNvgRM clientes seguidos por conexión | 32 (E2BIG en client_owner) | 1024, lista del aviso de cierre en el heap | e59dd72 (reinicio) |
+| T12 | XnuNvgRM mapeo de memoria de sistema dispersa | 16 MiB (ERANGE) | 4 GiB, lista a la medida | e59dd72 (reinicio) |
+| T13 | NVGA tabla de VRAM, semáforos | 1024/256 (INSUFFICIENT_RESOURCES) | 8192/2048, marca alta | e59dd72 (reinicio) |
+| T14 | NVGA holds y grants por plano | 8/8 (LIMIT → command buffer rechazado) | 32/16 | e59dd72 (reinicio) |
+| T15 | NVGDisplay framebuffers mapeados | 16 | 64 | e59dd72 (reinicio) |
+| T16 | libnvg_abi sparse binds (Cmd+Tab Angry Birds) | 256 | tabla dinámica | cc27494 (otro hilo) |
+| T17 | NVGA tope de 2 GiB de VRAM | 2 GiB | el RM decide | 4e018a5 (otro hilo) |
+
+Se quedan (igual que la referencia o Linux): R5/R6 privilegio de canal, root solo procesos de Apple (B6), fence holds de
+NVGMetal 16 (no rechaza: al desbordar se envían todas las señales), cachés con expulsión (present P1/P3, fc_refusal,
+recetas), límites de códec (DPB, SPS/PPS), MAX_BYTES_ARG 4096 y 31 buffers (límites de Metal).
+Pendientes de este hilo: R4 canal en VA secundaria, R8 functions 5/18, R10 varios binds por VA no sparse, resto de R11.
