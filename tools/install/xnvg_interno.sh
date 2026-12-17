@@ -54,6 +54,12 @@ efi_find() {
   v=$(diskutil info "$dev" | sed -n 's/^ *Mount Point: *//p')
   if [ -z "$v" ]; then diskutil mount readOnly "$dev" >/dev/null 2>&1 || diskutil mount "$dev" >/dev/null 2>&1 || { EFIDEV=$dev; return 4; }
     v=$(diskutil info "$dev" | sed -n 's/^ *Mount Point: *//p'); fi
+  # instalar writes config.plist: a read-only mount (the plan's) is mounted again for writing
+  if [ "${EFI_RW:-0}" = 1 ] && diskutil info "$dev" | grep -qi 'Volume Read-Only: *Yes'; then
+    diskutil unmount "$dev" >/dev/null 2>&1 && diskutil mount "$dev" >/dev/null 2>&1 || { EFIDEV=$dev; return 5; }
+    v=$(diskutil info "$dev" | sed -n 's/^ *Mount Point: *//p')
+    diskutil info "$dev" | grep -qi 'Volume Read-Only: *Yes' && { EFIDEV=$dev; return 5; }
+  fi
   [ "$(diskutil info "$dev" | sed -n 's/^ *Device Location: *//p')" = Internal ] || return 2
   [ -f "$v/EFI/OC/OpenCore.efi" ] && [ -f "$v/EFI/OC/config.plist" ] || return 3
   EFIDEV=$dev; EFIV=$v; C=$v/EFI/OC/config.plist
@@ -154,7 +160,7 @@ plan)
 instalar)
   [ "$(id -u)" = 0 ] || die "needs root (sudo)"
   [ $CONFIRM = 1 ] || die "pass --confirmo-disco-interno (Isaac's OK): this changes the internal disk's boot"
-  check_dir; efi_find || die "internal OpenCore not found (run plan)"
+  check_dir; EFI_RW=1 efi_find || die "internal OpenCore not found or not writable (run plan)"
   plutil -lint "$C" >/dev/null || die "$C does not parse"
   stamp=$(date -u +%Y%m%dT%H%M%SZ); B="$ST/backup-$stamp"; mkdir -p "$B" || die "backup folder"
   T=$(mktemp -d /var/tmp/xnvg-int.XXXX); trap 'rm -rf "$T"' EXIT
@@ -201,7 +207,9 @@ EOF
   chmod 644 "$JOBP"; chown root:wheel "$JOBP"
   # 5. boot-args last: until here the next boot is the one of before
   args=$(new_args)
-  $PB -c "Set :NVRAM:Add:$G:boot-args $args" "$C" || { "$B/restore.sh"; die "boot-args; restored"; }
+  # PlistBuddy returns 0 even when it cannot write (read-only mount, 17-dic): read the value back
+  $PB -c "Set :NVRAM:Add:$G:boot-args $args" "$C" 2>&1 | grep -q . && { "$B/restore.sh"; die "boot-args not written ($C read-only?); restored"; }
+  [ "$($PB -c "Print :NVRAM:Add:$G:boot-args" "$C" 2>/dev/null)" = "$args" ] || { "$B/restore.sh"; die "boot-args not written ($C); restored"; }
   plutil -lint "$C" >/dev/null || { "$B/restore.sh"; die "config.plist no longer parses; restored"; }
   $PB -c "Print :NVRAM:Delete:$G" "$C" 2>/dev/null | grep -q boot-args || nvram boot-args="$args"
   nvram -d xnvg-starts 2>/dev/null; nvram -d xnvg-ws-loop 2>/dev/null
