@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 18:29:06.799 Df kernel[0:1d5] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied

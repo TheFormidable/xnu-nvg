@@ -1,0 +1,9 @@
+159 WindowServer
+/Library/Logs/DiagnosticReports:
+total 135512
+-rw-rw----@ 1 root  _analyticsusers    82655 Dec 17 17:39 WindowServer-2026-12-17-173909.ips
+-rw-rw----@ 1 root  _analyticsusers     8273 Dec 17 16:04 ditto_2026-12-17-160406_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers   746804 Dec 17 15:56 shutdown_stall_2026-12-17-155643_Mac-Pro-de-ike.shutdownStall
+-rw-rw----@ 1 root  _analyticsusers    16748 Dec 17 11:57 ditto_2026-12-17-115741_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    18100 Dec 17 11:54 cp_2026-12-17-115411_Mac-Pro-de-ike.diag
+-rw-rw----@ 1 root  _analyticsusers    35977 Dec 17 11:42 cp_2026-12-17-114218_Mac-Pro-de-ike.diag
