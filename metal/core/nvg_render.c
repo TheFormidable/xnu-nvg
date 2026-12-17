@@ -1791,6 +1791,7 @@ struct nvg_render_saved {
         VkBuffer bytes_buf[NVG_ADDRESS_TABLE_ENTRIES];
         uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
     } s[NSTAGES];
+    uint32_t vstride[NVG_ADDRESS_TABLE_ENTRIES];   /* the vertex stage's attributeStride (an indirect command may set it) */
 };
 struct nvg_render_saved *nvg_render_save(struct nvg_cmd *c)
 {
@@ -1802,6 +1803,7 @@ struct nvg_render_saved *nvg_render_save(struct nvg_cmd *c)
     v->ds = x->ds; v->cull = x->cull; v->winding = x->winding; v->fill = x->fill; v->clip = x->clip;
     v->bias = x->bias; v->slope = x->slope; v->bias_clamp = x->bias_clamp;
     memcpy(v->otg, x->otg, sizeof v->otg);
+    memcpy(v->vstride, x->s[0].vstride, sizeof v->vstride);
     for (int i = 0; i < NSTAGES; i++) {
         const struct stage *st = &x->s[i];
         memcpy(v->s[i].addr, st->addr, sizeof st->addr);
@@ -1826,6 +1828,7 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *v)
         }
         x->fill = v->fill; x->clip = v->clip;   /* pipeline variant keys, read at the next draw */
         memcpy(x->otg, v->otg, sizeof x->otg);  /* likewise (the object variant's threadgroup lengths) */
+        memcpy(x->s[0].vstride, v->vstride, sizeof v->vstride);   /* read at the next draw, as the encoder's own */
         for (int i = 0; i < NSTAGES; i++) {
             struct stage *st = &x->s[i];
             if (!memcmp(st->addr, v->s[i].addr, sizeof st->addr) && !memcmp(st->buf, v->s[i].buf, sizeof st->buf) &&
