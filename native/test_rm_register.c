@@ -341,7 +341,7 @@ static int sysmem_alloc(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){   /*
 static unsigned worker_dma_binds,worker_dma_unbinds;
 static unsigned sparse_binds,sparse_unbinds,sparse_rollbacks,sparse_misalign;
 static unsigned engine_maps,engine_unmaps;
-static unsigned gl_binds,gl_unbinds;
+static unsigned gl_binds,gl_unbinds,r10_binds,r10_unbinds;
 static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
     (void)p;
     if(a->dma==0x9acd){
@@ -360,6 +360,11 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
     if(a->dma==0x9abd){
         assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==0xbee10000u+0xcec0u&&a->length==0x1000&&!a->offset&&!a->flags&&!a->flags2&&!a->kind&&!a->dma_offset);
         a->dma_offset=0x7f000000;engine_maps++;a->status=0;return 0;
+    }
+    if(a->dma==0x9ac1){   /* R10: several binds in one ordinary VA */
+        assert(c==17&&a->memory==2&&a->length==0x10000&&!a->flags2&&((a->flags==24&&!a->dma_offset)||(a->flags==0x8018&&a->dma_offset==0x9010000)));
+        if(!a->dma_offset)a->dma_offset=0x9000000;
+        r10_binds++;a->status=0;return 0;
     }
     if(a->dma==0x9ac4){
         /* physical offset 0, or (14th K1, an image NVGMetal placed inside a shared block) 0x10000 for 64 KiB
@@ -401,6 +406,7 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
                 (a->dma_offset==0x10000000+0x2000000-0x10000&&a->size==0x20000)));
         sparse_ranges++;a->status=0;return 0;
     }
+    if(a->dma==0x9ac1){assert(c==17&&a->memory==2&&!a->flags&&(a->dma_offset==0x9000000||a->dma_offset==0x9010000)&&(!a->size||a->size==0x10000));r10_unbinds++;a->status=0;return 0;}
     if(a->dma==0x9ac4){assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->memory&&!a->flags&&a->dma_offset==0x10010000&&a->size==0x20000);sparse_unmaps++;a->status=0;return 0;}assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->dma_offset==0x8000000&&!a->flags);
     worker_dma_unbinds++;a->status=0;return 0;
 }
@@ -1571,11 +1577,22 @@ int main(void){
             assert(nvg_guest_root_free(c,&pinned)==-1&&*e==16);
             struct nvg_dma_unmap du={.root=a.object,.device=dc.object,.dma=0x9ac0,.memory=1,.dma_offset=dm.dma_offset};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&du)&&!du.status&&worker_dma_unbinds==1);
+            {   /* R10: a second bind into the same ordinary VA reaches RM; an overlap of ours stays EBUSY */
+                struct nvg_dma_map b1={.root=a.object,.device=dc.object,.dma=0x9ac1,.memory=2,.length=0x10000,.flags=24};
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&b1)&&!b1.status&&b1.dma_offset==0x9000000&&r10_binds==1);
+                struct nvg_dma_map b2=b1;b2.flags=0x8018;b2.dma_offset=0x9010000;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&b2)&&!b2.status&&b2.dma_offset==0x9010000&&r10_binds==2);
+                struct nvg_dma_map b3=b2;b3.dma_offset=0x9000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&b3)==-1&&*e==16&&r10_binds==2);
+                struct nvg_dma_unmap u2={.root=a.object,.device=dc.object,.dma=0x9ac1,.memory=2,.dma_offset=0x9010000,.size=0x10000};
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&u2)&&!u2.status&&r10_unbinds==1);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&b2)&&!b2.status&&r10_binds==3);   /* left bound: freeing the VA unbinds both */
+            }
             puts("RM_WORKER_MULTI_HEAP_DMA_FIXTURE PASS: native typed bind, exact ownership, pinned physical object and unbind");
             for(unsigned k=0;k<2;k++){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);
             }
+            assert(r10_unbinds==3);
             for(unsigned k=0;k<6;k++){
                 struct nvg_heap32 hp={.root=a.object,.parent=dc.object,.function=2};
                 hp.data.alloc.owner=0x474c0000u;hp.data.alloc.memory=1;hp.data.alloc.flags=0x400d;
