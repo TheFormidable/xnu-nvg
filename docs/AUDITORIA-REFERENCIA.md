@@ -284,10 +284,10 @@ en la siguiente tanda con `tools/k1_todo.sh`. Al cerrar una fila, marcarla aquí
 | R5 | NVG_CHANNEL_REFUSED flags/engine, NVG_ICD_CHANNEL `unreviewed_parameter` | flags NVOS04 y campos internos | A: pasar flags (el RM tira lo privilegiado), campos internos a 0 |
 | R6 | NVG_ICD_ENGINE_REFUSED | clase fuera de `worker_engine_slot`, canal sin bind | A |
 | R7 | NVG_MAP_PREPARE_REFUSED | offset≠0, heaps sin `.mapping` | A: offset en `nvg_persistent_map`, `.mapping` a todo heap físico propio |
-| R8 | NVG_HEAP_REFUSED / HEAP_EXTRA / HEAP32 | huellas exactas, functions ≠2/3/27 | A: functions 5 y 18 por `heap_query`; campos extra al RM |
+| R8 | NVG_HEAP_REFUSED / HEAP_EXTRA / HEAP32 | huellas exactas, functions ≠2/3/27 | A: functions 5 y 18 por `heap_query`; campos extra al RM | **Hecho (físicos con handle propio) 1cb9703**; functions 5/18 pendientes |
 | R9 | NVG_OSDESC_REFUSED `profile` | flags/attr/tamaño | A (lo de `not_mapped`/`facade_mapping` es B) |
 | R10 | NVG_WORKER_DMA_PROFILE / SPARSE_UNMAP | offset/kind/flags de NVOS46/NVOS47 | A: lista de binds por VA |
-| R11 | GRMGR_FS, GPU_ATOMICS, GID_INFO, CONTROL_INFO_LIST, ENCODER_CONTROL, ADDR_SPACE_FLAGS, BUS_INFO `_CLEAR`, ICD_TOKEN(_INDEX), TSG_SCHEDULE, ICD_SEMAPHORE, ZCULL_BIND(95), PREEMPTION_MODE(95), EVENT_NOTIFICATION, MAPPER_OP, VA_SECOND, EXPORT_FD osdesc, PERF_BOOST | entradas que el RM valida | A: copiar el campo al buffer local y dejar decidir al RM |
+| R11 | GRMGR_FS, GPU_ATOMICS, GID_INFO, CONTROL_INFO_LIST, ENCODER_CONTROL, ADDR_SPACE_FLAGS, BUS_INFO `_CLEAR`, ICD_TOKEN(_INDEX), TSG_SCHEDULE, ICD_SEMAPHORE, ZCULL_BIND(95), PREEMPTION_MODE(95), EVENT_NOTIFICATION, MAPPER_OP, VA_SECOND, EXPORT_FD osdesc, PERF_BOOST | entradas que el RM valida | A: copiar el campo al buffer local y dejar decidir al RM | **Hecho GRMGR_FS, GPU_ATOMICS, GID_INFO aa891df**; resto pendiente |
 | B | REGISTER_PROOF, UVM_VA, UVM_HANDLE, IMPORT_FD, OS_EVENT_*, RM_EVENT_FILE, EVENT_TRIGGER_FIFO (hEvent=0 toca otros clientes), GPU_MMAP_FIXED, VM_MMAP, RM_CLEANUP, GETTID | — | se quedan |
 | C | EXTENDED_INDEX y LCE_SHIM (= comprobación del RM), logs de FREE/DMA/OS_EVENT, NVG_E_REFUSED (nvg_ngi), FORK_EXEC/OPTIONAL/UNWIND, NVGA_FBREG_ROLLBACK | — | no aplica |
 
