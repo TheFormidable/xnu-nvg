@@ -276,6 +276,33 @@ done:
   ret <4 x float> %o
 }
 
+; ---- AIR-009: simd/quad shuffle_rotate_up/down, simd/quad shuffle_and_fill_up/down [real: and_fill_down.v4f16 with
+; i16 delta and modulo, QuartzCore tile_simd_blur; the others inferred from it and the public MSL functions] ----
+define void @rowSimdRotate(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  %x = load float, ptr addrspace(1) %p, align 4
+  %y = fadd float %x, 1.0
+  %a = tail call float @air.simd_shuffle_rotate_down.f32(float %x, i16 3)
+  %b = tail call float @air.simd_shuffle_rotate_up.f32(float %a, i16 5)
+  %c = tail call float @air.quad_shuffle_rotate_down.f32(float %b, i16 1)
+  %d = tail call float @air.quad_shuffle_rotate_up.f32(float %c, i16 3)
+  %e = tail call float @air.simd_shuffle_and_fill_down.f32(float %d, float %y, i16 2, i16 32)
+  %f = tail call float @air.simd_shuffle_and_fill_up.f32(float %e, float %y, i16 2, i16 8)
+  %g = tail call float @air.quad_shuffle_and_fill_down.f32(float %f, float %y, i16 1, i16 4)
+  %h = tail call float @air.quad_shuffle_and_fill_up.f32(float %g, float %y, i16 1)
+  %v = insertelement <4 x float> poison, float %h, i64 0
+  %vh = fptrunc <4 x float> %v to <4 x half>
+  %w = tail call <4 x half> @air.simd_shuffle_and_fill_down.v4f16(<4 x half> %vh, <4 x half> %vh, i16 1, i16 16)
+  %wu = tail call i32 @air.simd_shuffle_rotate_down.u.i32(i32 %1, i32 7)
+  %w0 = extractelement <4 x half> %w, i64 0
+  %wf = fpext half %w0 to float
+  %wuf = uitofp i32 %wu to float
+  %s = fadd float %wf, %wuf
+  store float %s, ptr addrspace(1) %p, align 4
+  ret void
+}
+
 declare float @air.sinpi.f32(float) local_unnamed_addr #2
 declare float @air.cospi.f32(float) local_unnamed_addr #2
 declare float @air.tanpi.f32(float) local_unnamed_addr #2
@@ -309,6 +336,16 @@ declare i32 @air.mad_hi.u.i32(i32, i32, i32) local_unnamed_addr #2
 declare i32 @air.max3.s.i32(i32, i32, i32) local_unnamed_addr #2
 declare i32 @air.min3.u.i32(i32, i32, i32) local_unnamed_addr #2
 declare i32 @air.median3.s.i32(i32, i32, i32) local_unnamed_addr #2
+declare float @air.simd_shuffle_rotate_down.f32(float, i16) local_unnamed_addr #4
+declare float @air.simd_shuffle_rotate_up.f32(float, i16) local_unnamed_addr #4
+declare float @air.quad_shuffle_rotate_down.f32(float, i16) local_unnamed_addr #4
+declare float @air.quad_shuffle_rotate_up.f32(float, i16) local_unnamed_addr #4
+declare float @air.simd_shuffle_and_fill_down.f32(float, float, i16, i16) local_unnamed_addr #4
+declare float @air.simd_shuffle_and_fill_up.f32(float, float, i16, i16) local_unnamed_addr #4
+declare float @air.quad_shuffle_and_fill_down.f32(float, float, i16, i16) local_unnamed_addr #4
+declare float @air.quad_shuffle_and_fill_up.f32(float, float, i16) local_unnamed_addr #4
+declare <4 x half> @air.simd_shuffle_and_fill_down.v4f16(<4 x half>, <4 x half>, i16, i16) local_unnamed_addr #4
+declare i32 @air.simd_shuffle_rotate_down.u.i32(i32, i32) local_unnamed_addr #4
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -317,7 +354,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -372,3 +409,4 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !58 = !{ptr @rowQuadCount, !2, !59}
 !59 = !{!4, !9, !60}
 !60 = !{i32 2, !"air.quadgroups_per_threadgroup", !"air.arg_type_name", !"uint", !"air.arg_name", !"nq"}
+!61 = !{ptr @rowSimdRotate, !2, !3}
