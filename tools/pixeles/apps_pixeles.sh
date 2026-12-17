@@ -45,6 +45,8 @@ echo "hilo «Validar con píxeles de apps reales»: apps_pixeles.sh $ESC ($(date
 trap 'rm -rf "$LOCK"' EXIT
 
 cp -R "$H/recursos" "$R/recursos"
+screencapture -x "$R/permiso.png" 2>/dev/null; [ -s "$R/permiso.png" ] || echo "AVISO: screencapture no puede capturar: da permiso de Grabación de pantalla a la app que lanza esto (Terminal)."
+rm -f "$R/permiso.png"
 { sw_vers; uname -a; ioreg -l -w0 | grep -m1 -oE '"CFBundleIdentifier" = "com.theformidable[^"]*"'; } > "$R/entorno.txt" 2>&1
 
 # captura PROCESO DIR N PAUSA: N capturas de la ventana más grande del proceso (nombre del ejecutable, no el traducido)
@@ -99,7 +101,8 @@ for e in $ESC; do
         sleep 0.6; captura TextEdit "$R/textedit-cambio" 1 0
         a=$(ls "$R/textedit"/f*.png | tail -1); r=$("$P" compara "$a" "$R/textedit-cambio/f000.png")
         f=$(echo "$r" | awk '/^distintos/ {print $2}')
-        if [ -n "$f" ] && awk "BEGIN{exit !($f > 0.002)}"; then echo "CHECK PASS MTL pixeles-textedit-refresco — $r" | check
+        if [ ! -f "$R/textedit-cambio/f000.png" ]; then echo "CHECK SKIP MTL pixeles-textedit-refresco — sin captura (permiso de Grabación de pantalla)" | check
+        elif [ -n "$f" ] && awk "BEGIN{exit !($f > 0.002)}"; then echo "CHECK PASS MTL pixeles-textedit-refresco — $r" | check
         else echo "CHECK FAIL MTL pixeles-textedit-refresco — el cambio no llegó a la pantalla en 0,6 s ($r)" | check; fi
       else nolanza textedit-refresco MTL "sin permiso de Automatización para TextEdit"; fi
     else nolanza textedit MTL "sin ventana de TextEdit"; fi
