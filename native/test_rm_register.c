@@ -574,8 +574,18 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
         q->source_client==0x1234&&q->source_object==0x89ab&&!q->flags);
     dup_calls++;q->status=0;return 0;
 }
+static unsigned rm_r11_calls;
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    {   /* R11: inputs outside the known ones reach RM, which answers NV_ERR_INVALID_ARGUMENT */
+        int bad=0;
+        if(q->cmd==NVG_GPU_GID_INFO&&q->size==268){const struct nvg_gid_info *g=(void*)(uintptr_t)q->params;bad=g->index||(g->flags!=NVG_GID_FLAGS_ASCII&&g->flags!=NVG_GID_FLAGS_BINARY);}
+        if(q->cmd==NVG_BUS_GPU_ATOMICS&&q->size==112){const struct nvg_gpu_atomics *g=(void*)(uintptr_t)q->params;bad=g->cap_type>1||g->dbdf;}
+        if(q->cmd==NVG_GRMGR_FS_INFO&&q->size==1928){const struct nvg_gr_fs_info *g=(void*)(uintptr_t)q->params;
+            for(unsigned k=0;k<g->count&&k<NVG_GRMGR_FS_MAX;k++){uint16_t t=g->q[k].type;int gpc=t==2||t==3||t==4||t==10;
+                if((t!=1&&t!=6&&t!=11&&!gpc)||(gpc&&g->q[k].data[0]>=32))bad=1;}}
+        if(bad){assert(q->client==0x1235&&q->object==0x789a);rm_r11_calls++;q->status=0x1f;return 0;}
+    }
     if(q->cmd==0x20800abcu||q->cmd==0x00040101u){   /* R2: controls with no adapter, on RM's object name */
         assert(q->client==0x1234&&(q->cmd==0x20800abcu?q->object==0x789a:q->object==0xbee0a004u)&&q->size==12);
         uint32_t *w=(uint32_t*)(uintptr_t)q->params;assert(w[0]==0x99);w[1]=0x42;generic_controls++;q->status=0;return 0;
@@ -2113,14 +2123,14 @@ int main(void){
             {   /* GPU_GET_GID_INFO: index 0, binary SHA-1 UUID of the owned subdevice; the guest's buffer is not sent */
                 struct nvg_gid_info gid={.index=1,.flags=NVG_GID_FLAGS_BINARY,.length=7};memset(gid.data,0xee,sizeof(gid.data));
                 struct nvg_rm_control gc={.client=b.object,.object=b_sub.object,.cmd=NVG_GPU_GID_INFO,.params=(uintptr_t)&gid,.size=sizeof(gid)};
-                assert(nvg_guest_gpu_info(c,&gc)==-1&&*e==95);gid.index=0;
-                gid.flags=0x8;assert(nvg_guest_gpu_info(c,&gc)==-1&&*e==95);gid.flags=NVG_GID_FLAGS_BINARY;
+                {unsigned n0=rm_r11_calls;assert(!nvg_guest_gpu_info(c,&gc)&&gc.status==0x1f&&rm_r11_calls==n0+1);}gid.index=0;
+                gid.flags=0x8;assert(!nvg_guest_gpu_info(c,&gc)&&gc.status==0x1f);gid.flags=NVG_GID_FLAGS_BINARY;
                 gc.size=264;assert(nvg_guest_gpu_info(c,&gc)==-1&&*e==95);gc.size=sizeof(gid);
                 gc.object=b_dev.object;assert(nvg_guest_gpu_info(c,&gc)==-1&&*e==22);gc.object=b_sub.object;
                 {   struct nvg_gpu_atomics at={.cap_type=2};memset(at.op,0xee,sizeof(at.op));
                     struct nvg_rm_control ac={.client=b.object,.object=b_sub.object,.cmd=NVG_BUS_GPU_ATOMICS,.params=(uintptr_t)&at,.size=sizeof(at)};
-                    assert(nvg_guest_gpu_info(c,&ac)==-1&&*e==95);at.cap_type=0;at.dbdf=0x100;
-                    assert(nvg_guest_gpu_info(c,&ac)==-1&&*e==95);at.dbdf=0;
+                    assert(!nvg_guest_gpu_info(c,&ac)&&ac.status==0x1f);at.cap_type=0;at.dbdf=0x100;
+                    assert(!nvg_guest_gpu_info(c,&ac)&&ac.status==0x1f);at.dbdf=0;
                     assert(!nvg_guest_gpu_info(c,&ac)&&!ac.status&&at.op[0].supported==1&&!at.op[0].pad[1]&&at.op[0].attributes==0x19&&!at.op[1].supported&&!at.op[12].attributes);
                 }
                 assert(!nvg_guest_gpu_info(c,&gc)&&!gc.status&&gid.length==16&&gid.data[0]==0x5a&&gid.data[15]==0x5a&&!gid.data[16]&&!gid.data[255]);
@@ -2249,8 +2259,8 @@ int main(void){
             {   static struct nvg_gr_fs_info fs;memset(&fs,0x66,sizeof(fs));fs.count=3;
                 fs.q[0].type=1;fs.q[1].type=3;fs.q[1].data[0]=2;fs.q[2].type=7;
                 xc.cmd=NVG_GRMGR_FS_INFO;xc.params=(uintptr_t)&fs;xc.size=sizeof(fs);
-                assert(nvg_guest_gpu_info(c,&xc)==-1&&*e==95);fs.q[2].type=11;   /* partition queries are refused */
-                fs.q[1].data[0]=32;assert(nvg_guest_gpu_info(c,&xc)==-1&&*e==95);fs.q[1].data[0]=2;
+                assert(!nvg_guest_gpu_info(c,&xc)&&xc.status==0x1f);fs.q[2].type=11;   /* other query types: RM decides */
+                fs.q[1].data[0]=32;assert(!nvg_guest_gpu_info(c,&xc)&&xc.status==0x1f);fs.q[1].data[0]=2;
                 assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&fs.q[0].data[0]==4&&fs.q[1].data[0]==2&&fs.q[1].data[1]==0xf&&
                        !fs.q[1].data[2]&&fs.q[2].data[0]==1&&fs.q[2].status==0x56&&!fs.q[0].reserved[0]&&!fs.q[5].data[0]&&!fs.reserved[0]);
             }
