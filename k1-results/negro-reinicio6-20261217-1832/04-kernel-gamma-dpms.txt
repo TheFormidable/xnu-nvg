@@ -1,0 +1,605 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 18:20:05.676 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:05.676 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:05.676 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:05.676 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:34.753 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:34.753 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:37.686 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:37.686 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:55.215 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:55.215 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:55.911 Df kernel[0:78] PMRD: power event 4 args 0x4ac055dcb0afde6b 0x0
+2026-12-17 18:20:55.924 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:55.924 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:55.937 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:55.937 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:56.224 F  kernel[0:22934] (IOAcceleratorFamily2) 	powerOff=0, pipeTerminated=0, acceleratorEnabled=1, fWSAA=0
+2026-12-17 18:20:56.517 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:20:56.518 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:20:56.727 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x460064
+2026-12-17 18:20:56.727 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.448 Df kernel[0:71] PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89c2e71 0x0
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89c26f1 0x0
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: sysPowerDownHandler cap f -> f (flags 1)
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: sysPowerDownHandler cap f -> f (flags 2)
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x30064
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+2026-12-17 18:21:19.461 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x50064
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60064
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x70064
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89c2c91 0x0
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89cda71 0x0
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x80064
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x90064
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0xa0064
+2026-12-17 18:21:19.475 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.896 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89c2fb1 0x0
+2026-12-17 18:21:19.896 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0xb0064
+2026-12-17 18:21:19.896 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:19.995 Df kernel[0:a5] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-17 18:21:20.029 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89c1d91 0x0
+2026-12-17 18:21:20.029 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0xc0064
+2026-12-17 18:21:20.029 Df kernel[0:367] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.037 Df kernel[0:2f2] (AppleRTC) RTC: lost battery power - time may be invalid
+2026-12-17 18:21:20.037 Df kernel[0:2f2] (AppleRTC) RTC: lost battery power - time may be invalid
+2026-12-17 18:21:20.037 Df kernel[0:3a7] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0xd0064
+2026-12-17 18:21:20.037 Df kernel[0:3a7] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.037 Df kernel[0:3a7] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0xe0064
+2026-12-17 18:21:20.037 Df kernel[0:3a7] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.038 Df kernel[0:3a7] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0xf0064
+2026-12-17 18:21:20.038 Df kernel[0:3a7] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.038 Df kernel[0:3a7] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x100064
+2026-12-17 18:21:20.038 Df kernel[0:3a7] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.039 Df kernel[0:345] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x110064
+2026-12-17 18:21:20.039 Df kernel[0:345] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.039 Df kernel[0:345] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x120064
+2026-12-17 18:21:20.039 Df kernel[0:345] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.049 Df kernel[0:345] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x130064
+2026-12-17 18:21:20.049 Df kernel[0:345] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.049 Df kernel[0:345] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x140064
+2026-12-17 18:21:20.049 Df kernel[0:345] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.049 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89ce3d1 0x0
+2026-12-17 18:21:20.049 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x150064
+2026-12-17 18:21:20.049 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.049 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89cebf1 0x0
+2026-12-17 18:21:20.049 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x160064
+2026-12-17 18:21:20.049 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.139 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x170064
+2026-12-17 18:21:20.139 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.139 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x180064
+2026-12-17 18:21:20.139 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.148 Df kernel[0:78] PMRD: power event 7 args 0x96dc013b89cf0f1 0x0
+2026-12-17 18:21:20.148 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x190064
+2026-12-17 18:21:20.148 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.178 Df kernel[0:345] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:21:20.178 Df kernel[0:345] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:21:20.178 Df kernel[0:345] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:21:20.178 Df kernel[0:345] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:21:20.178 Df kernel[0:345] PMRD: power event 7 args 0x96dc013b89cf051 0x0
+2026-12-17 18:21:20.178 Df kernel[0:345] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1a0064
+2026-12-17 18:21:20.178 Df kernel[0:345] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:21:20.178 Df kernel[0:345] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:21:20.178 Df kernel[0:345] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.179 Df kernel[0:345] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x1b0064
+2026-12-17 18:21:20.179 Df kernel[0:345] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:20.215 Df kernel[0:86] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-17 18:21:21.173 Df kernel[0:1f6] PMRD: power event 7 args 0x96dc013b89ce511 0x0
+2026-12-17 18:21:21.173 Df kernel[0:1f6] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1c0064
+2026-12-17 18:21:21.173 Df kernel[0:1f6] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: power event 7 args 0x96dc00a205f1751 0x0
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1d0064
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: power event 7 args 0x96dc00a205f17f1 0x0
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1e0064
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:449] PMRD: power event 7 args 0x96dc00a205f1891 0x0
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1f0064
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f1931 0x0
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x200064
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f19d1 0x0
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x210064
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f1a71 0x0
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x220064
+2026-12-17 18:21:21.174 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.174 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f1b11 0x0
+2026-12-17 18:21:21.174 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x230064
+2026-12-17 18:21:21.174 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:117] PMRD: power event 7 args 0x96dc00a205f1751 0x0
+2026-12-17 18:21:21.230 Df kernel[0:117] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x240064
+2026-12-17 18:21:21.230 Df kernel[0:117] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f17f1 0x0
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x250064
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:86] PMRD: power event 7 args 0x96dc00a205f1891 0x0
+2026-12-17 18:21:21.230 Df kernel[0:86] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x260064
+2026-12-17 18:21:21.230 Df kernel[0:86] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:86] PMRD: power event 7 args 0x96dc00a205f1931 0x0
+2026-12-17 18:21:21.230 Df kernel[0:86] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x270064
+2026-12-17 18:21:21.230 Df kernel[0:86] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f19d1 0x0
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x280064
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f1a71 0x0
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x290064
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f1b11 0x0
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2a0064
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f1bb1 0x0
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2b0064
+2026-12-17 18:21:21.230 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f1c51 0x0
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2c0064
+2026-12-17 18:21:21.230 Df kernel[0:4be] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.231 Df kernel[0:4be] PMRD: power event 7 args 0x96dc00a205f1cf1 0x0
+2026-12-17 18:21:21.231 Df kernel[0:4be] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2d0064
+2026-12-17 18:21:21.231 Df kernel[0:571] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.478 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x2e0064
+2026-12-17 18:21:21.478 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.478 Df kernel[0:1f6] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x2f0064
+2026-12-17 18:21:21.478 Df kernel[0:1f6] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.478 Df kernel[0:86] PMRD: power event 7 args 0x96dc00a205f1751 0x0
+2026-12-17 18:21:21.478 Df kernel[0:86] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x300064
+2026-12-17 18:21:21.478 Df kernel[0:86] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:21.605 Df kernel[0:43a] PMRD: power event 7 args 0x96dc00a205f17f1 0x0
+2026-12-17 18:21:21.605 Df kernel[0:43a] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x310064
+2026-12-17 18:21:21.605 Df kernel[0:43a] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:22.494 Df kernel[0:1f6] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:21:22.494 Df kernel[0:1f6] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:21:22.494 Df kernel[0:1f6] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:21:22.494 Df kernel[0:1f6] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:21:22.494 Df kernel[0:367] PMRD: power event 7 args 0x96dc00a205f1bb1 0x0
+2026-12-17 18:21:22.494 Df kernel[0:367] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x320064
+2026-12-17 18:21:22.494 Df kernel[0:367] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:21:22.494 Df kernel[0:367] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:21:22.494 Df kernel[0:367] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:22.495 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x330064
+2026-12-17 18:21:22.495 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:22.993 Df kernel[0:78] PMRD: power event 4 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:22.995 Df kernel[0:78] PMRD: power event 6 args 0x96dc00a205f1cf1 0x0
+2026-12-17 18:21:22.995 Df kernel[0:78] PMRD: power event 6 args 0x96dc00a205f1cf1 0x0
+2026-12-17 18:21:22.995 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x340064
+2026-12-17 18:21:22.995 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:23.028 Df kernel[0:3c7] (AppleKeyStore) "AppleKeyStore":7832:170: unexpected session uid: -1 requested by: powerexperienced (170)
+2026-12-17 18:21:23.034 Df kernel[0:78] PMRD: power event 12 args 0x96dc01884dd3fb1 0x0
+2026-12-17 18:21:23.037 Df kernel[0:78] PMRD: power event 5 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:23.047 Df kernel[0:2d0] (AppleKeyStore) "AppleKeyStore":7832:103: unexpected session uid: -1 requested by: powerd (103)
+2026-12-17 18:21:23.100 Df kernel[0:3cd] (AppleKeyStore) "AppleKeyStore":7832:170: unexpected session uid: -1 requested by: powerexperienced (170)
+2026-12-17 18:21:23.204 Df kernel[0:2ff] (AppleKeyStore) "AppleKeyStore":7832:145: unexpected session uid: -1 requested by: PerfPowerServices (145)
+2026-12-17 18:21:23.204 Df kernel[0:2ff] (AppleKeyStore) "AppleKeyStore":7832:145: unexpected session uid: -1 requested by: PerfPowerServices (145)
+2026-12-17 18:21:23.452 E  kernel[0:1ca] [com.apple.sandbox.reporting:violation] Sandbox: locationd(137) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:21:24.211 E  kernel[0:1cb] [com.apple.sandbox.reporting:violation] Sandbox: apsd(131) deny(1) mach-lookup com.apple.powerd.lowpowermode
+2026-12-17 18:21:24.347 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x350064
+2026-12-17 18:21:24.347 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x360064
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f2a11 0x0
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x370064
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x380064
+2026-12-17 18:21:24.854 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x390064
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3a0064
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3b0064
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f2ab1 0x0
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x3c0064
+2026-12-17 18:21:24.884 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.894 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3d0064
+2026-12-17 18:21:24.894 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.894 Df kernel[0:6f6] [com.apple.iohid:iohidps] (IOHIDPowerSource:0x100000415): start:1
+2026-12-17 18:21:24.894 Df kernel[0:6f6] [com.apple.iohid:iohidps] (IOHIDPowerSourceController:0x100000406): start:1
+2026-12-17 18:21:24.894 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3e0064
+2026-12-17 18:21:24.894 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.894 Df kernel[0:78] PMRD: changePowerStateWithTagTo(ON_STATE, 3f0003)
+2026-12-17 18:21:24.894 Df kernel[0:78] PMRD: wrangler kIOMessageDeviceHasPoweredOn ps 4
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: wrangler DevicePowerState (ps 4, 0->4)
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 400008)
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3f0003
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x400008
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:24.895 Df kernel[0:78] PMRD: power event 5 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:25.050 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x410064
+2026-12-17 18:21:25.050 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:25.051 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x420064
+2026-12-17 18:21:25.051 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:25.421 Df kernel[0:6f7] (IOPlatformPluginFamily) IOPPF - IODeviceTree:/efi/platform/StartupPowerEvents: 0x0
+2026-12-17 18:21:25.421 Df kernel[0:6f7] (IOPlatformPluginFamily) IOPPF - IODeviceTree:/efi/platform/StartupPowerEvents: 0x0
+2026-12-17 18:21:25.582 Df kernel[0:78] PMRD: power event 5 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:25.585 Df kernel[0:78] PMRD: power event 5 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:25.587 Df kernel[0:78] PMRD: power event 5 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:25.589 Df kernel[0:78] PMRD: power event 5 args 0x96dc01884cef361 0x0
+2026-12-17 18:21:25.833 Df kernel[0:78] PMRD: power event 7 args 0x96dc00a205f2e71 0x0
+2026-12-17 18:21:25.833 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x430064
+2026-12-17 18:21:25.833 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:26.100 E  kernel[0:1cb] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:21:26.808 Df kernel[0:78] PMRD: power event 3 args 0x0 0x0
+2026-12-17 18:21:26.808 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 440008)
+2026-12-17 18:21:26.808 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x440008
+2026-12-17 18:21:26.808 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:21:29.787 Df kernel[0:1ee] (IOAudioFamily) + IOAudioDevice[<private>]::protectedCompletePowerStateChange() - current = 1 - pending = 2
+2026-12-17 18:21:29.787 Df kernel[0:1ee] (IOAudioFamily) - IOAudioDevice[<private>]::protectedCompletePowerStateChange() - current = 2 - pending = 2 returns 0x0
+2026-12-17 18:21:29.828 E  kernel[0:882] [com.apple.sandbox.reporting:violation] Sandbox: PerfPowerServices(145) deny(1) file-map-executable /System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/AppleHDAHALPlugIn.bundle/Contents/MacOS/AppleHDAHALPlugIn
+2026-12-17 18:21:29.836 E  kernel[0:327] [com.apple.sandbox.reporting:violation] 15 duplicate reports for Sandbox: PerfPowerServices(145) deny(1) file-map-executable /System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/AppleHDAHALPlugIn.bundle/Contents/Ma
+2026-12-17 18:21:58.638 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:21:58.638 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:22:29.165 E  kernel[0:622] [com.apple.sandbox.reporting:violation] Sandbox: UVCAssistant(257) deny(1) process-info-pidinfo others [PerfPowerServices(145)]
+2026-12-17 18:22:30.698 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:22:30.698 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:22:32.602 E  kernel[0:1cb] [com.apple.sandbox.reporting:violation] Sandbox: sharingd(559) deny(1) mach-lookup com.apple.iokit.powerdxpc
+2026-12-17 18:22:33.325 E  kernel[0:111c] [com.apple.sandbox.reporting:violation] Sandbox: sharingd(559) deny(1) mach-lookup com.apple.iokit.powerdxpc
+2026-12-17 18:22:35.199 E  kernel[0:111e] [com.apple.sandbox.reporting:violation] Sandbox: homed(608) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:22:42.989 E  kernel[0:d4b] [com.apple.sandbox.reporting:violation] Sandbox: sharingd(559) deny(1) mach-lookup com.apple.iokit.powerdxpc
+2026-12-17 18:22:43.743 E  kernel[0:a8d] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(784) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:22:43.781 E  kernel[0:d4b] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(784) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:22:43.782 E  kernel[0:a8d] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(784) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:22:44.464 E  kernel[0:d4b] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(794) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:22:44.485 E  kernel[0:d4b] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(794) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:22:44.496 E  kernel[0:111e] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(794) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:22:53.398 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:22:53.398 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:22:53.518 Df kernel[0:78] PMRD: power event 4 args 0x96dc01884cef3f1 0x0
+2026-12-17 18:22:53.547 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:22:53.547 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:22:53.556 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:22:53.556 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:22:53.588 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:22:53.588 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:23:19.450 Df kernel[0:71] PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: power event 7 args 0xf2baff17e245cc1d 0x0
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: power event 7 args 0xf2baff17e245db1d 0x0
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: sysPowerDownHandler cap f -> f (flags 1)
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: sysPowerDownHandler cap f -> f (flags 2)
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x30064
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+2026-12-17 18:23:19.462 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x50064
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60064
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x70064
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: power event 7 args 0xf2baff17e245ccbd 0x0
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: power event 7 args 0xf2baff17e246017d 0x0
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x80064
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x90064
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0xa0064
+2026-12-17 18:23:19.477 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.893 Df kernel[0:78] PMRD: power event 7 args 0xf2baff17e245cfdd 0x0
+2026-12-17 18:23:19.893 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0xb0064
+2026-12-17 18:23:19.893 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:19.991 Df kernel[0:a6] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-17 18:23:20.025 Df kernel[0:78] PMRD: power event 7 args 0xf2baff17e245c17d 0x0
+2026-12-17 18:23:20.025 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0xc0064
+2026-12-17 18:23:20.025 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.034 Df kernel[0:291] (AppleRTC) RTC: lost battery power - time may be invalid
+2026-12-17 18:23:20.034 Df kernel[0:291] (AppleRTC) RTC: lost battery power - time may be invalid
+2026-12-17 18:23:20.034 Df kernel[0:2f1] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0xd0064
+2026-12-17 18:23:20.034 Df kernel[0:2f1] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.034 Df kernel[0:291] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0xe0064
+2026-12-17 18:23:20.034 Df kernel[0:291] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.035 Df kernel[0:291] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0xf0064
+2026-12-17 18:23:20.035 Df kernel[0:291] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.035 Df kernel[0:291] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x100064
+2026-12-17 18:23:20.035 Df kernel[0:291] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.035 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x110064
+2026-12-17 18:23:20.035 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.035 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x120064
+2026-12-17 18:23:20.035 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x130064
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x140064
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: power event 7 args 0xf2baff17e244ee9d 0x0
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x150064
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: power event 7 args 0xf2baff17e244fb1d 0x0
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x160064
+2026-12-17 18:23:20.046 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.135 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x170064
+2026-12-17 18:23:20.135 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.135 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x180064
+2026-12-17 18:23:20.135 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.144 Df kernel[0:36c] PMRD: power event 7 args 0xf2baff17e244fa7d 0x0
+2026-12-17 18:23:20.144 Df kernel[0:36c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x190064
+2026-12-17 18:23:20.144 Df kernel[0:36c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.170 Df kernel[0:39f] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:23:20.171 Df kernel[0:39f] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:23:20.171 Df kernel[0:39f] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:23:20.171 Df kernel[0:39f] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:23:20.171 Df kernel[0:39f] PMRD: power event 7 args 0xf2baff17e244e0dd 0x0
+2026-12-17 18:23:20.171 Df kernel[0:39f] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1a0064
+2026-12-17 18:23:20.171 Df kernel[0:39f] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:23:20.171 Df kernel[0:39f] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:23:20.171 Df kernel[0:39f] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.172 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x1b0064
+2026-12-17 18:23:20.172 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.210 Df kernel[0:496] resume_cluster_powerdown_locked>calling sched_update_powered_cores to resume powerdown
+2026-12-17 18:23:20.225 Df kernel[0:373] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:23:20.225 Df kernel[0:373] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::186:
+2026-12-17 18:23:20.225 Df kernel[0:373] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:23:20.225 Df kernel[0:373] (IONVMeFamily) virtual IOReturn IONVMeController::setPowerState(unsigned long, IOService *)::211:
+2026-12-17 18:23:20.225 Df kernel[0:2be] PMRD: power event 7 args 0xf2baff17e244df9d 0x0
+2026-12-17 18:23:20.225 Df kernel[0:347] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1c0064
+2026-12-17 18:23:20.225 Df kernel[0:347] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:23:20.225 Df kernel[0:347] (IONVMeFamily) IOReturn IONVMeBlockStorageDevice::PowerDownHandler(void *, uint32_t, IOService *, void *, vm_size_t)::5724:fProvider: 0x<private> messageType: 0xE0000340
+2026-12-17 18:23:20.225 Df kernel[0:347] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:20.226 Df kernel[0:347] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x1d0064
+2026-12-17 18:23:20.226 Df kernel[0:347] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.164 Df kernel[0:487] PMRD: power event 7 args 0xf2baff17e244ecbd 0x0
+2026-12-17 18:23:21.164 Df kernel[0:487] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1e0064
+2026-12-17 18:23:21.164 Df kernel[0:487] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.164 Df kernel[0:118] PMRD: power event 7 args 0xf2baff17e244f1bd 0x0
+2026-12-17 18:23:21.164 Df kernel[0:118] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x1f0064
+2026-12-17 18:23:21.164 Df kernel[0:118] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.164 Df kernel[0:373] PMRD: power event 7 args 0xf2baff17e244f43d 0x0
+2026-12-17 18:23:21.164 Df kernel[0:373] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x200064
+2026-12-17 18:23:21.164 Df kernel[0:373] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.164 Df kernel[0:373] PMRD: power event 7 args 0xf2baff17e244f4dd 0x0
+2026-12-17 18:23:21.164 Df kernel[0:373] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x210064
+2026-12-17 18:23:21.164 Df kernel[0:487] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: power event 7 args 0xf2baff217a67aefd 0x0
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x220064
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: power event 7 args 0xf2baff217a67af9d 0x0
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x230064
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.165 Df kernel[0:33c] PMRD: power event 7 args 0xf2baff217a67b03d 0x0
+2026-12-17 18:23:21.165 Df kernel[0:33c] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x240064
+2026-12-17 18:23:21.165 Df kernel[0:33c] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: power event 7 args 0xf2baff217a67b0dd 0x0
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x250064
+2026-12-17 18:23:21.165 Df kernel[0:487] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67aefd 0x0
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x260064
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67af9d 0x0
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x270064
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b03d 0x0
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x280064
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b0dd 0x0
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x290064
+2026-12-17 18:23:21.221 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b17d 0x0
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2a0064
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b21d 0x0
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2b0064
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b2bd 0x0
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2c0064
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b35d 0x0
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2d0064
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b3fd 0x0
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2e0064
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: power event 7 args 0xf2baff217a67b49d 0x0
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x2f0064
+2026-12-17 18:23:21.222 Df kernel[0:3b4] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.468 Df kernel[0:118] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x300064
+2026-12-17 18:23:21.468 Df kernel[0:3bf] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.468 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x310064
+2026-12-17 18:23:21.468 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.468 Df kernel[0:3bf] PMRD: power event 7 args 0xf2baff217a67aefd 0x0
+2026-12-17 18:23:21.468 Df kernel[0:3bf] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x320064
+2026-12-17 18:23:21.468 Df kernel[0:3bf] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.594 Df kernel[0:1d3] PMRD: power event 7 args 0xf2baff217a67af9d 0x0
+2026-12-17 18:23:21.594 Df kernel[0:1d3] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x330064
+2026-12-17 18:23:21.594 Df kernel[0:3fa] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.585 Df kernel[0:78] PMRD: power event 4 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:21.587 Df kernel[0:78] PMRD: power event 6 args 0xf2baff217a67b35d 0x0
+2026-12-17 18:23:21.588 Df kernel[0:78] PMRD: power event 6 args 0xf2baff217a67b35d 0x0
+2026-12-17 18:23:21.588 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x340064
+2026-12-17 18:23:21.588 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:21.619 Df kernel[0:3df] (AppleKeyStore) "AppleKeyStore":7832:171: unexpected session uid: -1 requested by: powerexperienced (171)
+2026-12-17 18:23:21.625 Df kernel[0:78] PMRD: power event 12 args 0xf2baff1315f3183d 0x0
+2026-12-17 18:23:21.627 Df kernel[0:78] PMRD: power event 5 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:21.639 Df kernel[0:2dc] (AppleKeyStore) "AppleKeyStore":7832:103: unexpected session uid: -1 requested by: powerd (103)
+2026-12-17 18:23:21.667 Df kernel[0:3ea] (AppleKeyStore) "AppleKeyStore":7832:171: unexpected session uid: -1 requested by: powerexperienced (171)
+2026-12-17 18:23:21.799 Df kernel[0:306] (AppleKeyStore) "AppleKeyStore":7832:145: unexpected session uid: -1 requested by: PerfPowerServices (145)
+2026-12-17 18:23:21.800 Df kernel[0:306] (AppleKeyStore) "AppleKeyStore":7832:145: unexpected session uid: -1 requested by: PerfPowerServices (145)
+2026-12-17 18:23:22.030 E  kernel[0:291] [com.apple.sandbox.reporting:violation] Sandbox: locationd(137) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:23:22.493 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x350064
+2026-12-17 18:23:22.493 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:22.826 E  kernel[0:291] [com.apple.sandbox.reporting:violation] Sandbox: apsd(131) deny(1) mach-lookup com.apple.powerd.lowpowermode
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x360064
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: power event 7 args 0xf2baff217a67bc1d 0x0
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x370064
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x380064
+2026-12-17 18:23:23.750 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.752 Df kernel[0:71c] (IOPlatformPluginFamily) IOPPF - IODeviceTree:/efi/platform/StartupPowerEvents: 0x0
+2026-12-17 18:23:23.752 Df kernel[0:71c] (IOPlatformPluginFamily) IOPPF - IODeviceTree:/efi/platform/StartupPowerEvents: 0x0
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x390064
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3a0064
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3b0064
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: power event 7 args 0xf2baff217a67bcbd 0x0
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x3c0064
+2026-12-17 18:23:23.832 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3d0064
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3e0064
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.844 Df kernel[0:719] [com.apple.iohid:iohidps] (IOHIDPowerSource:0x10000043a): start:1
+2026-12-17 18:23:23.844 Df kernel[0:719] [com.apple.iohid:iohidps] (IOHIDPowerSourceController:0x100000407): start:1
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: changePowerStateWithTagTo(ON_STATE, 3f0003)
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: wrangler kIOMessageDeviceHasPoweredOn ps 4
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: wrangler DevicePowerState (ps 4, 0->4)
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 400008)
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x3f0003
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x400008
+2026-12-17 18:23:23.844 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.845 Df kernel[0:78] PMRD: power event 5 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:23.923 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x410064
+2026-12-17 18:23:23.923 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:23.923 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x420064
+2026-12-17 18:23:23.923 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:24.437 Df kernel[0:78] PMRD: power event 5 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:24.440 Df kernel[0:78] PMRD: power event 5 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:24.442 Df kernel[0:78] PMRD: power event 5 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:24.444 Df kernel[0:78] PMRD: power event 5 args 0xf2baff13160b559d 0x0
+2026-12-17 18:23:25.328 Df kernel[0:82f] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f30810d0008): No IOPMPowerSource assuming wall powered
+2026-12-17 18:23:25.328 Df kernel[0:82f] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f30810d0008): Battery Powered: false
+2026-12-17 18:23:25.328 Df kernel[0:82f] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f30810d0008): External Power Connected: false
+2026-12-17 18:23:25.328 Df kernel[0:82f] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f30810d0008): Device is wall powered
+2026-12-17 18:23:25.546 Df kernel[0:78] PMRD: power event 7 args 0xf2baff217a67c07d 0x0
+2026-12-17 18:23:25.546 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x430064
+2026-12-17 18:23:25.546 Df kernel[0:335] (NVGFramebuffer) NVGFB: power driver: 0x0
+2026-12-17 18:23:25.546 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:25.546 Df kernel[0:733] (NVGFramebuffer) NVGFB: power state 2
+2026-12-17 18:23:26.313 E  kernel[0:28f] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:23:28.205 Df kernel[0:1d3] (IOAudioFamily) + IOAudioDevice[<private>]::protectedCompletePowerStateChange() - current = 1 - pending = 2
+2026-12-17 18:23:28.205 Df kernel[0:1d3] (IOAudioFamily) - IOAudioDevice[<private>]::protectedCompletePowerStateChange() - current = 2 - pending = 2 returns 0x0
+2026-12-17 18:23:31.117 E  kernel[0:8c6] [com.apple.sandbox.reporting:violation] Sandbox: PerfPowerServices(145) deny(1) file-map-executable /System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/AppleHDAHALPlugIn.bundle/Contents/MacOS/AppleHDAHALPlugIn
+2026-12-17 18:23:31.259 Df kernel[0:78] PMRD: power event 3 args 0x0 0x0
+2026-12-17 18:23:31.259 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 440008)
+2026-12-17 18:23:31.259 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x440008
+2026-12-17 18:23:31.259 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:23:31.455 E  kernel[0:28f] [com.apple.sandbox.reporting:violation] 15 duplicate reports for Sandbox: PerfPowerServices(145) deny(1) file-map-executable /System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/AppleHDAHALPlugIn.bundle/Contents/Ma
+2026-12-17 18:23:32.755 Df kernel[0:92a] (AppleGraphicsDeviceControl) AGDCC: Unauthorized client 'PerfPowerServices' blocked (IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVGADeviceControl)
+2026-12-17 18:23:46.460 E  kernel[0:643] [com.apple.sandbox.reporting:violation] Sandbox: UVCAssistant(248) deny(1) process-info-pidinfo others [PerfPowerServices(145)]
+2026-12-17 18:23:49.331 E  kernel[0:a2c] [com.apple.sandbox.reporting:violation] Sandbox: sharingd(490) deny(1) mach-lookup com.apple.iokit.powerdxpc
+2026-12-17 18:23:53.725 E  kernel[0:f3f] [com.apple.sandbox.reporting:violation] Sandbox: homed(497) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:23:56.924 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:23:56.924 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:23:59.509 E  kernel[0:a2c] [com.apple.sandbox.reporting:violation] Sandbox: sharingd(490) deny(1) mach-lookup com.apple.iokit.powerdxpc
+2026-12-17 18:24:08.446 E  kernel[0:1a71] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(804) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:24:08.475 E  kernel[0:1a72] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(804) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:24:08.476 E  kernel[0:1a71] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(804) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:24:08.998 E  kernel[0:28f] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(815) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:24:09.013 E  kernel[0:28f] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(815) deny(1) mach-lookup com.apple.PowerManagement.control
+2026-12-17 18:24:09.014 E  kernel[0:28f] [com.apple.sandbox.reporting:violation] Sandbox: nsattributedstringagent(815) deny(1) mach-lookup com.apple.powerlog.plxpclogger.xpc
+2026-12-17 18:24:28.044 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:24:28.044 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:24:57.470 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:24:57.470 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:24:59.113 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:24:59.113 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:25:31.037 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:25:31.037 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:25:31.178 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:25:31.178 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:26:01.090 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:26:01.090 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:26:03.283 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:26:03.283 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:26:35.170 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:26:35.170 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:26:35.343 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:26:35.343 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:27:07.272 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:27:07.272 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:27:07.345 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:27:07.345 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:27:27.961 F  kernel[0:217] (IOAcceleratorFamily2) 	powerOff=0, pipeTerminated=0, acceleratorEnabled=1, fWSAA=0
+2026-12-17 18:27:30.058 F  kernel[0:217] (IOAcceleratorFamily2) 	powerOff=0, pipeTerminated=0, acceleratorEnabled=1, fWSAA=0
+2026-12-17 18:27:31.160 F  kernel[0:217] (IOAcceleratorFamily2) 	powerOff=0, pipeTerminated=0, acceleratorEnabled=1, fWSAA=0
+2026-12-17 18:27:39.342 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:27:39.342 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:27:39.409 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:27:39.409 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:28:11.344 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:28:11.344 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:28:11.449 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:28:11.449 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:28:40.610 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:28:40.610 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:28:41.275 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:28:41.275 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:28:43.510 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:28:43.510 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:29:02.183 Df kernel[0:5166] map_with_linking_np: [4111(gamma_probe)]: region 0, not code signed
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: wrangler DevicePowerState (ps 4, 4->1)
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: wrangler kIOMessageDeviceWillPowerOff ps 1
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: changePowerStateWithTagTo(SLEEP_STATE, 450004)
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 460008)
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x450004
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x460008
+2026-12-17 18:29:04.019 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:29:04.095 Df kernel[0:733] (NVGFramebuffer) NVGFB: power state 1
+2026-12-17 18:29:04.151 Df kernel[0:733] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: wrangler DevicePowerState (ps 1, 1->4)
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: changePowerStateWithTagTo(ON_STATE, 470003)
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: wrangler kIOMessageDeviceHasPoweredOn ps 4
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 480008)
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x470003
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x480008
+2026-12-17 18:29:06.653 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-17 18:29:06.653 Df kernel[0:733] (NVGFramebuffer) NVGFB: power state 2
+2026-12-17 18:29:06.706 Df kernel[0:733] (NVGFramebuffer) NVGFB: DPMS on: ok
+2026-12-17 18:29:06.799 Df kernel[0:1d5] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-17 18:29:11.137 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:29:11.137 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:29:14.325 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:29:14.325 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:29:14.577 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:29:14.577 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:29:45.273 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:29:45.273 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:29:45.273 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:29:45.273 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:29:46.643 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:29:46.643 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:30:15.037 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:30:15.037 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:30:15.037 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:30:15.037 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:30:18.711 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:30:18.711 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:30:50.642 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:30:50.642 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:30:50.746 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:30:50.746 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:31:22.704 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:31:22.704 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:31:22.776 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:31:22.776 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:31:54.706 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:31:54.706 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:31:54.810 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:31:54.810 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:32:26.738 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:32:26.738 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
+2026-12-17 18:32:26.872 Df kernel[0:78] PMRD: power event 14 args 0x0 0x0
+2026-12-17 18:32:26.872 Df kernel[0:78] PMRD: wrangler RootDomainPower (ps 4, 0->1)
