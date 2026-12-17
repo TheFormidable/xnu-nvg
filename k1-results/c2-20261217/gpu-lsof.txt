@@ -1,0 +1,14 @@
+Claude    16449  ike  txt      REG               1,13      31840             3311681 /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_tls.dylib
+Claude    16449  ike  txt      REG               1,13      78496             3311687 /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib
+Claude    16449  ike  txt      REG               1,13     633504             3311844 /Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-glsi.so.620.70.06.nvgx
+Claude    16449  ike  txt      REG               1,13    3863344             3311678 /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_abi.dylib
+Claude    16449  ike  txt      REG               1,13    1223808             3311892 /Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libEGL_nvidia.so.620.70.06.nvgx
+Claude    16449  ike  txt      REG               1,13     392448             3311684 /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder
+Claude    16449  ike  txt      REG               1,13   44246192             3311690 /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+Claude    16449  ike  txt      REG               1,13    2273280             2578006 /private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.anthropic.claudefordesktop.helper/com.apple.metal/32023/libraries.data
+Claude    16449  ike  txt      REG               1,13   10751248             3311864 /Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-glvkspirv.so.620.70.06.nvgx
+Claude    16449  ike  txt      REG               1,13   33533680             3311828 /Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-eglcore.so.620.70.06.nvgx
+Claude    16449  ike  txt      REG               1,13  130801744             3311879 /Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-gpucomp.so.620.70.06.nvgx
+Claude    16449  ike  txt      REG               1,13   37463520             3311822 /Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-rtcore.so.620.70.06.nvgx
+Claude    16449  ike   24u     REG               1,13    2273280             2578006 /private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.anthropic.claudefordesktop.helper/com.apple.metal/32023/libraries.data
+Claude    16449  ike   25u     REG               1,13       9844             3312936 /private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.anthropic.claudefordesktop.helper/com.apple.metal/32023/libraries.list
