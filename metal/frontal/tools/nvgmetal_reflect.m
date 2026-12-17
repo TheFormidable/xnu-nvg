@@ -1,0 +1,129 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvgmetal_reflect BUNDLE [SERVICE]: reflection and object answers engines read before they draw, on NVGMetal.bundle
+ * loaded by path (nothing installed). Rows of docs/COMPORTAMIENTOS-REFERENCIA.md:
+ *   SEL-001  vertexAttributes of a vertex function with 3 [[attribute(n)]] inputs: 3 objects, indices and types;
+ *            stageInputAttributes of a kernel's [[stage_in]]
+ *   C-119    reflection of depth2d<float>: textureType 2D, textureDataType Float, isDepthTexture; a depth texture inside
+ *            an argument buffer has a textureReferenceType
+ *   C-120    [encoder commandBuffer] of every encoder kind is its command buffer; a struct member array keeps its length
+ *   C-175    the device's properties: no object-valued one is nil
+ * Last line: NVGMETAL_REFLECT PASS or FAIL. GPU work: run only in a GPU window (falta GPU). */
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+#include <stdio.h>
+
+static int fails;
+static void check(int ok, NSString *what)
+{
+    printf("%s %s\n", ok ? "PASS" : "FAIL", what.UTF8String);
+    if (!ok) fails++;
+}
+
+static NSString *const kSrc = @
+    "#include <metal_stdlib>\n"
+    "using namespace metal;\n"
+    "struct VIn { float3 pos [[attribute(0)]]; half4 color [[attribute(1)]]; uint2 id [[attribute(2)]]; };\n"
+    "struct VOut { float4 p [[position]]; half4 c; };\n"
+    "vertex VOut vmain(VIn in [[stage_in]]) { VOut o; o.p = float4(in.pos, float(in.id.x)); o.c = in.color; return o; }\n"
+    "struct KIn { float2 a [[attribute(4)]]; };\n"
+    "kernel void kstage(KIn in [[stage_in]], device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = in.a.x; }\n"
+    "struct Inner { float v[7]; };\n"
+    "struct Args { depth2d<float> shadow [[id(0)]]; texture2d<half> tex[3] [[id(1)]]; };\n"
+    "kernel void kdepth(depth2d<float> d [[texture(0)]], constant Args &args [[buffer(1)]], constant Inner &u [[buffer(2)]],\n"
+    "                   device float *o [[buffer(0)]], uint i [[thread_position_in_grid]])\n"
+    "{ o[i] = d.read(uint2(i, 0)) + args.shadow.read(uint2(0, 0)) + float(args.tex[1].read(uint2(0, 0)).x) + u.v[i % 7]; }\n";
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        if (argc < 2) { fprintf(stderr, "usage: %s NVGMetal.bundle [service]\n", argv[0]); return 2; }
+        const char *svc_name = argc > 2 ? argv[2] : "NVGAccelerator";
+        NSError *err = nil;
+        NSBundle *bundle = [NSBundle bundleWithPath:@(argv[1])];
+        if (!bundle || ![bundle loadAndReturnError:&err]) { printf("NVGMETAL_REFLECT FAIL bundle: %s\n", err.localizedDescription.UTF8String); return 1; }
+        io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(svc_name));
+        if (!svc) { printf("NVGMETAL_REFLECT FAIL no %s service\n", svc_name); return 1; }
+        id<MTLDevice> d = [[bundle.principalClass alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
+        IOObjectRelease(svc);
+        if (!d) { printf("NVGMETAL_REFLECT FAIL NVGMTLDevice refused\n"); return 1; }
+        id<MTLLibrary> lib = [d newLibraryWithSource:kSrc options:[MTLCompileOptions new] error:&err];
+        if (!lib) { printf("NVGMETAL_REFLECT FAIL library: %s\n", err.localizedDescription.UTF8String); return 1; }
+
+        /* SEL-001 */
+        id<MTLFunction> v = [lib newFunctionWithName:@"vmain"];
+        NSArray<MTLVertexAttribute *> *va = v.vertexAttributes;
+        check(va.count == 3, [NSString stringWithFormat:@"SEL-001 vertexAttributes: %lu (want 3)", (unsigned long)va.count]);
+        if (va.count == 3) {
+            check(va[0].attributeIndex == 0 && va[0].attributeType == MTLDataTypeFloat3 && va[0].isActive, @"SEL-001 attribute 0 float3");
+            check(va[1].attributeIndex == 1 && va[1].attributeType == MTLDataTypeHalf4, @"SEL-001 attribute 1 half4");
+            check(va[2].attributeIndex == 2 && va[2].attributeType == MTLDataTypeUInt2, @"SEL-001 attribute 2 uint2");
+        }
+        id<MTLFunction> ks = [lib newFunctionWithName:@"kstage"];
+        NSArray<MTLAttribute *> *sa = ks.stageInputAttributes;
+        check(sa.count == 1 && sa[0].attributeIndex == 4 && sa[0].attributeType == MTLDataTypeFloat2, @"SEL-001 stageInputAttributes");
+
+        /* C-119, C-120 (struct array length) */
+        id<MTLFunction> kd = [lib newFunctionWithName:@"kdepth"];
+        MTLComputePipelineReflection *refl = nil;
+        id<MTLComputePipelineState> ps = [d newComputePipelineStateWithFunction:kd options:MTLPipelineOptionBindingInfo reflection:&refl error:&err];
+        check(ps != nil, [NSString stringWithFormat:@"kdepth pipeline %@", err.localizedDescription ?: @""]);
+        for (id<MTLBinding> b in refl.bindings) {
+            if (b.type == MTLBindingTypeTexture && b.index == 0) {
+                id<MTLTextureBinding> t = (id<MTLTextureBinding>)b;
+                check(t.textureType == MTLTextureType2D && t.textureDataType == MTLDataTypeFloat && t.isDepthTexture, @"C-119 depth2d<float> binding");
+            }
+            if (b.type == MTLBindingTypeBuffer && b.index == 1) {
+                MTLStructType *st = ((id<MTLBufferBinding>)b).bufferStructType;
+                MTLStructMember *sh = [st memberByName:@"shadow"], *tx = [st memberByName:@"tex"];
+                MTLTextureReferenceType *r = sh.textureReferenceType;
+                check(r && r.textureType == MTLTextureType2D && r.textureDataType == MTLDataTypeFloat && r.isDepthTexture, @"C-119 depth2d in an argument buffer");
+                check(tx.arrayType.arrayLength == 3 && tx.arrayType.elementTextureReferenceType.textureDataType == MTLDataTypeHalf, @"C-119 texture array in an argument buffer");
+            }
+            if (b.type == MTLBindingTypeBuffer && b.index == 2) {
+                MTLStructMember *m = [((id<MTLBufferBinding>)b).bufferStructType memberByName:@"v"];
+                check(m.arrayType.arrayLength == 7, @"C-120 struct array length");
+            }
+        }
+
+        /* C-120: every encoder answers its command buffer */
+        id<MTLCommandQueue> q = [d newCommandQueue];
+        id<MTLCommandBuffer> cb = [q commandBuffer];
+        id e = [cb computeCommandEncoder];
+        check([e respondsToSelector:@selector(commandBuffer)] && [e commandBuffer] == cb, @"C-120 compute encoder commandBuffer");
+        [e endEncoding];
+        e = [cb blitCommandEncoder];
+        check([e respondsToSelector:@selector(commandBuffer)] && [e commandBuffer] == cb, @"C-120 blit encoder commandBuffer");
+        [e endEncoding];
+        MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:16 height:16 mipmapped:NO];
+        td.usage = MTLTextureUsageRenderTarget; td.storageMode = MTLStorageModePrivate;
+        MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+        rp.colorAttachments[0].texture = [d newTextureWithDescriptor:td];
+        rp.colorAttachments[0].loadAction = MTLLoadActionClear; rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+        e = [cb renderCommandEncoderWithDescriptor:rp];
+        check([e respondsToSelector:@selector(commandBuffer)] && [e commandBuffer] == cb, @"C-120 render encoder commandBuffer");
+        [e endEncoding];
+        id<MTLParallelRenderCommandEncoder> pe = [cb parallelRenderCommandEncoderWithDescriptor:rp];
+        id sub = [pe renderCommandEncoder];
+        check([(id)pe commandBuffer] == cb && [sub commandBuffer] == cb, @"C-120 parallel render encoder and sub-encoder commandBuffer");
+        [sub endEncoding]; [pe endEncoding];
+        [cb commit]; [cb waitUntilCompleted];
+
+        /* C-175: every object-valued property of the device answers */
+        unsigned n = 0;
+        objc_property_t *pr = protocol_copyPropertyList(@protocol(MTLDevice), &n);
+        for (unsigned i = 0; i < n; i++) {
+            const char *nm = property_getName(pr[i]), *at = property_getAttributes(pr[i]);
+            if (!at || at[1] != '@') continue;   /* objects only */
+            SEL s = sel_registerName(nm);
+            if (![(id)d respondsToSelector:s]) { check(0, [NSString stringWithFormat:@"C-175 device does not answer %s", nm]); continue; }
+            id val = ((id (*)(id, SEL))objc_msgSend)(d, s);
+            check(val != nil, [NSString stringWithFormat:@"C-175 device.%s non-nil", nm]);
+        }
+        free(pr);
+        printf("NVGMETAL_REFLECT %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
+        return fails != 0;
+    }
+}

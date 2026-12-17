@@ -228,6 +228,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 }
 - (struct nvg_cmd *)core { return _cb.cmd; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
+- (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* the encoder's command buffer (C-120: engines ask it) */
 - (id<MTLDevice>)device { return _cb.device; }
 - (void)insertDebugSignpost:(NSString *)s { [_cb nvgSignpost:s]; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }

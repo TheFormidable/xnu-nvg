@@ -136,6 +136,7 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
     return self;
 }
 - (id<MTLDevice>)device { return _device; }
+- (id<MTLCommandBuffer>)commandBuffer { return [(id)_parent commandBuffer]; }   /* C-120: the parallel encoder's */
 - (BOOL)nvgEnded { return _ended; }
 - (void)endEncoding { _ended = YES; }
 
@@ -224,6 +225,7 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
     return self;
 }
 - (id<MTLDevice>)device { return _cb.device; }
+- (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* C-120 */
 - (void)subFail:(NSString *)why
 {
     @synchronized(self) {   /* sub-encoders record on the app's threads */

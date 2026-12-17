@@ -868,6 +868,7 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 - (struct nvg_cmd *)core { return _c; }
 - (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d { _samplePass = d; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
+- (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* the encoder's command buffer (C-120: engines ask it) */
 - (id<MTLDevice>)device { return _cb.device; }
 - (void)refuse:(NSString *)what
 {
