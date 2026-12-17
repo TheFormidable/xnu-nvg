@@ -2138,6 +2138,7 @@ static int worker_channel_list(nvg_vfd fd,struct nvg_rm_control *arg){
 /* NV0080_CTRL_FIFO_GET_ENGINE_CONTEXT_PROPERTIES: typed read-only
  * request on this client's device. The selector is not an NV2080 engine ID. */
 static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+static void where_heap_known(const char *why,uint32_t root,uint32_t h,uint64_t at);
 /* NV0041_CTRL_CMD_GET_MEM_PAGE_SIZE (ctrl0041.h 620.70.06): {NvU64 pageSize} out. NVIDIA's GL asks it of the memory it
  * imported (GL-E2, glImportMemoryFdEXT of an IOSurface plane) before it reserves the VA. Read-only, and only on a
  * physical memory object this client owns. */
@@ -4731,6 +4732,26 @@ static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uin
     if(r&&h)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==h)return &r->heaps[k];
     return NULL;
 }
+/* No Man's Sky (final15/final20): under VIDMEM pressure the driver's pager unmaps and frees VAs this registry did not find
+ * (errno 22) at offsets other than where they were made. Where is that handle known, in which fd, root and record? */
+static void where_heap_known(const char *why,uint32_t root,uint32_t h,uint64_t at){
+    static int said;
+    if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)>=48)return;
+    unsigned hits=0;
+    for(unsigned a=0;a<objects_hw;a++)if(objects[a].refs)for(unsigned b=0;b<objects[a].roots_hw;b++){
+        struct discovery_root *r=&objects[a].roots[b];
+        if(!r->handle)continue;
+        const struct discovery_heap_extra *x=find_extra_heap(r,h);
+        if(!x){if(r->handle==root)fprintf(stderr,"NVG_HEAP_WHERE %s h=0x%x at=0x%llx: root 0x%x (fd object %u) does not hold it (%s)\n",why,h,(unsigned long long)at,r->handle,a,handle_kind(r,h));continue;}
+        hits++;
+        fprintf(stderr,"NVG_HEAP_WHERE %s h=0x%x at=0x%llx: object %u root 0x%x%s virt=%d sparse=%d va=0x%x offset=0x%llx size=0x%llx bound=0x%x@0x%llx+0x%llx\n",
+            why,h,(unsigned long long)at,a,r->handle,r->handle==root?" (asked)":"",x->virt,x->sparse,x->va,(unsigned long long)x->offset,(unsigned long long)x->size,
+            x->bound_memory,(unsigned long long)x->bound_offset,(unsigned long long)x->bound_size);
+        for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse==h)
+            fprintf(stderr,"NVG_HEAP_WHERE   bind 0x%x@0x%llx+0x%llx\n",r->sparse_binds[k].memory,(unsigned long long)r->sparse_binds[k].offset,(unsigned long long)r->sparse_binds[k].size);
+    }
+    if(!hits)fprintf(stderr,"NVG_HEAP_WHERE %s h=0x%x at=0x%llx: in no root of any fd\n",why,h,(unsigned long long)at);
+}
 static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct discovery_heap_extra *virt,uint64_t size,uint32_t *status){
     if(!dma_unmap||!virt||!virt->virt||!virt->bound_memory)return 22;
     if(worker_channel_dependency(r,virt->handle))return 16;
@@ -4758,7 +4779,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     uint32_t *slot=arg->object&&arg->object==r->heap_virtual?&r->heap_virtual:&r->heap_memory;
     struct discovery_heap_extra *extra=NULL;
     if(arg->object)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
-    if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
+    if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest){where_heap_known("free",r->handle,arg->object,0);return 22;}
     const uint32_t cascade=extra&&!extra->virt?arg->object:0;   /* physical memory: a TSG channel's error memory takes the channel with it */
     if(worker_channel_dependency_but(r,arg->object,cascade)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
     for(unsigned k=0;k<LT_N(r,notifiers);k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object&&worker_channel_dependency(r,r->notifiers[k].guest)){
@@ -5484,7 +5505,11 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
         fprintf(stderr,"NVG_ORPHAN_NOTIFIER_FREE_ACK object=0x%x\n",arg->object);
         return 0;
     }
-    if(arg->object!=arg->root)return free_discovery_device(o,root,arg);
+    if(arg->object!=arg->root){
+        int rc=free_discovery_device(o,root,arg);
+        if(rc==22&&arg->object!=root->device_guest)where_heap_known("free",root->handle,arg->object,0);
+        return rc;
+    }
     if(root->device_native)return 16;
     if(arg->parent&&arg->parent!=arg->root)return 22;
     uint32_t guest_parent=arg->parent;
@@ -6363,7 +6388,10 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         if(arg->flags||(arg->memory&&arg->memory!=b->memory)||(arg->size&&arg->size!=b->size))return 95;
         return sparse_unbind(o,r,virt,b,&arg->status);
     }
-    if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset)return 22;
+    if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset){
+        where_heap_known("unmap",arg->root,arg->dma,arg->dma_offset);
+        return 22;
+    }
     if(arg->flags||(arg->size&&arg->size!=virt->bound_size))return 95;
     return unbind_extra_heap(o,r,virt,arg->size,&arg->status);
 }
