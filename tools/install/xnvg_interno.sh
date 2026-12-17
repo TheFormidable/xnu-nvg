@@ -28,6 +28,8 @@ JOB=org.theformidable.xnu-nvg.bootguard; JOBP=/Library/LaunchDaemons/$JOB.plist
 KEXTS="XnuNvgRM NVGDisplay NVGAccelerator NVGFramebuffer"
 GATED="NVGAccelerator NVGFramebuffer"   # wait for xnvg-guard-on
 BASEARGS="xnvg=1 xnvgguard=1"
+# the driver of reference's own switches (its kexts are not installed): left out, as kernel/k1/k1_usb.sh does
+LEGACY_DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1 -nvoff -nmdrmoff"
 die() { echo "STOP: $*"; exit 1; }
 [ "$(uname -s)" = Darwin ] || die "macOS only"
 cmd=${1:-}; shift || true
@@ -58,6 +60,7 @@ efi_find() {
 }
 new_args() {  # the config's boot-args without any earlier xnvg/xnvgguard, plus ours
   local cur t; cur=$($PB -c "Print :NVRAM:Add:$G:boot-args" "$C" 2>/dev/null)
+  for t in $LEGACY_DROP; do cur=$(echo " $cur " | sed "s/ $t / /g"); done
   for t in $BASEARGS $EXTRA; do cur=$(echo " $cur " | sed "s/ ${t%%=*}=[^ ]* / /g; s/ $t / /g"); done
   echo "$cur $BASEARGS $EXTRA" | tr -s ' ' | sed 's/^ //; s/ $//'
 }
@@ -84,6 +87,18 @@ stage() {  # stage OUT: our kexts, the gated ones with IOResourceMatch on every 
   done
   [ "$(id -u)" = 0 ] && chown -R root:wheel "$out"
   return 0
+}
+make_repo() {  # make_repo DIR STAGE: today's kexts of /Library/Extensions (ours replaced) plus ours, owned by root
+  local r=$1 x
+  mkdir -p "$r" || return 1
+  for x in "$EXT"/*.kext; do
+    [ -d "$x" ] || continue
+    case " $KEXTS " in *" $(basename "$x" .kext) "*) continue;; esac
+    cp -R "$x" "$r/" || return 1
+  done
+  cp -R "$2"/*.kext "$r/" || return 1
+  # kmutil skips kexts not owned by root, and a repository under a user's folder (install_auxkc.sh found the first)
+  chown -R root:wheel "$r" && chmod -R go-w "$r"
 }
 build_kc() {  # build_kc REPO OUT
   local apple=() karg=(--allow-missing-kdk); [ -d "$APPLE_EXT" ] && apple=(--repository "$APPLE_EXT"); [ -f "$K" ] && karg+=(--kernel "$K")
@@ -125,9 +140,15 @@ plan)
     for k in $KEXTS; do echo "kext $k: $(id_of "$DIR/$k.kext") $( [ -d "$EXT/$k.kext" ] && echo '(already in /Library/Extensions)')"; done
     stage "$O/stage" && for k in $GATED; do echo "staged $k: IOResourceMatch $($PB -c 'Print :IOKitPersonalities' "$O/stage/$k.kext/Contents/Info.plist" | grep -c xnvg-guard-on) personalities"; done
     echo "boot guard job: $JOBP -> $ST/xnvg-bootguard.sh"
-    [ "$(id -u)" = 0 ] && { mkdir -p "$O/repo"; cp -R "$EXT"/. "$O/repo"/ 2>/dev/null; cp -R "$O/stage"/. "$O/repo"/
-      build_kc "$O/repo" "$O/aux.kc" && miss=$(kc_has_all "$O/aux.kc") && { [ -z "$miss" ] && echo "test collection: PASS (every bundle kept, ours in)" || echo "test collection: MISSING $miss"; }; } \
-      || echo "test collection: not built (needs sudo)"
+    if [ "$(id -u)" = 0 ]; then
+      R=$(mktemp -d /var/tmp/xnvg-plan.XXXX)
+      if make_repo "$R/repo" "$O/stage" && build_kc "$R/repo" "$R/aux.kc"; then
+        miss=$(kc_has_all "$R/aux.kc")
+        if [ -z "$miss" ]; then echo "test collection: PASS (every bundle kept, ours in)"
+        else echo "test collection: MISSING $(echo $miss)"; tail -15 "$R/aux.kc.log"; fi
+      else echo "test collection: kmutil failed (log above)"; fi
+      cp -f "$R/aux.kc.log" "$O/aux.kc.log" 2>/dev/null; rm -rf "$R"
+    else echo "test collection: not built (needs sudo)"; fi
   } | tee "$O/plan.txt"
   echo "XNVG_INTERNO_PLAN done: $O/plan.txt (nothing changed)";;
 instalar)
@@ -136,7 +157,7 @@ instalar)
   check_dir; efi_find || die "internal OpenCore not found (run plan)"
   plutil -lint "$C" >/dev/null || die "$C does not parse"
   stamp=$(date -u +%Y%m%dT%H%M%SZ); B="$ST/backup-$stamp"; mkdir -p "$B" || die "backup folder"
-  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+  T=$(mktemp -d /var/tmp/xnvg-int.XXXX); trap 'rm -rf "$T"' EXIT
   # 1. backup and its restore.sh, before anything changes
   [ -f "$KC" ] && cp -p "$KC" "$B/AuxiliaryKernelExtensions.kc"
   for k in $KEXTS; do [ -d "$EXT/$k.kext" ] && ditto "$EXT/$k.kext" "$B/ext/$k.kext"; done
@@ -159,7 +180,7 @@ EOF
   chmod 755 "$B/restore.sh"; ln -sfn "$B/restore.sh" "$ST/restore.sh"
   echo "backup: $B (restore: sudo $B/restore.sh)"
   # 2. the test collection: today's /Library/Extensions plus ours; every bundle of the current collection must stay
-  stage "$T/stage"; mkdir -p "$T/repo"; cp -R "$EXT"/. "$T/repo"/ 2>/dev/null; cp -R "$T/stage"/. "$T/repo"/
+  stage "$T/stage"; make_repo "$T/repo" "$T/stage" || die "test repository"
   build_kc "$T/repo" "$T/aux.kc" || die "test collection failed (log above); nothing changed but the backup"
   miss=$(kc_has_all "$T/aux.kc"); [ -z "$miss" ] || die "test collection lacks: $miss; nothing changed but the backup"
   # 3. the kexts, then the live collection beside the old one, checked, then moved into place
