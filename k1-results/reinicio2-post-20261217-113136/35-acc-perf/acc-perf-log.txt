@@ -1,0 +1,4 @@
+2026-12-17 11:29:12.611 Df kernel[0:206] (NVGAccelerator) NVGA: perf: RM open 0x100 0xc1d00016
+2026-12-17 11:29:12.611 Df kernel[0:206] (NVGAccelerator) NVGA: perf: cliente RM de telemetría abierto (0x0)
+2026-12-17 11:33:34.899 Df kernel[0:962] (NVGAccelerator) NVGA: perf: lectura lenta del RM (772 ms): pausa de 20 s (1 seguidas)
+2026-12-17 11:34:59.595 Df log[3128:4f96] [com.apple.log:] log run noninteractively, parent: 3125 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVGA: perf"'

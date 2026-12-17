@@ -1,0 +1,1 @@
+CHECK SKIP CUDA uvm - xnvg-uvm=absent: NVGRM sin --uvm en este arranque
