@@ -138,6 +138,7 @@ struct plane_k {
     uint32_t surface, plane;
     VkDeviceMemory memory;       /* the plane's video memory (the device's own, exported) */
     uint64_t size; uint32_t type;
+    uint64_t state_bytes;        /* SURF_STATE's bytes when not the reservation (NVGA 0.6.43 says the IOSurface's) */
     uint64_t reserved;           /* a reservation another grant made before this process (0: none): SURF_STATE says it,
                                   * and a grant of any other size is refused (NVGA does not grow or shrink one) */
     uint32_t block, granted, dirty, holds[8], valid_vram, refuse_grant;   /* refuse_grant: every grant of the plane fails (the CPU route's last rung) */
@@ -213,7 +214,7 @@ static int k_state(void *ctx, struct nvga_surf_state *r)
     else {
         r->status = NVGA_ST_OK; r->block = x->block; r->grants = x->granted;
         r->holds_open = 0; for (unsigned i = 0; i < 8; i++) if (x->holds[i]) r->holds_open++;
-        r->bytes = x->reserved ? x->reserved : x->size;
+        r->bytes = x->state_bytes ? x->state_bytes : x->reserved ? x->reserved : x->size;
         r->ready = r->holds_open == 0; r->valid = x->valid_vram ? NVGA_VALID_VRAM : (NVGA_VALID_VRAM | NVGA_VALID_SYS);
     }
     note(EV_STATE, r->surface, r->plane, r->status);
@@ -432,6 +433,16 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
         nt = NULL;
         CHECK(nvg_present_buffer_create(d, &vp, NULL, &nt, why, sizeof why) == -1 && !nt && strstr(why, "rows of 192"));
         CHECK(count(EV_GRANT, 44, -1) == 1);   /* refused before the kernel */
+        /* K1 17-dic: a pitched plane another grant reserved (pitch x height, 64 KiB) while SURF_STATE says the
+         * IOSurface's bytes (15x888: 57344 against 113664): the import at the reservation, not a refusal */
+        k_surface(45, 0);
+        find(45, 0)->pitch = 192; find(45, 0)->reserved = 65536; find(45, 0)->state_bytes = 160u * 16;
+        struct nvg_surface_plane rp = one_plane(45, 40, 16, 160, 4);
+        nr = nvg_present_texture_create(d, &nd, &rp, &nt, why, sizeof why);
+        if (nr) fprintf(stderr, "  pitched reserved: %s\n", why);
+        CHECK(nr == 0 && nt && nt->tex && !nt->copy && !nt->cpu);
+        if (nt) nvg_present_texture_destroy(d, nt);
+        nt = NULL;
     }
 
     /* a plane the kernel does not know: the descriptor is refused, the texture with it */
@@ -445,8 +456,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;
-    /* imports: 2 here, 4 formats, the copy route's and the pitch-192 surface; refused: surface 9, once by each route */
-    CHECK(nvg_present_stats(d).textures == 2 + 1 && nvg_present_stats(d).imports == 2 + 7 && nvg_present_stats(d).import_refused == 2);   /* + surface 40's copy-route image, kept idle */
+    /* imports: 2 here, 4 formats, the copy route's and the pitch-192 surface, the reserved pitched one; refused: surface 9, once by each route */
+    CHECK(nvg_present_stats(d).textures == 2 + 1 && nvg_present_stats(d).imports == 2 + 8 && nvg_present_stats(d).import_refused == 2);   /* + surface 40's copy-route image, kept idle */
 
     /* a plane another grant already reserved larger than the image needs (23rd K1: WindowServer's planes, 28672 for an
      * alloc of 26624): the grant asks exactly that reservation, which NVGA accepts; anything else it refuses */
