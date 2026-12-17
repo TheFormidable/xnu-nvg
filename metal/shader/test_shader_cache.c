@@ -163,6 +163,7 @@ static void test_sha256(void) {
 }
 
 int main(int argc, char **argv) {
+    setenv("NVG_REFUSED_DIR", "0", 0);
     if (argc != 3) { fprintf(stderr, "usage: %s <vertex GLVC> <fragment GLVC>\n", argv[0]); return 2; }
     char p[8192];
     vert_glvc = slurp(argv[1], &vert_len); frag_glvc = slurp(argv[2], &frag_len);
@@ -232,6 +233,30 @@ int main(int argc, char **argv) {
     CHECK(n_translate == 3 && n_compile == 3 && memcmp(a.nvuc, b.nvuc, a.nvuc_len));   /* other AIR */
     nvg_shader_stage_free(&b);
     CHECK(count_files(dir, ".nvgsc") == 3);   /* the reflection entries come below */
+    {   /* a refused stage is kept for replay once (NVG_REFUSED_DIR): its module and its job; "0" keeps none */
+        char rd[4300]; snprintf(rd, sizeof rd, "%s/refused", base);
+        setenv("NVG_REFUSED_DIR", rd, 1);
+        const unsigned t0 = (unsigned)n_translate;
+        CHECK(stage(s, "9 refused", AIR2NVVM_KERNEL, NULL, NULL, "0=2", &b) == NVG_SHADER_REFUSED && (unsigned)n_translate == t0 + 1);
+        nvg_shader_stage_free(&b);
+        CHECK(stage(s, "9 refused", AIR2NVVM_KERNEL, NULL, NULL, "0=2", &b) == NVG_SHADER_REFUSED);
+        nvg_shader_stage_free(&b);
+        CHECK(count_files(rd, ".job") == 1 && count_files(rd, ".air") == 1);
+        CHECK(stage(s, "9 refused", AIR2NVVM_KERNEL, NULL, NULL, "0=3", &b) == NVG_SHADER_REFUSED);
+        nvg_shader_stage_free(&b);
+        CHECK(count_files(rd, ".job") == 2);
+        DIR *d = opendir(rd); struct dirent *e; char job[8700] = "";
+        while (d && (e = readdir(d))) if (strstr(e->d_name, ".job")) snprintf(job, sizeof job, "%s/%s", rd, e->d_name);
+        if (d) closedir(d);
+        char jt[8192] = ""; FILE *jf = fopen(job, "r");
+        if (jf) { jt[fread(jt, 1, sizeof jt - 1, jf)] = 0; fclose(jf); }
+        CHECK(strstr(jt, "stage kernel\n") && strstr(jt, "arg --fc\n") && strstr(jt, "error air2nvvm: [test] unknown stage") &&
+              strstr(jt, "arg @templates\n"));
+        setenv("NVG_REFUSED_DIR", "0", 1);
+        CHECK(stage(s, "9 refused", AIR2NVVM_KERNEL, NULL, NULL, "0=4", &b) == NVG_SHADER_REFUSED);
+        nvg_shader_stage_free(&b);
+        CHECK(count_files(rd, ".job") == 2);
+    }
 
     /* a kernel's reflection alone (what a compute pipeline reads before it compiles): stored once, and not confused
      * with the stage of the same AIR */

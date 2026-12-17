@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "nvg_core.h"
 #include "nvg_shader.h"
 #include "nvg_shader_cache.h"
@@ -293,9 +297,75 @@ static void from_entry(struct nvg_shader_stage *out, struct nvg_sc_entry *e) {
     e->links = NULL; e->nvuc = NULL;
 }
 
+/* ---- refused stages, kept for replay (Isaac 17-dic, auditoría causa 3: the shaders apps build at run time) ----
+ * Every stage the translator or the compiler refuses in a real process is written, once, to NVG_REFUSED_DIR (default
+ * $HOME/Library/Caches/com.theformidable.nvgmetal/refused; "0" turns it off): <key>.air (the function's module as given)
+ * and <key>.job (stage, air2nvvm's options, the pipeline-state keys, the error). tools/replay_refused.sh replays them
+ * with air2nvvm in the cloud, so a refusal an app hit at run time joins the sweep. At most 512 records. */
+struct stage_capture { int n, stage, gstage, have; const char *a[66]; struct nvg_glvc_state gs; };
+static void refused_capture(const struct nvg_shader *s, const struct nvg_shader_fn *fn, const struct stage_capture *cp, int r,
+                            const char *error) {
+    if (!cp->have || r == NVG_SHADER_OK || r == NVG_SHADER_NO_MEMORY || r == NVG_SHADER_ARCHIVE_MISS || !fn->air || !fn->air_len) return;
+    const char *env = getenv("NVG_REFUSED_DIR");
+    if (env && (!*env || !strcmp(env, "0"))) return;
+    char dir[1100];
+    if (env) snprintf(dir, sizeof dir, "%.1000s", env);
+    else {
+        const char *home = getenv("HOME");
+        if (!home || !*home) return;
+        char up[1024]; if (strlen(home) > 900) return;
+        snprintf(up, sizeof up, "%s/Library/Caches/com.theformidable.nvgmetal", home);
+        mkdir(up, 0755);
+        snprintf(dir, sizeof dir, "%.1000s/refused", up);
+    }
+    mkdir(dir, 0755);
+    uint8_t key[32];
+    stage_key(s, cp->stage, cp->gstage, &cp->gs, cp->n, cp->a, fn->air, fn->air_len, key);
+    char hex[65]; for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", key[i]);
+    char path[1300];
+    snprintf(path, sizeof path, "%s/%s.job", dir, hex);
+    struct stat sb;
+    if (!stat(path, &sb)) return;   /* recorded before */
+    unsigned count = 0;
+    DIR *dd = opendir(dir);
+    if (dd) { struct dirent *e; while ((e = readdir(dd))) count += strstr(e->d_name, ".job") != NULL; closedir(dd); }
+    if (count >= 512) return;
+    snprintf(path, sizeof path, "%s/%s.air", dir, hex);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return;
+    size_t done = 0;
+    while (done < fn->air_len) { ssize_t k = write(fd, (const uint8_t *)fn->air + done, fn->air_len - done); if (k <= 0) break; done += (size_t)k; }
+    close(fd);
+    if (done != fn->air_len) { unlink(path); return; }
+    snprintf(path, sizeof path, "%s/%s.job", dir, hex);
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    fprintf(f, "stage %s\ngstage %d\nresult %d\n", stage_name[cp->stage], cp->gstage, r);
+    for (int i = 0; i < cp->n; i++) {
+        if ((!strcmp(cp->a[i], "--templates") || !strcmp(cp->a[i], "--dp-templates")) && i + 1 < cp->n) {
+            fprintf(f, "arg %s\narg @%s\n", cp->a[i], cp->a[i] + 2); i++; continue;   /* the bundle's: replaced on replay */
+        }
+        fprintf(f, "arg %s\n", cp->a[i]);
+    }
+    fprintf(f, "state ");
+    for (size_t i = 0; i < sizeof cp->gs; i++) fprintf(f, "%02x", ((const uint8_t *)&cp->gs)[i]);
+    fprintf(f, "\nerror %s\n", error ? error : "?");
+    fclose(f);
+}
+
+static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
+                      const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out, struct stage_capture *cp);
 int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                           const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out) {
+    struct stage_capture cp; cp.have = 0;
+    int r = stage_nvuc(s, fn, stage, rs, reads, link, out, &cp);
+    if (r) refused_capture(s, fn, &cp, r, out->error);
+    return r;
+}
+static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
+                      const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out, struct stage_capture *cp) {
     memset(out, 0, sizeof *out);
+
     if (stage < AIR2NVVM_KERNEL || stage > AIR2NVVM_OBJECT || (stage != AIR2NVVM_KERNEL && !rs) || fn->argc < 0) {
         out->error = dup_str("nvg_shader: a graphics stage needs the render state");
         return NVG_SHADER_WRONG_STAGE;
@@ -336,6 +406,8 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     if (stage == AIR2NVVM_OBJECT) { a[n++] = "--set"; a[n++] = "3"; a[n++] = "--table-push"; a[n++] = "10"; }
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
+    cp->n = n; cp->stage = stage; cp->gstage = gstage; cp->gs = gs; cp->have = 1;
+    for (int i = 0; i < n; i++) cp->a[i] = a[i];
 
     /* the pipeline's archives first, then the app cache: a stage compiled before is neither translated nor compiled */
     uint8_t key[32];
