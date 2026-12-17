@@ -2,7 +2,7 @@
 
 Preparado el 17-dic sin sudo y sin instalar nada, desde 24bf2a56. Solo cambia NVGA: 0.6.49 (incluye 0.6.47/0.6.48; BUILD PASS,
 check_kpi limpio). XnuNvgRM --uvm, NVGDisplay y NVGFB son los de reinicio6 (sin cambios en sus fuentes desde b41ab5a8).
-Motivo: en reinicio6 la única LUT de la sesión fue la tabla del pipe de NVGA 0.6.49 (gamma-pipe-applied 1) y la pantalla quedó negra
+Motivo: en reinicio6 la única LUT de la sesión fue la tabla del pipe de NVGA 0.6.46 (gamma-pipe-applied 1) y la pantalla quedó negra
 con WindowServer componiendo bien (k1-results/negro-reinicio6-20261217-183157).
 Bundle de usuario = final21 (24bf2a56, con lo de NMS 2715c4f/e5fea10): test_abi_runtime 0 FAIL; con el cerrojo compute 63/63,
 reflect 25/25, tanda 52 PASS / 0 FAIL / 3 SKIP, 0 NVG_*_REFUSED. Firmado B2 + b2_sign_extra; CHECK PASS.
