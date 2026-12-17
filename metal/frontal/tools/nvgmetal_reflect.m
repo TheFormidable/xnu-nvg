@@ -98,7 +98,12 @@ int main(int argc, char **argv)
                 MTLStructMember *sh = [st memberByName:@"shadow"], *tx = [st memberByName:@"tex"];
                 MTLTextureReferenceType *r = sh.textureReferenceType;
                 check(r && r.textureType == MTLTextureType2D && r.textureDataType == MTLDataTypeFloat && r.isDepthTexture, @"C-119 depth2d in an argument buffer");
-                check(tx.arrayType.arrayLength == 3 && tx.arrayType.elementTextureReferenceType.textureDataType == MTLDataTypeHalf, @"C-119 texture array in an argument buffer");
+                check(tx.arrayType.arrayLength == 3 && tx.arrayType.elementTextureReferenceType.textureDataType == MTLDataTypeHalf,
+                      [NSString stringWithFormat:@"C-119 texture array in an argument buffer (member %d dataType %lu offset %lu, array %d length %lu stride %lu element %lu, ref %d dataType %lu; members:%@)",
+                       tx != nil, (unsigned long)tx.dataType, (unsigned long)tx.offset, tx.arrayType != nil, (unsigned long)tx.arrayType.arrayLength,
+                       (unsigned long)tx.arrayType.stride, (unsigned long)tx.arrayType.elementType, tx.arrayType.elementTextureReferenceType != nil,
+                       (unsigned long)tx.arrayType.elementTextureReferenceType.textureDataType,
+                       [[st.members valueForKey:@"name"] componentsJoinedByString:@","]]);
             }
             if (b.type == MTLBindingTypeBuffer && b.index == 0) {
                 MTLPointerType *pt = ((id<MTLBufferBinding>)b).bufferPointerType;
