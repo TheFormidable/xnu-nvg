@@ -604,6 +604,29 @@ int main(void)
         nvg_pq_destroy(pq);
     }
 
+    /* C-093: 10 000 command queues made and released, each with a command buffer: every queue's command pools and
+     * timeline go with it, nothing piles up on the device */
+    {
+        submit_result = VK_SUCCESS; wait_result = VK_SUCCESS;
+        pthread_mutex_lock(&mu); nsubs = 0; memset(sem_val, 0, sizeof sem_val); nsem = 0; pthread_mutex_unlock(&mu);
+        pq = nvg_pq_create(dev, &fns, q, 0, 0, &vr);
+        const int p0 = pools, pd0 = pools_destroyed, sd0 = sem_destroyed;
+        int sems = 0, ok = 1;
+        for (int i = 0; i < 10000 && ok; i++) {
+            pthread_mutex_lock(&mu); int n0 = nsem; pthread_mutex_unlock(&mu);
+            struct nvg_cq *qq = nvg_cq_create(pq, 0, &vr);
+            struct nvg_cb *cc = qq ? nvg_cb_create(qq) : NULL;
+            ok &= qq && cc;
+            if (cc) nvg_cb_release(cc);
+            nvg_cq_destroy(qq);
+            pthread_mutex_lock(&mu); sems += nsem - n0; nsem = n0; pthread_mutex_unlock(&mu);   /* the double's ids reused */
+        }
+        CHECK(ok, "C-093: every queue and command buffer made");
+        CHECK(pools - p0 == pools_destroyed - pd0, "C-093: command pools made %d, destroyed %d", pools - p0, pools_destroyed - pd0);
+        CHECK(sems == sem_destroyed - sd0, "C-093: timelines made %d, destroyed %d", sems, sem_destroyed - sd0);
+        nvg_pq_destroy(pq);
+    }
+
     printf("nvg_queue: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
