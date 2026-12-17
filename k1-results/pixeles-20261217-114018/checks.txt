@@ -1,0 +1,1 @@
+CHECK FAIL MTL pixeles-preview — sin capturas en /Users/ike/xnu-nvg-work/wt-pitch64/k1-results/pixeles-20261217-114018/preview (¿permiso de Grabación de pantalla para Terminal?)
