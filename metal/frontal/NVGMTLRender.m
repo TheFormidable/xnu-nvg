@@ -939,6 +939,15 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
         if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED)) NVGMTLLog("setProvokingVertexMode:%lu: the first vertex provokes (no last-vertex claim)", (unsigned long)mode);
     }
 }
+/* MTLRenderCommandEncoderSPI, sent by Apple's GL renderer for glLineWidth (SEL-005): lines are one pixel wide, as Metal
+ * rasterizes them; a wider one is drawn one pixel wide and said once (no wide-line rasterization is claimed) */
+- (void)setLineWidth:(float)width
+{
+    if (width != 1.0f) {
+        static int said;
+        if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED)) NVGMTLLog("setLineWidth:%g: lines are drawn 1 pixel wide", (double)width);
+    }
+}
 - (void)setFrontFacingWinding:(MTLWinding)w { nvg_render_set_winding(_c, (uint32_t)w); }
 - (void)setTriangleFillMode:(MTLTriangleFillMode)m { nvg_render_set_fill(_c, (uint32_t)m); }
 - (void)setDepthClipMode:(MTLDepthClipMode)m { nvg_render_set_depth_clip(_c, (uint32_t)m); }
