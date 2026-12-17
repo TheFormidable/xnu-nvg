@@ -1,0 +1,4 @@
+pipeline ob_idx0 ok
+idx0: left 0xff996633 (want ff996633), right 0xff996633 (want ff996633); 0 wrong
+NVGMETAL_OBJECT PASS idx0
+rc=0

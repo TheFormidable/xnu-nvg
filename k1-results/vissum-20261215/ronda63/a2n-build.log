@@ -30,7 +30,7 @@ air2nvvm.cpp:4547:61: warning: 'insertBefore' is deprecated: Use iterators as in
   234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
       |                                                  ^
 2 warnings generated.
-AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) d5c07d4b7f4841c9
+AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) 63d43a145998f552
 glvc integerOracle 602e93344741b768 differs from the cloud's bee230ff1cb70da5 (LLVM 20.1.8)
 glvc objectMain b70c693801f2f83d differs from the cloud's 3d08362608192f93 (LLVM 20.1.8)
 glvc meshPayload 06a67fdb16652f0e differs from the cloud's 0dc7c1697daedc1b (LLVM 20.1.8)

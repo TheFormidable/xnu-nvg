@@ -1,4 +1,18 @@
-inicio 2026-12-17 10:20:23 commit 5d30d95a ws 159
+inicio 2026-12-17 10:22:16 commit 8efa4692 ws 159
 a2n rc=0
-bundle rc=1
-FALTAN sondas en build/r63
+bundle rc=0
+cerrojo ocupado: entrega-final tanda final9
+cerrojo ocupado: entrega-final tanda final9
+cerrojo ocupado: entrega-final tanda final9
+cerrojo tomado 10:25:13
+apartado pipelines
+apartado s3keys.bin
+variantes rc=0
+render rc=1
+compute rc=0
+icb rc=0
+restaurado pipelines
+restaurado s3keys.bin
+cerrojo soltado 10:25:54
+fin GPU 10:25:56 ws 159 s3dump       48
+fin 2026-12-17 10:25:56

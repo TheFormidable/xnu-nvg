@@ -1,0 +1,14 @@
+const: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS const
+nogrid: left 0x00000000 (want 00000000), right 0x00000000 (want 00000000); 0 wrong
+NVGMETAL_OBJECT PASS nogrid
+bytes: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS bytes
+cbuf: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS cbuf
+idx0: left 0xff996633 (want ff996633), right 0xff996633 (want ff996633); 0 wrong
+NVGMETAL_OBJECT PASS idx0
+private: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS private
+shared: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_OBJECT PASS shared
