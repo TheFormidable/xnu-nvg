@@ -83,6 +83,9 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSA
 @property (nonatomic, copy) NSString *nvgInstallName;   /* a dynamic library's (the compile options', or its URL) */
 @property (nonatomic, copy) NSArray *dynamicLibraries;  /* NVGMTLDynamicLibrary: those it was compiled against */
 - (NSArray<NSData *> *)allFunctionAIR;            /* the AIR module of every function in it, any kind */
+/* C-028: what reflection made from a function's AIR as the library holds it (key: kind and name), made once per
+ * library and handed to every function object made from it since (NSNull for nothing) */
+- (id)nvgReflection:(NSString *)key make:(id (^)(void))make;
 @end
 
 /* MTLDynamicLibrary: a library of type Dynamic. Its functions are linked statically into each pipeline that imports

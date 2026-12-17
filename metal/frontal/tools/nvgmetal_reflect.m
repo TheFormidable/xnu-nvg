@@ -7,6 +7,7 @@
  *            an argument buffer has a textureReferenceType
  *   C-120    [encoder commandBuffer] of every encoder kind is its command buffer; a struct member array keeps its length
  *   C-175    the device's properties: no object-valued one is nil
+ *   C-028    reflection asked again through new function objects of one library: its kept answer (same array, fast)
  * Last line: NVGMETAL_REFLECT PASS or FAIL. GPU work: run only in a GPU window (falta GPU). */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -60,6 +61,17 @@ int main(int argc, char **argv)
             check(va[0].attributeIndex == 0 && va[0].attributeType == MTLDataTypeFloat3 && va[0].isActive, @"SEL-001 attribute 0 float3");
             check(va[1].attributeIndex == 1 && va[1].attributeType == MTLDataTypeHalf4, @"SEL-001 attribute 1 half4");
             check(va[2].attributeIndex == 2 && va[2].attributeType == MTLDataTypeUInt2, @"SEL-001 attribute 2 uint2");
+        }
+        /* C-028: reflection of the same function asked again through a new function object is the library's kept answer
+         * (the same array), not made again from the AIR */
+        {
+            id<MTLFunction> v2 = [lib newFunctionWithName:@"vmain"];
+            NSDate *t0 = [NSDate date];
+            NSArray *again = nil;
+            for (int k = 0; k < 200; k++) again = [lib newFunctionWithName:@"vmain"].vertexAttributes;
+            double ms = -[t0 timeIntervalSinceNow] * 1000.0;
+            check(v2.vertexAttributes == va && again == va, @"C-028 vertexAttributes kept by the library");
+            check(ms < 200.0, [NSString stringWithFormat:@"C-028 200 reflections of a new function object: %.1f ms (< 200)", ms]);
         }
         id<MTLFunction> ks = [lib newFunctionWithName:@"kstage"];
         NSArray<MTLAttribute *> *sa = ks.stageInputAttributes;
