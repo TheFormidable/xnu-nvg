@@ -583,6 +583,27 @@ int main(void)
         nvg_pq_destroy(pq);
     }
 
+    /* C-141: the work finished but its wake-up was lost (the counter is written, nobody is woken): the command buffer
+     * completes anyway, within a wait slice, instead of hanging the app */
+    {
+        submit_result = VK_SUCCESS; wait_result = VK_SUCCESS;
+        pthread_mutex_lock(&mu); nsubs = 0; memset(sem_val, 0, sizeof sem_val); nsem = 0; pthread_mutex_unlock(&mu);
+        pq = nvg_pq_create(dev, &fns, q, 0, 0, &vr);
+        cq = nvg_cq_create(pq, 2, &vr);
+        struct nvg_cb *lw = nvg_cb_create(cq);
+        CHECK(lw && nvg_cb_commit(lw) == 0, "C-141 commit");
+        nvg_cb_wait_scheduled(lw);
+        uint64_t pv = nvg_cb_physical_value(lw);
+        pthread_mutex_lock(&mu); if (pv > sem_val[1]) sem_val[1] = pv; pthread_mutex_unlock(&mu);   /* no broadcast */
+        for (int i = 0; i < 300 && nvg_cb_status(lw) != NVG_CB_COMPLETED; i++) { struct timespec t = { 0, 10000000 }; nanosleep(&t, NULL); }
+        CHECK(nvg_cb_status(lw) == NVG_CB_COMPLETED, "C-141: a lost wake-up does not hold the command buffer (value %llu)", (unsigned long long)pv);
+        reach(pv);   /* if it hung, this lets the test end */
+        nvg_cb_wait_completed(lw);
+        nvg_cb_release(lw);
+        nvg_cq_destroy(cq);
+        nvg_pq_destroy(pq);
+    }
+
     printf("nvg_queue: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
