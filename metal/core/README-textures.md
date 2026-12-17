@@ -57,7 +57,10 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
   `setComputePipelineState` / `setRenderPipelineState`). The app's `setSamplerState` takes Metal's 16 slots (0-15).
 - **Heaps**: automatic (first fit at the driver's alignment, ranges back when the GPU is done or at once on
   `makeAliasable`) and placement (the app's offsets, aliasing allowed); `usedSize`, `maxAvailableSizeWithAlignment:`,
-  `heapTextureSizeAndAlignWithDescriptor:`. Heap buffers are `nvg_buffer_create_on_memory` buffers.
+  `heapTextureSizeAndAlignWithDescriptor:`. Heap buffers are `nvg_buffer_create_on_memory` buffers. An automatic heap
+  of 256 MiB or more takes its memory in 64 MiB pieces as resources land in it (a resource stays inside one piece, a
+  larger one gets whole pieces of one allocation) and gives a piece back once its last resource is gone and the GPU is
+  done; `currentAllocatedSize` is the memory held (C-078).
 - **gpuResourceID**: the set 2 heap index (package "argumentos") in the low 32 bits, the rid's low 32 bits above.
   Without the arguments package in the tree the index is 0.
 
