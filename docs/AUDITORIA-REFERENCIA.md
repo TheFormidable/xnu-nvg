@@ -324,4 +324,4 @@ poll > RLIMIT_NOFILE) y los del ABI del RM (NVG_ATTACH_FD_MAX 32, 4096 operacion
 Se quedan (igual que la referencia o Linux): R5/R6 privilegio de canal, root solo procesos de Apple (B6), fence holds de
 NVGMetal 16 (no rechaza: al desbordar se envían todas las señales), cachés con expulsión (present P1/P3, fc_refusal,
 recetas), límites de códec (DPB, SPS/PPS), MAX_BYTES_ARG 4096 y 31 buffers (límites de Metal).
-R4, R8, R10 y R11 cerrados en código (22cecbc, 102efb9, ea52840); validación en GPU pendiente.
+R4, R8, R10 y R11 cerrados (22cecbc, 102efb9, ea52840); validados en GPU con final19 (93c030ec): tanda 52/0/3, compute 63/63, 0 NVG_*_REFUSED (k1-results/final19-20261217-175752).
