@@ -1,0 +1,7 @@
+final13: bundle Metal desde 3b5f22c5, NVGGL desde 3bdc95d9 (solo sonda distinta), VT = final12
+frontal sin firmar a2435d4ea138489ea7c71c95bf60ea5396bd57c98f0cea2d2337b8a3829e980e
+frontal firmado B2 0294af4f5578a0d2dd04715aeb286c1c21aa79e9f11b39bdd207b10cf5f1ef75
+63bc5e12c6b29187ef821d151a19401943256968cd9de1d2712088c61b7699d8  nvggl/NVGGL.bundle/Contents/MacOS/NVGGL
+8b28c920062b253b0a1f52b7d766ae2034f64687d87a0851b5adc248788fff9f  nvggl/libnvggl_nv.dylib
+29975a8adbf6cc18eff595384c4b289520906eb3d7244f7d1f63713bbb11b8b9  nvggl/nvggl_publish
+5aae5c8022c1d35536ec79aed2bf9e57d230cf802e240c2f881bd932b622e1aa  nvggl/libnvg_vulkan.dylib
