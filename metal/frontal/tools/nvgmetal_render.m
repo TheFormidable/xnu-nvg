@@ -1113,6 +1113,27 @@ int main(int argc, char **argv)
                            rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0, bad);
                     check(rb && !bad, [NSString stringWithFormat:@"mesh-object-tex: %u wrong", bad]);
                 }
+                /* diagnosis (no check): the same draw with a mesh texture and sampler bound too (green | blue); if the
+                 * object reads those, the driver hands the task stage the mesh stage's set (as with its dynamic UBO) */
+                id<MTLTexture> mt = [d newTextureWithDescriptor:xd];
+                const uint32_t mtexels[2] = { 0xff00ff00u, 0xffff0000u };
+                [mt replaceRegion:MTLRegionMake2D(0, 0, 2, 1) mipmapLevel:0 withBytes:mtexels bytesPerRow:8];
+                id<MTLCommandBuffer> cb2 = [q commandBuffer];
+                id<MTLRenderCommandEncoder> e2 = [cb2 renderCommandEncoderWithDescriptor:rp];
+                [e2 setRenderPipelineState:op];
+                [e2 setObjectTexture:ot atIndex:0];
+                [e2 setObjectSamplerState:[d newSamplerStateWithDescriptor:od] atIndex:0];
+                [e2 setMeshTexture:mt atIndex:0];
+                [e2 setMeshSamplerState:[d newSamplerStateWithDescriptor:od] atIndex:0];
+                [e2 drawMeshThreadgroups:MTLSizeMake(2, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(4, 1, 1)
+                  threadsPerMeshThreadgroup:MTLSizeMake(8, 1, 1)];
+                [e2 endEncoding];
+                if (commit(cb2, @"mesh-object-tex-diag")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"mesh-object-tex-diag");
+                    const uint32_t *px = rb.contents;
+                    printf("mesh-object-tex-diag: left 0x%08x right 0x%08x (object texture ff996633|ff0099cc, mesh texture ff00ff00|ffff0000)\n",
+                           rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0);
+                }
             }
         }
         /* ---- mesh-object-icb (M11, 17-dic): mesh-object-tg as a mesh draw of an indirect command buffer (its object buffer,
