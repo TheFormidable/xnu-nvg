@@ -1,0 +1,7 @@
+Cmd+Tab de vuelta a Angry Birds Reloaded (Unity), K1 USB reinicio3 (final14 B2).
+- WindowServer vivo (Ss, ~10 % CPU); NVGA sigue alternando planos de head (~30 Hz): no es un cuelgue de GPU.
+- Juego (pid 1460) en idle: hilo principal bloqueado en NSApplication nextEvent (sample-angrybirds.txt), 0.9 % CPU.
+- Sin Xid de GPU, sin .ips ni .panic nuevos.
+- 50 NVG_CONTROL_REFUSED cmd=0x3d06 (NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD) errno 22/16 en el juego y en WindowServer: la importación de IOSurface compartida falla (los mismos 0x3d06 que en reinicio2-post).
+- Recuperación: osascript quit del juego; WindowServer a 1.8 % CPU después.
+- sample de WindowServer no se puede sin sudo.
