@@ -419,10 +419,10 @@ static void nvg_tlv_guard(void)
 static const char *nvg_zombie_image;
 static IMP nvg_nsobject_dealloc;
 static Class nvg_zombie_class;
-static id nvg_zombie_forward(id self, SEL _cmd, SEL sel)
+static id nvg_zombie_forward(__unsafe_unretained id self, SEL _cmd, SEL sel)
 {
     (void)_cmd;
-    const char *was = (const char *)objc_getAssociatedObject(self, &nvg_zombie_class);
+    const char *was = ((const char *const *)(__bridge void *)self)[1];   /* the class name, kept in the word after isa */
     void *pcs[16];
     const int n = backtrace(pcs, 16);
     char **sym = backtrace_symbols(pcs, n);
@@ -431,17 +431,22 @@ static id nvg_zombie_forward(id self, SEL _cmd, SEL sel)
     for (int i = 1; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: zombie: #%{public}d %{public}s", i, sym ? sym[i] : "?");
     abort();
 }
-static void nvg_zombie_initialize(id self, SEL _cmd) { (void)self; (void)_cmd; }
-static void nvg_zombie_dealloc(id self, SEL _cmd)
+static void nvg_zombie_initialize(__unsafe_unretained id self, SEL _cmd) { (void)self; (void)_cmd; }
+static void nvg_zombie_dealloc(__unsafe_unretained id self, SEL _cmd)
 {
     Class c = object_getClass(self);
     const char *img = c ? class_getImageName(c) : NULL;
     if (!img || !nvg_zombie_image || strcmp(img, nvg_zombie_image)) { ((void (*)(id, SEL))nvg_nsobject_dealloc)(self, _cmd); return; }
     const char *name = class_getName(c);
-    objc_destructInstance(self);                 /* ivars released, associated objects removed: as a real free would */
+    /* ivars released, associated objects removed, as a real free would (objc_destructInstance: not callable under ARC) */
+    static void *(*destruct)(id);
+    if (!destruct) destruct = (void *(*)(id))dlsym(RTLD_DEFAULT, "objc_destructInstance");
+    if (!destruct) { ((void (*)(id, SEL))nvg_nsobject_dealloc)(self, _cmd); return; }
+    destruct(self);
     object_setClass(self, nvg_zombie_class);
-    /* the class name, kept beside the object (associated objects of a zombie class are its own) */
-    objc_setAssociatedObject(self, &nvg_zombie_class, (__bridge id)(void *)name, OBJC_ASSOCIATION_ASSIGN);
+    /* the class name, in the word after isa (every object has at least 16 bytes) */
+    if (class_getInstanceSize(c) >= 2 * sizeof(void *)) ((const char **)(__bridge void *)self)[1] = name;
+    else ((const char **)(__bridge void *)self)[1] = "?";
 }
 static void nvg_zombies(void)
 {
