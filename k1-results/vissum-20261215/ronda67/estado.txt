@@ -1,0 +1,10 @@
+inicio 2026-12-17 10:49:44 commit 7b2716d5 ws 159
+bundle rc=0
+cerrojo tomado 10:50:25
+apartado pipelines
+apartado s3keys.bin
+compute rc=1
+restaurado pipelines
+restaurado s3keys.bin
+cerrojo soltado 10:50:27
+fin 2026-12-17 10:50:28 ws 159
