@@ -353,6 +353,59 @@ static void nvg_env_files(void)
 #include <execinfo.h>
 #include <signal.h>
 static struct sigaction nvg_prev_sa[32];
+/* the interrupted thread's registers, and the first words at each register that points at readable memory (read with
+ * vm_read_overwrite: a bad address gives an error, not a second fault). The backtrace misses the faulting leaf when it
+ * keeps no frame (objc_msgSend: No Man's Sky's SetTexture crash, 17-dic, fault 0x3b00000050 = a receiver whose isa
+ * word is 0x3b00000040); the registers name it. x86_64 only. */
+#include <sys/ucontext.h>
+#include <mach/mach.h>
+#include <objc/runtime.h>
+static int nvg_peek(uint64_t a, void *out, size_t n)
+{
+    vm_size_t got = 0;
+    if (a < 0x1000) return -1;
+    return vm_read_overwrite(mach_task_self(), (vm_address_t)a, n, (vm_address_t)out, &got) == KERN_SUCCESS && got == n ? 0 : -1;
+}
+static void nvg_crash_regs(void *uc)
+{
+#if defined(__x86_64__)
+    if (!uc) return;
+    const ucontext_t *u = uc;
+    if (!u->uc_mcontext) return;
+    const struct __darwin_x86_thread_state64 *t = &u->uc_mcontext->__ss;
+    const struct { const char *n; uint64_t v; } r[] = {
+        { "rip", t->__rip }, { "rsp", t->__rsp }, { "rbp", t->__rbp }, { "rax", t->__rax }, { "rbx", t->__rbx },
+        { "rcx", t->__rcx }, { "rdx", t->__rdx }, { "rdi", t->__rdi }, { "rsi", t->__rsi }, { "r8", t->__r8 },
+        { "r9", t->__r9 }, { "r10", t->__r10 }, { "r11", t->__r11 }, { "r12", t->__r12 }, { "r13", t->__r13 },
+        { "r14", t->__r14 }, { "r15", t->__r15 } };
+    for (unsigned i = 0; i < sizeof r / sizeof *r; i++) {
+        uint64_t w[6];
+        Dl_info di;
+        const char *sym = dladdr((const void *)r[i].v, &di) && di.dli_sname ? di.dli_sname : "";
+        if (!nvg_peek(r[i].v, w, sizeof w))
+            os_log_fault(nvg_log_handle(), "NVGMetal: crash: %{public}s=%{public}llx %{public}s [%{public}llx %{public}llx %{public}llx %{public}llx %{public}llx %{public}llx]",
+                         r[i].n, (unsigned long long)r[i].v, sym, (unsigned long long)w[0], (unsigned long long)w[1],
+                         (unsigned long long)w[2], (unsigned long long)w[3], (unsigned long long)w[4], (unsigned long long)w[5]);
+        else
+            os_log_fault(nvg_log_handle(), "NVGMetal: crash: %{public}s=%{public}llx %{public}s", r[i].n, (unsigned long long)r[i].v, sym);
+    }
+    /* the return address on top of the stack: the caller of a leaf that keeps no frame (objc_msgSend) */
+    uint64_t top = 0;
+    Dl_info di;
+    if (!nvg_peek(t->__rsp, &top, sizeof top) && dladdr((const void *)top, &di))
+        os_log_fault(nvg_log_handle(), "NVGMetal: crash: [rsp] = %{public}llx %{public}s + %{public}llu (%{public}s)", (unsigned long long)top,
+                     di.dli_sname ?: "?", (unsigned long long)(top - (uint64_t)di.dli_saddr), di.dli_fname ?: "?");
+    /* rsi as a selector: a message's name when the fault is in objc_msgSend */
+    char name[64] = { 0 };
+    if (!nvg_peek(t->__rsi, name, sizeof name - 1)) {
+        int ok = name[0] != 0;
+        for (unsigned k = 0; k < sizeof name && name[k]; k++) if (name[k] < 0x20 || name[k] > 0x7e) { ok = 0; break; }
+        if (ok) os_log_fault(nvg_log_handle(), "NVGMetal: crash: rsi as a selector: %{public}s", name);
+    }
+#else
+    (void)uc;
+#endif
+}
 static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
 {
     void *pcs[64];
@@ -361,6 +414,7 @@ static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
     os_log_fault(nvg_log_handle(), "NVGMetal: crash: signal %{public}d at %{public}p in pid %{public}d (%{public}d frames)", sig,
                  si ? si->si_addr : NULL, getpid(), n);
     for (int i = 0; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: crash: #%{public}d %{public}s", i, sym ? sym[i] : "?");
+    nvg_crash_regs(uc);
     struct sigaction *p = &nvg_prev_sa[sig & 31];
     if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) { p->sa_sigaction(sig, si, uc); return; } }
     else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); return; }
