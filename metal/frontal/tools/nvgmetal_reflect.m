@@ -7,6 +7,7 @@
  *            an argument buffer has a textureReferenceType
  *   C-120    [encoder commandBuffer] of every encoder kind is its command buffer; a struct member array keeps its length
  *   C-175    the device's properties: no object-valued one is nil
+ *   SEL-002  bufferPointerType of an argument buffer (elementIsArgumentBuffer) and of a device float *
  *   SEL-003  gpuCoreCount, dedicatedMemorySize, getTimestampFrequency non-zero; areBarycentricCoordsSupported = the claim
  *   C-028    reflection asked again through new function objects of one library: its kept answer (same array, fast)
  * Last line: NVGMETAL_REFLECT PASS or FAIL. GPU work: run only in a GPU window (falta GPU). */
@@ -89,11 +90,20 @@ int main(int argc, char **argv)
                 check(t.textureType == MTLTextureType2D && t.textureDataType == MTLDataTypeFloat && t.isDepthTexture, @"C-119 depth2d<float> binding");
             }
             if (b.type == MTLBindingTypeBuffer && b.index == 1) {
+                MTLPointerType *pt = ((id<MTLBufferBinding>)b).bufferPointerType;
+                check(pt && pt.elementIsArgumentBuffer && pt.elementType == MTLDataTypeStruct && pt.dataSize > 0,
+                      [NSString stringWithFormat:@"SEL-002 argument buffer pointer type (isAB %d, size %lu)", (int)pt.elementIsArgumentBuffer,
+                                                 (unsigned long)pt.dataSize]);
                 MTLStructType *st = ((id<MTLBufferBinding>)b).bufferStructType;
                 MTLStructMember *sh = [st memberByName:@"shadow"], *tx = [st memberByName:@"tex"];
                 MTLTextureReferenceType *r = sh.textureReferenceType;
                 check(r && r.textureType == MTLTextureType2D && r.textureDataType == MTLDataTypeFloat && r.isDepthTexture, @"C-119 depth2d in an argument buffer");
                 check(tx.arrayType.arrayLength == 3 && tx.arrayType.elementTextureReferenceType.textureDataType == MTLDataTypeHalf, @"C-119 texture array in an argument buffer");
+            }
+            if (b.type == MTLBindingTypeBuffer && b.index == 0) {
+                MTLPointerType *pt = ((id<MTLBufferBinding>)b).bufferPointerType;
+                check(pt && !pt.elementIsArgumentBuffer && pt.elementType == MTLDataTypeFloat && pt.dataSize == 4 && pt.alignment == 4,
+                      @"SEL-002 device float * pointer type");
             }
             if (b.type == MTLBindingTypeBuffer && b.index == 2) {
                 MTLStructMember *m = [((id<MTLBufferBinding>)b).bufferStructType memberByName:@"v"];

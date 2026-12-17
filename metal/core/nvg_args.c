@@ -1108,6 +1108,26 @@ static void jcpy(const struct jv *o, const char *k, char *dst, size_t n)
     snprintf(dst, n, "%s", v && v->t == J_STR ? v->str : "");
 }
 
+int nvg_reflect_arg_pointer(const struct nvg_reflect_arg *a, struct nvg_reflect_pointer *out)
+{
+    if (!a || !out || a->kind != NVG_ARG_BUFFER) return -1;
+    out->element_type = a->data_type ? a->data_type : (a->indirect || a->nmembers) ? (uint32_t)NVG_DT_STRUCT : 0;
+    out->data_size = a->data_size; out->alignment = a->alignment; out->access = a->access;
+    out->is_argument_buffer = a->indirect != 0;
+    return 0;
+}
+int nvg_reflect_member_pointer(const struct nvg_reflect_member *m, struct nvg_reflect_pointer *out)
+{
+    if (!m || !out || m->kind != NVG_ARG_BUFFER) return -1;
+    /* air.struct_type_info gives the pointee's spelling only: its size and alignment are those of that type, none when
+     * it is a struct (reflection does not say whether a pointed struct is itself an argument buffer) */
+    uint32_t al = 0;
+    out->element_type = m->data_type ? m->data_type : m->nmembers ? (uint32_t)NVG_DT_STRUCT : 0;
+    out->data_size = m->data_type ? nvg_args_type_size(m->data_type, &al) : 0;
+    out->alignment = al; out->access = m->access; out->is_argument_buffer = 0;
+    return 0;
+}
+
 uint32_t nvg_reflect_data_type(const char *t)
 {
     static const struct { const char *name; uint32_t base; } fam[] = {

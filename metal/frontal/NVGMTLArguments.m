@@ -340,6 +340,29 @@ static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_re
 - (BOOL)isDepthTexture { return _depth; }
 @end
 
+/* SEL-002: MTLPointerType of a buffer (nvg_reflect_arg_pointer / nvg_reflect_member_pointer): what it points at, the
+ * element's size and alignment, and whether that is an argument buffer (apps that encode argument buffers by reflection
+ * look for elementIsArgumentBuffer) */
+@interface NVGMTLPointerType : MTLPointerType
+- (instancetype)initWithPointer:(const struct nvg_reflect_pointer *)p structType:(MTLStructType *)st;
+@end
+@implementation NVGMTLPointerType { struct nvg_reflect_pointer _p; MTLStructType *_struct; }
+- (instancetype)initWithPointer:(const struct nvg_reflect_pointer *)p structType:(MTLStructType *)st
+{
+    if (!(self = [super init])) return nil;
+    _p = *p; _struct = st;
+    return self;
+}
+- (MTLDataType)dataType { return MTLDataTypePointer; }
+- (MTLDataType)elementType { return _p.element_type ? (MTLDataType)_p.element_type : MTLDataTypeNone; }
+- (MTLBindingAccess)access { return (MTLBindingAccess)_p.access; }
+- (NSUInteger)alignment { return _p.alignment; }
+- (NSUInteger)dataSize { return _p.data_size; }
+- (BOOL)elementIsArgumentBuffer { return _p.is_argument_buffer != 0; }
+- (MTLStructType *)elementStructType { return _struct; }
+- (MTLArrayType *)elementArrayType { return nil; }
+@end
+
 @interface NVGMTLArrayType : MTLArrayType
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
 @end
@@ -367,7 +390,7 @@ static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_re
 @interface NVGMTLStructMember : MTLStructMember
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
 @end
-@implementation NVGMTLStructMember { NSString *_name; NSUInteger _offset, _index; MTLDataType _type; NVGMTLArrayType *_array; MTLStructType *_struct; NVGMTLTextureRef *_tex; }
+@implementation NVGMTLStructMember { NSString *_name; NSUInteger _offset, _index; MTLDataType _type; NVGMTLArrayType *_array; MTLStructType *_struct; NVGMTLTextureRef *_tex; NVGMTLPointerType *_ptr; }
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m
 {
     if (!(self = [super init])) return nil;
@@ -378,7 +401,11 @@ static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_re
     else if (m->nmembers) { _type = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
     else if (m->kind == NVG_ARG_TEXTURE) { _type = MTLDataTypeTexture; _tex = [[NVGMTLTextureRef alloc] initWithMember:m]; }
     else if (m->kind == NVG_ARG_SAMPLER) _type = MTLDataTypeSampler;
-    else if (m->kind == NVG_ARG_BUFFER) _type = MTLDataTypePointer;
+    else if (m->kind == NVG_ARG_BUFFER) {
+        _type = MTLDataTypePointer;
+        struct nvg_reflect_pointer p;
+        if (!nvg_reflect_member_pointer(m, &p)) _ptr = [[NVGMTLPointerType alloc] initWithPointer:&p structType:nil];
+    }
     else _type = m->data_type ? (MTLDataType)m->data_type : MTLDataTypeNone;
     return self;
 }
@@ -389,7 +416,7 @@ static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_re
 - (MTLStructType *)structType { return _struct; }
 - (MTLArrayType *)arrayType { return _array; }
 - (MTLTextureReferenceType *)textureReferenceType { return _tex; }
-- (MTLPointerType *)pointerType { return nil; }
+- (MTLPointerType *)pointerType { return _ptr; }
 @end
 
 @implementation NVGMTLStructType { NSArray<MTLStructMember *> *_members; }
@@ -432,6 +459,7 @@ static MTLStructType *buffer_struct(const struct nvg_reflect_arg *a)
     BOOL _depth;
     NVGMTLFunction *_fn;
     MTLStructType *_struct;
+    NVGMTLPointerType *_ptr;
 }
 - (instancetype)initWithArgument:(const struct nvg_reflect_arg *)a function:(NVGMTLFunction *)f
 {
@@ -448,6 +476,8 @@ static MTLStructType *buffer_struct(const struct nvg_reflect_arg *a)
     }
     if (a->kind == NVG_ARG_BUFFER && a->indirect) _fn = f;
     _struct = buffer_struct(a);
+    struct nvg_reflect_pointer p;
+    if (!nvg_reflect_arg_pointer(a, &p)) _ptr = [[NVGMTLPointerType alloc] initWithPointer:&p structType:_struct];
     return self;
 }
 - (NVGMTLFunction *)function { return _fn; }
@@ -461,7 +491,7 @@ static MTLStructType *buffer_struct(const struct nvg_reflect_arg *a)
 - (NSUInteger)bufferDataSize { return _size; }
 - (MTLDataType)bufferDataType { return _dataType; }
 - (MTLStructType *)bufferStructType { return _struct; }
-- (MTLPointerType *)bufferPointerType { return nil; }
+- (MTLPointerType *)bufferPointerType { return _ptr; }
 - (MTLTextureType)textureType { return _textureType; }
 - (MTLDataType)textureDataType { return _dataType; }
 - (BOOL)isDepthTexture { return _depth; }
@@ -510,7 +540,7 @@ NSArray<id<MTLBinding>> *NVGMTLArgsBindings(NVGMTLFunction *function, NSError **
 - (NSUInteger)bufferDataSize { return _b.bufferDataSize; }
 - (MTLDataType)bufferDataType { return _b.bufferDataType; }
 - (MTLStructType *)bufferStructType { return _b.bufferStructType; }
-- (MTLPointerType *)bufferPointerType { return nil; }
+- (MTLPointerType *)bufferPointerType { return _b.bufferPointerType; }
 - (NSUInteger)threadgroupMemoryAlignment { return _b.threadgroupMemoryAlignment; }
 - (NSUInteger)threadgroupMemoryDataSize { return _b.threadgroupMemoryDataSize; }
 - (MTLTextureType)textureType { return _b.textureType; }
