@@ -146,22 +146,7 @@ static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)
 @end
 
 @implementation NVGMTLComputeCommandEncoder (ProtocolGaps)
-/* the stride belongs to a stage-in layout of stride MTLBufferLayoutStrideDynamic, which pipeline creation refuses
- * (NVGMTLDevice.m); for every other kernel Metal binds the buffer and nothing else */
-- (void)setBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
-{
-    (void)s; [self setBuffer:b offset:o atIndex:i];
-}
-- (void)setBufferOffset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i { (void)s; [self setBufferOffset:o atIndex:i]; }
-- (void)setBuffers:(const id<MTLBuffer> __unsafe_unretained *)b offsets:(const NSUInteger *)o attributeStrides:(const NSUInteger *)s
-         withRange:(NSRange)r
-{
-    (void)s; [self setBuffers:b offsets:o withRange:r];
-}
-- (void)setBytes:(const void *)bytes length:(NSUInteger)len attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
-{
-    (void)s; [self setBytes:bytes length:len atIndex:i];
-}
+/* attributeStride: NVGMTLCommands.m (stage-in variants) */
 - (void)useHeaps:(const id<MTLHeap> __unsafe_unretained *)heaps count:(NSUInteger)n
 {
     for (NSUInteger k = 0; k < n; k++) if (heaps[k]) [self useHeap:heaps[k]];
