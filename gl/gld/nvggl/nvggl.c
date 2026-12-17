@@ -30,6 +30,9 @@
 #include <mach/mach_vm.h>
 #include <os/log.h>
 #define NVGGL_APPLE_BUNDLE "/System/Library/Extensions/AppleMetalOpenGLRenderer.bundle"
+#define NVGGL_FILE_LOG_DIR "/Users/Shared/xnu-nvg/live/nvggl-log"
+#include <sys/stat.h>
+#include <unistd.h>
 #else
 #include <sys/uio.h>
 #include <unistd.h>
@@ -67,6 +70,22 @@ void nvggl_log(const char *fmt, ...)
     if (!log)
         log = os_log_create("com.theformidable.xnu-nvg.gl", "nvggl");
     os_log(log, "%{public}s", b);
+    /* a process whose os_log never reaches the log store (Firefox's GPU Helper: not one line in a whole boot) also
+     * writes here when the folder exists (created by hand, removed to stop); a sandbox that forbids it loses nothing */
+    static int dir = -1;
+    if (dir < 0) {
+        struct stat st;
+        dir = !stat(NVGGL_FILE_LOG_DIR, &st) && S_ISDIR(st.st_mode);
+    }
+    if (dir) {
+        char path[512];
+        snprintf(path, sizeof path, NVGGL_FILE_LOG_DIR "/%s-%d.log", getprogname(), (int) getpid());
+        FILE *f = fopen(path, "a");
+        if (f) {
+            fprintf(f, "%s\n", b);
+            fclose(f);
+        }
+    }
 #else
     const char *path = getenv("NVGGL_LOG");
     FILE *f = path ? fopen(path, "a") : stderr;
