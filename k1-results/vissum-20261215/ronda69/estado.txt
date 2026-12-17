@@ -1,0 +1,8 @@
+inicio 2026-12-17 12:28:24 commit 3b5f22c5 ws 159
+a2n rc=0
+bundle rc=0
+cerrojo tomado 12:29:45
+compute rc=0
+render rc=1
+cerrojo soltado 12:29:51
+fin 2026-12-17 12:29:52 ws 159
