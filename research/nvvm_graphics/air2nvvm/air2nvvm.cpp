@@ -1992,11 +1992,20 @@ struct Lower {
     if (base == "rotate") return B.CreateIntrinsic(Intrinsic::fshl, {t}, {a(0), a(0), a(1)});
     if (base == "add_sat") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::sadd_sat : Intrinsic::uadd_sat, a(0), a(1));
     if (base == "sub_sat") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::ssub_sat : Intrinsic::usub_sat, a(0), a(1));
-    if (base == "mul_hi") {
+    // max3 / min3 / median3 of integers, and mad_hi = mul_hi(a, b) + c (MSL 6.4: the high half of a*b, plus c, wrapping)
+    if (base == "max3" || base == "min3" || base == "median3") {
+      Intrinsic::ID mn = sgn ? Intrinsic::smin : Intrinsic::umin, mx = sgn ? Intrinsic::smax : Intrinsic::umax;
+      if (base == "max3") return B.CreateBinaryIntrinsic(mx, B.CreateBinaryIntrinsic(mx, a(0), a(1)), a(2));
+      if (base == "min3") return B.CreateBinaryIntrinsic(mn, B.CreateBinaryIntrinsic(mn, a(0), a(1)), a(2));
+      Value *lo = B.CreateBinaryIntrinsic(mn, a(0), a(1)), *hi = B.CreateBinaryIntrinsic(mx, a(0), a(1));
+      return B.CreateBinaryIntrinsic(mx, lo, B.CreateBinaryIntrinsic(mn, hi, a(2)));
+    }
+    if (base == "mul_hi" || base == "mad_hi") {
       unsigned bits = t->getScalarSizeInBits();
       Type *W = t->isVectorTy() ? (Type *)VectorType::get(IntegerType::get(X.C, 2 * bits), cast<VectorType>(t)) : IntegerType::get(X.C, 2 * bits);
       Value *x = sgn ? B.CreateSExt(a(0), W) : B.CreateZExt(a(0), W), *y = sgn ? B.CreateSExt(a(1), W) : B.CreateZExt(a(1), W);
-      return B.CreateTrunc(B.CreateLShr(B.CreateMul(x, y), bits), t);
+      Value *hi = B.CreateTrunc(B.CreateLShr(B.CreateMul(x, y), bits), t);
+      return base == "mad_hi" ? B.CreateAdd(hi, a(2)) : hi;
     }
     if (base == "mad_sat") {
       // a * b + c clamped to the type, in twice the width (a legal integer type: NVIDIA's compiler stops on i66).
@@ -4293,13 +4302,15 @@ static int run(int argc, const char *const *argv, Io *io) {
       } else if (kind == "air.thread_index_in_simdgroup") v = asTy(X.sreg(12));
       else if (kind == "air.threads_per_simdgroup" || kind == "air.thread_execution_width") v = asTy(B.getInt32(32));
       else if (kernel && (kind == "air.simdgroup_index_in_threadgroup" || kind == "air.simdgroups_per_threadgroup" ||
-                          kind == "air.quadgroup_index_in_threadgroup" || kind == "air.thread_index_in_quadgroup")) {
+                          kind == "air.quadgroup_index_in_threadgroup" || kind == "air.thread_index_in_quadgroup" ||
+                          kind == "air.quadgroups_per_threadgroup")) {
         Value *l = X.sreg3(38, "nv.glv.adjust_local_id"), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");
         auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
         Value *lin = B.CreateAdd(e(l, 0), B.CreateMul(e(s, 0), B.CreateAdd(e(l, 1), B.CreateMul(e(s, 1), e(l, 2)))));
         Value *tot = B.CreateMul(B.CreateMul(e(s, 0), e(s, 1)), e(s, 2));
         if (kind == "air.simdgroup_index_in_threadgroup") v = asTy(B.CreateLShr(lin, 5));
         else if (kind == "air.simdgroups_per_threadgroup") v = asTy(B.CreateLShr(B.CreateAdd(tot, B.getInt32(31)), 5));
+        else if (kind == "air.quadgroups_per_threadgroup") v = asTy(B.CreateLShr(B.CreateAdd(tot, B.getInt32(3)), 2));
         else if (kind == "air.quadgroup_index_in_threadgroup") v = asTy(B.CreateLShr(lin, 2));
         else v = asTy(B.CreateAnd(X.sreg(12), B.getInt32(3)));
       } else if (ms && kind == "air.mesh") {

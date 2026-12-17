@@ -52,6 +52,28 @@ done:
   ret void
 }
 
+; ---- AIR-008: mad_hi, max3 / min3 / median3 of integers [inferred: air.<fn>.<s|u>.<ty>, as mul_hi] ----
+define void @rowIntOps(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds i32, ptr addrspace(1) %0, i64 %i
+  %x = load i32, ptr addrspace(1) %p, align 4
+  %a = tail call i32 @air.mad_hi.s.i32(i32 %x, i32 %1, i32 7)
+  %b = tail call i32 @air.max3.s.i32(i32 %a, i32 %x, i32 %1)
+  %c = tail call i32 @air.min3.u.i32(i32 %b, i32 %x, i32 %1)
+  %d = tail call i32 @air.median3.s.i32(i32 %c, i32 %x, i32 %1)
+  %e = tail call i32 @air.mad_hi.u.i32(i32 %d, i32 %x, i32 %a)
+  store i32 %e, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- AIR-012: [[quadgroups_per_threadgroup]] = ceil(threads per threadgroup / 4) ----
+define void @rowQuadCount(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1, i32 noundef %2) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds i32, ptr addrspace(1) %0, i64 %i
+  store i32 %2, ptr addrspace(1) %p, align 4
+  ret void
+}
+
 ; ---- AIR-004 / AIR-005: sinpi, cospi, tanpi, asinh, acosh, atanh (+ fast_, half) [real: sinpi/cospi.f16] ----
 define void @rowMath(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
   %i = zext i32 %1 to i64
@@ -282,6 +304,11 @@ declare { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1), <2 x i3
 declare { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1), ptr addrspace(2), <2 x float>, i1, <2 x i32>, i1, float, float, i32) local_unnamed_addr #4
 declare <4 x i32> @air.atomic_fetch_add_explicit_texture_2d.u.v4i32(ptr addrspace(1) nocapture, <2 x i32>, <4 x i32>, i32, i32) local_unnamed_addr #4
 declare i1 @air.simd_is_first() local_unnamed_addr #4
+declare i32 @air.mad_hi.s.i32(i32, i32, i32) local_unnamed_addr #2
+declare i32 @air.mad_hi.u.i32(i32, i32, i32) local_unnamed_addr #2
+declare i32 @air.max3.s.i32(i32, i32, i32) local_unnamed_addr #2
+declare i32 @air.min3.u.i32(i32, i32, i32) local_unnamed_addr #2
+declare i32 @air.median3.s.i32(i32, i32, i32) local_unnamed_addr #2
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -290,7 +317,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -341,3 +368,7 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !54 = !{!55, !56, !12}
 !55 = !{i32 0, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.arg_type_name", !"texture2d<uint, read_write>", !"air.arg_name", !"t"}
 !56 = !{i32 1, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"o"}
+!57 = !{ptr @rowIntOps, !2, !3}
+!58 = !{ptr @rowQuadCount, !2, !59}
+!59 = !{!4, !9, !60}
+!60 = !{i32 2, !"air.quadgroups_per_threadgroup", !"air.arg_type_name", !"uint", !"air.arg_name", !"nq"}
