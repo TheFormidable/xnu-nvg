@@ -1864,7 +1864,11 @@ static int args_set_content(const VkWriteDescriptorSet *w, size_t n, struct args
     }
     return 0;
 }
-VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
+VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table) { return nvg_cmd_args_set_merged(c, stage, table, -1); }
+/* also >= 0: the writes the packages keep for layout `also` join the set at the bindings `stage` leaves free (M11: the
+ * NVIDIA driver hands a task stage the mesh stage's set 0 descriptors, ronda 63 mesh-object-tex-diag, so an object
+ * function's textures and samplers are written into the mesh's set at their own indices) */
+VkDescriptorSet nvg_cmd_args_set_merged(struct nvg_cmd *c, int stage, VkBuffer table, int also)
 {
     struct nvg_device *d = c->d;
     if (stage < 0 || stage >= NVG_LAYOUT_STAGES || !d->set_layout[stage]) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
@@ -1882,6 +1886,19 @@ VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
         if (k < 0) return VK_NULL_HANDLE;
         if (args_set_content(w, (size_t)k, sw + n)) plain = 0;
         else n += (size_t)k;
+    }
+    for (int i = 0; also >= 0 && also < NVG_LAYOUT_STAGES && i < NVG_EXT_SLOTS && plain; i++) {
+        const struct nvg_args_hook *h = &d->args_hook[i];
+        if (!h->bound || !h->writes || !h->bound(c, also)) continue;
+        struct args_set_write aw[NVG_ARGS_BINDINGS];
+        int k = h->writes(c, also, VK_NULL_HANDLE, w, NVG_ARGS_BINDINGS - 1);
+        if (k < 0) return VK_NULL_HANDLE;
+        if (args_set_content(w, (size_t)k, aw)) continue;   /* not described: the object's writes stay out */
+        for (int j = 0; j < k && n < NVG_ARGS_BINDINGS - 1; j++) {
+            int taken = 0;
+            for (size_t q = 0; q < n && !taken; q++) taken = sw[q].binding == aw[j].binding;
+            if (!taken) sw[n++] = aw[j];
+        }
     }
     uint64_t hash = 0;
     if (plain) {
