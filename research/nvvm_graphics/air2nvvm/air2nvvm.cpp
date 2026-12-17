@@ -5208,6 +5208,56 @@ extern "C" char *air2nvvm_visible_reflection(const void *air, size_t air_len, co
   }
 }
 
+// MTLFunction vertexAttributes / stageInputAttributes (air2nvvm_api.h): the [[attribute(n)]] inputs of the function's
+// entry in !air.vertex / !air.kernel, in declaration order
+extern "C" char *air2nvvm_vertex_attributes(const void *air, size_t air_len, const char *name) {
+  if (!air || !air_len || !name) return nullptr;
+  try {
+    LLVMContext C;
+    Io io; io.data = (const char *)air; io.len = air_len;
+    std::unique_ptr<Module> M = loadModule("air", name, C, &io);
+    Function *F = M->getFunction(name);
+    if (!F || F->isDeclaration()) return nullptr;
+    std::string j = "[";
+    unsigned n = 0;
+    auto add = [&](const MDNode *a, bool used, int patch, int cp) {
+      int64_t loc = after(a, "air.location_index");
+      if (loc < 0) return;
+      j += std::string(n++ ? "," : "") + "{\"name\":\"" + jsonEsc(afterStr(a, "air.arg_name")) + "\",\"index\":" +
+           std::to_string(loc) + ",\"type\":\"" + jsonEsc(afterStr(a, "air.arg_type_name")) + "\",\"active\":" +
+           (used ? "1" : "0") + ",\"patch\":" + std::to_string(patch) + ",\"cp\":" + std::to_string(cp) + "}";
+    };
+    for (const char *st : {"air.vertex", "air.kernel"}) {
+      NamedMDNode *nm = M->getNamedMetadata(st);
+      for (unsigned e = 0; nm && e < nm->getNumOperands(); ++e) {
+        MDNode *en = nm->getOperand(e);
+        if (!en || en->getNumOperands() < 3) continue;
+        auto *vm = dyn_cast_or_null<ValueAsMetadata>(en->getOperand(0));
+        if (!vm || vm->getValue()->stripPointerCasts() != F) continue;
+        auto *ins = dyn_cast_or_null<MDNode>(en->getOperand(2));
+        for (unsigned i = 0; ins && i < ins->getNumOperands(); ++i) {
+          auto *a = dyn_cast_or_null<MDNode>(ins->getOperand(i));
+          if (!a || a->getNumOperands() < 2) continue;
+          int64_t ai = -1;
+          intValue(a->getOperand(0), ai);
+          bool used = ai >= 0 && (unsigned)ai < F->arg_size() && !F->getArg((unsigned)ai)->use_empty();
+          std::string kind = mdstr(a->getOperand(1));
+          bool vs = !strcmp(st, "air.vertex");
+          if ((vs && kind == "air.vertex_input") || (!vs && kind == "air.stage_in")) add(a, used, 0, 0);
+          else if (vs && kind == "air.patch_input") add(a, used, 1, 0);
+          else if (vs && kind == "air.patch_control_point_input")
+            for (unsigned f = 3; f < a->getNumOperands(); ++f)
+              if (auto *fm = dyn_cast_or_null<MDNode>(a->getOperand(f))) add(fm, used, 0, 1);
+        }
+        return dupBytes(j + "]");
+      }
+    }
+    return dupBytes("[]");
+  } catch (Fail &) {
+    return nullptr;
+  }
+}
+
 extern "C" void air2nvvm_out_free(struct air2nvvm_out *out) {
   free(out->bitcode); free(out->glvc); free(out->reflect); free(out->error); free(out->links);
   memset(out, 0, sizeof *out);

@@ -181,8 +181,57 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
     return @{ @"ret": ret, @"args": args };
 }
 
+/* ---- vertexAttributes / stageInputAttributes (SEL-001) -------------------------------------------------------------
+ * Engines build their MTLVertexDescriptor from these (index, type, active). From the AIR's input metadata
+ * (air2nvvm_vertex_attributes): [[stage_in]] fields, per-patch inputs and patch_control_point<T> fields. */
+@interface NVGMTLVertexAttr : MTLVertexAttribute
+@property (nonatomic, copy) NSString *nvgName;
+@property (nonatomic) NSUInteger nvgIndex;
+@property (nonatomic) MTLDataType nvgType;
+@property (nonatomic) BOOL nvgActive, nvgPatch, nvgCP;
+@end
+@implementation NVGMTLVertexAttr
+- (NSString *)name { return self.nvgName; }
+- (NSUInteger)attributeIndex { return self.nvgIndex; }
+- (MTLDataType)attributeType { return self.nvgType; }
+- (BOOL)isActive { return self.nvgActive; }
+- (BOOL)isPatchData { return self.nvgPatch; }
+- (BOOL)isPatchControlPointData { return self.nvgCP; }
+@end
+@interface NVGMTLStageAttr : MTLAttribute
+@property (nonatomic, copy) NSString *nvgName;
+@property (nonatomic) NSUInteger nvgIndex;
+@property (nonatomic) MTLDataType nvgType;
+@property (nonatomic) BOOL nvgActive, nvgPatch, nvgCP;
+@end
+@implementation NVGMTLStageAttr
+- (NSString *)name { return self.nvgName; }
+- (NSUInteger)attributeIndex { return self.nvgIndex; }
+- (MTLDataType)attributeType { return self.nvgType; }
+- (BOOL)isActive { return self.nvgActive; }
+- (BOOL)isPatchData { return self.nvgPatch; }
+- (BOOL)isPatchControlPointData { return self.nvgCP; }
+@end
+/* the function's attributes as objects of class c (NVGMTLVertexAttr or NVGMTLStageAttr); nil when the AIR has none */
+static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
+{
+    char *j = air2nvvm_vertex_attributes(air.bytes, air.length, name.UTF8String);
+    if (!j) return nil;
+    NSArray *a = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytesNoCopy:j length:strlen(j) freeWhenDone:YES] options:0 error:NULL];
+    if (![a isKindOfClass:[NSArray class]]) return nil;
+    NSMutableArray *out = [NSMutableArray arrayWithCapacity:a.count];
+    for (NSDictionary *e in a) {
+        NVGMTLVertexAttr *v = [c new];   /* both classes have the same properties */
+        v.nvgName = e[@"name"]; v.nvgIndex = [e[@"index"] unsignedIntegerValue]; v.nvgType = nvg_dtype(e[@"type"]);
+        v.nvgActive = [e[@"active"] boolValue]; v.nvgPatch = [e[@"patch"] boolValue]; v.nvgCP = [e[@"cp"] boolValue];
+        [out addObject:v];
+    }
+    return out;
+}
+
 @implementation NVGMTLFunction {
     NSDictionary *_visRefl;   /* nvg_visible_reflection, or NSNull */
+    NSArray *_attrs;          /* nvg_attributes, or NSNull */
     uint8_t _bitCodeHash[CC_SHA256_DIGEST_LENGTH];
     BOOL _hashed;
     NVGMTLLibrary *_library;   /* Apple's reflection (apple_reflection) */
@@ -282,8 +331,16 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
 - (MTLFunctionOptions)options { return MTLFunctionOptionNone; }
 - (MTLPatchType)patchType { return MTLPatchTypeNone; }
 - (NSInteger)patchControlPointCount { return -1; }
-- (NSArray<MTLVertexAttribute *> *)vertexAttributes { return nil; }
-- (NSArray<MTLAttribute *> *)stageInputAttributes { return nil; }
+- (NSArray *)nvgAttributes:(MTLFunctionType)want class:(Class)c
+{
+    if (_type != want) return nil;
+    @synchronized (self) {
+        if (!_attrs) _attrs = nvg_attributes(_air, _name, c) ?: (id)[NSNull null];
+        return _attrs == (id)[NSNull null] ? nil : _attrs;
+    }
+}
+- (NSArray<MTLVertexAttribute *> *)vertexAttributes { return [self nvgAttributes:MTLFunctionTypeVertex class:[NVGMTLVertexAttr class]]; }
+- (NSArray<MTLAttribute *> *)stageInputAttributes { return [self nvgAttributes:MTLFunctionTypeKernel class:[NVGMTLStageAttr class]]; }
 - (NSDictionary<NSString *, MTLFunctionConstant *> *)functionConstantsDictionary { return @{}; }
 - (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i { return NVGMTLArgsFunctionEncoder(self, i); }
 /* MTLFunction still declares this method with the deprecated MTLArgument type */
