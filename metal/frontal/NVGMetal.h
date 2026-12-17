@@ -101,6 +101,8 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSA
 void NVGMTLSetTableFunctions(id pipeline, int stage, MTLLinkedFunctions *l);
 /* the descriptor a pipeline was made from (newComputePipelineStateWithAdditionalBinaryFunctions: and the render one) */
 void NVGMTLSetPipelineDescriptor(id pipeline, id desc, MTLPipelineOption options);
+/* the descriptor it was made from (a copy), nil when none was kept */
+id NVGMTLPipelineDescriptor(id pipeline);
 
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
 @property (nonatomic, readonly) struct nvg_kernel *kernel;

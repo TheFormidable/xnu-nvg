@@ -9,8 +9,9 @@
  * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
  * not ray trace must not pay. Without it every call below is refused with that reason.
  * Refused with the reason, never pretended: motion blur, curves, indirect instance descriptors, primitive data, instance
- * descriptors in GPU-written buffers, acceleration structures in heaps and in argument buffers (the AIR translation of
- * intersect() decides how a shader receives them), intersection and visible function tables. */
+ * descriptors in GPU-written buffers, acceleration structures in argument buffers (the AIR translation of intersect()
+ * decides how a shader receives them). A heap's acceleration structures are made outside its memory, and intersection
+ * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
 #include "nvg_render.h"

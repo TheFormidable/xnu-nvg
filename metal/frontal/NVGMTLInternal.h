@@ -42,6 +42,10 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 /* NVG_HANG_TRACE=1 (NVGMTLHangTrace): an encoder or pipeline of this command buffer, for the hang report */
 - (void)nvgTrace:(NSString *)what;
 @end
+/* the resource state encoder: no sparse texture can be made, so its mapping calls have nothing to map and are taken (logged
+ * once); its fences and signposts are a blit encoder's (NVGMTLProtocolGaps.m). nil as an encoder that cannot begin */
+id<MTLResourceStateCommandEncoder> NVGMTLNewResourceStateEncoder(NVGMTLCommandBuffer *cb);
+
 BOOL NVGMTLHangTrace(void);
 /* one traced command of a command buffer (blit, draw, event), formatted only when the trace is on */
 /* up to 16 little-endian 64-bit words of p (n bytes), hex, for a traced argument buffer or bytes */

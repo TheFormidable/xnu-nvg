@@ -325,9 +325,7 @@ NSString *NVGMTLTraceWords(const void *p, NSUInteger n)
 /* sparse textures: none (sparseTileSizeInBytes is 0, no family with them is claimed): nothing to map */
 - (id<MTLResourceStateCommandEncoder>)resourceStateCommandEncoder
 {
-    NVGMTLLog("resourceStateCommandEncoder: sparse textures are not supported");
-    [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"resourceStateCommandEncoder: sparse textures are not supported")];
-    return nil;
+    return NVGMTLNewResourceStateEncoder(self);   /* its mapping calls are taken and logged, its fences kept (NVGMTLProtocolGaps.m) */
 }
 - (id<MTLResourceStateCommandEncoder>)resourceStateCommandEncoderWithDescriptor:(MTLResourceStatePassDescriptor *)d
 {
