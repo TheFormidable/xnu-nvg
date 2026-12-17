@@ -52,7 +52,9 @@ instalar)
   restores; mkdir -p "$L"; chmod 777 "$L" 2>/dev/null
   E=/Users/Shared/xnu-nvg/env.txt   # an env NAME=0 holds a live switch on for good: the flicker switches go live only
   [ -f "$E" ] && { sed -i '' -e '/^NVG_P3_GEN=/d' -e '/^NVG_BRIDGE_AFTER_P3=/d' "$E"; echo "env.txt: $(tr '\n' ' ' < "$E")"; }
-  echo; echo "TANDA INSTALADA. Reinicia y arranca la USB (F12). Vuelta atrás: sudo $0 vuelta-atras $DIR"; cat "$R" ;;
+  if [ -d "$DIR/nvga" ] || [ -d "$DIR/nvgfb" ] || [ -d "$DIR/nvgrm" ]; then nx="Reinicia y arranca la USB (F12)."
+  else nx="Sin reinicio: vuelve a abrir las apps (WindowServer toma el bundle nuevo en el próximo arranque)."; fi
+  echo; echo "TANDA INSTALADA. $nx Vuelta atrás: sudo $0 vuelta-atras $DIR"; cat "$R" ;;
 parpadeo)
   mkdir -p "$L" || exit 2
   rm -f "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0"
