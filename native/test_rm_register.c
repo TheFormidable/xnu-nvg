@@ -584,7 +584,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         if(q->cmd==NVG_GRMGR_FS_INFO&&q->size==1928){const struct nvg_gr_fs_info *g=(void*)(uintptr_t)q->params;
             for(unsigned k=0;k<g->count&&k<NVG_GRMGR_FS_MAX;k++){uint16_t t=g->q[k].type;int gpc=t==2||t==3||t==4||t==10;
                 if((t!=1&&t!=6&&t!=11&&!gpc)||(gpc&&g->q[k].data[0]>=32))bad=1;}}
-        if(bad){assert(q->client==0x1235&&q->object==0x789a);rm_r11_calls++;q->status=0x1f;return 0;}
+        if(q->cmd==0x20808159u&&q->size==332){const uint32_t *w=(void*)(uintptr_t)q->params;for(unsigned k=0;k<83;k++)if(w[k]!=(k==0?2u:k==1?0x0cu:k==3?0x25u:0u))bad=1;}
+        if((q->cmd==0x20808165u&&q->size==1)||(q->cmd==0x20808164u&&q->size==4)||((q->cmd==0x2080016cu||q->cmd==0x2080a006u)&&q->size==8)){
+            uint32_t w[2]={0};memcpy(w,(void*)(uintptr_t)q->params,q->size);const unsigned char b0=*(unsigned char*)(uintptr_t)q->params;
+            bad=q->cmd==0x20808165u?b0!=0:q->cmd==0x2080016cu?!(w[0]<=2&&!w[1]):q->cmd==0x2080a006u?!(!w[0]&&(w[1]==1||w[1]==2)):w[0]!=0;}
+        if(bad){assert(q->object==0x789a);rm_r11_calls++;q->status=0x1f;return 0;}
     }
     if(q->cmd==0x20800abcu||q->cmd==0x00040101u){   /* R2: controls with no adapter, on RM's object name */
         assert(q->client==0x1234&&(q->cmd==0x20800abcu?q->object==0x789a:q->object==0xbee0a004u)&&q->size==12);
@@ -1254,9 +1258,9 @@ int main(void){
                     so[2]=so[4]=0;gsp_unterminated=1;   /* RM's own failure status: nothing copied */
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&!so[2]&&!so[4]);
                     gsp_unterminated=2;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&!so[2]);gsp_unterminated=0;   /* RM changed an index */
-                    so[1]=0x0d;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[1]=0x0c;
-                    so[5]=1;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[5]=0;
-                    so[2]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[2]=0;
+                    so[1]=0x0d;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);so[1]=0x0c;
+                    so[5]=1;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);so[5]=0;
+                    so[2]=3;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);so[2]=0;
                     cq.size=331;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
                     cq.size=332;cq.object=0xbeef0004;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22);cq.object=sc.object;
                 }
@@ -1270,14 +1274,14 @@ int main(void){
                         cq.cmd=k;cq.size=4;cq.params=(uintptr_t)&lic;
                         assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status);
                         gsp_unterminated=1;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);gsp_unterminated=0;   /* RM refuses the license: the ICD sees it */
-                        unsigned before=queries;lic=1;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==before);lic=0;
+                        unsigned before=queries;lic=1;if(k==0x20808163u)assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==before);else assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);lic=0;
                     }
                     cq.cmd=0x2080016cu;cq.size=8;cq.params=(uintptr_t)cap;
                     assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status&&cap[0]==1&&cap[1]==100);cap[1]=0;
                     gsp_unterminated=2;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&!cap[1]);gsp_unterminated=0;
-                    cap[0]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
+                    cap[0]=3;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);cap[0]=1;
                     cq.cmd=0x2080a006u;cq.params=(uintptr_t)perf;assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status);
-                    perf[1]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);perf[1]=2;
+                    perf[1]=3;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);perf[1]=2;
                     cq.object=0xbeef0004;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22);cq.object=sc.object;
                 }
                 queries=12;
