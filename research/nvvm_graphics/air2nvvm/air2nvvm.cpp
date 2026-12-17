@@ -23,6 +23,7 @@
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
 #include "llvm/IR/Constants.h"
+#include "llvm/IR/DebugInfo.h"
 #include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstIterator.h"
@@ -730,13 +731,16 @@ static std::unique_ptr<Module> loadModule(const std::string &path, const std::st
       auto mb = MemoryBuffer::getMemBuffer(data.substr(at, off + size), path, false);
       auto m = parseBitcodeFile(mb->getMemBufferRef(), C);
       if (!m) { consumeError(m.takeError()); continue; }
-      if (defines(**m)) return std::move(*m);
+      if (defines(**m)) { StripDebugInfo(**m); return std::move(*m); }
     }
     fail("stage", "no module in the metallib defines " + (entry.empty() ? std::string("an entry") : entry));
   }
   SMDiagnostic err;
   std::unique_ptr<Module> M = parseIR((*buf)->getMemBufferRef(), err, C);
   if (!M) { std::string s; raw_string_ostream os(s); err.print("air2nvvm", os); fail("stage", os.str()); }
+  // debug information (a .metallib built with -g / -gline-tables-only): nothing NVIDIA's compiler takes, and the
+  // translation drops the named metadata it hangs from (llvm.dbg.cu), so it goes whole, first
+  StripDebugInfo(*M);
   return M;
 }
 
