@@ -1,4 +1,4 @@
-# Índice de documentación (15-dic-2026)
+# Índice de documentación (17-dic-2026)
 
 Empezar por el [README](../README.md): cómo funciona la pila, cómo se construye y cómo se arranca.
 
@@ -8,10 +8,14 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 |---|---|
 | [K1-PLAN.md](K1-PLAN.md) | compilar, instalar, arrancar K1 desde el USB, pruebas B1–B11, recogida de datos y vuelta atrás; versiones instaladas hoy |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
-| [PENDIENTES.md](PENDIENTES.md) | inventario único de lo que falta, por componente y prioridad |
+| [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arrancar desde el disco interno con guardia de arranque (`tools/install/xnvg_interno.sh`); pendiente del OK de Isaac |
+| [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF |
+| [B5-RECONSTRUIR.md](B5-RECONSTRUIR.md) | rehacer el dispositivo NVGMetal tras un Xid (`NVG_RECOVER=1`) |
+| [PENDIENTES.md](PENDIENTES.md) | (superado por AUDITORIA-REFERENCIA) inventario del 14-dic por componente y prioridad |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente a la referencia vigente (3.4.1+, 15-dic): RMP, FBR, ACC, MTL, AIR, vídeo, GL, audio |
 | [PARIDAD-PORCENTAJE.md](PARIDAD-PORCENTAJE.md) | % de código, activo y validado en GPU por kext (generado por `tools/paridad_pct.py`; K1 15-dic) |
-| [TANDA-SIGUIENTE.md](TANDA-SIGUIENTE.md) | lo que entra en el próximo reinicio único (`tools/tanda_final.sh`) y cómo se comprueba |
+| [../tools/pixeles/README.md](../tools/pixeles/README.md) | pruebas con los píxeles de apps reales en pantalla |
+| [TANDA-SIGUIENTE.md](TANDA-SIGUIENTE.md) | tanda del 15-dic (instalada): qué entró y cómo se comprobó. El próximo arranque está en `k1-results/reinicio3-prep/LEEME.md` |
 | [RECHAZOS.md](RECHAZOS.md) | rechazos de NVGMetal quitados y oráculos CPU/GPU que los respaldan |
 | [WEBGL.md](WEBGL.md) | WebGL en navegadores (VSBM): causas y arreglos |
 | [AIR2NVVM-PORCENTAJE.md](AIR2NVVM-PORCENTAJE.md) | cobertura de intrínsecos AIR traducidos |
@@ -40,7 +44,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 
 ## Datos de hardware
 
-`k1-results/`: salidas de los arranques K1 (`tanda-<fecha>/checks.txt` con una línea PASS/FAIL/SKIP por función desde el 15-dic, MetalTest, oráculos, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
+`k1-results/`: salidas de los arranques K1 (`reinicio2-post-20261217-113136` es el último arranque, `final13-20261217-123216` la última entrega de usuario, `pixeles-<fecha>` las pruebas de píxeles; `tanda-<fecha>/checks.txt` con una línea PASS/FAIL/SKIP por función desde el 15-dic, MetalTest, oráculos, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
 
 ## Histórico (docs/historico/)
 
