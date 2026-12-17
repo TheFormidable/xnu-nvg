@@ -348,6 +348,16 @@ NvU32 nvgfb_pick_display(const struct nvgfb_dev *d)
     return best;
 }
 
+/* Two EDIDs of different sinks: manufacturer, product code, serial number and date of manufacture (EDID 1.x bytes
+ * 8-17) differ. The same monitor whose EDID changes otherwise (a mode switched on in its menu) is the same sink. */
+static int edid_other_sink(const struct nvgfb_display *a, const struct nvgfb_display *b)
+{
+    NvU32 i;
+    if (a->edid_len < 18 || b->edid_len < 18) return 0;
+    for (i = 8; i < 18; i++) if (a->edid[i] != b->edid[i]) return 1;
+    return 0;
+}
+
 static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvBool guarded, NvBool confirm_offline)
 {
     NvKmsKapiDisplay handles[NVGFB_MAX_DISPLAYS];
@@ -424,7 +434,13 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
     if (active != NVGFB_NO_INDEX) {
         for (i = 0; i < n; i++)
             if (list[i].handle == active && list[i].connected && (!guarded || list[i].nmodes)) still = i;
-        if (still == NVGFB_NO_INDEX) {
+        if (still != NVGFB_NO_INDEX && edid_other_sink(&d->disp[d->active_disp], &list[still])) {
+            /* C-154: another monitor on the same port, its disconnect never seen. Its EDID and modes are taken and the
+             * active display is gone (the caller lights the new one); keeping the old mode IDs would leave macOS with
+             * the previous monitor's name and modes. */
+            ch |= NVGFB_CHANGED_ACTIVE | NVGFB_CHANGED_EDID;
+            still = NVGFB_NO_INDEX;
+        } else if (still == NVGFB_NO_INDEX) {
             if (guarded) {
                 /* As in the reference lifecycle, ask the known handle even
                  * when getDisplays omitted it. Failure is not offline. */

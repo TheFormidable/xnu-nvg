@@ -28,6 +28,7 @@ static struct {
     int applies, commits, last_commit_flag;
     struct NvKmsKapiRequestedModeSetConfig last_cfg;
     int refuse_commit;
+    int edid_alt;       /* display 0 answers another monitor's EDID (vendor, product, serial) on the same port */
     int mem_live, surf_live, maps_live;
     struct fake_mem *last_mem; struct fake_surf *last_surf;
     void (*cb)(const struct NvKmsKapiEvent *); void *priv;
@@ -80,6 +81,7 @@ static NvBool f_dynamic(struct NvKmsKapiDevice *d, struct NvKmsKapiDynamicDispla
     if (p->connected) {
         p->edid.bufferSize = 256;
         for (int b = 0; b < 256; b++) p->edid.buffer[b] = (NvU8)(b ^ i);
+        if (i == 0 && F.edid_alt) for (int b = 8; b < 18; b++) p->edid.buffer[b] ^= 0x55;
     }
     return NV_TRUE;
 }
@@ -747,6 +749,22 @@ int main(void)
         nvgfb_buffer_free(&D, &D.buf[0]);
         D.no_kernel_map = NV_FALSE;
         CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK && D.buf[0].kva != NULL && F.maps_live == maps0);
+    }
+
+    /* C-154: another monitor on the same port without a disconnect seen in between (another EDID identity, another
+     * mode list): the new EDID and modes are taken and the head is to be lit again for it, not the old ones kept */
+    {
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0 && D.active_disp == 0);
+        const NvU8 old8 = D.disp[0].edid[8];
+        int saved = F.nmodes;
+        F.edid_alt = 1; F.nmodes = saved - 1;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK);
+        CHECK((changed & NVGFB_CHANGED_ACTIVE) && (changed & NVGFB_CHANGED_EDID));
+        CHECK(D.disp[0].edid[8] == (NvU8)(old8 ^ 0x55) && D.active_disp == NVGFB_NO_INDEX);
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0);
+        /* the same monitor whose EDID changes in place (same identity) keeps the guarded path */
+        F.edid_alt = 0; F.nmodes = saved;
+        CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
     }
 
     /* teardown releases everything */
