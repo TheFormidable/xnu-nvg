@@ -58,7 +58,7 @@ struct nvg_rm_ptrs {
     int           (*set_close_hook)(void (*fn)(void *ctx, const struct nvg_rm_conn_closed *ev), void *ctx);
 };
 
-#define NVG_RM_MAX_TRACKED_CLIENTS 32u
+#define NVG_RM_MAX_TRACKED_CLIENTS 1024u   /* clients per connection: libnvg_abi allows 64 roots per descriptor; RM sets no number */
 
 #ifdef __cplusplus
 }

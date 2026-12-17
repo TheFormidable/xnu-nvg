@@ -505,9 +505,11 @@ static void test_adopt(void)
     R.fail_dup = 0;
     /* a full table: refused before any RM call */
     for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++) RM.mem[i].handle = 0x7000 + i;
+    RM.mem_hw = NVGA_RM_MAX_MEM;
     unsigned dups = R.dups;
     CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0003, 4096, &h) == NV_ERR_INSUFFICIENT_RESOURCES && R.dups == dups);
     for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++) RM.mem[i].handle = 0;
+    RM.mem_hw = 0;
     nvga_rm_close(&RM);
     CHECK(R.client_freed == 1 && R.stacks == 0);
 }

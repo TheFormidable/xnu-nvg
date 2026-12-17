@@ -20,7 +20,7 @@
 #include "nvgd_display.h"
 #include "nvgd_fb.h"
 
-#define NVGD_FB_MAX 16
+#define NVGD_FB_MAX 64   /* framebuffer memories mapped at once (heads x swap chain x console); 16 could fill */
 
 struct nvgd_fb_map {
     struct NvKmsKapiDevice *device;
