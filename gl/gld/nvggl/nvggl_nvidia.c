@@ -1307,6 +1307,46 @@ static void a_get_object_parameteriv(GLIContext ctx, GLenum type, GLuint name, G
     if (v && pname == 0x8A1D /* GL_PURGEABLE_APPLE */)
         v[0] = GL_FALSE;
 }
+/* GL_ATI_separate_stencil: one call sets both faces' functions with one reference and mask (NVIDIA: GL 2.0's) */
+static void (*gl_stencil_func_sep)(GLenum, GLenum, GLint, GLuint);
+static void a_stencil_func_separate_ati(GLIContext ctx, GLenum frontfunc, GLenum backfunc, GLint ref, GLuint mask)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_stencil_func_sep(GL_FRONT, frontfunc, ref, mask);
+    gl_stencil_func_sep(GL_BACK, backfunc, ref, mask);
+}
+/* GL_EXT_transform_feedback's BindBufferOffset: NVIDIA has it as GL_NV_transform_feedback's, same arguments */
+static void (*gl_bind_buffer_offset)(GLenum, GLuint, GLuint, GLintptr);
+static void a_bind_buffer_offset(GLIContext ctx, GLenum target, GLuint index, GLuint buffer, GLintptr offset)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_bind_buffer_offset(target, index, buffer, offset);
+}
+/* GL_EXT_debug_marker on GL_KHR_debug (NVIDIA's): length 0 is a NUL-terminated marker there, negative here; a pop with
+ * no group pushed does nothing there, a STACK_UNDERFLOW here, so it pops only a pushed group */
+static void (*gl_debug_insert)(GLenum, GLenum, GLuint, GLenum, GLsizei, const GLchar *);
+static void (*gl_push_debug)(GLenum, GLuint, GLsizei, const GLchar *);
+static void (*gl_pop_debug)(void);
+static void a_insert_event_marker(GLIContext ctx, GLsizei length, const GLchar *marker)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    if (marker)
+        gl_debug_insert(0x824A /* SOURCE_APPLICATION */, 0x8268 /* TYPE_MARKER */, 0, 0x826B /* SEVERITY_NOTIFICATION */,
+                        length > 0 ? length : -1, marker);
+}
+static void a_push_group_marker(GLIContext ctx, GLsizei length, const GLchar *marker)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    gl_push_debug(0x824A, 0, marker ? (length > 0 ? length : -1) : 0, marker ? marker : "");
+}
+static void a_pop_group_marker(GLIContext ctx)
+{
+    NVGGL_THUNK_ENTER(ctx);
+    GLint depth = 0;
+    gl_get_integerv(0x826D /* DEBUG_GROUP_STACK_DEPTH */, &depth);
+    if (depth > 1)
+        gl_pop_debug();
+}
 /* the APPLE slots NVIDIA left to Apple get the adapters; returns how many */
 static int apple_ext_fill(GLIFunctionDispatch *d, const GLIFunctionDispatch *apple)
 {
@@ -1321,6 +1361,12 @@ static int apple_ext_fill(GLIFunctionDispatch *d, const GLIFunctionDispatch *app
         *(void **) &gl_delete_sync = (void *) nvg_egl_resolve("glDeleteSync");
         *(void **) &gl_draw_elements = (void *) nvg_egl_resolve("glDrawElements");
         *(void **) &gl_draw_range_elements = (void *) nvg_egl_resolve("glDrawRangeElements");
+        *(void **) &gl_stencil_func_sep = (void *) nvg_egl_resolve("glStencilFuncSeparate");
+        if (!(*(void **) &gl_bind_buffer_offset = (void *) nvg_egl_resolve("glBindBufferOffsetEXT")))
+            *(void **) &gl_bind_buffer_offset = (void *) nvg_egl_resolve("glBindBufferOffsetNV");
+        *(void **) &gl_debug_insert = (void *) nvg_egl_resolve("glDebugMessageInsert");
+        *(void **) &gl_push_debug = (void *) nvg_egl_resolve("glPushDebugGroup");
+        *(void **) &gl_pop_debug = (void *) nvg_egl_resolve("glPopDebugGroup");
         resolved = 1;
     }
     int n = 0;
@@ -1355,6 +1401,11 @@ static int apple_ext_fill(GLIFunctionDispatch *d, const GLIFunctionDispatch *app
     A(object_purgeable_APPLE, a_purgeable, 1)
     A(object_unpurgeable_APPLE, a_unpurgeable, 1)
     A(get_object_parameteriv_APPLE, a_get_object_parameteriv, 1)
+    A(stencil_func_separate_ATI, a_stencil_func_separate_ati, gl_stencil_func_sep)
+    A(bind_buffer_offset_EXT, a_bind_buffer_offset, gl_bind_buffer_offset)
+    A(insert_event_marker_EXT, a_insert_event_marker, gl_debug_insert)
+    A(push_group_marker_EXT, a_push_group_marker, gl_push_debug && gl_pop_debug)
+    A(pop_group_marker_EXT, a_pop_group_marker, gl_push_debug && gl_pop_debug)
 #undef A
     return n;
 }
