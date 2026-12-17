@@ -1433,8 +1433,8 @@ static void ps_gamma_take(struct nvga_pipe_state *s, const void *txn)
     if (!t)
         return;
     const uint32_t n = nvga_gamma_count(t);
-    // min and max are floats the accessors return in a vector register: read from the table's own copy, checked against
-    // the count (+0x10 buffer, +0x18 its size = 0x10 + count*16; data: count, -, min, max, entries)
+    // the table's own copy (+0x10 buffer, +0x18 its size = 0x10 + count*16; data: count, -, min, max, entries), checked
+    // against the count before any entry is read
     const uint8_t *buf = *(const uint8_t *const *) ((const uint8_t *) t + 0x10);
     const uint64_t size = *(const uint64_t *) ((const uint8_t *) t + 0x18);
     IOLockLock(g_gam.lock);
@@ -1449,7 +1449,10 @@ static void ps_gamma_take(struct nvga_pipe_state *s, const void *txn)
         const uint32_t k = m == n ? i : (uint32_t) ((uint64_t) i * (n - 1) / (m - 1));
         nvga_gamma_entry(t, k, &g_gam.in[i][0], &g_gam.in[i][1], &g_gam.in[i][2]);
     }
-    const uint32_t lo = *(const uint32_t *) (buf + 8), hi = *(const uint32_t *) (buf + 12);
+    // min and max of the table's data are never written: IOPresentment's SetPipeGammaData mallocs the block and fills only
+    // the count and the entries (K1 reinicio6: 14 of 15 tables with garbage there, one applied with a garbage range).
+    // The range is the one AGDC advertises (nvga_gamma_agdc_entry): 0.0 to 1.0.
+    const uint32_t lo = 0x00000000u, hi = 0x3f800000u;
     if (nvga_gamma_to_u16(&g_gam.in[0][0], m, lo, hi, g_gam.lut, NVGA_GAMMA_ENTRIES) != 0) {
         g_gam.bad++;
         IOLockUnlock(g_gam.lock);
