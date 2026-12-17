@@ -328,6 +328,24 @@ int main(int argc, char **argv)
                     check(!bad, [NSString stringWithFormat:@"dylib %s: %u wrong", wn, bad]);
                 }
             }
+            /* refused-capture (auditoría causa 3): the same function without its preloaded library is refused by the
+             * translator; NVGMetal keeps that stage for replay in NVG_REFUSED_DIR (one .job + .air) */
+            const char *rdir = getenv("NVG_REFUSED_DIR");
+            if (dl2 && rdir && *rdir && strcmp(rdir, "0")) {
+                MTLCompileOptions *uo = [MTLCompileOptions new];
+                uo.libraries = @[ dl2 ];
+                id<MTLLibrary> ul = [d newLibraryWithSource:user options:uo error:&err];
+                id<MTLFunction> uf = ul ? [ul newFunctionWithName:@"probe_dyn"] : nil;
+                NSArray *before = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:@(rdir) error:nil] ?: @[];
+                MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+                cd.computeFunction = uf;
+                id<MTLComputePipelineState> pr = uf ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:NULL error:&err] : nil;
+                NSArray *after = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:@(rdir) error:nil] ?: @[];
+                unsigned jobs = 0, airs = 0;
+                for (NSString *f in after) if (![before containsObject:f]) { jobs += [f hasSuffix:@".job"]; airs += [f hasSuffix:@".air"]; }
+                printf("refused-capture: pipeline %s; new records %u .job %u .air\n", pr ? "made (want refused)" : "refused", jobs, airs);
+                check(uf && !pr && jobs == 1 && airs == 1, [NSString stringWithFormat:@"refused-capture: %u .job %u .air", jobs, airs]);
+            }
         }
         {   /* cube-write: a storage cube written by faces (texturecube::write(color, uint2, face)), read back face by face */
             id<MTLComputePipelineState> pc = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_cube_write"] error:&err];
