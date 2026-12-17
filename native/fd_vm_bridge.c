@@ -92,22 +92,23 @@ int nvg_fcntl(int fd,int cmd,...){
     }
     return v;
 }
-#define LIMIT 4096
+#define LIMIT 65536   /* Linux keeps vm.max_map_count (65530) mappings; loops stop at regions_hw */
 #define PAGE 4096u
 struct region {uintptr_t base;size_t length;};
 static struct region regions[LIMIT];
+static int regions_hw;
 static pthread_mutex_t vm_lock=PTHREAD_MUTEX_INITIALIZER;
 /* A guest mapping request this bridge cannot honour is always said on stderr (the first 64), never only as errno. */
 static void vm_note(const char *what,void *p,size_t n,int arg){
     static int said;if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)>=64)return;
-    unsigned live=0;for(int i=0;i<LIMIT;i++)if(regions[i].length)live++;
+    unsigned live=0;for(int i=0;i<regions_hw;i++)if(regions[i].length)live++;
     int e=errno;fprintf(stderr,"%s address=%p bytes=0x%zx arg=%d live_regions=%u\n",what,p,n,arg,live);fflush(stderr);errno=e;
 }
 static size_t rounded(size_t n){return n&&n<=SIZE_MAX-(PAGE-1)?(n+PAGE-1)&~(size_t)(PAGE-1):0;}
 static int tracked(void *p,size_t n,int exact){
     uintptr_t base=(uintptr_t)p;
     if(!n||base%PAGE||base>UINTPTR_MAX-n)return -1;
-    for(int i=0;i<LIMIT;i++){
+    for(int i=0;i<regions_hw;i++){
         struct region *r=&regions[i];
         if(!r->length||base<r->base)continue;
         size_t off=base-r->base;
@@ -180,10 +181,10 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
         return p;
     }
     pthread_mutex_lock(&vm_lock);
-    int i;for(i=0;i<LIMIT&&regions[i].length;i++){}
+    int i;for(i=0;i<regions_hw&&regions[i].length;i++){}
     if(i==LIMIT){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_TABLE_FULL",NULL,n,LIMIT);fail(ENOMEM);return MAP_FAILED;}
     int old=errno;void *p=mmap(hint,n,np,nf,fd,(off_t)off);int e=errno;errno=old;
-    if(p!=MAP_FAILED)regions[i]=(struct region){(uintptr_t)p,n};
+    if(p!=MAP_FAILED){regions[i]=(struct region){(uintptr_t)p,n};if(i>=regions_hw)regions_hw=i+1;}
     pthread_mutex_unlock(&vm_lock);
     if(p==MAP_FAILED){fprintf(stderr,"NVG_VM_MMAP_FAILED length=0x%zx prot=0x%x flags=0x%x fd=%d errno=%d\n",n,prot,flags,fd,e);fail(e);}
     return p;

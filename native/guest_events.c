@@ -491,8 +491,8 @@ int nvg_guest_getsockopt(int fd,int level,int option,void *p,uint32_t *n){
     if(option==4)value=value?err(value):0;   /* pending error as a Linux errno */
     int32_t out=value;memcpy(p,&out,4);*n=4;return 0;
 }
-#define IOV_LIMIT 64
-#define RIGHTS_LIMIT 16
+#define IOV_LIMIT 1024   /* Linux UIO_MAXIOV */
+#define RIGHTS_LIMIT 253   /* Linux SCM_MAX_FD */
 #define CONTROL_SIZE CMSG_SPACE(RIGHTS_LIMIT*sizeof(int))
 union control_buffer {struct cmsghdr align;unsigned char bytes[CONTROL_SIZE];};
 static int iov_native(const struct nvg_msghdr *g,struct iovec *v){

@@ -11,11 +11,12 @@
 #include <limits.h>
 #include <string.h>
 #include <time.h>
-#define LIMIT 4096
+#define LIMIT 65536   /* Linux sets no number of semaphores; loops stop at entries_hw */
 #define GUEST_SIZE 32
 int *nvg_errno_location(void);
 struct entry {void *guest;pthread_cond_t cond;unsigned count,waiters;};
 static struct entry entries[LIMIT];
+static unsigned entries_hw;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int err(int e){
@@ -24,7 +25,7 @@ static int err(int e){
         case EPERM:return 1;case ENOTSUP:return 95;default:return 5;}
 }
 static struct entry *find(void *p){
-    if(p)for(unsigned i=0;i<LIMIT;i++)if(entries[i].guest==p)return &entries[i];
+    if(p)for(unsigned i=0;i<entries_hw;i++)if(entries[i].guest==p)return &entries[i];
     return NULL;
 }
 int nvg_sem_init(void *p,int shared,unsigned value){
@@ -34,7 +35,8 @@ int nvg_sem_init(void *p,int shared,unsigned value){
     int rc=0;struct entry *e=NULL;
     if(find(p))rc=16;
     else{
-        for(unsigned i=0;i<LIMIT;i++)if(!entries[i].guest){e=&entries[i];break;}
+        for(unsigned i=0;i<entries_hw;i++)if(!entries[i].guest){e=&entries[i];break;}
+        if(!e&&entries_hw<LIMIT)e=&entries[entries_hw++];
         if(!e)rc=12;
         else{
             int v=pthread_cond_init(&e->cond,NULL);rc=v?err(v):0;
