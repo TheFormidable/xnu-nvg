@@ -1131,7 +1131,7 @@ int nvg_guest_attach_gpus_fd(int fd,const struct nvg_attach_fd *arg){
 }
 int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     if(!arg)return fail(14);
-    if(arg->offset||arg->linear||(!nvg_worker_map_profile(arg->length,arg->flags)&&
+    if((arg->offset&4095u)||arg->linear||(!nvg_worker_map_profile(arg->length,arg->flags)&&
        !(arg->flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES)&&
        !(arg->flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES)&&
        !(nvg_map_cuda_fixed_flags(arg->flags)&&nvg_worker_map_profile(arg->length,0)))){

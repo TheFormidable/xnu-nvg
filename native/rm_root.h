@@ -156,6 +156,7 @@ static inline int nvg_map_cuda_fixed_flags(uint32_t f){return f==NVG_MAP_FIXED_C
 struct nvg_persistent_map {
     uint64_t linear,address,bytes;
     uint32_t rm_live,io_live,reply_flags,safe_failure,request_flags;
+    uint64_t offset;   /* NVOS33 offset into the memory object (R7) */
 };
 /* NVIDIA NVOS33_FLAGS_MAPPING is an IN/OUT two-bit field (16:15).
  * Input policy stays flags=0; accept only the documented output modes. */
