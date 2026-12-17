@@ -26,7 +26,9 @@
 #include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstIterator.h"
+#include <mutex>
 #include "llvm/IR/InlineAsm.h"
+#include "llvm/Support/ErrorHandling.h"
 #include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/Intrinsics.h"
 #include "llvm/IR/LLVMContext.h"
@@ -3594,7 +3596,20 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 
 // The translation, for the command (io NULL: files) and the library (io: the AIR in memory, every output in memory;
 // argv[1..] the command's options without the input, -o, --glvc or --reflect paths). Each call has its own context.
+// C-024: corrupt AIR must come back as a refusal (NVGMetal: nil + NSError), never end the process. LLVM's bitcode reader
+// reports some malformed records through report_bad_alloc_error (a SmallVector grown to an absurd index: a flipped
+// attribute-group id, test_corrupt) or report_fatal_error, which abort / exit by default; both handlers throw the
+// translation's refusal instead. LLVM is built with unwind tables, so the exception crosses its frames; what they
+// held is released with the call's own LLVMContext.
+static void llvmErrorsRefuse() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    install_bad_alloc_error_handler([](void *, const char *why, bool) { fail("stage", std::string("corrupt AIR (LLVM: ") + (why ? why : "allocation failed") + ")"); });
+    install_fatal_error_handler([](void *, const char *why, bool) { fail("stage", std::string("corrupt AIR (LLVM: ") + (why ? why : "fatal error") + ")"); });
+  });
+}
 static int run(int argc, const char *const *argv, Io *io) {
+  llvmErrorsRefuse();
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   bool linkAuto = false;
   std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1, tablePush = -1; unsigned staticSmpBase = kStaticSmpBase;
@@ -5177,6 +5192,7 @@ static void dropDyldTables(Module &M) {
 }
 extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens,
                              int n, uint8_t **out, size_t *out_len, char **error) {
+  llvmErrorsRefuse();
   if (out) *out = nullptr;
   if (out_len) *out_len = 0;
   if (error) *error = nullptr;
@@ -5256,6 +5272,7 @@ static std::string mdTypeName(const MDNode *n) {
   return "";
 }
 extern "C" char *air2nvvm_visible_reflection(const void *air, size_t air_len, const char *name) {
+  llvmErrorsRefuse();
   if (!air || !air_len || !name) return nullptr;
   try {
     LLVMContext C;
