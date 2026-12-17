@@ -1,0 +1,23 @@
+boot-args antes:   -nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+boot-args después: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+Kernel>Add después:
+ 0 Lilu.kext True
+ 1 AMFIAnchor.kext True   (nuevo)
+ 2 AnchorInjector.kext True   (nuevo)
+ 3 AMFIPass.kext False   (nuevo)   (cambia)
+ 4 AppleALC.kext True
+ 5 AppleMCEReporterDisabler.kext True
+ 6 CtlnaAHCIPort.kext True
+ 7 NVMeFix.kext True
+ 8 RealtekRTL8111.kext True
+ 9 RestrictEvents.kext True
+10 SimpleHDA.kext True
+11 USBToolBox.kext True
+12 UTBMap.kext True
+13 VirtualSMC.kext True
+14 XnuNvgRM.kext True
+15 NVGDisplay.kext True
+16 NVGFramebuffer.kext False
+17 NVGAControl.kext False
+resto NVRAM igual: True
+resto Kernel igual: True
