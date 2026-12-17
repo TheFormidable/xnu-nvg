@@ -1,0 +1,9 @@
+ld: warning: pointer not aligned in '_g_base'+0x1C (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoDecoder-79f42a.o)
+ld: warning: pointer not aligned in '_g_base'+0x24 (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoDecoder-79f42a.o)
+ld: warning: pointer not aligned in '_g_base'+0x2C (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoDecoder-79f42a.o)
+ld: warning: pointer not aligned in '_g_base'+0x34 (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoDecoder-79f42a.o)
+ld: warning: pointer not aligned in '_g_base'+0x1C (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoEncoder-743da9.o)
+ld: warning: pointer not aligned in '_g_base'+0x24 (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoEncoder-743da9.o)
+ld: warning: pointer not aligned in '_g_base'+0x2C (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoEncoder-743da9.o)
+ld: warning: pointer not aligned in '_g_base'+0x34 (/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/NVGVideoEncoder-743da9.o)
+BUILD PASS build/nvgmetal-r8r11/vtplugin/NVGVideoDecoder.bundle

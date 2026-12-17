@@ -1,0 +1,37 @@
+air2nvvm.cpp:3582:137: warning: captured structured bindings are a C++20 extension [-Wc++20-extensions]
+ 3582 |       auto u = [&](unsigned i) { unsigned v = 0; if (i >= f.size() || f[i].getAsInteger(10, v)) fail("stage", "--stage-in: bad item " + item.str()); return v; };
+      |                                                                                                                                         ^
+air2nvvm.cpp:3580:13: note: 'item' declared here
+ 3580 |       auto [item, rest] = r.split(';'); r = rest;
+      |             ^
+air2nvvm.cpp:4547:61: warning: 'insertBefore' is deprecated: Use iterators as instruction positions [-Wdeprecated-declarations]
+ 4547 |               Instruction *ni = ce->getAsInstruction(); ni->insertBefore(ci); ci->replaceUsesOfWith(ce, ni);
+      |                                                             ^
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:214:3: note: 'insertBefore' has been explicitly marked deprecated here
+  214 |   LLVM_DEPRECATED("Use iterators as instruction positions", "")
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+2 warnings generated.
+air2nvvm.cpp:3582:137: warning: captured structured bindings are a C++20 extension [-Wc++20-extensions]
+ 3582 |       auto u = [&](unsigned i) { unsigned v = 0; if (i >= f.size() || f[i].getAsInteger(10, v)) fail("stage", "--stage-in: bad item " + item.str()); return v; };
+      |                                                                                                                                         ^
+air2nvvm.cpp:3580:13: note: 'item' declared here
+ 3580 |       auto [item, rest] = r.split(';'); r = rest;
+      |             ^
+air2nvvm.cpp:4547:61: warning: 'insertBefore' is deprecated: Use iterators as instruction positions [-Wdeprecated-declarations]
+ 4547 |               Instruction *ni = ce->getAsInstruction(); ni->insertBefore(ci); ci->replaceUsesOfWith(ce, ni);
+      |                                                             ^
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:214:3: note: 'insertBefore' has been explicitly marked deprecated here
+  214 |   LLVM_DEPRECATED("Use iterators as instruction positions", "")
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+2 warnings generated.
+AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) b29d1f152cbb571e
+glvc integerOracle 602e93344741b768 differs from the cloud's bee230ff1cb70da5 (LLVM 20.1.8)
+glvc objectMain b70c693801f2f83d differs from the cloud's 3d08362608192f93 (LLVM 20.1.8)
+glvc meshPayload 06a67fdb16652f0e differs from the cloud's 0dc7c1697daedc1b (LLVM 20.1.8)
+AIR2NVVM_FUNCTION_CONSTANT_VECTOR PASS: component vector, reordered vector and scalar splat produce distinct GLVCs

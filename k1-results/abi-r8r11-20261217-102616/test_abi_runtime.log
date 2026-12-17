@@ -1,0 +1,1939 @@
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ab0 class=freed (last freed through nvg_free/nvg_realloc by guest pc 0x10cecd3db, 96 bytes)
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ab0 class=freed (last freed through nvg_free/nvg_realloc by guest pc 0x10cecd3db, 96 bytes)
+NVG_GUEST_HEAP_FATAL op=free size=0 caller=0x10cecbd40 ptr=0x10d368390 class=guest-image (guest code +0x40) (inside a loaded ELF image: static data, never heap)
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ab0 class=freed (last freed through nvg_free/nvg_realloc by guest pc 0x10cecd3db, 96 bytes)
+NVG_GUEST_HEAP_FATAL op=free size=0 caller=0x10cecbd40 ptr=0x10d368390 class=guest-image (guest code +0x40) (inside a loaded ELF image: static data, never heap)
+NVG_GUEST_HEAP_FATAL op=free size=0 caller=0x10cecbd40 ptr=0x10d368390 class=guest-image (guest code +0x40) (inside a loaded ELF image: static data, never heap)
+WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ac0 class=unknown (not the start of any host malloc block: interior pointer, foreign memory or a block freed outside nvg_free)
+NVG_GUEST_HEAP_FATAL op=realloc size=512 caller=0x10cecbf15 ptr=0x7ff62a005ab0 class=freed (last freed through nvg_free/nvg_realloc by guest pc 0x10cecd3db, 96 bytes)
+NVG_GUEST_HEAP_FATAL op=free size=0 caller=0x10cecbd40 ptr=0x10d368390 class=guest-image (guest code +0x40) (inside a loaded ELF image: static data, never heap)
+NVG_GUEST_HEAP_FATAL op=free size=0 caller=0x10cecbd40 ptr=0x10d368390 class=guest-image (guest code +0x40) (inside a loaded ELF image: static data, never heap)
+NVG_GUEST_HEAP_FATAL op=free size=0 caller=0x10cecbd40 ptr=0x7ff62a005ab0 class=freed (last freed through nvg_free/nvg_realloc by guest pc 0x10cecd42b, 48 bytes)
+GUEST_HEAP_PROVENANCE_FIXTURE PASS: unowned pointers stop with a named report (interior, freed, image, double free)
+WORKER_MEMALIGN_FIXTURE PASS: rounded alignment, shared allocator, overflow
+LINUX_ABI_FIXTURE PASS: allocation, overflow, alignment, clocks and thread-local errno
+PTHREAD_DYNAMIC_SYNC_FIXTURE PASS: getters, private-only attributes and try locks
+PTHREAD_MUTEX_FIXTURE PASS: contention, recursive/errorcheck, lifetime, guest bounds
+PTHREAD_COND_RW_FIXTURE PASS: atomic wait, signal, realtime/monotonic timeout, concurrent read/write, lifetime
+NVG_PTHREAD_CPUCLOCK_UNSUPPORTED per_thread_clock_id_not_available
+NVG_PTHREAD_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available
+WORKER_PTHREAD_EXIT_FIXTURE PASS: join value, TLS destructor, abandoned once retry
+WORKER_PTHREAD_PLATFORM_FIXTURE PASS: native self name, clock refusal and CPU mask policy
+PTHREAD_DYNAMIC_THREAD_FIXTURE PASS: equal tokens, attribute getters and detached creation
+PTHREAD_THREAD_FIXTURE PASS: creation, join, detach, once, TLS keys, stack attributes
+NUMERIC sqrt(-1): nan=1 guest_errno=33 flags=0x1
+NUMERIC log(0): negative_inf=1 guest_errno=34 flags=0x4
+NUMERIC exp(10000): inf=1 guest_errno=34 flags=0x2c
+NUMERIC_ABI_FIXTURE PASS: math, fenv, Linux errno, conversions and allocator ownership
+STATFS_ABI_FIXTURE PASS: capacity, flags, Linux layout and error atomicity
+WORKER_XMKNOD_FIXTURE PASS: real FIFO and regular files, version and device refusal
+FILESYSTEM_ABI_FIXTURE PASS: stat layouts, symlinks, directory entries, callbacks, errno and canaries
+WORKER_DEVICE_STAT_FIXTURE PASS: exact virtual nodes, Linux dev_t, no host mknod
+STDIO_ABI_FIXTURE PASS: native variadics, opaque streams, data slots, format refusal, file IO and errno
+ELF_WORKER_DYNAMIC_SCOPE_FIXTURE PASS: global and main handles, exact versions, ambiguous refusal and reset
+ELF_LINK_FIXTURE PASS: namespace, SONAME, version lookup, reference counts, thread errors and C++ destructor order
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x3 flags=0x32 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x5 flags=0x22 fd=-1 offset=0x0
+NVG_VM_UNTRACKED address=0x10195a000 bytes=0x1000 arg=0 live_regions=1
+NVG_VM_UNTRACKED address=0x101959000 bytes=0x1000 arg=1 live_regions=0
+NVG_VM_32BIT_UNAVAILABLE length=0x2000 prot=0x7 flags=0x62: no low 2 GB on Darwin, ENOMEM as Linux
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x0 flags=0x32 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x0 flags=0x32 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+FD_VM_JIT PASS: read-write-execute anonymous pages as MAP_JIT, MAP_32BIT and NVG_VM_EXEC=0 refused
+FD_VM_ABI_FIXTURE PASS: descriptor flags, shared offsets, pipes, mappings, protection and device refusal
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x3 flags=0x32 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x5 flags=0x22 fd=-1 offset=0x0
+NVG_VM_UNTRACKED address=0x106322000 bytes=0x1000 arg=0 live_regions=1
+NVG_VM_UNTRACKED address=0x106321000 bytes=0x1000 arg=1 live_regions=0
+NVG_VM_32BIT_UNAVAILABLE length=0x2000 prot=0x7 flags=0x62: no low 2 GB on Darwin, ENOMEM as Linux
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x0 flags=0x32 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x1000 prot=0x0 flags=0x32 fd=-1 offset=0x0
+NVG_VM_MMAP_REFUSED length=0x2000 prot=0x7 flags=0x22 fd=-1 offset=0x0
+FD_VM_JIT PASS: read-write-execute anonymous pages as MAP_JIT, MAP_32BIT and NVG_VM_EXEC=0 refused
+FD_VM_ABI_FIXTURE PASS: descriptor flags, shared offsets, pipes, mappings, protection and device refusal
+VFD_FIXTURE PASS: aliases, stale tokens, capacity, errors, 4000 concurrent queries and final close
+GUEST_PROC_MAPS_FIXTURE PASS: real mach_vm_region snapshot, sorted, read-only, stack and heap covered
+GUEST_ISATTY_FIXTURE PASS: pipe, virtual control, alias, invalid and closed fd, Linux errno
+GUEST_FD_FIXTURE PASS: isolated integer namespace, mixed descriptors, flags, 2000 concurrent aliases and final close
+WORKER_FALLOCATE_FIXTURE PASS: native reservation and EOF
+WORKER_LOCKF_FIXTURE PASS: real range lock, pin survival, independent alias and close release
+GUEST_FD_IO_FIXTURE PASS: openat, flag translation, dup2 cross-kind, offsets, truncate, pipes and cleanup
+GUEST_CONSUMER_FIXTURE PASS: FILE/DIR ownership, glibc 'e' fopen mode (close-on-exec), guest fileno, fstat, shared mmap, openat and device refusal
+GUEST_EVENT_FIXTURE PASS: UNIX socketpair, send/recv, poll, select, EOF, timeout and control refusal
+GUEST_EVENTFD PASS
+GUEST_MESSAGE_FIXTURE PASS: UNIX bind/connect/accept, iovec, SCM_RIGHTS translation, truncation and device refusal
+GUEST_SEQPACKET PASS: framed SOCK_SEQPACKET (boundaries, empty, truncation, EMSGSIZE, rights, concurrency, EAGAIN, EOF), abstract names (in use, lifetime, stale), accept4, SO_TYPE, SO_PEERCRED
+WORKER_SIGNAL_FIXTURE PASS: translated callback, dispositions, self kill and unsupported flags
+SIGNAL_PPOLL_FIXTURE PASS: Linux signal sets, thread masks, poll timeout, readiness and atomic-mask refusal
+SEMAPHORE_ABI_FIXTURE PASS: 32-byte bounds, counter, concurrent waiters, timeout, cancellation and overflow
+GETTEXT_C_LOCALE_FIXTURE PASS: identity lookup, domain codeset state and stable strings
+STRSIGNAL_FIXTURE PASS: Linux signal numbering and thread-local descriptions
+PATTERN_PRIORITY_FIXTURE PASS: translated Linux flags and host policy limits
+TEXT_TIME_ABI_FIXTURE PASS: C locale, GNU errno text, tokenization, clocks and interrupted sleep
+PATH_ABI_FIXTURE PASS: paths, permissions, symlinks, guest faccessat, temporary files, flock and device refusal
+NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available
+WORKER_SCHED_AFFINITY_FIXTURE PASS: native Linux mask or explicit Darwin refusal
+SYSTEM_ABI_FIXTURE PASS: sysconf, host identity, environment, resource layouts, account lookup and CPU mask count
+GLIBC_C_LOCALE_LAYOUT_FIXTURE PASS: legacy LC_ALL, environment C and 384 ctype slots
+LOCALE_ICONV_ABI_FIXTURE PASS: C locale handles, numeric conversion, multibyte bounds, Unicode conversion and stale handles
+CALENDAR_ABI_FIXTURE PASS: Linux tm layout, native timezone, C locale formatting, wide output and bounds
+RANDOM_ABI_FIXTURE PASS: glibc sequence, seed reset and 4000 concurrent calls
+ELF_DLADDR1_FIXTURE PASS: real symbol record address and link_map prefix
+ELF_INTROSPECTION_FIXTURE PASS: mapped ranges, sized symbols, header enumeration, callback reentry and reset
+NVG_IOCTL fd=3 request=0xc04946d2 rc=-1 guest_errno=25
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=14
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=9
+NVG_IOCTL fd=4 request=0xc04846d2 rc=-1 guest_errno=5
+NVG_IOCTL fd=4 request=0xc04846d2 rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=25
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc04846d2 rc=-1 guest_errno=5
+RM_VERSION_IOCTL_FIXTURE PASS: exact request, typed payload, alias lifetime, refusal and unchanged transport-failure output
+RM_STRICT_VERSION_FIXTURE PASS: actual query, exact match, mismatch reply, refusal and canaries
+NVG_UVM_HANDLE_REFUSED cmd=37 client=0xc1d00001 reason=client
+NVG_IOCTL fd=3 request=0x25 rc=-1 guest_errno=22
+NVG_UVM_HANDLE_REFUSED cmd=25 client=0xc1d00001 reason=client
+NVG_IOCTL fd=3 request=0x19 rc=-1 guest_errno=22
+NVG_UVM_HANDLE_REFUSED cmd=33 client=0x0 reason=client
+NVG_IOCTL fd=3 request=0x21 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0x17 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0x17 rc=-1 guest_errno=14
+NVG_IOCTL fd=3 request=0x30000001 rc=-1 guest_errno=14
+NVG_IOCTL fd=4 request=0x4b rc=-1 guest_errno=14
+NVG_IOCTL fd=4 request=0x30000001 rc=-1 guest_errno=1
+NVG_IOCTL fd=3 request=0x30000001 rc=-1 guest_errno=25
+UVM_FD PASS: /dev/nvidia-uvm absent without the kext (ENODEV); each open bound to its kext number; open, dup, dup2 and close share and release one connection; ioctls pass through with the guest's address and nvidia-uvm's return; a uvmFd is rewritten in a copy; RM handles of no live root refused unsent; UVM_INITIALIZE noted only on NV_OK; serials end with their connection
+UNWIND_BRIDGE SKIP: needs macOS and ld.lld for the ELF fixture
+test_heap_profile: 104 checks, 0 failed
+NVG_IOCTL fd=3 request=0xc00046c8 rc=-1 guest_errno=25
+NVG_IOCTL fd=3 request=0xe44846c8 rc=-1 guest_errno=25
+NVG_IOCTL fd=3 request=0xc04946c8 rc=-1 guest_errno=25
+NVG_IOCTL fd=3 request=0x1c04846c8 rc=-1 guest_errno=25
+NVG_IOCTL fd=3 request=0xc04846c8 rc=-1 guest_errno=14
+NVG_IOCTL fd=3 request=0xc12046c8 rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc12046c8 rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc04846c8 rc=-1 guest_errno=9
+NVG_IOCTL fd=3 request=0xc04846c8 rc=-1 guest_errno=25
+RM_CARD_IOCTL_FIXTURE PASS: Linux card layout, bounded array, real callback, alias and failure atomicity
+NVG_IOCTL fd=4 request=0xc04846d2 rc=-1 guest_errno=25
+NVG_IOCTL fd=4 request=0xc04846c8 rc=-1 guest_errno=25
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=14
+RM_DEVICE_FIXTURE PASS: control/device roles, physical-index callback, alias replacement, refusal and cleanup
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=9
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=14
+NVG_IOCTL fd=3 request=0xc00446c9 rc=-1 guest_errno=25
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=16
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=9
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=14
+NVG_IOCTL fd=3 request=0xc00446c9 rc=-1 guest_errno=25
+NVG_IOCTL fd=5 request=0xc00446c9 rc=-1 guest_errno=5
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=16
+NVG_REGISTER_PROOF_REFUSED card=0 uncertain=0
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_REGISTER_PROOF_REFUSED card=1 uncertain=0
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc23046d7 rc=-1 guest_errno=25
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=14
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=95
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=95
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xffffffff slot=0 count=1 all=0xffffffff
+NVG_COMPUTE_RESERVATION cmd=0x20800145 rc=0 status=0x0
+NVG_COMPUTE_RESERVATION cmd=0x20800145 rc=0 status=0x1f
+NVG_COMPUTE_RESERVATION cmd=0x20800146 rc=0 status=0x0
+NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x0 data=0x7,0x1
+NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=0 status=0x1f data=0x0,0x0
+NVG_CONTROL_INFO_LIST cmd=0x20808159 rc=5 status=0x0 data=0x0,0x0
+NVG_CONTROL_INFO_LIST_REFUSED cmd=0x20808159 word=1 value=0xd
+NVG_CONTROL_INFO_LIST_REFUSED cmd=0x20808159 word=5 value=0x1
+NVG_CONTROL_INFO_LIST_REFUSED cmd=0x20808159 word=2 value=0x3
+NVG_ENCODER_CONTROL cmd=0x20808165 rc=0 status=0x0 in=0x0,0x0 out=0x1,0x0
+NVG_ENCODER_CONTROL cmd=0x20808165 rc=0 status=0x1f in=0x0,0x0 out=0x1,0x0
+NVG_ENCODER_CONTROL cmd=0x20808165 rc=5 status=0x0 in=0x0,0x0 out=0x2,0x0
+NVG_ENCODER_CONTROL cmd=0x20808163 rc=0 status=0x0 in=0x0,0x0 out=0x0,0x0
+NVG_ENCODER_CONTROL cmd=0x20808163 rc=0 status=0x1f in=0x0,0x0 out=0x0,0x0
+NVG_ENCODER_CONTROL_REFUSED cmd=0x20808163 in=0x1,0x0
+NVG_ENCODER_CONTROL cmd=0x20808164 rc=0 status=0x0 in=0x0,0x0 out=0x0,0x0
+NVG_ENCODER_CONTROL cmd=0x20808164 rc=0 status=0x1f in=0x0,0x0 out=0x0,0x0
+NVG_ENCODER_CONTROL_REFUSED cmd=0x20808164 in=0x1,0x0
+NVG_ENCODER_CONTROL cmd=0x2080016c rc=0 status=0x0 in=0x1,0x0 out=0x1,0x64
+NVG_ENCODER_CONTROL cmd=0x2080016c rc=5 status=0x0 in=0x1,0x0 out=0x1,0x65
+NVG_ENCODER_CONTROL_REFUSED cmd=0x2080016c in=0x3,0x0
+NVG_ENCODER_CONTROL cmd=0x2080a006 rc=0 status=0x0 in=0x0,0x1 out=0x0,0x1
+NVG_ENCODER_CONTROL_REFUSED cmd=0x2080a006 in=0x0,0x3
+NVG_UVM_VA_REFUSED client=0x1234 reason=no_initialized_uvm
+NVG_UVM_VA_REFUSED client=0x1234 reason=no_initialized_uvm
+NVG_VA_SECOND_REFUSED client=0x1234 primary_uvm=1 flags=0x0 base=0x6000000
+NVG_VA_SECOND_REFUSED client=0x1234 primary_uvm=1 flags=0x2 base=0x5000000
+NVG_VA_SECOND_REFUSED client=0x1234 primary_uvm=1 flags=0x0 base=0x5000000
+NVG_VA_SECOND client=0x1234 vaspace=0xfade0033 base=0x5000000 size=0x1fffb000000
+NVG_VA_SECOND client=0x1234 vaspace=0xfade0033 base=0x5000000 size=0x1fffb000000
+NVG_CUDA_RESERVE_REFUSED client=0x1234 reason=profile flags=0x4008c415 offset=0x5000000 size=0xfb000000
+NVG_CUDA_RESERVE_REFUSED client=0x1234 reason=profile flags=0x8c415 offset=0x5000000 size=0xfafff000
+NVG_CUDA_RESERVE_REFUSED client=0x1234 reason=vaspace vaspace=0xfade0003
+NVG_CUDA_RESERVE_REFUSED client=0x1234 reason=profile flags=0x8c415 offset=0x5000000 size=0xfb000000
+NVG_CUDA_RESERVE client=0x1234 object=0xfade0035 vaspace=0xfade0033 range=0x5000000-0xffffffff
+NVG_CUDA_RESERVE client=0x1234 object=0xfade0035 vaspace=0xfade0033 range=0x5000000-0xffffffff
+NVG_UVM_HANDLE_REFUSED cmd=25 client=0x1234 object=0xfade0099 kind=1
+NVG_IOCTL fd=6 request=0x19 rc=-1 guest_errno=22
+NVG_UVM_HANDLE_REFUSED cmd=37 client=0x1234 smc_partition=0x5
+NVG_IOCTL fd=6 request=0x25 rc=-1 guest_errno=22
+NVG_UVM_HANDLE_REFUSED cmd=37 client=0x0 smc_partition=0x5
+NVG_IOCTL fd=6 request=0x25 rc=-1 guest_errno=22
+NVG_UVM_HANDLE_REFUSED cmd=37 client=0xc1d0ffff reason=client
+NVG_IOCTL fd=6 request=0x25 rc=-1 guest_errno=22
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000000 offset=0x0 memory=0x2 address=0x0
+NVG_UVM_MAP_RECORD client=0x1234 memory=0x2 base=0x400000000 length=0x200000 offset=0x1000 recorded=0
+NVG_UVM_MAP_RECORD client=0x1234 memory=0x2 base=0x400000000 length=0x200000 offset=0x1000 recorded=1
+NVG_UVM_MAP_RECORD client=0x1234 memory=0x2 base=0x400000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM_MAP_RECORD client=0x1234 memory=0x2 base=0x400000000 length=0x200000 offset=0x0 recorded=1
+NVG_IOCTL fd=6 request=0xc08046d4 rc=-1 guest_errno=22
+NVG_IOCTL fd=6 request=0xc08046d4 rc=-1 guest_errno=22
+NVG_IOCTL fd=6 request=0xc08046d4 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc08046d4 rc=-1 guest_errno=25
+NVG_IOCTL fd=7 request=0xc08046d4 rc=-1 guest_errno=16
+NVG_ALLOC64_REFUSED root=0x1234 parent=0x1234 object=0x5c000001 class=0xcb33 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0x1234 object=0x5c000001 class=0xcb33 params_present=1 rights_present=0 size=8 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c000001 class=0xcb33 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0x1234 object=0x5c000001 class=0xcb33 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade0004 class=0x70 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade0004 class=0x70 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xdead owner=0x1234 memory=0x0 type=0 flags=0x80110 attr=0x0 attr2=0x0 size=0x10000 alignment=0x10000 offset=0x4000000 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xdead ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0x80110 attr=0x0 attr2=0x0 size=0x10000 alignment=0x10000 offset=0x4000001 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0x4000000 size=0x10000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_REFUSED rc=22 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0x42000000 attr2=0x8 size=0x20000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=22
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=22
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x8000000 memory=0x9ac0 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_REFUSED rc=22 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x2 type=0 flags=0x400d attr=0x42000000 attr2=0x8 size=0x40000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=22
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=22
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x9000000 memory=0x9ac1 address=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x1 offset=0x0 length=0x20000 flags=0x38 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x1 offset=0x0 length=0x20000 flags=0x30 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x1 offset=0x0 length=0x20000 flags=0x130 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x18
+NVG_HEAP_FREE_PINNED object=0x1 reason=dma dependency=0x9ac0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0xa2000000 attr2=0x8 size=0x20000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0x22800000 attr2=0x4 size=0x2100 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x3000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0xa2800000 attr2=0x8 size=0x4000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0x2a000000 attr2=0x4 size=0x1000000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0x4a000000 attr2=0x4 size=0x1000000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x1 type=0 flags=0x400d attr=0x4a000000 attr2=0x4 size=0x6000000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x6000000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=2 reason=range vaspace=0xfade0003 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0000 attr=0xaa800000 attr2=0x9 size=0x20000 alignment=0x0 offset=0x0 limit=0x0 begin=0x4000000 end=0xffffffffffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=2 reason=other_vaspace vaspace=0x89ab va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x89ab owner=0x1234 memory=0x0 type=0 flags=0xa0000 attr=0xaa800000 attr2=0x9 size=0x20000 alignment=0x0 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x89ab ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x8000000 memory=0x9ac0 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0000 attr=0x4a800000 attr2=0x4 size=0x4000 alignment=0x0 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0000 attr=0x2a800000 attr2=0x4 size=0x4800 alignment=0x0 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0xd000000 memory=0x9ac8 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x40000000 memory=0x9acb address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xc000000 memory=0x9aca address=0x0
+NVG_MEM_PAGE_SIZE_NATIVE rc=0 status=0x0 page=0x10000
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=77 plane=0x0 size=0x4000 granted=0x10000 block=0x9
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_WORKER_DMA_PROFILE_REFUSED flags=0x0 flags2=0x0 kind=0x0 length=0x2000 virt=0x10000 phys=0x10000
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9aca memory=0x7777 offset=0x0 length=0x2000 flags=0x0 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_DMA_PROFILE_REFUSED flags=0x10 flags2=0x0 kind=0x0 length=0x4000 virt=0x10000 phys=0x10000
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9aca memory=0x7777 offset=0x0 length=0x4000 flags=0x10 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_DMA_PROFILE_REFUSED flags=0x0 flags2=0x0 kind=0x0 length=0x4000 virt=0x10000 phys=0x10000
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9aca memory=0x9acb offset=0x0 length=0x4000 flags=0x0 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x0
+NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x10000 offset=0x16000000 memory=0x9acc address=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9acc memory=0x7777 offset=0x0 length=0x4000 flags=0x0 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9acc memory=0x7777 offset=0x0 length=0x2000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x8 offset=0x16000000 phys_offset=0x0
+NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x10000 offset=0x17000000 memory=0x9acd address=0x0
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x8 offset=0x17000000 phys_offset=0x0
+NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x10000 offset=0x16000000 memory=0x9acc address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x1 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x100000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x100000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x11000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x10000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x0 memory=0x2 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x8e8e type=0 flags=0x84105 attr=0x1a800000 attr2=0x10 size=0x30000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=field vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x8e8e type=0 flags=0x4105 attr=0x1a800000 attr2=0x10 size=0x30000 alignment=0x10000 offset=0x1000 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x30000 offset=0x0 memory=0x8e8e address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x18
+NVG_HEAP_FREE_PINNED object=0x1 reason=dma dependency=0x9ac0
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x2 flags=0x0 dma_offset=0x8000000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0000 attr=0xaa800000 attr2=0x6 size=0x100000 alignment=0x0 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x100000 offset=0x8000000 memory=0x9ac3 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac4 type=0 flags=0x40ac10d attr=0x9000000 attr2=0x4 size=0x2000000 alignment=0x1000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac4 type=0 flags=0x40ac10d attr=0x9000000 attr2=0x4 size=0x100010000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=3 reason=other_vaspace vaspace=0x89ab va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x89ab owner=0x474c0000 memory=0x9ac4 type=0 flags=0x40ac10d attr=0x9000000 attr2=0x4 size=0x2000000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x89ab ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=22 kind=3 reason=name_in_use vaspace=0xfade0003 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=22 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0xfade0001 type=0 flags=0x40ac10d attr=0x9000000 attr2=0x4 size=0x2000000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=22
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=22
+NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x2000000 offset=0x10000000 memory=0x9ac4 address=0x0
+NVG_HEAP_EXTRA_REFUSED rc=22 kind=3 reason=name_in_use vaspace=0xfade0003 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=22 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac4 type=0 flags=0x40ac10d attr=0x9000000 attr2=0x4 size=0x2000000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=22
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=22
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x2 address=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x20000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0x10008000 size=0x20000
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0x10000800 size=0x10000
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0x11ff0000 size=0x20000
+NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x9ac4 memory=0x0 flags=0x0 offset=0xfff0000 size=0x20000 reservation=0x10000000+0x2000000
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x0 flags=0x0 dma_offset=0xfff0000 size=0x20000 errno=95
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x9ac4 memory=0x0 flags=0x0 offset=0x12000000 size=0x20000 reservation=0x10000000+0x2000000
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x0 flags=0x0 dma_offset=0x12000000 size=0x20000 errno=95
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x9ac4 memory=0x0 flags=0x0 offset=0x10010000 size=0xffffffffffffffff reservation=0x10000000+0x2000000
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x0 flags=0x0 dma_offset=0x10010000 size=0xffffffffffffffff errno=95
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x9ac4 memory=0x0 flags=0x1 offset=0x10010000 size=0x20000 reservation=0x10000000+0x2000000
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x0 flags=0x1 dma_offset=0x10010000 size=0x20000 errno=95
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x9ac4 memory=0x2 flags=0x0 offset=0x10010000 size=0x20000 reservation=0x10000000+0x2000000
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 flags=0x0 dma_offset=0x10010000 size=0x20000 errno=95
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0x10010000 size=0x20000
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0100 attr=0xaa800000 attr2=0x5 size=0x10000 alignment=0x200 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xb000000 memory=0x9ac5 address=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x28 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x8000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x10000000 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x108 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x308 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_MAP_ROLLBACK rc=0 status=0x0 offset=0x10001000 bytes=0x10000 undone=1
+NVG_WORKER_SPARSE_MAP_NATIVE rc=5 status=0x0 bytes=0x10000 flags=0x8 offset=0x10001000
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=5
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=5
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0x10000000 phys_offset=0x0
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x0 flags=0x0 dma_offset=0x10000800 size=0x10000 errno=16
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=16
+NVG_HEAP_FREE_PINNED object=0x2 reason=sparse dependency=0x9ac4
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x8008 flags2=0x0 kind=0x0 dma_offset=0x10000000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x0 length=0x10000 flags=0x8008 flags2=0x0 kind=0x0 dma_offset=0x12000000 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8008 offset=0x10020000 phys_offset=0x0
+NVG_WORKER_SPARSE_UNBIND_NATIVE rc=0 status=0x0 offset=0x10020000 (range)
+NVG_WORKER_SPARSE_RANGE_UNBOUND binds=1 offset=0x10010000 size=0x20000
+NVG_WORKER_SPARSE_UNMAP_NATIVE rc=0 status=0x0 offset=0x10010000 size=0x20000
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x3 flags=0x0 dma_offset=0x10000000 size=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_UNBIND_NATIVE rc=0 status=0x0 offset=0x10000000
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x18000 length=0x10000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x40000 length=0x10000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0x30000 length=0x20000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac4 memory=0x2 offset=0xffffffffffff0000 length=0x10000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x8 offset=0x10000000 phys_offset=0x10000
+NVG_WORKER_SPARSE_MAP_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x8008 offset=0x10020000 phys_offset=0x20000
+NVG_HEAP_FREE_PINNED object=0x2 reason=sparse dependency=0x9ac4
+NVG_WORKER_SPARSE_UNBIND_NATIVE rc=0 status=0x0 offset=0x10000000
+NVG_WORKER_SPARSE_UNBIND_NATIVE rc=0 status=0x0 offset=0x10020000
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac6 type=0 flags=0x40ac10d attr=0x11000000 attr2=0x4 size=0x20000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x20000 offset=0x12000000 memory=0x9ac6 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0x9020074 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0x9020064 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=4 reason=extent vaspace=0xfade0003 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0x9020004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=40000 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=4 reason=extent vaspace=0xfade0003 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0x9020004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=3 reason=extent vaspace=0xfade0003 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=0 flags=0x40ac10d attr=0x9000000 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=1 flags=0x40ac10d attr=0x1160074 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=1 flags=0x40ac10d attr=0x1160044 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x400000 offset=0x14000000 memory=0x9ac7 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x400000 offset=0x14000000 memory=0x9ac7 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x400000 offset=0x14000000 memory=0x9ac7 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0xa00000 offset=0x14000000 memory=0x9ac7 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x400000 offset=0x14000000 memory=0x9ac7 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0xa2020034 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0xa2022004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0xa3820004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0x2020004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=2 flags=0x40ac10d attr=0xa6020004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x474c0000 memory=0x9ac7 type=1 flags=0x40ac10d attr=0xa2160004 attr2=0x4 size=0x400000 alignment=0x10000 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=1024 height=1024 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x10000 offset=0x15000000 memory=0x9ac7 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x10000 offset=0x15000000 memory=0x9ac7 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=4 rc=0 status=0x0 size=0x10000 offset=0x15000000 memory=0x9ac7 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x3 type=0 flags=0x1400d attr=0x0 attr2=0x4 size=0x80000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x0 memory=0x3 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0xa000000 memory=0x9ac2 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0100 attr=0x2a800000 attr2=0x9 size=0x10000 alignment=0x100 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0xfade0003 owner=0x1234 memory=0x0 type=0 flags=0xa0100 attr=0x2a800000 attr2=0x9 size=0x10000 alignment=0x300 offset=0x0 limit=0x0 begin=0x4000000 end=0xdfffffffff address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0xfade0003 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0xc000000 memory=0x9ac7 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x3 type=0 flags=0x1400d attr=0x0 attr2=0x4 size=0x200 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200 offset=0x0 memory=0x3 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x78000 offset=0x0 memory=0x3 address=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x3 type=0 flags=0x1c00d attr=0x0 attr2=0x4 size=0x78000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0xfffffffffffffffe address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x78000 offset=0x0 memory=0x3 address=0x0
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x12 duration=4294967295 kind=cuda-until-clear
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x10 duration=0 kind=clear
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x12 duration=4294967295 kind=cuda-until-clear
+NVG_WATCHDOG_NATIVE cmd=0x2080220b rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x2080220c rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x20802210 rc=0 status=0x0
+NVG_WATCHDOG_NATIVE cmd=0x2080220c rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50000 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801c02 rc=0 status=0x0
+NVG_VIDEO_CAPS_NATIVE cmd=0x801b02 rc=0 status=0x0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x2 type=0 flags=0x400d attr=0x42000000 attr2=0x8 size=0x40010000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000000 offset=0x0 memory=0x2 address=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=64 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMLOCAL_REFUSED reason=fields_alloc_size_cannot_carry
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x1 numa=0
+NVG_MEMLOCAL_REFUSED reason=fields_alloc_size_cannot_carry
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x1 tag=0x0 numa=0
+NVG_MEMLOCAL_REFUSED reason=fields_alloc_size_cannot_carry
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x2000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMLOCAL_REFUSED reason=location_or_virtual_not_this_class
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0x8000d width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMLOCAL_REFUSED reason=location_or_virtual_not_this_class
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x1000000 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMLOCAL_REFUSED reason=fields_alloc_size_cannot_carry
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x8 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c0c address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x1f memory=0x5c0c size=0x200000 offset=0x0 attr=0x0 attr2=0x8
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=64 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x1 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0002 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_REFUSED rc=22 root=0x1234 parent=0xfade0002 va=0x0 owner=0x474c0000 memory=0x5c0c type=0 flags=0x400d attr=0x0 attr2=0x4 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMLOCAL_RESULT rc=-1 errno=22 status=0x0 memory=0x5c0c size=0x200000 offset=0x0 attr=0x0 attr2=0x4
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0002 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x30000000 memory=0x5c0c address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c0c size=0x200000 offset=0x30000000 attr=0x800000 attr2=0x4
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0c owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_REFUSED rc=22 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x5c0c type=0 flags=0x400d attr=0x0 attr2=0x4 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMLOCAL_RESULT rc=-1 errno=22 status=0x0 memory=0x5c0c size=0x200000 offset=0x0 attr=0x0 attr2=0x4
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0c class=0x40 params_present=1 rights_present=0 size=128 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x474c0000 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=profile_owner vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x5c0d type=0 flags=0x1c101 attr=0x18000000 attr2=0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMLOCAL_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0d size=0x200000 offset=0x0 attr=0x18000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0d class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x1234 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x100000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x100000 offset=0x0 memory=0x5c0d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x1f memory=0x5c0d size=0x100000 offset=0x0 attr=0x18000000 attr2=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x1234 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x10000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c0d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x1f memory=0x5c0d size=0x200000 offset=0x0 attr=0x18000000 attr2=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x1234 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c0d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x1f memory=0x5c0d size=0x200000 offset=0x0 attr=0x18000000 attr2=0x4
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x1234 type=0 flags=0x1c100 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c0d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x1f memory=0x5c0d size=0x200000 offset=0x0 attr=0x18000000 attr2=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x1234 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x40000000 memory=0x5c0d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c0d size=0x200000 offset=0x40000000 attr=0x19000000 attr2=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x2 owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x0 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMSYS_REFUSED reason=location_or_virtual_not_this_class
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x2 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x2 owner=0x474c0000 type=0 flags=0x8000d width=0 height=0 pitch=0 attr=0x42000000 attr2=0x8 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x4000000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMSYS_REFUSED reason=location_or_virtual_not_this_class
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x2 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x2 owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x42000000 attr2=0x9 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x4000000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x4000000 offset=0x0 memory=0x2 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x2 size=0x4000000 offset=0x0 attr=0x42000000 attr2=0x9
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x2 owner=0x474c0000 type=0 flags=0xd width=0 height=0 pitch=0 attr=0x42000000 attr2=0x8 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x4000000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000000 offset=0x0 memory=0x2 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x2 size=0x4000000 offset=0x0 attr=0x42000000 attr2=0x8
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x474c0000 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=profile_owner vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x474c0000 memory=0x5c0e type=0 flags=0xc001 attr=0x5a000000 attr2=0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0e size=0x2900000 offset=0x0 attr=0x5a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0e class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900800 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x2900800 offset=0x0 memory=0x5c0e address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c0e size=0x2900800 offset=0x0 attr=0x5a000000 attr2=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x1a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x2900000 offset=0x0 memory=0x5c0e address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c0e size=0x2900000 offset=0x0 attr=0x1a000000 attr2=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x2900000 offset=0x0 memory=0x5c0e address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c0e size=0x2900000 offset=0x0 attr=0x5a000000 attr2=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x2900000 offset=0x0 memory=0x5c0e address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c0e size=0x2900000 offset=0x0 attr=0x5a000000 attr2=0x4
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x58000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_MEMSYS_REFUSED reason=location_or_virtual_not_this_class
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0e class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x2900000 offset=0x0 memory=0x5c0e address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c0e size=0x2900000 offset=0x0 attr=0x5a000000 attr2=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0x1234 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=notifier_device vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x1234 memory=0x5c0f type=13 flags=0xc001 attr=0x3a000000 attr2=0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0f size=0x1000 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=profile_owner vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0xfade0001 memory=0x5c0f type=0 flags=0xc001 attr=0x3a000000 attr2=0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0f size=0x1000 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=7 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0xfade0001 memory=0x5c0f type=7 flags=0xc001 attr=0x3a000000 attr2=0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0f size=0x1000 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1800 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0xfade0001 memory=0x5c0f type=13 flags=0xc001 attr=0x3a000000 attr2=0x0 size=0x1800 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0f size=0x1800 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x20000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0xfade0001 memory=0x5c0f type=13 flags=0xc001 attr=0x3a000000 attr2=0x0 size=0x20000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0f size=0x20000 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=type_attr vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0xfade0001 memory=0x5c0f type=13 flags=0xc001 attr=0x5a000000 attr2=0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c0f size=0x1000 offset=0x0 attr=0x5a000000 attr2=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c0f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c0f address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c0f size=0x1000 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0xfade0001 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_REFUSED rc=95 kind=1 reason=profile_owner vaspace=0x0 va_guest=0xfade0003 va_native=yes legacy_native=yes va_base=0x100000 va_limit=0x1ffffffffffffff
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0xfade0001 memory=0x5c10 type=0 flags=0xc001 attr=0x3a000000 attr2=0x4 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x4
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c10 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x2 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c10 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x2
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x8 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c10 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x8
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=7 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x1234 memory=0x5c10 type=7 flags=0xc001 attr=0x3a000000 attr2=0x4 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_MEMSYS_RESULT rc=-1 errno=95 status=0x0 memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x4
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0x5c10 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200800 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200800 offset=0x0 memory=0x5c10 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c10 size=0x200800 offset=0x0 attr=0x3a000000 attr2=0x4
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x1f size=0x200000 offset=0x0 memory=0x5c10 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x1f memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x4
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0 memory=0x5c10 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x4
+NVG_TSG_REFUSED client=0x1234 parent=0xfade0001 object=0xcef80000 reason=params rc=95 error=0x0 ecc=0x0 vaspace=0x89ab engine=0x1 vgpu=0 reserved=0x0 reserved2=0x0 internal_flags=0x0 own_va=0xfade0003 second_va=0xfade0033
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xcef80000 class=0xa06c params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_TSG_REFUSED client=0x1234 parent=0xfade0001 object=0xcef80000 reason=params rc=95 error=0x0 ecc=0x0 vaspace=0x0 engine=0x1 vgpu=0 reserved=0x0 reserved2=0x0 internal_flags=0x0 own_va=0xfade0003 second_va=0xfade0033
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xcef80000 class=0xa06c params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_TSG_REFUSED client=0x1234 parent=0xfade0001 object=0xcef80000 reason=prerequisite rc=22 root=1 access=1 numa=1 subdevice=1 va=1 tsg_known=1 device=1 name_used=1
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xcef80000 class=0xa06c params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_CTXSHARE_REFUSED vaspace=0x89ab flags=0x0 subctx=0 reserved=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xcef80000 object=0xcef90000 class=0x9067 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_TSG_REFUSED client=0x1234 parent=0xfade0001 object=0xcef80000 reason=params rc=95 error=0x0 ecc=0x0 vaspace=0xfade0003 engine=0xe vgpu=0 reserved=0x0 reserved2=0x0 internal_flags=0x0 own_va=0xfade0003 second_va=0xfade0033
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xcef80000 class=0xa06c params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_TSG_REFUSED client=0x1234 parent=0xfade0001 object=0xcef80000 reason=params rc=95 error=0x0 ecc=0x0 vaspace=0xfade0003 engine=0x5 vgpu=0 reserved=0x0 reserved2=0x0 internal_flags=0x0 own_va=0xfade0003 second_va=0xfade0033
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xcef80000 class=0xa06c params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0xd
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+RM_REGISTER_FIXTURE PASS: typed fd translation, duplicate refusal, retained control, alias cleanup and ambiguous error lifetime
+RM_UVM_EXTERNAL_RECORD_FIXTURE PASS: UVM external range and map recorded only inside a range, per client, unmap/free/heap free drop them
+RM_UVM_VASPACE_FIXTURE PASS: IS_EXTERNALLY_OWNED|ENABLE_PAGE_FAULTING at 0x1000 only with an initialized UVM connection; VA, client and MIG handles translated or refused unsent; guest handle kept
+RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC, CPU, build version, same-process share policy and confidential-compute query object, bounded root ownership
+RM_WORKER_MULTI_HEAP_DMA_FIXTURE PASS: native typed bind, exact ownership, pinned physical object and unbind
+RM_WORKER_HOSTPTR_CACHED_VA_FIXTURE PASS: 0xa0000 VA with attr 0x2a800000 attr2 4 (16 KiB), WRITE_COMBINE and partial pages refused
+RM_WORKER_GL_FIXTURE PASS: GL image, its page size (own memory only), the VA of an import and the surface mapped into it
+RM_WORKER_GENERIC_HEAP_FIXTURE PASS: unlisted physical allocation to RM as asked, VIRTUAL/fixed offset kept out, free
+RM_WORKER_ICD_ALIGNED_64K_FIXTURE PASS: map-not-required 0xc10d 64KiB-aligned profile, size and alignment refusal
+RM_WORKER_ICD_SYSMEM_ATTR2_FIXTURE PASS: 0xa2000000/0xa2800000 attr2 4 profiles (1MiB, 16KiB), attr2 5 refused, owned free
+RM_WORKER_ICD_SPARSE_PHYS_OFFSET_FIXTURE PASS: a 64 KiB-granular range of the physical memory (depth@128 and msaa-8 forms) binds and unbinds; off-grid, at or past the end, overflow refused
+RM_WORKER_ICD_SPARSE_BIND_FIXTURE PASS: whole owned memory into sparse reservation, RM/fixed offsets in range, overlap and flag refusal, 4KB/BOTH page size refused, misaligned RM reply rolled back with root still usable, pinned memory, exact unbind, ranged teardown unmap of whole binds
+RM_WORKER_ICD_ALIGNED_VA_FIXTURE PASS: 64KiB-aligned 0xaa800000/attr2 5 VA in owned range, 512-byte variant refused
+RM_WORKER_ICD_SPARSE_UNMAP_FIXTURE PASS: no-memory range over the reservation's own mappings as RM takes it (off-grid, the ICD's depth form, tail past the end), start outside, overflow, flags, memory and a cut bind refused
+RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free
+RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; multisample DEPTH 2/4/8; a system-memory color image (0xa2020004); virtual/6-sample, over-limit or lone extent and untyped extent refused; free
+RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free
+RM_WORKER_ICD_LOCAL_ARENA_FIXTURE PASS: full-range sentinel, 512KiB and 512-byte fallback, virtual alignment and ordered free
+RM_WORKER_ICD_VIRTUAL_ARENA_FIXTURE PASS: exact range, owned VA, native reservation, DMA bind and ordered free
+RM_WORKER_CONTEXT_PROPERTIES_FIXTURE PASS: native context size/alignment, selector bounds and device ownership
+RM_WORKER_VIDEO_WATCHDOG_FIXTURE PASS: native decoder and encoder caps, bounded nested copy, watchdog pair
+RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal; gated CUDA until-clear boost, CLEAR, and CLEAR before subdevice free
+RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte/16KiB profiles, full range sentinel and free
+RM_WORKER_LARGE_HEAP_FIXTURE PASS: 64 MiB native callback and hard ceiling refusal
+RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 and 0x3e (by LOCATION, as RM) as RM's ALLOC_SIZE, libcuda's 2 MiB client-owned VIDMEM, 41 MiB WC sysmem, 2 MiB cached sysmem and Device-owned notifier page, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free
+RM_WORKER_SECOND_VA_TSG_FIXTURE PASS: TSG and subcontext on the second VA as its native handle, VA kept until they go
+RM_WORKER_ICD_CTXSHARE_FIXTURE PASS: TSG and VA ownership, native context creation, child-first free
+RM_WORKER_ICD_TSG_FIXTURE PASS: owned class and VA translation, duplicate refusal and free
+RM_WORKER_MULTI_HEAP_FIXTURE PASS: twNVG_SHARED_DEVICE_NATIVE client=0x1235 share=0x1234 native_object=0x6789
+NVG_OBSERVED_DEVICE_NATIVE client=0x1235 native_object=0x6789
+NVG_CONTROL_GENERIC cmd=0x2080014a object=0xbeef0004 native=0x789a size=268 rc=0 status=0x1f
+NVG_CONTROL_GENERIC cmd=0x2080014a object=0xbeef0004 native=0x789a size=268 rc=0 status=0x1f
+NVG_CONTROL_GENERIC cmd=0x2080182a object=0xbeef0004 native=0x789a size=112 rc=0 status=0x1f
+NVG_CONTROL_GENERIC cmd=0x2080182a object=0xbeef0004 native=0x789a size=112 rc=0 status=0x1f
+NVG_ALLOC64_REFUSED root=0x1235 parent=0xbeef0003 object=0xbeef0004 class=0x73 params_present=0 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC64_REFUSED root=0x1235 parent=0xbeef0003 object=0xbeef0005 class=0x73 params_present=0 rights_present=0 size=0 flags=0x0 errno=16
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=16
+NVG_BINAPI_NATIVE cmd=0x20810107 size=2 rc=0 status=0x0
+NVG_ALLOC64_REFUSED root=0x1235 parent=0xbeef0004 object=0xbeef2082 class=0x2081 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc01c4634 rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc01c4634 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc01c4634 rc=-1 guest_errno=16
+NVG_BUS_INFO_INDEX_REFUSED slot=1 index=0x20 count=2
+NVG_LCE_SHIM_REFUSED engine=0x13
+NVG_EXTENDED_QUERY_REJECT cmd=0x20801230 native_cmd=0x20801230 rc=5 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20803801 object=0xbeef0004 native=0x789a size=1928 rc=0 status=0x1f
+NVG_CONTROL_GENERIC cmd=0x20803801 object=0xbeef0004 native=0x789a size=1928 rc=0 status=0x1f
+NVG_ALLOC64_REFUSED root=0x1235 parent=0xbeef0004 object=0xbeef1000 class=0xc661 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x100002
+NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x10000
+NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x20000
+NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x100
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_ENTRY_NATIVE type=1 index=3 valid=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=1 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_SET_NATIVE type=1 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=2 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_SET_NATIVE type=2 rc=0 status=0x0
+NVG_ZBC_RANGE_NATIVE type=3 rc=0 status=0x0 start=1 end=15
+NVG_ZBC_SET_NATIVE type=3 rc=0 status=0x0
+NVG_ALLOC64_REFUSED root=0x1235 parent=0xbeef0004 object=0xbeef1004 class=0x9096 params_present=0 rights_present=0 size=0 flags=0x0 errno=28
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=28
+NVG_MAP_PREPARE_REFUSED where=profile object=0xbeef1000 length=0xfff offset=0x0 flags=0x0 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_HEAP_REFUSED rc=95 root=0x1234 parent=0xfade0001 va=0x0 owner=0x1234 memory=0x0 type=0 flags=0x8000 attr=0xa000000 attr2=0x0 size=0x2000 alignment=0x0 offset=0x0 limit=0x0 begin=0x0 end=0x0 address_present=0 numa=0 format=0x0 compr=0x0 zcull=0x0 stride=0x0 width=0 height=0 ctag=0x0
+NVG_HEAP32_REFUSED function=2 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d05 size=24 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_EXPORT_FD_REFUSED root=1 attach_pinned=1 card=1/1 same_gpu=1 device=0xfade0001 parent=0xfade0001 object=0x89ab source=unknown
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d05 size=24 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d05 size=24 errno=25
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=25
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d05 size=24 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_EXPORT_FD_NATIVE object=0x9abc size=0x0 map_bytes=0x0
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d05 size=24 errno=16
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=16
+NVG_HEAP32_REFUSED function=3 root=0x1234 parent=0xfade0001 va=0x0 ivc=0 errno=22
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d06 size=20 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d06 size=20 errno=25
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=25
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d06 size=20 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_SURFACE_GRANT rc=0 status=0x0 surface=77 plane=0x0 size=0x7e9000 granted=0x7f0000 block=0x9
+NVG_SURFACE_DUP rc=0 status=0x0
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d06 size=20 errno=16
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=16
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d06 size=20 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_SURFACE_GRANT rc=0 status=0x80000003 surface=78 plane=0x0 size=0x7e9000 granted=0x7e9000 block=0x0
+NVG_CONTROL_REFUSED client=0x1234 object=0x1234 cmd=0x3d06 size=20 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_PERF_BOOST_CLEAR rc=0 status=0x0 client=0x1234
+NVG_HEAP32_REFUSED function=0 root=0x0 parent=0x0 va=0x0 ivc=0 errno=95
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc01c4634 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc0b8464a rc=-1 guest_errno=14
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_REGISTER_PROOF_REFUSED card=0 uncertain=0
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_REGISTER_PROOF_REFUSED card=1 uncertain=0
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=5
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc23046d7 rc=-1 guest_errno=25
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=14
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc23046d7 rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_REGISTER_PROOF_REFUSED card=1 uncertain=0
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_REGISTER_PROOF_REFUSED card=1 uncertain=0
+NVG_IOCTL fd=4 request=0xc00446c9 rc=-1 guest_errno=22
+NVG_OBSERVED_DEVICE_NATIVE client=0x1234 native_object=0x6789
+NVG_ADVANCED_DEVICE_NATIVE client=0x1234 native_object=0x6789 va_size=0x10000000000
+NVG_IOCTL fd=3 request=0xc0384627 rc=-1 guest_errno=25
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=95
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=22
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=95
+NVG_LEGACY_FB_NATIVE rc=0 status=0x56 limit=0xffffffff
+NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1dfffffff
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=16
+NVG_SYSMEM_RESULT rc=-1 object=0x3e3e flags=0x2010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=3 request=0xc0384627 rc=-1 guest_errno=25
+NVG_SYSMEM_RESULT rc=-1 object=0x3e3e flags=0x2210 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=95
+NVG_SYSMEM_RESULT rc=-1 object=0x3e3e flags=0x12010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=95
+NVG_SYSMEM_RESULT rc=-1 object=0x3e3e flags=0x2010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=22
+NVG_SYSMEM_NATIVE rc=0 status=0x56 flags=0x40002010 limit=0xfff
+NVG_SYSMEM_RESULT rc=0 object=0x3e3e flags=0x2010 limit=0xfff mapped=0 status=0x56
+NVG_SYSMEM_NATIVE rc=0 status=0x0 flags=0x40002010 limit=0xfff
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=device
+NVG_SYSMEM_RESULT rc=0 object=0x3e3e flags=0x2010 limit=0xfff mapped=1 status=0x0
+NVG_SYSMEM_RESULT rc=-1 object=0x3e3e flags=0x1010 limit=0xfff mapped=1 status=0x0
+NVG_IOCTL fd=4 request=0xc0384627 rc=-1 guest_errno=22
+NVG_MAP_RETIRE_UNHELD address=0x108d81000 bytes=0x1000 table_full=0
+NVG_SYSMEM_NATIVE rc=0 status=0x0 flags=0x40001010 limit=0xfff
+NVG_SYSMEM_RESULT rc=0 object=0x3e3e flags=0x40001010 limit=0xfff mapped=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800abc object=0xbeef0004 native=0x789a size=12 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800abc object=0x7e7e7e native=0x0 size=12 rc=22 status=0xffffffff
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade0004 class=0x4 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC_GENERIC class=0x4 parent=0x7e7e7e native_parent=0x0 object=0xfade0004 native=0x0 size=8 rc=22 status=0xffffffff
+NVG_ALLOC64_REFUSED root=0x1234 parent=0x7e7e7e object=0xfade0004 class=0x4 params_present=1 rights_present=0 size=8 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC_GENERIC class=0x4 parent=0xbeef0004 native_parent=0x789a object=0xfade0004 native=0xbee0a004 size=8 rc=0 status=0x0
+NVG_ALLOC_GENERIC class=0x4 parent=0xbeef0004 native_parent=0x789a object=0xfade0004 native=0x0 size=8 rc=22 status=0xffffffff
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade0004 class=0x4 params_present=1 rights_present=0 size=8 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade0071 class=0x71 params_present=1 rights_present=0 size=8 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CONTROL_GENERIC cmd=0x40101 object=0xfade0004 native=0xbee0a004 size=12 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x40101 object=0xfade0004 native=0x0 size=12 rc=22 status=0xffffffff
+NVG_MAP_PREPARE_REFUSED where=runtime object=0xbeefc360 length=0x1000 flags=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=runtime object=0xbeefc360 length=0x10000 flags=0x0 rc=16
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=16
+NVG_PERSISTENT_MAP_PREPARE rc=5 status=0x0 rm=0 io=0 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_PREPARE_REFUSED where=runtime object=0xbeefc360 length=0x10000 flags=0x0 rc=5
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=5
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+NVG_IOCTL fd=3 request=0xc028465e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_PREPARE_REFUSED where=profile object=0xbeefc660 length=0x1000 offset=0x0 flags=0x80002 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=profile object=0xbeefc660 length=0x10000 offset=0x0 flags=0x80001 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x80002 hdevice=subdevice
+NVG_IOCTL fd=3 request=0xc028465e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_IOCTL fd=3 request=0xc020464f rc=-1 guest_errno=95
+NVG_MAP_RETIRE_UNHELD address=0x108d83000 bytes=0x10000 table_full=0
+NVG_MAP_PREPARE_REFUSED where=fd object=0xbeef00de length=0xc70 flags=0x1 rc=25
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=25
+NVG_MAP_PREPARE_REFUSED where=profile object=0xbeef00de length=0x1000 offset=0x0 flags=0x80001 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x80001 hdevice=subdevice
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=4 status=0x0
+NVG_OS_EVENT_REFUSED op=alloc fd=5 errno=22
+NVG_IOCTL fd=5 request=0xc01046ce rc=-1 guest_errno=22
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0xdead device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_ROOT_REFUSED client=0xdead device=0xfade0001 root=0 uncertain=-1 access=-1 device_native=0x0 device_guest=0x0
+NVG_OS_EVENT_REFUSED op=alloc fd=5 errno=22
+NVG_IOCTL fd=5 request=0xc01046ce rc=-1 guest_errno=22
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0x1234 device=0xdead event_fd=5 status=0x0
+NVG_OS_EVENT_ROOT_REFUSED client=0x1234 device=0xdead root=1 uncertain=0 access=1 device_native=0x6789 device_guest=0xfade0001
+NVG_OS_EVENT_REFUSED op=alloc fd=5 errno=22
+NVG_IOCTL fd=5 request=0xc01046ce rc=-1 guest_errno=22
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=3 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_REFUSED op=alloc fd=3 errno=25
+NVG_IOCTL fd=3 request=0xc01046ce rc=-1 guest_errno=25
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=123
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_REFUSED op=alloc fd=5 errno=16
+NVG_IOCTL fd=5 request=0xc01046ce rc=-1 guest_errno=16
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x79 index=0x10000005 data=3
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=25
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=25
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x79 index=0x10000005 data=4
+NVG_RM_EVENT_FILE_REFUSED registered=0 client_match=0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x79 index=0x80000005 data=5
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xfade0001 class=0x79 index=0x10000005 data=5
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xdead object=0xbeef0404 event_client=0x1234 resource=0xdead class=0x79 index=0x10000005 data=5
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xdead object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=16 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x79 index=0x10000005 data=5
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=25
+NVG_IOCTL fd=5 request=0xc030462b rc=-1 guest_errno=25
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x5 index=0x10000005 data=5
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x5 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x79 index=0x10000005 data=5
+NVG_RM_EVENT_NATIVE class=0x5 rc=0 status=0x0 index=0x10000005 parent=subdevice via=control file_index=123
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0404 event_client=0x1234 resource=0xbeef0004 class=0x79 index=0x10000005 data=5
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xbeef0404 class=0x5 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_EVENT_NOTIFICATION_REFUSED event=6 action=2 state=0 info32=0x0 info16=0x0 errno=22
+NVG_EVENT_NOTIFICATION_REFUSED event=5 action=3 state=0 info32=0x0 info16=0x0 errno=95
+NVG_EVENT_NOTIFICATION_REFUSED event=5 action=2 state=0 info32=0x1 info16=0x0 errno=95
+NVG_EVENT_NOTIFICATION_REFUSED event=5 action=2 state=0 info32=0x0 info16=0x0 errno=22
+NVG_EVENT_NOTIFICATION_NATIVE event=5 action=2 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_REFUSED op=free fd=5 errno=16
+NVG_IOCTL fd=5 request=0xc01046cf rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x1234 parent=0xfade0001 object=0xbeef0404 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=5 client=0xdead device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_REFUSED op=free fd=5 errno=22
+NVG_IOCTL fd=5 request=0xc01046cf rc=-1 guest_errno=22
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=123
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_REFUSED op=free fd=5 errno=22
+NVG_IOCTL fd=5 request=0xc01046cf rc=-1 guest_errno=22
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0x1234 device=0xbeef0004 event_fd=5 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=123
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_REFUSED op=free fd=5 errno=22
+NVG_IOCTL fd=5 request=0xc01046cf rc=-1 guest_errno=22
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=free ioctl_fd=5 client=0x1234 device=0xbeef0004 event_fd=5 status=0x0
+NVG_OS_EVENT_NATIVE op=free rc=0 status=0x0 index=123
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=5 client=0x1234 device=0xfade0001 event_fd=5 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=123
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xbeef0004 object=0xbeef0405 event_client=0x1234 resource=0x0 class=0x79 index=0x3800000c data=5
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800000c parent=subdevice via=device file_index=123
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x1 address=0x0
+NVG_MAP_PREPARE_REFUSED where=runtime object=0xdead length=0x20000 flags=0x0 rc=22
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x8000000 memory=0x9ac0 address=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x1 offset=0x0 length=0x20000 flags=0x230 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_DMA_PROFILE_REFUSED flags=0x118 flags2=0x3 kind=0x0 length=0x20000 virt=0x20000 phys=0x20000
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x1 offset=0x0 length=0x20000 flags=0x118 flags2=0x3 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x118
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x130
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x30
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_CTXSHARE_REFUSED vaspace=0xfade1003 flags=0x2 subctx=64 reserved=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1111 class=0x9067 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CTXSHARE_REFUSED vaspace=0xfade1003 flags=0x1 subctx=1 reserved=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1111 class=0x9067 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CTXSHARE_REFUSED vaspace=0xfade1003 flags=0x3 subctx=1 reserved=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1111 class=0x9067 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1101 class=0x9067 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=64 notification=heap_physical offset=0x102 pad=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade1120 class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MAPPER_INPUT semaphore=semaphore queue=0 notification=heap_physical offset=0x100 pad=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade1120 class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MAPPER_INPUT semaphore=semaphore queue=65537 notification=heap_physical offset=0x100 pad=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade1120 class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_MAPPER_INPUT semaphore=unknown queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade1120 class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x40000 pad=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade1120 class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade1120 class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x100 pad=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xbeef0004 object=0xfade115f class=0xfe params_present=1 rights_present=0 size=0 flags=0x0 errno=28
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=28
+NVG_HEAP_EXTRA_NATIVE kind=3 rc=0 status=0x0 size=0x2000000 offset=0x10000000 memory=0x9ac4 address=0x0
+NVG_MAPPER_SUBMIT_NATIVE rc=0 status=0x0 count=4 processed=4 maps=2 unmaps=0 waits=1 signals=1
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=physical_range rc=95 virt=heap_sparse:0x9ac4 voff=0x10000 phys=heap_physical:0x1 poff=0x20000 size=0x10000 flags=0x0 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=granularity rc=95 virt=heap_sparse:0x9ac4 voff=0x18000 phys=heap_physical:0x1 poff=0x10000 size=0x10000 flags=0x0 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=virtual_range rc=95 virt=heap_sparse:0x9ac4 voff=0x2000000 phys=heap_physical:0x1 poff=0x0 size=0x10000 flags=0x0 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=virtual rc=22 virt=heap_physical:0x1 voff=0x10000 phys=heap_physical:0x1 poff=0x0 size=0x10000 flags=0x0 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=physical rc=22 virt=heap_sparse:0x9ac4 voff=0x10000 phys=heap_sparse:0x9ac4 poff=0x0 size=0x10000 flags=0x0 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=physical rc=22 virt=heap_sparse:0x9ac4 voff=0x10000 phys=unknown:0xdead poff=0x0 size=0x10000 flags=0x0 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=dma_flags rc=95 virt=heap_sparse:0x9ac4 voff=0x10000 phys=heap_physical:0x1 poff=0x0 size=0x10000 flags=0x108 kind=0x0
+NVG_MAPPER_OP_REFUSED index=1 type=1 reason=kind rc=95 virt=heap_sparse:0x9ac4 voff=0x10000 phys=heap_physical:0x1 poff=0x0 size=0x10000 flags=0x0 kind=0xfe
+NVG_MAPPER_OP_REFUSED index=1 type=0 reason=type rc=95 virt=none:0x0 voff=0x0 phys=-:0xa5a5a5a5 poff=0xa5a5a5a5a5a5a5a5 size=0xa5a5a5a5a5a5a5a5 flags=0xa5a5a5a5 kind=0xa5a5a5a5
+NVG_MAPPER_OP_REFUSED index=1 type=5 reason=type rc=95 virt=none:0x0 voff=0x0 phys=-:0xa5a5a5a5 poff=0xa5a5a5a5a5a5a5a5 size=0xa5a5a5a5a5a5a5a5 flags=0xa5a5a5a5 kind=0xa5a5a5a5
+NVG_MAPPER_OP_REFUSED index=1 type=2 reason=dma_flags rc=95 virt=heap_sparse:0x9ac4 voff=0x10000 phys=-:0x10000 poff=0xa5a5a5a500000001 size=0xa5a5a5a5a5a5a5a5 flags=0xa5a5a5a5 kind=0xa5a5a5a5
+NVG_MAPPER_SUBMIT_NATIVE rc=0 status=0x0 count=4 processed=4 maps=1 unmaps=1 waits=1 signals=1
+NVG_MAPPER_SUBMIT_NATIVE rc=0 status=0x55 count=4 processed=1 maps=1 unmaps=1 waits=1 signals=1
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade1103 class=0x2 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc0384654 rc=-1 guest_errno=95
+NVG_CONTEXT_DMA39 root=0x1234 object=0xfade1103 memory=0xdead flags=0x20100000 offset=0x0 limit=0xfff rc=22 status=0x0
+NVG_IOCTL fd=3 request=0xc0384654 rc=-1 guest_errno=22
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0x1234 object=0xfade1103 memory=0x1 flags=0x20100000 offset=0x0 limit=0xfff rc=0 status=0x0
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0xd
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1100 engine=0 flags=0x0 entries=512 fifo=0x8000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0x0
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade1100 object=0xfade1181 reason=context_not_in_tsg rc=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1181 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1180 engine=14 flags=0x0 entries=512 fifo=0x8000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0x0
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade1180 object=0xfade1181 reason=engine rc=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1180 object=0xfade1181 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1180 engine=0 flags=0x0 entries=512 fifo=0x8000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=0 (TSG's) fifo=own_va error=memory
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xfade1181 size=8 p=0x0,0x5,0x0,0x0
+NVG_ICD_ENGINE_REFUSED class=0xcab5 parent=0xfade1181 reason=copy_params tsg=1
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1181 object=0xfade1182 class=0xcab5 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xfade1181 size=8 p=0x0,0x4,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1100 engine=1 flags=0x20 entries=512 fifo=0x8000000 ctx=0xfade1101 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0x0
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade1100 object=0xfade1200 reason=flags rc=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1200 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1100 engine=1 flags=0x0 entries=512 fifo=0x4000000 ctx=0xfade1101 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0x0
+NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x1000
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade1100 object=0xfade1200 reason=unowned_fifo_span rc=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1200 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1100 engine=1 flags=0x0 entries=512 fifo=0x8000000 ctx=0xfade1101 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0xdead
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade1100 object=0xfade1200 reason=push_buffer_handle_not_root_memory rc=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1200 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CHANNEL_REFUSED class=0xc96f parent=0xfade1100 object=0xfade1200 reason=class_not_in_class_list rc=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1100 object=0xfade1200 class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade1100 engine=1 flags=0x0 entries=512 fifo=0x8000000 ctx=0xfade1101 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0x1 ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=memory
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0xfade1200 size=16 p=0x1,0x0,0xbd932a20,0x7ff7
+NVG_ICD_ENGINE_REFUSED class=0xcec0 parent=0xfade1200 reason=gr_params
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1200 object=0xfade12f1 class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0xfade1200 size=16 p=0x0,0x4,0xbd932a20,0x7ff7
+NVG_ICD_ENGINE_REFUSED class=0xcec0 parent=0xfade1200 reason=gr_params
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1200 object=0xfade12f1 class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0xfade1200 size=16 p=0x0,0x0,0xbd932a20,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xfade1200 size=8 p=0x0,0x9,0x0,0x0
+NVG_ICD_ENGINE_REFUSED class=0xcab5 parent=0xfade1200 reason=copy_params tsg=1
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1200 object=0xfade12f2 class=0xcab5 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xfade1200 size=8 p=0x0,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_FIFO_DISABLE_NATIVE disable=1 count=1 rc=0 status=0x0
+NVG_FIFO_DISABLE_REFUSED slot=0 client=0x1234 channel=0xdead reason=not_own_channel
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=2 known=1 chid0=0x20
+NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0xfade1200 object=0xfade0001 errno=22
+NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0xdead object=0xbeef0004 errno=22
+NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0xfade1100 object=0xbeef0004 errno=22
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x2a3000
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_TOKEN_INDEX_REFUSED index=0 notifier=0x1 error=memory tsg=1 bound=0
+NVG_ICD_TOKEN_INDEX_REFUSED index=8192 notifier=0x1 error=memory tsg=1 bound=0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_TOKEN_INDEX_REFUSED index=0 notifier=0x1 error=memory tsg=1 bound=1
+NVG_ICD_TOKEN_INDEX_REFUSED index=8192 notifier=0x1 error=memory tsg=1 bound=1
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_TSG_SCHEDULE_REFUSED object=0xfade1200 enable=1 channels=0 errno=22
+NVG_TSG_SCHEDULE_NATIVE enable=1 channels=1 rc=0 status=0x0
+NVG_TSG_SCHEDULE_NATIVE enable=0 channels=1 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_REFUSED cmd=0xda0002 reason=notify_index index=13
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=3 buffer=0x8000000 errno=95
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=2 buffer=0x8000000 errno=95
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x20000 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=2 buffer=0x8000000 errno=22
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=2 buffer=0x8000000 errno=22
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=2 buffer=0x8001000 errno=95
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=1 buffer=0x8000000 errno=95
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xdead mode=2 buffer=0x8000000 errno=22
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x8000000 rc=0 status=0x0
+NVG_ICD_ZCULL_BIND_REFUSED channel=0xfade1200 mode=2 buffer=0x8000000 errno=16
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0x9ac0 memory=0x0 flags=0x0 dma_offset=0x8000000 size=0x0 errno=16
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=16
+NVG_ICD_ZCULL_BIND_NATIVE target=tsg mode=1 buffer=0x0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_REFUSED channel=0xfade1200 flags=0x3 gfxp=1 cilp=2 route=0x0/0x1 errno=95
+NVG_ICD_PREEMPTION_MODE_REFUSED channel=0xfade1200 flags=0x4 gfxp=1 cilp=2 route=0x0/0x0 errno=95
+NVG_ICD_PREEMPTION_MODE_REFUSED channel=0xfade1200 flags=0x3 gfxp=1 cilp=3 route=0x0/0x0 errno=95
+NVG_ICD_PREEMPTION_MODE_REFUSED channel=0xdead flags=0x3 gfxp=1 cilp=2 route=0x0/0x0 errno=22
+NVG_ICD_PREEMPTION_MODE_REFUSED channel=0xfade1200 flags=0x3 gfxp=1 cilp=2 route=0x0/0x0 errno=22
+NVG_ICD_PREEMPTION_MODE_NATIVE target=channel flags=0x3 gfxp=1 cilp=2 rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x3 gfxp=1 cilp=2 rc=0 status=0x0
+o physical and two virtual allocations coexist, collision refused and owned free
+RM_WORKER_VIRTUAL_HEAP_FIXTURE PASS: exact fixed GPU VA reservation, owned VASPACE, alignment and native free
+RM_WORKER_UUID_LEGACY_VIRTUAL_FIXTURE PASS: typed UUID and 24-byte virtual memory with native VA translation
+RM_WORKER_SHARED_DEVICE_FIXTURE PASS: identical native device handles in distinct RM clients
+RM_WORKER_SHARED_UUID_FIXTURE PASS: native UUID on owned shared device without own attach, foreign GPU and flag refusal
+RM_WORKER_CLIENT_SCOPED_FIXTURE PASS: repeated device/subdevice handles, GPU info array, display object
+RM_WORKER_BINAPI_CONTROL_FIXTURE PASS: short NV2081 control forwarded on the native BINAPI object, sized and object refusal
+RM_WORKER_LEGACY_ENGINE_FIXTURE PASS: V2 native query, bounded nested output and count
+RM_WORKER_INIT_ENGINE_FIXTURE PASS: BINAPI allocation/free, engine partners, CE caps and mask, VRAM persistence
+RM_WORKER_IMPLICIT_VA_CAPS_FIXTURE PASS: native default VA query before explicit duplicate
+RM_WORKER_DEVICE_CAPS_FIXTURE PASS: six controls, VA ownership, bounded nested tables and canaries
+RM_WORKER_ZBC_SET_FIXTURE PASS: color, depth, stencil registration and verification flag refusal
+RM_WORKER_ZBC_ENTRY_FIXTURE PASS: typed native read, known range, foreign object refusal
+RM_WORKER_ZBC_RANGE_FIXTURE PASS: owned class, range query and invalid type/object refusal
+RM_WORKER_SUBRESOURCE_FIXTURE PASS: two usermode, RUSD, ZBC, native address query, ownership and capacity
+RM_WORKER_EXTENDED_CAPS_FIXTURE PASS: eight reviewed controls, clear-index refusal, nested copy and native status
+RM_WORKER_SURFACE_IMPORT_FIXTURE PASS: token, SURF_VRAM grant, translated dup, one import per token, kernel refusal, SURF_DIRTY, refresh
+RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close
+RM_WORKER_EXPORT_FD_FIXTURE PASS: translated index, native status, alias ownership, original handle free before destination close
+RM_WORKER_ADVANCED_DEVICE_FIXTURE PASS: exact 1 TiB self-share profile
+RM_WORKER_LEGACY_FB_FIXTURE PASS: native device callback, unmodified native refusal, legacy heap limit, no mapping and terminal free
+RM_WORKER_REGISTER_MEMORY_FIXTURE PASS: registered device route, exact NVOS02 profile, native alloc/free, address query and terminal ownership
+RM_WORKER_SYSTEM_MEMORY_FIXTURE PASS: NVOS02 0x3e as RM's shim (native alloc NO_MAP + NVOS33 into map_fd), PCI/ALLOC/parent/handle refusal, native refusal, NO_MAP, free
+RM_WORKER_GENERIC_FIXTURE PASS: control and class with no adapter to RM on RM's names, fd/watchdog/memory classes kept, parent/name checks, free
+RM_WORKER_MAP_OUTPUT_FLAGS_FIXTURE PASS: native IN/OUT mapping mode and recoverable rollback
+RM_WORKER_PERSISTENT_USERMODE_FIXTURE PASS: native callbacks, exact range, opaque offset, fd close pin, update and two-phase release
+RM_EVENT_BACKOFF reason=5 waits=21 elapsed_us=20068
+RM_EVENT_BACKOFF reason=7 waits=21 elapsed_us=20028
+RM_WORKER_OS_EVENT_REGISTERED register_rc=0
+RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, reference-driver identity, single registration, dataless kernel-count readiness, mixed host/RM poll, aliases and failure atomicity, ms-scale bounded CAPPED/SPURIOUS back-off
+RM_WORKER_ICD_KERNEL_DMA_FIXTURE PASS: native kernel-map bit, owned CPU map and default/explicit 4KiB page policy
+RM_WORKER_MEMORY_MAPPER_SUBMIT_FIXTURE PASS: sparse binds through NV00FE submit, nonzero physical offsets, padding scrubbed, ownership/grid/range/flags/kind/type refusal before RM, RM status and processed count preserved
+RM_WORKER_CONTEXT_DMA39_FIXTURE PASS: Linux client-parent translation, foreign memory and selector refusal
+RM_WORKER_CUDA_COPY_TSG_FIXTURE PASS: copy-engine TSG with own VA, bare channel inherits COPY4, its copy object by instance, GRAPHICS TSG still needs a subcontext
+RM_WORKER_FIFO_DISABLE_FIXTURE PASS: own channels by RM's names, foreign channel and event pointer refusal
+RM_WORKNVG_HEAP_FREE_PINNED object=0x1 reason=memory_mapper dependency=0xfade1120
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xce97 parent=0xfade1200 size=16 p=0x2,0x0,0x10,0x0
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xfade1200 size=12 p=0x20,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=32 mask=0x0 caps=0x0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1200 object=0xfade1304 class=0x9072 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xfade1200 size=12 p=0x1,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=1 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcfb0 parent=0xfade1200 size=12 p=0xc,0x0,0x8,0x0
+NVG_ICD_ENGINE_REFUSED class=0xcfb0 parent=0xfade1200 reason=bsp_params
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1200 object=0xfade1306 class=0xcfb0 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0xcfb0 parent=0xfade1200 size=12 p=0xc,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcfb0 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcfb7 parent=0xfade1200 size=12 p=0xc,0x0,0x8,0x0
+NVG_ICD_ENGINE_REFUSED class=0xcfb7 parent=0xfade1200 reason=bsp_params
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1200 object=0xfade1307 class=0xcfb7 params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_ENGINE_INPUT class=0xcfb7 parent=0xfade1200 size=12 p=0xc,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcfb7 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0xfade1004 memory=0xfade1302 offset=0x0 length=0x1000 flags=0x0 flags2=0x0 kind=0x0 dma_offset=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=22
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0xfade1004 memory=0xfade1303 offset=0x0 length=0x2000 flags=0x0 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0xfade1004 memory=0xfade1303 offset=0x0 length=0x1000 flags=0x10 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_DMA_MAP_REFUSED root=0x1234 device=0xfade0001 dma=0xfade1004 memory=0xfade1303 offset=0x0 length=0x1000 flags=0x0 flags2=0x0 kind=0x0 dma_offset=0x0 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x1234 device=0xfade0001 dma=0xfade1004 memory=0xfade1303 flags=0x0 dma_offset=0x7f001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_ENGINE_UNMAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_ENGINE_MAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=6 client=0x1234 device=0xfade0001 event_fd=6 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=123
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xfade1305 object=0xbeef0400 event_client=0x1234 resource=0x0 class=0x79 index=0x9 data=6
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1305 object=0xbeef0400 class=0x79 params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x1234 parent=0xfade1304 object=0xbeef0400 event_client=0x1234 resource=0x0 class=0x79 index=0x9 data=6
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=display_sw via=control file_index=123
+NVG_RM_EVENT_FREE_NATIVE rc=0 status=0x0
+NVG_ENGINE_UNMAP_NATIVE class=0xcec0 rc=0 status=0x0
+NVG_CHANNEL_CASCADE_FREE channel=0xfade1200 by=ctxshare object=0xfade1101 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade0001 engine=1 flags=0x60 entries=512 fifo=0x8000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0xfade1103 ecc=0x0 buffer=0x0
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade0001 object=0xfade1201 reason=flags rc=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade1201 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade0001 engine=1 flags=0x40 entries=512 fifo=0x4000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0xfade1103 ecc=0x0 buffer=0x0
+NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x1000
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade0001 object=0xfade1201 reason=unowned_fifo_span rc=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade1201 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade0001 engine=1 flags=0x40 entries=512 fifo=0x8000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0xfade1103 ecc=0x0 buffer=0xdead
+NVG_CHANNEL_REFUSED class=0xca6f parent=0xfade0001 object=0xfade1201 reason=push_buffer_handle_not_root_memory rc=95
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade1201 class=0xca6f params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CHANNEL_REFUSED class=0xc96f parent=0xfade0001 object=0xfade1201 reason=class_not_in_class_list rc=22
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade0001 object=0xfade1201 class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xfade0001 engine=1 flags=0x40 entries=512 fifo=0x8000000 ctx=0x0 va=0x0 handle_va=0xfade1003 userd=0x1 userd_offset=0x0 error=0xfade1103 ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_ENGINE_REFUSED class=0xcec0 parent=0xfade1201 channel=1 class_known=1 bound=0 tsg=0
+NVG_ALLOC64_REFUSED root=0x1234 parent=0xfade1201 object=0xfade12f0 class=0xcec0 params_present=0 rights_present=0 size=0 flags=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=22
+NVG_FIFO_DISABLE_NATIVE disable=1 count=1 rc=0 status=0x0
+NVG_FIFO_DISABLE_REFUSED slot=0 client=0x1234 channel=0xdead reason=not_own_channel
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=2 known=1 chid0=0x21
+NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0xfade1201 object=0xfade0001 errno=22
+NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0xdead object=0xbeef0004 errno=22
+NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0xfade1100 object=0xbeef0004 errno=22
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=0 rc=0 status=0x0 size=0x2a3001
+NVG_ICD_TOKEN_REFUSED reason=unbound_device_channel
+NVG_ICD_TOKEN_INDEX_REFUSED index=1 notifier=0xfade1103 error=context_dma tsg=0 bound=0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_TOKEN_INDEX_REFUSED index=0 notifier=0xfade1103 error=context_dma tsg=0 bound=1
+NVG_ICD_TOKEN_INDEX_REFUSED index=256 notifier=0xfade1103 error=context_dma tsg=0 bound=1
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x1 notifier=0xfade1103
+NVG_MAP_RETIRE_UNHELD address=0x108da6000 bytes=0x20000 table_full=0
+NVG_ORPHAN_NOTIFIER_FREE_ACK object=0xfade1103
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x3000 offset=0x0 memory=0x1 address=0x0
+NVG_MAP_PREPARE_REFUSED where=runtime object=0xdead length=0x3000 flags=0x8000 rc=22
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=12288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_MAP_RETIRE_UNHELD address=0x108da6000 bytes=0x3000 table_full=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x2 address=0x0
+NVG_MAP_PREPARE_REFUSED where=runtime object=0xdead length=0x40000 flags=0x0 rc=22
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_MAP_RETIRE_UNHELD address=0x108da6000 bytes=0x40000 table_full=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x0 memory=0x3 address=0x0
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RETIRE_UNHELD address=0x108da6000 bytes=0x80000 table_full=0
+NVG_MEMLOCAL_INPUT class=0x40 root=0x1234 parent=0xfade0001 object=0x5c0d owner=0x1234 type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x40000000 memory=0x5c0d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c0d size=0x200000 offset=0x40000000 attr=0x19000000 attr2=0x0
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c0d length=0x200000 flags=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c0d length=0x200000 flags=0x8000 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=profile object=0x5c0d length=0x200000 offset=0x0 flags=0x40000 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c0d length=0x100000 flags=0xc0000 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc0000 hdevice=subdevice
+NVG_MAP_FIXED_CLAIM rc=95 address=0x10bbf6000 bytes=0x100000
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10bbf6000 bytes=0x200000
+NVG_MAP_FIXED_CLAIM rc=16 address=0x10bbf6000 bytes=0x200000
+NVG_IOCTL fd=3 request=0xc028465e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_FIXED_RELEASED address=0x10bbf6000 bytes=0x200000
+NVG_MAP_FIXED_CLAIM rc=16 address=0x10bbf6000 bytes=0x200000
+NVG_IOCTL fd=3 request=0xc020464f rc=-1 guest_errno=22
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c0d length=0x200000 flags=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc0000 hdevice=subdevice
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10bbf6000 bytes=0x200000
+NVG_MAP_FIXED_RELEASED address=0x10bbf6000 bytes=0x200000
+NVG_MAP_FIXED_ENCLOSING_MUNMAP fixed=0x10bbf6000 range=0x10b9f6000+0x400000 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0e owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x2900000 offset=0x0 memory=0x5c0e address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c0e size=0x2900000 offset=0x0 attr=0x5a000000 attr2=0x0
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c0e length=0x2900000 flags=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c0e length=0x2900000 flags=0xc0000 rc=22
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=22
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=42991616 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10c9f6000 bytes=0x2900000
+NVG_MAP_FIXED_RELEASED address=0x10c9f6000 bytes=0x2900000
+NVG_MAP_FIXED_ENCLOSING_MUNMAP fixed=0x10c9f6000 range=0x10b9f6000+0x4000000 rc=0 status=0x0
+NVG_IOCTL fd=3 request=0xc020464f rc=-1 guest_errno=22
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c10 owner=0x1234 type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0 memory=0x5c10 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c10 size=0x200000 offset=0x0 attr=0x3a000000 attr2=0x4
+NVG_MAP_PREPARE_REFUSED where=runtime object=0x5c10 length=0x200000 flags=0x8000 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=profile object=0x5c10 length=0x200000 offset=0x0 flags=0x48000 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_MAP_PREPARE_REFUSED where=profile object=0x5c10 length=0x200000 offset=0x0 flags=0xd0000 linear=0x0 rc=95
+NVG_IOCTL fd=3 request=0xc038464e rc=-1 guest_errno=95
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc8000 hdevice=device
+NVG_MEMSYS_INPUT class=0x3e root=0x1234 parent=0xfade0001 object=0x5c0f owner=0xfade0001 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c0f address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c0f size=0x1000 offset=0x0 attr=0x3a000000 attr2=0x0
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10b9fa000 bytes=0x1000
+NVG_MAP_FIXED_RELEASED address=0x10b9fa000 bytes=0x1000
+NVG_MAP_RETIRE_UNHELD address=0x108da4000 bytes=0x1000 table_full=0
+NVG_MAP_RETIRE_UNHELD address=0x108d94000 bytes=0x10000 table_full=0
+ER_GR_CTX_BUFFER_SIZE_FIXTURE PASS: owned channel translation (TSG and Device, before bind), subdevice ownership, exact size, RM's size copied out alone
+RM_WORKER_ICD_PREEMPTION_MODE_FIXTURE PASS: owned channel/TSG translation, flag/mode enums, default GR route and subdevice ownership
+RM_WORKER_ICD_LG_PROMOTION_FIXTURE PASS: owned channel translation, enum bound, exact size and input-only word
+RM_WORKER_ICD_ZCULL_BIND_FIXTURE PASS: owned channel/TSG translation, exact native ZCULL size/alignment mapping, mode and client refusal, single bind and pinned buffer
+RM_WORKER_FIFO_DISABLE_FIXTURE PASS: own channels by RM's names, foreign channel and event pointer refusal
+RM_WORKER_ICD_NOTIFIER_FIXTURE PASS: owned range, native error Context DMA and lifetime, typed GR capability copyback
+RM_WORKER_MEMORY_MAPPER_FIXTURE PASS: owned semaphore surface and heap status word, queue and alignment bounds, pins and free
+RM_WORKER_ICD_CHANNEL_FIXTURE PASS: channel list ChIDs, default and delayed scheduling, two native parents, owned ring, six channel descendant classes, semaphore binding and reverse free
+RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents; deferred NVOS00 acknowledged once with the RM status
+RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents; deferred NVOS00 acknowledged once with the RM status
+RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents; deferred NVOS00 acknowledged once with the RM status
+RM_WORKER_CUDA_FIXED_MAP_FIXTURE PASS: MAP_FIXED-only VIDMEM, native flags 0, no host-address claim, alias at the guest's own range, update with its address, munmap back to a reservation, enclosing munmap, RM unmap
+RM_WORKER_CUDA_FIXED_SYSMEM_MAP_FIXTURE PASS: 41 MiB WC sysmem and the notifier page by the Device, MAP_FIXED only, alias in the guest's range, enclosing munmap, RM unmap and free
+RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release
+RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release
+RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release
+RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release
+RM_WORKER_OBSERVED_ATTACH_FIXTURE PASS: global attached GPU plus fresh identity, native registration, no synthetic attach or detach
+RM_WORKER_REGISTER_FIXTURE PASS: attached owned control, alias translation, bounded device allocation, terminal cleanup on success and uncertain failure
+RM_WORKER_DEVICE_FIXTURE PASS: exact flag4, real handle mapping, duplicate and foreign free refusal
+RM_WORKER_SUBDEVICE_FIXTURE PASS: verified instance, native parent mapping, duplicate and parent lifetime checks
+RM_WORKER_VASPACE_FIXTURE PASS: explicit and RM-default base, real parent mapping, output range, unknown base and duplicate refusal
+RM_WORKER_QUERY_FIXTURE PASS: five read-only schemas, real handle translation, wrong handle and size refusal
+RM_WORKER_REFERENCE_QUERY_FIXTURE PASS: seven reviewed output-only controls, native handles and zeroed input
+RM_WORKER_VASPACE_DUP_FIXTURE PASS: owned cross-client alias, foreign handle and flags refusal, independent native free
+RM_WORKER_HEAP_FIXTURE PASS: exact PCI allocation profile, native handle, typed free, duplicate refusal, NVOS55 diagnostic
+RM_NUMA_NAMESPACE_FIXTURE PASS: registered device, verified no-node, invalid capacity, detached/ambiguous refusal, zero memory and canaries
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x12345678 parent=0x0 object=0x12345679 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+NVG_FREE_REFUSED root=0x12345678 parent=0x0 object=0x12345678 errno=22
+NVG_IOCTL fd=4 request=0xc0104629 rc=-1 guest_errno=22
+NVG_ROOT_UNCERTAIN fn=nvg_vfd_root_alloc line=5561: this descriptor's RM calls are refused from now on
+NVG_IOCTL fd=4 request=0xc020462b rc=-1 guest_errno=5
+NVG_IOCTL fd=4 request=0xc020462b rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=14
+NVG_ALLOC64_REFUSED root=0x0 parent=0x0 object=0x0 class=0x41 params_present=0 rights_present=1 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x0 parent=0x0 object=0x0 class=0x41 params_present=0 rights_present=0 size=0 flags=0x2 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x0 parent=0x0 object=0x0 class=0x41 params_present=1 rights_present=0 size=4 flags=0x1 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x0 parent=0x0 object=0x0 class=0x80 params_present=0 rights_present=0 size=0 flags=0x1 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ROOT_UNCERTAIN fn=nvg_vfd_root_alloc line=5561: this descriptor's RM calls are refused from now on
+NVG_ALLOC64_REFUSED root=0x0 parent=0x0 object=0x0 class=0x41 params_present=0 rights_present=0 size=0 flags=0x0 errno=5
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=5
+NVG_ALLOC64_REFUSED root=0x0 parent=0x0 object=0x0 class=0x0 params_present=0 rights_present=1 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_ALLOC64_REFUSED root=0x0 parent=0x1 object=0x0 class=0x0 params_present=0 rights_present=0 size=0 flags=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc030462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x214 size=384 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345679 cmd=0x214 size=384 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x214 size=383 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x214 size=384 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x214 size=384 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x12345679 object=0x12345679 cmd=0x288 size=3076 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x12345679 object=0x12345679 cmd=0x215 size=132 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x12345679 object=0x12345679 cmd=0x215 size=132 errno=16
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=16
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x216 size=128 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FREE_REFUSED root=0x12345679 parent=0x0 object=0x12345678 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+NVG_FREE_REFUSED root=0x12345679 parent=0x1234567a object=0x12345679 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x12345679 object=0x12345679 cmd=0x216 size=128 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x202 size=39 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x202 size=40 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x202 size=40 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x203 size=8 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x12345678 object=0x12345678 cmd=0x204 size=4 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+RM_ROOT_FIXTURE PASS: exact root class, real status separation, owned handle, aliases, free and ambiguous failure
+RM_ALLOC64_ROOT_FIXTURE PASS: 48-byte layout, exact root translation, rights/flags refusal, status and canaries
+RM_ALLOC64_LEGACY_ROOT_FIXTURE PASS: class zero guest, class 0x41 native, real handle and free
+RM_ROOT_DISCOVERY_FIXTURE PASS: four typed real-callback queries, bounds, ownership, child refusal and terminal root free
+RM_MULTI_ROOT_FIXTURE PASS: distinct clients, active device query, terminated GPU list, self-parent root free and cleanup
+RM_LEGACY_ID_FIXTURE PASS: exact V2 translation, untouched nested name pointer, init status and device mask
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x66 cmd=0x20801701 size=16 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800110 size=68 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xff slot=0 count=2 all=0xff,0x16
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_FREE_REFUSED root=0x65 parent=0x0 object=0x65 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x66 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x67 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership
+RM_HIERARCHY_FIXTURE PASS: queried instances, typed parameters, owned hierarchy and reverse free
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x66 cmd=0x20801701 size=16 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800110 size=68 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xff slot=0 count=2 all=0xff,0x16
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x67 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x0 object=0x65 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x66 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x67 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership
+RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results
+RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x66 cmd=0x20801701 size=16 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800110 size=68 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xff slot=0 count=2 all=0xff,0x16
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x67 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x2000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x1000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x69 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x2000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x1000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6a errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_FREE_REFUSED root=0x65 parent=0x0 object=0x65 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x66 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x67 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership
+RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results
+RM_DMA_FIXTURE PASS: owned virtual memory, two physical classes, exact ranges and unbind before free
+RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x66 cmd=0x20801701 size=16 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800110 size=68 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xff slot=0 count=2 all=0xff,0x16
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x67 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x2000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x1000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x69 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x2000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x1000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6a errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800170 size=340 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x800292 size=804 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6c errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x0 object=0x65 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x66 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x67 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership
+RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results
+RM_DMA_FIXTURE PASS: owned virtual memory, two physical classes, exact ranges and unbind before free
+RM_CHANNEL_PREP_FIXTURE PASS: bounded engine/class lists, graphics TSG, context share, dependency lifetime
+RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x66 cmd=0x20801701 size=16 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800110 size=68 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xff slot=0 count=2 all=0xff,0x16
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x67 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x2000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x1000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x69 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x2000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x1000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6a errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800170 size=340 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x800292 size=804 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6c errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6c object=0x6d errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6a errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200001000 size=0x0 errno=16
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x0 object=0x65 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x66 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x67 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership
+RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results
+RM_DMA_FIXTURE PASS: owned virtual memory, two physical classes, exact ranges and unbind before free
+RM_GPFIFO_FIXTURE PASS: exact channel ABI, delayed scheduling, owned memory and reverse teardown
+RM_CHANNEL_PREP_FIXTURE PASS: bounded engine/class lists, graphics TSG, context share, dependency lifetime
+RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x65 cmd=0x205 size=32 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x66 cmd=0x20801701 size=16 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800110 size=68 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_FB_INFO_REFUSED_INDEX index=0xff slot=0 count=2 all=0xff,0x16
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20801303 size=1028 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x67 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x2000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 offset=0x0 length=0x1000 flags=0x18 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x69 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x2000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x0 errno=95
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=95
+NVG_DMA_MAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a offset=0x0 length=0x1000 flags=0x8 flags2=0x0 kind=0x0 dma_offset=0x200001000 errno=16
+NVG_IOCTL fd=3 request=0xc0404657 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6a errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6b errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200002000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x6a flags=0x0 dma_offset=0x200001000 size=0x0 errno=22
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x20800170 size=340 errno=5
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=5
+NVG_CONTROL_REFUSED client=0x65 object=0x67 cmd=0x800292 size=804 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x68 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6c errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=95
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6f errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x70 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6c object=0x6d errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x66 object=0x6a errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_DMA_UNMAP_REFUSED root=0x65 device=0x66 dma=0x6b memory=0x69 flags=0x0 dma_offset=0x200001000 size=0x0 errno=16
+NVG_IOCTL fd=3 request=0xc0304658 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xc36f0108 size=4 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xa06f0104 size=4 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x6d cmd=0xa06f0104 size=4 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xa06f0104 size=4 errno=16
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=16
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xc36f010a size=4 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xa06f0103 size=4 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xa06f0103 size=3 errno=95
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=95
+NVG_CONTROL_REFUSED client=0x65 object=0x6d cmd=0xa06f0103 size=3 errno=22
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=22
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xa06f0103 size=3 errno=16
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6e object=0x72 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6e object=0x73 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6e object=0x74 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=22
+NVG_IOCTL fd=3 request=0xc020462b rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6e object=0x75 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6c object=0x6e errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6c object=0x6e errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_CONTROL_REFUSED client=0x65 object=0x6e cmd=0xa06f0103 size=3 errno=16
+NVG_IOCTL fd=3 request=0xc020462a rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x6c object=0x6e errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x0 object=0x65 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x66 errno=16
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=16
+NVG_FREE_REFUSED root=0x65 parent=0x65 object=0x67 errno=22
+NVG_IOCTL fd=3 request=0xc0104629 rc=-1 guest_errno=22
+RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership
+RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results
+RM_DMA_FIXTURE PASS: owned virtual memory, two physical classes, exact ranges and unbind before free
+RM_NOTIFIER_FIXTURE PASS: distinct memory, exact DMA ABI, zero proof and dependency lifetime
+RM_PACKET_OWNERSHIP_FIXTURE PASS: refuse missing arena, wrong size and live channel
+RM_CHANNEL_ZERO_FIXTURE PASS: owned memory only, no writes after channel creation
+RM_NOTIFIER_READ_FIXTURE PASS: exact owned slot and token comparison
+RM_SUBMIT_GATE_FIXTURE PASS: refuses unproven arena even with active channel
+RM_ENGINE_OBJECT_FIXTURE PASS: advertised classes, null parameters, owned active channel and reverse free
+RM_USERMODE_MAP_FIXTURE PASS: class, ownership, map-only and active-channel refusal
+RM_USERD_READ_FIXTURE PASS: exact GPPut, no active-channel access
+RM_CHANNEL_SCHEDULE_FIXTURE PASS: exact 3-byte ABI, ownership, refusal, enable/disable and free gate
+RM_CHANNEL_CONTROL_FIXTURE PASS: bind, default token, optional index refusal and ownership
+RM_GPFIFO_FIXTURE PASS: exact channel ABI, delayed scheduling, owned memory and reverse teardown
+RM_CHANNEL_PREP_FIXTURE PASS: bounded engine/class lists, graphics TSG, context share, dependency lifetime
+RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free
+BLACKWELL_VRAM_PACKET_FIXTURE PASS: distinct bounded VA ranges, upload and download
+BLACKWELL_COPY_PACKET_FIXTURE PASS: two bounded virtual copies and CE completion
+BLACKWELL_WRAP_PACKET_FIXTURE PASS: 1024 disjoint commands, modulo producer and bounds
+BLACKWELL_SERIES_PACKET_FIXTURE PASS: 1024 distinct commands, destinations and values
+BLACKWELL_NATIVE_PACKET_FIXTURE PASS: exact words, little endian, bounds and zero semaphore
+WORKER_JUMP_FIXTURE PASS: same-thread opaque buffer, zero/nonzero returns and canaries
+NVG_EXEC_INHERIT source=52 guest=1 flags=0x0
+NVG_EXEC_INHERIT source=53 guest=2 flags=0x0
+NVG_EXEC_INHERIT source=54 guest=50 flags=0x0
+NVG_EXEC_INHERIT source=52 guest=1 flags=0x0
+NVG_EXEC_INHERIT source=53 guest=2 flags=0x0
+NVG_EXEC_INHERIT source=54 guest=50 flags=0x0
+WORKER_EXEC_NATIVE_FIXTURE PASS: same PID, arguments, environment, guest fd inheritance and preflight failure preservation
+WORKER_SPAWN_NATIVE_FIXTURE PASS: ordered dup2/open, CLOEXEC, native child and wait
+NVG_SYSCALL_UNSUPPORTED nr=999999
+WORKER_SYSCALL_FIXTURE PASS: explicit x86-64 dispatch, guest descriptors, clock, gettid and ENOSYS
+WORKER_BACKTRACE_FIXTURE PASS: bounded native trace, first PC, canaries
+NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg
+NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg
+WORKER_GLIBC_IDENTITY_FIXTURE PASS: stable identity, no invented glibc release
+WORKER_FORK_NATIVE_FIXTURE PASS: real parent/child PID, COW, guest pipe, backend/thread refusal
+FORK_EXEC unarmed: refused with ENOSYS, NGX leaks its pipe (the known issue)
+FORK_EXEC armed: 16 inits, 16 real children (exit 1), errno 2 read, guest fds 0 and host fds 3 unchanged
+FORK_EXEC refusals: existing candidate, write end without CLOEXEC, other callers, unarmed site: ENOSYS, no child
+FORK_EXEC_FIXTURE PASS: LaunchNGXUpdater gets a real child, Linux errno via its pipe, no descriptor growth
+LINK_DEFER PASS
+OPTIONAL_BRIDGE PASS refusals={"timerfd_create":1,"shm_open":1,"mremap":1,"pthread_kill":1,"dlmopen":1} ram=32768 MiB procs=649

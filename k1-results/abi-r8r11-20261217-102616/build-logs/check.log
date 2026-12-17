@@ -1,0 +1,3 @@
+NVGMETAL_CHECK PASS /Users/ike/xnu-nvg-work/wt-abi-r2r3/build/nvgmetal-r8r11/nvgmetal/NVGMetal.bundle normal frontal 2312b04059f9b3f0 1519 MiB
+install would replace /Library/GPUBundles/NVGMetal.bundle (frontal 4551cb6f9f8714b4), saving it in /Library/Application Support/xnu-nvg/nvgmetal-backups
+note: install needs sudo
