@@ -1539,12 +1539,25 @@ static void pin_root(struct nvg_cmd *c, struct nvg_texture *root, int ref_taken)
     }
     atomic_store(&rp->last_use, nvg_pq_committed(d->pq) + 1);
 }
+static void tex_keep_drop(void *dv, void *tv) { nvg_tex_unref(dv, tv); }
+/* C-140: the command buffer holds a reference on every texture it learns of until it completes, fails or is dropped,
+ * so a texture (or view) the app releases while it is bound (an unretained command buffer, an app that lets it go
+ * early) is not freed under the encoder or the GPU */
+static void tex_keep(struct nvg_cmd *c, struct nvg_texture *t)
+{
+    atomic_fetch_add(&tpkg(t)->refs, 1);
+    int r = nvg_tex_dev(c->d) ? nvg_cb_pin(nvg_cmd_cb(c), c->d, t, tex_keep_drop) : -1;
+    if (r) {   /* already held by this command buffer, or no memory */
+        atomic_fetch_sub(&tpkg(t)->refs, 1);
+        if (r < 0) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "keep a texture");
+    }
+}
 void nvg_tex_pin(struct nvg_cmd *c, struct nvg_texture *t)
 {
     if (!c || !t) return;
     struct nvg_texture *root = tpkg(t)->root;
-    if (!tpkg(root)->movable) return;
-    pin_root(c, root, 0);
+    if (tpkg(root)->movable) pin_root(c, root, 0);   /* the pin holds the root's reference */
+    if (t != root || !tpkg(root)->movable) tex_keep(c, t);
 }
 void nvg_tex_pin_rid(struct nvg_cmd *c, nvg_rid rid)
 {
