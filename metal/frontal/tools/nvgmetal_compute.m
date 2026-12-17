@@ -222,6 +222,74 @@ int main(int argc, char **argv)
                 check(!bad, [NSString stringWithFormat:@"stagein: %u wrong", bad]);
             }
         }
+        {   /* stagein-dyn: a stage-in layout of dynamic stride, the stride from setBuffer:offset:attributeStride:atIndex:
+             * (a pipeline variant per stride, 17-dic); two strides in one encoder, each checked */
+            MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+            cd.computeFunction = [lib newFunctionWithName:@"probe_stagein"];
+            MTLStageInputOutputDescriptor *sd = [MTLStageInputOutputDescriptor stageInputOutputDescriptor];
+            sd.attributes[0].format = MTLAttributeFormatFloat4; sd.attributes[0].offset = 0; sd.attributes[0].bufferIndex = 0;
+            sd.attributes[1].format = MTLAttributeFormatUInt2; sd.attributes[1].offset = 16; sd.attributes[1].bufferIndex = 0;
+            sd.attributes[2].format = MTLAttributeFormatHalf2; sd.attributes[2].offset = 0; sd.attributes[2].bufferIndex = 1;
+            sd.layouts[0].stride = MTLBufferLayoutStrideDynamic; sd.layouts[0].stepFunction = MTLStepFunctionThreadPositionInGridX;
+            sd.layouts[1].stride = 4; sd.layouts[1].stepFunction = MTLStepFunctionThreadPositionInGridX;
+            cd.stageInputDescriptor = sd;
+            id<MTLComputePipelineState> ps = cd.computeFunction ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:nil error:&err] : nil;
+            printf("pipeline %-12s %s\n", "stagein-dyn", ps ? "ok" : err.localizedDescription.UTF8String);
+            check(ps != nil, @"pipeline stagein-dyn");
+            if (ps) {
+                const uint32_t strides[2] = { 32, 48 };
+                id<MTLBuffer> b0[2] = { buf(d, 256 * 48), buf(d, 256 * 48) }, b1 = buf(d, 256), o[2] = { buf(d, 256 * 16), buf(d, 256 * 16) };
+                for (int k = 0; k < 2; k++)
+                    for (uint32_t i = 0; i < 256; i++) {
+                        float *f = (float *)((char *)b0[k].contents + strides[k] * i);
+                        f[0] = i + k; f[1] = 2 * i; f[2] = 0.5f; f[3] = -1;
+                        uint32_t *u = (uint32_t *)(f + 4); u[0] = 3 * i; u[1] = 7;
+                    }
+                for (uint32_t i = 0; i < 256; i++) { __fp16 *h = (__fp16 *)((char *)b1.contents + 4 * i); h[0] = (__fp16)(i % 64); h[1] = (__fp16)0.25f; }
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+                [e setComputePipelineState:ps]; [e setBuffer:b1 offset:0 atIndex:1];
+                for (int k = 0; k < 2; k++) {
+                    [e setBuffer:b0[k] offset:0 attributeStride:strides[k] atIndex:0]; [e setBuffer:o[k] offset:0 atIndex:3];
+                    [e dispatchThreads:MTLSizeMake(256, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+                }
+                [e endEncoding];
+                [cb commit]; [cb waitUntilCompleted];
+                check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"stagein-dyn: command buffer %ld %@", (long)cb.status, cb.error]);
+                unsigned bad = 0;
+                for (int k = 0; k < 2; k++) {
+                    const float *v = o[k].contents;
+                    for (uint32_t i = 0; i < 256; i++) {
+                        float w[4] = { (float)(i + k) + 3 * i, 2.0f * i + 7, 0.5f + (float)(i % 64), -1 + 0.25f };
+                        for (int c = 0; c < 4; c++) if (v[4 * i + c] != w[c]) { if (bad < 4) printf("  stagein-dyn %d [%u].%d = %g, want %g\n", k, i, c, v[4 * i + c], w[c]); bad++; }
+                    }
+                }
+                printf("stagein-dyn: %u of 2048 wrong\n", bad);
+                check(!bad, [NSString stringWithFormat:@"stagein-dyn: %u wrong", bad]);
+            }
+        }
+        {   /* gaps: selectors of the macOS 15 protocols that answered nil or 0 before 17-dic (NVGMTLProtocolGaps.m) */
+            MTLCommandQueueDescriptor *qd = [MTLCommandQueueDescriptor new];
+            qd.maxCommandBufferCount = 16;
+            id<MTLCommandQueue> q2 = [d newCommandQueueWithDescriptor:qd];
+            printf("gaps: newCommandQueueWithDescriptor %s (max %lu)\n", q2 ? "ok" : "nil", (unsigned long)q2.maxCommandBufferCount);
+            check(q2 != nil && q2.maxCommandBufferCount == 16, @"gaps: newCommandQueueWithDescriptor");
+            id<MTLCommandBuffer> cb = [(q2 ?: q) commandBuffer];
+            id<MTLFence> fence = [d newFence];
+            id<MTLResourceStateCommandEncoder> rs = [cb resourceStateCommandEncoder];
+            check(rs != nil, @"gaps: resourceStateCommandEncoder");
+            [rs updateFence:fence]; [rs endEncoding];
+            MTLHeapDescriptor *hd = [MTLHeapDescriptor new]; hd.size = 1 << 20; hd.storageMode = MTLStorageModePrivate;
+            id<MTLHeap> heap = [d newHeapWithDescriptor:hd];
+            check(heap != nil && heap.allocatedSize >= hd.size, @"gaps: heap allocatedSize");
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e waitForFence:fence];
+            if (heap) { id<MTLHeap> hs[1] = { heap }; [e useHeaps:hs count:1]; }
+            [e endEncoding];
+            [cb commit]; [cb waitUntilCompleted];
+            printf("gaps: resource state + useHeaps command buffer %ld\n", (long)cb.status);
+            check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"gaps: command buffer %ld %@", (long)cb.status, cb.error]);
+        }
         {   /* simdmat: simdgroup_matrix 8x8 (the translator's whole-matrix lowering, S4) */
             id<MTLComputePipelineState> pm = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_simdmat"] error:&err];
             printf("pipeline %-12s %s\n", "probe_simdmat", pm ? "ok" : err.localizedDescription.UTF8String);

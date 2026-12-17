@@ -782,6 +782,7 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
         return;
     }
     const uint32_t t[3] = { (uint32_t)tg.width, (uint32_t)tg.height, (uint32_t)tg.depth };
+    if (![self nvgPrepareDispatch]) return;
     nvg_args_dispatch_indirect(self.core, ((NVGMTLBuffer *)b).core, o, t);
 }
 /* executeCommandsInBuffer: NVGMTLIndirect.m */

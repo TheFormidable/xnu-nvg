@@ -14,6 +14,9 @@
     struct nvg_cmd *_c;
     MTLDispatchType _type;
     NSString *_label;
+    id _pipeline;            /* the bound pipeline (its stage-in variants, NVGMTLStageInVariant) */
+    uint32_t _strides[31];   /* setBuffer:offset:attributeStride:atIndex: by buffer index */
+    id _variant;             /* the variant whose kernel is bound, nil: the pipeline's own */
 }
 @synthesize label = _label;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type
@@ -30,6 +33,7 @@
 - (void)setComputePipelineState:(id<MTLComputePipelineState>)state
 {
     [_cb keep:state];
+    _pipeline = state; _variant = nil;
     if (NVGMTLHangTrace()) [_cb nvgTrace:[NSString stringWithFormat:@"kernel %@", [(NVGMTLComputePipelineState *)state nvgTraceName]]];
     nvg_compute_set_kernel(_c, ((NVGMTLComputePipelineState *)state).kernel);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_COMPUTE, state);   /* its constexpr samplers at slots 16-31 */
@@ -40,6 +44,37 @@
     nvg_compute_set_buffer(_c, (uint32_t)index, buffer ? ((NVGMTLBuffer *)buffer).core : NULL, offset);
 }
 - (void)setBufferOffset:(NSUInteger)offset atIndex:(NSUInteger)index { nvg_compute_set_offset(_c, (uint32_t)index, offset); }
+/* the stride of a stage-in layout of dynamic stride (MTLBufferLayoutStrideDynamic): the dispatch runs that variant */
+static void set_stride(uint32_t *strides, NSUInteger i, NSUInteger s) { if (i < 31) strides[i] = s > UINT32_MAX ? UINT32_MAX : (uint32_t)s; }
+- (void)setBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
+{
+    [self setBuffer:b offset:o atIndex:i]; set_stride(_strides, i, s);
+}
+- (void)setBufferOffset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
+{
+    [self setBufferOffset:o atIndex:i]; set_stride(_strides, i, s);
+}
+- (void)setBuffers:(const id<MTLBuffer> __unsafe_unretained *)b offsets:(const NSUInteger *)o attributeStrides:(const NSUInteger *)s
+         withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setBuffer:b[k] offset:o[k] attributeStride:s ? s[k] : 0 atIndex:r.location + k];
+}
+- (void)setBytes:(const void *)bytes length:(NSUInteger)len attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
+{
+    [self setBytes:bytes length:len atIndex:i]; set_stride(_strides, i, s);
+}
+- (BOOL)nvgPrepareDispatch
+{
+    if (!NVGMTLStageInIsDynamic(_pipeline)) return YES;
+    NSError *e = nil;
+    NVGMTLComputePipelineState *v = NVGMTLStageInVariant(_pipeline, _strides, &e);
+    if (!v) {
+        [_cb failEncoding:e ?: NVGMTLError(MTLCommandBufferErrorInvalidResource, @"stage-in variant could not be built")];
+        return NO;
+    }
+    if (v != _variant) { [_cb keep:v]; _variant = v; nvg_compute_set_kernel(_c, v.kernel); }
+    return YES;
+}
 - (void)setBuffers:(const id<MTLBuffer> __unsafe_unretained *)buffers offsets:(const NSUInteger *)offsets withRange:(NSRange)range
 {
     for (NSUInteger i = 0; i < range.length; i++) [self setBuffer:buffers[i] offset:offsets[i] atIndex:range.location + i];
@@ -56,12 +91,14 @@
 {
     uint32_t g[3] = { (uint32_t)groups.width, (uint32_t)groups.height, (uint32_t)groups.depth };
     uint32_t t[3] = { (uint32_t)tg.width, (uint32_t)tg.height, (uint32_t)tg.depth };
+    if (![self nvgPrepareDispatch]) return;
     nvg_compute_dispatch_groups(_c, g, t);
 }
 - (void)dispatchThreads:(MTLSize)threads threadsPerThreadgroup:(MTLSize)tg
 {
     uint32_t n[3] = { (uint32_t)threads.width, (uint32_t)threads.height, (uint32_t)threads.depth };
     uint32_t t[3] = { (uint32_t)tg.width, (uint32_t)tg.height, (uint32_t)tg.depth };
+    if (![self nvgPrepareDispatch]) return;
     nvg_compute_dispatch_threads(_c, n, t);
 }
 /* resources reached through argument buffers or addresses are read and written by every later dispatch; with every

@@ -86,6 +86,56 @@ static NSString *key_cache_path(void)
 - (id)copyWithZone:(NSZone *)zone { (void)zone; return self; }   /* immutable */
 @end
 
+/* ---- stage-in with dynamic strides (MTLBufferLayoutStrideDynamic) ----------------------------------------------------
+ * The stage-in fetch takes each layout's stride as a constant (air2nvvm --stage-in), so a layout of dynamic stride is a
+ * template (%DYNn%) and each set of strides the encoder gives (setBuffer:offset:attributeStride:atIndex:) is a variant
+ * of the pipeline, built at the first dispatch that uses it and kept with the pipeline. */
+static NSString *stage_in_with_strides(NSString *tmpl, const uint32_t *strides)
+{
+    NSMutableString *s = [tmpl mutableCopy];
+    for (unsigned b = 0; b < 31; b++) {
+        NSString *tok = [NSString stringWithFormat:@"%%DYN%u%%", b];
+        [s replaceOccurrencesOfString:tok withString:[NSString stringWithFormat:@"%u", strides ? strides[b] : 0u]
+                              options:0 range:NSMakeRange(0, s.length)];
+    }
+    return s;
+}
+@interface NVGMTLStageInVariants : NSObject
+@property (nonatomic, strong) NVGMTLFunction *function;
+@property (nonatomic, copy) NSString *label, *tmpl;
+@property (nonatomic) NSUInteger maxThreads;
+@property (nonatomic) BOOL icb;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, id> *cache;   /* stage-in string -> pipeline or NSError */
+@end
+@implementation NVGMTLStageInVariants
+@end
+static char kStageInVariants;
+void NVGMTLStageInKeep(id pipeline, NVGMTLFunction *f, NSString *label, NSUInteger maxThreads, NSString *tmpl, BOOL icb)
+{
+    NVGMTLStageInVariants *v = [NVGMTLStageInVariants new];
+    v.function = f; v.label = label; v.maxThreads = maxThreads; v.tmpl = tmpl; v.icb = icb;
+    v.cache = [NSMutableDictionary new];
+    objc_setAssociatedObject(pipeline, &kStageInVariants, v, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+BOOL NVGMTLStageInIsDynamic(id pipeline) { return pipeline && objc_getAssociatedObject(pipeline, &kStageInVariants) != nil; }
+NVGMTLComputePipelineState *NVGMTLStageInVariant(NVGMTLComputePipelineState *p, const uint32_t *strides, NSError **error)
+{
+    NVGMTLStageInVariants *v = p ? objc_getAssociatedObject(p, &kStageInVariants) : nil;
+    if (!v) return p;
+    NSString *si = stage_in_with_strides(v.tmpl, strides);
+    id hit;
+    @synchronized (v) { hit = v.cache[si]; }
+    if ([hit isKindOfClass:[NSError class]]) { if (error) *error = hit; return nil; }
+    if (hit) return hit;
+    NSError *e = nil;
+    NVGMTLComputePipelineState *q = NVGMTLMakeComputePipelineStageIn((NVGMTLDevice *)p.device, v.function, v.label, v.maxThreads, si, &e);
+    if (q) q.supportIndirectCommandBuffers = v.icb;
+    else NVGMTLLog("compute pipeline %s: stage-in variant %s: %s", (v.label ?: @"").UTF8String, si.UTF8String, e.localizedDescription.UTF8String);
+    @synchronized (v) { v.cache[si] = q ?: (e ?: NVGMTLError(MTLLibraryErrorCompileFailure, @"stage-in variant %@", si)); }
+    if (!q && error) *error = e;
+    return q;
+}
+
 @implementation NVGMTLDevice {
     struct nvg_frontal _f;
     struct nvg_device *_core;
@@ -886,8 +936,10 @@ static uint32_t storage_of(MTLResourceOptions o)
         for (NSUInteger b = 0; b < 31; b++) {
             MTLBufferLayoutDescriptor *l = sd.layouts[b];
             if (!l.stride && l.stepFunction == MTLStepFunctionConstant) continue;
-            if (l.stride == MTLBufferLayoutStrideDynamic && !refused)   /* the stride is baked into the fetch; the encoder's attributeStride is not fed */
-                refused = [NSString stringWithFormat:@"stage-in buffer layout %lu has a dynamic stride, which the stage-in fetch does not take yet", (unsigned long)b];
+            if (l.stride == MTLBufferLayoutStrideDynamic) {   /* the encoder's attributeStride: a variant per stride (NVGMTLStageInVariant) */
+                [si appendFormat:@"l:%lu:%%DYN%lu%%:%lu:%lu;", (unsigned long)b, (unsigned long)b, (unsigned long)l.stepFunction, (unsigned long)l.stepRate];
+                continue;
+            }
             [si appendFormat:@"l:%lu:%lu:%lu:%lu;", (unsigned long)b, (unsigned long)l.stride, (unsigned long)l.stepFunction, (unsigned long)l.stepRate];
         }
         [si appendFormat:@"i:%lu:%lu", (unsigned long)sd.indexBufferIndex, (unsigned long)sd.indexType];
@@ -900,7 +952,12 @@ static uint32_t storage_of(MTLResourceOptions o)
     NVGMTLArchiveScope as;
     if (!NVGMTLArchiveScopeBegin(&as, self, desc.binaryArchives, options, error)) return nil;
     NVGMTLFunction *lf = NVGMTLLinkFunction((NVGMTLFunction *)f, desc.linkedFunctions, desc.preloadedLibraries, error);
-    id<MTLComputePipelineState> p = lf ? NVGMTLMakeComputePipelineStageIn(self, lf, desc.label, desc.maxTotalThreadsPerThreadgroup, si, error) : nil;
+    const BOOL dyn = [si rangeOfString:@"%DYN"].location != NSNotFound;
+    /* with dynamic strides the pipeline itself is built (and checked) with stride 0; each dispatch runs the variant of the
+     * strides the encoder was given */
+    id<MTLComputePipelineState> p = lf ? NVGMTLMakeComputePipelineStageIn(self, lf, desc.label, desc.maxTotalThreadsPerThreadgroup,
+                                                                       dyn ? stage_in_with_strides(si, NULL) : si, error) : nil;
+    if (p && dyn) NVGMTLStageInKeep(p, lf, desc.label, desc.maxTotalThreadsPerThreadgroup, si, desc.supportIndirectCommandBuffers);
     NVGMTLArchiveScopeEnd(&as);
     if (p) ((NVGMTLComputePipelineState *)p).supportIndirectCommandBuffers = desc.supportIndirectCommandBuffers;
     if (p) { NVGMTLSetTableFunctions(p, 0, desc.linkedFunctions); NVGMTLSetPipelineDescriptor(p, desc, options); }

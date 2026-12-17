@@ -69,6 +69,15 @@ void NVGMTLResidencyPin(struct nvg_cmd *c, NSArray *sets);
 - (struct nvg_cmd *)core;
 - (NVGMTLCommandBuffer *)nvgCommandBuffer;
 @end
+/* a compute pipeline whose stage-in has layouts of dynamic stride (NVGMTLDevice.m): the variant for the encoder's strides
+ * (31, by buffer index), built once per set; the pipeline itself when it has none; nil with *error when it cannot be built */
+@class NVGMTLComputePipelineState, NVGMTLFunction;
+void NVGMTLStageInKeep(id pipeline, NVGMTLFunction *f, NSString *label, NSUInteger maxThreads, NSString *tmpl, BOOL icb);
+BOOL NVGMTLStageInIsDynamic(id pipeline);
+NVGMTLComputePipelineState *NVGMTLStageInVariant(NVGMTLComputePipelineState *p, const uint32_t *strides, NSError **error);
+@interface NVGMTLComputeCommandEncoder (StageIn)
+- (BOOL)nvgPrepareDispatch;   /* the stage-in variant of the bound pipeline for the strides set; NO: the command buffer failed */
+@end
 
 @interface NVGMTLBlitCommandEncoder : NSObject <MTLBlitCommandEncoder>
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
