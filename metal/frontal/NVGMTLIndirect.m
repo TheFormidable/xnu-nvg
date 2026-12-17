@@ -32,7 +32,7 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 
 /* ==== the indirect command buffer ================================================================================== */
 /* objects a command holds (retained here, kept by every command buffer that executes it): slot 0 its pipeline, 1 its
- * index buffer, then its buffers (vertex/kernel, then fragment) */
+ * index buffer, then its buffers (vertex/kernel, then fragment, then object) */
 enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 
 @interface NVGMTLIndirectCommandBuffer : NSObject <MTLIndirectCommandBuffer>
@@ -68,7 +68,7 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 {
     if (!(self = [super init])) { nvg_icb_destroy(icb); return nil; }
     _device = device; _icb = icb; _options = options;
-    _per = SLOT_BUFFERS + icb->nbind[0] + icb->nbind[1];
+    _per = SLOT_BUFFERS + icb->nbind[0] + icb->nbind[1] + icb->nbind[2];
     _objs = (__strong id *)calloc((size_t)icb->desc.count * _per, sizeof(id));
     _why = (__strong NSString **)calloc(icb->desc.count, sizeof(id));
     if (!_objs || !_why) {
@@ -171,7 +171,7 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 - (MTLHazardTrackingMode)hazardTrackingMode { return MTLHazardTrackingModeTracked; }
 - (NSUInteger)allocatedSize
 {
-    return (NSUInteger)_icb->desc.count * (sizeof(struct nvg_icb_cmd) + (_icb->nbind[0] + _icb->nbind[1]) * sizeof(struct nvg_icb_bind));
+    return (NSUInteger)_icb->desc.count * (sizeof(struct nvg_icb_cmd) + (_icb->nbind[0] + _icb->nbind[1] + _icb->nbind[2]) * sizeof(struct nvg_icb_bind));
 }
 - (id<MTLHeap>)heap { return nil; }
 - (NSUInteger)heapOffset { return 0; }
@@ -204,13 +204,15 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 - (void)setBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)index stage:(uint32_t)s
 {
     struct nvg_icb *c = _icb.core;
-    if (b && !buffer_core(b)) { REFUSE(@"set%sBuffer: %s is not NVGMetal's", s ? "Fragment" : "Vertex", object_getClassName(b)); return; }
+    static const char *const sn[3] = { "Vertex", "Fragment", "Object" };
+    if (s > 2) { REFUSE(@"setBuffer: stage %u", s); return; }
+    if (b && !buffer_core(b)) { REFUSE(@"set%sBuffer: %s is not NVGMetal's", sn[s], object_getClassName(b)); return; }
     if (index >= c->nbind[s]) {
-        REFUSE(@"set%sBuffer:atIndex:%lu: the descriptor allows %u", s ? "Fragment" : "Vertex", (unsigned long)index, c->nbind[s]);
+        REFUSE(@"set%sBuffer:atIndex:%lu: the descriptor allows %u", sn[s], (unsigned long)index, c->nbind[s]);
         return;
     }
     CORE_OR_REFUSE(nvg_icb_set_buffer(c, (uint32_t)_i, s, (uint32_t)index, buffer_core(b), o, why_, sizeof why_));
-    [_icb hold:b slot:SLOT_BUFFERS + (s ? c->nbind[0] : 0) + index command:_i];
+    [_icb hold:b slot:SLOT_BUFFERS + (s > 0 ? c->nbind[0] : 0) + (s > 1 ? c->nbind[1] : 0) + index command:_i];
 }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_VERTEX]; }
 - (void)setFragmentBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_FRAGMENT]; }
