@@ -1,0 +1,15 @@
+pitch64 (K1, NVGA 0.6.43, arranque 11:29 -05, 17-dic)
+Pixeles preview: FAIL - "could not create image from window" x12; screencapture de pantalla
+  completa solo saca fondo + barra de menu => el permiso de Grabacion de pantalla no es efectivo
+  para el proceso que lanza screencapture (claude CLI en ~/Library/Application Support/Claude/claude-code-fixed
+  /.../claude.app, hijo de Claude.app). Probable: hay que reiniciar Claude o dar permiso a ese binario.
+  Resultados del script: k1-results/pixeles-20261217-114018.
+ioreg: nvga-pitch-rows = "driver".
+WindowServer (este arranque, ws-rutas.txt): 10 texturas por la ruta CPU (P3):
+  - IOSurface 256 BGRA8 15x888: LINEAR necesita alloc 113664 vs granted 57344 (64 B/fila);
+    antes en 11:30:51 se importo con "alloc 113664 vs granted 114688 (NVGA says 57344)".
+    El commit 971a57bb (NVGMetal P1: plano reservado a pitch x alto) ya en la rama apunta a esto; no instalado aqui.
+  - 394/490 RGBA8 34x512/34x370 (192 B/fila), 169/211/370/126 RGBA8 496x512/496x370 (1984 B/fila):
+    mismo patron "needs alloc X vs granted Y (made at that size by an earlier grant)".
+  - 110/112 RGBA16F 38x32: pitch 304 no alineado a 32 B.
+  - 58 plano 1 RG16 1920x1080: el driver rechazo la importacion (-2, 0x80000002, granted 0).
