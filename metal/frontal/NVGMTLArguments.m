@@ -308,19 +308,7 @@ id<MTLArgumentEncoder> NVGMTLArgsFunctionEncoder(NVGMTLFunction *function, NSUIn
 }
 
 /* MTLDataType of a texture's component type ("texture2d<float, sample>" -> Float) */
-static MTLDataType texture_data_type(const char *t)
-{
-    const char *a = strchr(t, '<');
-    if (!a) return MTLDataTypeNone;
-    a++;
-    if (!strncmp(a, "float", 5)) return MTLDataTypeFloat;
-    if (!strncmp(a, "half", 4)) return MTLDataTypeHalf;
-    if (!strncmp(a, "uint", 4)) return MTLDataTypeUInt;
-    if (!strncmp(a, "int", 3)) return MTLDataTypeInt;
-    if (!strncmp(a, "ushort", 6)) return MTLDataTypeUShort;
-    if (!strncmp(a, "short", 5)) return MTLDataTypeShort;
-    return MTLDataTypeNone;
-}
+static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_reflect_texture_data_type(t); }   /* C-119 */
 
 /* ---- the members of a buffer's struct (MTLStructType, MTLStructMember, MTLArrayType) ------------------------------ */
 /* Apple gives these classes no public initializer: subclasses that answer every getter from air2nvvm's reflection
@@ -330,14 +318,37 @@ static MTLDataType texture_data_type(const char *t)
 - (instancetype)initWithMembers:(const struct nvg_reflect_member *)m count:(uint32_t)n;
 @end
 
+/* a texture inside an argument buffer (MTLTextureReferenceType): its type, component type, access and depth, as a
+ * texture argument's (C-119: engines build their argument buffers from these) */
+@interface NVGMTLTextureRef : MTLTextureReferenceType
+- (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
+@end
+@implementation NVGMTLTextureRef { MTLTextureType _tt; MTLDataType _dt; MTLBindingAccess _access; BOOL _depth; }
+- (instancetype)initWithMember:(const struct nvg_reflect_member *)m
+{
+    if (!(self = [super init])) return nil;
+    _tt = m->texture_type != UINT32_MAX ? (MTLTextureType)m->texture_type : MTLTextureType2D;
+    _dt = texture_data_type(m->type_name);
+    _access = (MTLBindingAccess)m->access;
+    _depth = nvg_reflect_texture_is_depth(m->type_name) != 0;
+    return self;
+}
+- (MTLDataType)dataType { return MTLDataTypeTexture; }
+- (MTLTextureType)textureType { return _tt; }
+- (MTLDataType)textureDataType { return _dt; }
+- (MTLBindingAccess)access { return _access; }
+- (BOOL)isDepthTexture { return _depth; }
+@end
+
 @interface NVGMTLArrayType : MTLArrayType
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
 @end
-@implementation NVGMTLArrayType { MTLDataType _element; NSUInteger _length, _stride; MTLStructType *_struct; }
+@implementation NVGMTLArrayType { MTLDataType _element; NSUInteger _length, _stride; MTLStructType *_struct; NVGMTLTextureRef *_tex; }
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m
 {
     if (!(self = [super init])) return nil;
     if (m->nmembers) { _element = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
+    else if (m->kind == NVG_ARG_TEXTURE) { _element = MTLDataTypeTexture; _tex = [[NVGMTLTextureRef alloc] initWithMember:m]; }
     else _element = m->data_type ? (MTLDataType)m->data_type : MTLDataTypeNone;
     _length = m->count; _stride = m->size;
     return self;
@@ -349,14 +360,14 @@ static MTLDataType texture_data_type(const char *t)
 - (NSUInteger)argumentIndexStride { return 0; }
 - (MTLStructType *)elementStructType { return _struct; }
 - (MTLArrayType *)elementArrayType { return nil; }
-- (MTLTextureReferenceType *)elementTextureReferenceType { return nil; }
+- (MTLTextureReferenceType *)elementTextureReferenceType { return _tex; }
 - (MTLPointerType *)elementPointerType { return nil; }
 @end
 
 @interface NVGMTLStructMember : MTLStructMember
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
 @end
-@implementation NVGMTLStructMember { NSString *_name; NSUInteger _offset, _index; MTLDataType _type; NVGMTLArrayType *_array; MTLStructType *_struct; }
+@implementation NVGMTLStructMember { NSString *_name; NSUInteger _offset, _index; MTLDataType _type; NVGMTLArrayType *_array; MTLStructType *_struct; NVGMTLTextureRef *_tex; }
 - (instancetype)initWithMember:(const struct nvg_reflect_member *)m
 {
     if (!(self = [super init])) return nil;
@@ -365,7 +376,7 @@ static MTLDataType texture_data_type(const char *t)
     _index = m->id >= 0 ? (NSUInteger)m->id : 0;
     if (m->array) { _type = MTLDataTypeArray; _array = [[NVGMTLArrayType alloc] initWithMember:m]; }
     else if (m->nmembers) { _type = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
-    else if (m->kind == NVG_ARG_TEXTURE) _type = MTLDataTypeTexture;
+    else if (m->kind == NVG_ARG_TEXTURE) { _type = MTLDataTypeTexture; _tex = [[NVGMTLTextureRef alloc] initWithMember:m]; }
     else if (m->kind == NVG_ARG_SAMPLER) _type = MTLDataTypeSampler;
     else if (m->kind == NVG_ARG_BUFFER) _type = MTLDataTypePointer;
     else _type = m->data_type ? (MTLDataType)m->data_type : MTLDataTypeNone;
@@ -377,7 +388,7 @@ static MTLDataType texture_data_type(const char *t)
 - (NSUInteger)argumentIndex { return _index; }
 - (MTLStructType *)structType { return _struct; }
 - (MTLArrayType *)arrayType { return _array; }
-- (MTLTextureReferenceType *)textureReferenceType { return nil; }
+- (MTLTextureReferenceType *)textureReferenceType { return _tex; }
 - (MTLPointerType *)pointerType { return nil; }
 @end
 
@@ -433,7 +444,7 @@ static MTLStructType *buffer_struct(const struct nvg_reflect_arg *a)
     _textureType = a->texture_type != UINT32_MAX ? (MTLTextureType)a->texture_type : MTLTextureType2D;
     if (a->kind == NVG_ARG_TEXTURE) {
         _dataType = texture_data_type(a->type_name);
-        _depth = !strncmp(a->type_name, "depth", 5);
+        _depth = nvg_reflect_texture_is_depth(a->type_name) != 0;
     }
     if (a->kind == NVG_ARG_BUFFER && a->indirect) _fn = f;
     _struct = buffer_struct(a);

@@ -137,6 +137,14 @@ static void pure_tests(void)
     CHECK(nvg_reflect_texture_type("depthcube_array<float>") == 6 && nvg_reflect_texture_type("texture_buffer<float, read>") == 9);
     CHECK(nvg_reflect_texture_type("texture2d_ms_array<float>") == 8 && nvg_reflect_texture_type("texture3d<uint, read_write>") == 7);
     CHECK(nvg_reflect_texture_type("sampler") == UINT32_MAX);
+    /* C-119: a texture's component type (textureDataType) and depth, also of a texture inside an argument buffer */
+    CHECK(nvg_reflect_texture_data_type("depth2d<float>") == 3 && nvg_reflect_texture_data_type("depth2d_array<float, sample>") == 3);
+    CHECK(nvg_reflect_texture_data_type("texture2d<half, sample>") == 16 && nvg_reflect_texture_data_type("texture3d<uint, read>") == 33);
+    CHECK(nvg_reflect_texture_data_type("texture2d<int>") == 29 && nvg_reflect_texture_data_type("texture2d<ushort>") == 41);
+    CHECK(nvg_reflect_texture_data_type("texture2d<short>") == 37 && nvg_reflect_texture_data_type("sampler") == 0);
+    CHECK(nvg_reflect_texture_data_type(NULL) == 0);
+    CHECK(nvg_reflect_texture_is_depth("depth2d<float>") && nvg_reflect_texture_is_depth("depthcube_array<float>"));
+    CHECK(!nvg_reflect_texture_is_depth("texture2d<float>") && !nvg_reflect_texture_is_depth(NULL));
 
     /* reflection */
     struct nvg_reflect r;
