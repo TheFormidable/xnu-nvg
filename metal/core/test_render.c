@@ -787,6 +787,45 @@ static void t_indexed(void)
     nvg_render_pipeline_destroy(D, p);
 }
 
+/* 4b. C-149: a per-instance buffer with step rate 2 advances once every two instances (Metal: instance / stepRate) */
+static void t_step_rate(void)
+{
+    char why[200];
+    if (!nvg_device_caps(D)->vertex_divisor) { printf("test_render: no vertex attribute divisor here, step rate skipped\n"); return; }
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    vertex_desc(&pd, NVG_STEP_PER_INSTANCE);
+    pd.layout[1].step_rate = 2;
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[6] = { { -1, 1, 0.5f, 1, 1, 1, 1, 1 }, { -0.75f, 1, 0.5f, 1, 1, 1, 1, 1 }, { -1, 0.75f, 0.5f, 1, 1, 1, 1, 1 },
+                        { -1, 0.75f, 0.5f, 1, 1, 1, 1, 1 }, { -0.75f, 1, 0.5f, 1, 1, 1, 1, 1 }, { -0.75f, 0.75f, 0.5f, 1, 1, 1, 1, 1 } };
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    /* four offsets: with step rate 2 the four instances take only the first two (top-left and top-right) */
+    const float off[8] = { 0, 0, 1, 0, 0, -1, 1, -1 };
+    struct nvg_buffer *ob = mkbuf(off, sizeof off);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 0);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, ob, 0);
+    CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, &SCALE1, sizeof SCALE1) == 0);
+    CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, ONE, sizeof ONE) == 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 4, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 4, 4, WHITE);
+    CHECK_PX(px, 36, 4, WHITE);
+    CHECK_PX(px, 4, 36, BLACK);    /* offsets 2 and 3 never used */
+    CHECK_PX(px, 36, 36, BLACK);
+    nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, ob);
+    nvg_render_pipeline_destroy(D, p);
+}
+
 /* 5. MSAA: 4 samples resolved into a one-sample texture */
 static void t_msaa(struct nvg_buffer *zero)
 {
@@ -2086,6 +2125,7 @@ int main(void)
     t_mesh_object();
     t_depth_blend(zero);
     t_indexed();
+    t_step_rate();
     t_msaa(zero);
     t_stencil(zero);
     t_segments(zero);
