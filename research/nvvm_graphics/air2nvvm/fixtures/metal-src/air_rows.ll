@@ -7,6 +7,51 @@ source_filename = "air_rows.metal"
 target datalayout = "e-p:64:64:64-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v24:32:32-v32:32:32-v48:64:64-v64:64:64-v96:128:128-v128:128:128-v192:256:256-v256:256:256-v512:512:512-v1024:1024:1024-n8:16:32"
 target triple = "air64-apple-macosx15.8.0"
 
+; ---- C-113: constexpr samplers in other spellings of __air_sampler_state than [2 x i64] (a lone i64, a struct of
+; i64): each must keep its state words [inferred: older toolchains] ----
+@__air_sampler_state = internal addrspace(2) constant i64 34901797601028681, align 8
+@__air_sampler_state.1 = internal addrspace(2) constant { i64, i64 } { i64 34901797601020489, i64 7 }, align 8
+define void @rowConstexprSampler(ptr addrspace(1) %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %a = tail call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1) %0, ptr addrspace(2) @__air_sampler_state, <2 x float> <float 5.0e-01, float 5.0e-01>, i1 true, <2 x i32> zeroinitializer, i1 true, float 0.0, float 0.0, i32 0)
+  %b = tail call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1) %0, ptr addrspace(2) @__air_sampler_state.1, <2 x float> <float 5.0e-01, float 5.0e-01>, i1 true, <2 x i32> zeroinitializer, i1 true, float 0.0, float 0.0, i32 0)
+  %a0 = extractvalue { <4 x float>, i8 } %a, 0
+  %b0 = extractvalue { <4 x float>, i8 } %b, 0
+  %s = fadd <4 x float> %a0, %b0
+  %i = zext i32 %2 to i64
+  %p = getelementptr inbounds <4 x float>, ptr addrspace(1) %1, i64 %i
+  store <4 x float> %s, ptr addrspace(1) %p, align 16
+  ret void
+}
+
+; ---- C-158 (the AIR parts): an image atomic in a helper Apple's compiler kept out of line, simd_is_first, and a
+; value carried by a loop through the helper ----
+define internal fastcc i32 @helperImageAtomic(ptr addrspace(1) %t, <2 x i32> %c, i32 %v) unnamed_addr #1 {
+  %r = tail call <4 x i32> @air.atomic_fetch_add_explicit_texture_2d.u.v4i32(ptr addrspace(1) %t, <2 x i32> %c, <4 x i32> splat (i32 1), i32 0, i32 3)
+  %r0 = extractelement <4 x i32> %r, i64 0
+  %s = add i32 %r0, %v
+  ret i32 %s
+}
+define void @rowEeveeBits(ptr addrspace(1) %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+entry:
+  %c = insertelement <2 x i32> zeroinitializer, i32 %2, i64 0
+  br label %loop
+loop:
+  %k = phi i32 [ 0, %entry ], [ %k1, %loop ]
+  %acc = phi i32 [ 0, %entry ], [ %acc1, %loop ]
+  %acc1 = call fastcc i32 @helperImageAtomic(ptr addrspace(1) %0, <2 x i32> %c, i32 %acc)
+  %k1 = add nuw nsw i32 %k, 1
+  %more = icmp ult i32 %k1, 4
+  br i1 %more, label %loop, label %done
+done:
+  %first = tail call i1 @air.simd_is_first()
+  %f = zext i1 %first to i32
+  %r = add i32 %acc1, %f
+  %i = zext i32 %2 to i64
+  %p = getelementptr inbounds i32, ptr addrspace(1) %1, i64 %i
+  store i32 %r, ptr addrspace(1) %p, align 4
+  ret void
+}
+
 ; ---- AIR-004 / AIR-005: sinpi, cospi, tanpi, asinh, acosh, atanh (+ fast_, half) [real: sinpi/cospi.f16] ----
 define void @rowMath(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
   %i = zext i32 %1 to i64
@@ -235,6 +280,8 @@ declare { float, i8 } @air.read_depth_2d_array.f32(ptr addrspace(1), <2 x i32>, 
 declare { float, i8 } @air.read_depth_2d_ms.f32(ptr addrspace(1), <2 x i32>, i32, i32) local_unnamed_addr #4
 declare { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1), <2 x i32>, i32, i32) local_unnamed_addr #4
 declare { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1), ptr addrspace(2), <2 x float>, i1, <2 x i32>, i1, float, float, i32) local_unnamed_addr #4
+declare <4 x i32> @air.atomic_fetch_add_explicit_texture_2d.u.v4i32(ptr addrspace(1) nocapture, <2 x i32>, <4 x i32>, i32, i32) local_unnamed_addr #4
+declare i1 @air.simd_is_first() local_unnamed_addr #4
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -243,7 +290,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -287,3 +334,10 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !35 = !{i32 1, !"air.fragment_input", !"generated(2uvDv2_f)", !"air.center", !"air.perspective", !"air.arg_type_name", !"float2", !"air.arg_name", !"uv"}
 !36 = !{i32 2, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.sample", !"air.arg_type_name", !"texture2d<float, sample>", !"air.arg_name", !"t"}
 !37 = !{i32 3, !"air.sampler", !"air.location_index", i32 0, i32 1, !"air.arg_type_name", !"sampler", !"air.arg_name", !"s"}
+!50 = !{ptr @rowConstexprSampler, !2, !51}
+!51 = !{!52, !28, !12}
+!52 = !{i32 0, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.sample", !"air.arg_type_name", !"texture2d<float, sample>", !"air.arg_name", !"t"}
+!53 = !{ptr @rowEeveeBits, !2, !54}
+!54 = !{!55, !56, !12}
+!55 = !{i32 0, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.arg_type_name", !"texture2d<uint, read_write>", !"air.arg_name", !"t"}
+!56 = !{i32 1, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"o"}
