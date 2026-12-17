@@ -1,0 +1,1 @@
+CHECK PASS MTL pixeles-preview — capturas 12, sin patrón 0, código mal 0, paleta mal 0 (peor 1), parpadeo 0 (máx 0.000)
