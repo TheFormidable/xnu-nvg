@@ -32,3 +32,6 @@ $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/i
 # rotated detailed timings WindowServer composites (nvgfb_dtrot.h), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/host/test_dtrot.c" -o "$O/test_dtrot"
 "$O/test_dtrot" | tee "$O/test_dtrot.txt"
+# one thread call of a kind at a time without losing a request (nvgfb_once.h, C-144), pure
+$CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/host/test_once.c" -o "$O/test_once" -lpthread
+"$O/test_once" | tee "$O/test_once.txt"
