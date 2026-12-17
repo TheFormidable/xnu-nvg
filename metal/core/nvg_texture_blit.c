@@ -5,6 +5,7 @@
  * buffer (MTLCommandBufferStatusError at commit), nothing is approximated. */
 #include "nvg_texture_pkg.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 static struct tdev *tdc(struct nvg_cmd *c)
@@ -224,7 +225,7 @@ void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struc
 }
 
 /* ---- buffer <-> texture --------------------------------------------------------------------------------------------- */
-static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, uint64_t bpr, uint64_t bpi, const uint32_t s[3],
+static int buffer_copy_(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, uint64_t bpr, uint64_t bpi, const uint32_t s[3],
                        struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], uint32_t options, int to_texture,
                        VkBufferImageCopy *out)
 {
@@ -281,6 +282,22 @@ static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
                                 { as, nvg_tex_mip(t, mip), nvg_tex_layer(t, slice), 1 }, { (int32_t)o[0], (int32_t)o[1], (int32_t)o[2] },
                                 { v[0], v[1], v[2] } };
     return 0;
+}
+
+/* C-110: a refusal names the copy, the texture's format and size, its level and slice, the region and the buffer */
+static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, uint64_t bpr, uint64_t bpi, const uint32_t s[3],
+                       struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], uint32_t options, int to_texture,
+                       VkBufferImageCopy *out)
+{
+    const int before = c->error != 0;
+    int r = buffer_copy_(c, b, off, bpr, bpi, s, t, slice, mip, o, options, to_texture, out);
+    if (r && !before && c->error && b && t) {
+        size_t n = strlen(c->text);
+        snprintf(c->text + n, sizeof c->text - n, " [%s %s %ux%ux%u level %u slice %u, region (%u,%u,%u)+(%u,%u,%u), buffer %llu bytes]",
+                 to_texture ? "copyFromBuffer:toTexture:" : "copyFromTexture:toBuffer:", tpkg(t)->fmt.name, t->desc.width,
+                 t->desc.height, t->desc.depth, mip, slice, o[0], o[1], o[2], s[0], s[1], s[2], (unsigned long long)b->length);
+    }
+    return r;
 }
 
 void nvg_blit_buffer_to_texture_opt(struct nvg_cmd *c, const struct nvg_buffer *src, uint64_t offset, uint64_t bpr, uint64_t bpi,
