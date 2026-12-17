@@ -36,9 +36,12 @@ save() {   # move the installed bundle (and the loader-path copy) to a new backu
   [ -e "$X" ] && mv "$X" "$b/NVGGL.loader-path"
   echo "saved in $b"
 }
+keep_sig() {  # keep a real signature (B2: tools/install/b2_sign_extra.sh); sign ad hoc only what has none or is ad hoc
+  codesign -dvv "$1" 2>&1 | grep -q '^Authority=' || codesign -s - --force "$1" > /dev/null
+}
 boot_on() {   # $1: the nvggl_publish to install
   [ -x "$1" ] || { echo "NVGGL_BOOT FAIL $1 missing (build_nvggl_macos.sh)"; return 1; }
-  mkdir -p "$(dirname "$PUB")"; cp "$1" "$PUB"; codesign -s - --force "$PUB" > /dev/null; chown root:wheel "$PUB"; chmod 755 "$PUB"
+  mkdir -p "$(dirname "$PUB")"; cp "$1" "$PUB"; keep_sig "$PUB"; chown root:wheel "$PUB"; chmod 755 "$PUB"
   cat > "$PL" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -72,10 +75,13 @@ install)
   save
   mv /Library/GPUBundles/.NVGGL.bundle.new "$T"
   mkdir -p "$(dirname "$X")"; chmod 755 /Library/GPUBundles/Library /Library/GPUBundles/Library/GPUBundles
-  cp "$T/Contents/MacOS/NVGGL" "$X"; codesign -s - --force "$X" > /dev/null; chown root:wheel "$X"; chmod 755 "$X"
+  L=$(dirname "$S")/NVGGL.loader   # B2: the executable signed on its own (a bundle's signature is not valid outside it)
+  if [ -f "$L" ] && codesign -dvv "$L" 2>&1 | grep -q '^Authority='; then cp "$L" "$X"
+  else cp "$T/Contents/MacOS/NVGGL" "$X"; codesign -s - --force "$X" > /dev/null; fi
+  chown root:wheel "$X"; chmod 755 "$X"
   ln -sfn /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib "$FAC"
   D=$(dirname "$S")/libnvggl_nv.dylib
-  [ -f "$D" ] && { cp "$D" "$NV"; codesign -s - --force "$NV" > /dev/null; chown root:wheel "$NV"; chmod 755 "$NV"; }
+  [ -f "$D" ] && { cp "$D" "$NV"; keep_sig "$NV"; chown root:wheel "$NV"; chmod 755 "$NV"; }
   echo "NVGGL_INSTALL PASS $T ($(shasum -a 256 "$T/Contents/MacOS/NVGGL" | cut -c1-16))"
   boot_on "$(dirname "$S")/nvggl_publish" || echo "NVGGL_BOOT not set: sudo $0 boot on"
   ;;
@@ -88,6 +94,14 @@ apps)
   else printf '%s\n' "$@" > "$APPS"; chown root:wheel "$APPS"; chmod 644 "$APPS"; echo "NVGGL_APPS $(tr '\n' ';' < "$APPS")"; fi ;;
 uninstall)
   root; boot_off; rm -f "$APPS" "$FAC" "$NV"; save; echo "NVGGL_UNINSTALL PASS (OpenGL back to Apple: sudo nvga_ctl publish applegl)" ;;
+check)   # NVGGL_CHECK: signatures of a build dir's NVGGL (no root): strict verify, and who signed each file
+  S=${2:-$H/build/NVGGL.bundle}; G=$(dirname "$S"); bad=0; out=""
+  for f in "$S" "$G/NVGGL.loader" "$G/libnvggl_nv.dylib" "$G/nvggl_publish"; do
+    [ -e "$f" ] || continue
+    codesign --verify --deep --strict "$f" 2> /dev/null || { bad=1; out="$out $(basename "$f")=BAD"; continue; }
+    a=$(codesign -dvv "$f" 2>&1 | sed -n 's/^Authority=//p' | tail -1); out="$out $(basename "$f")=${a:-adhoc}"
+  done
+  [ $bad = 0 ] && echo "NVGGL_CHECK PASS$out" || { echo "NVGGL_CHECK FAIL$out"; exit 1; } ;;
 status)
   if [ -e "$APPS" ]; then echo "NVIDIA GL: every app, overrides: $(tr '\n' ';' < "$APPS")"; else echo "NVIDIA GL: every app (no overrides)"; fi
   [ -e "$X" ] && echo "loader path: $X ($(shasum -a 256 "$X" | cut -c1-16))"
