@@ -443,6 +443,18 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
         CHECK(nr == 0 && nt && nt->tex && !nt->copy && !nt->cpu);
         if (nt) nvg_present_texture_destroy(d, nt);
         nt = NULL;
+        /* K1 17-dic: rows that are not 32-byte aligned (144 here; RGBA16Float 38x32 has 304) on video memory of the
+         * driver's rows (192): the rules hold for the video memory's rows, the exact import */
+        k_surface(46, 0);
+        find(46, 0)->pitch = 192;
+        struct nvg_surface_plane up = one_plane(46, 36, 16, 144, 4);
+        struct nvg_texture_desc ud = tdesc(BGRA8, 36, 16);
+        CHECK(nvg_present_check(&ud, &up, why, sizeof why) == -1);
+        nr = nvg_present_texture_create(d, &ud, &up, &nt, why, sizeof why);
+        if (nr) fprintf(stderr, "  unaligned pitched: %s\n", why);
+        CHECK(nr == 0 && nt && nt->tex && !nt->copy && !nt->cpu && nt->bytes == 192u * 16);
+        if (nt) nvg_present_texture_destroy(d, nt);
+        nt = NULL;
     }
 
     /* a plane the kernel does not know: the descriptor is refused, the texture with it */
@@ -456,8 +468,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;
-    /* imports: 2 here, 4 formats, the copy route's and the pitch-192 surface, the reserved pitched one; refused: surface 9, once by each route */
-    CHECK(nvg_present_stats(d).textures == 2 + 1 && nvg_present_stats(d).imports == 2 + 8 && nvg_present_stats(d).import_refused == 2);   /* + surface 40's copy-route image, kept idle */
+    /* imports: 2 here, 4 formats, the copy route's and the pitch-192 surface, the reserved pitched one, the unaligned one; refused: surface 9, once by each route */
+    CHECK(nvg_present_stats(d).textures == 2 + 1 && nvg_present_stats(d).imports == 2 + 9 && nvg_present_stats(d).import_refused == 2);   /* + surface 40's copy-route image, kept idle */
 
     /* a plane another grant already reserved larger than the image needs (23rd K1: WindowServer's planes, 28672 for an
      * alloc of 26624): the grant asks exactly that reservation, which NVGA accepts; anything else it refuses */
