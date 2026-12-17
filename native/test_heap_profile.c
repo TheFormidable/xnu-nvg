@@ -128,9 +128,11 @@ int main(void)
         v.attr2 = 6; v.flags = 0xa0100u;
         CHECK(gl_va_profile(&v) == 0);
     }
-    /* the GL tag opens none of the ICD's families */
+    /* R8: an owned physical allocation with a provided handle goes to RM whatever the owner tag (RM decides) */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870000, 65536); a.owner = 0x474c0463u;
-    CHECK(heap_extra_profile(&a) == 0);
+    CHECK(heap_extra_profile(&a) == 1);
+    a.flags |= 0x80000u;                                     /* but never a VIRTUAL one by this rule */
+    CHECK(generic_phys_heap_profile(&a) == 0);
     /* GL's sparse VA for a texture over imported memory: kind 3, exact fields only */
     a = mk(0x408c100u, 0x1022004u, 4, 0x10000, 65536); a.owner = 0x474c0000u; a.memory = 0x21; a.range_end = 0;
     CHECK(heap_extra_profile(&a) == 3);
