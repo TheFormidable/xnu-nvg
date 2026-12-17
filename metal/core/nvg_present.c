@@ -380,11 +380,18 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     pthread_mutex_unlock(&pd->mu);
     if (!attached) { nvg_say(why, why_len, "no NVGAccelerator: IOSurface video memory is reached only through it"); return -1; }
     if (!d->caps.external_memory_fd) { nvg_say(why, why_len, "the driver lacks VK_KHR_external_memory_fd"); return -1; }
-    if (nvg_present_check(desc, p, why, why_len)) return -1;
-    *tried = 1;
-    uint64_t alloc = 0; uint32_t type = 0;
     /* NVGA 0.6.43: video memory of the driver's rows for a plane whose own rows it cannot have (64-byte aligned) */
     const uint32_t row = vram_row(&k, p);
+    if (row != p->bytes_per_row) {
+        /* the image lies on video memory of `row` bytes a row (NVGA converts at every copy): the rules hold for those rows
+         * (K1 17-dic: RGBA16Float 38x32, 304 bytes a row, refused as not 32-byte aligned; NVGA gives it 384), and the
+         * IOSurface's allocation does not bound them */
+        struct nvg_surface_plane pv = *p;
+        pv.bytes_per_row = row; pv.alloc = 0; pv.no_cpu = 1;
+        if (nvg_present_check(desc, &pv, why, why_len)) return -1;
+    } else if (nvg_present_check(desc, p, why, why_len)) return -1;
+    *tried = 1;
+    uint64_t alloc = 0; uint32_t type = 0;
     if (nvg_present_import_shape(d, desc, row, &alloc, &type, why, why_len)) return -1;
     const uint64_t bytes = (uint64_t)row * p->height;
     /* K1 24H241 (WindowServer abort at the first desktop capture after login, 2026-12-10): a second texture on a plane
