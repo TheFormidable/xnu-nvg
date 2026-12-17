@@ -39,6 +39,7 @@ extern "C" {
 #include "nvga_rm.h"
 #include "nvga_present_core.h"
 #include "nvga_gamma_core.h"   // 0.6.46: gamma by the pipe
+#include "nvga_gamma_fb.h"
 #include <kern/thread_call.h>
 // NVKMS's headers (nv_dpy_id.h, nv_common_utils.h through nvgfb_export.h) convert signedness implicitly: theirs, as
 // shipped, so only silenced around the include
@@ -1402,12 +1403,13 @@ static void ps_gamma_apply(thread_call_param_t, thread_call_param_t)
             fb->retain();
     }
     IOLockUnlock(g_gam.lock);
-    IOFramebuffer *f = go && fb ? OSDynamicCast(IOFramebuffer, fb) : nullptr;
-    const IOReturn r = f ? f->setGammaTable(3, NVGA_GAMMA_ENTRIES, 16, work) : kIOReturnNotReady;
+    // IOFramebuffer is only forward-declared in the family layer this file builds on: the cast and the call live in
+    // nvga_gamma_fb.cpp, which sees IOGraphics' own header. kIOReturnUnsupported: fb is not an IOFramebuffer.
+    const IOReturn r = go && fb ? nvga_fb_set_gamma(fb, 3, NVGA_GAMMA_ENTRIES, 16, work) : kIOReturnNotReady;
     IOFree(work, bytes);
     if (go && fb)
         fb->release();
-    if (!f)
+    if (!go || !fb || r == kIOReturnUnsupported)
         return;
     IOLockLock(g_gam.lock);
     g_gam.last_rc = r;
