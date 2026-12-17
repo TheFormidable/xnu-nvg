@@ -689,6 +689,7 @@ static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot)
 /* NV2080_CTRL_CMD_GPU_GET_GID_INFO on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03). Only index 0 and the
  * plain MODE_GPU/SHA1 flags (ASCII or binary). RM's answer is checked: binary is exactly 16 bytes, ASCII is one
  * NUL-terminated "GPU-" string inside the buffer; bytes past the length are zeroed. */
+static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int caps_copyin(void *dst,uint64_t src,size_t n);
 static int caps_copyout(uint64_t dst,const void *src,size_t n);
 /* NV2080_CTRL_CMD_BUS_GET_PCIE_SUPPORTED_GPU_ATOMICS on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03):
@@ -699,7 +700,7 @@ static int worker_gpu_atomics(nvg_vfd fd,struct nvg_rm_control *arg){
     struct nvg_gpu_atomics input,local={0};
     int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
     if(input.cap_type>1||input.dbdf){
-        fprintf(stderr,"NVG_GPU_ATOMICS_REFUSED cap_type=%u dbdf=0x%x\n",input.cap_type,input.dbdf);return 95;}
+        return generic_control(fd,arg);}   /* other capType/dbdf: RM validates */
     local.cap_type=input.cap_type;
     pthread_mutex_lock(&lock);
     int i=find(fd);rc=9;
@@ -737,7 +738,7 @@ static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
     struct nvg_gid_info input,local={0};
     int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
     if(input.index||(input.flags!=NVG_GID_FLAGS_ASCII&&input.flags!=NVG_GID_FLAGS_BINARY)){
-        fprintf(stderr,"NVG_GID_INFO_REFUSED index=%u flags=0x%x\n",input.index,input.flags);return 95;}
+        return generic_control(fd,arg);}   /* other index/flags: RM validates */
     local.flags=input.flags;
     pthread_mutex_lock(&lock);
     int i=find(fd);rc=9;
@@ -1031,7 +1032,7 @@ static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
             uint16_t t=in.fs.q[k].type;
             int gpc=t==2||t==3||t==4||t==10;
             if((t!=1&&t!=6&&t!=11&&!gpc)||(gpc&&in.fs.q[k].data[0]>=32)){
-                fprintf(stderr,"NVG_GRMGR_FS_REFUSED slot=%u type=%u gpc=%u count=%u\n",k,t,in.fs.q[k].data[0],count);return 95;
+                return generic_control(fd,arg);   /* other query types: RM validates (inline, no handles) */
             }
             local.fs.q[k].type=t;if(gpc)local.fs.q[k].data[0]=in.fs.q[k].data[0];
         }
@@ -1182,7 +1183,6 @@ static int worker_binapi_query(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
-static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg);
 /* X7: NV2080_CTRL_CMD_FIFO_DISABLE_CHANNELS (ctrl2080fifo.h, 536 bytes): the ICD disables/enables its own channels by
  * (hClient, hChannel). RM takes it from any client for channels it may reach; here every pair must be a channel of a
  * root of this process, and is sent as RM's names (clients are the same in both namespaces). pRunlistPreemptEvent is a
