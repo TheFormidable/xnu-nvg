@@ -1295,6 +1295,18 @@ static void recycle(struct nvg_device *d, struct nvg_cq *q)
     nvg_device_collect(d);
 }
 
+/* C-104: MTLTextureUsageUnknown (0) is any use, shader writes included: the image has a storage view and the heap
+ * a storage descriptor, as with ShaderWrite asked */
+static void usage0(struct nvg_device *d, struct nvg_cq *q)
+{
+    (void)q;
+    struct nvg_texture *t = mk(d, desc2(NVG_TEX_2D, BGRA8, 8, 8, 1, 1, 1, 0, NVG_STORAGE_SHARED));
+    struct nvg_texture *w = mk(d, desc2(NVG_TEX_2D, BGRA8, 8, 8, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED));
+    if (t && w) CHECK(nvg_texture_storage_view(t) != VK_NULL_HANDLE && nvg_texture_storage_view(w) != VK_NULL_HANDLE);
+    if (t) nvg_texture_destroy(d, t);
+    if (w) nvg_texture_destroy(d, w);
+}
+
 /* C-105: a texture whose image is gone (an import waiting for its owner after a rebuild): replaceRegion and getBytes
  * are refused with the reason, never a copy into a null image */
 static void unbacked(struct nvg_device *d, struct nvg_cq *q)
@@ -1457,7 +1469,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "heap_lazy", heap_lazy }, { "copy_formats", copy_formats }, { "compute", compute },
-            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "unbacked", unbacked }, { "rebuild", rebuild } };
+            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "unbacked", unbacked }, { "usage0", usage0 }, { "rebuild", rebuild } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);
