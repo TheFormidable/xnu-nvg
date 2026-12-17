@@ -437,6 +437,12 @@ static uint32_t plane_geometry(OSObject *surf, uint32_t plane, IOMemoryDescripto
     // ends 8927104 after it): the plane's rows fit, its size counts padding past the memory; the plane is what is there.
     if (count && off < md_len && size > md_len - off && height <= (md_len - off) / (pitch ? pitch : 1))
         size = md_len - off;
+    // 0.6.47 (K1 17-dic reinicio6, surface 33: 258x258, 1040 bytes a row, size 268312 = 257 rows + 1032): the size leaves
+    // out the last row's padding, which every copy of whole rows touches. For a plane nothing follows (one plane, or the
+    // last) the memory holds it: the plane is its whole rows. Another plane's first bytes are never taken.
+    if ((!count || plane + 1 == count) && pitch && height && off < md_len && height <= UINT64_MAX / pitch &&
+        size < pitch * height && pitch * height <= md_len - off)
+        size = pitch * height;
     // Reject narrowing and out-of-bounds geometry before importing a plane into the ICD.
     if (!size || off >= md_len || size > md_len - off ||
         !width || !height || !pitch || width > UINT32_MAX ||
