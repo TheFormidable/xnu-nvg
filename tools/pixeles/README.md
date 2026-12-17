@@ -20,4 +20,9 @@ Uso en el Mac (abre ventanas, unos 3 minutos sin tocar el ratón; respeta el cer
 Resultados en `k1-results/pixeles-FECHA/checks.txt` (líneas CHECK como `tools/tanda`) con la última captura de cada
 escena; las series completas quedan en `~/xnu-nvg-work/pixeles-ultimo`. `nvgpix analiza IMG.png` explica una captura.
 
+Drawables: el script crea `/tmp/nvgmetal-dump-request` mientras corre y NVGMetal (NVGMTLPresent.m, inerte sin ese
+fichero) vuelca el drawable que cada app presenta; la línea `INFO pixeles-ESCENA-drawable` dice si el patrón ya estaba
+bien en la app (entonces el fallo es de la composición en WindowServer) o no (fallo dentro de la app). Las apps con
+sandbox lo buscan en su TMPDIR, no en /tmp.
+
 Test de host: `sh tools/pixeles/test_pixeles.sh` (también en CI). `gen_assets.py` regenera `recursos/`.
