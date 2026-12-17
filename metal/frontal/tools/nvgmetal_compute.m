@@ -272,8 +272,10 @@ int main(int argc, char **argv)
             MTLCommandQueueDescriptor *qd = [MTLCommandQueueDescriptor new];
             qd.maxCommandBufferCount = 16;
             id<MTLCommandQueue> q2 = [d newCommandQueueWithDescriptor:qd];
-            printf("gaps: newCommandQueueWithDescriptor %s (max %lu)\n", q2 ? "ok" : "nil", (unsigned long)q2.maxCommandBufferCount);
-            check(q2 != nil && q2.maxCommandBufferCount == 16, @"gaps: newCommandQueueWithDescriptor");
+            /* maxCommandBufferCount is not on id<MTLCommandQueue> in the SDK: read by key */
+            const NSUInteger qmax = [(id)q2 respondsToSelector:@selector(maxCommandBufferCount)] ? [[(id)q2 valueForKey:@"maxCommandBufferCount"] unsignedIntegerValue] : 0;
+            printf("gaps: newCommandQueueWithDescriptor %s (max %lu)\n", q2 ? "ok" : "nil", (unsigned long)qmax);
+            check(q2 != nil && qmax == 16, @"gaps: newCommandQueueWithDescriptor");
             id<MTLCommandBuffer> cb = [(q2 ?: q) commandBuffer];
             id<MTLFence> fence = [d newFence];
             id<MTLResourceStateCommandEncoder> rs = [cb resourceStateCommandEncoder];
