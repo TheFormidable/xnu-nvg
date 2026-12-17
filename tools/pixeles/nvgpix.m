@@ -129,7 +129,7 @@ static int cmd_series(int argc, char **argv)
     NSMutableArray *files = [NSMutableArray array];
     for (NSString *f in all) if ([f hasPrefix:@"f"] && [f hasSuffix:@".png"]) [files addObject:[@(dir) stringByAppendingPathComponent:f]];
     int nf = (int)files.count;
-    if (!nf) { printf("CHECK FAIL %s %s — sin capturas en %s (¿permiso de Grabación de pantalla para Terminal?)\n", comp, fila, dir); return 1; }
+    if (!nf) { printf("CHECK SKIP %s %s — sin capturas en %s (falta el permiso de Grabación de pantalla de quien lo lanza)\n", comp, fila, dir); return 1; }
     pix_frame *fr = calloc(nf, sizeof *fr); uint8_t *prev = NULL; int pw = 0, ph = 0;
     for (int i = 0; i < nf; i++) {
         int w, h; uint8_t *px = load([files[i] fileSystemRepresentation], &w, &h);
