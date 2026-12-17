@@ -8,10 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint32_t stage_slots(const struct nvg_icb *icb, uint32_t s) { return s < 2 ? icb->nbind[s] : 0; }
+static uint32_t stage_slots(const struct nvg_icb *icb, uint32_t s) { return s < 3 ? icb->nbind[s] : 0; }
+static uint32_t all_slots(const struct nvg_icb *icb) { return icb->nbind[0] + icb->nbind[1] + icb->nbind[2]; }
 static struct nvg_icb_bind *binds(const struct nvg_icb *icb, uint32_t i, uint32_t s)
 {
-    return icb->bind + (size_t)i * (icb->nbind[0] + icb->nbind[1]) + (s ? icb->nbind[0] : 0);
+    return icb->bind + (size_t)i * all_slots(icb) + (s > 0 ? icb->nbind[0] : 0) + (s > 1 ? icb->nbind[1] : 0);
 }
 static void wrote(struct nvg_icb *icb) { atomic_fetch_add((_Atomic uint64_t *)&icb->version, 1); }
 static uint64_t version(const struct nvg_icb *icb) { return atomic_load((_Atomic uint64_t *)&icb->version); }
@@ -27,16 +28,18 @@ int nvg_icb_create(const struct nvg_icb_desc *d, struct nvg_icb **out, char *why
     /* mesh draws (M11): the mesh function's buffers are the vertex stage's slots (it reads set 0 as the vertex function does) */
     if (!d->count) { nvg_say(why, why_len, "an indirect command buffer of 0 commands"); return -1; }
     uint32_t a = render ? d->max_vertex_buffers : d->max_kernel_buffers, b = render ? d->max_fragment_buffers : 0;
-    if (a > NVG_ADDRESS_TABLE_ENTRIES || b > NVG_ADDRESS_TABLE_ENTRIES) {
+    /* object buffers (M11): only an ICB of mesh draws runs object functions */
+    uint32_t o = render && (t & (NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS)) ? d->max_object_buffers : 0;
+    if (a > NVG_ADDRESS_TABLE_ENTRIES || b > NVG_ADDRESS_TABLE_ENTRIES || o > NVG_ADDRESS_TABLE_ENTRIES) {
         nvg_say(why, why_len, "more than %u buffers per stage", NVG_ADDRESS_TABLE_ENTRIES); return -1;
     }
-    if (d->inherit_buffers) a = b = 0;   /* the commands set none */
+    if (d->inherit_buffers) a = b = o = 0;   /* the commands set none */
     struct nvg_icb *icb = calloc(1, sizeof *icb);
     if (!icb) { nvg_say(why, why_len, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
-    icb->desc = *d; icb->nbind[0] = a; icb->nbind[1] = b;
+    icb->desc = *d; icb->nbind[0] = a; icb->nbind[1] = b; icb->nbind[2] = o;
     icb->cmd = calloc(d->count, sizeof *icb->cmd);
-    icb->bind = a + b ? calloc((size_t)d->count * (a + b), sizeof *icb->bind) : NULL;
-    if (!icb->cmd || (a + b && !icb->bind)) { nvg_icb_destroy(icb); nvg_say(why, why_len, "out of memory for %u commands", d->count); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    icb->bind = a + b + o ? calloc((size_t)d->count * (a + b + o), sizeof *icb->bind) : NULL;
+    if (!icb->cmd || (a + b + o && !icb->bind)) { nvg_icb_destroy(icb); nvg_say(why, why_len, "out of memory for %u commands", d->count); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     nvg_say(why, why_len, "ok");
     *out = icb;
     return 0;
@@ -51,7 +54,7 @@ void nvg_icb_destroy(struct nvg_icb *icb)
 static void reset_one(struct nvg_icb *icb, uint32_t i)
 {
     memset(&icb->cmd[i], 0, sizeof icb->cmd[i]);
-    uint32_t n = icb->nbind[0] + icb->nbind[1];
+    uint32_t n = all_slots(icb);
     if (n) memset(binds(icb, i, 0), 0, n * sizeof *icb->bind);
 }
 #define AT(i) do { if ((i) >= icb->desc.count) { nvg_say(why, why_len, "command %u of an indirect command buffer of %u", (i), icb->desc.count); return -1; } } while (0)
@@ -95,7 +98,7 @@ int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t s, uint32_t ind
 {
     AT(i);
     if (icb->desc.inherit_buffers) { nvg_say(why, why_len, "the indirect command buffer inherits its buffers: commands set none"); return -1; }
-    if (s > 1 || index >= stage_slots(icb, s)) {
+    if (s > 2 || index >= stage_slots(icb, s)) {
         nvg_say(why, why_len, "buffer %u of stage %u: the descriptor allows %u", index, s, stage_slots(icb, s)); return -1;
     }
     binds(icb, i, s)[index] = (struct nvg_icb_bind){ b, off };
@@ -113,7 +116,10 @@ int nvg_icb_set_barrier(struct nvg_icb *icb, uint32_t i, uint32_t on)
 int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slot, uint32_t length, char *why, size_t why_len)
 {
     AT(i);
-    if (!(icb->desc.types & NVG_ICB_COMPUTE_TYPES)) { nvg_say(why, why_len, "threadgroup memory in a render indirect command buffer"); return -1; }
+    /* a render ICB: the object function's threadgroup memory of its mesh draws (setObjectThreadgroupMemoryLength, M11) */
+    if (!(icb->desc.types & (NVG_ICB_COMPUTE_TYPES | NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS))) {
+        nvg_say(why, why_len, "threadgroup memory in a render indirect command buffer without mesh draws"); return -1;
+    }
     if (slot >= NVG_TG_SLOTS) { nvg_say(why, why_len, "threadgroup memory index %u (NVGMetal has %u)", slot, NVG_TG_SLOTS); return -1; }
     icb->cmd[i].tg_len[slot] = length;
     wrote(icb);
@@ -130,7 +136,8 @@ int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t v
     wrote(icb);
     return 0;
 }
-int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3], char *why, size_t why_len)
+int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3],
+                      const uint32_t object_local[3], char *why, size_t why_len)
 {
     AT(i);
     if (!(icb->desc.types & (NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS))) {
@@ -139,6 +146,7 @@ int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3],
     struct nvg_icb_cmd *x = &icb->cmd[i];
     x->kind = NVG_ICB_K_MESH;
     memcpy(x->size, groups, sizeof x->size); memcpy(x->tg, mesh_local, sizeof x->tg);
+    if (object_local) memcpy(x->olocal, object_local, sizeof x->olocal); else memset(x->olocal, 0, sizeof x->olocal);
     wrote(icb);
     return 0;
 }
@@ -192,7 +200,7 @@ int nvg_icb_blit_copy(struct nvg_cmd *c, const struct nvg_icb *src, uint32_t fir
     if (!range_ok(c, src, first, n, "copyIndirectCommandBuffer (source)") || !range_ok(c, dst, dst_first, n, "copyIndirectCommandBuffer (destination)")) return -1;
     const struct nvg_icb_desc *a = &src->desc, *b = &dst->desc;
     if (a->types != b->types || a->inherit_pipeline != b->inherit_pipeline || a->inherit_buffers != b->inherit_buffers ||
-        src->nbind[0] > dst->nbind[0] || src->nbind[1] > dst->nbind[1]) {
+        src->nbind[0] > dst->nbind[0] || src->nbind[1] > dst->nbind[1] || src->nbind[2] > dst->nbind[2]) {
         nvg_cmd_fail(c, -1, "copyIndirectCommandBuffer between indirect command buffers of different descriptors");
         return -1;
     }
@@ -202,7 +210,7 @@ int nvg_icb_blit_copy(struct nvg_cmd *c, const struct nvg_icb *src, uint32_t fir
         uint32_t j = back ? n - 1 - k : k;
         struct nvg_icb_cmd x = src->cmd[first + j];
         dst->cmd[dst_first + j] = x;
-        for (uint32_t s = 0; s < 2; s++) {
+        for (uint32_t s = 0; s < 3; s++) {
             struct nvg_icb_bind *d = binds(dst, dst_first + j, s);
             if (dst->nbind[s]) memset(d, 0, dst->nbind[s] * sizeof *d);
             if (src->nbind[s]) memmove(d, binds(src, first + j, s), src->nbind[s] * sizeof *d);
@@ -261,9 +269,13 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
     if (!n) return 0;
     struct nvg_render_saved *saved = NULL;
     int changes = !icb->desc.inherit_pipeline || !icb->desc.inherit_buffers;
-    for (uint32_t k = 0; k < n && !changes; k++) changes = icb->cmd[first + k].rset != 0;   /* raster state (M12) */
+    for (uint32_t k = 0; k < n && !changes; k++) {   /* raster state (M12), object threadgroup memory (M11) */
+        const struct nvg_icb_cmd *x = &icb->cmd[first + k];
+        changes = x->rset != 0;
+        for (uint32_t t = 0; t < NVG_TG_SLOTS && !changes; t++) changes = x->kind == NVG_ICB_K_MESH && x->tg_len[t];
+    }
     if (changes && !(saved = nvg_render_save(c))) return -1;
-    static const uint32_t stage[2] = { NVG_RENDER_STAGE_VERTEX, NVG_RENDER_STAGE_FRAGMENT };
+    static const uint32_t stage[3] = { NVG_RENDER_STAGE_VERTEX, NVG_RENDER_STAGE_FRAGMENT, NVG_RENDER_STAGE_OBJECT };
     int e = 0;
     for (uint32_t k = 0; k < n && !e; k++) {
         uint32_t i = first + k;
@@ -274,7 +286,7 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
             if (!x->pipeline) { nvg_cmd_fail(c, -1, "indirect command %u draws without a render pipeline state", i); e = -1; break; }
             nvg_render_set_pipeline(c, x->pipeline);
         }
-        for (uint32_t s = 0; s < 2; s++) {
+        for (uint32_t s = 0; s < 3; s++) {
             const struct nvg_icb_bind *bb = binds(icb, i, s);
             for (uint32_t m = x->set[s]; m; m &= m - 1) {
                 uint32_t j = (uint32_t)__builtin_ctz(m);
@@ -288,8 +300,11 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
         if (x->rset & NVG_ICB_R_WINDING) nvg_render_set_winding(c, x->winding);
         if (x->rset & NVG_ICB_R_FILL) nvg_render_set_fill(c, x->fill);
         if (c->error) { e = -1; break; }
-        if (x->kind == NVG_ICB_K_MESH)
-            e = nvg_render_draw_mesh(c, x->size, x->tg, NULL);
+        if (x->kind == NVG_ICB_K_MESH) {
+            for (uint32_t t = 0; t < NVG_TG_SLOTS && !e; t++)   /* the object function's threadgroup memory (M11) */
+                if (x->tg_len[t]) e = nvg_render_set_object_threadgroup_bytes(c, t, x->tg_len[t]);
+            if (!e) e = nvg_render_draw_mesh(c, x->size, x->tg, x->olocal[0] ? x->olocal : NULL);
+        }
         else if (x->kind == NVG_ICB_K_DRAW)
             e = nvg_render_draw(c, x->primitive, x->vertex_start, x->vertex_count, x->instance_count, x->base_instance);
         else

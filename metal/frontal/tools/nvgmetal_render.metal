@@ -116,6 +116,18 @@ struct probe_obj_payload { float4 color; float x0; };
         mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
     }
 }
+// mesh-object-tex (M11, 17-dic): probe_object with its colour from the object stage's [[texture(0)]] (read for threadgroup
+// 0, sample with [[sampler(0)]] for threadgroup 1): textures in object functions
+[[object]] void probe_object_tex(object_data probe_obj_payload &pl [[payload]], mesh_grid_properties mgp,
+                                 uint tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],
+                                 texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]])
+{
+    if (tid == 0) {
+        pl.color = tg ? t.sample(s, float2(0.75, 0.5), level(0)) : t.read(uint2(0, 0));
+        pl.x0 = tg ? 0.0 : -1.0;
+        mgp.set_threadgroups_per_grid(uint3(1, 1, 1));
+    }
+}
 using probe_quad = metal::mesh<probe_mesh_v, void, 4, 2, metal::topology::triangle>;
 [[mesh]] void probe_object_mesh(probe_quad m, const object_data probe_obj_payload &pl [[payload]],
                                 uint tid [[thread_index_in_threadgroup]])

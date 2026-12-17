@@ -79,7 +79,7 @@ static void t_icb_render(struct nvg_buffer *zero)
     char why[200];
     struct rfix f;
     rfix_make(&f);
-    struct nvg_icb_desc d = { NVG_ICB_DRAW | NVG_ICB_DRAW_INDEXED, 0, 0, 3, 1, 0, 4 };
+    struct nvg_icb_desc d = { NVG_ICB_DRAW | NVG_ICB_DRAW_INDEXED, 0, 0, 3, 1, 0, 4, 0 };
     struct nvg_icb *icb = NULL;
     CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb);
     if (!icb) { rfix_free(&f); return; }
@@ -140,7 +140,7 @@ static void t_icb_inherit(struct nvg_buffer *zero)
     char why[200];
     struct rfix f;
     rfix_make(&f);
-    struct nvg_icb_desc d = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, 2 };
+    struct nvg_icb_desc d = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, 2, 0 };
     struct nvg_icb *icb = NULL;
     CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb && icb->nbind[0] == 0 && icb->bind == NULL);
     if (!icb) { rfix_free(&f); return; }
@@ -159,7 +159,7 @@ static void t_icb_inherit(struct nvg_buffer *zero)
     check_quadrants(f.rt, BLACK, BLACK, RED, GREEN);
 
     /* a command that draws without a pipeline: the ICB sets pipelines but command 0 has none */
-    struct nvg_icb_desc d2 = { NVG_ICB_DRAW, 0, 1, 0, 0, 0, 1 };
+    struct nvg_icb_desc d2 = { NVG_ICB_DRAW, 0, 1, 0, 0, 0, 1, 0 };
     struct nvg_icb *np = NULL;
     CHECK(nvg_icb_create(&d2, &np, why, sizeof why) == 0 && np);
     CHECK(nvg_icb_draw(np, 0, NVG_PRIM_TRIANGLE, 0, 6, 1, 0, why, sizeof why) == 0);
@@ -207,7 +207,7 @@ static void t_icb_compute(void)
     struct nvg_buffer *in = mkbuf(src, sizeof src), *o[4], *arg0 = mkbuf(a0, 8), *arg1 = mkbuf(a1, 8), *arg2 = mkbuf(a2, 8), *arge = mkbuf(ae, 8);
     for (int i = 0; i < 4; i++) { o[i] = mkbuf(NULL, sizeof src); memset(o[i]->contents, 0xee, sizeof src); }
 
-    struct nvg_icb_desc d = { NVG_ICB_DISPATCH | NVG_ICB_DISPATCH_THREADS, 0, 0, 0, 0, 4, 3 };
+    struct nvg_icb_desc d = { NVG_ICB_DISPATCH | NVG_ICB_DISPATCH_THREADS, 0, 0, 0, 0, 4, 3, 0 };
     struct nvg_icb *icb = NULL;
     CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb && icb->nbind[0] == 4 && icb->nbind[1] == 0);
     if (!icb) return;
@@ -253,7 +253,7 @@ static void t_icb_compute(void)
     CHECK(ok0); CHECK(ok1); CHECK(ok2); CHECK(ok3);
 
     /* inherited kernel and buffers */
-    struct nvg_icb_desc di = { NVG_ICB_DISPATCH_THREADS, 1, 1, 0, 0, 0, 1 };
+    struct nvg_icb_desc di = { NVG_ICB_DISPATCH_THREADS, 1, 1, 0, 0, 0, 1, 0 };
     struct nvg_icb *inh = NULL;
     CHECK(nvg_icb_create(&di, &inh, why, sizeof why) == 0 && inh);
     CHECK(nvg_icb_dispatch(inh, 0, 0, groups, tg8, why, sizeof why) == -1 && contains(why, "concurrentDispatchThreadgroups"));
@@ -272,7 +272,7 @@ static void t_icb_compute(void)
     CHECK(ok2);
 
     /* a render ICB in a compute encoder, a compute ICB outside one */
-    struct nvg_icb_desc dr = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, 1 };
+    struct nvg_icb_desc dr = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, 1, 0 };
     struct nvg_icb *ricb = NULL;
     CHECK(nvg_icb_create(&dr, &ricb, why, sizeof why) == 0 && ricb);
     c = nvg_cmd_create(D, Q);
@@ -299,7 +299,7 @@ static void t_icb_blit(struct nvg_buffer *zero)
     char why[200];
     struct rfix f;
     rfix_make(&f);
-    struct nvg_icb_desc d = { NVG_ICB_DRAW, 0, 0, 3, 1, 0, 4 };
+    struct nvg_icb_desc d = { NVG_ICB_DRAW, 0, 0, 3, 1, 0, 4, 0 };
     struct nvg_icb *a = NULL, *b = NULL, *other = NULL;
     CHECK(nvg_icb_create(&d, &a, why, sizeof why) == 0 && nvg_icb_create(&d, &b, why, sizeof why) == 0);
     struct nvg_icb_desc d2 = d; d2.inherit_buffers = 1;
@@ -358,14 +358,15 @@ static void t_icb_refusals(struct nvg_buffer *zero)
     char why[200];
     struct nvg_icb *icb = NULL;
     struct { struct nvg_icb_desc d; const char *want; } bad[] = {
-        { { NVG_ICB_DRAW | NVG_ICB_DISPATCH, 0, 0, 1, 1, 1, 1 }, "not both" },
-        { { NVG_ICB_DRAW_PATCHES, 0, 0, 1, 1, 0, 1 }, "patch draws" },
-        { { NVG_ICB_DRAW_INDEXED_PATCHES, 0, 0, 1, 1, 0, 1 }, "patch draws" },
-        { { 0, 0, 0, 1, 1, 0, 1 }, "not Metal's" },
-        { { 16, 0, 0, 1, 1, 0, 1 }, "not Metal's" },
-        { { NVG_ICB_DRAW, 0, 0, 1, 1, 0, 0 }, "0 commands" },
-        { { NVG_ICB_DRAW, 0, 0, 32, 1, 0, 1 }, "more than 31 buffers" },
-        { { NVG_ICB_DISPATCH, 0, 0, 0, 0, 32, 1 }, "more than 31 buffers" },
+        { { NVG_ICB_DRAW | NVG_ICB_DISPATCH, 0, 0, 1, 1, 1, 1, 0 }, "not both" },
+        { { NVG_ICB_DRAW_PATCHES, 0, 0, 1, 1, 0, 1, 0 }, "patch draws" },
+        { { NVG_ICB_DRAW_INDEXED_PATCHES, 0, 0, 1, 1, 0, 1, 0 }, "patch draws" },
+        { { 0, 0, 0, 1, 1, 0, 1, 0 }, "not Metal's" },
+        { { 16, 0, 0, 1, 1, 0, 1, 0 }, "not Metal's" },
+        { { NVG_ICB_DRAW, 0, 0, 1, 1, 0, 0, 0 }, "0 commands" },
+        { { NVG_ICB_DRAW, 0, 0, 32, 1, 0, 1, 0 }, "more than 31 buffers" },
+        { { NVG_ICB_DISPATCH, 0, 0, 0, 0, 32, 1, 0 }, "more than 31 buffers" },
+        { { NVG_ICB_DRAW_MESH, 0, 0, 1, 1, 0, 1, 32 }, "more than 31 buffers" },
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         why[0] = 0;
@@ -375,15 +376,27 @@ static void t_icb_refusals(struct nvg_buffer *zero)
         checks++;
     }
     {   /* mesh draws (M11): accepted, recorded as a mesh command; a draw command in that ICB is not */
-        struct nvg_icb_desc md = { NVG_ICB_DRAW_MESH, 0, 0, 1, 1, 0, 1 };
+        struct nvg_icb_desc md = { NVG_ICB_DRAW_MESH, 0, 0, 1, 1, 0, 1, 1 };
         struct nvg_icb *mi = NULL;
         CHECK(nvg_icb_create(&md, &mi, why, sizeof why) == 0 && mi);
         const uint32_t g[3] = { 2, 1, 1 }, l[3] = { 32, 1, 1 };
-        CHECK(mi && nvg_icb_draw_mesh(mi, 0, g, l, why, sizeof why) == 0 && mi->cmd[0].kind == NVG_ICB_K_MESH && mi->cmd[0].size[0] == 2);
+        CHECK(mi && nvg_icb_draw_mesh(mi, 0, g, l, NULL, why, sizeof why) == 0 && mi->cmd[0].kind == NVG_ICB_K_MESH && mi->cmd[0].size[0] == 2);
         CHECK(mi && nvg_icb_draw(mi, 0, 0, 0, 3, 1, 0, why, sizeof why) == -1);
+        /* the object function of a mesh draw (M11): its buffer, threadgroup size and threadgroup memory */
+        const uint32_t ol[3] = { 4, 1, 1 };
+        CHECK(mi && nvg_icb_draw_mesh(mi, 0, g, l, ol, why, sizeof why) == 0 && mi->cmd[0].olocal[0] == 4);
+        CHECK(mi && nvg_icb_set_buffer(mi, 0, NVG_ICB_STAGE_OBJECT, 0, zero, 0, why, sizeof why) == 0);
+        CHECK(mi && nvg_icb_set_buffer(mi, 0, NVG_ICB_STAGE_OBJECT, 1, zero, 0, why, sizeof why) == -1);
+        CHECK(mi && nvg_icb_set_threadgroup_length(mi, 0, 0, 64, why, sizeof why) == 0);
         if (mi) nvg_icb_destroy(mi);
+        struct nvg_icb_desc dd = { NVG_ICB_DRAW, 0, 0, 1, 1, 0, 1, 1 };
+        struct nvg_icb *di2 = NULL;
+        CHECK(nvg_icb_create(&dd, &di2, why, sizeof why) == 0 && di2);
+        CHECK(di2 && nvg_icb_set_buffer(di2, 0, NVG_ICB_STAGE_OBJECT, 0, zero, 0, why, sizeof why) == -1);
+        CHECK(di2 && nvg_icb_set_threadgroup_length(di2, 0, 0, 64, why, sizeof why) == -1);
+        if (di2) nvg_icb_destroy(di2);
     }
-    struct nvg_icb_desc d = { NVG_ICB_DRAW, 0, 0, 2, 1, 0, 2 };
+    struct nvg_icb_desc d = { NVG_ICB_DRAW, 0, 0, 2, 1, 0, 2, 0 };
     CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb);
     if (!icb) return;
     CHECK(nvg_icb_draw(icb, 2, NVG_PRIM_TRIANGLE, 0, 3, 1, 0, why, sizeof why) == -1 && contains(why, "command 2 of"));
@@ -406,7 +419,7 @@ static void t_icb_refusals(struct nvg_buffer *zero)
     CHECK(nvg_icb_execute_render(c, icb, 1, 2) == -1 && contains(nvg_cmd_error_text(c), "commands 1..3"));
     nvg_render_end(c);
     nvg_cmd_release(c);
-    struct nvg_icb_desc big = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, NVG_ICB_MAX_EXECUTE + 1 };
+    struct nvg_icb_desc big = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, NVG_ICB_MAX_EXECUTE + 1, 0 };
     struct nvg_icb *bicb = NULL;
     CHECK(nvg_icb_create(&big, &bicb, why, sizeof why) == 0 && bicb);
     c = nvg_cmd_create(D, Q);
@@ -416,7 +429,7 @@ static void t_icb_refusals(struct nvg_buffer *zero)
     nvg_cmd_release(c);
     nvg_icb_destroy(bicb);
     /* a compute ICB in a render encoder */
-    struct nvg_icb_desc dc = { NVG_ICB_DISPATCH, 1, 1, 0, 0, 0, 1 };
+    struct nvg_icb_desc dc = { NVG_ICB_DISPATCH, 1, 1, 0, 0, 0, 1, 0 };
     struct nvg_icb *cicb = NULL;
     CHECK(nvg_icb_create(&dc, &cicb, why, sizeof why) == 0 && cicb);
     c = nvg_cmd_create(D, Q);
@@ -427,7 +440,7 @@ static void t_icb_refusals(struct nvg_buffer *zero)
     nvg_icb_destroy(cicb);
 
     /* 6. a CPU write after an execution was encoded and before the commit: the commit fails with the reason */
-    struct nvg_icb_desc di = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, 2 };
+    struct nvg_icb_desc di = { NVG_ICB_DRAW, 1, 1, 0, 0, 0, 2, 0 };
     struct nvg_icb *w = NULL;
     CHECK(nvg_icb_create(&di, &w, why, sizeof why) == 0 && w);
     CHECK(nvg_icb_draw(w, 0, NVG_PRIM_TRIANGLE, 0, 3, 1, 0, why, sizeof why) == 0);

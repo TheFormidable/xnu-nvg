@@ -13,6 +13,7 @@ L=$R/render.mesh.log
 section "$L" MTL M11 mesh-resources
 section "$L" MTL M11 'mesh-object[: ]'
 section "$L" MTL M11 mesh-object-tg
+section "$L" MTL M11 mesh-object-tex
 grep -aq '^pipeline mesh  *ok' "$L" && chk PASS MTL M40 "mesh pipelines with NVG_MESH=1 (default-on pending)" || chk FAIL MTL M40 "$(grep -a '^pipeline mesh ' "$L" | head -1 | cut -c1-200)"
 section "$L" MTL M15 memoryless
 section "$L" MTL M22 restart

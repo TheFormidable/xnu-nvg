@@ -248,16 +248,21 @@ tessellationFactorBufferInstanceStride:(NSUInteger)tfs
 {
     REFUSE(@"drawIndexedPatches: patch draws are not supported (no tessellation)");
 }
-/* mesh draws (M11): the mesh function's buffers are the vertex slots; object functions are not supported yet */
-- (void)setObjectThreadgroupMemoryLength:(NSUInteger)l atIndex:(NSUInteger)i { REFUSE(@"setObjectThreadgroupMemoryLength: object functions in indirect command buffers are not supported yet"); }
-- (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { REFUSE(@"setObjectBuffer: object functions are not supported yet"); }
+/* mesh draws (M11): the mesh function's buffers are the vertex slots, the object function's its own (maxObjectBufferBindCount) */
+- (void)setObjectThreadgroupMemoryLength:(NSUInteger)l atIndex:(NSUInteger)i
+{
+    if (l > UINT32_MAX || i > UINT32_MAX) { REFUSE(@"setObjectThreadgroupMemoryLength: %lu at %lu out of range", (unsigned long)l, (unsigned long)i); return; }
+    CORE_OR_REFUSE(nvg_icb_set_threadgroup_length(_icb.core, (uint32_t)_i, (uint32_t)i, (uint32_t)l, why_, sizeof why_));
+}
+- (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_OBJECT]; }
 - (void)setMeshBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_VERTEX]; }
 static uint32_t icb_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (uint32_t)v; }
 - (void)drawMeshThreadgroups:(MTLSize)g threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
     const uint32_t groups[3] = { icb_u32(g.width), icb_u32(g.height), icb_u32(g.depth) };
     const uint32_t local[3] = { icb_u32(m.width), icb_u32(m.height), icb_u32(m.depth) };
-    CORE_OR_REFUSE(nvg_icb_draw_mesh(_icb.core, (uint32_t)_i, groups, local, why_, sizeof why_));
+    const uint32_t olocal[3] = { icb_u32(o.width), icb_u32(o.height), icb_u32(o.depth) };
+    CORE_OR_REFUSE(nvg_icb_draw_mesh(_icb.core, (uint32_t)_i, groups, local, olocal, why_, sizeof why_));
 }
 - (void)drawMeshThreads:(MTLSize)t threadsPerObjectThreadgroup:(MTLSize)o threadsPerMeshThreadgroup:(MTLSize)m
 {
@@ -357,7 +362,9 @@ static int size32(MTLSize s, uint32_t out[3])
     struct nvg_icb_desc cd = { (uint32_t)d.commandTypes, d.inheritPipelineState ? 1u : 0u, d.inheritBuffers ? 1u : 0u,
                                (uint32_t)MAX(d.maxVertexBufferBindCount, [d respondsToSelector:@selector(maxMeshBufferBindCount)] ? d.maxMeshBufferBindCount : 0),
                                (uint32_t)d.maxFragmentBufferBindCount,
-                               (uint32_t)d.maxKernelBufferBindCount, (uint32_t)n };
+                               (uint32_t)d.maxKernelBufferBindCount,
+                               (uint32_t)n,
+                               (uint32_t)([d respondsToSelector:@selector(maxObjectBufferBindCount)] ? MIN(d.maxObjectBufferBindCount, (NSUInteger)UINT32_MAX) : 0) };
     struct nvg_icb *icb = NULL;
     char why[200];
     if (nvg_icb_create(&cd, &icb, why, sizeof why)) {
