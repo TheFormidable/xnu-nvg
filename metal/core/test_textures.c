@@ -860,6 +860,20 @@ static void compute(struct nvg_device *d, struct nvg_cq *q)
         nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, 128, src);
         CHECK(nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "past the table"));
         nvg_cmd_release(c);
+        /* C-140: a texture the app releases right after binding it: the command buffer keeps it until the GPU is done
+         * (no use after free under ASan, no error), as Metal's command buffers retain what they use */
+        {
+            struct nvg_texture *tmp = mk(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE));
+            c = nvg_cmd_create(d, q);
+            CHECK(nvg_compute_begin(c) == 0);
+            nvg_compute_set_kernel(c, k);
+            nvg_compute_set_texture(c, 0, tmp); nvg_compute_set_texture(c, 1, dst); nvg_compute_set_sampler(c, 0, smp);
+            nvg_texture_destroy(d, tmp);   /* released before the dispatch is even encoded */
+            nvg_device_collect(d);
+            CHECK(nvg_compute_dispatch_groups(c, groups, tg) == 0);
+            nvg_compute_end(c);
+            CHECK(run(c));
+        }
         nvg_buffer_destroy(d, in);
     }
     nvg_texture_destroy(d, src); nvg_texture_destroy(d, dst); nvg_sampler_destroy(d, smp); nvg_sampler_destroy(d, smp2);
