@@ -39,7 +39,6 @@ extern "C" {
 #include "nvga_rm.h"
 #include "nvga_present_core.h"
 #include "nvga_gamma_core.h"   // 0.6.46: gamma by the pipe
-#include "nvga_gamma_fb.h"
 #include <kern/thread_call.h>
 // NVKMS's headers (nv_dpy_id.h, nv_common_utils.h through nvgfb_export.h) convert signedness implicitly: theirs, as
 // shipped, so only silenced around the include
@@ -48,6 +47,7 @@ extern "C" {
 #include "nvgfb_export.h"
 #pragma clang diagnostic pop
 }
+#include "nvga_gamma_fb.h"   // C++ (IOService *): outside the extern "C" block
 
 // struct NvKmsKapiPrivImportSemaphoreSurfaceParams of src/nvidia-modeset/kapi/interface/nvkms-kapi-private.h
 // (620.70.06), copied: that header pulls the whole NVKMS API in. NVKMS refuses any other size (nvkms-kapi-sync.c).

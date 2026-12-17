@@ -26,6 +26,7 @@ OTHER_FAMILY_CLASSES = {'IOPCIDevice', 'IOPCIBridge', 'IOFramebuffer', 'IOGraphi
                         'IOSurface', 'IOSurfaceRoot',   # com.apple.iokit.IOSurface (A4)
                         'IOSurfaceDeviceCache',   # A4 2b: setCurrent (N_EXT in the boot KC; kmutil to confirm)
                         'IOAccelDisplayPipeTransaction2',   # IOAcceleratorFamily2's, exported, not in FAMILY_JSON (A5)
+                        'IOAccelDisplayPipeGammaTable2',   # same (0.6.46 gamma by the pipe; kmutil resolved it, 17-dic)
                         'AppleGraphicsDeviceControl'}   # com.apple.AppleGraphicsDeviceControl (0.6.18, AGDC)
 
 
