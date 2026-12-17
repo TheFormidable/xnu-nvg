@@ -189,6 +189,12 @@ void nvg_sync_clock(struct nvg_device *d, struct nvg_sync_clock *out)
     pthread_mutex_unlock(&s->mu);
 }
 
+uint64_t nvg_sync_timestamp_hz(const struct nvg_sync_clock *c)
+{
+    if (!c || !c->timestamps || !(c->period_ns > 0)) return 0;
+    return (uint64_t)(1e9 / c->period_ns + 0.5);
+}
+
 int nvg_sync_ticks_to_host(struct nvg_device *d, uint64_t ticks, uint64_t *host_ns)
 {
     struct sdev *s = sdev(d);

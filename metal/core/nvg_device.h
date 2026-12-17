@@ -116,6 +116,7 @@ struct nvg_device_caps {
     /* what one MTLBuffer can be (nvg_caps_max_buffer_length): VkPhysicalDeviceVulkan13Properties.maxBufferSize,
      * VkPhysicalDeviceVulkan11Properties.maxMemoryAllocationSize and the heaps of the Private and Shared buffer types */
     uint64_t max_buffer_size, max_allocation_size, private_heap_bytes, shared_heap_bytes;
+    uint32_t sm_count;                 /* VK_NV_shader_sm_builtins shaderSMCount; 0 when the driver does not say */
     /* ray tracing (nvg_rt.h): 1 only when NVG_DEV_RAY_TRACING was asked and the device enabled VK_KHR_acceleration_structure,
      * VK_KHR_ray_query and VK_KHR_deferred_host_operations with their features. Off by default: the proprietary driver
      * loads its CUDA module when a device enables them, which a WindowServer or a game without ray tracing must not pay. */

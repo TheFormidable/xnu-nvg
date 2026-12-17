@@ -78,6 +78,11 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsShaderBarycentricCoordinates", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
 }
+/* SEL-003: the older public spelling of the same question, the same claim */
+- (BOOL)areBarycentricCoordsSupported
+{
+    return (BOOL)ws("areBarycentricCoordsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
+}
 /* M6: a dynamic library's functions are linked statically into each pipeline that imports from it (NVGMTLLinkFunction) */
 - (BOOL)supportsDynamicLibraries
 {

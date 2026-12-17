@@ -404,6 +404,14 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     }
     return [[NVGMTLCounterSampleBuffer alloc] initWithDevice:self buffer:b descriptor:desc];
 }
+/* SEL-003: Metal's SPI for the GPU timestamp rate: the driver's ticks per second (1e9 / timestampPeriod), 0 when command
+ * buffers write no timestamps on this device */
+- (uint64_t)getTimestampFrequency
+{
+    struct nvg_sync_clock k;
+    nvg_sync_clock(self.core, &k);
+    return nvg_sync_timestamp_hz(&k);
+}
 - (void)sampleTimestamps:(MTLTimestamp *)cpu gpuTimestamp:(MTLTimestamp *)gpu
 {
     uint64_t c = 0, g = 0;
