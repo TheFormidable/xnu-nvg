@@ -83,6 +83,7 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
  * empty argument list (Preview, ImageKit's _clampImageAlphaTo01, K1 2026-12-14). */
 @interface NVGMTLFunction ()
 - (void)setLibrary:(NVGMTLLibrary *)library;
+- (void)setLibraryAir;   /* its AIR is its library's own for its name: reflection shared through the library (C-028) */
 @end
 static BOOL apple_reflection(SEL s, BOOL library)
 {
@@ -240,6 +241,7 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
     NSString *_name, *_label, *_fc;
     MTLFunctionType _type;
     NSData *_air;
+    BOOL _libraryAir;
 }
 @synthesize label = _label;
 @synthesize fcValues = _fcValues;
@@ -251,6 +253,7 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
     return self;
 }
 - (void)setLibrary:(NVGMTLLibrary *)library { _library = library; }
+- (void)setLibraryAir { _libraryAir = YES; }
 - (NVGMTLLibrary *)nvgLibrary { return _library; }
 - (NVGMTLFunction *)copyWithAir:(NSData *)air
 {
@@ -300,7 +303,13 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
 - (NSDictionary *)visibleReflection
 {
     @synchronized (self) {
-        if (!_visRefl) _visRefl = nvg_visible_reflection(_air, _name) ?: (id)[NSNull null];
+        if (!_visRefl) {
+            NSData *air = _air;
+            NSString *name = _name;
+            id (^make)(void) = ^id { return nvg_visible_reflection(air, name); };
+            _visRefl = (_libraryAir && _library) ? [_library nvgReflection:[@"visible:" stringByAppendingString:_name] make:make]
+                                                 : (make() ?: (id)[NSNull null]);
+        }
         return _visRefl == (id)[NSNull null] ? nil : _visRefl;
     }
 }
@@ -335,7 +344,13 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
 {
     if (_type != want) return nil;
     @synchronized (self) {
-        if (!_attrs) _attrs = nvg_attributes(_air, _name, c) ?: (id)[NSNull null];
+        if (!_attrs) {
+            NSData *air = _air;
+            NSString *name = _name;
+            id (^make)(void) = ^id { return nvg_attributes(air, name, c); };
+            _attrs = (_libraryAir && _library) ? [_library nvgReflection:[@"attributes:" stringByAppendingString:_name] make:make]
+                                               : (make() ?: (id)[NSNull null]);
+        }
         return _attrs == (id)[NSNull null] ? nil : _attrs;
     }
 }
@@ -370,10 +385,27 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
     NSString *_label;
     NSArray<NSString *> *_names;
     id _appleLibrary;
+    NSMutableDictionary *_refl;     /* nvgReflection:make: */
 }
 @synthesize label = _label;
 @synthesize data = _data;
 - (void)setAppleLibrary:(id)a { @synchronized (self) { _appleLibrary = a; } }
+/* made outside the lock (a bitcode parse can take a while); the first one stored is the one every caller gets */
+- (id)nvgReflection:(NSString *)key make:(id (^)(void))make
+{
+    @synchronized (self) {
+        id v = _refl[key];
+        if (v) return v;
+    }
+    id v = make() ?: (id)[NSNull null];
+    @synchronized (self) {
+        if (!_refl) _refl = [NSMutableDictionary dictionary];
+        id had = _refl[key];
+        if (had) return had;
+        _refl[key] = v;
+        return v;
+    }
+}
 - (id)appleLibrary
 {
     @synchronized (self) {
@@ -436,6 +468,7 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
     NSData *air = [_data subdataWithRange:NSMakeRange((NSUInteger)(f->air - (const uint8_t *)_data.bytes), f->air_size)];
     NVGMTLFunction *fn = [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
     [fn setLibrary:self];
+    [fn setLibraryAir];   /* constant values do not change what reflection reads from the AIR */
     return fn;
 }
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name { return [self functionNamed:name fc:nil]; }
