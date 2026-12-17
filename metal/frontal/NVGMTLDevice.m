@@ -411,6 +411,54 @@ static void nvg_tlv_guard(void)
     }
     NVGMTLLog("TLV guard: %u images guarded (a write to them faults: NVG_CRASH_LOG names the writer)", guarded);
 }
+/* NVG_ZOMBIES=1: NVGMetal's objects are never freed. Their -dealloc runs (ivars and C state are released) and the
+ * object becomes an NVGZombie: any later message (an app or Metal using an encoder, buffer, texture ... after its last
+ * release) logs the class it was, the selector and the caller, then aborts. No Man's Sky jumped to 0, to its stack or
+ * faulted at 0x18 right after objc_msgSend to an argument encoder (AllocShaderBufferMemory, 16/17-dic): the pattern of a
+ * message to a freed object. Diagnostic only: memory grows; off unless asked. */
+static const char *nvg_zombie_image;
+static IMP nvg_nsobject_dealloc;
+static Class nvg_zombie_class;
+static id nvg_zombie_forward(id self, SEL _cmd, SEL sel)
+{
+    (void)_cmd;
+    const char *was = (const char *)objc_getAssociatedObject(self, &nvg_zombie_class);
+    void *pcs[16];
+    const int n = backtrace(pcs, 16);
+    char **sym = backtrace_symbols(pcs, n);
+    os_log_fault(nvg_log_handle(), "NVGMetal: zombie: -[%{public}s %{public}s] sent to a freed object %{public}p",
+                 was ?: "?", sel_getName(sel), (__bridge void *)self);
+    for (int i = 1; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: zombie: #%{public}d %{public}s", i, sym ? sym[i] : "?");
+    abort();
+}
+static void nvg_zombie_initialize(id self, SEL _cmd) { (void)self; (void)_cmd; }
+static void nvg_zombie_dealloc(id self, SEL _cmd)
+{
+    Class c = object_getClass(self);
+    const char *img = c ? class_getImageName(c) : NULL;
+    if (!img || !nvg_zombie_image || strcmp(img, nvg_zombie_image)) { ((void (*)(id, SEL))nvg_nsobject_dealloc)(self, _cmd); return; }
+    const char *name = class_getName(c);
+    objc_destructInstance(self);                 /* ivars released, associated objects removed: as a real free would */
+    object_setClass(self, nvg_zombie_class);
+    /* the class name, kept beside the object (associated objects of a zombie class are its own) */
+    objc_setAssociatedObject(self, &nvg_zombie_class, (__bridge id)(void *)name, OBJC_ASSOCIATION_ASSIGN);
+}
+static void nvg_zombies(void)
+{
+    const char *e = getenv("NVG_ZOMBIES");
+    if (!e || e[0] != '1') return;
+    Dl_info di;
+    if (!dladdr((const void *)nvg_zombies, &di) || !di.dli_fname) return;
+    nvg_zombie_image = class_getImageName([NVGMTLDevice class]) ?: di.dli_fname;
+    nvg_zombie_class = objc_allocateClassPair(Nil, "NVGZombie", 0);
+    if (!nvg_zombie_class) { NVGMTLLog("zombies: NVGZombie class not made"); return; }
+    class_addMethod(nvg_zombie_class, @selector(forwardingTargetForSelector:), (IMP)nvg_zombie_forward, "@@::");
+    class_addMethod(object_getClass(nvg_zombie_class), @selector(initialize), (IMP)nvg_zombie_initialize, "v@:");   /* a root class: its own +initialize */
+    objc_registerClassPair(nvg_zombie_class);
+    Method m = class_getInstanceMethod([NSObject class], NSSelectorFromString(@"dealloc"));
+    nvg_nsobject_dealloc = method_setImplementation(m, (IMP)nvg_zombie_dealloc);
+    NVGMTLLog("zombies on (NVG_ZOMBIES=1): NVGMetal objects of %s are kept as NVGZombie after their last release", nvg_zombie_image);
+}
 static void nvg_crash_log(void)
 {
     const char *e = getenv("NVG_CRASH_LOG");
@@ -429,6 +477,7 @@ static void nvg_crash_log(void)
     nvg_env_files();
     nvg_crash_log();
     nvg_tlv_guard();
+    nvg_zombies();
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
      * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
      * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
