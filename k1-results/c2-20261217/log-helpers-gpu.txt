@@ -1,0 +1,4 @@
+2026-12-17 11:58:54.928 Df Claude Helper[16581:13e66] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-17 11:59:33.734 Df Claude Helper[16714:14440] [com.apple.securityd:SecError] Trust evaluate failure: [leaf AnchorTrusted ExtendedKeyUsage]
+2026-12-17 11:59:33.736 Df Claude Helper[16714:14440] [com.apple.securityd:SecError] Trust evaluate failure: [leaf AnchorTrusted ExtendedKeyUsage]
+2026-12-17 11:59:33.737 Df Claude Helper[16714:14440] [com.apple.securityd:SecError] Trust evaluate failure: [leaf TemporalValidity]

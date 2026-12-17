@@ -1,0 +1,30 @@
+total 15672
+-rw-------@ 1 ike  _analyticsusers  52979 Dec 17 12:12 mediaanalysisd-2026-12-17-121218.ips
+-rw-------@ 1 ike  _analyticsusers  47442 Dec 17 12:12 mediaanalysisd-2026-12-15-201849.ips
+-rw-------@ 1 ike  _analyticsusers  42140 Dec 17 11:47 mediaanalysisd-2026-12-15-163913.ips
+-rw-------@ 1 ike  _analyticsusers  48095 Dec 17 11:47 mediaanalysisd-2026-12-17-114703.ips
+-rw-------@ 1 ike  _analyticsusers  38731 Dec 17 11:40 mediaanalysisd-2026-12-15-163643.ips
+-rw-------@ 1 ike  _analyticsusers  38336 Dec 17 11:30 mediaanalysisd-2026-12-15-154951.ips
+-rw-------@ 1 ike  _analyticsusers  70418 Dec 17 11:10 No Man's Sky-2026-12-17-111001.ips
+-rw-------@ 1 ike  _analyticsusers  16894 Dec 17 11:09 LocalAuthenticationRemoteService-2026-12-11-155914.ips
+-rw-------@ 1 ike  _analyticsusers  16108 Dec 17 11:09 LocalAuthenticationRemoteService-2026-12-11-155905.0002.ips
+-rw-------@ 1 ike  _analyticsusers   6849 Dec 17 10:48 test_abi_runtime-2026-12-10-153422.0002.ips
+-rw-------@ 1 ike  _analyticsusers   6892 Dec 17 10:48 test_abi_runtime-2026-12-10-153935.0003.ips
+-rw-------@ 1 ike  _analyticsusers   6994 Dec 17 10:48 test_abi_runtime-2026-12-15-191015.000.ips
+-rw-------@ 1 ike  _analyticsusers   6899 Dec 17 10:48 test_abi_runtime-2026-12-10-152319.0002.ips
+-rw-------@ 1 ike  _analyticsusers   6849 Dec 17 10:48 test_abi_runtime-2026-12-10-153422.0003.ips
+-rw-------@ 1 ike  _analyticsusers   9821 Dec 17 10:40 fk-2026-12-17-104007.ips
+-rw-------@ 1 ike  _analyticsusers   8936 Dec 17 10:24 zt-2026-12-17-102425.ips
+-rw-------@ 1 ike  _analyticsusers   6993 Dec 17 10:21 test_abi_runtime-2026-12-17-102156.ips
+-rw-------@ 1 ike  _analyticsusers  44399 Dec 17 10:07 mediaanalysisd-2026-12-15-170605.ips
+-rw-------@ 1 ike  _analyticsusers  35143 Dec 15 20:39 iconservicesagent-2026-12-15-203910.ips
+-rw-------@ 1 ike  _analyticsusers  35143 Dec 15 20:39 iconservicesagent-2026-12-15-203900.ips
+-rw-------@ 1 ike  _analyticsusers  34929 Dec 15 20:38 iconservicesagent-2026-12-15-203849.ips
+-rw-------@ 1 ike  _analyticsusers  47184 Dec 15 20:38 mediaanalysisd-2026-12-15-203843.ips
+-rw-------@ 1 ike  _analyticsusers  34930 Dec 15 20:38 iconservicesagent-2026-12-15-203839.ips
+-rw-------@ 1 ike  _analyticsusers  34951 Dec 15 20:38 iconservicesagent-2026-12-15-203828.ips
+-rw-------@ 1 ike  _analyticsusers  35046 Dec 15 20:38 iconservicesagent-2026-12-15-203819.ips
+-rw-------@ 1 ike  _analyticsusers  34951 Dec 15 20:38 iconservicesagent-2026-12-15-203817.ips
+-rw-------@ 1 ike  _analyticsusers  34945 Dec 15 20:38 iconservicesagent-2026-12-15-203816.ips
+-rw-------@ 1 ike  _analyticsusers   9952 Dec 15 20:17 ws_pipelines-2026-12-15-201745.ips
+-rw-------@ 1 ike  _analyticsusers  45108 Dec 15 20:13 mediaanalysisd-2026-12-15-201328.ips

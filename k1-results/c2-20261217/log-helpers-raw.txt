@@ -1,0 +1,243 @@
+Wall Clock adjustment detected - results might be strange while using --end
+Timestamp               Ty Process[PID:TID]
+2026-12-17 11:58:28.438 A  Claude Helper[16244:12cd5] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:28.448 A  Claude Helper[16244:12cd5] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-17 11:58:28.448 A  Claude Helper[16244:12cd5] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-17 11:58:28.532 A  Claude Helper[16244:12cd5] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-17 11:58:29.681 A  Claude Helper[16244:12cd5] (TCC) TCCAccessRequest() IPC
+2026-12-17 11:58:30.478 Df Claude Helper[9814:c7c3] [com.apple.network:path] nw_path_evaluator_cancel [F83CE0DE-CEB3-41B6-84C8-35246EBB305B] cancel
+2026-12-17 11:58:43.691 A  Claude Helper[16450:137d1] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:43.701 A  Claude Helper[16449:137ce] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:43.743 A  Claude Helper[16449:137ce] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-17 11:58:43.743 A  Claude Helper[16449:137ce] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-17 11:58:43.932 A  Claude Helper[16449:137ce] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-17 11:58:46.134 A  Claude Helper[16449:137ce] (TCC) TCCAccessRequest() IPC
+2026-12-17 11:58:46.185 A  Claude Helper (Renderer)[16480:13a2f] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:46.196 A  Claude Helper (Renderer)[16480:13a2f] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:46.390 A  Claude Helper[16481:13a54] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:46.391 Df Claude Helper[16481:13a54] [com.apple.xpc:connection] [0x13000180000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:58:46.391 Df Claude Helper[16481:13a5c] [com.apple.xpc:connection] [0x130001800f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-17 11:58:46.415 Df Claude Helper[16481:13a61] [com.apple.xpc:connection] [0x13400109800] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 11:58:46.415 Df Claude Helper[16481:13a61] [com.apple.xpc:connection] [0x13400109800] invalidated after the last release of the connection object
+2026-12-17 11:58:46.415 Df Claude Helper[16481:13a61] [com.apple.xpc:connection] [0x13400109700] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 11:58:46.416 Df Claude Helper[16481:13a61] [com.apple.xpc:connection] [0x13400109700] invalidated after the last release of the connection object
+2026-12-17 11:58:46.421 Df Claude Helper[16481:13a73] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 11:58:46.422 Df Claude Helper[16481:13a73] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 11:58:46.671 A  Claude Helper (Renderer)[16487:13a9f] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:46.675 A  Claude Helper (Renderer)[16488:13aa0] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:46.681 A  Claude Helper (Renderer)[16487:13a9f] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:46.687 A  Claude Helper (Renderer)[16488:13aa0] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:47.041 A  Claude Helper (Renderer)[16494:13b06] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:47.056 A  Claude Helper (Renderer)[16494:13b06] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:49.017 A  Claude Helper (Renderer)[16494:13b06] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:49.017 A  Claude Helper (Renderer)[16494:13b06] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:49.031 A  Claude Helper (Renderer)[16494:13b06] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:58:49.296 A  Claude Helper[16506:13bc5] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:49.297 Df Claude Helper[16506:13bc5] [com.apple.xpc:connection] [0x11800180000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:58:49.297 Df Claude Helper[16506:13bcb] [com.apple.xpc:connection] [0x118001800f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-17 11:58:49.320 Df Claude Helper[16506:13bdf] [com.apple.xpc:connection] [0x11c00129800] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 11:58:49.320 Df Claude Helper[16506:13be0] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 11:58:49.321 Df Claude Helper[16506:13bdf] [com.apple.xpc:connection] [0x11c00129800] invalidated after the last release of the connection object
+2026-12-17 11:58:49.321 Df Claude Helper[16506:13be0] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 11:58:49.321 Df Claude Helper[16506:13bdf] [com.apple.xpc:connection] [0x11c00129700] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 11:58:49.321 Df Claude Helper[16506:13bdf] [com.apple.xpc:connection] [0x11c00129700] invalidated after the last release of the connection object
+2026-12-17 11:58:50.328 Df Claude Helper[16506:13be0] [com.apple.network:path] nw_path_evaluator_start [546F2C9A-95FC-4E3C-9002-F6FBB3E6535E <NULL> generic, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0, ipv4, dns
+2026-12-17 11:58:54.794 A  Claude Helper[16581:13e66] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:54.796 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x12000180000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:58:54.796 Df Claude Helper[16581:13e72] [com.apple.xpc:connection] [0x120001800f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-17 11:58:54.806 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-17 11:58:54.806 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc800] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-17 11:58:54.807 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc700] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-17 11:58:54.810 Df Claude Helper[16581:13e66] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-17 11:58:54.810 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc600] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-17 11:58:54.811 A  Claude Helper[16581:13e66] (TCC) TCCAccessRequest() IPC
+2026-12-17 11:58:54.811 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc500] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-17 11:58:54.811 Df Claude Helper[16581:13e72] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-17 11:58:54.815 A  Claude Helper[16580:13e65] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:58:54.829 A  Claude Helper[16580:13e65] (TCC) TCCAccessRequest() IPC
+2026-12-17 11:58:54.872 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc500] invalidated after the last release of the connection object
+2026-12-17 11:58:54.872 Df Claude Helper[16581:13e66] [com.apple.SkyLight:default] server port 0x00004207, session port 0x00004207
+2026-12-17 11:58:54.908 Df Claude Helper[16581:13e66] [com.apple.SkyLight:default] New connection 0x308a7 main
+2026-12-17 11:58:54.911 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] CHECKIN: pid=16581
+2026-12-17 11:58:54.919 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=16581 asn=0x0-0xef0ef foreground=0
+2026-12-17 11:58:54.920 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005d400] activating connection: mach=true listener=false peer=false name=com.apple.lsd.modifydb
+2026-12-17 11:58:54.920 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005de00] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-17 11:58:54.920 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005de00] Channel could not return listener port.
+2026-12-17 11:58:54.921 Df Claude Helper[16581:13e72] [com.apple.xpc:connection] [0x1240006d200] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x1240005de00.peer[132].0x1240006d200
+2026-12-17 11:58:54.921 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-17 11:58:54.921 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] Registered, pid=16581 ASN=0x0,0xef0ef
+2026-12-17 11:58:54.922 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005de00] Channel could not return listener port.
+2026-12-17 11:58:54.923 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] BringForward: pid=16581 asn=0x0-0xef0ef bringForward=0 foreground=0 uiElement=1 launchedByLS=0 modifiersCount=0 allDisabled=0
+2026-12-17 11:58:54.924 Df Claude Helper[16581:13e66] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-17 11:58:54.925 Df Claude Helper[16581:13e66] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-17 11:58:54.927 Df Claude Helper[16581:13e72] [com.apple.xpc:connection] [0x1240005e580] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-17 11:58:54.928 Df Claude Helper[16581:13e66] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-17 11:58:54.929 Df Claude Helper[16581:13e66] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-17 11:58:54.930 Df Claude Helper[16581:13e66] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-17 11:58:54.936 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005de00] Channel could not return listener port.
+2026-12-17 11:58:54.941 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005de00] Channel could not return listener port.
+2026-12-17 11:58:54.945 Df Claude Helper[16581:13e66] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-17 11:58:54.945 Df Claude Helper[16581:13e66] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:58:54.946 Df Claude Helper[16581:13e66] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:58:54.946 Df Claude Helper[16581:13e66] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:58:54.948 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fe800] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-17 11:58:54.948 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x1240005de00] Channel could not return listener port.
+2026-12-17 11:58:54.949 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] SignalReady: pid=16581 asn=0x0-0xef0ef
+2026-12-17 11:58:54.949 Df Claude Helper[16581:13e66] [com.apple.processmanager:front-35286506] SIGNAL: pid=16581 asn=0x0x-0xef0ef
+2026-12-17 11:58:54.951 A  Claude Helper[16581:13e66] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-17 11:58:54.951 A  Claude Helper[16581:13e66] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-17 11:58:54.952 A  Claude Helper[16581:13e66] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-17 11:58:54.958 Df Claude Helper[16581:13e66] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-17 11:58:54.958 Df Claude Helper[16581:13e66] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-17 11:58:54.958 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc100] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-17 11:58:54.958 Df Claude Helper[16581:13e66] [com.apple.xpc:connection] [0x124000fc100] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-17 11:58:54.959 Df Claude Helper[16581:13e66] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-17 11:58:54.961 Df Claude Helper[16581:13e88] [com.apple.xpc:connection] [0x1240005ea80] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-17 11:58:54.963 Df Claude Helper[16581:13e95] (AVFCapture) WARNING: Add NSCameraUseContinuityCameraDeviceType to your Info.plist to use AVCaptureDeviceTypeContinuityCamera.
+2026-12-17 11:58:54.963 Df Claude Helper[16581:13e95] (libMobileGestalt.dylib) NVRAM plist not available.
+2026-12-17 11:58:54.965 Df Claude Helper[16581:13e95] [com.apple.audio.caulk:alloc] Registered notify signal com.apple.caulk.alloc.rtdump (0)
+2026-12-17 11:58:54.965 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124000ff000] activating connection: mach=true listener=false peer=false name=com.apple.cmio.registerassistantservice.system-extensions
+2026-12-17 11:58:54.970 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOInitializeListenersForBundleID: for <private> -> <private>
+2026-12-17 11:58:54.972 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> vpio_preferenceChangedListener: new value ((null)) for key AUVoiceIOClients/com-anthropic-claudefordesktop/AUVoiceIOChatFlavor, translatedBundleID com.anthropic.claudefordesktop, bundleIDs {(
+    "com.anthropic.claudefordesktop.helper"
+)}
+2026-12-17 11:58:54.972 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> vpio_preferenceChangedListener: new value ((null)) for key AUVoiceIOClients/com-anthropic-claudefordesktop/AUVoiceIOIsAutoChatFlavorEnabled, translatedBundleID com.anthropic.claudefordesktop, bundleIDs {(
+    "com.anthropic.claudefordesktop.helper"
+)}
+2026-12-17 11:58:54.972 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOGetSupportedChatFlavorsForBundleID: <private>-><private> get supported chat flavors: <private>
+2026-12-17 11:58:54.972 Df Claude Helper[16581:13e95] (CoreAudio)             HALSystem.cpp:133    Enabling HAL Voice Isolation support
+2026-12-17 11:58:54.972 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOSetHiddenChatFlavorsForBundleID: <private>-><private> setting to: <private>
+2026-12-17 11:58:54.972 A  Claude Helper[16581:13e95] (TCC) TCCAccessRequest() IPC
+2026-12-17 11:58:54.972 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124000fee00] activating connection: mach=true listener=false peer=false name=com.apple.tccd
+2026-12-17 11:58:55.009 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124000fee00] invalidated after the last release of the connection object
+2026-12-17 11:58:55.009 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOSetSupportedChatFlavorsForBundleID: <private>-><private> setting to: <private>
+2026-12-17 11:58:55.055 Df Claude Helper[16581:13e95] (CoreAudio)   HALPlugInManagement.cpp:439    HALPlugInManagement::RegisterPlugIns: skipping in-process plug-ins
+2026-12-17 11:58:55.055 E  Claude Helper[16581:13e95] [com.apple.CFBundle:plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x124002aeca0> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-17 11:58:55.075 Df Claude Helper[16581:13e95] (AppleHDAHALPlugIn)   saved enable noise cancellation setting is the same as the default (=1)
+2026-12-17 11:58:55.081 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOGetPreferredChatFlavorForBundleID: <private>-><private> get value: 0
+2026-12-17 11:58:55.082 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice_Tundra reactionEffectGesturesEnabledDefault]_block_invoke: Using default from system 0
+2026-12-17 11:58:55.082 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice_Tundra setUpReactionEffectsStateOnce]_block_invoke: Suppressed gestures 1 : enabled 0 have shown 0
+2026-12-17 11:58:55.087 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x1240006ac40] activating connection: mach=true listener=false peer=false name=com.apple.audio.AudioComponentRegistrar
+2026-12-17 11:58:55.091 Df Claude Helper[16581:13e95] [com.apple.coreaudio:audiocomp] AudioComponentPluginMgr.mm:906   First wildcard component search: acdc/lpcm/0
+2026-12-17 11:58:55.096 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVCaptureDALDevice >>>> +[AVCaptureDALDevice _ensureDeviceList]_block_invoke: logging capture stack initiator for <private>: F
+2026-12-17 11:58:55.096 Df Claude Helper[16581:13e95] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice_Tundra setUpCenterStageStateOnce]_block_invoke: sCenterStageEnabled going from F to default F
+2026-12-17 11:58:55.097 A  Claude Helper[16581:13e95] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-17 11:58:55.118 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_System.cpp:86:Get System unsuspended
+2026-12-17 11:58:55.118 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_System.cpp:200:InitializeShell registering for CGS console session changed notifications, current suspended state: 0
+2026-12-17 11:58:55.118 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x1240032ee00] activating connection: mach=true listener=false peer=false name=com.apple.cmio.registerassistantservice
+2026-12-17 11:58:55.118 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIOEnvironment.cpp:87:CMIOEnvironmentAllowsThirdPartyDALPlugins_block_invoke will load 3rd party plug-ins: F
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:860:OpenPlugInsInDirectoryURL will not load <private> for app with bundle ID <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:881:OpenPlugInsInDirectoryURL will load: <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:887:OpenPlugInsInDirectoryURL will load: <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:887:OpenPlugInsInDirectoryURL will load: <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:887:OpenPlugInsInDirectoryURL will load: <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:807:LoadPlugInNow Load plugin now (false) <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:807:LoadPlugInNow Load plugin now (false) <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugInManagement.cpp:807:LoadPlugInNow Load plugin now (false) <private>
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:55:-[CMIODALExtensionSession init]
+2026-12-17 11:58:55.120 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124000fed00] activating connection: mach=true listener=false peer=false name=com.apple.cmio.registerassistantservice.system-extensions
+2026-12-17 11:58:55.121 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugIn.cpp:41:PlugIn New Plugin ID <private> Info <private>
+2026-12-17 11:58:55.121 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:727:Initialize 32 0x124000b5980
+2026-12-17 11:58:55.121 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124002e5040] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:58:55.122 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIOExtensionProviderHostContext.m:104:-[CMIOExtensionProviderHostContext initWithConnection:delegate:] <CMIOExtensionProviderHostContext: pid ->
+2026-12-17 11:58:55.124 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:383:-[CMIODALExtensionPlugIn updateStateWithDevicesArrived:devicesRemoved:] devicesArrived (
+) devicesRemoved (
+)
+2026-12-17 11:58:55.124 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:575:-[CMIODALExtensionPlugIn provider:availableDevicesChanged:] <private>, devices <private>
+2026-12-17 11:58:55.124 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:302:-[CMIODALExtensionPlugIn initWithPlugIn:endpoint:] plugin 32 session provider <CMIOExtensionSessionProvider> provider bundleID com.apple.cmio.ContinuityCaptureAgent endpoint 0x124002b56f0
+2026-12-17 11:58:55.124 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugIn.cpp:41:PlugIn New Plugin ID <private> Info <private>
+2026-12-17 11:58:55.124 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:727:Initialize 33 0x124000b5c00
+2026-12-17 11:58:55.125 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124002e5e00] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:58:55.125 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIOExtensionProviderHostContext.m:104:-[CMIOExtensionProviderHostContext initWithConnection:delegate:] <CMIOExtensionProviderHostContext: pid ->
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:383:-[CMIODALExtensionPlugIn updateStateWithDevicesArrived:devicesRemoved:] devicesArrived (
+) devicesRemoved (
+)
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:575:-[CMIODALExtensionPlugIn provider:availableDevicesChanged:] <private>, devices <private>
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:302:-[CMIODALExtensionPlugIn initWithPlugIn:endpoint:] plugin 33 session provider <CMIOExtensionSessionProvider> provider bundleID com.apple.cameracaptured endpoint 0x124002b4730
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_PlugIn.cpp:41:PlugIn New Plugin ID <private> Info <private>
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:727:Initialize 34 0x124000b6380
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.xpc:connection] [0x124002e5b80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:58:55.127 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIOExtensionProviderHostContext.m:104:-[CMIOExtensionProviderHostContext initWithConnection:delegate:] <CMIOExtensionProviderHostContext: pid ->
+2026-12-17 11:58:55.129 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:383:-[CMIODALExtensionPlugIn updateStateWithDevicesArrived:devicesRemoved:] devicesArrived (
+) devicesRemoved (
+)
+2026-12-17 11:58:55.129 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:575:-[CMIODALExtensionPlugIn provider:availableDevicesChanged:] <private>, devices <private>
+2026-12-17 11:58:55.129 Df Claude Helper[16581:13e95] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:302:-[CMIODALExtensionPlugIn initWithPlugIn:endpoint:] plugin 34 session provider <CMIOExtensionSessionProvider> provider bundleID com.apple.cmio.uvcassistantextension endpoint 0x124002b4880
+2026-12-17 11:58:55.130 Df Claude Helper[16581:13e66] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:383:-[CMIODALExtensionPlugIn updateStateWithDevicesArrived:devicesRemoved:] devicesArrived (
+) devicesRemoved (
+)
+2026-12-17 11:58:55.130 Df Claude Helper[16581:13e66] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:383:-[CMIODALExtensionPlugIn updateStateWithDevicesArrived:devicesRemoved:] devicesArrived (
+) devicesRemoved (
+)
+2026-12-17 11:58:55.130 Df Claude Helper[16581:13e66] [com.apple.cmio:] CMIO_DAL_CMIOExtension_PlugIn.mm:383:-[CMIODALExtensionPlugIn updateStateWithDevicesArrived:devicesRemoved:] devicesArrived (
+) devicesRemoved (
+)
+2026-12-17 11:59:05.063 A  Claude Helper (Renderer)[16494:13b06] (CoreFoundation) Loading Preferences From Direct CFPrefsD
+2026-12-17 11:59:05.913 Df Claude Helper[16581:140ba] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-17 11:59:33.623 A  Claude Helper[16714:14440] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 11:59:33.624 Df Claude Helper[16714:14440] [com.apple.xpc:connection] [0x13000180000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:59:33.624 Df Claude Helper[16714:14441] [com.apple.xpc:connection] [0x130001800f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-17 11:59:33.639 Df Claude Helper[16714:1444f] [com.apple.xpc:connection] [0x13400129800] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 11:59:33.639 Df Claude Helper[16714:14450] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 11:59:33.639 Df Claude Helper[16714:14450] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 11:59:33.640 Df Claude Helper[16714:1444f] [com.apple.xpc:connection] [0x13400129800] invalidated after the last release of the connection object
+2026-12-17 11:59:33.640 Df Claude Helper[16714:1444f] [com.apple.xpc:connection] [0x13400129700] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 11:59:33.640 Df Claude Helper[16714:1444f] [com.apple.xpc:connection] [0x13400129700] invalidated after the last release of the connection object
+2026-12-17 11:59:33.718 A  Claude Helper[16714:14440] (Security) SecItemCopyMatching
+2026-12-17 11:59:33.718 A  Claude Helper[16714:14440] (Security) SecItemCopyMatching_ios
+2026-12-17 11:59:33.718 Df Claude Helper[16714:14440] [com.apple.securityd:secitemratelimit] Not internal release, disabling SIRL
+2026-12-17 11:59:33.718 Df Claude Helper[16714:14440] [com.apple.securityd:thread-local-client-debug] SecSecurityClientGet new thread!
+2026-12-17 11:59:33.718 Df Claude Helper[16714:14440] [com.apple.securityd:keychain] Enabling System Keychain Always due to platform
+2026-12-17 11:59:33.718 Df Claude Helper[16714:14440] [com.apple.xpc:connection] [0x1340012bf00] activating connection: mach=true listener=false peer=false name=com.apple.securityd.xpc
+2026-12-17 11:59:33.719 A  Claude Helper[16714:14440] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-17 11:59:33.720 Df Claude Helper[16714:14440] [com.apple.securityd:MDSStaticDatabase] [updateDataBases]: Databases already exist; Nothing to Update
+2026-12-17 11:59:33.725 Df Claude Helper[16714:14440] [com.apple.xpc:connection] [0x1340012ba00] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-17 11:59:33.725 A  Claude Helper[16714:14440] (Security) SecTrustSettingsXPCRead
+2026-12-17 11:59:33.725 Df Claude Helper[16714:14440] [com.apple.xpc:connection] [0x1340012b900] activating connection: mach=true listener=false peer=false name=com.apple.trustd.agent
+2026-12-17 11:59:33.726 Df Claude Helper[16714:14441] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-17 11:59:33.726 A  Claude Helper[16714:14440] (Security) SecTrustEvaluateIfNecessary
+2026-12-17 11:59:33.727 Df Claude Helper[16714:14441] [com.apple.xpc:connection] [0x134018bc100] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-17 11:59:33.728 F  Claude Helper[16714:14441] [com.apple.runtime-issues:Security] __delegate_identifier__:Performance Diagnostics__:::____message__:This method should not be called on the main thread as it may lead to UI unresponsiveness.
+2026-12-17 11:59:33.728 A  Claude Helper[16714:14441] (libsystem_trace.dylib) Activity for state dumps
+2026-12-17 11:59:33.734 F  Claude Helper[16714:14442] [com.apple.runtime-issues:Security] __delegate_identifier__:Performance Diagnostics__:::____message__:This method should not be called on the main thread as it may lead to UI unresponsiveness.
+2026-12-17 11:59:33.734 A  Claude Helper[16714:14442] (libsystem_trace.dylib) Activity for state dumps
+2026-12-17 11:59:33.734 Df Claude Helper[16714:14440] [com.apple.securityd:SecError] Trust evaluate failure: [leaf AnchorTrusted ExtendedKeyUsage]
+2026-12-17 11:59:33.734 A  Claude Helper[16714:14440] (Security) SecTrustSettingsXPCRead
+2026-12-17 11:59:33.734 A  Claude Helper[16714:14440] (Security) SecTrustSettingsXPCRead
+2026-12-17 11:59:33.735 A  Claude Helper[16714:14440] (Security) SecTrustEvaluateIfNecessary
+2026-12-17 11:59:33.735 F  Claude Helper[16714:14442] [com.apple.runtime-issues:Security] __delegate_identifier__:Performance Diagnostics__:::____message__:This method should not be called on the main thread as it may lead to UI unresponsiveness.
+2026-12-17 11:59:33.735 A  Claude Helper[16714:14442] (libsystem_trace.dylib) Activity for state dumps
+2026-12-17 11:59:33.736 Df Claude Helper[16714:14440] [com.apple.securityd:SecError] Trust evaluate failure: [leaf AnchorTrusted ExtendedKeyUsage]
+2026-12-17 11:59:33.736 A  Claude Helper[16714:14440] (Security) SecTrustSettingsXPCRead
+2026-12-17 11:59:33.736 F  Claude Helper[16714:14441] [com.apple.runtime-issues:Security] __delegate_identifier__:Performance Diagnostics__:::____message__:This method should not be called on the main thread as it may lead to UI unresponsiveness.
+2026-12-17 11:59:33.736 A  Claude Helper[16714:14441] (libsystem_trace.dylib) Activity for state dumps
+2026-12-17 11:59:33.736 A  Claude Helper[16714:14440] (Security) SecTrustSettingsXPCRead
+2026-12-17 11:59:33.736 A  Claude Helper[16714:14440] (Security) SecTrustEvaluateIfNecessary
+2026-12-17 11:59:33.736 F  Claude Helper[16714:14441] [com.apple.runtime-issues:Security] __delegate_identifier__:Performance Diagnostics__:::____message__:This method should not be called on the main thread as it may lead to UI unresponsiveness.
+2026-12-17 11:59:33.736 A  Claude Helper[16714:14441] (libsystem_trace.dylib) Activity for state dumps
+2026-12-17 11:59:33.737 Df Claude Helper[16714:14440] [com.apple.securityd:SecError] Trust evaluate failure: [leaf TemporalValidity]
+2026-12-17 11:59:33.737 A  Claude Helper[16714:14440] (Security) SecTrustSettingsXPCRead
+2026-12-17 11:59:33.737 F  Claude Helper[16714:14442] [com.apple.runtime-issues:Security] __delegate_identifier__:Performance Diagnostics__:::____message__:This method should not be called on the main thread as it may lead to UI unresponsiveness.
+2026-12-17 11:59:33.737 A  Claude Helper[16714:14442] (libsystem_trace.dylib) Activity for state dumps
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14442] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14442] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14462] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14462] [com.apple.xpc:connection] [0x1340012ba00] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14442] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14442] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14440] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14440] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-17 11:59:33.760 Df Claude Helper[16714:14440] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-17 12:03:54.810 Df Claude Helper[16581:13e66] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-17 12:20:38.190 A  Claude Helper[22705:1c92e] (libsystem_info.dylib) Retrieve User by ID
+2026-12-17 12:20:38.191 Df Claude Helper[22705:1c92e] [com.apple.xpc:connection] [0x12800180000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 12:20:38.191 Df Claude Helper[22705:1c93e] [com.apple.xpc:connection] [0x128001800f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-17 12:20:38.218 Df Claude Helper[22705:1c951] [com.apple.xpc:connection] [0x12c00129800] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 12:20:38.219 Df Claude Helper[22705:1c952] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 12:20:38.219 Df Claude Helper[22705:1c951] [com.apple.xpc:connection] [0x12c00129800] invalidated after the last release of the connection object
+2026-12-17 12:20:38.219 Df Claude Helper[22705:1c951] [com.apple.xpc:connection] [0x12c00129700] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.DNSConfiguration
+2026-12-17 12:20:38.219 Df Claude Helper[22705:1c952] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-17 12:20:38.219 Df Claude Helper[22705:1c951] [com.apple.xpc:connection] [0x12c00129700] invalidated after the last release of the connection object
+2026-12-17 12:20:39.223 Df Claude Helper[22705:1c952] [com.apple.network:path] nw_path_evaluator_start [8C3686F5-7ED5-4A16-94BA-017D44B5F5DF <NULL> generic, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0, ipv4, dns
