@@ -24,10 +24,9 @@ HEAD incluye f1398c1 (b1-interno), 8da6b47 (valla ISR), R7/R8/R11 (d0d44582, 8ef
   - config-xnvg-b2.plist: es config-xnvg.plist del plan con estos cambios:
     - Lilu → AMFIAnchor → AnchorInjector, copiados de la config-b2.plist del USB.
     - AMFIPass queda Enabled=false.
-    - boot-args sin amfi_get_out_of_my_way.
+    - boot-args sin amfi_get_out_of_my_way=0x1 ni amfi=0x80 (el objetivo de docs/B2-AMFI.md).
     - plutil OK.
   - Kexts/: AMFIAnchor.kext y AnchorInjector.kext copiados de /Volumes/EFI/EFI/OC/Kexts (el USB). La EFI interna no los tiene.
-  - OJO: el boot-args interno sigue llevando amfi=0x80. Hay que decidir si se quita para B2; docs/B2-AMFI.md solo menciona amfi_get_out_of_my_way.
 
 ## Orden de comandos para Isaac
 Todo desde ~/xnu-nvg-work/wt-diario, con git en 1416edee o posterior.
@@ -49,6 +48,7 @@ Todo desde ~/xnu-nvg-work/wt-diario, con git en 1416edee o posterior.
    log show --last boot --predicate 'sender == "AppleMobileFileIntegrity"' | grep -ci deny   (B2: tiene que dar 0 rechazos)
 
 ## Vueltas atrás
+- Si tras el reinicio WindowServer queda sin Metal: vuelve a config.plist.antes-b2 (comando abajo), o elige -xnvgoff en el picker de OpenCore.
 - Solo las filas de 128 B (NVGA 0.6.43): añade el boot-arg nvgapitch=0 en el picker de OpenCore, o en boot-args. Vuelve al comportamiento anterior (P3) sin desinstalar nada.
 - Solo B2: sudo cp "/Volumes/NO NAME/EFI/OC/config.plist.antes-b2" "/Volumes/NO NAME/EFI/OC/config.plist". Los kexts AMFIAnchor y AnchorInjector se pueden quedar en Kexts/, porque no se cargan si no están en la config.
 - Un arranque sin el driver: -xnvgoff en el picker de OpenCore.
