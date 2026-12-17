@@ -367,3 +367,12 @@ Resultado (norm k=24, 15 commits, 1.239 líneas): `air2nvvm.cpp` 0,8 %, `metal_m
 ficheros mínimos o de prueba: `NVGMTLCommands.m` 1/3 gramas, `test_vertex_attrs.c` 22,7 % (lectura de fichero +
 `snprintf` y literales JSON; 7 de esos gramas también están en nuestros tests previos). Identificadores compartidos
 fuera de base: solo API pública de Apple/IOKit/libc (`attributeIndex`, `IOServiceMatching`, `SEEK_END`…). Veredicto: sin copia.
+
+## Guardia: comprobación de parecido (tanda P2/P3, 17-dic)
+
+35 commits de los escritores. norm k=24 en código real: `nvg_args.c` 6,4 %, `NVGMTLArguments.m` 7,3 %, `nvg_exec.c` 4,8 %,
+`nvg_texture_blit.c` 12,7 % (31 gramas: listas largas de parámetros y un `snprintf`, todo nombres normalizados),
+`NVGMTLPresent.m` 21,2 % de 113 gramas (creación de cola `dispatch` serie). Sondas/fixtures 12–17 % (CoreVideo/VT y C
+de prueba); `testdata/test_render_store_spv.h` 11/11 son palabras SPIR-V generadas por glslang. Identificadores
+compartidos fuera de base: solo API pública (Metal, CoreVideo, VideoToolbox, Vulkan, `__atomic_*`) y palabras comunes.
+Veredicto: sin copia.

@@ -204,6 +204,9 @@ int nvg_reflect_member_pointer(const struct nvg_reflect_member *m, struct nvg_re
 uint32_t nvg_reflect_texture_data_type(const char *type_name);
 /* 1 for a depth texture spelling (depth2d, depthcube, ...): isDepthTexture */
 int nvg_reflect_texture_is_depth(const char *type_name);
+/* elements of an array member (a C array, or a metal::array of handles: count 1 and the whole array's size); 0 when
+ * the member is not an array. *stride gets the element size. */
+uint32_t nvg_reflect_member_array_length(const struct nvg_reflect_member *m, uint32_t *stride);
 /* The layout an encoder of argument buffer [[buffer(index)]] has, from its members as the compiler placed them
  * (newArgumentEncoderWithBufferIndex:). NULL with the reason when the function has no such argument buffer or the
  * reflection has no "arguments". Free with free(). */

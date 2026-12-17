@@ -373,7 +373,8 @@ static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_re
     if (m->nmembers) { _element = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
     else if (m->kind == NVG_ARG_TEXTURE) { _element = MTLDataTypeTexture; _tex = [[NVGMTLTextureRef alloc] initWithMember:m]; }
     else _element = m->data_type ? (MTLDataType)m->data_type : MTLDataTypeNone;
-    _length = m->count; _stride = m->size;
+    uint32_t st = m->size, n = nvg_reflect_member_array_length(m, &st);   /* C-119: metal::array of handles too */
+    _length = n ? n : m->count; _stride = st;
     return self;
 }
 - (MTLDataType)dataType { return MTLDataTypeArray; }
@@ -397,7 +398,7 @@ static MTLDataType texture_data_type(const char *t) { return (MTLDataType)nvg_re
     _name = [NSString stringWithUTF8String:m->name];
     _offset = m->offset;
     _index = m->id >= 0 ? (NSUInteger)m->id : 0;
-    if (m->array) { _type = MTLDataTypeArray; _array = [[NVGMTLArrayType alloc] initWithMember:m]; }
+    if (nvg_reflect_member_array_length(m, NULL)) { _type = MTLDataTypeArray; _array = [[NVGMTLArrayType alloc] initWithMember:m]; }
     else if (m->nmembers) { _type = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
     else if (m->kind == NVG_ARG_TEXTURE) { _type = MTLDataTypeTexture; _tex = [[NVGMTLTextureRef alloc] initWithMember:m]; }
     else if (m->kind == NVG_ARG_SAMPLER) _type = MTLDataTypeSampler;
