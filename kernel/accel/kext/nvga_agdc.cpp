@@ -15,6 +15,7 @@
 #include <IOKit/pci/IOPCIDevice.h>
 #include <IOKit/graphics/IOFramebuffer.h>
 #include "nvga_agdc.h"
+#include "nvga_gamma_core.h"   // 0.6.46: the AGDC gamma entry
 
 struct AGDCClientState_t;
 
@@ -86,6 +87,7 @@ struct nvga_agdc_caps {            // command 0x711: in with index, capability t
 static_assert(sizeof(nvga_agdc_timing) == 0x94, "AGDC timing is 0x94 bytes");
 static_assert(sizeof(nvga_agdc_link) == 0xb0, "AGDC link config is 0xb0 bytes");
 static_assert(sizeof(nvga_agdc_caps) == 0x196c, "AGDC extended capability is 0x196c bytes");
+static_assert(sizeof(((nvga_agdc_caps *) nullptr)->entry[0]) == NVGA_AGDC_ENTRY_BYTES, "AGDC capability entry");
 #define NVGA_AGDC_CAP_PLANE_SCALER 0x10u
 static_assert(sizeof(nvga_agdc_vendor) == 0x2c, "AGDC vendor info is 0x2c bytes");
 static_assert(sizeof(nvga_agdc_gpu) == 0xdc, "AGDC GPU capability is 0xdc bytes");
@@ -149,7 +151,7 @@ IOReturn NVGADeviceControl::vendor_doDeviceAttribute(unsigned int cmd, unsigned 
         return kIOReturnSuccess;
     }
     // IOPresentment reads the display's capabilities with these two; it gives up on the pipe without either (0x80e,
-    // 0x2006). Every other capability type of 0x711 may be refused: it then leaves that feature out.
+    // 0x2006). Of 0x711 NVGA answers the plane scaler and (0.6.46) gamma; any other type may be refused: it then leaves that feature out.
     if (cmd == 0x921) {
         if (!in || !out || !outSize || inSize != sizeof(nvga_agdc_link) || *outSize != sizeof(nvga_agdc_link))
             return kIOReturnBadArgument;
@@ -202,6 +204,22 @@ IOReturn NVGADeviceControl::vendor_doDeviceAttribute(unsigned int cmd, unsigned 
         };
         for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++)
             memcpy(&c->entry[0][f[i].at], &f[i].v, sizeof f[i].v);
+        return kIOReturnSuccess;
+    }
+    // 0.6.46: gamma (type 2). Without it IOPresentment gives plane 0 no gamma, CoreDisplay logs "plane with no gamma" and,
+    // on NVIDIA, sends no LUT at all (it takes gamma from IOPresentment there, not IOFramebuffer: K1 17-dic, gamma-commits
+    // 0). One 16-bit entry of 1024 values for plane 0; the table arrives as the pipe's post-gamma (nvga_present.cpp).
+    if (cmd == 0x711 && in && out && outSize && inSize == sizeof(nvga_agdc_caps) && *outSize == sizeof(nvga_agdc_caps) &&
+        ((const nvga_agdc_caps *) in)->type == NVGA_AGDC_CAP_GAMMA) {
+        const uint32_t index = ((const nvga_agdc_caps *) in)->index;
+        if (index != 0)
+            return kIOReturnNotFound;
+        nvga_agdc_caps *c = (nvga_agdc_caps *) out;
+        bzero(c, sizeof *c);
+        c->index = index;
+        c->type = NVGA_AGDC_CAP_GAMMA;
+        c->count = 1;
+        nvga_gamma_agdc_entry(c->entry[0]);
         return kIOReturnSuccess;
     }
     const uint32_t n = __atomic_add_fetch(&refused, 1u, __ATOMIC_RELAXED);

@@ -38,6 +38,8 @@ extern "C" {
 #include "nvga_core.h"
 #include "nvga_rm.h"
 #include "nvga_present_core.h"
+#include "nvga_gamma_core.h"   // 0.6.46: gamma by the pipe
+#include <kern/thread_call.h>
 // NVKMS's headers (nv_dpy_id.h, nv_common_utils.h through nvgfb_export.h) convert signedness implicitly: theirs, as
 // shipped, so only silenced around the include
 #pragma clang diagnostic push
@@ -78,6 +80,12 @@ extern "C" {
 OSObject *nvga_txn_surface(const void *txn, uint32_t plane, uint32_t j) __asm__("__ZNK30IOAccelDisplayPipeTransaction217getPlaneIOSurfaceEjj");
 void nvga_pipe_signal(void *pipe, void *arg) __asm__("__ZN18IOAccelDisplayPipe26signalTransactionInterruptEPv");
 OSObject *nvga_ios_lookup2(IOService *root, uint32_t id, task_t task) __asm__("__ZN13IOSurfaceRoot13lookupSurfaceEjP4task");
+// 0.6.46 (gamma by the pipe, research/display-pipe-gamma/TRANSACCION.md, IOAcceleratorFamily2 487.4.4): the pipe's
+// post-gamma table a transaction carries, and its entries. Floats are written through the pointers (no FP here).
+const void *nvga_txn_postgamma(const void *txn) __asm__("__ZNK30IOAccelDisplayPipeTransaction221getPipePostGammaTableEv");
+uint32_t nvga_gamma_count(const void *table) __asm__("__ZNK29IOAccelDisplayPipeGammaTable213getTableCountEv");
+void nvga_gamma_entry(const void *table, uint32_t i, uint32_t *r, uint32_t *g, uint32_t *b)
+    __asm__("__ZNK29IOAccelDisplayPipeGammaTable213getTableEntryEjPfS0_S0_");
 }
 
 #define PS_POOL    6u                      // scan-out allocations prepared ahead (not yet a plane's)
@@ -198,6 +206,19 @@ struct nvga_ps {
 };
 
 static struct nvga_ps g_ps;   // one accelerator; NVGA stays loaded once started, so this lives as long as the kext
+// 0.6.46: gamma by the pipe (see ps_gamma_take)
+#define PS_GAMMA_SAMPLES 4096u   // a longer table is sampled down to this many entries before resampling to the LUT
+static struct {
+    IOLock *lock;
+    thread_call_t call;
+    IOService *fb;               // the pipe's framebuffer (NVGFramebuffer), set with the table
+    bool pending;
+    uint16_t lut[3 * NVGA_GAMMA_ENTRIES];
+    uint32_t in[PS_GAMMA_SAMPLES][3];        // under lock: the transaction's floats
+    uint64_t seen, applied, failed, bad;
+    uint32_t last_count;
+    IOReturn last_rc;
+} g_gam;
 static bool ps_setup(NVGAccelerator *a);
 static IOReturn ps_arm(NVGAccelerator *a, OSBoolean *arm);
 static bool ps_setup_loop(NVGAccelerator *a);
@@ -669,6 +690,8 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("pipe-active", active); PUT("pipe-wsaa-deferred", deferred); PUT("pipe-last-refusal", last_refusal);
     PUT("pipe-from-resource", from_resource); PUT("pipe-lock-timeouts", lock_timeouts); PUT("pipe-txn-mask", last_mask); PUT("pipe-txn-planes", last_planes);
     PUT("pipe-txn-p1", txn_p1); PUT("pipe-txn-multi", txn_multi); PUT("pipe-txn-slots", last_slots); PUT("plane-pick", g_plane_pick);
+    PUT("gamma-pipe-seen", g_gam.seen); PUT("gamma-pipe-applied", g_gam.applied); PUT("gamma-pipe-failed", g_gam.failed);
+    PUT("gamma-pipe-bad", g_gam.bad); PUT("gamma-pipe-count", g_gam.last_count);
 #undef PUT
     {   // 0.6.20: ioreg is gone after a reboot and the log is not: the display path in one line, while it changes
         static uint64_t seen_sum;   // the work loop only
@@ -1357,6 +1380,86 @@ static void ps_txn_dump(const void *txn, bool with_surface)
     }
 }
 
+// 0.6.46 (gamma by the pipe): AGDC now answers 0x711 type 2 (nvga_agdc.cpp), so CoreDisplay sends the pipe's post-gamma
+// table in its transactions (bit 0x80 of txn+0x48 when it changed). performTransaction runs under the pipe's lock, where
+// no NVGFramebuffer call may be made: the table is converted there (CPU only, into a static buffer) and a thread call,
+// holding no lock of NVGA's or the family's, hands it to IOFramebuffer::setGammaTable (NVGFramebuffer -> NVKMS output
+// LUT, as the reference driver's setGammaTable does). The newest table wins; one still pending is replaced.
+
+static void ps_gamma_apply(thread_call_param_t, thread_call_param_t)
+{
+    const size_t bytes = sizeof g_gam.lut;   // a copy of its own: two runs of the call may overlap
+    uint16_t *work = (uint16_t *) IOMalloc(bytes);
+    if (!work)
+        return;
+    IOLockLock(g_gam.lock);
+    const bool go = g_gam.pending;
+    IOService *fb = g_gam.fb;
+    if (go) {
+        memcpy(work, g_gam.lut, bytes);
+        g_gam.pending = false;
+        if (fb)
+            fb->retain();
+    }
+    IOLockUnlock(g_gam.lock);
+    IOFramebuffer *f = go && fb ? OSDynamicCast(IOFramebuffer, fb) : nullptr;
+    const IOReturn r = f ? f->setGammaTable(3, NVGA_GAMMA_ENTRIES, 16, work) : kIOReturnNotReady;
+    IOFree(work, bytes);
+    if (go && fb)
+        fb->release();
+    if (!f)
+        return;
+    IOLockLock(g_gam.lock);
+    g_gam.last_rc = r;
+    if (r == kIOReturnSuccess)
+        g_gam.applied++;
+    else
+        g_gam.failed++;
+    const uint64_t n = g_gam.applied + g_gam.failed;
+    IOLockUnlock(g_gam.lock);
+    if (n <= 3 || r != kIOReturnSuccess)
+        IOLog("NVGA: 0.6.46 gamma by the pipe: %u-entry table -> setGammaTable %#x (%llu applied)\n", g_gam.last_count, r,
+              (unsigned long long) g_gam.applied);
+}
+
+// Under the pipe's lock (performTransaction): only the family's accessors and NVGA's own lock.
+static void ps_gamma_take(struct nvga_pipe_state *s, const void *txn)
+{
+    if (!g_gam.lock || !g_gam.call || !s->fb || !(*(const uint32_t *) ((const uint8_t *) txn + 0x48) & 0x80u))
+        return;
+    const void *t = nvga_txn_postgamma(txn);
+    if (!t)
+        return;
+    const uint32_t n = nvga_gamma_count(t);
+    // min and max are floats the accessors return in a vector register: read from the table's own copy, checked against
+    // the count (+0x10 buffer, +0x18 its size = 0x10 + count*16; data: count, -, min, max, entries)
+    const uint8_t *buf = *(const uint8_t *const *) ((const uint8_t *) t + 0x10);
+    const uint64_t size = *(const uint64_t *) ((const uint8_t *) t + 0x18);
+    IOLockLock(g_gam.lock);
+    g_gam.seen++;
+    if (n < 2 || n > NVGA_GAMMA_MAX_IN || !buf || size != 0x10ull + (uint64_t) n * 16u || *(const uint32_t *) buf != n) {
+        g_gam.bad++;
+        IOLockUnlock(g_gam.lock);
+        return;
+    }
+    const uint32_t m = n < PS_GAMMA_SAMPLES ? n : PS_GAMMA_SAMPLES;
+    for (uint32_t i = 0; i < m; i++) {
+        const uint32_t k = m == n ? i : (uint32_t) ((uint64_t) i * (n - 1) / (m - 1));
+        nvga_gamma_entry(t, k, &g_gam.in[i][0], &g_gam.in[i][1], &g_gam.in[i][2]);
+    }
+    const uint32_t lo = *(const uint32_t *) (buf + 8), hi = *(const uint32_t *) (buf + 12);
+    if (nvga_gamma_to_u16(&g_gam.in[0][0], m, lo, hi, g_gam.lut, NVGA_GAMMA_ENTRIES) != 0) {
+        g_gam.bad++;
+        IOLockUnlock(g_gam.lock);
+        return;
+    }
+    g_gam.fb = s->fb;
+    g_gam.pending = true;
+    g_gam.last_count = n;
+    IOLockUnlock(g_gam.lock);
+    thread_call_enter(g_gam.call);
+}
+
 // A transaction NVGA cannot show is completed at once: answered with an error, the family keeps it in flight and the
 // pipe, and WindowServer behind it, waits on it for ever (K1 12-11: 8 transactions, then none).
 static nvga_ret_t ps_complete_now(struct nvga_pipe_state *s, const void *txn)
@@ -1409,6 +1512,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     }
     s->last_slots = slots;
     ps_txn_dump(txn, surf != nullptr);
+    ps_gamma_take(s, txn);   // 0.6.46: with or without a surface (a gamma-only transaction has none)
     if (!surf) {   // nothing to scan out
         s->no_surface++;
         s->last_planes = seen;
@@ -1559,6 +1663,11 @@ static bool ps_setup(NVGAccelerator *a)
         } else {
             __atomic_store_n(&g_ps.lock, l, __ATOMIC_RELEASE);
         }
+    }
+    if (ok && !g_gam.lock) {   // 0.6.46: gamma by the pipe (never freed: NVGA stays loaded once started)
+        g_gam.lock = IOLockAlloc();
+        if (g_gam.lock)
+            g_gam.call = thread_call_allocate(ps_gamma_apply, nullptr);
     }
     if (ok)
         ok = ps_setup_loop(a);
