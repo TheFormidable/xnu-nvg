@@ -1,0 +1,55 @@
+CHECK SKIP AIR S6 — rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): rog: 3552 of 4096 texels not 8 (first 6)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein-dyn: 0 of 2048 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 53/53)
+CHECK PASS AIR S10 — audit.metal: AIRPIPES PASS 10/10
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 5/5
+CHECK SKIP AIR M36 — en pausa, sin anunciar; rc=1: NVGMETAL_RT FAIL 15/16
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK PASS MTL M11 — mesh-object[: ]: mesh-object: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tg: mesh-object-tg: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tex: mesh-object-tex-diag: left 0xff00ff00 right 0xffff0000 (object texture ff996633|ff0099cc, mesh texture ff00ff00|ffff0000)
+CHECK PASS MTL M11 — mesh-object-icb: mesh-object-icb: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 3/3
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 25/25
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(BGRA) — iuno: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 7acf56e5
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.70.06 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=64420
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 10 tomas
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
