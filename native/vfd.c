@@ -4780,7 +4780,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(!extra->virt)for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=sparse dependency=0x%x\n",arg->object,r->sparse_binds[k].sparse);return 16;
         }
-        if(extra->sparse)for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse==extra->handle){
+        if(extra->virt)for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse==extra->handle){   /* sparse binds and R10 further binds */
             uint32_t status=0;int rc=sparse_unbind(o,r,extra,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
         }
         /* GL's import mapping goes with its memory, as in RM: unmapped here if GL frees the memory first */
@@ -5022,7 +5022,7 @@ static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct 
 }
 int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
     if(!arg)return 14;
-    if(arg->function!=2&&arg->function!=3&&arg->function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR)return 95;
+    if(arg->function!=2&&arg->function!=3&&arg->function!=5&&arg->function!=18&&arg->function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR)return 95;
     if(arg->ivc)return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -5045,6 +5045,20 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
                 if(!rc)arg->status=f.status;
             }
         }else if(arg->function==NVG_HEAP32_ALLOC_OS_DESCRIPTOR)rc=alloc_os_descriptor(o,r,arg);
+        else if(arg->function==5||arg->function==18){
+            /* R8: NVOS32 INFO / GET_MEM_ALIGNMENT are queries the RM
+             * validates itself; only the client handles are translated. */
+            struct nvg_heap32 q=*arg;
+            q.root=r->handle;q.parent=r->device_native;q.status=UINT32_MAX;
+            q.vaspace=arg->vaspace?va_native_for(r,arg->vaspace):0;
+            if(arg->vaspace&&!q.vaspace)rc=22;
+            else{
+                rc=heap_query(context,o->cookie,&q);
+                if(!rc&&(q.function!=arg->function||q.status==UINT32_MAX))rc=5;
+                if(!rc){arg->status=q.status;arg->total=q.total;arg->free=q.free;arg->data=q.data;}
+                fprintf(stderr,"NVG_HEAP32_QUERY_TO_RM function=%u rc=%d status=0x%x\n",arg->function,rc,q.status);
+            }
+        }
         else if(heap_extra_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,heap_extra_profile(&arg->data.alloc));
         else if(heap_fixed_va_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,2);
         else{
@@ -6201,7 +6215,6 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         return 22;
     }
     if(virt->sparse)return worker_sparse_map_locked(o,r,virt,phys,arg);
-    if(virt->bound_memory)return 16;
     /* NVOS46 ordinary owned mapping: access, cache, page size and
      * shader access. Kernel CPU mapping is delegated to native RM only
      * for already mapped, owned memory with default or explicit 4 KiB page policy.
@@ -6210,7 +6223,8 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * (gl_va_profile) with the length it asked for (0x4000, the surface's bytes), which RM had rounded up to
      * the 64 KiB page. Only that: imported memory, that reservation, exactly its length, no flags. */
     const int gl_import=virt->gl_va&&phys->imported&&arg->length==virt->gl_va&&!arg->flags&&!arg->flags2;
-    /* R10: one bind per VA, which may be a part of it: a 4 KiB-aligned window of the memory (offset) at a place RM picks
+    /* R10: several binds per VA (the first in bound_*, the rest in sparse_binds under this VA's handle), each
+     * of which may be a part of it: a 4 KiB-aligned window of the memory (offset) at a place RM picks
      * or at DMA_OFFSET_FIXED (bit 15) inside this reservation. RM checks the rest (virtmemMapTo). */
     const int fixed=!!(arg->flags&0x8000u);const uint64_t vend=virt->offset+virt->size;(void)gl_import;
     if((arg->offset&4095u)||arg->offset>phys->size||arg->length>phys->size-arg->offset||
@@ -6227,12 +6241,33 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         return 95;
     }
     if((arg->flags&0x20u)&&(((arg->flags>>8)&15u)>1||!phys->mapping.claimed||!phys->mapping.map.io_live||!phys->mapping.map.rm_live))return 95;
+    const int more=!!virt->bound_memory;unsigned slot=0;
+    if(more){
+        /* RM refuses an overlap itself; ours to keep is that no two binds we track share an address. */
+        if(fixed&&((arg->dma_offset<virt->bound_offset+virt->bound_size&&virt->bound_offset<arg->dma_offset+arg->length)))return 16;
+        for(unsigned k=0;k<SPARSE_N(r);k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(fixed&&b->sparse==virt->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->length)return 16;
+        }
+        if(!r->sparse_binds&&!(r->sparse_binds=calloc(DISCOVERY_SPARSE_BIND_MAX,sizeof *r->sparse_binds)))return 12;
+        slot=r->sparse_hw;
+        for(unsigned k=0;k<r->sparse_hw;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
+        if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
+    }
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,.offset=arg->offset,
         .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
-    if(!rc&&!q.status){
+    if(!rc&&!q.status&&more){
+        if(q.dma_offset<virt->offset||q.dma_offset>vend-q.length||(fixed&&q.dma_offset!=arg->dma_offset)||
+           (q.dma_offset<virt->bound_offset+virt->bound_size&&virt->bound_offset<q.dma_offset+q.length))rc=5;
+        for(unsigned k=0;k<SPARSE_N(r)&&!rc;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==virt->handle&&q.dma_offset<b->offset+b->size&&b->offset<q.dma_offset+q.length)rc=5;
+        }
+        if(!rc){r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=virt->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};if(slot>=r->sparse_hw)r->sparse_hw=slot+1;}
+    }else if(!rc&&!q.status){
         virt->bound_memory=phys->handle;virt->bound_offset=q.dma_offset;virt->bound_size=q.length;virt->bound_phys=q.offset;
         if(q.dma_offset!=0&&(q.dma_offset<virt->offset||q.dma_offset>vend-q.length||(fixed&&q.dma_offset!=arg->dma_offset)))rc=5;
     }
@@ -6317,6 +6352,12 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
         fprintf(stderr,"NVG_WORKER_SPARSE_UNMAP_NATIVE rc=%d status=0x%x offset=0x%llx size=0x%llx\n",rc,q.status,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size);
         return rc;
+    }
+    if(virt&&virt->virt&&!(virt->bound_memory&&arg->dma_offset==virt->bound_offset))for(unsigned k=0;k<SPARSE_N(r);k++){
+        struct discovery_sparse_bind *b=&r->sparse_binds[k];   /* R10: a further bind of this VA */
+        if(b->sparse!=virt->handle||b->offset!=arg->dma_offset)continue;
+        if(arg->flags||(arg->memory&&arg->memory!=b->memory)||(arg->size&&arg->size!=b->size))return 95;
+        return sparse_unbind(o,r,virt,b,&arg->status);
     }
     if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset)return 22;
     if(arg->flags||(arg->size&&arg->size!=virt->bound_size))return 95;
