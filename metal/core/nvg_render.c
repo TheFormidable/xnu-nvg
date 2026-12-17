@@ -219,7 +219,9 @@ static VkPipelineLayout pipe_layout(struct nvg_device *d, const struct nvg_rende
 }
 
 /* ---- render pipelines ------------------------------------------------------------------------------------------------ */
-struct rvariant { uint32_t key; VkPipeline pipe; };
+struct rvariant { uint64_t key; VkPipeline pipe; };
+/* a pass's attachment formats (MTLPixelFormat) a variant renders to, when they are not the pipeline's own (C-081, C-099) */
+struct rfmt { uint32_t color[8], depth, stencil; };
 struct nvg_render_pipeline {
     struct nvg_device *d;
     nvg_render_build_fn build;
@@ -239,6 +241,7 @@ struct nvg_render_pipeline {
     VkPipelineColorBlendAttachmentState blend[8];
     pthread_mutex_t mu;
     struct rvariant *v; unsigned n, cap;   /* grow: no cap of our own on a pipeline's variants */
+    struct rfmt *fs; unsigned nfs, fscap;  /* other passes' formats the pipeline drew in (key >> 32, from 1) */
     struct nvg_render_pipeline *pnext, *pprev;   /* the device's pipelines (rdev.pipes, B5) */
 };
 
@@ -446,8 +449,30 @@ static uint32_t pipeline_viewports(const struct nvg_render_pipeline *p)
 
 /* key: topology class (1-3) | fill << 2 | clamp << 3 | mesh variant << 4 | NVG_KEY_SLOC (the pass's programmable sample positions) */
 #define NVG_KEY_SLOC 0x80000000u
-static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline *out, char *why, size_t why_len)
+/* Vulkan's formats for a pass's MTLPixelFormats (pipeline_check's rules: Depth32Float with Stencil8 is one stand-in) */
+static int pass_vk(const struct rfmt *f, VkFormat color[8], uint32_t *ncolor, VkFormat *depth, VkFormat *stencil)
 {
+    struct nvg_render_format rf;
+    *ncolor = 0;
+    for (uint32_t i = 0; i < 8; i++) {
+        color[i] = VK_FORMAT_UNDEFINED;
+        if (!f->color[i]) continue;
+        if (nvg_render_pixel_format(f->color[i], &rf) || !rf.vk) return -1;
+        color[i] = (VkFormat)rf.vk; *ncolor = i + 1;
+    }
+    *depth = *stencil = VK_FORMAT_UNDEFINED;
+    if (f->depth) { if (nvg_render_pixel_format(f->depth, &rf) || !rf.vk) return -1; *depth = (VkFormat)rf.vk; }
+    if (f->stencil) { if (nvg_render_pixel_format(f->stencil, &rf) || !rf.vk) return -1; *stencil = (VkFormat)rf.vk; }
+    if (*depth && *stencil && *depth != *stencil) {
+        if (nvg_render_pixel_format(260, &rf) || !rf.vk) return -1;
+        *depth = *stencil = (VkFormat)rf.vk;
+    }
+    return 0;
+}
+
+static VkResult build_variant(struct nvg_render_pipeline *p, uint64_t key64, VkPipeline *out, char *why, size_t why_len)
+{
+    const uint32_t key = (uint32_t)key64;
     static const VkPrimitiveTopology topo[4] = { VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
                                                  VK_PRIMITIVE_TOPOLOGY_LINE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST };
     struct rdev *r = rdev(p->d);
@@ -474,8 +499,39 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     if (key & NVG_KEY_SLOC) ms.pNext = &msl;
     VkPipelineDepthStencilStateCreateInfo dss = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
     dss.minDepthBounds = 0; dss.maxDepthBounds = 1;
+    /* the pass's formats when they are not the pipeline's: the same functions write the pass's attachments, as Apple's
+     * GPUs draw them (an attachment the pipeline has no format for is not written) */
+    uint32_t ncolor = p->ncolor;
+    VkFormat color_vk[8], depth_vk = p->depth_vk, stencil_vk = p->stencil_vk;
+    VkPipelineColorBlendAttachmentState blend[8];
+    struct nvg_render_state rs = p->rs;
+    memcpy(color_vk, p->color_vk, sizeof color_vk);
+    memcpy(blend, p->blend, sizeof blend);
+    if (key64 >> 32) {
+        const struct rfmt *f = &p->fs[(key64 >> 32) - 1];
+        if (pass_vk(f, color_vk, &ncolor, &depth_vk, &stencil_vk)) { nvg_say(why, why_len, "the pass's formats have no Vulkan format"); return VK_ERROR_FORMAT_NOT_SUPPORTED; }
+        int first = -1;
+        for (uint32_t i = 0; i < 8 && first < 0; i++) if (i < p->ncolor && p->desc.color[i].pixel_format) first = (int)i;
+        for (uint32_t i = 0; i < ncolor; i++) {
+            if (i < p->ncolor && p->desc.color[i].pixel_format) {
+                struct nvg_render_format rf;
+                if (blend[i].blendEnable && (nvg_render_pixel_format(f->color[i], &rf) || !(rf.features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT))) {
+                    nvg_say(why, why_len, "color attachment %u: the pipeline blends and the pass's format %u cannot be blended", i, f->color[i]);
+                    return VK_ERROR_FORMAT_NOT_SUPPORTED;
+                }
+                continue;
+            }
+            blend[i] = (VkPipelineColorBlendAttachmentState){ 0 };
+            if (!p->d->caps.independent_blend && first >= 0) blend[i] = p->blend[first];   /* all the same without independentBlend */
+            else rs.color[i] = (struct nvg_color_attachment_state){ 0 };
+        }
+        rs.color_count = ncolor;
+        for (uint32_t i = 0; i < 8; i++) rs.color[i].pixel_format = i < ncolor ? f->color[i] : 0;
+        rs.depth_write = f->depth != 0;
+        rs.stencil_write = f->stencil != 0;
+    }
     VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE, VK_LOGIC_OP_COPY,
-                                               p->ncolor, p->blend, { 0, 0, 0, 0 } };
+                                               ncolor, blend, { 0, 0, 0, 0 } };
     static const VkDynamicState dyn[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE,
         VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_BLEND_CONSTANTS,
         VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
@@ -493,22 +549,22 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPip
     if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
     if (key & NVG_KEY_SLOC) dynf[ndyn++] = (VkDynamicState)1000143000;   /* VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
-    VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, p->view_mask, p->ncolor, p->color_vk,
-                                         p->depth_vk, p->stencil_vk };
+    VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, p->view_mask, ncolor, color_vk,
+                                         depth_vk, stencil_vk };
     VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, mesh ? NULL : &vi, mesh ? NULL : &ia,
                                         tess ? &ts : NULL, &vp, &rz, &ms,
-                                        (p->depth_vk || p->stencil_vk) ? &dss : NULL, &cb, &dy, p->desc.object ? r->olayout : r->layout, VK_NULL_HANDLE, 0,
+                                        (depth_vk || stencil_vk) ? &dss : NULL, &cb, &dy, p->desc.object ? r->olayout : r->layout, VK_NULL_HANDLE, 0,
                                         VK_NULL_HANDLE, -1 };
     nvg_say(why, why_len, "ok");
     if (mesh) {
         const uint32_t i = (key & ~NVG_KEY_SLOC) >> 4;
         if (!i || i > p->nml) { nvg_say(why, why_len, "mesh variant %u has no threadgroup size", i); return VK_ERROR_INITIALIZATION_FAILED; }
-        return p->mbuild(p->ctx, &ci, &p->rs, p->ml[i - 1], out, why, why_len);
+        return p->mbuild(p->ctx, &ci, &rs, p->ml[i - 1], out, why, why_len);
     }
-    return p->build(p->ctx, &ci, &p->rs, out, why, why_len);
+    return p->build(p->ctx, &ci, &rs, out, why, why_len);
 }
 
-static VkResult variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline *out, char *why, size_t why_len)
+static VkResult variant(struct nvg_render_pipeline *p, uint64_t key, VkPipeline *out, char *why, size_t why_len)
 {
     pthread_mutex_lock(&p->mu);
     for (unsigned i = 0; i < p->n; i++)
@@ -585,6 +641,26 @@ int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_rende
 }
 
 /* the variant key of a mesh draw's threadgroup size: its index in p->ml, from 1, in bits 4 and up (0: no room) */
+/* the variant key's high word for a pass's formats: 0 when they are the pipeline's own, else the set's place (from 1);
+ * UINT64_MAX on no memory */
+static uint64_t fmt_key(struct nvg_render_pipeline *p, const struct rfmt *f)
+{
+    int own = f->depth == p->desc.depth_format && f->stencil == p->desc.stencil_format;
+    for (uint32_t i = 0; i < 8 && own; i++) own = f->color[i] == p->desc.color[i].pixel_format;
+    if (own) return 0;
+    pthread_mutex_lock(&p->mu);
+    unsigned i = 0;
+    while (i < p->nfs && memcmp(&p->fs[i], f, sizeof *f)) i++;
+    if (i == p->nfs && p->nfs == p->fscap) {
+        unsigned cap = p->fscap ? p->fscap * 2 : 4;
+        struct rfmt *fs = realloc(p->fs, cap * sizeof *fs);
+        if (fs) { p->fs = fs; p->fscap = cap; }
+    }
+    if (i == p->nfs && p->nfs < p->fscap) p->fs[p->nfs++] = *f;
+    uint64_t k = i < p->nfs ? (uint64_t)(i + 1) << 32 : UINT64_MAX;
+    pthread_mutex_unlock(&p->mu);
+    return k;
+}
 static uint32_t mesh_key(struct nvg_render_pipeline *p, const uint32_t l[NVG_MESH_KEY_WORDS])
 {
     pthread_mutex_lock(&p->mu);
@@ -622,7 +698,7 @@ void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipelin
         for (unsigned i = 0; i < p->n; i++) d->vk.DestroyPipeline(d->dev, p->v[i].pipe, NULL);
     }
     pthread_mutex_destroy(&p->mu);
-    free(p->v); free(p->ml);
+    free(p->v); free(p->ml); free(p->fs);
     free(p);
 }
 const struct nvg_render_state *nvg_render_pipeline_state(const struct nvg_render_pipeline *p) { return &p->rs; }
@@ -717,6 +793,7 @@ struct rcmd {
     struct nvg_render_pipeline *pipe;
     VkPipeline bound;
     int pipe_checked;
+    uint64_t pipe_fkey;            /* fmt_key of the pipeline for this pass (valid with pipe_checked) */
     struct nvg_texture *fscratch[8];   /* framebuffer fetch: the copy of colour attachment n a draw reads (2D array, the attachment's size) */
     struct nvg_texture *fview[8];      /* ... or, without copies (caps.fetch_local), a 2D array view of attachment n itself (its level and slices) */
     VkImageView fview_of[8];           /* the attachment view fview[n] was made for (a new pass or attachment makes it again) */
@@ -2195,18 +2272,14 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
         nvg_cmd_fail(c, -1, ib ? "drawPatches with a control point index buffer but a pipeline with no control point index type" : "drawPatches with no control point index buffer but a pipeline with a control point index type");
         return VK_NULL_HANDLE;
     }
-    if (!x->pipe_checked) {   /* Metal's rule: the pipeline's attachment formats and sample count are the pass's */
-        for (uint32_t i = 0; i < 8; i++)
-            if (p->desc.color[i].pixel_format != x->pass_fmt[i]) {
-                nvg_cmd_fail(c, -1, "color attachment %u: the pipeline's pixel format %u is not the pass's %u", i, p->desc.color[i].pixel_format, x->pass_fmt[i]);
-                return VK_NULL_HANDLE;
-            }
-        if (p->desc.depth_format != x->pass_depth_fmt || p->desc.stencil_format != x->pass_stencil_fmt) {
-            nvg_cmd_fail(c, -1, "the pipeline's depth or stencil format (%u, %u) is not the pass's (%u, %u)", p->desc.depth_format,
-                         p->desc.stencil_format, x->pass_depth_fmt, x->pass_stencil_fmt);
-            return VK_NULL_HANDLE;
-        }
+    if (!x->pipe_checked) {
+        /* the sample count must be the pass's; attachment formats that are not the pass's (RGBA8 on a BGRA8 target, a depth
+         * format the pass does not have) draw into the pass's attachments, as Apple's GPUs do: a variant for them (C-081, C-099) */
         if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
+        struct rfmt f;
+        memcpy(f.color, x->pass_fmt, sizeof f.color); f.depth = x->pass_depth_fmt; f.stencil = x->pass_stencil_fmt;
+        x->pipe_fkey = fmt_key(p, &f);
+        if (x->pipe_fkey == UINT64_MAX) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render pipeline: no memory for the pass's formats"); return VK_NULL_HANDLE; }
         x->pipe_checked = 1;
     }
     if (p->view_mask != x->view_mask) {   /* the pass's view mask is the pipeline's (one pipeline, one amplification count) */
@@ -2224,7 +2297,7 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
     }
     char why[160];
     VkPipeline vp;
-    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3 | mk | (x->nsloc ? NVG_KEY_SLOC : 0), &vp, why, sizeof why);
+    VkResult res = variant(p, x->pipe_fkey | cls | x->fill << 2 | x->clip << 3 | mk | (x->nsloc ? NVG_KEY_SLOC : 0), &vp, why, sizeof why);
     if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
     int local = 0;
     if (p->desc.fetch_mask) {
