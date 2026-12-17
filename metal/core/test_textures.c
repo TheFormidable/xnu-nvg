@@ -701,6 +701,25 @@ static void heaps(struct nvg_device *d, struct nvg_cq *q)
     }
 }
 
+/* C-080: copyFromTexture:toTexture: between formats of the same texel size (RGBA8 into R32Uint): the bytes as they are */
+static void copy_formats(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[256];
+    struct nvg_texture *a = mk(d, desc2(NVG_TEX_2D, RGBA8, 4, 4, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+    struct nvg_texture *b = mk(d, desc2(NVG_TEX_2D, 53 /* R32Uint */, 4, 4, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+    if (a && b) {
+        uint32_t px16[16], back[16], o0[3] = { 0, 0, 0 }, s4[3] = { 4, 4, 1 };
+        for (uint32_t i = 0; i < 16; i++) px16[i] = 0x01020304u * (i + 1);
+        CHECK(nvg_texture_replace(d, a, 0, 0, o0, s4, px16, 16, 0, why, sizeof why) == 0);
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        nvg_blit_copy_texture(c, a, 0, 0, o0, s4, b, 0, 0, o0);
+        CHECK(nvg_cmd_error(c) == 0);
+        run(c);
+        CHECK(nvg_texture_read(d, b, 0, 0, o0, s4, back, 16, 0, why, sizeof why) == 0 && !memcmp(px16, back, sizeof back));
+    }
+    nvg_texture_destroy(d, a); nvg_texture_destroy(d, b);
+}
+
 /* C-078: a large automatic heap takes its memory piece by piece as resources land in it, not all at creation */
 static void heap_lazy(struct nvg_device *d, struct nvg_cq *q)
 {
@@ -1412,7 +1431,7 @@ int main(int argc, char **argv)
 #ifdef TEST_WITH_ARGS
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
-            { "samplers", samplers_q }, { "heaps", heaps }, { "heap_lazy", heap_lazy }, { "compute", compute },
+            { "samplers", samplers_q }, { "heaps", heaps }, { "heap_lazy", heap_lazy }, { "copy_formats", copy_formats }, { "compute", compute },
             { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "rebuild", rebuild } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
