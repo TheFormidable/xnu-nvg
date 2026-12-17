@@ -1,0 +1,45 @@
+clave	etapa	resultado	motivo en la app	motivo ahora
+0288d522df7da0aee0eed818b6f02afafbc5ae6d2bb3a7dbcfccc4f5ec6e7fa6	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+02b01e33ac8f89c036568184d9465d9b5c6995eadda2fa6da936f79744a1284a	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+030173c5ce1ea68fac8e8af1fe224f8401a37fa99ba123b55f29cbcb43652b22	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+0a38f8a587b2f1ac75be1400bc0d86fcf20a31d6cbaffd9e6033eca1cb7bd474	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+0c08448567ea9ac3d8b7545dc7a0e4b74e92c3073c8038d250eac2512be6fd58	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+27651aa69b8d0b9242e532b4212c8d8fbdfae93c197372d9d05c337c5fa127fe	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+31bdf175fc290d5272d1f461b3b0672b62757c1f3ddd43025b763a2e22a5df84	reflection	FAIL	[legalization] constant-space global without a value: _Z12dilationRate.MTL_FC_INIT_11_Dv2_s	air2nvvm: [legalization] constant-space global without a value: _Z12dilationRate.MTL_FC_INIT_11_Dv2_s
+31c54c060bc3c93a456753437410886809b13488901eac4e36adccde8e423c19	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+3a22050ab9882870569d76fe5b00464911b99387892df892ba305a04fc92ea9d	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+3ae3d8da45ffc382683597c5a1b15ea01214910cad5eca034a260f2ec4c567cd	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+3e5d88c4efd9e93180164c30dff0f6f458751f6dbf22848ef572332d5f0219cb	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+40fab46753997ab97da8bb044690b3cbcfef697b25cd8a7d6a533de1872854f8	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+427c6d181c4f4681d995cbac2d1a4739d3843ca881e8edd6bba0c8f38682493f	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+45259652691f702679a2650e96e5ec91ffefd3fb4b4fd4ce6603c0820a370326	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+4f87ceb1005b2dbedb942742575bc646fd5797f338ebb0aef73752a4d4302a38	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+521790b230afd86ff2e87fdef2d78b1c071ca740f18a5903216a8df4b65981f5	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+56f0c26275dd550f8d71f591edd024fa117be1eb3b99243184e8301643bebeb1	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+573f21d908cd6388df8d0bab46c1751b2b7dfe2a56da521a6c3d53090d526ed4	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+6836e6587fe21ccbd9a195ac93037288d20bc1697a7e98cb3e418532440ceeea	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+6869035368be5d5c79d4276cc02f056c22cf29a3a7a68deb6813c8ceb918de70	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+6a5939f5f56768a73041ca6821592954896590554978f4491ed28e1986f94bb2	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+6bf443cda11835d76ea248684bf09d17fb99390492d19e2a5198eee4280bf07d	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+783ec03ebb2d01d33fcb968c5a38c4b1abfca0f72ec7907551b23410b3384fd1	reflection	FAIL	[legalization] constant-space global without a value: _Z12dilationRate.MTL_FC_INIT_11_Dv2_s	air2nvvm: [legalization] constant-space global without a value: _Z12dilationRate.MTL_FC_INIT_11_Dv2_s
+7e88ccb1ff4a85e6cb63be69c7e48038bd1f493d0a9d7eab37a09a9d4a52708c	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+7fd39ada3ca41cc91d86f74f0efaffc41403c82c8509b69547d9a00f4307e454	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+84c795f9cd15b0d68728ad7a79ab0a04e0db59cb6c827e2c4fc77b52d13041cf	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+860c81b966d2c04e7378d0a606c4bf778c42e2d1d4c484239084249856d981b1	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+914aedfbdada95767ab38d950750d85d7e19af5ba3c14953333748d08dfb751c	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+9636209c5dd29e4707202a5123c5dc7518e8763c32537ab5c8591562946b6c62	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+97982efb73b2c53d07fed6fd705fccdee2e3cfb9105a49bbb5cfd6e0a411160e	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+a559a6ab0cc892369b7bc66ac611f0116b5e41ac797d4235e7f6a33ebd5fcd0e	reflection	FAIL	[unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have	air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
+abd393a9bff52c82e7134d9a28c8ae95315b269c6e84273529c02525fe3f7b96	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+b03693250ff5cb258a58b9a76a3059dc9b3d28ccaa0f8143a9e8bb05649a95a7	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+b2041a2f46216a366023d53c942a751cf13fc1946c884abfbd6b4c49ff483cf4	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+b82bb3a25213d5d4d7be24725d2852a678f95bd518373f0a0523234b477a61cd	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+bb05054959e7f48d676f35e5265a8f53efa89ff204dfa03d3f148defbce4c630	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+c79b90b6d52f5a511c58c71249b1f9a79bac2873edf48dbeed410764b64f52e4	reflection	FAIL	[legalization] verifier: Select values must have same type as select instruction!	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+c932b6d83ce3d3020ada4caa0c7e61822511b6b63dd8ef0f87d13d24c85a3011	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+d1afcdc196193f154e6ce851abb0e986426451b6e0cd238ff05a15b7592dcb3b	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+d64b973fba5eef69c382d5bbe9187507d863f14bcd4bfb41118b143bd0429f31	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+e30dc56ec3ec9ec91cae5b65c33cf097f30804889d370ee88d5840c1f864c3d9	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+f1dfba7f6a4eeaeaa5dccb4ec9856bca303760c3695326b099716de649249fa4	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+f69206447d347fa2d0c7b3f4b07e88e5b1a5da45022c4a69222cf9c08500a8e6	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
+f9d3065ff20e7d7b3994c06c3ca23a42f1fde78e3e126a40c6a7ea586749592f	reflection	FAIL	[metadata] output not translated yet: air.clip_distance	air2nvvm: [stage] --glvc needs --templates and --dp-templates
