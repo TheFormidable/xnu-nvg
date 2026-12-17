@@ -288,7 +288,15 @@ static NSDictionary *nvg_visible_reflection(NSData *air, NSString *name)
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 - (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i reflection:(MTLAutoreleasedArgument *)r
 {
-    if (r) *r = nil;
+    /* The buffer's MTLArgument, as Apple's driver gives it: No Man's Sky hashes its name and bufferStructType's member
+     * names (djb2) into the key of gUniqueShaderArguments. With nil every function's key was its buffer's name alone, so
+     * functions with different handle lists shared one entry and SetTexture indexed another function's handles: a
+     * message to a non-object in AllocShaderBufferMemory (objc_msgSend setArgumentBuffer:offset:, 15-17 dic). */
+    if (r) {
+        *r = nil;
+        for (MTLArgument *a in NVGMTLArgsArguments(self, NULL))
+            if (a.type == MTLArgumentTypeBuffer && a.index == i) { *r = a; break; }
+    }
     return [self newArgumentEncoderWithBufferIndex:i];
 }
 #pragma clang diagnostic pop
