@@ -243,7 +243,7 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
 | X6 | CONTROL 0x1f0 SYSTEM_GET_FEATURES, 0x13a P2P_CAPS_MATRIX, 0x2080019f SKYLINE, 0x208001a3 FABRIC_PROBE, 0x2080182b C2C_INFO, 0x20810108 | 1 cada uno, en CUDA | No están en la lista de solo salida | Hilo CUDA: candidatos para el 801 de cuDevicePrimaryCtxRetain |
 | X7 | CONTROL 0x2080110b FIFO_DISABLE_CHANNELS | 2 por dispositivo | Lleva handles dentro que hay que traducir | **Hecho** (CPU, local tras final2): pares (cliente, canal) propios traducidos a RM, `worker_fifo_disable` |
 | X8 | AGDC 0x711 (6508 B) y 0x2001 (4 B) | 15 + 2 en el kernel | NVGA no los implementa | Hilo paridad (posible gamma por pipe, 75205f4f) |
-| X9 | `loginwindow`: «refusing to host the vendor closure as root» | 1 | Norma: sin ICD como root | No aplica |
+| X9 | `loginwindow`: «refusing to host the vendor closure as root» | 1 | Isaac 17-dic (B6): root solo para procesos de plataforma de Apple (CS_PLATFORM_BINARY + CS_VALID, ejecutable en /System o /usr del volumen sellado; native/nvg_root.h) en cargador, backend RM y RMT | Hecho en código; GPU pendiente (loginwindow tras el reinicio) |
 
 ## No aplica (con motivo)
 

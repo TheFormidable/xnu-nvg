@@ -12,6 +12,7 @@
  * (libnvg_abi.dylib, libnvg_tls.dylib), loaded next to this library. */
 #define _DARWIN_C_SOURCE
 #include "nvg_inproc.h"
+#include "../nvg_root.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -937,8 +938,9 @@ static int windowserver_dropped(void) { return 0; }
 
 static int load(void) {
     locate();
-    if (geteuid() == 0 || (getuid() == 0 && !windowserver_dropped()))
-        REFUSE("refusing to host the vendor closure as root");
+    /* B6: Apple's own platform processes as root too (loginwindow; native/nvg_root.h) */
+    if ((geteuid() == 0 && !nvg_root_apple_platform()) || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
+        REFUSE("refusing to host the vendor closure as root (only Apple's platform processes may)");
     if (sysconf(_SC_PAGESIZE) != PAGE) REFUSE("page size");
     if (parse_manifest(g_manifest, -1)) return -1;
     char here[PATH_MAX]; Dl_info info;
