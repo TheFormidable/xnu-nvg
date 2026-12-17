@@ -133,5 +133,9 @@ if run rowTgAtomicNoIndex C-087; then
     grep -q 'nv.glv.atomic_p3_i' "$t/rowTgAtomicNoIndex.ll" && ok "C-087 atomic on threadgroup atomic_int a[1] with no index" || \
         no "C-087 the atomic on a[1] is not a threadgroup atomic"
 fi
+# C-127: debug information (its own module: its llvm.dbg.cu is module-wide)
+if "$A" "$R/air2nvvm/fixtures/metal-src/air_rows_dbg.ll" --entry rowDebug -o "$t/rowDebug.ll" --local-size 32,1,1 --link-auto > "$t/rowDebug.err" 2>&1; then
+    grep -q '!dbg\|!DI\|llvm\.dbg' "$t/rowDebug.ll" && no "C-127 debug information left in the NVVM" || ok "C-127 debug information (-g, -gline-tables-only) dropped"
+else no "C-127 rowDebug refused: $(head -1 "$t/rowDebug.err")"; fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]
