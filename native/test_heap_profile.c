@@ -182,13 +182,31 @@ int main(void)
     CHECK(heap_extra_profile(&a) == 0 && heap_fixed_va_profile(&a) == 1);
     a.offset = 0;                                           /* no address named */
     CHECK(heap_fixed_va_profile(&a) == 0);
-    a = mk(0xa0110u, 0x1002000u, 5, 0x100000, 65536); a.memory = 0; a.offset = 0xe000100000ull;   /* not a VA profile without the flag */
+    a = mk(0xa0110u, 0x1002000u, 5, 0x100000, 65536); a.memory = 0x21; a.offset = 0xe000100000ull;   /* not a VA profile without the flag (a provided handle) */
     CHECK(heap_fixed_va_profile(&a) == 0);
     a = mk(0xc11du, 0xa3000000u, 4, 0x870000, 65536); a.offset = 0xe000100000ull;   /* physical memory never at a fixed address */
     CHECK(heap_fixed_va_profile(&a) == 0);
     a = mk(0xa0010u, 0xa2800000u, 4, 0x100000, 0); a.memory = 0; a.offset = 0xe000000000ull;   /* the imported host-visible VA, fixed */
     a.range_begin = 0xe000000000ull; a.range_end = 0xffffffffffull;
     CHECK(heap_fixed_va_profile(&a) == 1);
+    /* R12: the VA of the pager's device-local memory (No Man's Sky, final13): RM decides; never with a handle, a type,
+     * SPARSE, a bad alignment or partial pages */
+    a = mk(0xa0100u, 0xab000000u, 5, 0x4000000, 65536); a.memory = 0;
+    CHECK(heap_extra_profile(&a) == 2);
+    a.flags = 0xa0000u; a.alignment = 0;
+    CHECK(heap_extra_profile(&a) == 2);
+    a.memory = 0x21;
+    CHECK(generic_va_profile(&a) == 0);
+    a.memory = 0; a.type = 2;
+    CHECK(generic_va_profile(&a) == 0);
+    a.type = 0; a.flags = 0x40a0100u; a.alignment = 65536;
+    CHECK(generic_va_profile(&a) == 0);
+    a.flags = 0xa0100u; a.alignment = 3 << 16;
+    CHECK(generic_va_profile(&a) == 0);
+    a.alignment = 65536; a.size = 0x4000800;
+    CHECK(generic_va_profile(&a) == 0);
+    a.size = 0x4000000; a.attr2 = 0x100005u;                 /* 2 MiB pages need PAGE_SIZE HUGE */
+    CHECK(generic_va_profile(&a) == 0);
     printf("test_heap_profile: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

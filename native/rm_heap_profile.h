@@ -220,6 +220,20 @@ static inline int generic_phys_heap_profile(const struct nvg_heap_alloc *a){
     return (a->flags&0x4000u)&&!(a->flags&never)&&a->memory&&!a->type&&a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&
            !a->range_begin&&(!a->range_end||a->range_end==UINT64_MAX)&&!a->width&&!a->height;
 }
+/* R12 (No Man's Sky, final13 17-dic): any other VA reservation the driver makes for its own memory: VIRTUAL with or
+ * without ALIGNMENT_FORCE (flags 0xa0000/0xa0100: no SPARSE, FIXED_ADDRESS or provided handle), RM names it, untyped,
+ * no extent, whole 4 KiB pages, a power-of-two alignment up to 2 MiB. attr/attr2 (page size, location, physicality,
+ * coherency, ZBC, cacheability) go to RM, which refuses what it does not allow, as on Linux; the range is checked
+ * against the owned VASPACE in vfd.c like every kind 2. Observed: the VA of the pager's device-local memory (attr
+ * 0xab000000, attr2 5, 64 MiB, 64 KiB aligned); refused, eglcore used the null result and faulted (SIGSEGV at 0x43). */
+static inline int generic_va_profile(const struct nvg_heap_alloc *a){
+    if((a->flags!=0xa0000u&&a->flags!=0xa0100u)||a->memory||a->type||a->width||a->height||!a->size||(a->size&4095u)||
+       a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
+    if(a->flags==0xa0000u?a->alignment!=0:(a->alignment<512||a->alignment>0x200000u||(a->alignment&(a->alignment-1))||(a->size&(a->alignment-1))))return 0;
+    if((a->attr2>>20)&3u)return ((a->attr>>23)&3u)==3&&!(a->size&0x1fffffu);   /* PAGE_SIZE_HUGE_2MB needs whole 2 MiB pages */
+    if(((a->attr>>23)&3u)==2)return (!a->alignment||a->alignment>=65536)&&!(a->size&65535u);   /* PAGE_SIZE_BIG: 64 KiB pages */
+    return 1;
+}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a)||gl_phys_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_client_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
@@ -287,6 +301,7 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
        a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;
+    if(generic_va_profile(a))return 2;
     return 0;
 }
 

@@ -436,17 +436,17 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0100&&a->data.alloc.attr==0x2a800000u){
-        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==9&&a->data.alloc.size==65536&&a->data.alloc.alignment==512&&
-               a->data.alloc.range_begin==0x4000000&&a->data.alloc.range_end==0xdfffffffffu);
+        if(!(a->vaspace==0x89ab&&a->data.alloc.attr2==9&&a->data.alloc.size==65536&&a->data.alloc.alignment==512&&
+               a->data.alloc.range_begin==0x4000000&&a->data.alloc.range_end==0xdfffffffffu)){a->status=0x1f;return 0;}   /* R12: RM refuses what it does not allow */
         a->data.alloc.memory=0x9ac7;a->data.alloc.offset=0xc000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0100&&a->data.alloc.attr==0xaa800000u){
-        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==5&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536);
+        if(!(a->vaspace==0x89ab&&a->data.alloc.attr2==5&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536)){a->status=0x1f;return 0;}   /* R12: RM refuses what it does not allow */
         a->data.alloc.memory=0x9ac5;a->data.alloc.offset=0xb000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0100){
-        assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x11000000u&&a->data.alloc.attr2==5&&
-               a->data.alloc.size==524288&&a->data.alloc.alignment==512);
+        if(!(a->vaspace==0x89ab&&a->data.alloc.attr==0x11000000u&&a->data.alloc.attr2==5&&
+               a->data.alloc.size==524288&&a->data.alloc.alignment==512)){a->status=0x1f;return 0;}   /* R12: RM refuses what it does not allow */
         a->data.alloc.memory=0x9ac2;a->data.alloc.offset=0xa000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d&&a->data.alloc.range_end==UINT64_MAX&&a->data.alloc.attr2==5){a->status=0x1f;return 0;}   /* R8: RM's own refusal */
@@ -527,8 +527,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->data.alloc.offset=0x10000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0xaa800000u){
-        assert(a->vaspace==0x89ab&&((a->data.alloc.attr2==9&&a->data.alloc.size==131072)||(a->data.alloc.attr2==5&&a->data.alloc.size==1048576))&&
-               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        if(!(a->vaspace==0x89ab&&((a->data.alloc.attr2==9&&a->data.alloc.size==131072)||(a->data.alloc.attr2==5&&a->data.alloc.size==1048576))&&
+               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff))){a->status=0x1f;return 0;}   /* R12: RM refuses what it does not allow */
         a->data.alloc.memory=a->data.alloc.attr2==5?0x9ac3:0x9ac0;a->data.alloc.offset=0x8000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0x2a800000u){   /* 14th K1: host pointer VA, HOST_CACHED */
@@ -551,6 +551,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert(a->data.alloc.attr==0x22004u&&a->data.alloc.attr2==4&&a->data.alloc.size==0x4000&&a->data.alloc.memory==0x9acb);
         a->data.alloc.size=0x10000;a->data.alloc.offset=0x40000000;a->status=0;return 0;
     }
+    /* R12: any other VA reservation reaches RM, which refuses what it does not allow (here: anything but the WC family) */
+    if(a->data.alloc.flags==0xa0000&&!(a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9)){assert(a->vaspace==0x89ab&&!a->data.alloc.memory);a->status=0x1f;return 0;}
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
     assert(a->data.alloc.owner==0x1234&&a->data.alloc.flags==0x8000&&a->data.alloc.attr==0xa000000&&a->data.alloc.size==4096);
@@ -1596,14 +1598,14 @@ int main(void){
             {   /* 14th K1 (nvgmetal_args nocopy): the VA of a host pointer imported into HOST_CACHED memory, CACHED instead of
                  * WRITE_BACK with attr2 4, one 16 KiB page; the other attr2 4 coherencies stay refused */
                 struct nvg_heap32 hc=ih;hc.data.alloc.memory=0;hc.data.alloc.offset=0;hc.data.alloc.attr=0x2a800000u;hc.data.alloc.attr2=4;hc.data.alloc.size=0x4000;
-                struct nvg_heap32 hcbad=hc;hcbad.data.alloc.attr=0x4a800000u;
-                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)==-1&&*e==95);
+                struct nvg_heap32 hcbad=hc;hcbad.data.alloc.attr=0x4a800000u;   /* R12: RM decides (and refuses here) */
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)&&hcbad.status==0x1f);
                 hcbad=hc;hcbad.data.alloc.size=0x4800;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)==-1&&*e==95);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hc)&&!hc.status&&hc.data.alloc.memory==0x9ac8&&hc.data.alloc.offset==0xd000000);
                 struct nvg_rm_free hcf={.root=a.object,.parent=dc.object,.object=hc.data.alloc.memory};
                 assert(!nvg_guest_root_free(c,&hcf)&&!hcf.status);
-                puts("RM_WORKER_HOSTPTR_CACHED_VA_FIXTURE PASS: 0xa0000 VA with attr 0x2a800000 attr2 4 (16 KiB), WRITE_COMBINE and partial pages refused");
+                puts("RM_WORKER_HOSTPTR_CACHED_VA_FIXTURE PASS: 0xa0000 VA with attr 0x2a800000 attr2 4 (16 KiB), WRITE_COMBINE refused by RM and partial pages refused");
             }
             {   /* NVIDIA's GL: its image, the page size it asks of it, and the VA it reserves for an import */
                 struct nvg_heap32 gi={.root=a.object,.parent=dc.object,.function=2};
@@ -1716,7 +1718,7 @@ int main(void){
             {
                 struct nvg_heap32 v5=ih;v5.data.alloc.memory=0;v5.data.alloc.offset=0;v5.data.alloc.attr2=5;v5.data.alloc.size=1048576;
                 struct nvg_heap32 v5bad=v5;v5bad.data.alloc.attr2=6;
-                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&v5bad)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&v5bad)&&v5bad.status==0x1f);   /* R12: RM decides */
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&v5)&&!v5.status&&v5.data.alloc.memory==0x9ac3);
                 struct nvg_rm_free v5f={.root=a.object,.parent=dc.object,.object=0x9ac3};
                 assert(!nvg_guest_root_free(c,&v5f)&&!v5f.status);
@@ -1750,7 +1752,7 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&su)&&!su.status&&sparse_unmaps==1);
                 struct nvg_heap32 fv=ih;fv.data.alloc.memory=0;fv.data.alloc.offset=0;fv.data.alloc.flags=0xa0100;fv.data.alloc.attr2=5;
                 fv.data.alloc.size=65536;fv.data.alloc.alignment=65536;
-                struct nvg_heap32 fvbad=fv;fvbad.data.alloc.alignment=512;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&fvbad)==-1&&*e==95);
+                struct nvg_heap32 fvbad=fv;fvbad.data.alloc.alignment=512;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&fvbad)&&fvbad.status==0x1f);   /* R12: RM decides */
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&fv)&&!fv.status&&fv.data.alloc.memory==0x9ac5);
                 struct nvg_rm_free fvf={.root=a.object,.parent=dc.object,.object=0x9ac5};
                 assert(!nvg_guest_root_free(c,&fvf)&&!fvf.status);
