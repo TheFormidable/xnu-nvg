@@ -436,8 +436,18 @@ static uint32_t plane_geometry(OSObject *surf, uint32_t plane, IOMemoryDescripto
     if (!size || off >= md_len || size > md_len - off ||
         !width || !height || !pitch || width > UINT32_MAX ||
         height > UINT32_MAX || pitch > UINT32_MAX ||
-        height > size / pitch)
+        height > size / pitch) {
+        // 0.6.44 (K1 17-dic, WindowServer's IOSurface 58 plane 1, RG16 1920x1080: "bind of surface 58 plane 1 refused:
+        // 0x80000008"): what the IOSurface said, so a refused plane can be told apart from a geometry read wrong
+        static volatile uint32_t n_geo;
+        const uint32_t n = __atomic_add_fetch(&n_geo, 1u, __ATOMIC_RELAXED);
+        if (!(n & (n - 1)) || !(n & 1023))
+            IOLog("NVGA: 0.6.44 superficie %u plano %u de %u: geometria rechazada (off %llu size %llu md %llu %llux%llu bpr %llu); %u\n",
+                  nvga_ios_id(surf), plane, count, (unsigned long long) off, (unsigned long long) size,
+                  (unsigned long long) md_len, (unsigned long long) width, (unsigned long long) height,
+                  (unsigned long long) pitch, n);
         return NVGA_ST_UNSUPPORTED;
+    }
     d.width = (uint32_t) width;
     d.height = (uint32_t) height;
     d.bytes_per_row = (uint32_t) pitch;

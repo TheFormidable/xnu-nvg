@@ -561,8 +561,13 @@ nvga_ret_t NVGAVidMemory::init(IOGraphicsAccelerator2 *a, IOAccelShared2 *shared
 // family wires the video memory (IOAccelVidMemory::wire); a grant or an export binds here first (nvga_surf.cpp).
 uint32_t nvgak::cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf)
 {
-    if (!res || !res->nv.bytes || (!res->nv.id && !surf))
+    if (!res || !res->nv.bytes || (!res->nv.id && !surf)) {
+        // 0.6.44: which of the three (K1 17-dic, IOSurface 58 plane 1 refused 0x80000008)
+        if (res)
+            IOLog("NVGA: 0.6.44 cache: bind refusado: plano %u bytes %llu id %u surf %d\n", res->nv.plane,
+                  (unsigned long long) res->nv.bytes, res->nv.id, surf ? 1 : 0);
         return NVGA_ST_UNSUPPORTED;
+    }
     uint32_t id = res->nv.id;
     uint32_t st = id ? NVGA_ST_OK : nvgak::a4_bind(a, surf, res->nv.plane, res, &id);
     struct nvga *g = nvgak::a4_core(a);
