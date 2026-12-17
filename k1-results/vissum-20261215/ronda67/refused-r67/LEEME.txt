@@ -1,0 +1,1 @@
+vacío: probe_refuse se rechaza en NVGMTLTextures.m static_samplers (reflexión del frontal), antes de nvg_shader, que es el único que captura
