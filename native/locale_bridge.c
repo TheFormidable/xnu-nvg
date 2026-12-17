@@ -239,7 +239,7 @@ size_t nvg_wcsnrtombs(char *out,const wchar_t **src,size_t chars,size_t n,void *
 /* Native iconv performs real conversion. Restrict encoding names to
  * stateless explicitly endian Unicode / ASCII / Latin-1, no //IGNORE.
  * Native handles never exposed; monotonic guest tokens avoid stale aliases. */
-#define LIMIT 128
+#define LIMIT 4096   /* iconv conversions open at once: glibc sets no number */
 struct conversion {uintptr_t token;iconv_t cd;};
 static struct conversion cv[LIMIT];
 static uintptr_t next=1;

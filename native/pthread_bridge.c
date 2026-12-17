@@ -10,11 +10,14 @@
 #include <string.h>
 #include <errno.h>
 #include <time.h>
-#define LIMIT 4096
+#define LIMIT 65536   /* Linux sets no number of mutexes, conditions or rwlocks; loops stop at the high-water marks */
 #define GUEST_SIZE 40
 #define KIND_OFFSET 16
 struct entry { void *guest; pthread_mutex_t native; unsigned refs,held; };
 static struct entry table[LIMIT];
+static unsigned table_hw,conds_hw,rws_hw;
+/* the first free slot of a table, its high-water mark grown when the free slot is past it */
+#define TAKE(tab,hw,e) do{for(unsigned i_=0;i_<(hw);i_++)if(!(tab)[i_].guest){(e)=&(tab)[i_];break;}if(!(e)&&(hw)<LIMIT)(e)=&(tab)[(hw)++];}while(0)
 static pthread_mutex_t registry=PTHREAD_MUTEX_INITIALIZER;
 static int linux_error(int e) {
     switch(e) {
@@ -59,7 +62,7 @@ static int set_private(const void *p,int max,int value){
 int nvg_pthread_mutexattr_getpshared(const void *p,int *out){return private_attr(p,2,out);}
 int nvg_pthread_mutexattr_setpshared(void *p,int value){return set_private(p,2,value);}
 static struct entry *find(void *p) {
-    for(unsigned i=0;i<LIMIT;i++)if(table[i].guest==p)return &table[i];
+    for(unsigned i=0;i<table_hw;i++)if(table[i].guest==p)return &table[i];
     return NULL;
 }
 static int kind_static(void *p) {
@@ -71,7 +74,7 @@ static int kind_static(void *p) {
 }
 static int make(void *p,int kind,struct entry **out) {
     struct entry *e=NULL;
-    for(unsigned i=0;i<LIMIT;i++)if(!table[i].guest){e=&table[i];break;}
+    TAKE(table,table_hw,e);
     if(!e)return 12;
     pthread_mutexattr_t a;int rc=pthread_mutexattr_init(&a);
     if(rc)return linux_error(rc);
@@ -152,12 +155,12 @@ int nvg_pthread_condattr_getclock(const void *p,int *out){
 int nvg_pthread_condattr_getpshared(const void *p,int *out){return private_attr(p,1,out);}
 int nvg_pthread_condattr_setpshared(void *p,int value){return set_private(p,1,value);}
 static struct cond_entry *cond_find(void *p){
-    for(unsigned i=0;i<LIMIT;i++)if(conds[i].guest==p)return &conds[i];
+    for(unsigned i=0;i<conds_hw;i++)if(conds[i].guest==p)return &conds[i];
     return NULL;
 }
 static int cond_make(void *p,int clk,struct cond_entry **out){
     struct cond_entry *e=NULL;
-    for(unsigned i=0;i<LIMIT;i++)if(!conds[i].guest){e=&conds[i];break;}
+    TAKE(conds,conds_hw,e);
     if(!e)return 12;
     pthread_condattr_t a;
     int rc=pthread_condattr_init(&a);if(rc)return linux_error(rc);
@@ -244,12 +247,12 @@ int nvg_pthread_cond_wait(void *p,void *mutex){return cond_wait(p,mutex,NULL,0);
 int nvg_pthread_cond_timedwait(void *p,void *mutex,const int64_t *deadline){return cond_wait(p,mutex,deadline,1);}
 
 static struct rw_entry *rw_find(void *p){
-    for(unsigned i=0;i<LIMIT;i++)if(rws[i].guest==p)return &rws[i];
+    for(unsigned i=0;i<rws_hw;i++)if(rws[i].guest==p)return &rws[i];
     return NULL;
 }
 static int rw_make(void *p,struct rw_entry **out){
     struct rw_entry *e=NULL;
-    for(unsigned i=0;i<LIMIT;i++)if(!rws[i].guest){e=&rws[i];break;}
+    TAKE(rws,rws_hw,e);
     if(!e)return 12;
     int rc=pthread_rwlock_init(&e->native,NULL);if(rc)return linux_error(rc);
     e->guest=p;e->refs=0;e->held=0;*out=e;return 0;

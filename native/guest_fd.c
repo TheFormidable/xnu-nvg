@@ -60,15 +60,15 @@ static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE||kind==UVM|
  * from a private host socketpair that holds one byte exactly while the counter
  * is nonzero, so a host poll() on its read end reports POLLIN iff Linux would.
  * The non-blocking flag belongs to the open file description, shared by dups.
- * Token: slot index in the low 8 bits, slot generation above. Lock order:
+ * Token: slot index in the low 16 bits, slot generation above. Lock order:
  * the descriptor table lock, then efd_lock; efd code never takes the table lock. */
-#define EFD_LIMIT 64
+#define EFD_LIMIT 1024   /* as many as guest descriptors (Linux: RLIMIT_NOFILE) */
 struct efd {int used,refs,semaphore,nonblock,signalled,ready[2];uint64_t count,generation;pthread_cond_t changed;};
 static struct efd efds[EFD_LIMIT];
 static pthread_mutex_t efd_lock=PTHREAD_MUTEX_INITIALIZER;
 static struct efd *efd_get(nvg_vfd token){
-    unsigned i=(unsigned)(token&0xff);
-    if(i>=EFD_LIMIT||!efds[i].used||efds[i].generation!=token>>8)return NULL;
+    unsigned i=(unsigned)(token&0xffff);
+    if(i>=EFD_LIMIT||!efds[i].used||efds[i].generation!=token>>16)return NULL;
     return &efds[i];
 }
 /* Keep the readiness byte in step with the counter; called with efd_lock held. */
@@ -98,7 +98,7 @@ static int efd_create(unsigned initval,int semaphore,int nonblock,nvg_vfd *out){
             struct efd *o=&efds[i];uint64_t g=o->generation+1;
             *o=(struct efd){1,1,semaphore,nonblock,0,{sp[0],sp[1]},initval,g,PTHREAD_COND_INITIALIZER};
             if((rc=efd_sync(o)))o->used=0;
-            else *out=(g<<8)|i;
+            else *out=(g<<16)|i;
         }
         pthread_mutex_unlock(&efd_lock);
     }
@@ -191,7 +191,7 @@ static void close_native(int fd){int old=errno;(void)close(fd);errno=old;}
  * SOCK_SEQPACKET marker with its send/receive serialisation (guest_events.c frames), and the private path an emulated
  * Linux abstract name was bound to (removed when the last guest descriptor of the binding process closes, as the
  * abstract name disappears with its socket). Shared by dup()s; counted under the descriptor table lock. */
-#define SX_LIMIT 64
+#define SX_LIMIT 1024   /* as many as guest descriptors */
 struct sockx {int used,refs;unsigned flags;pid_t owner;dev_t dev;ino_t ino;char path[104];int lockfd;pthread_mutex_t send,recv;};
 static struct sockx sockxs[SX_LIMIT];
 static int sx_new(unsigned flags){
