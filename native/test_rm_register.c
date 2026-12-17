@@ -352,6 +352,7 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
         assert(c==17&&a->memory==0x7777&&a->length==0x4000&&!a->offset&&a->flags==8&&!a->flags2&&!a->kind&&!a->dma_offset);
         a->dma_offset=0x16000000;gl_binds++;a->status=0;return 0;
     }
+    if(a->dma==0x9aca&&(a->length==0x2000||a->flags||a->memory!=0x7777)){a->status=0x1f;return 0;}   /* R10: a part of it reaches RM, which decides */
     if(a->dma==0x9aca){   /* GL-E2: the imported surface into GL's own reservation */
         assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==0x7777&&a->length==0x4000&&!a->offset&&!a->flags&&!a->flags2&&!a->kind&&!a->dma_offset);
         a->dma_offset=0xc000000;gl_binds++;a->status=0;return 0;
@@ -1625,9 +1626,9 @@ int main(void){
                     struct nvg_rm_control giq={.client=a.object,.object=a.object,.cmd=NVG_IMPORT_OBJECT_FD,.params=(uintptr_t)&gm,.size=sizeof(gm)};
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&giq)&&!giq.status&&!nvg_guest_close(gt));
                     struct nvg_dma_map m={.root=a.object,.device=dc.object,.dma=gv.data.alloc.memory,.memory=0x7777,.length=0x4000};
-                    struct nvg_dma_map mb=m;mb.length=0x2000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)==-1&&*e==95);
-                    mb=m;mb.flags=0x10;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)==-1&&*e==95);
-                    mb=m;mb.memory=0x9acb;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)==-1&&*e==95&&!gl_binds);   /* not imported */
+                    struct nvg_dma_map mb=m;mb.length=0x2000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)&&mb.status==0x1f&&!gl_binds);
+                    mb=m;mb.flags=0x10;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)&&mb.status==0x1f&&!gl_binds);
+                    mb=m;mb.memory=0x9acb;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&mb)&&mb.status==0x1f&&!gl_binds);   /* not imported: RM decides */
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&m)&&!m.status&&m.dma_offset==0xc000000&&gl_binds==1);
                     struct nvg_dma_unmap u={.root=a.object,.device=dc.object,.dma=m.dma,.memory=0x7777,.dma_offset=0xc000000};
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&u)&&!u.status&&gl_unbinds==1);
