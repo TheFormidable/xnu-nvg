@@ -13,14 +13,17 @@
 #include <string.h>
 #include <dlfcn.h>
 
-/* argv[3..] (K1 15-dic, Chess crashed on its first zero-copy present while this probe did not; one variable each):
+/* options from argv[2] on (argv[2] may also be the WxH size; K1 15-dic, Chess crashed on its first zero-copy present while this probe did not; one variable each):
  *   legacy  a legacy (2.1) pixel format drawn with fixed function, as Chess: NVIDIA's compatibility profile
  *   second  an offscreen CGL context made current from here first (Chess has two: NVIDIA's objects shared)
  *   depth   a 24-bit depth buffer in the pixel format, as Chess
- *   metal   a Metal device and a buffer before any GL (Chess maps NVGMetal; ronda 11: the probe did not) */
+ *   metal   a Metal device and a buffer before any GL (Chess maps NVGMetal; ronda 11: the probe did not)
+ *   msaa    a 4-sample pixel format: the resolved edge must have mixed pixels
+ *   retina  wantsBestResolutionOpenGLSurface: the viewport must be the backing size
+ *   big     the window starts at the WxH size */
 static int has_opt(int argc, char **argv, const char *o)
 {
-    for (int i = 3; i < argc; i++)
+    for (int i = 2; i < argc; i++)   /* an option can follow the frame count directly: "120 msaa" */
         if (!strcmp(argv[i], o))
             return 1;
     return 0;
