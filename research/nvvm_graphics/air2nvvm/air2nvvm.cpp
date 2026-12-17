@@ -3733,6 +3733,18 @@ static int run(int argc, const char *const *argv, Io *io) {
     if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants"))
       for (MDNode *n : fcs->operands())
         if (auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue())) fcIndex[g] = mdint(n->getOperand(3));
+    // is_function_constant_defined outside the static initializers (MetalPerformanceShaders' cnnConvArray_*: `select
+    // (defined(dilationRate), dilationRate, default)` in the kernel itself, mediaanalysisd 17-dic): the same answer as
+    // there, a constant, so the function constant's global keeps no use
+    if (Function *icd = M.getFunction("air.is_function_constant_defined"))
+      for (User *u : make_early_inc_range(icd->users()))
+        if (auto *ci = dyn_cast<CallInst>(u); ci && ci->getCalledFunction() == icd) {
+          auto *g = dyn_cast<GlobalVariable>(ci->getArgOperand(0)->stripPointerCasts());
+          if (!g || !fcIndex.count(g)) fail("legalization", "is_function_constant_defined of a value that is not a function constant");
+          const unsigned idx = fcIndex[g];
+          ci->replaceAllUsesWith(ConstantInt::getBool(C, X.fcVal.count(idx) && !fcDefaulted.count(idx)));
+          ci->eraseFromParent();
+        }
     std::vector<Function *> ctorFns;
     GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors");
     if (ctors)
