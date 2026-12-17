@@ -351,6 +351,37 @@ int main(int argc, char **argv) {
         unsigned tc = n_translate;
         CHECK(stage(s2, "1 vert", AIR2NVVM_VERTEX, &rs1, "color=1", NULL, &b) == NVG_SHADER_OK && n_translate == tc); nvg_shader_stage_free(&b);
     }
+    /* C-038: an entry cut short (a write interrupted by a crash or a full disk) proves itself incomplete by its length and
+     * hash: a miss, translated again, never read */
+    {
+        DIR *d = opendir(dir);
+        int cut = 0;
+        for (struct dirent *e; (e = readdir(d));) {
+            if (!strstr(e->d_name, ".nvgsc")) continue;
+            char victim[8192]; snprintf(victim, sizeof victim, "%s/%s", dir, e->d_name);
+            size_t n; uint8_t *fb = slurp(victim, &n);
+            f = fopen(victim, "wb"); fwrite(fb, 1, n / 2, f); fclose(f); free(fb);
+            cut++;
+        }
+        closedir(d);
+        CHECK(cut > 0);
+        struct nvg_sc_stats s0;
+        nvg_shader_cache_stats(c2, &s0);
+        unsigned tc = n_translate;
+        CHECK(stage(s2, "1 vert", AIR2NVVM_VERTEX, &rs1, "color=1", NULL, &b) == NVG_SHADER_OK && n_translate == tc + 1);
+        nvg_shader_stage_free(&b);
+        nvg_shader_cache_stats(c2, &ss);
+        CHECK(ss.bad == s0.bad + 1);
+        CHECK(stage(s2, "1 vert", AIR2NVVM_VERTEX, &rs1, "color=1", NULL, &b) == NVG_SHADER_OK && n_translate == tc + 1);   /* whole again */
+        nvg_shader_stage_free(&b);
+        /* the rest made whole again for the archive checks below */
+        const char *airs[] = { "0 kernel A", "0 kernel B" };
+        for (int i = 0; i < 2; i++) { CHECK(stage(s2, airs[i], AIR2NVVM_KERNEL, NULL, NULL, NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b); }
+        CHECK(stage(s2, "2 frag", AIR2NVVM_FRAGMENT, &rs1, NULL, NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(stage(s2, "2 frag", AIR2NVVM_FRAGMENT, &rs2, NULL, NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(stage(s2, "1 vert", AIR2NVVM_VERTEX, &rs1, "color=0", NULL, &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+        CHECK(stage(s2, "0 kernel A", AIR2NVVM_KERNEL, NULL, NULL, "0=1", &b) == NVG_SHADER_OK); nvg_shader_stage_free(&b);
+    }
 
     /* ---- archives (MTLBinaryArchive) ------------------------------------------------------------------------------- */
     struct nvg_shader_cache *ar = nvg_shader_cache_create(&id, NULL, 0), *empty = nvg_shader_cache_create(&id, NULL, 0);
