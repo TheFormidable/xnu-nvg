@@ -509,6 +509,7 @@ static int worker_readonly_slot(uint32_t cmd){
  * NVXXXX_CTRL_XXX_INFO list (ctrlxxxx.h): u32 count 2, then {index 0x0c, data 0} and {index 0x25, data 0}, the
  * rest of the 41 entries zero (libcuda 620.70.06 at 0x51ed10). Only that exact input reaches RM, from a local copy;
  * on success only the two data words are returned, after RM kept the count and both indexes. */
+static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd!=0x20808159u)return -1;
     if(arg->flags||arg->size!=332)return 95;
@@ -518,7 +519,7 @@ static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
     for(unsigned k=0;k<83;k++){
         const uint32_t want=k==0?2u:k==1?0x0cu:k==3?0x25u:0u;
         if(input.words[k]!=want){
-            fprintf(stderr,"NVG_CONTROL_INFO_LIST_REFUSED cmd=0x%x word=%u value=0x%x\n",arg->cmd,k,input.words[k]);return 95;
+            return generic_control(fd,arg);   /* other info lists: RM validates (inline) */
         }
     }
     local=input;
@@ -603,7 +604,8 @@ static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
     memcpy(&in,(const void*)(uintptr_t)arg->params,size);
     const int ok=arg->cmd==0x20808165u?!in.b[0]:arg->cmd==0x2080016cu?in.w[0]<=2&&!in.w[1]:
         arg->cmd==0x2080a006u?!in.w[0]&&(in.w[1]==1||in.w[1]==2):!in.w[0];
-    if(!ok){fprintf(stderr,"NVG_ENCODER_CONTROL_REFUSED cmd=0x%x in=0x%x,0x%x\n",arg->cmd,in.w[0],in.w[1]);return 95;}
+    if(!ok&&arg->cmd==0x20808163u){fprintf(stderr,"NVG_ENCODER_CONTROL_REFUSED cmd=0x%x in=0x%x,0x%x\n",arg->cmd,in.w[0],in.w[1]);return 95;}
+    if(!ok)return generic_control(fd,arg);   /* other inline inputs: RM validates */
     local=in;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -689,7 +691,6 @@ static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot)
 /* NV2080_CTRL_CMD_GPU_GET_GID_INFO on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03). Only index 0 and the
  * plain MODE_GPU/SHA1 flags (ASCII or binary). RM's answer is checked: binary is exactly 16 bytes, ASCII is one
  * NUL-terminated "GPU-" string inside the buffer; bytes past the length are zeroed. */
-static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int caps_copyin(void *dst,uint64_t src,size_t n);
 static int caps_copyout(uint64_t dst,const void *src,size_t n);
 /* NV2080_CTRL_CMD_BUS_GET_PCIE_SUPPORTED_GPU_ATOMICS on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03):
