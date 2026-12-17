@@ -1783,6 +1783,7 @@ struct nvg_render_saved {
     struct nvg_depth_stencil_desc ds;   /* the raster state an indirect command may set (M12) */
     uint32_t cull, winding, fill, clip;
     float bias, slope, bias_clamp;
+    uint32_t otg[NVG_TG_SLOTS];         /* setObjectThreadgroupMemoryLength (an indirect mesh command may set it) */
     struct saved_stage {
         uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
         const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
@@ -1800,6 +1801,7 @@ struct nvg_render_saved *nvg_render_save(struct nvg_cmd *c)
     v->pipe = x->pipe;
     v->ds = x->ds; v->cull = x->cull; v->winding = x->winding; v->fill = x->fill; v->clip = x->clip;
     v->bias = x->bias; v->slope = x->slope; v->bias_clamp = x->bias_clamp;
+    memcpy(v->otg, x->otg, sizeof v->otg);
     for (int i = 0; i < NSTAGES; i++) {
         const struct stage *st = &x->s[i];
         memcpy(v->s[i].addr, st->addr, sizeof st->addr);
@@ -1823,6 +1825,7 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *v)
             x->dyn_dirty |= DYN_RASTER;
         }
         x->fill = v->fill; x->clip = v->clip;   /* pipeline variant keys, read at the next draw */
+        memcpy(x->otg, v->otg, sizeof x->otg);  /* likewise (the object variant's threadgroup lengths) */
         for (int i = 0; i < NSTAGES; i++) {
             struct stage *st = &x->s[i];
             if (!memcmp(st->addr, v->s[i].addr, sizeof st->addr) && !memcmp(st->buf, v->s[i].buf, sizeof st->buf) &&

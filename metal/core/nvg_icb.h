@@ -35,18 +35,19 @@ struct nvg_icb_desc {                   /* MTLIndirectCommandBufferDescriptor */
     uint32_t inherit_pipeline, inherit_buffers;
     uint32_t max_vertex_buffers, max_fragment_buffers, max_kernel_buffers;   /* each <= 31 */
     uint32_t count;                     /* maxCommandCount */
+    uint32_t max_object_buffers;        /* maxObjectBufferBindCount (mesh draws with an object function), <= 31 */
 };
 
 /* the kinds of a recorded command */
 enum { NVG_ICB_K_NONE = 0, NVG_ICB_K_DRAW = 1, NVG_ICB_K_DRAW_INDEXED = 2, NVG_ICB_K_GROUPS = 3, NVG_ICB_K_THREADS = 4,
        NVG_ICB_K_MESH = 5 };   /* a mesh draw: size = threadgroups, tg = threadsPerMeshThreadgroup */
-enum { NVG_ICB_STAGE_VERTEX = 0, NVG_ICB_STAGE_FRAGMENT = 1, NVG_ICB_STAGE_KERNEL = 0 };
+enum { NVG_ICB_STAGE_VERTEX = 0, NVG_ICB_STAGE_FRAGMENT = 1, NVG_ICB_STAGE_OBJECT = 2, NVG_ICB_STAGE_KERNEL = 0 };
 
 struct nvg_icb_bind { const struct nvg_buffer *b; uint64_t off; };
 struct nvg_icb_cmd {
     uint32_t kind, barrier;
     void *pipeline;                     /* struct nvg_render_pipeline * or struct nvg_kernel *; NULL: not set */
-    uint32_t set[2];                    /* buffers set: bit i of stage s */
+    uint32_t set[3];                    /* buffers set: bit i of stage s (vertex/mesh/kernel, fragment, object) */
     /* draws */
     uint32_t primitive, vertex_start, vertex_count, instance_count, base_instance, index_count, index_type;
     int32_t base_vertex;
@@ -54,7 +55,8 @@ struct nvg_icb_cmd {
     uint64_t index_offset;
     /* dispatches */
     uint32_t size[3], tg[3];
-    uint32_t tg_len[NVG_TG_SLOTS];      /* setThreadgroupMemoryLength (0: not set) */
+    uint32_t tg_len[NVG_TG_SLOTS];      /* setThreadgroupMemoryLength, or a mesh draw's setObjectThreadgroupMemoryLength (0: not set) */
+    uint32_t olocal[3];                 /* a mesh draw's threadsPerObjectThreadgroup */
     /* raster state the command sets (M12, Metal 3.1: the descriptor does not inherit it): NVG_ICB_R_* in rset */
     uint32_t rset;
     struct nvg_depth_stencil_desc ds;
@@ -65,9 +67,9 @@ enum { NVG_ICB_R_DS = 1, NVG_ICB_R_BIAS = 2, NVG_ICB_R_CLIP = 4, NVG_ICB_R_CULL 
 
 struct nvg_icb {
     struct nvg_icb_desc desc;
-    uint32_t nbind[2];                  /* binding slots per stage (vertex/kernel, fragment) */
+    uint32_t nbind[3];                  /* binding slots per stage (vertex/kernel, fragment, object) */
     struct nvg_icb_cmd *cmd;            /* desc.count */
-    struct nvg_icb_bind *bind;          /* desc.count x (nbind[0] + nbind[1]) */
+    struct nvg_icb_bind *bind;          /* desc.count x (nbind[0] + nbind[1] + nbind[2]) */
     uint64_t version;                   /* CPU writes (atomic): checked at commit against every encoded execution */
 };
 
@@ -91,7 +93,9 @@ int nvg_icb_set_raster(struct nvg_icb *icb, uint32_t i, uint32_t what, const str
 int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slot, uint32_t length, char *why, size_t why_len);
 int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t vertex_start, uint32_t vertex_count,
                  uint32_t instance_count, uint32_t base_instance, char *why, size_t why_len);
-int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3], char *why, size_t why_len);
+/* object_local: threadsPerObjectThreadgroup (used when the pipeline has an object function) */
+int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3],
+                      const uint32_t object_local[3], char *why, size_t why_len);
 int nvg_icb_draw_indexed(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t index_count, uint32_t index_type,
                          const struct nvg_buffer *index_buffer, uint64_t index_offset, uint32_t instance_count,
                          int32_t base_vertex, uint32_t base_instance, char *why, size_t why_len);
