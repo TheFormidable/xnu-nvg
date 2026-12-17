@@ -28,8 +28,8 @@
 #include <stdint.h>
 
 #define NVGA_ABI_MAJOR 1u
-#define NVGA_ABI_MINOR 5u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR; 5: SURF_STATE gen;
-                               4: NVGA_UC_RMT_KIND block */
+#define NVGA_ABI_MINOR 6u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR; 5: SURF_STATE gen;
+                               4: NVGA_UC_RMT_KIND block; 6: SURF_STATE pitch (video memory of the driver's rows) */
 
 /* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the reference driver's 'N' 'V'. */
 #define NVGA_UC_TYPE_MASK 0xffff0000u
@@ -162,9 +162,16 @@ struct nvga_surf_state {
      * without it refuses the 56-byte record (the caller retries with 48 and has no generation). */
     uint32_t gen;
     uint32_t gen_valid;        /* 1: gen is the kext's                                                       */
+    /* ABI 1.6 (NVGA 0.6.43, IOSurface rows of 64 bytes): a caller that passes the 64-byte record gets the row pitch of the
+     * plane's video memory. It is bytes_per_row, or, for a plane whose rows are not a multiple of 128 bytes, those rows
+     * rounded up to 128 (the driver's own linear layout: NVGA converts the rows at every copy). An importer lays its
+     * image or buffer out with this pitch. A kext without it refuses the 64-byte record (retry with 56, then 48). */
+    uint32_t pitch;
+    uint32_t pitch_valid;      /* 1: pitch is the kext's                                                     */
 };
 #define NVGA_SURF_STATE_V1_SIZE 48u
-_Static_assert(sizeof(struct nvga_surf_state) == 56, "nvga_surf_state");
+#define NVGA_SURF_STATE_V2_SIZE 56u
+_Static_assert(sizeof(struct nvga_surf_state) == 64, "nvga_surf_state");
 
 /* Per display head, since the accelerator started (the telemetry doc 05 §7 asks for). */
 struct nvga_present_stats {
