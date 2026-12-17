@@ -35,3 +35,4 @@ $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/i
 # one thread call of a kind at a time without losing a request (nvgfb_once.h, C-144), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/host/test_once.c" -o "$O/test_once" -lpthread
 "$O/test_once" | tee "$O/test_once.txt"
+sh "$X/host/check_console_reserve.sh"   # C-161
