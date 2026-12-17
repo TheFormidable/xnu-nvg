@@ -302,7 +302,7 @@ static void from_entry(struct nvg_shader_stage *out, struct nvg_sc_entry *e) {
  * $HOME/Library/Caches/com.theformidable.nvgmetal/refused; "0" turns it off): <key>.air (the function's module as given)
  * and <key>.job (stage, air2nvvm's options, the pipeline-state keys, the error). tools/replay_refused.sh replays them
  * with air2nvvm in the cloud, so a refusal an app hit at run time joins the sweep. At most 512 records. */
-struct stage_capture { int n, stage, gstage, have; const char *a[66]; struct nvg_glvc_state gs; };
+struct stage_capture { int n, stage, gstage, have; const char *sname; const char *a[66]; struct nvg_glvc_state gs; };
 static void refused_capture(const struct nvg_shader *s, const struct nvg_shader_fn *fn, const struct stage_capture *cp, int r,
                             const char *error) {
     if (!cp->have || r == NVG_SHADER_OK || r == NVG_SHADER_NO_MEMORY || r == NVG_SHADER_ARCHIVE_MISS || !fn->air || !fn->air_len) return;
@@ -340,7 +340,7 @@ static void refused_capture(const struct nvg_shader *s, const struct nvg_shader_
     snprintf(path, sizeof path, "%s/%s.job", dir, hex);
     FILE *f = fopen(path, "w");
     if (!f) return;
-    fprintf(f, "stage %s\ngstage %d\nresult %d\n", stage_name[cp->stage], cp->gstage, r);
+    fprintf(f, "stage %s\ngstage %d\nresult %d\n", cp->sname, cp->gstage, r);
     for (int i = 0; i < cp->n; i++) {
         if ((!strcmp(cp->a[i], "--templates") || !strcmp(cp->a[i], "--dp-templates")) && i + 1 < cp->n) {
             fprintf(f, "arg %s\narg @%s\n", cp->a[i], cp->a[i] + 2); i++; continue;   /* the bundle's: replaced on replay */
@@ -406,7 +406,7 @@ static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int 
     if (stage == AIR2NVVM_OBJECT) { a[n++] = "--set"; a[n++] = "3"; a[n++] = "--table-push"; a[n++] = "10"; }
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
-    cp->n = n; cp->stage = stage; cp->gstage = gstage; cp->gs = gs; cp->have = 1;
+    cp->n = n; cp->stage = stage; cp->gstage = gstage; cp->gs = gs; cp->have = 1; cp->sname = stage_name[stage];
     for (int i = 0; i < n; i++) cp->a[i] = a[i];
 
     /* the pipeline's archives first, then the app cache: a stage compiled before is neither translated nor compiled */
@@ -569,9 +569,18 @@ static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, i
     struct air2nvvm_out t;
     int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
     if (r) {
-        if (error) *error = r == AIR2NVVM_REFUSED && t.error ? fmt("air2nvvm: %s", t.error) : fmt("air2nvvm_translate %d", r);
+        char *why = r == AIR2NVVM_REFUSED && t.error ? fmt("air2nvvm: %s", t.error) : fmt("air2nvvm_translate %d", r);
         air2nvvm_out_free(&t);
-        return r == AIR2NVVM_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_REFUSED;
+        const int res = r == AIR2NVVM_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_REFUSED;
+        {   /* the function's reflection refused (pipeline creation asks it first): kept for replay as stage "info" */
+            struct stage_capture cp;
+            memset(&cp, 0, sizeof cp);
+            cp.n = n; cp.stage = AIR2NVVM_KERNEL; cp.have = 1; cp.sname = graphics ? "info-graphics" : "info";
+            for (int i = 0; i < n; i++) cp.a[i] = a[i];
+            refused_capture(s, fn, &cp, res, why);
+        }
+        if (error) *error = why; else free(why);
+        return res;
     }
     *info = t.info;
     air2nvvm_out_free(&t);
