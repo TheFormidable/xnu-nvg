@@ -161,6 +161,12 @@ static void sweep2(const char *name, f2 f, double (*ref)(double, double), int ea
 
 #define W1(n) static float t_##n(float x) { return __mm_##n##_p(x); }
 W1(sin) W1(cos) W1(tan) W1(exp) W1(exp2) W1(exp10) W1(log) W1(log2) W1(log10) W1(asin) W1(acos) W1(atan) W1(sinh) W1(cosh) W1(tanh)
+W1(sinpi) W1(cospi) W1(tanpi) W1(asinh) W1(acosh) W1(atanh)
+/* sin(pi x), cos(pi x) in double: x = n + r (both exact), cos near r = +-1/2 as sin(pi (1/2 - |r|)) */
+static double pi_split(double a, double *r) { double n = nearbyint(a); *r = a - n; return fmod(fabs(n), 2.0); }
+static double r_sinpi(double a) { double r, o = pi_split(a, &r), v = sin(M_PI * r); return v == 0 ? copysign(0.0, a) : o ? -v : v; }
+static double r_cospi(double a) { double r, o = pi_split(a, &r), ar = fabs(r), v = ar <= 0.25 ? cos(M_PI * ar) : sin(M_PI * (0.5 - ar)); return o ? -v : v; }
+static double r_tanpi(double a) { return r_sinpi(a) / r_cospi(a); }
 static double r_exp10(double x) { return pow(10.0, x); }
 static float t_pow(float a, float b) { return __mm_pow_p(a, b); }
 static float t_atan2(float a, float b) { return __mm_atan2_p(a, b); }
@@ -318,7 +324,8 @@ static void test_edge(void) {
     {"exp2", __mm_exp2_p, exp2}, {"exp10", __mm_exp10_p, e_ex10}, {"log", __mm_log_p, log}, {"log2", __mm_log2_p, log2},
     {"log10", __mm_log10_p, log10}, {"sqrt", __mm_sqrt_p, sqrt}, {"rsqrt", __mm_rsqrt_p, e_rsq}, {"recip", __mm_recip_p, e_rcp},
     {"asin", __mm_asin_p, asin}, {"acos", __mm_acos_p, acos}, {"atan", __mm_atan_p, atan}, {"sinh", __mm_sinh_p, sinh},
-    {"cosh", __mm_cosh_p, cosh}, {"tanh", __mm_tanh_p, tanh}};
+    {"cosh", __mm_cosh_p, cosh}, {"tanh", __mm_tanh_p, tanh}, {"sinpi", __mm_sinpi_p, r_sinpi}, {"cospi", __mm_cospi_p, r_cospi},
+    {"asinh", __mm_asinh_p, asinh}, {"acosh", __mm_acosh_p, acosh}, {"atanh", __mm_atanh_p, atanh}};
   struct { const char *n; float (*f)(float, float); double (*r)(double, double); } b[] = {
     {"div", __mm_div_p, e_div}, {"pow", __mm_pow_p, pow}, {"atan2", __mm_atan2_p, atan2}, {"fmod", __mm_fmod_p, fmod}};
   for (unsigned i = 0; i < sizeof u / sizeof u[0]; i++) for (int k = 0; k < nv; k++) edge1(u[i].n, v[k], 0, u[i].f(v[k]), u[i].r(v[k]));
@@ -354,6 +361,21 @@ int main(int argc, char **argv) {
     sweep1("sin", t_sin, sin, 105615.0f, 3.4e38f, full, 1, 0);
     sweep1("cos", t_cos, cos, 105615.0f, 3.4e38f, full, 1, 0);
     sweep1("tan", t_tan, tan, 105615.0f, 3.4e38f, full, 1, 0);
+  }
+  if (all || !strcmp(t, "pi")) {   /* Metal 8.1: sinpi, cospi 4 ulp, tanpi 6 */
+    sweep1("sinpi", t_sinpi, r_sinpi, 0x1p-126f, 3.4e38f, full, 1, 0);
+    sweep1("cospi", t_cospi, r_cospi, 0x1p-126f, 3.4e38f, full, 1, 0);
+    sweep1("tanpi", t_tanpi, r_tanpi, 0x1p-126f, 3.4e38f, full, 1, 0);
+    sweep1("sinpi", t_sinpi, r_sinpi, 0.25f, 2.0f, 1, 1, 0);         /* every float of the reduction's edges */
+    sweep1("cospi", t_cospi, r_cospi, 0.25f, 2.0f, 1, 1, 0);
+    sweep1("tanpi", t_tanpi, r_tanpi, 0.25f, 2.0f, 1, 1, 0);
+  }
+  if (all || !strcmp(t, "ahyp")) {   /* Metal 8.1: asinh, acosh 4 ulp, atanh 5 */
+    sweep1("asinh", t_asinh, asinh, 0x1p-126f, 3.4e38f, full, 1, 0);
+    sweep1("acosh", t_acosh, acosh, 1.0f, 3.4e38f, full, 0, 0);
+    sweep1("acosh", t_acosh, acosh, 1.0f, 2.0f, 1, 0, 0);
+    sweep1("atanh", t_atanh, atanh, 0x1p-126f, 0.99999994f, full, 1, 0);
+    sweep1("atanh", t_atanh, atanh, 0.5f, 0.99999994f, 1, 0, 0);
   }
   if (all || !strcmp(t, "exp")) {
     sweep1("exp", t_exp, exp, 0x1p-126f, 88.7f, full, 1, 0);
@@ -400,6 +422,12 @@ int main(int argc, char **argv) {
     sweep_half("sinh", t_sinh, sinh, -65504, 65504, 0);
     sweep_half("cosh", t_cosh, cosh, -65504, 65504, 0);
     sweep_half("tanh", t_tanh, tanh, -65504, 65504, 0);
+    sweep_half("sinpi", t_sinpi, r_sinpi, -65504, 65504, 0);
+    sweep_half("cospi", t_cospi, r_cospi, -65504, 65504, 0);
+    sweep_half("tanpi", t_tanpi, r_tanpi, -65504, 65504, 0);
+    sweep_half("asinh", t_asinh, asinh, -65504, 65504, 0);
+    sweep_half("acosh", t_acosh, acosh, 1, 65504, 0);
+    sweep_half("atanh", t_atanh, atanh, -1, 1, 0);
   }
   return 0;
 }

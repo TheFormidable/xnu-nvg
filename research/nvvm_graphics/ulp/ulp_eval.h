@@ -58,6 +58,7 @@ static const char *ulp_bound_text(const char *fn, int is_half, int fast) {
   if (b.kind == 2) return "CR";
   if (b.kind == 3 && b2.kind == 3) return is_half ? "-" : "formula";
   if (fast && (!strcmp(fn, "sin") || !strcmp(fn, "cos"))) return "abs 2^-13 on [-pi,pi]";
+  if (fast && (!strcmp(fn, "sinpi") || !strcmp(fn, "cospi"))) return "abs 2^-13 on [-1,1]";
   if (fast && (!strcmp(fn, "exp") || !strcmp(fn, "exp2"))) return "3+floor(|2x|) ulp";
   if (fast && !strcmp(fn, "log")) return "abs 2^-21 on [0.5,2], else 3 ulp";
   if (fast && !strcmp(fn, "log2")) return "abs 2^-22 on [0.5,2], else 2 ulp";

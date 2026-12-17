@@ -1,0 +1,289 @@
+; air_rows: one entry per row of docs/COMPORTAMIENTOS-REFERENCIA.md (area AIR) that air2nvvm refused or got wrong,
+; written by hand in the Metal toolchain's dialect (opaque pointers, as Apple's compiler 32023 writes them). Signatures
+; seen in real AIR (system corpus 24H241: CoreImage's ci_stdlib / CIPortraitBlur) are marked [real]; the others follow
+; the public MSL function and the AIR conventions of their family (sample_compare_depth_*, read_texture_*), marked
+; [inferred]. Own reproducer; check with tools/check_air_rows.sh.
+source_filename = "air_rows.metal"
+target datalayout = "e-p:64:64:64-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v24:32:32-v32:32:32-v48:64:64-v64:64:64-v96:128:128-v128:128:128-v192:256:256-v256:256:256-v512:512:512-v1024:1024:1024-n8:16:32"
+target triple = "air64-apple-macosx15.8.0"
+
+; ---- AIR-004 / AIR-005: sinpi, cospi, tanpi, asinh, acosh, atanh (+ fast_, half) [real: sinpi/cospi.f16] ----
+define void @rowMath(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  %x = load float, ptr addrspace(1) %p, align 4
+  %a = tail call float @air.sinpi.f32(float %x)
+  %b = tail call float @air.cospi.f32(float %a)
+  %c = tail call float @air.tanpi.f32(float %b)
+  %d = tail call float @air.asinh.f32(float %c)
+  %e = tail call float @air.acosh.f32(float %d)
+  %f = tail call float @air.atanh.f32(float %e)
+  %g = tail call fast float @air.fast_sinpi.f32(float %f)
+  %h = tail call fast float @air.fast_atanh.f32(float %g)
+  %xh = fptrunc float %h to half
+  %j = tail call half @air.cospi.f16(half %xh)
+  %k = tail call half @air.asinh.f16(half %j)
+  %v = insertelement <2 x float> undef, float %h, i64 0
+  %w = shufflevector <2 x float> %v, <2 x float> undef, <2 x i32> zeroinitializer
+  %m = tail call <2 x float> @air.acosh.v2f32(<2 x float> %w)
+  %m0 = extractelement <2 x float> %m, i64 1
+  %kf = fpext half %k to float
+  %r = fadd float %kf, %m0
+  store float %r, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- AIR-006: sincos(x, cosval) -> sin, cos stored through the thread pointer [real: air.fast_sincos.f32] ----
+define void @rowSincos(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %c = alloca float, align 4
+  %cv = alloca <2 x float>, align 8
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  %x = load float, ptr addrspace(1) %p, align 4
+  %s = tail call float @air.sincos.f32(float %x, ptr nonnull %c)
+  %co = load float, ptr %c, align 4
+  %s2 = tail call fast float @air.fast_sincos.f32(float %co, ptr nonnull %c)
+  %co2 = load float, ptr %c, align 4
+  %v = insertelement <2 x float> undef, float %s2, i64 0
+  %v2 = insertelement <2 x float> %v, float %co2, i64 1
+  %sv = tail call <2 x float> @air.sincos.v2f32(<2 x float> %v2, ptr nonnull %cv)
+  %cvv = load <2 x float>, ptr %cv, align 8
+  %t = fadd <2 x float> %sv, %cvv
+  %t0 = extractelement <2 x float> %t, i64 0
+  %t1 = extractelement <2 x float> %t, i64 1
+  %r0 = fadd float %s, %t0
+  %r = fadd float %r0, %t1
+  store float %r, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- AIR-007: distance(a, b) = length(a - b) [inferred: air.distance.v<N><ty>(a, b)] ----
+define void @rowDistance(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds <4 x float>, ptr addrspace(1) %0, i64 %i
+  %v = load <4 x float>, ptr addrspace(1) %p, align 16
+  %a = shufflevector <4 x float> %v, <4 x float> undef, <3 x i32> <i32 0, i32 1, i32 2>
+  %b = shufflevector <4 x float> %v, <4 x float> undef, <3 x i32> <i32 1, i32 2, i32 3>
+  %d = tail call float @air.distance.v3f32(<3 x float> %a, <3 x float> %b)
+  %l = fsub <3 x float> %a, %b
+  %ll = tail call float @air.length.v3f32(<3 x float> %l)
+  %a2 = shufflevector <4 x float> %v, <4 x float> undef, <2 x i32> <i32 0, i32 1>
+  %b2 = shufflevector <4 x float> %v, <4 x float> undef, <2 x i32> <i32 2, i32 3>
+  %f = tail call fast float @air.fast_distance.v2f32(<2 x float> %a2, <2 x float> %b2)
+  %h = fptrunc <4 x float> %v to <4 x half>
+  %hz = shufflevector <4 x half> %h, <4 x half> undef, <4 x i32> <i32 3, i32 2, i32 1, i32 0>
+  %dh = tail call half @air.distance.v4f16(<4 x half> %h, <4 x half> %hz)
+  %dhf = fpext half %dh to float
+  %r0 = fsub float %d, %ll
+  %r1 = fadd float %r0, %f
+  %r = fadd float %r1, %dhf
+  %o = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  store float %r, ptr addrspace(1) %o, align 4
+  ret void
+}
+
+; ---- AIR-001 / C-109: rasterization rate map decoding with no rate maps: the coordinate as is [inferred] ----
+define void @rowRateMap(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addrspace(2) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %i = zext i32 %2 to i64
+  %p = getelementptr inbounds <2 x float>, ptr addrspace(1) %0, i64 %i
+  %x = load <2 x float>, ptr addrspace(1) %p, align 8
+  %y = tail call <2 x float> @air.map_screen_to_physical_coordinates(ptr addrspace(2) %1, <2 x float> %x, i32 0)
+  %z = tail call <2 x float> @air.map_physical_to_screen_coordinates(ptr addrspace(2) %1, <2 x float> %y, i32 0)
+  store <2 x float> %z, ptr addrspace(1) %p, align 8
+  ret void
+}
+
+; ---- AIR-002 / C-116: depth2d::gather_compare(s, coord, ref[, offset]) [inferred from sample_compare_depth_2d] ----
+define void @rowGatherCompare(ptr addrspace(1) %0, ptr addrspace(2) %1, ptr addrspace(1) noundef "air-buffer-no-alias" %2, i32 noundef %3) local_unnamed_addr #0 {
+  %i = zext i32 %3 to i64
+  %rp = getelementptr inbounds <4 x float>, ptr addrspace(1) %2, i64 %i
+  %rv = load <4 x float>, ptr addrspace(1) %rp, align 16
+  %ref = extractelement <4 x float> %rv, i64 0
+  %g = tail call { <4 x float>, i8 } @air.gather_compare_depth_2d.v4f32(ptr addrspace(1) %0, ptr addrspace(2) %1, i32 1, <2 x float> <float 5.000000e-01, float 5.000000e-01>, float %ref, <2 x i32> zeroinitializer, i32 0)
+  %g0 = extractvalue { <4 x float>, i8 } %g, 0
+  %h = tail call { <4 x float>, i8 } @air.gather_compare_depth_2d.v4f32(ptr addrspace(1) %0, ptr addrspace(2) %1, i32 1, <2 x float> <float 2.500000e-01, float 7.500000e-01>, float %ref, <2 x i32> <i32 1, i32 -1>, i32 0)
+  %h0 = extractvalue { <4 x float>, i8 } %h, 0
+  %s = fadd <4 x float> %g0, %h0
+  store <4 x float> %s, ptr addrspace(1) %rp, align 16
+  ret void
+}
+
+; ---- AIR-003: depth2d::read(coord, lod), depth2d_array::read(coord, layer, lod), depth2d_ms::read(coord, sample) ----
+define void @rowReadDepth(ptr addrspace(1) %0, ptr addrspace(1) %1, ptr addrspace(1) %2, ptr addrspace(1) noundef "air-buffer-no-alias" %3, <2 x i32> noundef %4) local_unnamed_addr #0 {
+  %a = tail call { float, i8 } @air.read_depth_2d.f32(ptr addrspace(1) %0, <2 x i32> %4, i32 0, i32 1)
+  %a0 = extractvalue { float, i8 } %a, 0
+  %b = tail call { float, i8 } @air.read_depth_2d_array.f32(ptr addrspace(1) %1, <2 x i32> %4, i32 1, i32 0, i32 1)
+  %b0 = extractvalue { float, i8 } %b, 0
+  %c = tail call { float, i8 } @air.read_depth_2d_ms.f32(ptr addrspace(1) %2, <2 x i32> %4, i32 2, i32 1)
+  %c0 = extractvalue { float, i8 } %c, 0
+  %s0 = fadd float %a0, %b0
+  %s = fadd float %s0, %c0
+  %x = extractelement <2 x i32> %4, i64 0
+  %xi = zext i32 %x to i64
+  %o = getelementptr inbounds float, ptr addrspace(1) %3, i64 %xi
+  store float %s, ptr addrspace(1) %o, align 4
+  ret void
+}
+
+; ---- C-107: an empty inline asm (ANGLE's optimization barrier), with and without a tied value ----
+define void @rowEmptyAsm(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  %x = load float, ptr addrspace(1) %p, align 4
+  call void asm sideeffect "", "~{memory}"()
+  %y = call float asm "", "=r,0"(float %x)
+  %z = fadd float %y, 1.000000e+00
+  store float %z, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- C-143: a local struct zeroed with llvm.memset (padding included), then read ----
+%struct.L = type { float, i32, <4 x float>, [3 x float] }
+define void @rowMemset(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %l = alloca %struct.L, align 16
+  call void @llvm.memset.p0.i64(ptr align 16 %l, i8 0, i64 48, i1 false)
+  %i = zext i32 %1 to i64
+  %f1 = getelementptr inbounds %struct.L, ptr %l, i64 0, i32 1
+  store i32 %1, ptr %f1, align 4
+  %f3 = getelementptr inbounds %struct.L, ptr %l, i64 0, i32 3, i64 %i
+  %v = load float, ptr %f3, align 4
+  %a = load float, ptr %l, align 16
+  %s = fadd float %v, %a
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  store float %s, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- C-125: a device buffer passed to a helper that is not inlined by Apple's compiler ----
+define internal fastcc float @helperSum(ptr addrspace(1) nocapture readonly %b, i64 %n) unnamed_addr #1 {
+  %p = getelementptr inbounds float, ptr addrspace(1) %b, i64 %n
+  %x = load float, ptr addrspace(1) %p, align 4
+  %q = getelementptr inbounds float, ptr addrspace(1) %p, i64 1
+  %y = load float, ptr addrspace(1) %q, align 4
+  %s = fadd float %x, %y
+  ret float %s
+}
+define void @rowHelperBuffer(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %i = zext i32 %2 to i64
+  %s = call fastcc float @helperSum(ptr addrspace(1) %1, i64 %i)
+  %t = call fastcc float @helperSum(ptr addrspace(1) %0, i64 %i)
+  %r = fadd float %s, %t
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  store float %r, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- C-112: array<texture2d<float>, 4> indexed by a constant and by a value [inferred from array<sampler, n>] ----
+define void @rowTextureArray(ptr nocapture readonly byval([4 x ptr addrspace(1)]) %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %k = and i32 %2, 3
+  %ki = zext i32 %k to i64
+  %t2p = getelementptr inbounds [4 x ptr addrspace(1)], ptr %0, i64 0, i64 2
+  %t2 = load ptr addrspace(1), ptr %t2p, align 8
+  %tkp = getelementptr inbounds [4 x ptr addrspace(1)], ptr %0, i64 0, i64 %ki
+  %tk = load ptr addrspace(1), ptr %tkp, align 8
+  %c = insertelement <2 x i32> zeroinitializer, i32 %2, i64 0
+  %a = tail call { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1) %t2, <2 x i32> %c, i32 0, i32 1)
+  %a0 = extractvalue { <4 x float>, i8 } %a, 0
+  %b = tail call { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1) %tk, <2 x i32> %c, i32 0, i32 1)
+  %b0 = extractvalue { <4 x float>, i8 } %b, 0
+  %s = fadd <4 x float> %a0, %b0
+  %i = zext i32 %2 to i64
+  %p = getelementptr inbounds <4 x float>, ptr addrspace(1) %1, i64 %i
+  store <4 x float> %s, ptr addrspace(1) %p, align 16
+  ret void
+}
+
+; ---- C-060: a fragment function that samples only in a branch; the texel must reach the output ----
+define <4 x float> @rowBranchSample(<4 x float> %pos, <2 x float> %uv, ptr addrspace(1) %t, ptr addrspace(2) %s) local_unnamed_addr #0 {
+  %u = extractelement <2 x float> %uv, i64 0
+  %c = fcmp ogt float %u, 5.000000e-01
+  br i1 %c, label %yes, label %no
+yes:
+  %r = tail call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1) %t, ptr addrspace(2) %s, <2 x float> %uv, i1 true, <2 x i32> zeroinitializer, i1 false, float 0.000000e+00, float 0.000000e+00, i32 0)
+  %r0 = extractvalue { <4 x float>, i8 } %r, 0
+  br label %done
+no:
+  br label %done
+done:
+  %o = phi <4 x float> [ %r0, %yes ], [ <float 0.0, float 0.0, float 0.0, float 1.0>, %no ]
+  ret <4 x float> %o
+}
+
+declare float @air.sinpi.f32(float) local_unnamed_addr #2
+declare float @air.cospi.f32(float) local_unnamed_addr #2
+declare float @air.tanpi.f32(float) local_unnamed_addr #2
+declare float @air.asinh.f32(float) local_unnamed_addr #2
+declare float @air.acosh.f32(float) local_unnamed_addr #2
+declare float @air.atanh.f32(float) local_unnamed_addr #2
+declare float @air.fast_sinpi.f32(float) local_unnamed_addr #2
+declare float @air.fast_atanh.f32(float) local_unnamed_addr #2
+declare half @air.cospi.f16(half) local_unnamed_addr #2
+declare half @air.asinh.f16(half) local_unnamed_addr #2
+declare <2 x float> @air.acosh.v2f32(<2 x float>) local_unnamed_addr #2
+declare float @air.sincos.f32(float, ptr nocapture writeonly) local_unnamed_addr #3
+declare float @air.fast_sincos.f32(float, ptr nocapture writeonly) local_unnamed_addr #3
+declare <2 x float> @air.sincos.v2f32(<2 x float>, ptr nocapture writeonly) local_unnamed_addr #3
+declare float @air.distance.v3f32(<3 x float>, <3 x float>) local_unnamed_addr #2
+declare float @air.length.v3f32(<3 x float>) local_unnamed_addr #2
+declare float @air.fast_distance.v2f32(<2 x float>, <2 x float>) local_unnamed_addr #2
+declare half @air.distance.v4f16(<4 x half>, <4 x half>) local_unnamed_addr #2
+declare <2 x float> @air.map_screen_to_physical_coordinates(ptr addrspace(2), <2 x float>, i32) local_unnamed_addr #4
+declare <2 x float> @air.map_physical_to_screen_coordinates(ptr addrspace(2), <2 x float>, i32) local_unnamed_addr #4
+declare { <4 x float>, i8 } @air.gather_compare_depth_2d.v4f32(ptr addrspace(1), ptr addrspace(2), i32, <2 x float>, float, <2 x i32>, i32) local_unnamed_addr #4
+declare { float, i8 } @air.read_depth_2d.f32(ptr addrspace(1), <2 x i32>, i32, i32) local_unnamed_addr #4
+declare { float, i8 } @air.read_depth_2d_array.f32(ptr addrspace(1), <2 x i32>, i32, i32, i32) local_unnamed_addr #4
+declare { float, i8 } @air.read_depth_2d_ms.f32(ptr addrspace(1), <2 x i32>, i32, i32) local_unnamed_addr #4
+declare { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1), <2 x i32>, i32, i32) local_unnamed_addr #4
+declare { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1), ptr addrspace(2), <2 x float>, i1, <2 x i32>, i1, float, float, i32) local_unnamed_addr #4
+declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
+
+attributes #0 = { convergent mustprogress nounwind }
+attributes #1 = { noinline nounwind }
+attributes #2 = { mustprogress nofree nounwind readnone willreturn }
+attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
+attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
+
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25}
+!air.fragment = !{!30}
+
+!1 = !{ptr @rowMath, !2, !3}
+!2 = !{}
+!3 = !{!4, !9}
+!4 = !{i32 0, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"float", !"air.arg_name", !"d"}
+!9 = !{i32 1, !"air.thread_position_in_grid", !"air.arg_type_name", !"uint", !"air.arg_name", !"gid"}
+!5 = !{ptr @rowSincos, !2, !3}
+!6 = !{ptr @rowDistance, !2, !3}
+!7 = !{ptr @rowRateMap, !2, !8}
+!8 = !{!4, !11, !12}
+!11 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read", !"air.address_space", i32 2, !"air.arg_type_size", i32 16, !"air.arg_type_align_size", i32 8, !"air.arg_type_name", !"rasterization_rate_map_data", !"air.arg_name", !"rrm"}
+!12 = !{i32 2, !"air.thread_position_in_grid", !"air.arg_type_name", !"uint", !"air.arg_name", !"gid"}
+!10 = !{ptr @rowGatherCompare, !2, !13}
+!13 = !{!15, !16, !17, !18}
+!15 = !{i32 0, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.sample", !"air.arg_type_name", !"depth2d<float, sample>", !"air.arg_name", !"t"}
+!16 = !{i32 1, !"air.sampler", !"air.location_index", i32 0, i32 1, !"air.arg_type_name", !"sampler", !"air.arg_name", !"s"}
+!17 = !{i32 2, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 16, !"air.arg_type_align_size", i32 16, !"air.arg_type_name", !"float4", !"air.arg_name", !"o"}
+!18 = !{i32 3, !"air.thread_position_in_grid", !"air.arg_type_name", !"uint", !"air.arg_name", !"gid"}
+!14 = !{ptr @rowReadDepth, !2, !19}
+!19 = !{!40, !41, !42, !43, !44}
+!40 = !{i32 0, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.read", !"air.arg_type_name", !"depth2d<float, read>", !"air.arg_name", !"d"}
+!41 = !{i32 1, !"air.texture", !"air.location_index", i32 1, i32 1, !"air.read", !"air.arg_type_name", !"depth2d_array<float, read>", !"air.arg_name", !"da"}
+!42 = !{i32 2, !"air.texture", !"air.location_index", i32 2, i32 1, !"air.read", !"air.arg_type_name", !"depth2d_ms<float, read>", !"air.arg_name", !"dm"}
+!43 = !{i32 3, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"float", !"air.arg_name", !"o"}
+!44 = !{i32 4, !"air.thread_position_in_grid", !"air.arg_type_name", !"uint2", !"air.arg_name", !"gid"}
+!20 = !{ptr @rowEmptyAsm, !2, !3}
+!21 = !{ptr @rowMemset, !2, !3}
+!22 = !{ptr @rowHelperBuffer, !2, !23}
+!23 = !{!4, !24, !12}
+!24 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"float", !"air.arg_name", !"b"}
+!25 = !{ptr @rowTextureArray, !2, !26}
+!26 = !{!27, !28, !12}
+!27 = !{i32 0, !"air.texture", !"air.location_index", i32 0, i32 4, !"air.read", !"air.arg_type_name", !"array<texture2d<float, read>, 4>", !"air.arg_name", !"ts"}
+!28 = !{i32 1, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 16, !"air.arg_type_align_size", i32 16, !"air.arg_type_name", !"float4", !"air.arg_name", !"o"}
+!30 = !{ptr @rowBranchSample, !31, !32}
+!31 = !{!33}
+!33 = !{!"air.render_target", i32 0, i32 0, !"air.arg_type_name", !"float4"}
+!32 = !{!34, !35, !36, !37}
+!34 = !{i32 0, !"air.position", !"air.center", !"air.no_perspective", !"air.arg_type_name", !"float4", !"air.arg_name", !"pos"}
+!35 = !{i32 1, !"air.fragment_input", !"generated(2uvDv2_f)", !"air.center", !"air.perspective", !"air.arg_type_name", !"float2", !"air.arg_name", !"uv"}
+!36 = !{i32 2, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.sample", !"air.arg_type_name", !"texture2d<float, sample>", !"air.arg_name", !"t"}
+!37 = !{i32 3, !"air.sampler", !"air.location_index", i32 0, i32 1, !"air.arg_type_name", !"sampler", !"air.arg_name", !"s"}

@@ -47,6 +47,12 @@ static const ulp_case ULP_CASES[] = {
   {"tanh", 1, {{"|x|<=1", -1, 1, DOM_LOG}, {"|x|<=20", -20, 20, DOM_LIN}}},
   {"fract", 1, {{"|x|<=2^20", -1048576, 1048576, DOM_LOG}}},
   {"fmod", 2, {{"|a| in [2^-20,2^20]", -1048576, 1048576, DOM_LOG}}, {"|b| in [2^-10,2^10]", -1024, 1024, DOM_LOG}},
+  {"sinpi", 1, {{"|x|<=1", -1, 1, DOM_LOG}, {"|x|<=2^16 lin", -65536, 65536, DOM_LIN}, {"|x|<=2^30", -1.07e9, 1.07e9, DOM_LOG}}},
+  {"cospi", 1, {{"|x|<=1", -1, 1, DOM_LOG}, {"|x|<=2^16 lin", -65536, 65536, DOM_LIN}, {"|x|<=2^30", -1.07e9, 1.07e9, DOM_LOG}}},
+  {"tanpi", 1, {{"|x|<=1/2", -0.5, 0.5, DOM_LOG}, {"|x|<=2^16 lin", -65536, 65536, DOM_LIN}}},
+  {"asinh", 1, {{"|x|<=1", -1, 1, DOM_LOG}, {"|x|<=2^60", -1.15e18, 1.15e18, DOM_LOG}}},
+  {"acosh", 1, {{"[1,2]", 1, 2, DOM_LIN}, {"[1,2^60]", 1, 1.15e18, DOM_LOG}}},
+  {"atanh", 1, {{"|x|<1", -0.99999994, 0.99999994, DOM_LOG}, {"[0.5,1)", 0.5, 0.99999994, DOM_LIN}}},
 };
 #define ULP_NCASES (sizeof ULP_CASES / sizeof ULP_CASES[0])
 
@@ -127,6 +133,19 @@ static void ulp_inputs(const ulp_case *c, int is_half, uint32_t n, float *d, uin
 }
 
 /* ---- references in double (glibc's double functions are within 1 ulp of double: 2^-29 ulp of float) ---- */
+/* sin(pi a), cos(pi a): a = n + r with n the nearest integer and r in [-1/2, 1/2] (both exact), so that pi*r keeps its
+ * relative accuracy; cos near r = +-1/2 as sin(pi (1/2 - |r|)) (exact difference), where cos(pi*r) would lose it */
+static double ulp_pi_split(double a, double *r) { double n = nearbyint(a); *r = a - n; return fmod(fabs(n), 2.0); }
+static double ulp_sinpi(double a) {
+  double r, odd = ulp_pi_split(a, &r), v = sin(M_PI * r);
+  if (v == 0) return a < 0 ? -0.0 : 0.0;
+  return odd ? -v : v;
+}
+static double ulp_cospi(double a) {
+  double r, odd = ulp_pi_split(a, &r), ar = fabs(r);
+  double v = ar <= 0.25 ? cos(M_PI * ar) : sin(M_PI * (0.5 - ar));
+  return odd ? -v : v;
+}
 static double ulp_ref(const char *fn, double a, double b, double c) {
   if (!strcmp(fn, "sin")) return sin(a);
   if (!strcmp(fn, "cos")) return cos(a);
@@ -152,6 +171,12 @@ static double ulp_ref(const char *fn, double a, double b, double c) {
   if (!strcmp(fn, "tanh")) return tanh(a);
   if (!strcmp(fn, "fract")) return fmin(a - floor(a), 0x1.fffffep-1);   /* Metal: clamped below 1 (6.5) */
   if (!strcmp(fn, "fmod")) return fmod(a, b);
+  if (!strcmp(fn, "sinpi")) return ulp_sinpi(a);
+  if (!strcmp(fn, "cospi")) return ulp_cospi(a);
+  if (!strcmp(fn, "tanpi")) return ulp_sinpi(a) / ulp_cospi(a);
+  if (!strcmp(fn, "asinh")) return asinh(a);
+  if (!strcmp(fn, "acosh")) return acosh(a);
+  if (!strcmp(fn, "atanh")) return atanh(a);
   return NAN;
 }
 
@@ -182,8 +207,8 @@ static ulp_bound ulp_bound_of(const char *fn, int is_half, int fast, double a) {
         !strcmp(fn, "fract")) return cr;
     if (!strcmp(fn, "fmod")) return U(0);
     if (!strcmp(fn, "pow") || !strcmp(fn, "powr")) return U(16);
-    if (!strcmp(fn, "tan")) return U(6);
-    if (!strcmp(fn, "atan") || !strcmp(fn, "tanh")) return U(5);
+    if (!strcmp(fn, "tan") || !strcmp(fn, "tanpi")) return U(6);
+    if (!strcmp(fn, "atan") || !strcmp(fn, "tanh") || !strcmp(fn, "atanh")) return U(5);
     if (!strcmp(fn, "atan2")) return U(6);
     return U(4);
   }
@@ -194,6 +219,7 @@ static ulp_bound ulp_bound_of(const char *fn, int is_half, int fast, double a) {
   if (!strcmp(fn, "rsqrt")) return U(2);
   if (!strcmp(fn, "asin") || !strcmp(fn, "acos") || !strcmp(fn, "atan")) return U(5);
   if (!strcmp(fn, "sin") || !strcmp(fn, "cos")) return fabs(a) <= M_PI ? A(ldexp(1, -13)) : none;
+  if (!strcmp(fn, "sinpi") || !strcmp(fn, "cospi")) return fabs(a) <= 1 ? A(ldexp(1, -13)) : none;
   if (!strcmp(fn, "exp") || !strcmp(fn, "exp2")) return U(3 + floor(fabs(2 * a)));
   if (!strcmp(fn, "log")) return (a >= 0.5 && a <= 2) ? A(ldexp(1, -21)) : U(3);
   if (!strcmp(fn, "log2")) return (a >= 0.5 && a <= 2) ? A(ldexp(1, -22)) : U(2);
