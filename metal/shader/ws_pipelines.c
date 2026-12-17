@@ -266,6 +266,7 @@ static int run(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    setenv("NVG_REFUSED_DIR", "0", 0);   /* the sweep lists its refusals itself: no replay records */
     if (argc == 4 && !strcmp(argv[1], "list")) return list(argv[2], argv[3]);
     if ((argc == 7 || argc == 8) && !strcmp(argv[1], "run")) return run(argc, argv);
     fprintf(stderr, "usage: ws_pipelines list <metallib> <dir> | run <lib dir> <templates> <dp templates> <compute layout> <graphics layout> [dump dir] < jobs\n");

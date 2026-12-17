@@ -59,6 +59,7 @@ static void local_of(const char *s, uint32_t l[3]) {
 }
 
 int main(int argc, char **argv) {
+    setenv("NVG_REFUSED_DIR", "0", 0);
     if (argc < 7) { fprintf(stderr, "usage: test_shader <lib dir> <templates> <dp templates> <prefix> stage|pair ...\n"); return 2; }
     char p[1024];
     snprintf(p, sizeof p, "%s/libnvidia-gpucomp.so.620.70.06", argv[1]);
