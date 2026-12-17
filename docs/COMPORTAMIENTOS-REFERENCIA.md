@@ -148,7 +148,7 @@ GL = OpenGL. Prioridad: P0 rompe el escritorio o el login; P1 rompe apps/juegos 
 | C-077 | 2.8 | Juegos | Metal 4 | `MTL4*` | — | — | MTL | no aplica: macOS 26 (=M34) | — |
 | C-078 | 2.8 | Juegos con ray tracing y frame generation | Sin VRAM y caída | `newHeapWithDescriptor:` (`MTLHeapTypeAutomatic` ≥256 MB) | Memoria del heap por trozos según se usa, no toda al crear | Heap de 2 GB con 22 KB dentro: VRAM usada del orden de un trozo | MTL | hecho 5020dfe | P1 |
 | C-079 | 2.8 | Sesiones largas de juego | Congelaciones | Liberar/reusar imágenes | Sin recorrer todas las imágenes vivas (índice) | 100 000 texturas creadas/liberadas: tiempo constante | MTL | NUEVA (comprobar: `nvg_texture.c`) | P2 |
-| C-080 | 2.8 | — | Copia rechazada | `copyFromTexture:…toTexture:…` entre formatos de igual tamaño de texel | Copiar, como Metal permite | RGBA8 → R32Uint: bytes iguales | MTL | NUEVA (comprobar: `nvg_texture_blit.c`) | P2 |
+| C-080 | 2.8 | — | Copia rechazada | `copyFromTexture:…toTexture:…` entre formatos de igual tamaño de texel | Copiar, como Metal permite | RGBA8 → R32Uint: bytes iguales | MTL | comprobado: ya funcionaba test_textures copy_formats (95cb1fe) | P2 |
 | C-081 | 2.8 | — | Dibujo perdido | Attachment con orden de canales distinto del pipeline (BGRA en RGBA) | Dibujar como en GPUs Apple | Pipeline RGBA8 sobre textura BGRA8: colores correctos | MTL | hecho ce69c5e | P1 |
 | C-082 | 2.8 / 2.7 / 1.1 | — | Recursos liberados con trabajo en vuelo | Heaps, `useHeap:`, conjuntos de residencia | Vivos hasta que la GPU termina | Liberar tras commit: sin fallo de página | MTL | =M30, M2 | P2 |
 | C-083 | 2.8 | — | CPU por draw | Encoders paralelos, `gpuAddress` | Sin cerrojo cuando ya se conoce | — | MTL | NUEVA (rendimiento) | P3 |
@@ -241,7 +241,7 @@ GL = OpenGL. Prioridad: P0 rompe el escritorio o el login; P1 rompe apps/juegos 
 | C-170 | 1.15 / 1.14.2 | — | Falta 165 Hz; login negro en alta tasa | Modos | — | — | FBR | NUEVA (comprobar) | P2 |
 | C-171 | 1.15 / 1.14.x | Chrome, Edge, Electron, Firefox | GPU apagada dentro del sandbox | Plugin dentro del sandbox de GPU | Funciona en sandbox | WebGL con sandbox activo | MTL | hecho en parte (WEBGL: Firefox OK) | P1 |
 | C-172 | 1.15 | Fotos | Líneas verdes al escalar | `VTPixelTransferSession` | Escalado correcto | Escalar NV12 a mitad: sin líneas | VID | NUEVA | P2 |
-| C-173 | 1.14.5 | Chromium WebGL | WebGL apagado | Consulta de memoria bloqueada por el sandbox | Respuesta sin acceso privilegiado | `recommendedMaxWorkingSetSize` en sandbox ≠ 0 | MTL | NUEVA (comprobar) | P2 |
+| C-173 | 1.14.5 | Chromium WebGL | WebGL apagado | Consulta de memoria bloqueada por el sandbox | Respuesta sin acceso privilegiado | `recommendedMaxWorkingSetSize` en sandbox ≠ 0 | MTL | comprobado por lectura: recommendedMaxWorkingSetSize = nvg_device_working_set (presupuesto de Vulkan, sin IOKit privilegiado); en sandbox: falta GPU | P2 |
 | C-174 | 1.14.2 | SecurityAgent, Installer | Caídas | — | — | — | ACC | =A5 | P1 |
 | C-175 | 1.14.2 | Safari, análisis de fotos | Salen en una comprobación de GPU | Propiedades del device | Respuestas completas | Volcado de propiedades: ninguna nil | MTL | comprobado por lectura (name, architecture, counterSets no nil); sonda nvgmetal_reflect b46278a, falta GPU | P1 |
 | C-176 | 1.14.0 | — | Pantalla en DPMS no se apaga | DPMS | Apagar de verdad | — | FBR | =F19 | P2 |
