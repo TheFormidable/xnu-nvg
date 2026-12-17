@@ -62,6 +62,9 @@ struct nvg_shader_stage {
     char *error;                       /* on any error: what failed */
 };
 void nvg_shader_stage_free(struct nvg_shader_stage *st);
+/* a function the caller's own air2nvvm call refused (the frontal's reflection): kept for replay as nvg_shader keeps the
+ * stages it refuses (NVG_REFUSED_DIR, tools/refused_shaders.sh); what names the record's stage */
+void nvg_shader_keep_refused(const void *air, size_t air_len, int argc, const char *const *argv, const char *what, const char *error);
 /* stage.use: the descriptor banks the kernel binds past the address table (from its reflection's resources and each
  * binding's descriptor kind in the compute layout), one bit for a binding whose bank no export has shown, and in the
  * high half the compiler's bank-0 extent in 16-byte units (nvg_s3_compile_info) */

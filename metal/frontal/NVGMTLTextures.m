@@ -10,6 +10,7 @@
 #import "NVGMTLArguments.h"   /* nvgImportBytesNoCopy */
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
+#include "nvg_shader.h"   /* nvg_shader_keep_refused */
 #include "nvg_texture_fmt.h"
 #import <IOSurface/IOSurface.h>
 
@@ -1098,6 +1099,7 @@ static NVGMTLStaticSamplers *static_samplers(NVGMTLDevice *device, NVGMTLFunctio
     struct air2nvvm_out o;
     int r = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);
     if (r != AIR2NVVM_OK || !o.reflect) {
+        nvg_shader_keep_refused(f.air.bytes, f.air.length, argc, argv, "reflection", o.error ? o.error : "no reflection");
         if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: air2nvvm: %s", f.name, o.error ? o.error : "no reflection");
         air2nvvm_out_free(&o);
         return nil;

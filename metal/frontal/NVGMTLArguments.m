@@ -15,6 +15,7 @@
 #include "nvg_args.h"
 #include "nvg_sealed.h"   /* the copy-once rule for no-copy ranges */
 #include "air2nvvm_api.h"
+#include "nvg_shader.h"   /* nvg_shader_keep_refused */
 
 /* each kind of refusal logged once per process (an app may call it every frame) */
 static void log_once(const char *what, NSString *detail)
@@ -277,6 +278,7 @@ static NVGMTLReflectBox *reflect(NVGMTLFunction *f, NSString **why)
     struct air2nvvm_out o;
     int rr = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);
     if (rr != AIR2NVVM_OK || !o.reflect) {
+        nvg_shader_keep_refused(f.air.bytes, f.air.length, argc, argv, "reflection", o.error ? o.error : "no reflection");
         *why = [NSString stringWithFormat:@"air2nvvm: %s", o.error ? o.error : "no reflection"];
         air2nvvm_out_free(&o);
         return nil;

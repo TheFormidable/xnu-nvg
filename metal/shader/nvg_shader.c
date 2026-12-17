@@ -303,8 +303,7 @@ static void from_entry(struct nvg_shader_stage *out, struct nvg_sc_entry *e) {
  * and <key>.job (stage, air2nvvm's options, the pipeline-state keys, the error). tools/replay_refused.sh replays them
  * with air2nvvm in the cloud, so a refusal an app hit at run time joins the sweep. At most 512 records. */
 struct stage_capture { int n, stage, gstage, have; const char *sname; const char *a[66]; struct nvg_glvc_state gs; };
-static void refused_capture(const struct nvg_shader *s, const struct nvg_shader_fn *fn, const struct stage_capture *cp, int r,
-                            const char *error) {
+static void refused_capture(const struct nvg_shader_fn *fn, const struct stage_capture *cp, int r, const char *error) {
     if (!cp->have || r == NVG_SHADER_OK || r == NVG_SHADER_NO_MEMORY || r == NVG_SHADER_ARCHIVE_MISS || !fn->air || !fn->air_len) return;
     const char *env = getenv("NVG_REFUSED_DIR");
     if (env && (!*env || !strcmp(env, "0"))) return;
@@ -320,7 +319,20 @@ static void refused_capture(const struct nvg_shader *s, const struct nvg_shader_
     }
     mkdir(dir, 0755);
     uint8_t key[32];
-    stage_key(s, cp->stage, cp->gstage, &cp->gs, cp->n, cp->a, fn->air, fn->air_len, key);
+    {   /* the record's name: the stage, its options and its module (the bundle's template paths left out) */
+        struct nvg_sha256 h;
+        nvg_sha256_init(&h);
+        nvg_sha256_field(&h, "nvg_shader refused 1", 20);
+        nvg_sha256_field(&h, cp->sname, strlen(cp->sname));
+        nvg_sha256_u32(&h, (uint32_t)cp->gstage);
+        nvg_sha256_field(&h, &cp->gs, sizeof cp->gs);
+        for (int i = 0; i < cp->n; i++) {
+            nvg_sha256_field(&h, cp->a[i], strlen(cp->a[i]));
+            if ((!strcmp(cp->a[i], "--templates") || !strcmp(cp->a[i], "--dp-templates")) && i + 1 < cp->n) i++;
+        }
+        nvg_sha256_field(&h, fn->air, fn->air_len);
+        nvg_sha256_final(&h, key);
+    }
     char hex[65]; for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", key[i]);
     char path[1300];
     snprintf(path, sizeof path, "%s/%s.job", dir, hex);
@@ -353,13 +365,22 @@ static void refused_capture(const struct nvg_shader *s, const struct nvg_shader_
     fclose(f);
 }
 
+void nvg_shader_keep_refused(const void *air, size_t air_len, int argc, const char *const *argv, const char *what, const char *error) {
+    struct stage_capture cp;
+    memset(&cp, 0, sizeof cp);
+    if (argc < 0 || argc > 66) return;
+    struct nvg_shader_fn fn = { air, air_len, NULL, { 0, 0, 0 }, 0, NULL };
+    cp.n = argc; cp.have = 1; cp.sname = what ? what : "reflection";
+    for (int i = 0; i < argc; i++) cp.a[i] = argv[i];
+    refused_capture(&fn, &cp, NVG_SHADER_REFUSED, error);
+}
 static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                       const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out, struct stage_capture *cp);
 int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                           const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out) {
     struct stage_capture cp; cp.have = 0;
     int r = stage_nvuc(s, fn, stage, rs, reads, link, out, &cp);
-    if (r) refused_capture(s, fn, &cp, r, out->error);
+    if (r) refused_capture(fn, &cp, r, out->error);
     return r;
 }
 static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
@@ -577,7 +598,7 @@ static int function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, i
             memset(&cp, 0, sizeof cp);
             cp.n = n; cp.stage = AIR2NVVM_KERNEL; cp.have = 1; cp.sname = graphics ? "info-graphics" : "info";
             for (int i = 0; i < n; i++) cp.a[i] = a[i];
-            refused_capture(s, fn, &cp, res, why);
+            refused_capture(fn, &cp, res, why);
         }
         if (error) *error = why; else free(why);
         return res;
