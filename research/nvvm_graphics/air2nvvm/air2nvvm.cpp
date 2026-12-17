@@ -2126,6 +2126,47 @@ struct Lower {
       }
       return rt->getScalarType()->isFloatTy() ? r : B.CreateFPTrunc(r, rt);
     }
+    // MTLPixelFormatRGB10A2Unorm's word: r bits 0..9, g 10..19, b 20..29, a 30..31
+    if (f.starts_with("unorm.rgb10a2.") || f.starts_with("unorm10a2.")) {
+      static const unsigned shift[4] = {0, 10, 20, 30}, mask[4] = {1023, 1023, 1023, 3};
+      if (pk) {
+        Value *acc = nullptr;
+        for (unsigned k = 0; k < 4; ++k) {
+          Value *c = B.CreateExtractElement(x, k);
+          if (!c->getType()->isFloatTy()) c = B.CreateFPExt(c, X.f32());
+          c = B.CreateUnaryIntrinsic(Intrinsic::rint, B.CreateFMul(clampf(c, 0, 1), fconst(mask[k])));
+          Value *u = B.CreateShl(B.CreateFPToUI(c, X.i32()), shift[k]);
+          acc = acc ? B.CreateOr(acc, u) : u;
+        }
+        return B.CreateZExtOrTrunc(acc, rt);
+      }
+      Value *w = B.CreateZExtOrTrunc(x, X.i32()), *r = UndefValue::get(FixedVectorType::get(X.f32(), 4));
+      for (unsigned k = 0; k < 4; ++k) {
+        Value *c = B.CreateUIToFP(B.CreateAnd(B.CreateLShr(w, shift[k]), mask[k]), X.f32());
+        r = B.CreateInsertElement(r, B.CreateFDiv(c, fconst(mask[k])), k);
+      }
+      return rt->getScalarType()->isFloatTy() ? r : B.CreateFPTrunc(r, rt);
+    }
+    // MTLPixelFormatRG11B10Float: r bits 0..10 and g 11..21 (5-bit exponent, 6-bit mantissa), b 22..31 (5 / 5), no
+    // sign: each is a half with its low mantissa bits zero, so the exact value is that half
+    if (!pk && (f.starts_with("unorm.rg11b10f.") || f.starts_with("rg11b10f."))) {
+      static const unsigned shift[3] = {0, 11, 22}, mask[3] = {0x7ff, 0x7ff, 0x3ff}, up[3] = {4, 4, 5};
+      Value *w = B.CreateZExtOrTrunc(x, X.i32()), *r = UndefValue::get(FixedVectorType::get(X.f32(), 3));
+      for (unsigned k = 0; k < 3; ++k) {
+        Value *h = B.CreateShl(B.CreateAnd(B.CreateLShr(w, shift[k]), mask[k]), up[k]);
+        r = B.CreateInsertElement(r, B.CreateFPExt(B.CreateBitCast(B.CreateTrunc(h, B.getInt16Ty()), B.getHalfTy()), X.f32()), k);
+      }
+      return rt->getScalarType()->isFloatTy() ? r : B.CreateFPTrunc(r, rt);
+    }
+    // MTLPixelFormatRGB9E5Float: mantissas r bits 0..8, g 9..17, b 18..26, shared exponent 27..31 (bias 15), no
+    // implicit one: m * 2^(e - 24), exact in a float (2^(e - 24) is the normal float with exponent field e + 103)
+    if (!pk && (f.starts_with("unorm.rgb9e5.") || f.starts_with("rgb9e5."))) {
+      Value *w = B.CreateZExtOrTrunc(x, X.i32()), *r = UndefValue::get(FixedVectorType::get(X.f32(), 3));
+      Value *e = B.CreateBitCast(B.CreateShl(B.CreateAdd(B.CreateLShr(w, 27), B.getInt32(103)), 23), X.f32());
+      for (unsigned k = 0; k < 3; ++k)
+        r = B.CreateInsertElement(r, B.CreateFMul(B.CreateUIToFP(B.CreateAnd(B.CreateLShr(w, 9 * k), 511), X.f32()), e), k);
+      return rt->getScalarType()->isFloatTy() ? r : B.CreateFPTrunc(r, rt);
+    }
     for (auto &m : fmts) {
       if (!f.starts_with(m.name)) continue;
       double scale = m.snorm ? (1u << (m.bits - 1)) - 1 : (1u << m.bits) - 1;

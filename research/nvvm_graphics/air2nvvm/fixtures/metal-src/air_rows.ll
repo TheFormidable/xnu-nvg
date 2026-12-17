@@ -303,6 +303,32 @@ define void @rowSimdRotate(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i3
   ret void
 }
 
+; ---- AIR-017: unpack rgb10a2 / rg11b10f / rgb9e5, pack rgb10a2 [inferred: air.(un)pack.unorm.<format>.<float type>,
+; as unorm.rgb565]; checked on the CPU by air_rows_pack.c (cpu_exec.py) over 2^32 / 509 words and the edge words ----
+define void @rowPack(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %i = zext i32 %2 to i64
+  %p = getelementptr inbounds i32, ptr addrspace(1) %0, i64 %i
+  %w = load i32, ptr addrspace(1) %p, align 4
+  %u = tail call <4 x float> @air.unpack.unorm.rgb10a2.v4f32(i32 %w)
+  %k = tail call i32 @air.pack.unorm.rgb10a2.v4f32(<4 x float> %u)
+  store i32 %k, ptr addrspace(1) %p, align 4
+  %f = tail call <3 x float> @air.unpack.unorm.rg11b10f.v3f32(i32 %w)
+  %g = tail call <3 x float> @air.unpack.unorm.rgb9e5.v3f32(i32 %w)
+  %h = tail call <3 x half> @air.unpack.unorm.rg11b10f.v3f16(i32 %w)
+  %o = mul nuw i64 %i, 12
+  %q0 = getelementptr inbounds float, ptr addrspace(1) %1, i64 %o
+  store <4 x float> %u, ptr addrspace(1) %q0, align 4
+  %q1 = getelementptr inbounds float, ptr addrspace(1) %q0, i64 4
+  store <3 x float> %f, ptr addrspace(1) %q1, align 4
+  %q2 = getelementptr inbounds float, ptr addrspace(1) %q0, i64 7
+  store <3 x float> %g, ptr addrspace(1) %q2, align 4
+  %h0 = extractelement <3 x half> %h, i64 2
+  %hf = fpext half %h0 to float
+  %q3 = getelementptr inbounds float, ptr addrspace(1) %q0, i64 10
+  store float %hf, ptr addrspace(1) %q3, align 4
+  ret void
+}
+
 declare float @air.sinpi.f32(float) local_unnamed_addr #2
 declare float @air.cospi.f32(float) local_unnamed_addr #2
 declare float @air.tanpi.f32(float) local_unnamed_addr #2
@@ -346,6 +372,11 @@ declare float @air.quad_shuffle_and_fill_down.f32(float, float, i16, i16) local_
 declare float @air.quad_shuffle_and_fill_up.f32(float, float, i16) local_unnamed_addr #4
 declare <4 x half> @air.simd_shuffle_and_fill_down.v4f16(<4 x half>, <4 x half>, i16, i16) local_unnamed_addr #4
 declare i32 @air.simd_shuffle_rotate_down.u.i32(i32, i32) local_unnamed_addr #4
+declare <4 x float> @air.unpack.unorm.rgb10a2.v4f32(i32) local_unnamed_addr #2
+declare i32 @air.pack.unorm.rgb10a2.v4f32(<4 x float>) local_unnamed_addr #2
+declare <3 x float> @air.unpack.unorm.rg11b10f.v3f32(i32) local_unnamed_addr #2
+declare <3 x float> @air.unpack.unorm.rgb9e5.v3f32(i32) local_unnamed_addr #2
+declare <3 x half> @air.unpack.unorm.rg11b10f.v3f16(i32) local_unnamed_addr #2
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -354,7 +385,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -410,3 +441,7 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !59 = !{!4, !9, !60}
 !60 = !{i32 2, !"air.quadgroups_per_threadgroup", !"air.arg_type_name", !"uint", !"air.arg_name", !"nq"}
 !61 = !{ptr @rowSimdRotate, !2, !3}
+!62 = !{ptr @rowPack, !2, !63}
+!63 = !{!64, !65, !12}
+!64 = !{i32 0, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"w"}
+!65 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"float", !"air.arg_name", !"o"}
