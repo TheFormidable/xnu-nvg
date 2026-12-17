@@ -1139,6 +1139,22 @@ uint32_t nvg_reflect_texture_type(const char *t)
     }
     return UINT32_MAX;
 }
+uint32_t nvg_reflect_texture_data_type(const char *t)
+{
+    static const struct { const char *name; uint32_t type; } ct[] = {   /* MTLDataType */
+        { "float", 3 }, { "half", 16 }, { "uint", 33 }, { "int", 29 }, { "ushort", 41 }, { "short", 37 } };
+    if (nvg_reflect_texture_type(t) == UINT32_MAX) return 0;
+    const char *a = strchr(t, '<');
+    if (!a) return 0;
+    a++;
+    while (*a == ' ') a++;
+    for (unsigned i = 0; i < sizeof ct / sizeof ct[0]; i++) {
+        size_t n = strlen(ct[i].name);
+        if (!strncmp(a, ct[i].name, n) && (a[n] == ',' || a[n] == '>' || a[n] == ' ')) return ct[i].type;
+    }
+    return 0;
+}
+int nvg_reflect_texture_is_depth(const char *t) { return t && !strncmp(t, "depth", 5) && nvg_reflect_texture_type(t) != UINT32_MAX; }
 static uint32_t kind_of(const char *k)
 {
     return !strcmp(k, "buffer") ? NVG_ARG_BUFFER : !strcmp(k, "threadgroup") ? NVG_ARG_THREADGROUP : !strcmp(k, "texture") ? NVG_ARG_TEXTURE

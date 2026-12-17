@@ -194,6 +194,10 @@ void nvg_reflect_free(struct nvg_reflect *r);
 uint32_t nvg_reflect_data_type(const char *type_name);
 /* MTLTextureType of an AIR texture spelling ("texture2d<float, sample>", "depthcube_array<float>"); UINT32_MAX when none */
 uint32_t nvg_reflect_texture_type(const char *type_name);
+/* MTLDataType of a texture's components ("depth2d<float>" Float, "texture2d<half, sample>" Half): textureDataType; 0 when none */
+uint32_t nvg_reflect_texture_data_type(const char *type_name);
+/* 1 for a depth texture spelling (depth2d, depthcube, ...): isDepthTexture */
+int nvg_reflect_texture_is_depth(const char *type_name);
 /* The layout an encoder of argument buffer [[buffer(index)]] has, from its members as the compiler placed them
  * (newArgumentEncoderWithBufferIndex:). NULL with the reason when the function has no such argument buffer or the
  * reflection has no "arguments". Free with free(). */
