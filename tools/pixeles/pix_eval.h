@@ -3,7 +3,7 @@
  *   estatico  un patrón fijo (Vista Previa): en cada captura el patrón con el código esperado y la paleta bien, sin parpadeo
  *   animado   N paneles con código que avanza (Firefox, QuickTime): cada panel visible, código válido (sin cuadro mezclado),
  *             paleta bien y código que avanza (sin contenido viejo)
- *   juego     escena animada sin patrón (Angry Birds): ninguna captura negra o plana, y algo se mueve
+ *   juego     escena animada sin patrón (Angry Birds): ninguna captura negra o plana
  *   app       app sin patrón (Ajedrez, TextEdit): ni negra ni plana, y sin parpadeo entre capturas de una escena quieta */
 #ifndef PIX_EVAL_H
 #define PIX_EVAL_H
