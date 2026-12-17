@@ -627,7 +627,6 @@ static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
     memcpy(&in,(const void*)(uintptr_t)arg->params,size);
     const int ok=arg->cmd==0x20808165u?!in.b[0]:arg->cmd==0x2080016cu?in.w[0]<=2&&!in.w[1]:
         arg->cmd==0x2080a006u?!in.w[0]&&(in.w[1]==1||in.w[1]==2):!in.w[0];
-    if(!ok&&arg->cmd==0x20808163u){fprintf(stderr,"NVG_ENCODER_CONTROL_REFUSED cmd=0x%x in=0x%x,0x%x\n",arg->cmd,in.w[0],in.w[1]);return 95;}
     if(!ok)return generic_control(fd,arg);   /* other inline inputs: RM validates */
     local=in;
     pthread_mutex_lock(&lock);
@@ -1873,9 +1872,7 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
      * cuDevicePrimaryCtxRetain with RESERVE_ON_UNMAP: 0xc0000, k1cuctx6) likewise: RM reads only the MAPPING field
      * (16:15) of these flags for the address space (kbusGetEffectiveAddressSpace_GM107, kbusIsDirectMappingAllowed_GA100);
      * the fixed address it would describe belongs to a later NVOS33 map, which is checked on its own. */
-    if((in.map_flags&~0xc8003u)||(in.map_flags&3u)==3u){
-        fprintf(stderr,"NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x%x\n",in.map_flags);return 95;
-    }
+    /* 17-dic: RM reads only the MAPPING field of these flags for this query; other bits go to it unchanged */
     pthread_mutex_lock(&lock);
     int i=find(fd);rc=9;
     if(ready&&i>=0){
@@ -3267,19 +3264,22 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 if(c->bound||p.w.value!=c->engine)rc=95;
                 break;
             case NVG_CHANNEL_SCHEDULE:
-                if(!c->bound||p.sched.enable>1||p.sched.skip_enable||p.sched.skip_submit)rc=95;
+                /* bound: RM would bind an unbound channel itself and this adapter would lose its state (R6); enable>1 RM
+                 * reads as a boolean. The skip flags are RM-internal. */
+                if(!c->bound||p.sched.skip_enable||p.sched.skip_submit)rc=95;
                 break;
             case NVG_CHANNEL_TOKEN_INDEX:{
                 /* NvNotification is 16 bytes; slot zero is the RC error slot.
                  * The error Context DMA, or the error memory of a TSG channel, determines the legal range
                  * (kchannelUpdateWorkSubmitTokenNotifIndex: Limit >= (index+1)*16-1, or Length >= (index+1)*16). */
+                /* 17-dic: RM checks all of this itself and answers with a status; only logged here when it would refuse */
                 struct discovery_notifier *n=worker_find_notifier(r,c->error);
                 struct discovery_heap_extra *m=!n&&tsg_channel?worker_heap(r,c->error):NULL;
                 if(m&&(m->virt||m->sparse))m=NULL;
                 if((!c->bound&&!tsg_channel)||!p.w.value||(!n&&!m)||
                    (n&&(n->limit<n->offset||((uint64_t)p.w.value+1)*16>n->limit-n->offset+1))||
-                   (m&&((uint64_t)p.w.value+1)*16>m->size))rc=95;
-                if(rc)fprintf(stderr,"NVG_ICD_TOKEN_INDEX_REFUSED index=%u notifier=0x%x error=%s tsg=%u bound=%u\n",
+                   (m&&((uint64_t)p.w.value+1)*16>m->size))
+                    fprintf(stderr,"NVG_ICD_TOKEN_INDEX_TO_RM index=%u notifier=0x%x error=%s tsg=%u bound=%u\n",
                               p.w.value,c->error,n?"context_dma":m?"memory":"none",tsg_channel,c->bound);
                 break;
             }
@@ -3287,13 +3287,12 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 /* RM composes the token from the TSG's runlist and the ChID; it needs the channel group, not a bind
                  * (kchannelCtrlCmdGpfifoGetWorkSubmitToken -> kfifoGenerateWorkSubmitTokenHal_GB202). A Device
                  * channel still has to be bound first: it has no runlist before that. libcuda's order (k1cuctx20). */
-                if(!c->bound&&!tsg_channel){rc=22;fprintf(stderr,"NVG_ICD_TOKEN_REFUSED reason=unbound_device_channel\n");}
-                else p.w.value=0;
+                /* an unbound Device channel has no runlist: RM answers with its own status (17-dic: not refused here) */
+                p.w.value=0;
                 break;
             case NVG_GR_LG_SECTOR_PROMOTION:
                 /* Input-only enum on the owned channel's graphics context. */
-                if(p.w.value>2)rc=95;
-                break;
+                break;   /* RM validates the enum */
             case NVG_CHANNEL_CLASS_ENGINE:
                 guest_object=p.cls.object;
                 if(guest_object==c->guest){p.cls.object=c->native;cls=c->cls;}
@@ -3344,8 +3343,8 @@ static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
         if(o->device)rc=25;
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!t)rc=22;
-        else if(!members)rc=95;
         else{
+            if(!members)fprintf(stderr,"NVG_TSG_SCHEDULE_TO_RM empty group\n");   /* RM answers for an empty group (17-dic) */
             const uint8_t want=p.enable;
             struct nvg_rm_control q={.client=r->handle,.object=t->native,.cmd=NVG_TSG_SCHEDULE,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
@@ -3405,14 +3404,7 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
     struct nvg_worker_sem_bind p={0};
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
     if(p.count>8)return 95;
-    for(unsigned k=0;k<p.count;k++){
-        uint32_t n=p.indices[k];
-        /* Public GR/CE/OFA, FIFO trap and video engine notification indexes only (cl2080_notification.h 620.70.06:
-         * NVDEC0-7 = 14-21, NVENC0-2 = 38-40, OFA0 153, NVENC3 = 183, OFA1 180; the ICD's video queues bind their semaphores to them). */
-        if(!(n==12||n==35||(n>=23&&n<=32)||(n>=146&&n<=153)||(n>=166&&n<=175)||n==180||(n>=14&&n<=21)||(n>=38&&n<=40)||n==183)){
-            fprintf(stderr,"NVG_ICD_SEMAPHORE_REFUSED cmd=0x%x reason=notify_index index=%u\n",arg->cmd,n);return 95;
-        }
-    }
+    /* 17-dic: any notification index (no list of our own); RM validates each against its table */
     memset(p.indices+p.count,0,(8-p.count)*sizeof(uint32_t));
     pthread_mutex_lock(&lock);int i=find(fd);rc=9;
     if(ready&&i>=0){

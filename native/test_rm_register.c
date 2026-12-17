@@ -588,7 +588,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             for(unsigned k=0;k<g->count&&k<NVG_GRMGR_FS_MAX;k++){uint16_t t=g->q[k].type;int gpc=t==2||t==3||t==4||t==10;
                 if((t!=1&&t!=6&&t!=11&&!gpc)||(gpc&&g->q[k].data[0]>=32))bad=1;}}
         if(q->cmd==0x20808159u&&q->size==332){const uint32_t *w=(void*)(uintptr_t)q->params;for(unsigned k=0;k<83;k++)if(w[k]!=(k==0?2u:k==1?0x0cu:k==3?0x25u:0u))bad=1;}
-        if((q->cmd==0x20808165u&&q->size==1)||(q->cmd==0x20808164u&&q->size==4)||((q->cmd==0x2080016cu||q->cmd==0x2080a006u)&&q->size==8)){
+        if((q->cmd==0x20808165u&&q->size==1)||((q->cmd==0x20808164u||q->cmd==0x20808163u)&&q->size==4)||((q->cmd==0x2080016cu||q->cmd==0x2080a006u)&&q->size==8)){
             uint32_t w[2]={0};memcpy(w,(void*)(uintptr_t)q->params,q->size);const unsigned char b0=*(unsigned char*)(uintptr_t)q->params;
             bad=q->cmd==0x20808165u?b0!=0:q->cmd==0x2080016cu?!(w[0]<=2&&!w[1]):q->cmd==0x2080a006u?!(!w[0]&&(w[1]==1||w[1]==2)):w[0]!=0;}
         if(bad){assert(q->object==0x789a);rm_r11_calls++;q->status=0x1f;return 0;}
@@ -637,7 +637,8 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             p->class_id=p->object-0xbee10000u;p->engine_id=1;p->class_engine=0x123;
         }else{
             struct nvg_channel_control_word *p=(void*)(uintptr_t)q->params;
-            assert(q->size==4&&p->value==(q->cmd==NVG_CHANNEL_TOKEN?0:q->cmd==NVG_CHANNEL_TOKEN_INDEX&&q->object==0xbee04001u?2:1));
+            assert(q->size==4);   /* RM checks the value and answers with a status (17-dic: nothing refused before it) */
+            if(p->value!=(q->cmd==NVG_CHANNEL_TOKEN?0:q->cmd==NVG_CHANNEL_TOKEN_INDEX&&q->object==0xbee04001u?2:1)){q->status=0x1f;return 0;}
             if(q->cmd==NVG_CHANNEL_TOKEN)p->value=0xaabb;
         }
         q->status=0;return 0;
@@ -660,7 +661,8 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     }
     if(q->cmd==0xda0002u||q->cmd==0xda0006u){
         uint32_t *p=(void*)(uintptr_t)q->params;
-        assert(q->client==0x1234&&q->object==0xbee06000u&&q->size==40&&p[0]==0xbee04000u&&p[1]==2&&p[2]==12&&p[3]==35);
+        assert(q->client==0x1234&&q->object==0xbee06000u&&q->size==40&&p[0]==0xbee04000u&&p[1]==2&&p[2]==12);
+        if(p[3]!=35){q->status=0x1f;return 0;}   /* RM checks the notification index (17-dic: no list of ours) */
         if(q->cmd==0xda0002u)sem_binds++;else sem_unbinds++;
         q->status=0;return 0;
     }
@@ -698,7 +700,8 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     }
     if(q->cmd==NVG_GR_LG_SECTOR_PROMOTION){
         const uint32_t *v=(const void*)(uintptr_t)q->params;
-        assert(q->client==0x1234&&q->object==0xbee04000u&&q->size==4&&*v==2);
+        assert(q->client==0x1234&&q->object==0xbee04000u&&q->size==4);
+        if(*v>2){q->status=0x1f;return 0;}
         lg_promotions++;q->status=0;return 0;
     }
     if(q->cmd==NVG_GR_ZCULL_BIND){
@@ -736,7 +739,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_ADDR_SPACE_TYPE){
         assert((q->client==0x1235||q->client==0x1234)&&q->object==q->client&&q->size==12);
         struct nvg_addr_space *a=(void*)(uintptr_t)q->params;
-        assert(a->object==(q->client==0x1235?0xbee01000u:0xbee02000u)&&(!a->map_flags||a->map_flags==0x80002u||a->map_flags==0xc0000u)&&!a->type);a->type=3;q->status=0;return 0;
+        assert(a->object==(q->client==0x1235?0xbee01000u:0xbee02000u)&&!a->type);a->type=3;q->status=0;return 0;
     }
     if(q->cmd==NVG_GSYNC_ATTACHED_IDS){
         assert(q->client==q->object&&q->size==16);
@@ -1277,7 +1280,7 @@ int main(void){
                         cq.cmd=k;cq.size=4;cq.params=(uintptr_t)&lic;
                         assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status);
                         gsp_unterminated=1;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);gsp_unterminated=0;   /* RM refuses the license: the ICD sees it */
-                        unsigned before=queries;lic=1;if(k==0x20808163u)assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==before);else assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);lic=0;
+                        lic=1;assert(!nvg_guest_gpu_info(c,&cq)&&cq.status==0x1f);lic=0;   /* 17-dic: any type reaches RM */
                     }
                     cq.cmd=0x2080016cu;cq.size=8;cq.params=(uintptr_t)cap;
                     assert(!nvg_guest_gpu_info(c,&cq)&&!cq.status&&cap[0]==1&&cap[1]==100);cap[1]=0;
@@ -2289,12 +2292,12 @@ int main(void){
             struct nvg_rm_control aq={.client=b.object,.object=b.object,.cmd=NVG_ADDR_SPACE_TYPE,.params=(uintptr_t)&as,.size=sizeof(as)};
             as.object=0xbee01000u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==22);
             as.object=ua.object;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.object==ua.object&&as.type==3);
-            as.type=0;as.map_flags=0x100002u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);   /* BUS selection is not part of it */
+            as.type=0;as.map_flags=0x100002u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3);   /* 17-dic: every flag reaches RM, which reads only MAPPING */
             as.map_flags=0x80002u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3&&as.map_flags==0x80002u);as.map_flags=0;
             as.type=0;as.map_flags=0xc0000u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3&&as.map_flags==0xc0000u);   /* libcuda: MAP_FIXED|RESERVE_ON_UNMAP */
-            as.type=0;as.map_flags=0x10000u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);   /* MAPPING REFLECTED */
-            as.map_flags=0x20000u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);   /* FIFO_MAPPING */
-            as.map_flags=0x100u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);as.map_flags=0;   /* SKIP_SIZE_CHECK */
+            as.type=0;as.map_flags=0x10000u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3);   /* MAPPING REFLECTED: RM answers */
+            as.type=0;as.map_flags=0x20000u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3);   /* FIFO_MAPPING */
+            as.type=0;as.map_flags=0x100u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3);as.map_flags=0;   /* SKIP_SIZE_CHECK: maps nothing */
             ua.object=0xbeef1001;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ua)&&!ua.status);
             struct nvg_rusd_params ru={.mask=4};
             ua.object=0xbeef1002;ua.cls=NVG_RM_RUSD;ua.params=(uintptr_t)&ru;
@@ -2967,13 +2970,12 @@ int main(void){
                 }
                 {   /* before BIND: a TSG channel's token and notifier index go to RM (k1cuctx20), a Device channel's do not */
                     w.value=0;
-                    if(n)assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==22);
-                    else assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
+                    assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);   /* 17-dic: RM answers for a Device channel too */
                     cq.cmd=NVG_CHANNEL_TOKEN_INDEX;w.value=1;
-                    if(n)assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
+                    if(n){w.value=2;assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);}
                     else{
-                        w.value=0;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);         /* the RC error slot */
-                        w.value=8192;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);      /* past the 128 KiB error memory */
+                        w.value=0;cq.status=0;assert(!nvg_guest_gpu_info(oc,&cq)&&cq.status==0x1f);         /* the RC error slot: RM refuses */
+                        w.value=8192;cq.status=0;assert(!nvg_guest_gpu_info(oc,&cq)&&cq.status==0x1f);      /* past the error memory */
                         w.value=1;assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                     }
                     cq.cmd=NVG_CHANNEL_BIND;w.value=1;
@@ -2982,8 +2984,8 @@ int main(void){
                 struct nvg_channel_schedule sch={.enable=1};cq.cmd=NVG_CHANNEL_SCHEDULE;cq.params=(uintptr_t)&sch;cq.size=3;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 cq.cmd=NVG_CHANNEL_TOKEN_INDEX;cq.params=(uintptr_t)&w;cq.size=4;
-                w.value=0;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
-                w.value=n?256:8192;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
+                w.value=0;cq.status=0;assert(!nvg_guest_gpu_info(oc,&cq)&&cq.status==0x1f);
+                w.value=n?256:8192;cq.status=0;assert(!nvg_guest_gpu_info(oc,&cq)&&cq.status==0x1f);
                 w.value=n?2:1;assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 cq.cmd=NVG_CHANNEL_TOKEN;w.value=0;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
@@ -3001,7 +3003,7 @@ int main(void){
                     ts.enable=0;assert(!nvg_guest_gpu_info(oc,&tq)&&!tq.status&&tsg_schedules==2);
                                         uint32_t sem_bind[10]={channel_a.object,2,12,13};   /* 13: no public notifier */
                     struct nvg_rm_control sbq={.client=oroot.object,.object=sem_a.object,.cmd=0xda0002,.params=(uintptr_t)sem_bind,.size=40};
-                    assert(nvg_guest_gpu_info(oc,&sbq)==-1&&*e==95&&!sem_binds);
+                    assert(!nvg_guest_gpu_info(oc,&sbq)&&sbq.status==0x1f&&!sem_binds);sbq.status=0;
                     sem_bind[3]=35;
                     assert(!nvg_guest_gpu_info(oc,&sbq)&&!sbq.status&&sem_binds==1);
                     struct nvg_zcull_bind zb={.client=oroot.object,.channel=channel_a.object,.va=0x8000000,.mode=3};
@@ -3026,7 +3028,7 @@ int main(void){
                     assert(!nvg_guest_gpu_info(oc,&ztq)&&!ztq.status&&zcull_binds==2);
                     uint32_t promo=3;
                     struct nvg_rm_control lq={.client=oroot.object,.object=channel_a.object,.cmd=NVG_GR_LG_SECTOR_PROMOTION,.params=(uintptr_t)&promo,.size=4};
-                    assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95&&!lg_promotions);
+                    assert(!nvg_guest_gpu_info(oc,&lq)&&lq.status==0x1f&&!lg_promotions);lq.status=0;   /* RM refuses the enum */
                     promo=2;lq.size=8;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95);
                     lq.size=4;lq.object=osa.object;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);
                     lq.object=channel_a.object;assert(!nvg_guest_gpu_info(oc,&lq)&&!lq.status&&lg_promotions==1&&promo==2);
