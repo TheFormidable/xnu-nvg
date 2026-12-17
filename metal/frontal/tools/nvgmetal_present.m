@@ -18,6 +18,8 @@
  *                   signals 300 ms after the commit; the parent reads the surface on the GPU as soon as the child
  *                   committed. The parent's commit must wait for the child's write hold (NVGA SURF_STATE) and read green
  *                   (the surface starts zeroed). Prints how long the commit waited.
+ *   hud-present     a drawable whose -present commits a command buffer and waits for it to be scheduled (Metal's HUD,
+ *                   C-114): the present ends within 3 s
  *   window          a window with a CAMetalLayer on this device presents N frames (default 240) cycling red, green,
  *                   blue and white every 60 frames; each drawable's texture is an IOSurface texture, every 30th frame
  *                   is read back and checked, and the presented handler must report a presentation time for the frames.
@@ -509,6 +511,39 @@ static void xproc(id<MTLDevice> d, id<MTLCommandQueue> q, const char *self, cons
 }
 #pragma clang diagnostic pop
 
+/* C-114: a drawable whose -present does GPU work of its own and waits for it to be scheduled, as Metal's HUD does when it
+ * draws its overlay at present time (MTL_HUD_ENABLED=1). The present must not run where the device's own submissions are
+ * made, or it waits for itself: the frame never shows and the window stays white. */
+@interface NVGProbeHudDrawable : NSObject <MTLDrawable>
+@property (nonatomic, strong) id<MTLCommandQueue> queue;
+@property (atomic) BOOL presented;
+@end
+@implementation NVGProbeHudDrawable
+- (void)present
+{
+    id<MTLCommandBuffer> cb = [self.queue commandBuffer];
+    [cb commit];
+    [cb waitUntilScheduled];
+    self.presented = YES;
+}
+- (void)presentAtTime:(CFTimeInterval)t { (void)t; [self present]; }
+- (void)presentAfterMinimumDuration:(CFTimeInterval)d { (void)d; [self present]; }
+- (void)addPresentedHandler:(MTLDrawablePresentedHandler)block { (void)block; }
+- (CFTimeInterval)presentedTime { return 0; }
+- (NSUInteger)drawableID { return 1; }
+@end
+static void hud_present(id<MTLDevice> d, id<MTLCommandQueue> q)
+{
+    NVGProbeHudDrawable *dr = [NVGProbeHudDrawable new];
+    dr.queue = [d newCommandQueue];
+    id<MTLCommandBuffer> cb = [q commandBuffer];
+    [cb presentDrawable:dr];
+    [cb commit];
+    [cb waitUntilCompleted];
+    for (int i = 0; i < 300 && !dr.presented; i++) usleep(10000);
+    check(dr.presented, @"hud-present: a present that commits and waits for its own command buffer ends (C-114)");
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);   /* a crash must not take the results with it */
@@ -538,6 +573,7 @@ int main(int argc, char **argv)
         surface_tests(d, q);
         formats(d, q);
         xproc(d, q, argv[0], argv[1], svc_name);
+        hud_present(d, q);
         layer_formats(d);
         if (window && frames) window_test(d, q, frames);
         if (failed) printf("NVGMETAL_PRESENT FAIL %d/%d failed\n", failed, checks);
