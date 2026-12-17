@@ -4,7 +4,10 @@
 #include <string.h>
 #include <stdlib.h>
 
+unsigned pix_eval_video_mask;
+
 #define CELLS_MIN (PIX_PAL - 2)     /* margen para un control de la app encima de una celda */
+#define FLAT 0.995                  /* un solo color en casi toda la ventana (un documento en blanco con texto ronda 0,92-0,97) */
 #define FLICKER 0.02                 /* escena quieta: más de un 2 % de píxeles cambiados entre capturas = parpadeo */
 
 static void set(pix_result *r, int ok, const char *fmt, const char *a)
@@ -37,7 +40,7 @@ static int eval_app(const pix_frame *f, int nf, pix_result *r)
     int black = 0, flat = 0, flick = 0; double maxd = 0;
     for (int i = 0; i < nf; i++) {
         if (f[i].st.black > 0.90) black++;
-        if (f[i].st.gray_flat > 0.97) flat++;
+        if (f[i].st.gray_flat > FLAT) flat++;
         if (f[i].diff_prev > maxd) maxd = f[i].diff_prev;
         if (f[i].diff_prev > FLICKER) flick++;
     }
@@ -79,7 +82,7 @@ static int eval_anim(const pix_frame *f, int nf, int panels, pix_result *r, int 
             if (!d) { run = 0; continue; }
             seen++;
             if (!d->code_ok) { badcode++; continue; }
-            if (d->cells_ok < CELLS_MIN) badpal++;
+            if ((pix_eval_video_mask >> p & 1 ? d->cells_loose : d->cells_ok) < CELLS_MIN) badpal++;
             if (d->worst > worst) worst = d->worst;
             if ((long)d->code == prev) { if (++run > maxrun) maxrun = run; }
             else {
@@ -105,7 +108,7 @@ static int eval_game(const pix_frame *f, int nf, pix_result *r)
     int black = 0, flat = 0, moved = 0;
     for (int i = 0; i < nf; i++) {
         if (f[i].st.black > 0.90) black++;
-        if (f[i].st.gray_flat > 0.97) flat++;
+        if (f[i].st.gray_flat > FLAT) flat++;
         if (f[i].diff_prev > 0.001) moved++;
     }
     char b[200];

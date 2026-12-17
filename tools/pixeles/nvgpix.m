@@ -3,15 +3,40 @@
  *   nvgpix ventana NOMBRE|PID             id, ancho y alto de la ventana visible más grande de la app (capa 0)
  *   nvgpix analiza IMG.png [--tol N]      estadísticas y patrones NVG encontrados
  *   nvgpix compara A.png B.png [--tol N]  fracción de píxeles distintos
- *   nvgpix serie MODO DIR [--paneles N] [--esperado HEX] [--comp C] [--fila F] [--etiquetas a,b] [--oro ORO.png]
+ *   nvgpix serie MODO DIR [--paneles N] [--video P,Q] [--esperado HEX] [--comp C] [--fila F] [--etiquetas a,b] [--oro ORO.png]
  *                                         veredicto de DIR/f*.png (orden de nombre) en líneas CHECK de tools/tanda
- * Las imágenes se pasan a RGBA8 sRGB con CoreGraphics (la captura viene en el espacio de la pantalla). */
+ * Se compara en el espacio de color de la captura (el de la pantalla): la paleta esperada se lleva ahí con ColorSync,
+ * porque los colores sRGB fuera de la gama del monitor se recortan al dibujar y no se pueden recuperar. */
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 #include "pix_core.h"
 #include "pix_eval.h"
 
+static uint8_t g_exp[PIX_PAL][3];
+static CGColorSpaceRef g_exp_cs;
+
+/* paleta esperada vista en el espacio de color cs (mismo emparejamiento ColorSync que hace la app al dibujar sRGB) */
+static void expected_for(CGColorSpaceRef cs)
+{
+    if (g_exp_cs && CFEqual(g_exp_cs, cs)) return;
+    if (g_exp_cs) CGColorSpaceRelease(g_exp_cs);
+    g_exp_cs = CGColorSpaceRetain(cs);
+    CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    for (int i = 0; i < PIX_PAL; i++) {
+        uint8_t s[3]; pix_palette(i, s);
+        CGFloat comp[4] = { s[0] / 255.0, s[1] / 255.0, s[2] / 255.0, 1 };
+        CGColorRef c = CGColorCreate(srgb, comp), m = c ? CGColorCreateCopyByMatchingToColorSpace(cs, kCGRenderingIntentDefault, c, NULL) : NULL;
+        const CGFloat *k = m ? CGColorGetComponents(m) : NULL;
+        for (int j = 0; j < 3; j++) { double v = k ? k[j] : comp[j]; g_exp[i][j] = (uint8_t)(v < 0 ? 0 : v > 1 ? 255 : v * 255 + 0.5); }
+        if (m) CGColorRelease(m);
+        if (c) CGColorRelease(c);
+    }
+    CGColorSpaceRelease(srgb);
+    pix_set_expected(g_exp);
+}
+
+/* píxeles en el espacio de color de la propia captura (el de la pantalla), sin pasar por sRGB */
 static uint8_t *load(const char *path, int *w, int *h)
 {
     CFURLRef u = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, strlen(path), false);
@@ -22,7 +47,10 @@ static uint8_t *load(const char *path, int *w, int *h)
     if (!img) return NULL;
     *w = (int)CGImageGetWidth(img); *h = (int)CGImageGetHeight(img);
     uint8_t *px = calloc((size_t)*w * *h, 4);
-    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGColorSpaceRef ics = CGImageGetColorSpace(img), cs;
+    if (ics && CGColorSpaceGetModel(ics) == kCGColorSpaceModelRGB && CGColorSpaceSupportsOutput(ics)) cs = CGColorSpaceRetain(ics);
+    else cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    expected_for(cs);
     CGContextRef cx = CGBitmapContextCreate(px, *w, *h, 8, (size_t)*w * 4, cs, kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
     if (cx) {
         CGContextSetRGBFillColor(cx, 0, 0, 0, 1); CGContextFillRect(cx, CGRectMake(0, 0, *w, *h));
@@ -93,6 +121,9 @@ static int cmd_series(int argc, char **argv)
         else if (!strcmp(argv[i], "--etiquetas")) labels = argv[i + 1];
         else if (!strcmp(argv[i], "--oro")) gold = argv[i + 1];
         else if (!strcmp(argv[i], "--tol")) tol = atoi(argv[i + 1]);
+        else if (!strcmp(argv[i], "--video")) {   /* paneles de vídeo, p. ej. 3 o 0,1 */
+            for (char *s = argv[i + 1]; *s; ) { pix_eval_video_mask |= 1u << (strtol(s, &s, 10) & 31); if (*s == ',') s++; else break; }
+        }
     }
     NSArray *all = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:@(dir) error:nil] sortedArrayUsingSelector:@selector(compare:)];
     NSMutableArray *files = [NSMutableArray array];

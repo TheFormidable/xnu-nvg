@@ -78,15 +78,15 @@ for e in $ESC; do
     FX=$(ls -d /Applications/Firefox*.app 2>/dev/null | head -1); [ -n "$FX" ] || { nolanza firefox GL "Firefox no está en /Applications"; continue; }
     ya=$(pgrep -x firefox)
     open -a "$FX" "file://$R/recursos/pagina.html"; sleep 8
-    captura firefox "$R/firefox" 20 0.1 && "$P" serie animado "$R/firefox" --paneles 4 --fila pixeles-firefox \
+    captura firefox "$R/firefox" 20 0.1 && "$P" serie animado "$R/firefox" --paneles 4 --video 3 --fila pixeles-firefox \
       --etiquetas css:GL,canvas:GL,webgl:GL,video:VID | check || nolanza firefox GL "sin ventana de Firefox"
     [ -z "$ya" ] && salir firefox ;;
   quicktime)
     for v in h264 hevc; do
       open -a "QuickTime Player" "$R/recursos/video_$v.mp4"; sleep 3
       osascript -e 'tell application "QuickTime Player" to play front document' >/dev/null 2>&1 || { nolanza "quicktime-$v" VID "sin permiso de Automatización para QuickTime"; salir "QuickTime Player"; continue; }
-      sleep 0.5
-      captura "QuickTime Player" "$R/quicktime-$v" 20 0.1 && "$P" serie animado "$R/quicktime-$v" --paneles 1 --comp VID --fila "pixeles-quicktime-$v" | check \
+      sleep 3   # los controles de QuickTime tapan la mitad de abajo hasta unos 2 s sin mover el ratón
+      captura "QuickTime Player" "$R/quicktime-$v" 20 0.1 && "$P" serie animado "$R/quicktime-$v" --paneles 1 --video 0 --comp VID --fila "pixeles-quicktime-$v" | check \
         || nolanza "quicktime-$v" VID "sin ventana de QuickTime"
       salir "QuickTime Player"
     done ;;
