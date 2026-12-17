@@ -28,6 +28,7 @@
 }
 - (struct nvg_cmd *)core { return _c; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
+- (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* the encoder's command buffer (C-120: engines ask it) */
 - (id<MTLDevice>)device { return _cb.device; }
 - (MTLDispatchType)dispatchType { return _type; }   /* concurrent runs serially: correct, not faster (yet) */
 - (void)setComputePipelineState:(id<MTLComputePipelineState>)state
@@ -154,6 +155,7 @@ static void set_stride(uint32_t *strides, NSUInteger i, NSUInteger s) { if (i < 
 }
 - (struct nvg_cmd *)core { return _cb.cmd; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
+- (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* the encoder's command buffer (C-120: engines ask it) */
 - (id<MTLDevice>)device { return _cb.device; }
 - (void)copyFromBuffer:(id<MTLBuffer>)src sourceOffset:(NSUInteger)so toBuffer:(id<MTLBuffer>)dst destinationOffset:(NSUInteger)dof
                   size:(NSUInteger)size

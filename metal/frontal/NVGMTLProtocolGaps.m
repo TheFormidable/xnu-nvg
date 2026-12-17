@@ -294,6 +294,7 @@ static void tile_taken(const char *sel)
     return self;
 }
 - (id<MTLDevice>)device { return _blit.device; }
+- (id<MTLCommandBuffer>)commandBuffer { return [(id)_blit commandBuffer]; }   /* C-120 */
 - (NSString *)label { return _blit.label; }
 - (void)setLabel:(NSString *)l { _blit.label = l; }
 - (void)endEncoding { [_blit endEncoding]; }
