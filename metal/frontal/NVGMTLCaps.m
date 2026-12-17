@@ -140,7 +140,7 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 #pragma clang diagnostic pop
 /* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */
 - (BOOL)supportsRasterizationRateMapWithLayerCount:(NSUInteger)n { (void)n; return NO; }
-/* sparse textures: none (no family that has them is claimed, resourceStateCommandEncoder is refused): no tile */
+/* sparse textures: none (no family that has them is claimed, resourceStateCommandEncoder has nothing to map): no tile */
 - (NSUInteger)sparseTileSizeInBytes { return 0; }
 - (NSUInteger)sparseTileSizeInBytesForSparsePageSize:(MTLSparsePageSize)ps { (void)ps; return 0; }
 - (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n

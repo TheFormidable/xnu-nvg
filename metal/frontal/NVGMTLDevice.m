@@ -197,7 +197,8 @@ static void nvg_res_wait(id self, SEL _cmd)
 }
 static void nvg_add_resource_spi(void)
 {
-    static const char *const classes[] = { "NVGMTLTexture", "NVGMTLBuffer", "NVGMTLNoCopyBuffer" };
+    static const char *const classes[] = { "NVGMTLTexture", "NVGMTLBuffer", "NVGMTLNoCopyBuffer", "NVGMTLIndirectCommandBuffer",
+                                           "NVGMTLAccelerationStructure" };
     static const struct { const char *sel, *types; IMP imp; } m[] = {
         { "setResponsibleProcess:", "v20@0:8i16", (IMP)nvg_res_responsible },
         { "setOwnerWithIdentity:", "i20@0:8I16", (IMP)nvg_res_owner },
@@ -885,6 +886,8 @@ static uint32_t storage_of(MTLResourceOptions o)
         for (NSUInteger b = 0; b < 31; b++) {
             MTLBufferLayoutDescriptor *l = sd.layouts[b];
             if (!l.stride && l.stepFunction == MTLStepFunctionConstant) continue;
+            if (l.stride == MTLBufferLayoutStrideDynamic && !refused)   /* the stride is baked into the fetch; the encoder's attributeStride is not fed */
+                refused = [NSString stringWithFormat:@"stage-in buffer layout %lu has a dynamic stride, which the stage-in fetch does not take yet", (unsigned long)b];
             [si appendFormat:@"l:%lu:%lu:%lu:%lu;", (unsigned long)b, (unsigned long)l.stride, (unsigned long)l.stepFunction, (unsigned long)l.stepRate];
         }
         [si appendFormat:@"i:%lu:%lu", (unsigned long)sd.indexBufferIndex, (unsigned long)sd.indexType];

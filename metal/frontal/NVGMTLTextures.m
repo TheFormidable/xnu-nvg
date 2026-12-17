@@ -380,14 +380,14 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
 }
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d { return [self nvgTextureWithDescriptor:d offset:NVG_HEAP_AUTO_OFFSET]; }
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset { return [self nvgTextureWithDescriptor:d offset:offset]; }
+/* acceleration structures: made outside the heap's memory (NVGMTLProtocolGaps.m, the offset variants) */
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithSize:(NSUInteger)size
 {
-    NVGMTLLog("acceleration structures in a heap are not supported (%lu bytes)", (unsigned long)size);
-    return nil;
+    return [(id)self newAccelerationStructureWithSize:size offset:0];
 }
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithDescriptor:(MTLAccelerationStructureDescriptor *)d
 {
-    (void)d; NVGMTLLog("acceleration structures in a heap are not supported"); return nil;
+    return [(id)self newAccelerationStructureWithDescriptor:d offset:0];
 }
 @end
 

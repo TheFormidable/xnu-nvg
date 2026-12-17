@@ -74,6 +74,10 @@ void NVGMTLSetPipelineDescriptor(id pipeline, id desc, MTLPipelineOption options
 {
     objc_setAssociatedObject(pipeline, &kDescKey, @[ [desc copy], @(options) ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
+id NVGMTLPipelineDescriptor(id pipeline)
+{
+    return pipeline ? [objc_getAssociatedObject(pipeline, &kDescKey) firstObject] : nil;
+}
 static id<MTLFunctionHandle> handle_for(id pipeline, int stage, id<MTLFunction> f, const char *what)
 {
     NSArray *a = objc_getAssociatedObject(pipeline, &kTableKey[stage]);
