@@ -267,6 +267,42 @@ int main(void)
         CHECK(nvgfb_mode_add(&P, &c, NV_FALSE) == 1 && nvgfb_mode_add(&P, &e, NV_FALSE) == 1 && P.nmodes == 3);
     }
 
+    /* C-163/C-170: NVKMS lists more modes than the table holds; the large and fast ones listed last (an ultrawide's
+     * native 5120x1440 and a 165 Hz rate) are kept, the smallest give way, and the preferred one is never dropped */
+    {
+        static struct nvgfb_display P;
+        struct NvKmsKapiDisplayMode m;
+        memset(&P, 0, sizeof P);
+        NvU32 i, have_uw = 0, have_165 = 0, have_pref = 0;
+        for (i = 0; i < NVGFB_MAX_MODES + 16; i++) {           /* 640..: one size per entry, all 60 Hz */
+            memset(&m, 0, sizeof m);
+            m.timings.hVisible = 640 + 8 * i; m.timings.vVisible = 480; m.timings.hTotal = m.timings.hVisible + 160;
+            m.timings.vTotal = 525; m.timings.hSyncStart = m.timings.hVisible + 16; m.timings.hSyncEnd = m.timings.hVisible + 112;
+            m.timings.vSyncStart = 490; m.timings.vSyncEnd = 492;
+            m.timings.pixelClockHz = (NvU32)((NvU64)m.timings.hTotal * 525u * 60u);
+            (void)nvgfb_mode_add(&P, &m, i == 0 ? NV_TRUE : NV_FALSE);   /* the smallest is the EDID-preferred */
+        }
+        CHECK(P.nmodes == NVGFB_MAX_MODES);
+        memset(&m, 0, sizeof m);
+        m.timings.hVisible = 5120; m.timings.vVisible = 1440; m.timings.hTotal = 5280; m.timings.vTotal = 1481;
+        m.timings.hSyncStart = 5168; m.timings.hSyncEnd = 5200; m.timings.vSyncStart = 1443; m.timings.vSyncEnd = 1453;
+        m.timings.pixelClockHz = 469185600;                         /* 60 Hz */
+        CHECK(nvgfb_mode_add(&P, &m, NV_FALSE) == 1);
+        m.timings.hVisible = 1920; m.timings.vVisible = 1080; m.timings.hTotal = 2000; m.timings.vTotal = 1111;
+        m.timings.hSyncStart = 1968; m.timings.hSyncEnd = 2000 - 0; m.timings.vSyncStart = 1083; m.timings.vSyncEnd = 1088;
+        m.timings.pixelClockHz = 366630000;                         /* 165 Hz */
+        CHECK(nvgfb_mode_add(&P, &m, NV_FALSE) == 1);
+        CHECK(P.nmodes == NVGFB_MAX_MODES);
+        nvgfb_modes_finish(&P);
+        for (i = 0; i < P.nmodes; i++) {
+            if (P.modes[i].width == 5120 && P.modes[i].height == 1440) have_uw = 1;
+            if (P.modes[i].width == 1920 && P.modes[i].refresh_mhz / 1000 == 165) have_165 = 1;
+            if (P.modes[i].preferred && P.modes[i].width == 640) have_pref = 1;
+        }
+        CHECK(have_uw && have_165 && have_pref);
+        CHECK(P.modes[P.native].width == 640);                      /* native still the EDID-preferred */
+    }
+
     /* lowest physical connector wins among external SST displays */
     CHECK(nvgfb_pick_display(&D) == 2);
     CHECK(nvgfb_pick_head(0xc, 4) == 2 && nvgfb_pick_head(0, 4) == NVGFB_NO_INDEX && nvgfb_pick_head(0x10, 4) == NVGFB_NO_INDEX);
