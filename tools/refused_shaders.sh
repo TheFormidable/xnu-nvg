@@ -45,7 +45,7 @@ repetir)
       esac
     done < "$j"
     st=$(sed -n 's/^stage //p' "$j"); was=$(sed -n 's/^error //p' "$j")
-    out=(-o "$w/x.bc"); case "$st" in info*) ;; *) out+=(--glvc "$w/x.glvc") ;; esac   # info: the reflection alone
+    out=(-o "$w/x.bc"); case "$st" in info*|reflection) ;; *) out+=(--glvc "$w/x.glvc") ;; esac   # info: the reflection alone
     if msg=$("$a2n" "$dir/$k.air" "${args[@]}" "${out[@]}" 2>&1 >/dev/null); then
       r=PASS; pass=$((pass + 1)); msg=""
     else
