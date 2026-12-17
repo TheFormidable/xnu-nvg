@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 # Pruebas con los PÍXELES de apps reales (auditoría 17-dic, causa 4: las sondas propias pasan y las apps fallan).
-# Abre apps de verdad con contenido conocido, captura SU ventana tal como la compone WindowServer (screencapture -l) y
+# Abre apps de verdad con contenido conocido, hace la captura del sistema de pantalla completa (como Mayús+Cmd+3: lo que
+# ve Isaac), recorta la ventana de la app y
 # juzga los píxeles con nvgpix (pix_core.c / pix_eval.c). Sin sudo, sin instalar nada y sin reiniciar. Abre ventanas en
 # pantalla: lo lanza Isaac y no hay que tocar el ratón mientras corre (unos 3 minutos).
 #   tools/pixeles/apps_pixeles.sh [todo|preview|firefox|quicktime|textedit|ajedrez|calculadora|ajustes|angrybirds]...
@@ -56,7 +57,10 @@ captura() {
   local app=$1 d=$2 n=$3 pausa=$4 id i pid
   mkdir -p "$d"; pid=$(pgrep -ox "$app"); LASTPID=$pid; [ -n "$pid" ] && id=$("$P" ventana "$pid" | cut -d' ' -f1)
   [ -n "${id:-}" ] || { echo "sin ventana de $app" > "$d/error.txt"; return 1; }
-  for ((i = 0; i < n; i++)); do screencapture -x -o -l"$id" "$d/f$(printf %03d $i).png"; sleep "$pausa"; done
+  # norma de Isaac 17-dic: la captura del sistema de pantalla completa (Mayús+Cmd+3), lo que él ve; nvgpix recorta la
+  # ventana con ventana.txt (id ancho alto x y)
+  "$P" ventana "$pid" > "$d/ventana.txt"
+  for ((i = 0; i < n; i++)); do screencapture -x -m "$d/f$(printf %03d $i).png"; sleep "$pausa"; done
 }
 salir() { osascript -e "tell application \"$1\" to quit saving no" >/dev/null 2>&1; sleep 2; pkill -x "$1" 2>/dev/null; }
 check() { tee -a "$R/checks.txt"; }
@@ -73,7 +77,7 @@ drawables() {
   LASTPID=
 }
 nolanza() { echo "CHECK SKIP $2 pixeles-$1 — $3" | check; }
-oro() { cp "$1/$(ls "$1" | grep '^f.*png$' | tail -1)" "$1/candidato.png" 2>/dev/null; }
+oro() { "$P" recorta "$1" "$1/$(ls "$1" | grep '^f.*png$' | tail -1)" "$1/candidato.png" 2>/dev/null; }
 app_quieta() {   # escena COMP APP ESPERA
   local e=$1 c=$2 a=$3 t=$4
   open -a "$a" || { nolanza "$e" "$c" "no se abre $a"; return; }
@@ -115,7 +119,8 @@ for e in $ESC; do
       "$P" serie app "$R/textedit" --comp MTL --fila pixeles-textedit | check
       if osascript -e 'tell application "TextEdit" to set text of front document to "NVG PIXELES 2 — CAMBIADO\n\n" & (text of front document)' >/dev/null 2>&1; then
         sleep 0.6; captura TextEdit "$R/textedit-cambio" 1 0
-        a=$(ls "$R/textedit"/f*.png | tail -1); r=$("$P" compara "$a" "$R/textedit-cambio/f000.png")
+        cp "$R/textedit/ventana.txt" "$R/textedit-cambio/ventana.txt"
+        a=$(ls "$R/textedit"/f*.png | tail -1); r=$("$P" compara "$a" "$R/textedit-cambio/f000.png" --ventana "$R/textedit/ventana.txt")
         f=$(echo "$r" | awk '/^distintos/ {print $2}')
         if [ ! -f "$R/textedit-cambio/f000.png" ]; then echo "CHECK SKIP MTL pixeles-textedit-refresco — sin captura (permiso de Grabación de pantalla)" | check
         elif [ -n "$f" ] && awk "BEGIN{exit !($f > 0.002)}"; then echo "CHECK PASS MTL pixeles-textedit-refresco — $r" | check
@@ -140,7 +145,7 @@ done
 
 # en el repo solo quedan checks y la última captura de cada escena (las series enteras, en $W/pixeles-ultimo)
 rm -rf "$W/pixeles-ultimo"; cp -R "$R" "$W/pixeles-ultimo"
-for d in "$R"/*/; do ls "$d" | grep -q '^f.*png$' || continue; l=$(ls "$d" | grep '^f.*png$' | tail -1); [ -f "$d/candidato.png" ] || cp "$d/$l" "$d/ultima.png"; rm -f "$d"/f*.png; done
+for d in "$R"/*/; do ls "$d" | grep -q '^f.*png$' || continue; l=$(ls "$d" | grep '^f.*png$' | tail -1); [ -f "$d/candidato.png" ] || "$P" recorta "$d" "$d/$l" "$d/ultima.png"; rm -f "$d"/f*.png; done   # al repo (público) solo la ventana, nunca la pantalla entera
 rm -rf "$R/recursos"; find "$R" -name '*.nvgf' -delete
 echo; echo "RESUMEN: $(grep -c ' PASS ' "$R/checks.txt") PASS, $(grep -c ' FAIL ' "$R/checks.txt") FAIL, $(grep -c ' SKIP ' "$R/checks.txt") SKIP -> $R/checks.txt"
 grep ' FAIL ' "$R/checks.txt"

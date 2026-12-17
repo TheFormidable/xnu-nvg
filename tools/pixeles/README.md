@@ -2,7 +2,7 @@
 
 Auditoría del 17-dic, causa 4: las sondas propias pasan (51 de 52) y las apps siguen fallando, porque nadie mira lo que
 la app de verdad deja en pantalla. Aquí se abren apps reales con contenido conocido y se juzga su ventana tal como la
-compone WindowServer (`screencapture -l`).
+compone WindowServer: captura del sistema de pantalla completa (`screencapture -x -m`, lo mismo que Mayús+Cmd+3: lo que ve Isaac) recortada a la ventana de la app.
 
 - **Patrón NVG v1** (`pix_core.h`): anillo magenta para encontrarlo a cualquier escala, 20 celdas de bits con el código de
   cuadro y su control (un control que no cuadra = cuadro mezclado), y 60 celdas de color fijo. El mismo patrón sale en un
