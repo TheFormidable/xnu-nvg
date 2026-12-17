@@ -338,6 +338,16 @@ static void device_tests(struct nvg_device *d)
 
 /* the packages' extension points (nvg_device_internal.h) */
 static int ext_made, ext_destroyed, cmd_ext_made, cmd_ext_freed, deferred_ran;
+/* a release that defers another, as a texture's does (heap index, root): the chain must run flat, not nested */
+static int chain_left, chain_depth, chain_max, chain_ran;
+static void chain_fn(struct nvg_device *d, void *arg)
+{
+    (void)arg;
+    if (++chain_depth > chain_max) chain_max = chain_depth;
+    chain_ran++;
+    if (chain_left > 0) { chain_left--; (void)nvg_dev_defer_fn(d, chain_fn, NULL); }
+    chain_depth--;
+}
 static void *ext_make(struct nvg_device *d) { (void)d; ext_made++; return malloc(16); }
 static void ext_destroy(struct nvg_device *d, void *e)
 {
@@ -424,6 +434,12 @@ static void ext_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_dev_defer_fn(d, deferred, al) == 0);
     nvg_device_collect(d);
     CHECK(deferred_ran == 1);
+    chain_left = 100000; chain_depth = chain_max = chain_ran = 0;
+    CHECK(nvg_dev_defer_fn(d, chain_fn, NULL) == 0);
+    nvg_device_collect(d);
+    CHECK(chain_ran == 100001 && chain_left == 0);
+    CHECK(chain_max == 1);
+    if (chain_max != 1) printf("test_device: deferred chain nested %d deep\n", chain_max);
 }
 
 /* A buffer destroyed right after the commit of a command buffer that uses it, before the submit thread reached that
