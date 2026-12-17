@@ -152,6 +152,8 @@ static void pure_tests(void)
         CHECK(nvg_reflect_member_array_length(&a, &st) == 3 && st == 8);
         CHECK(nvg_reflect_member_array_length(&c, &st) == 3 && st == 8);
         CHECK(nvg_reflect_member_array_length(&t, &st) == 0 && nvg_reflect_member_array_length(&d, &st) == 0);
+        CHECK(nvg_reflect_texture_data_type("array<texture2d<half, sample>, 3>") == 16 && nvg_reflect_texture_type("array<texture2d<half>, 3>") == 2);
+        CHECK(nvg_reflect_texture_is_depth("metal::array<depth2d<float>, 2>") && nvg_reflect_texture_data_type("array<float, 3>") == 0);
     }
 
     /* reflection */

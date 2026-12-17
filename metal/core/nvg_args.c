@@ -1146,8 +1146,17 @@ uint32_t nvg_reflect_data_type(const char *t)
     }
     return 0;
 }
+/* C-119: the element of a metal::array of textures ("array<texture2d<half, sample>, 3>" -> "texture2d<half, sample>, 3>") */
+static const char *texture_element(const char *t)
+{
+    if (!t) return t;
+    if (!strncmp(t, "metal::", 7)) t += 7;
+    if (!strncmp(t, "array<", 6)) { t += 6; while (*t == ' ') t++; if (!strncmp(t, "metal::", 7)) t += 7; }
+    return t;
+}
 uint32_t nvg_reflect_texture_type(const char *t)
 {
+    t = texture_element(t);
     static const struct { const char *name; uint32_t type; } tt[] = {   /* longest spelling first */
         { "texture2d_ms_array", 8 }, { "texturecube_array", 6 }, { "texture1d_array", 1 }, { "texture2d_array", 3 },
         { "texture2d_ms", 4 }, { "texture_buffer", 9 }, { "texturecube", 5 }, { "texture1d", 0 }, { "texture2d", 2 },
@@ -1165,6 +1174,7 @@ uint32_t nvg_reflect_texture_data_type(const char *t)
 {
     static const struct { const char *name; uint32_t type; } ct[] = {   /* MTLDataType */
         { "float", 3 }, { "half", 16 }, { "uint", 33 }, { "int", 29 }, { "ushort", 41 }, { "short", 37 } };
+    t = texture_element(t);
     if (nvg_reflect_texture_type(t) == UINT32_MAX) return 0;
     const char *a = strchr(t, '<');
     if (!a) return 0;
@@ -1184,7 +1194,7 @@ uint32_t nvg_reflect_member_array_length(const struct nvg_reflect_member *m, uin
     if (handle && m->size > 8 && m->size % 8 == 0) { if (stride) *stride = 8; return m->size / 8; }
     return 0;
 }
-int nvg_reflect_texture_is_depth(const char *t) { return t && !strncmp(t, "depth", 5) && nvg_reflect_texture_type(t) != UINT32_MAX; }
+int nvg_reflect_texture_is_depth(const char *t) { t = texture_element(t); return t && !strncmp(t, "depth", 5) && nvg_reflect_texture_type(t) != UINT32_MAX; }
 static uint32_t kind_of(const char *k)
 {
     return !strcmp(k, "buffer") ? NVG_ARG_BUFFER : !strcmp(k, "threadgroup") ? NVG_ARG_THREADGROUP : !strcmp(k, "texture") ? NVG_ARG_TEXTURE
