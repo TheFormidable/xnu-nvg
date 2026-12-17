@@ -1052,18 +1052,26 @@ static void collect_locked(struct nvg_device *d, uint64_t done, uint64_t phys)
     d->ndef = w;
     nvg_rid_retire(d->rids, phys);
 }
-/* the package releases collect_locked found done, each run without d->mu (they may free memory, which takes it) */
+/* the package releases collect_locked found done, each run without d->mu (they may free memory, which takes it).
+ * A release may defer another (a texture's release gives back its heap index, a view's drops its root): defer()
+ * then calls run_ready again from inside the release. Draining there nested one frame set per ready release, and
+ * a long list (WindowServer's mtl_dealloc queue freeing many textures at once, 17-dic) overflowed the stack. The
+ * thread that is already draining leaves the new ones to its own loop: depth stays one release. */
+static _Thread_local int run_ready_active;
 static void run_ready(struct nvg_device *d)
 {
+    if (run_ready_active) return;
+    run_ready_active = 1;
     for (;;) {
         pthread_mutex_lock(&d->mu);
         struct deferred x = { 0 };
         int have = d->nready > 0;
         if (have) x = d->ready[--d->nready];
         pthread_mutex_unlock(&d->mu);
-        if (!have) return;
+        if (!have) break;
         x.fn(d, x.arg);
     }
+    run_ready_active = 0;
 }
 void nvg_device_collect(struct nvg_device *d)
 {
