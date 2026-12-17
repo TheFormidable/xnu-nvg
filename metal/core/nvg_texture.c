@@ -233,11 +233,23 @@ static VkResult mk_view(struct nvg_device *d, struct tdev *td, VkImage image, Vk
     return td->vk.CreateImageView(d->dev, &vi, NULL, out);
 }
 
+/* the same texel in the other channel order (RGBA8 <-> BGRA8, their sRGB forms, RGB10A2 <-> BGR10A2), or 0: views
+ * between them need no MTLTextureUsagePixelFormatView, as screen capture and sharing take a BGRA8 surface as RGBA8 (C-135) */
+static uint32_t order_twin(uint32_t mtl)
+{
+    switch (mtl) {
+    case 70: return 80; case 80: return 70;    /* RGBA8Unorm <-> BGRA8Unorm */
+    case 71: return 81; case 81: return 71;    /* their sRGB forms */
+    case 90: return 94; case 94: return 90;    /* RGB10A2Unorm <-> BGR10A2Unorm */
+    default: return 0;
+    }
+}
+
 /* ---- creation ------------------------------------------------------------------------------------------------------ */
 struct image_ci {
     VkImageCreateInfo ci;
     VkImageFormatListCreateInfo list;
-    VkFormat formats[2];
+    VkFormat formats[4];
     VkExternalMemoryImageCreateInfo ext;
     VkImageDrmFormatModifierExplicitCreateInfoEXT drm;
     VkSubresourceLayout plane;
@@ -318,12 +330,17 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     const void *next = NULL;
     if (mu & NVG_TEX_USAGE_PIXEL_FORMAT_VIEW) {
         flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;   /* any format of the same size: Metal's rule for views */
-    } else if (f->srgb_pair) {
+    } else if (f->srgb_pair || order_twin(f->mtl)) {
+        /* sRGB <-> linear and channel-order views need no usage flag in Metal: the formats they take, listed */
+        uint32_t nf = 0, cand[3] = { f->srgb_pair, order_twin(f->mtl), 0 };
         struct nvg_texfmt pf;
-        if (!nvg_texfmt_get(f->srgb_pair, &pf) && pf.vk) {   /* sRGB <-> linear views need no usage flag in Metal */
+        if (cand[1] && !nvg_texfmt_get(cand[1], &pf) && pf.srgb_pair) cand[2] = pf.srgb_pair;
+        o->formats[nf++] = (VkFormat)f->vk;
+        for (int k = 0; k < 3; k++)
+            if (cand[k] && !nvg_texfmt_get(cand[k], &pf) && pf.vk && pf.bytes_per_block == f->bytes_per_block) o->formats[nf++] = (VkFormat)pf.vk;
+        if (nf > 1) {
             flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
-            o->formats[0] = (VkFormat)f->vk; o->formats[1] = (VkFormat)pf.vk;
-            o->list = (VkImageFormatListCreateInfo){ VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO, next, 2, o->formats };
+            o->list = (VkImageFormatListCreateInfo){ VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO, next, nf, o->formats };
             next = &o->list;
         }
     }
@@ -593,7 +610,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     t->aspect = nvg_tex_aspect(t);
     /* recyclable: its own memory, optimal, one sample, colour, nothing chained to the create info */
     /* nothing chained but the sRGB pair's format list, which goes into the key */
-    const int only_list = !ic.ci.pNext || (ic.ci.pNext == (const void *)&ic.list && !ic.list.pNext && ic.list.viewFormatCount == 2);
+    const int only_list = !ic.ci.pNext || (ic.ci.pNext == (const void *)&ic.list && !ic.list.pNext && ic.list.viewFormatCount >= 2);
     p->rc_ok = own && !row_bytes && !app_ht && only_list && ic.ci.samples == VK_SAMPLE_COUNT_1_BIT &&
                ic.ci.tiling == VK_IMAGE_TILING_OPTIMAL && ic.ci.sharingMode == VK_SHARING_MODE_EXCLUSIVE &&
                !(ic.fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && rc_enabled(td);
@@ -880,8 +897,11 @@ int nvg_texture_create_view(struct nvg_device *d, struct nvg_texture *parent, ui
     if (type == NVG_TEX_CUBE_ARRAY && !nvg_tex_features(d).cube_array) { nvg_say(why, n, "cube array views need imageCubeArray, which the device was not created with"); return -1; }
     if (!swizzle_ok(swizzle)) { nvg_say(why, n, "bad swizzle 0x%08x", swizzle); return -1; }
     const struct nvg_texfmt *rf = &tpkg(root)->fmt;
+    uint32_t tw = order_twin(rf->mtl);
+    struct nvg_texfmt twf;
+    int twin = tw && (f.mtl == tw || (!nvg_texfmt_get(tw, &twf) && twf.srgb_pair && f.mtl == twf.srgb_pair));
     if (f.vk != rf->vk && f.mtl != rf->srgb_pair) {
-        if (!(root->desc.usage & NVG_TEX_USAGE_PIXEL_FORMAT_VIEW) && root->desc.usage) {
+        if (!(root->desc.usage & NVG_TEX_USAGE_PIXEL_FORMAT_VIEW) && root->desc.usage && !twin) {
             nvg_say(why, n, "a view in %s of a %s texture needs MTLTextureUsagePixelFormatView", f.name, rf->name); return -1;
         }
         if (f.bytes_per_block != rf->bytes_per_block || f.block_w != rf->block_w || f.block_h != rf->block_h ||

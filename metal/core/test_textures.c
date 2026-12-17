@@ -425,6 +425,37 @@ static void linear(struct nvg_device *d, struct nvg_cq *q)
     if (!nvg_tex_dev(d)->drm_modifier) {   /* a pitch the driver does not lay out is refused, never guessed */
         CHECK(nvg_texture_create_on_buffer(d, &ld, b, 0, bpr + al, &t, why, sizeof why) != 0 && strstr(why, "rows of"));
     }
+    /* C-135: a BGRA8 texture over a buffer seen as RGBA8 (and the other way round, and sRGB): the same texel in another
+     * channel order is a valid view without PixelFormatView; the view reads the buffer's bytes */
+    {
+        struct nvg_texture_desc bd = desc2(NVG_TEX_2D, BGRA8, 20, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED);
+        struct nvg_texture *bt = NULL, *v = NULL, *vs = NULL, *rv = NULL;
+        CHECK(nvg_texture_create_on_buffer(d, &bd, b, 0, bpr, &bt, why, sizeof why) == 0 && bt);
+        if (bt) {
+            int r2 = nvg_texture_create_view(d, bt, RGBA8, NVG_TEX_2D, 0, 1, 0, 1, 0, &v, why, sizeof why);
+            if (r2) fprintf(stderr, "  BGRA8 as RGBA8: %s\n", why);
+            CHECK(r2 == 0 && v && v->format == VK_FORMAT_R8G8B8A8_UNORM);
+            CHECK(nvg_texture_create_view(d, bt, RGBA8_SRGB, NVG_TEX_2D, 0, 1, 0, 1, 0, &vs, why, sizeof why) == 0 && vs);
+            if (v) {
+                for (uint32_t i = 0; i < 16; i++) ((uint32_t *)b->contents)[i] = 0x11223300u + i;
+                uint32_t o0[3] = { 0, 0, 0 }, s1[3] = { 16, 1, 1 };
+                struct nvg_cmd *c = nvg_cmd_create(d, q);
+                nvg_blit_texture_to_buffer(c, v, 0, 0, o0, s1, out, 0, 64, 0);
+                run(c);
+                int ok = 1;
+                for (uint32_t i = 0; i < 16; i++) ok &= ((const uint32_t *)out->contents)[i] == 0x11223300u + i;
+                CHECK(ok);
+            }
+            /* a format of another kind still needs PixelFormatView */
+            CHECK(nvg_texture_create_view(d, bt, R32F, NVG_TEX_2D, 0, 1, 0, 1, 0, &rv, why, sizeof why) == -1 && strstr(why, "PixelFormatView"));
+        }
+        nvg_texture_destroy(d, v); nvg_texture_destroy(d, vs); nvg_texture_destroy(d, bt);
+        /* an optimal RGBA8 texture seen as BGRA8 */
+        struct nvg_texture *ot = mk(d, desc2(NVG_TEX_2D, RGBA8, 8, 8, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE));
+        v = NULL;
+        if (ot) CHECK(nvg_texture_create_view(d, ot, BGRA8, NVG_TEX_2D, 0, 1, 0, 1, 0, &v, why, sizeof why) == 0 && v);
+        nvg_texture_destroy(d, v); nvg_texture_destroy(d, ot);
+    }
     nvg_buffer_destroy(d, b); nvg_buffer_destroy(d, out);
 }
 
