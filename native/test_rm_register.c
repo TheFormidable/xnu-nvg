@@ -237,7 +237,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         assert(a->parent==(a->object==0xbee04000u?0xbee03000u:0x6789u));channel_frees++;a->status=0;return 0;
     }
     if(a->object==0xbee06000u){assert(a->parent==0x789a);sem_frees++;a->status=0;return 0;}
-    if(a->object>=0xbee09000u&&a->object<0xbee09040u){assert(a->parent==0x789a);mapper_frees++;a->status=0;return 0;}
+    if(a->object>=0xbee09000u&&a->object<0xbee09100u){assert(a->parent==0x789a);mapper_frees++;a->status=0;return 0;}
     if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u||a->object==0xbee03002u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
@@ -2810,15 +2810,12 @@ int main(void){
             mapper_p[4]=0x100;mapper_a.parent=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22&&!mapper_allocs);
             mapper_a.parent=osa.object;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)&&!mapper_a.status&&mapper_allocs==1);
             {
-                /* NVIDIA's GL creates more than four mappers per client (six in one context): RM has no
-                 * cap of four, so every mapper up to DISCOVERY_MAPPER_MAX is admitted, the next one is
-                 * refused with ENOSPC before RM, and each frees on its own. */
-                struct nvg_rm_alloc64 more[32];
-                for(unsigned i=0;i<31;i++){more[i]=mapper_a;more[i].object=0xfade1140+i;more[i].status=0;
+                /* NVIDIA's GL creates more than four mappers per client (six in one context): RM sets no
+                 * number, so the table grows (17-dic: 64 mappers all reach RM) and each frees on its own. */
+                struct nvg_rm_alloc64 more[64];
+                for(unsigned i=0;i<64;i++){more[i]=mapper_a;more[i].object=0xfade1140+i;more[i].status=0;
                     assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&more[i])&&!more[i].status&&mapper_allocs==2+i);}
-                more[31]=mapper_a;more[31].object=0xfade1140+31;more[31].status=0;
-                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&more[31])==-1&&*e==28&&mapper_allocs==32);
-                for(unsigned i=0;i<31;i++){struct nvg_rm_free f={.root=oroot.object,.parent=osa.object,.object=0xfade1140+i};
+                for(unsigned i=0;i<64;i++){struct nvg_rm_free f={.root=oroot.object,.parent=osa.object,.object=0xfade1140+i};
                     assert(!nvg_guest_root_free(oc,&f)&&!f.status&&mapper_frees==1+i);}
                 mapper_frees=0;
             }
@@ -2949,7 +2946,7 @@ int main(void){
                     struct {uint32_t count,pad;uint64_t handles,list;} gl={2,0,(uintptr_t)lh,(uintptr_t)lc};
                     struct nvg_rm_control lq={.client=oroot.object,.object=oda.object,.cmd=0x80170du,.params=(uintptr_t)&gl,.size=24};
                     lq.object=osa.object;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);lq.object=oda.object;   /* a Device control */
-                    gl.count=0;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95);gl.count=2;
+                    gl.count=0;lq.status=0;assert(!nvg_guest_gpu_info(oc,&lq)&&lq.status==0x1f);lq.status=0;gl.count=2;   /* RM: INVALID_ARGUMENT */
                     gl.list=(uintptr_t)&gl;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);gl.list=(uintptr_t)lc;   /* over its own params */
                     assert(!nvg_guest_gpu_info(oc,&lq)&&!lq.status&&lc[0]==0x20+n&&lc[1]==0xffffffffu&&lh[0]==channel_a.object&&lh[1]==0xdead);
                 }

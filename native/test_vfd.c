@@ -42,7 +42,7 @@ int main(void){
     assert(s.opens==1&&s.closes==0&&s.queries==4001);
     nvg_vfd aliases[127];
     for(int i=0;i<127;i++)assert(!nvg_vfd_dup(b,&aliases[i]));
-    assert(nvg_vfd_dup(b,&a)==24);
+    assert(!nvg_vfd_dup(b,&a)&&!nvg_vfd_close(a));   /* no cap of 128: the table grows */
     assert(nvg_vfd_shutdown()==16);
     for(int i=0;i<127;i++)assert(!nvg_vfd_close(aliases[i]));
     assert(!nvg_vfd_close(b)&&s.closes==1);
