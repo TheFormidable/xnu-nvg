@@ -1,0 +1,4 @@
+inicio 2026-12-17 10:20:23 commit 5d30d95a ws 159
+a2n rc=0
+bundle rc=1
+FALTAN sondas en build/r63

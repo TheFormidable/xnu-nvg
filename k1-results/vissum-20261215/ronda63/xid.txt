@@ -1,0 +1,8 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 10:23:44.520 Df kernel[0:213] (apfs) tx_flush:1362: disk2 xid 151779 tx stats: # 1680 owait 81 766us finish 1651 bar2 1637 f 296 enter 249 fq 28 84 65us close 0us prep 266us flush 469us
+2026-12-17 10:24:38.940 Df kernel[0:213] (apfs) tx_flush:1362: disk2 xid 151799 tx stats: # 1700 owait 83 771us finish 1671 bar2 1657 f 306 enter 1520 fq 182 1540 881us close 0us prep 452us flush 627us
+2026-12-17 10:25:03.336 Df mDNSResponder[180:14f1c] [com.apple.mDNSResponder:Default] [R685->Q31745] DNSServiceQueryRecord result -- event: add, expired: no, ifindex: 0, name hash: 87f7246b, type: A, rdata: <mask.hash: 'eLIa53hDXvJXiDW5bUsMKg=='>
+2026-12-17 10:25:03.392 Df mDNSResponder[180:4b8] [com.apple.mDNSResponder:Default] [R688->Q44830] DNSServiceQueryRecord result -- event: add, expired: no, ifindex: 0, name hash: 87f7246b, type: A, rdata: <mask.hash: 'eLIa53hDXvJXiDW5bUsMKg=='>
+2026-12-17 10:25:13.548 Df kernel[0:213] (apfs) tx_flush:1362: disk2 xid 151819 tx stats: # 1720 owait 83 771us finish 1691 bar2 1677 f 319 enter 18 fq 171 1131 1052us close 0us prep 120us flush 509us
+2026-12-17 10:25:28.905 Df kernel[0:213] (apfs) tx_flush:1362: disk2 xid 151839 tx stats: # 1740 owait 85 762us finish 1711 bar2 1697 f 326 enter 91 fq 17 23 116us close 0us prep 195us flush 489us
+2026-12-17 10:25:52.880 Df kernel[0:213] (apfs) tx_flush:1362: disk2 xid 151859 tx stats: # 1760 owait 85 762us finish 1731 bar2 1717 f 329 enter 481 fq 89 5729 1006us close 0us prep 148us flush 454us
