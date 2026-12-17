@@ -1,0 +1,2 @@
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+  |   "nvgfb-flips" = {"poll-dropped"=0,"gamma-commits"=0,"vbl-delivered"=80583,"vbl-state-changes"=80581,"vbl-on"=0,"stale-events"=21166,"by-notifier"=0,"event-only"=21166,"submitted"=21166,"completed"=21166,"events"=21167,"cancels"=0,"producer-callbacks"=0,"notifier"=1,"vbl-registers"=1,"cursor-fa

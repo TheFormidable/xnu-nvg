@@ -1,0 +1,7 @@
+    | |   |   | | +-o NVGAUserClient  <class NVGAUserClient, id 0x10002d888, !registered, !matched, active, busy 0, retain 5>
+    | |   |   | | +-o NVGADevice  <class NVGADevice, id 0x10002dc3b, !registered, !matched, active, busy 0, retain 6>
+    | |   |   | | +-o NVGASharedUserClient  <class NVGASharedUserClient, id 0x10002dc3c, !registered, !matched, active, busy 0, retain 6>
+    | |   |   | | +-o NVGAUserClient  <class NVGAUserClient, id 0x10002dde2, !registered, !matched, active, busy 0, retain 5>
+    | |   |   | | +-o NVGAUserClient  <class NVGAUserClient, id 0x10002dde5, !registered, !matched, active, busy 0, retain 5>
+    | |   |   | +-o NVGADeviceControl  <class NVGADeviceControl, id 0x10000045c, registered, matched, active, busy 0 (9 ms), retain 8>
+    | |   |   |   |   "nvga-agdc-calls" = 80
