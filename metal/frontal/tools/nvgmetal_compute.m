@@ -298,7 +298,8 @@ int main(int argc, char **argv)
                    (long)d.location, (unsigned long)d.locationNumber, (unsigned long long)d.maxTransferRate, (unsigned long long)d.peerGroupID,
                    d.peerCount, d.peerIndex, (unsigned long)d.maxArgumentBufferSamplerCount);
             check(d.maxArgumentBufferSamplerCount > 0, @"base: maxArgumentBufferSamplerCount 0");
-            check(d.location != MTLDeviceLocationUnspecified, @"base: location unspecified");
+            check(d.location == MTLDeviceLocationSlot, @"base: a PCIe card is MTLDeviceLocationSlot");
+            check(d.maxTransferRate > 0, @"base: maxTransferRate 0 (PCIe link not read)");
             NSError *le = nil;
             MTLLogStateDescriptor *lsd = [MTLLogStateDescriptor new];
             id<MTLLogState> ls = [d newLogStateWithDescriptor:lsd error:&le];
