@@ -1,0 +1,12 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+Executing: /usr/bin/kmutil showloaded
+No variant specified, falling back to release
+   88    1 0xffffff80043ce000 0x101f000  0x101f000  com.theformidable.xnu-nvg.NVGRM (620.70.06) CE52E7E4-6C71-3BEF-9074-6687FC7E8E0F <18 9 7 6 3 1>
+  104    0 0xffffff80053ed000 0x1a7000   0x1a7000   com.theformidable.xnu-nvg.NVGDisplay (620.70.06) AB85426F-6A15-3B9F-A347-201758347981 <88 7 6 3>
+  120    0 0xffffff7f971cf000 0x1ce64    0x1ce64    com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11) FEA412D0-A3E2-3A76-9E5B-ACBA015C9EF3 <108 9 7 6 3 1>
+  124    1 0xffffff7f97177000 0x3d989    0x3d989    com.theformidable.xnu-nvg.NVGAccelerator (0.6.43) 93481021-89A2-3615-B4DD-7BAA378675C2 <123 109 108 81 18 9 7 6 3 1>
+boot-args	-nvkmsnosmooth amfi_get_out_of_my_way=0x1 ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgace=1 nvgfbgamma=1 nvgaspm=1 nvgfbhdr=1 nvgfbxform=1
+kern.boottime: { sec = 1797524942, usec = 920189 } Thu Dec 17 11:29:02 2026
+11:31  up 3 mins, 1 user, load averages: 5.69 5.41 2.51
