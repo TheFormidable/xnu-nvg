@@ -34,7 +34,7 @@ static NSString *const kSrc = @
     "struct KIn { float2 a [[attribute(4)]]; };\n"
     "kernel void kstage(KIn in [[stage_in]], device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = in.a.x; }\n"
     "struct Inner { float v[7]; };\n"
-    "struct Args { depth2d<float> shadow [[id(0)]]; texture2d<half> tex[3] [[id(1)]]; };\n"
+    "struct Args { depth2d<float> shadow [[id(0)]]; array<texture2d<half>, 3> tex [[id(1)]]; };\n"
     "kernel void kdepth(depth2d<float> d [[texture(0)]], constant Args &args [[buffer(1)]], constant Inner &u [[buffer(2)]],\n"
     "                   device float *o [[buffer(0)]], uint i [[thread_position_in_grid]])\n"
     "{ o[i] = d.read(uint2(i, 0)) + args.shadow.read(uint2(0, 0)) + float(args.tex[1].read(uint2(0, 0)).x) + u.v[i % 7]; }\n";
