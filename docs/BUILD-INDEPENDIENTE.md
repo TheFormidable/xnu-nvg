@@ -148,3 +148,14 @@ Tras el primer `all`, cada kext se recompila por separado (comandos y rutas de i
 `kernel/nvgfb/build_kext.sh target OGKM OUT`, `kernel/accel/kext/build_kext.sh OGKM OUT` (NVGA), `kernel/accel/control/build_kext.sh OGKM OUT` (NVGAControl),
 `metal/frontal/build_macos.sh OUT` y `metal/install/make_bundle.sh OUT build` (NVGMetal; necesita `build/libair2nvvm.a` y `build/libnvg_vulkan.dylib` del `all`).
 Los kexts y el Objective-C no se compilan en la nube; las pruebas de host sí corren en Linux (CI).
+
+## Firma B2 (AMFI encendido)
+
+Para arrancar sin `amfi_get_out_of_my_way` todo lo que carga en un proceso con AMFI activo se firma con la CA propia ([B2-AMFI.md](B2-AMFI.md)):
+
+1. Una vez: `bash tools/make_amfi_anchor.sh --amfianchor <checkout de AMFIAnchor>`. Deja las claves y el llavero en `~/xnu-nvg-signing` (nunca dentro del repo) e imprime la huella de la hoja.
+2. Con cada build: `metal/install/nvgmetal_elfsign.sh BUNDLE HUELLA LLAVERO` (gemelos Mach-O del cierre ELF y nueva firma del bundle) y `tools/install/b2_sign_extra.sh DIR HUELLA LLAVERO` (NVGGL, NVGGL.loader, libnvggl_nv, nvggl_publish, libnvg_vulkan y NVGVideoDecoder de la carpeta de la tanda).
+
+## Carpeta de una tanda
+
+`tools/tanda_final.sh instalar DIR` instala lo que encuentre en `DIR`: `nvga/` (salida de NVGA), `nvgfb/NVGFramebuffer.kext`, `nvgmetal/NVGMetal.bundle`, `nvggl/` (NVGGL.bundle y sus dylibs), `vtplugin/NVGVideoDecoder.bundle`, `nvgrm/` y `nvgdisplay/` (al USB K1). Sin kexts no pide reiniciar. Cómo instalar y arrancar: [README](../README.md), sección 4.

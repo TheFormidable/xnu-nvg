@@ -26,7 +26,7 @@ así que se rehace por encima.
 | P rt | Estructuras de aceleración vivas ⇒ rechazo (builds del dispositivo perdido); pools de CB retenidos | hecho (test_rt) |
 | F1 | Frontal: `nvgRecoverIfLost` al crear cada command buffer → `nvg_frontal_recover` (rebuild + `nvg_s3_ctx_rebind`); NGX arrancado ⇒ rechazo | hecho (bundle compilado en el Mac, NVGMETAL_BUILD PASS) |
 | G0 | GPU sin Xid: `tools/rebuild_core_probe.c` (`nvg_device_mark_lost` + rebuild en el driver real) | **validado 16-dic r5** (bf38cb9, RTX 5050): 22/0, dos reconstrucciones, mismas direcciones GPU y puntero CPU, bytes Shared/Private y texels conservados, 0 REFUSED, 0 Xid. Lecciones: perfil heap 0x9001000 (e1aa640); import SIN VkExportMemoryAllocateInfo (con él NVIDIA crea memoria nueva en la VA); el import no es re-exportable ⇒ se guarda el primer fd; los fd del ICD son de la tabla de la fachada ⇒ `fd_dup`/`fd_close` de `nvg_rebuild_entry` |
-| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | espera el reinicio único (arreglo 8da6b47 del pánico NVGRM) |
+| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | **`--fault` PASS 17-dic** (K1 reinicio2-usb, `k1-results/b6-g1-20261217`): Xid 109 solo en la sonda, dispositivo rehecho con las mismas direcciones GPU y CPU, bytes conservados, WindowServer mismo PID. Falta una app Metal real |
 
 Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728).
 Un buffer sobre memoria importada (IOSurface, puntero host) no es reconstruible por el núcleo: lo rehace su dueño.

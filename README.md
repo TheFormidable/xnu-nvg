@@ -1,49 +1,41 @@
 # xnu-nvg
 
-Pila de controladores NVIDIA **propios de XNU** para macOS Intel (x86_64, OpenCore) sobre una RTX 5050 (Blackwell, GB207).
+Pila de controladores NVIDIA **propios de XNU** para macOS x86_64 (OpenCore) sobre una RTX 5050 (Blackwell, GB207).
 Corre el driver **propietario NVIDIA 620.70.06** sin modificarlo (RM, NVKMS, UVM, ICD Vulkan y compilador) y le pone encima
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
 Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (15-dic-2026)
+## 1. Estado (17-dic-2026)
 
-**K1 de hoy (15-dic, 00:55 hora de Bogotá; `build/siguiente`, instalado con `tools/tanda_final.sh`; datos en `k1-results/tanda-20261215-005607` y `k1-results/diario-20261215-005607`):**
-- **56 PASS, 16 FAIL, 8 SKIP y 0 Xid** en las 80 comprobaciones automáticas (`checks.txt`, una línea por función y fila de la auditoría). WindowServer estable todo el arranque (en reposo 3 % de CPU, memoria plana).
-- Validado a ojo por Isaac: **rotación** (90/180/0) y **vídeo de Angry Birds** sin negro (barrera entre texturas de un mismo plano IOSurface, e9c2899).
-- **OpenGL de NVIDIA en todo el sistema**: NVGGL publicado en `IOGLBundleName`, todas las apps salvo procesos del sistema usan el GL propietario; Firefox GPU Helper lo carga (VSBM 52,3 FPS, récord).
-- Leído en la tarjeta por primera vez: BAR1 automático (8 GiB en 0x7c00000000 con write-combining), PCIe x8 8 GT/s, capacidad HDR del monitor, DPMS, captura de pantalla, desalojo con `NVG_PAGEABLE=1`.
-- NVG-MTL: MetalTest 44/1 (solo `mesh_shader`, que necesita `NVG_MESH=1`), ICB 6/6, args 25/25, compute 44/44, Lanczos, BC3, YUV 4:2:2 sobre IOSurface, MetalFX espacial; vídeo VT con decodificador NVG: 59/59 cuadros idénticos y BGRA igual que el software. Shaders de WindowServer en GPU: 207/220 sin fallos y 13 sin pipeline, 0 Xid.
-- **FAIL abiertos** (detalle y fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md), "K1 15-dic"): gamma (Night Shift sin commits), cola de VRAM/borrado por CE, utilización en PerformanceStatistics, AIR `raster_order_group` (S6), `amplification_id` (M10), `audit.metal` 3/10 por interpolación sin vertex (S10), RT 15/16 (M36), mesh-object (M11), texturas/caps (Memoryless y MSAA 2x), **caídas del Ajedrez** con el GL de NVIDIA (18 informes) y CUDA sin contexto primario (801). ASPM L1 falla por hardware (el puerto no lo admite).
-- Paridad recalculada: % validado en GPU RMP 65, FBR 53, ACC 68, MTL 83 ([docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md)).
+**Arranque K1 desde el USB (17-dic, `reinicio2-usb`; datos en `k1-results/reinicio2-post-20261217-113136` y `k1-results/b6-g1-20261217`):**
+- Sin pánico en todo el arranque (la valla de la ISR de NVGRM, 8da6b47, cierra el pánico del 15-dic). Cargados NVGRM y NVGDisplay 620.70.06, NVGAccelerator 0.6.43 y NVGFramebuffer 0.1.11; WindowServer compone con NVGMetal (bundle firmado con la CA de B2) e importa las IOSurface por NVGA.
+- Tanda de pruebas (`tools/tanda/NN-*.sh`): **65 PASS, 4 FAIL, 13 SKIP**. FAIL: gamma sin commits (nada cambió la LUT), captura de pantalla casi vacía, 1 Xid 109 que era de la sonda `recover_probe` de otro hilo, y 13 rechazos de `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
+- **Filas de 128 B** (causa 2 de la auditoría del 17-dic): NVGA 0.6.43 da VRAM con las filas que pide el driver a las IOSurface de 64 B por fila, y NVGMetal las usa por la ruta directa (P1) en vez de la copia P3. `37-acc-pitch` PASS: 0 texturas de WindowServer por P3 a causa del pitch (475 el 12-dic). NVGA 0.6.44 añade el registro de por qué se rechaza un plano (va en el próximo arranque).
+- **B6**: `loginwindow` (root) abre NVGMetal. Root solo puede usar el driver si el proceso es de plataforma de Apple, con firma válida y en `/System` o `/usr` (`native/nvg_root.h`); los demás procesos root siguen rechazados.
+- **B5**: `recover_probe --fault` PASS en la GPU. Tras un Xid real, NVGMetal rehace el VkDevice con las mismas direcciones GPU y de CPU y los mismos bytes, y WindowServer sigue vivo. Es opt-in (`NVG_RECOVER=1`), [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md).
+- La app de Claude se ve completa (fila C2, resuelta).
 
-**Anterior (14-dic):**
+**Entrega de usuario `final13` (17-dic, sin reinicio):** NVGMetal, NVGGL, NVGGL.loader y NVGVideoDecoder firmados con B2. Tanda de usuario **52 PASS, 0 FAIL, 3 SKIP** (`k1-results/final13-20261217-123216`). Se instala con `sudo tools/tanda_final.sh instalar build/final13`; sin kexts en la carpeta no pide reiniciar, basta con volver a abrir las apps.
 
-**Validado en la tarjeta (K1 diario, 13-dic 21:35 hora de Bogotá; `k1-results/diario-20261213-213538`):**
-- Escritorio acelerado: WindowServer compone con NVG-MTL y no cae en todo el arranque; flips por NVG-ACC → NVG-FBR; cursor por hardware.
-- MetalTest 41/0 (micro 12/0, escena PASS). Launchpad ×3 y Centro de Control ×3 sin Xid; en uso normal, 0 Xid.
-- Cambio de tasa de refresco 85→60→85 sin negro; rotación 90/0 (la compone WindowServer); **sueño y despertar por defecto** (`xnvgpm=0` lo apaga).
-- **BAR1 automático**: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` en 0x7c00000000 (8 GiB). PAT write-combining por defecto (subida 6,3 GB/s).
-- **OpenGL de NVIDIA** en apps (#270): Ajedrez servido por el GL propietario (916/975 entradas, ~1,6 ms por cuadro).
-- Fetch `[[color(n)]]` sin copias (`NVG_FETCH_LOCAL=1`) y paginación del driver (`NVG_PAGEABLE=1`): mismos resultados que la ruta por defecto; siguen opt-in hasta una medida de rendimiento.
+**Preparado, pendiente de arranque:**
+- **B2, AMFI encendido** (`k1-results/reinicio3-prep`): segundo arranque desde el USB con AMFIAnchor y sin `amfi_get_out_of_my_way`. Cada ELF de NVIDIA va con un gemelo Mach-O firmado ([docs/B2-AMFI.md](docs/B2-AMFI.md)).
+- **B1/B4, disco interno con guardia de arranque**: el `plan` pasa en el Mac. Se instala solo con el OK de Isaac y después de que el USB arranque bien ([docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md)).
 
-**Validado en la tarjeta el 14-dic (tanda 0638: NVGA 0.6.38, NVGFB 0.1.11, NVGMetal da5cbb7b; `k1-results/ab-20261214-k1-14l`):**
-- **Angry Birds Reloaded (Metal, Unity) jugable a pantalla completa**: se ve (antes negro), vídeo de Apple Arcade sin parpadeo, estrellas al ganar; 45/45 pipelines, 0 rechazos, 0 Xid, 0 command buffers fallidos en WindowServer. Confirmado a ojo por Isaac.
-- Causas arregladas (todas generales, no por app): opcode S3 `0xc0a` (FSET con registro uniforme) que dejaba en placeholder el pipeline de composición de WindowServer; tabla de planos de NVGA dinámica (0.6.37, crece al doble, sin tope fijo como la referencia); `setBytes` de 0 bytes legal; textura en otro formato sobre un plano de IOSurface con los mismos bytes por fila (vídeo de Unity); `exp2/log2` en vertex como MUFU (estrellas); NVGA 0.6.38 vuelve a subir a VRAM una IOSurface escrita por CPU sin page-off (seed movido: el vídeo mostraba cuadros de hace 6 del pool; también el primer segundo gris de QuickTime); un plano de scan-out recién dado espera su primera escritura (0.6.36).
-- Vídeo por el decodificador NVG dentro del proceso (Angry Birds: H.264/HEVC por NVGVideo); QuickTime sube las superficies sin huecos.
+**Herramientas nuevas (17-dic):**
+- `tools/pixeles`: abre apps reales (Vista Previa, Firefox, QuickTime, TextEdit, Ajedrez, Calculadora, Ajustes, Angry Birds) y juzga lo que se ve en pantalla con la captura del sistema. Última pasada con todas las escenas (`pixeles-20261217-114657`): Firefox (CSS, canvas, WebGL, vídeo), QuickTime H.264/HEVC, TextEdit, Ajedrez, Calculadora y Ajustes PASS. Vista Previa PASS después, en `pixeles-20261217-121209`.
+- **Captura de shaders rechazados**: cada etapa que air2nvvm o el compilador rechaza en una app se guarda (`.air` + `.job`). `tools/refused_shaders.sh recoger` la junta en el Mac y `repetir` la traduce en la nube. En uso real (17-dic) salieron 44 etapas (`k1-results/vissum-20261215/real-17dic`). Los arreglos de clip distances y function constants ya están en la rama.
 
-**K1 14-dic noche (tanda 0648/0650: NVGA 0.6.39 f01a81c6, NVGFB 0.1.11 8867c2ce, NVGRM 097398ee, NVGMetal 0650 fa7fb73b; `k1-results/k1-0646-1502`, `k1-0648-1643`):**
-- MetalTest 41/0/7, sondas de capacidades 42/1/5 (solo `mesh_shader`), escena 163,66 FPS, 0 caídas. Desde ec4d5f4c/f6cdf5f6 se anuncian Common1-3, Mac2, BC y MSAA 4x.
-- **Vista Previa**: dibuja (antes gris). Los kernels Lanczos de CoreImage traen la sección NVuc 60 (threadgroup estático grande); el oráculo pb52 dice que el driver lleva el tamaño solo en el estado +0x44 (7ea4ad66). Reflexión y stitcher de CoreImage: 90fdf146, 499a9635, 67b9acf.
-- **QuickTime**: vídeo bien desde el primer cuadro (DPB que vaciaba FinishDelayedFrames, 561ab64; pool propio en el formato del cliente, 38425b1/8390640) y la barra de progreso ya no retrocede (señales P3 en orden, abbf357/19427af; generación P3, ed042b9). Confirmado por Isaac.
-- **Pantalla de carga de Apple**: ya no retrocede (misma causa que la barra). La copia de la imagen GOP de bf2eb13a tumbaba el arranque (dirección física mapeada como virtual); arreglada en 8fc59f34 y apagada por defecto (`nvgbootshot=1` la enciende, sin validar).
-- **Rotación**: NVGFB publica los bits del escalador (IOFBTransform 0x30) y CoreDisplay genera y aplica timings girados (4d8b7c75); volver a 0 al primer intento (2be98b41).
-- **Ajedrez** (GL de NVIDIA), **Launchpad** y **WebGL en Firefox** (vsbm, d0d39ae: sample positions y depth-stencil state) funcionan. Blit BC en niveles menores que un bloque (09da40f).
-- **Abiertos**: parpadeo del vídeo de Apple Arcade al entrar a Angry Birds (volvió con la 0648) y WebGL en Brave (vsbm). En la 0650 van el arreglo de constantes por etapa de air2nvvm (`--fc` que una etapa no declara) y las texturas sobre buffer de WindowServer por la ruta de copia (8f3cd55). Detalle de WebGL en [docs/WEBGL.md](docs/WEBGL.md). **Safari descartado**: su sandbox no deja mapear código de /Library/GPUBundles. Plan: [docs/TANDA-FUNCIONAL.md](docs/TANDA-FUNCIONAL.md); causas visuales: [docs/AUDITORIA-VISUAL.md](docs/AUDITORIA-VISUAL.md).
+**Lo que falta:** la lista única está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). El estado del 13 al 15-dic está en [docs/historico/ESTADO-13-15DIC.md](docs/historico/ESTADO-13-15DIC.md).
 
-**Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 de la prueba ws_gpu (`fbs_slice_trilinear` de CoreImage) era de la prueba: leía rangos de bucle de una textura Private sin inicializar; ws_gpu ya rellena todas las texturas (no es del driver ni del escritorio). PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
-**Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md).
+**Límites conocidos:**
+- El driver exige filas de 128 B en imágenes lineales. Lo cubre NVGA 0.6.43; quedan superficies por P3 por otras causas.
+- PCIe va a x8 8 GT/s y el puerto no admite ASPM L1.
+- Safari no tiene GPU: su sandbox no deja mapear código de `/Library/GPUBundles`.
+- RT (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando. MetalFX/DLSS y CUDA no son prioridad.
+
+**Nada se da por operativo sin validación física**; lo experimental va detrás de un selector.
 
 ## 2. Cómo funciona
 
@@ -74,7 +66,7 @@ WindowServer ─► NVG-ACC ─────────────────�
 
 - **NVG-RMP** es el único que toca la tarjeta. NVG-DSP, NVG-ACC y el runtime de usuario piden todo al RM por sus tablas de operaciones y por `XnuNvgRMT`.
 - **NVG-FBR y NVG-ACC deben ir en el auxKC** (dependen de `IOGraphicsFamily` e `IOAcceleratorFamily2`, que viven en el System KC; OpenCore no puede inyectarlos). NVG-RMP y NVG-DSP entran por OpenCore desde el USB.
-- **Puerta de seguridad**: todo es inerte salvo con `xnvg=1` en un arranque K1. El arranque normal del disco no se toca.
+- **Puerta de seguridad**: todo es inerte salvo con `xnvg=1` (perfil K1 del USB). Hoy el disco interno no se toca; con B1/B4 llevará `xnvg=1 xnvgguard=1` y la guardia de arranque.
 
 ## 3. Cómo se construye (en el Mac, solo CPU)
 
@@ -101,35 +93,60 @@ cd ~/xnu-nvg \
 
 Salidas: `build/nvgrm/XnuNvgRM.kext`, `build/nvgdisplay/…`, `build/nvgfb/target/NVGFramebuffer.kext`, `build/nvga/…`, `build/nvgmetal/install/NVGMetal.bundle`. Cada script termina con `… BUILD PASS` o `STOP:`.
 
-## 4. Cómo se instala y se arranca (K1)
-
-**K1** = arrancar desde un **USB OpenCore separado** (el disco interno y su EFI no se tocan; la recuperación es arrancar sin el USB). Guía completa con pruebas, recogida de datos y vuelta atrás: [docs/K1-PLAN.md](docs/K1-PLAN.md).
-
-1. **Una vez**, firmware GSP (copia verificada por SHA-256 a `/Library/Application Support/xnu-nvg/firmware/620.70.06/`):
-   `sudo ~/xnu-nvg/kernel/k1/install_firmware.sh ~/Downloads/NVIDIA-Linux-x86_64-620.70.06.run`
-2. **Desde el disco normal**, instalar (cada script guarda copia y se puede deshacer):
+**Firma B2** (para arrancar con AMFI encendido, [docs/B2-AMFI.md](docs/B2-AMFI.md)). Una sola vez se crea la CA propia y el kext ancla con `bash tools/make_amfi_anchor.sh --amfianchor <checkout de AMFIAnchor>`. Las claves quedan en `~/xnu-nvg-signing` y el script imprime la huella de la hoja. Después, con cada build:
 
 ```bash
-sudo ~/xnu-nvg/kernel/accel/kext/install_auxkc.sh install ~/xnu-nvg/build/nvga \
-&& sudo bash ~/xnu-nvg/kernel/nvgfb/mac/aux_nvgfb.sh install ~/xnu-nvg/build/nvgfb/target/NVGFramebuffer.kext \
-&& sudo ~/xnu-nvg/metal/install/nvgmetal_install.sh install ~/xnu-nvg/build/nvgmetal/install/NVGMetal.bundle
+cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db \
+&& bash metal/install/nvgmetal_elfsign.sh build/nvgmetal/install/NVGMetal.bundle "$H" "$K" \
+&& bash tools/install/b2_sign_extra.sh build/<tanda> "$H" "$K"
 ```
 
-3. **USB OpenCore**: poner NVG-RMP y NVG-DSP en su `Kernel → Add` y los boot-args del perfil K1 (hace copia del `config.plist`; el USB debe reescribir `boot-args` en cada arranque):
-   la partición del USB se monta ahora como `/Volumes/EFI` (ya no `NVUVMEXP`), así que se pasa su punto de montaje como último argumento:
-   `cd ~/xnu-nvg && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && sudo diskutil mount $D && V=$(diskutil info $D | sed -n 's/^ *Mount Point: *//p') && sudo kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay --with "nvgace=1 nvgfbgamma=1" "$V" && kernel/k1/k1_usb.sh status "$V"`
-   (el script comprueba que es un disco USB externo y no el de arranque).
-4. Reiniciar **desde el menú Apple** (los apagados forzados dañan APFS) y arrancar con **F12 → USB**.
+`nvgmetal_elfsign.sh` crea un gemelo Mach-O firmado por cada ELF de NVIDIA (el ELF no se modifica) y vuelve a firmar el bundle. `b2_sign_extra.sh` firma NVGGL, NVGGL.loader, libnvggl_nv, nvggl_publish, libnvg_vulkan y NVGVideoDecoder de la carpeta de la tanda.
 
-**Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. BAR1: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` del puente (`bar1-auto`, en prueba en el K1 diario); `xnvgbar1=0x7c00000000` lo fuerza a mano (la vuelta atrás). Sueño/despertar va por defecto desde el 14-dic (`xnvgpm=0` lo apaga). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
+## 4. Cómo se instala y se arranca
+
+**Orden vigente (Isaac, 17-dic):** primero se arranca desde el **USB K1** (OpenCore separado, F12). Las extensiones de sistema nuevas solo se habilitan así. Cuando el USB funcione, se pasa al **disco interno** (B1/B4). Reiniciar siempre **desde el menú Apple**: los apagados forzados dañan APFS. Todo lo que pide reiniciar va junto en un único reinicio. La guía completa, con pruebas, recogida y vuelta atrás, es [docs/K1-PLAN.md](docs/K1-PLAN.md).
+
+**1. Una vez, el firmware GSP** (se copia verificado por SHA-256 a `/Library/Application Support/xnu-nvg/firmware/620.70.06/`):
+`sudo ~/xnu-nvg/kernel/k1/install_firmware.sh ~/Downloads/NVIDIA-Linux-x86_64-620.70.06.run`
+
+**2. Instalar una tanda** (una carpeta `build/<tanda>` con lo que haya de `nvga/`, `nvgfb/`, `nvgmetal/`, `nvggl/`, `vtplugin/`, `nvgrm/` y `nvgdisplay/`). Cada instalador guarda copia y su línea de vuelta atrás en `build/<tanda>/vuelta-atras.txt`:
+
+```bash
+cd ~/xnu-nvg && sudo tools/tanda_final.sh instalar build/<tanda>
+```
+
+- Si la carpeta trae kexts (`nvga`, `nvgfb`, `nvgrm`), escribe XnuNvgRM y NVGDisplay en el USB con el perfil K1 (`kernel/k1/k1_usb.sh k1`) y pide reiniciar con F12 → USB.
+- Si solo trae piezas de usuario (como `final13`: NVGMetal, NVGGL y VT), no hay que reiniciar: basta con volver a abrir las apps. WindowServer toma el bundle nuevo en el siguiente arranque.
+- Vuelta atrás: `sudo tools/tanda_final.sh vuelta-atras build/<tanda>`, o arrancar sin el USB.
+
+**3. B2 en el USB (AMFI encendido)**, después del paso 2, porque `k1_usb.sh` reescribe los boot-args. La EFI del USB tiene que estar montada en escritura:
+
+```bash
+cd ~/xnu-nvg && sudo tools/install/b2_usb.sh /Volumes/EFI
+```
+
+El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto del próximo arranque está en `k1-results/reinicio3-prep/LEEME.md`.
+
+**4. Disco interno (B1/B4, pendiente del OK de Isaac).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
+
+**Instalación pieza a pieza** (si hace falta cambiar solo una): `kernel/accel/kext/install_auxkc.sh install build/nvga`, `kernel/nvgfb/mac/aux_nvgfb.sh install build/nvgfb/target/NVGFramebuffer.kext`, `metal/install/nvgmetal_install.sh install build/nvgmetal/install/NVGMetal.bundle` y, en el USB, `kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay <punto de montaje>` (comprueba que es un USB externo y no el disco de arranque). Todos van con `sudo`.
+
+**Después de arrancar:**
+- Pruebas: `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`).
+- Píxeles de apps reales: `tools/tanda_final.sh apps`.
+- Estado: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-`.
+- Recogida: `tools/k1_collect.sh 45`.
+
+**Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. BAR1: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` del puente (validado en GPU el 15-dic); `xnvgbar1=0x7c00000000` lo fuerza a mano (la vuelta atrás). Sueño/despertar va por defecto desde el 14-dic (`xnvgpm=0` lo apaga). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
 Interruptores de emergencia (`=0` apaga): `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold`, `nvgadesk`. Interruptor de emergencia añadido el 12-dic: `nvgpatwc=0` (el PAT write-combining de BAR1 va por defecto). Opt-in (apagados): `nvgfbgamma`, `nvgace` (copy engine para page-off) y, en NVG-MTL, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE`. Por defecto desde el K1 del 12-dic (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US` (100 µs de giro al completar command buffers) y `NVG_TESSELLATION` (en las apps; WindowServer y las cuentas de sistema siguen con el layout fijo).
-
-Instalar todo lo que pide reiniciar de una vez: `sudo ~/xnu-nvg/tools/tanda_final.sh instalar build/siguiente` (deja `vuelta-atras.txt`; `sudo tools/tanda_final.sh vuelta-atras build/siguiente` lo deshace). Tras arrancar, todas las pruebas: `~/xnu-nvg/tools/tanda_final.sh pruebas` ([docs/TANDA-SIGUIENTE.md](docs/TANDA-SIGUIENTE.md)). Comprobación completa de un K1 en un solo comando: `~/xnu-nvg/tools/k1_diario.sh` (ver K1-PLAN, "K1 de uso diario"). Tras arrancar: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-` (estado, `xnvg-pat`, `xnvg-pcie`) y, para recoger todo lo que dejó el arranque, `~/xnu-nvg/tools/k1_collect.sh 45`. Volver atrás: arrancar sin el USB, o `restore`/`remove` de cada instalador (en K1-PLAN).
 
 ## 5. Pruebas
 
 - **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
 - **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
+- **Píxeles de apps reales** (en el Mac, con el cerrojo `~/xnu-nvg-work/.gpu-lock`): `tools/pixeles/apps_pixeles.sh [escenas]` deja `k1-results/pixeles-<fecha>/checks.txt` ([tools/pixeles/README.md](tools/pixeles/README.md)). Test de host: `sh tools/pixeles/test_pixeles.sh`.
+- **Shaders rechazados en apps**: `tools/refused_shaders.sh recoger` (Mac) y `tools/refused_shaders.sh repetir <air2nvvm> <dir>` (nube).
 - Cada resultado dice si es compilación, prueba de host o ejecución en hardware; las cifras de paridad son estimaciones, no validación.
 
 ## 6. Mapa del repositorio
@@ -150,7 +167,7 @@ Instalar todo lo que pide reiniciar de una vez: `sudo ~/xnu-nvg/tools/tanda_fina
 
 ## 7. Documentación
 
-[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md) (lista única de lo que falta), [docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md) (% por kext), [docs/PENDIENTES.md](docs/PENDIENTES.md) (inventario anterior), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
+[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md) (lista única de lo que falta), [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md), [docs/B2-AMFI.md](docs/B2-AMFI.md) y [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md) (disco interno, AMFI, recuperación tras Xid), [docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md) (% por kext), [docs/PENDIENTES.md](docs/PENDIENTES.md) (inventario del 14-dic, superado), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
 
 ## 8. Reglas del proyecto
 

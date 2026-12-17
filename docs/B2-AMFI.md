@@ -16,7 +16,7 @@ runtime carguen NVGMetal y el cierre ELF de NVIDIA.
 
 ## Cómo lo resuelven otros (solo guía)
 
-- **Fork de Isaac (fable 3.0.20, reutilizable):** `tools/make_amfi_anchor.sh` crea una CA propia con el marcador de
+- **Rama antigua del fork de Isaac (3.0.20, reutilizable):** `tools/make_amfi_anchor.sh` crea una CA propia con el marcador de
   plataforma (1.2.840.113635.100.6.22) y el kext ancla de AMFIAnchor (b00t0x). Firma el bundle con esa CA, y AMFI la
   trata como de plataforma. Se probó en 26.7.3. AMFIAnchor cubre Darwin 20 a 25, es decir 15.8.3 incluido, y pide
   Lilu 1.7.2 o posterior.
@@ -50,4 +50,4 @@ runtime carguen NVGMetal y el cierre ELF de NVIDIA.
 | A2 | `nvgmetal_elfsign.sh`: gemelos y nueva firma del bundle | hecho (55 gemelos, 2,3 GB el bundle) |
 | A3 | Mac, AMFI apagado (sin reinicio): bundle con gemelos ad hoc → sondas compute/render PASS y log "N executable ranges from the signed wrapper" | **PASS 16-dic**: compute 44/44, render 277/278 (solo rog, S6/M42 de siempre), 5 módulos con su código desde el gemelo, vmmap sin r-x anónimas, 0 Xid |
 | A4 | Mac: CA nueva de Isaac (`tools/make_amfi_anchor.sh`, claves en ~/xnu-nvg-signing y llavero propio) y firma de bundle y gemelos con ella (`nvgmetal_elfsign.sh BUNDLE LEAF_FP LLAVERO`); `codesign -dv` muestra la cadena; EFI/OC/config-b2.plist preparado (Lilu → AMFIAnchor → ancla, sin AMFIPass ni amfi_get_out_of_my_way) | **hecho 16-dic** (0c7ee1cf, 1293c068): 55 gemelos firmados, cadena hoja → Code Signing CA → Root CA en bundle y gemelos, compute 44/44 con el bundle firmado; ancla `org.theformidable.xnu-nvg.AnchorInjector` y AMFIAnchor 0.1.2 en EFI/OC/Kexts; config-b2.plist pasa plutil (config.plist.antes-b2 = vuelta atrás) |
-| A5 | Reinicio con AMFIAnchor y sin `amfi_get_out_of_my_way`: WindowServer con NVGMetal, 0 rechazos AMFI en `log show --predicate 'sender == "AppleMobileFileIntegrity"'` | va en el reinicio único: instalar el bundle firmado (build/b2ca), `cp config-b2.plist config.plist` en la EFI del USB, reiniciar; vuelta atrás = config.plist.antes-b2 (o F12 al USB anterior) |
+| A5 | Reinicio con AMFIAnchor y sin `amfi_get_out_of_my_way`: WindowServer con NVGMetal, 0 rechazos AMFI en `log show --predicate 'sender == "AppleMobileFileIntegrity"'` | preparado 17-dic para el segundo arranque desde el USB (`k1-results/reinicio3-prep/LEEME.md`): `sudo tools/tanda_final.sh instalar build/reinicio3-usb && sudo tools/install/b2_usb.sh /Volumes/EFI`. NVGGL, NVGGL.loader, libnvggl_nv, nvggl_publish, libnvg_vulkan y VT firmados con `tools/install/b2_sign_extra.sh`. Vuelta atrás = config.plist.antes-b2 |
