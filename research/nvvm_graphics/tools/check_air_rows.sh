@@ -98,5 +98,14 @@ if run rowPack AIR-017; then
     clang-18 -O1 -o "$t/pack" "$R/air2nvvm/fixtures/metal-src/air_rows_pack.c" "$t/rowPack.o" -lm && "$t/pack" > "$t/pack.out" && \
         ok "AIR-017 unpack rgb10a2/rg11b10f/rgb9e5, pack rgb10a2: $(tail -1 "$t/pack.out")" || no "AIR-017 pack/unpack: $(tail -3 "$t/pack.out" 2>/dev/null)"
 fi
+if run rowBf16 AIR-018; then
+    # the conversions on the CPU (ulp/cpu_exec.py), each against the nearest bfloat to the exact value
+    if has rowBf16 '@air\.'; then no "AIR-018 an air.* call is left"
+    elif "$A" "$F" --entry rowBf16 -o "$t/rowBf16.bc" --local-size 32,1,1 --link-auto > /dev/null 2>&1 && \
+         python3 -I "$R/ulp/cpu_exec.py" "$t/rowBf16.bc" rowBf16 "$t/rowBf16.o" && \
+         clang-18 -O1 -o "$t/bf16" "$R/air2nvvm/fixtures/metal-src/air_rows_bf16.c" "$t/rowBf16.o" -lm && "$t/bf16" > "$t/bf16.out"; then
+        ok "AIR-018 float/half/int <-> bfloat, nearest even: $(tail -1 "$t/bf16.out")"
+    else no "AIR-018 bfloat conversions: $(tail -3 "$t/bf16.out" 2>/dev/null)"; fi
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]

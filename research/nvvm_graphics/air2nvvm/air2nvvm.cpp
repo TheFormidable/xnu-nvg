@@ -1743,6 +1743,52 @@ struct Lower {
     if (p.size() < k + 4) fail("intrinsic", name);
     StringRef to = p[k], from = p[k + 2];
     Value *v = ci->getArgOperand(0); Type *T = ci->getType();
+    // bfloat (MSL 3.1): the conversions as bit operations, rounding to nearest even (MSL's rounding for bfloat), so
+    // no step depends on how NVIDIA's compiler converts to bf16. A bfloat is a float's high 16 bits.
+    auto withTy = [&](Type *et, Type *like) -> Type * {
+      if (auto *vt = dyn_cast<FixedVectorType>(like)) return FixedVectorType::get(et, vt->getNumElements());
+      return et;
+    };
+    if (v->getType()->getScalarType()->isBFloatTy()) {
+      // bfloat -> float is exact; then the conversion from float
+      Value *b = B.CreateZExt(B.CreateBitCast(v, withTy(B.getInt16Ty(), v->getType())), withTy(X.i32(), v->getType()));
+      v = B.CreateBitCast(B.CreateShl(b, 16), withTy(X.f32(), v->getType()));
+      if (T->getScalarType()->isFloatTy() && to == "f") return v;
+      from = "f";
+    }
+    if (T->getScalarType()->isBFloatTy()) {
+      Type *I16 = withTy(B.getInt16Ty(), T), *I32 = withTy(X.i32(), T), *I64 = withTy(B.getInt64Ty(), T);
+      Value *bits;
+      if (from == "f") {
+        Value *f = v->getType()->getScalarType()->isFloatTy() ? v : B.CreateFPCast(v, withTy(X.f32(), T));
+        Value *b = B.CreateBitCast(f, I32);
+        Value *rn = B.CreateLShr(B.CreateAdd(B.CreateAdd(b, ConstantInt::get(I32, 0x7fff)), B.CreateAnd(B.CreateLShr(b, 16), ConstantInt::get(I32, 1))), 16);
+        Value *qnan = B.CreateOr(B.CreateLShr(b, 16), ConstantInt::get(I32, 0x40));
+        bits = B.CreateTrunc(B.CreateSelect(B.CreateFCmpUNO(f, f), qnan, rn), I16);
+      } else {
+        // an integer: its magnitude m with top bit n, 8 significant bits (the top one implicit) rounded to nearest even
+        bool sg = from == "s";
+        Value *x = sg ? B.CreateSExtOrTrunc(v, I64) : B.CreateZExtOrTrunc(v, I64);
+        Value *neg = sg ? B.CreateICmpSLT(x, ConstantInt::get(I64, 0)) : (Value *)ConstantInt::getFalse(withTy(B.getInt1Ty(), T));
+        Value *m = B.CreateSelect(neg, B.CreateNeg(x), x);
+        Value *n = B.CreateSub(ConstantInt::get(I64, 63), B.CreateBinaryIntrinsic(Intrinsic::ctlz, m, B.getFalse()));
+        Value *big = B.CreateICmpSGT(n, ConstantInt::get(I64, 7));
+        Value *sh = B.CreateSelect(big, B.CreateSub(n, ConstantInt::get(I64, 7)), ConstantInt::get(I64, 0));
+        Value *ls = B.CreateSelect(big, ConstantInt::get(I64, 0), B.CreateSub(ConstantInt::get(I64, 7), n));
+        Value *mant = B.CreateShl(B.CreateLShr(m, sh), ls);
+        Value *one = ConstantInt::get(I64, 1);
+        Value *rem = B.CreateAnd(m, B.CreateSub(B.CreateShl(one, sh), one));
+        Value *half = B.CreateLShr(B.CreateShl(one, sh), one);   // 0 when nothing is shifted out
+        Value *up = B.CreateAnd(big, B.CreateOr(B.CreateICmpUGT(rem, half),
+                                                B.CreateAnd(B.CreateICmpEQ(rem, half), B.CreateICmpNE(B.CreateAnd(mant, one), ConstantInt::get(I64, 0)))));
+        Value *r = B.CreateAdd(B.CreateAdd(B.CreateShl(B.CreateAdd(n, ConstantInt::get(I64, 127)), 7), B.CreateSub(mant, ConstantInt::get(I64, 128))),
+                               B.CreateZExt(up, I64));
+        r = B.CreateSelect(B.CreateICmpEQ(m, ConstantInt::get(I64, 0)), ConstantInt::get(I64, 0), r);
+        r = B.CreateOr(r, B.CreateSelect(neg, ConstantInt::get(I64, 0x8000), ConstantInt::get(I64, 0)));
+        bits = B.CreateTrunc(r, I16);
+      }
+      return B.CreateBitCast(bits, T);
+    }
     if (to == "f" && from == "f") return T->getScalarSizeInBits() > v->getType()->getScalarSizeInBits() ? B.CreateFPExt(v, T) : B.CreateFPTrunc(v, T);
     if (to == "f") return from == "s" ? B.CreateSIToFP(v, T) : B.CreateUIToFP(v, T);
     // to bool: Metal follows C++, bool(x) is x != 0 (NaN is true), never the low bit; and NVIDIA's NVVM has no
