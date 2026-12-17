@@ -1,0 +1,50 @@
+device NVIDIA GeForce RTX 5050
+render pipeline  ok
+compute pipeline ok
+render ICB       ok
+cpu-render                   status 4 0.161 ms
+cpu-render readback          status 4 0.141 ms
+  cpu-render pixel (16,16) = ffffffff, want ffffffff
+  cpu-render pixel (48,16) = ffffffff, want ffffffff
+  cpu-render pixel (16,48) = ff0000ff, want ff0000ff
+  cpu-render pixel (48,48) = ff00ff00, want ff00ff00
+section cpu-render                 PASS 8/8
+cpu-compute                  status 4 0.125 ms
+  cpu-compute groups   1000/1000
+  cpu-compute threads  1000/1000
+  cpu-compute reset    1000/1000
+  cpu-compute encoder  1000/1000
+section cpu-compute                PASS 6/6
+cpu-range                    status 4 0.079 ms
+cpu-range readback           status 4 0.099 ms
+  cpu-range pixel (16,16) = ff000000, want ff000000
+  cpu-range pixel (48,16) = ff000000, want ff000000
+  cpu-range pixel (16,48) = ff000000, want ff000000
+  cpu-range pixel (48,48) = ff00ff00, want ff00ff00
+section cpu-range                  PASS 7/7
+blit-reset-copy-optimize     status 4 0.074 ms
+blit copy+optimize readback  status 4 0.080 ms
+  blit copy+optimize pixel (16,16) = ff000000, want ff000000
+  blit copy+optimize pixel (48,16) = ff000000, want ff000000
+  blit copy+optimize pixel (16,48) = ff0000ff, want ff0000ff
+  blit copy+optimize pixel (48,48) = ff00ff00, want ff00ff00
+blit reset readback          status 4 0.059 ms
+  blit reset pixel (16,16) = ff000000, want ff000000
+  blit reset pixel (48,16) = ff000000, want ff000000
+  blit reset pixel (16,48) = ff000000, want ff000000
+  blit reset pixel (48,48) = ff00ff00, want ff00ff00
+section blit-reset-copy-optimize   PASS 12/12
+cpu-modified-after-encode    status 5 error: command buffer : an indirect command buffer was written by the CPU after an execution of it was encoded in this command buffer: NVGMetal records an ICB's commands when the execution is encoded, so they would run stale
+section cpu-modified-after-encode  PASS 3/3
+refusals gpu-range           status 5 error: executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: (a range the GPU reads) is not supported: NVGMetal replays indirect command buffers when they are encoded
+section refusals                   PASS 3/3
+raster                       status 4 0.059 ms
+raster readback              status 4 0.096 ms
+  raster pixel (16,16) = ffffffff, want ffffffff
+  raster pixel (48,16) = ffffffff, want ffffffff
+  raster pixel (16,48) = ff000000, want ff000000
+  raster pixel (48,48) = ff00ff00, want ff00ff00
+section raster                     PASS 7/7
+section gpu-encode                 FAIL 0/0 phase 2 (claim ICB_GPU): encoding from the GPU is not implemented
+section gpu-range                  FAIL 0/0 phase 2 (claim ICB_GPU): GPU-read ranges are not implemented
+NVGMETAL_ICB PASS 46/46
