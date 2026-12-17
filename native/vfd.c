@@ -61,7 +61,7 @@ static unsigned lt_slot(void **tab,unsigned *hw,size_t elem,unsigned cap,size_t 
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed,whole;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory,va;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 4096
 #define DISCOVERY_ENGINE_MAX 32
 #define DISCOVERY_SEM_MAX 4096
@@ -3109,28 +3109,27 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_heap_extra *error_mem=!error&&in.error?worker_heap(r,in.error):NULL;
     if(error_mem&&(error_mem->virt||error_mem->sparse||error_mem->size<16))error_mem=NULL;
     if((in.error&&!error&&!error_mem)||(in.ecc&&!ecc))CHANNEL_REFUSE(22,"error_or_ecc_not_a_context_dma_or_memory");
-    uint32_t parent=r->device_native,ctx=0;
+    uint32_t parent=r->device_native,ctx=0,chan_va=r->va_native;
     if(arg->parent!=r->device_guest){
         /* no subcontext (hContextShare 0): only in a copy TSG that has its own VA space and no subcontexts (cuc6); RM puts
          * the channel in the TSG's VA. A GRAPHICS TSG still needs one of its own subcontexts. */
         const int bare=t&&!in.context&&t->own_va&&NVG_ENGINE_IS_COPY(t->engine)&&!tsg_has_ctx(t);
         int ci=t&&!bare?tsg_ctx(t,in.context):-1;
         if(ci<0&&!bare)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
-        /* the channel's VA spans are checked against the primary VA; a TSG or subcontext on a second VA keeps the
-         * channel refused until those spans are tracked per VA */
-        if((t->va&&t->va!=r->va_native)||(!bare&&t->ctx_va[ci]&&t->ctx_va[ci]!=r->va_native))CHANNEL_REFUSE(95,"second_va_channel");
+        /* R4: the channel's VA is its subcontext's, else its TSG's; its spans are looked up in that VA */
+        chan_va=!bare&&t->ctx_va[ci]?t->ctx_va[ci]:t->va?t->va:r->va_native;
         parent=t->native;ctx=bare?0:t->ctx_native[ci];
     }else if(in.context)CHANNEL_REFUSE(95,"context_without_tsg");
-    if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))CHANNEL_REFUSE(22,"vaspace");
+    if((in.vaspace&&va_native_for(r,in.vaspace)!=chan_va)||(in.handle_vaspace&&va_native_for(r,in.handle_vaspace)!=chan_va))CHANNEL_REFUSE(22,"vaspace");
     uint64_t bytes=(uint64_t)in.fifo_entries*8;
     struct discovery_heap_extra *ring=NULL;
     for(unsigned k=0;k<r->heaps_hw;k++){
         struct discovery_heap_extra *v=&r->heaps[k];
-        if(v->virt&&v->bound_memory&&!v->bound_phys&&(!v->bound_offset||v->bound_offset==v->offset)&&in.fifo_offset>=v->offset&&   /* whole binds only (R10) */
+        if(v->virt&&(v->va?v->va:r->va_native)==chan_va&&v->bound_memory&&!v->bound_phys&&(!v->bound_offset||v->bound_offset==v->offset)&&in.fifo_offset>=v->offset&&   /* whole binds only (R10) */
            in.fifo_offset-v->offset<=v->bound_size&&bytes<=v->bound_size-(in.fifo_offset-v->offset)){ring=v;break;}
     }
     /* or a span that nvidia-uvm maps in this root's registered VA space (libcuda, k1cuctx14) */
-    uint64_t uvm_off=0;struct discovery_heap_extra *uvm_ring=ring?NULL:uvm_heap_at(r,in.fifo_offset,bytes,&uvm_off);
+    uint64_t uvm_off=0;struct discovery_heap_extra *uvm_ring=ring||chan_va!=r->va_native?NULL:uvm_heap_at(r,in.fifo_offset,bytes,&uvm_off);
     if(uvm_ring)ring=uvm_ring;
     if(!ring){fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x%llx\n",(unsigned long long)bytes);CHANNEL_REFUSE(22,"unowned_fifo_span");}
     struct discovery_heap_extra *phys=uvm_ring?uvm_ring:worker_heap(r,ring->bound_memory);
@@ -3148,7 +3147,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         size_t k=0;while(k<sizeof(p)&&a[k]==b[k])k++;
         fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unreviewed_parameter byte=%zu\n",k);CHANNEL_REFUSE(95,"unreviewed_parameter");
     }
-    p.context=ctx;p.vaspace=in.vaspace?r->va_native:0;p.handle_vaspace=in.handle_vaspace?r->va_native:0;
+    p.context=ctx;p.vaspace=in.vaspace?chan_va:0;p.handle_vaspace=in.handle_vaspace?chan_va:0;
     p.error=error?error->native:error_mem?error_mem->handle:0;p.ecc=ecc?ecc->native:0;   /* heap handles are RM's own */
     unsigned k=LT_SLOT(r,channels,native,DISCOVERY_CHANNEL_MAX);
     if(k==DISCOVERY_CHANNEL_MAX)CHANNEL_REFUSE(28,"channel_table_full");
@@ -3995,6 +3994,7 @@ static int free_discovery_xva(struct object *o,struct discovery_root *r,struct n
         if(r->tsg[t].va==r->xva[k].native)return 16;
         for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[t].ctx_native[c]&&r->tsg[t].ctx_va[c]==r->xva[k].native)return 16;
     }
+    for(unsigned t=0;t<r->heaps_hw;t++)if(r->heaps[t].handle&&r->heaps[t].va==r->xva[k].native)return 16;   /* R4: its own allocations too */
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
         .object=r->xva[k].native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -4850,14 +4850,18 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
        in->range_end-in->offset<in->size-1))NVG_EXTRA_REFUSE(95,"fixed_range");
     if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||(in->offset&&!fixed)||in->limit)NVG_EXTRA_REFUSE(95,"field");
     if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
+    /* R4: a virtual allocation in the primary VA or in a second one (xva); spans are kept per VA (heap .va) */
+    const uint32_t vn=virt?va_native_for(r,arg->vaspace):0;
+    uint64_t vb=r->va_base,vl=r->va_limit;
+    if(vn&&vn!=r->va_native){int x=xva_slot(r,arg->vaspace);if(x>=0){vb=r->xva[x].base;vl=r->xva[x].limit;}}
     if(sparse&&!in->range_end&&!gl_sparse_va_profile(in))NVG_EXTRA_REFUSE(22,"no_range_end");   /* GL asks for no range */
     if(sparse&&(root_guest_used(r,in->memory)||root_native_used(r,in->memory)))NVG_EXTRA_REFUSE(22,"name_in_use");
     if(virt){
         if(!sparse&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"owner");
         if(!r->va_native)NVG_EXTRA_REFUSE(95,"no_vaspace");
         if(!r->legacy_native)NVG_EXTRA_REFUSE(95,"no_legacy_virtual");
-        if(arg->vaspace!=r->va_guest)NVG_EXTRA_REFUSE(95,"other_vaspace");
-        if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
+        if(!vn)NVG_EXTRA_REFUSE(95,"other_vaspace");
+        if((in->range_begin||in->range_end)&&(in->range_begin<vb||in->range_end>vl||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in)&&!gl_phys_profile(in)&&!generic_phys_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
     if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in))&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"profile_owner");   /* those profiles only for the client's own memory */
     if(notifier&&(!r->device_native||in->owner!=r->device_guest))NVG_EXTRA_REFUSE(95,"notifier_device");   /* and the notifier only for its own Device */
@@ -4865,21 +4869,21 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
     unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
-    struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=2,.vaspace=virt?r->va_native:0,.status=UINT32_MAX};
+    struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=2,.vaspace=virt?vn:0,.status=UINT32_MAX};
     q.data.alloc.owner=notifier?r->device_native:in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
     q.data.alloc.attr2=in->attr2;q.data.alloc.size=in->size;q.data.alloc.alignment=in->alignment;
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
     if(fixed)q.data.alloc.offset=in->offset;
     if(dims){q.data.alloc.width=in->width;q.data.alloc.height=in->height;}
     int rc=heap_query(context,o->cookie,&q);
-    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?r->va_native:0)||q.ivc||
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?vn:0)||q.ivc||
         q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||((!virt||sparse)&&q.data.alloc.memory!=in->memory)))||
         (q.status&&q.data.alloc.memory!=in->memory&&!(fixed&&!in->memory))))rc=5;   /* B5: a refused fixed VA may echo a name RM never made */
     if(!rc&&!q.status){
         uint32_t obj=q.data.alloc.memory;
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
-            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&gl_phys_profile(in),.gl_va=kind==2&&gl_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
+            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.va=vn,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&gl_phys_profile(in),.gl_va=kind==2&&gl_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
             if(k>=r->heaps_hw)r->heaps_hw=k+1;
             /* Linux reference event 179 maps the third (0x1400d) arena
              * and updates the address at event 180. Native RM/IOKit decide
@@ -4903,7 +4907,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * a system-memory image (attr 0xa2020004, 2 MiB VA alignment); bounding a VA by size + 64 KiB took that for a
              * protocol error and marked the root uncertain, after which every call of WindowServer's device failed. */
             if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>most||(fixed&&q.data.alloc.offset!=in->offset)||
-                (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
+                (virt&&(q.data.alloc.offset<vb||q.data.alloc.offset>vl||vl-q.data.alloc.offset<q.data.alloc.size-1))||
                 (virt&&(in->range_begin||in->range_end)&&
                  (q.data.alloc.offset<in->range_begin||q.data.alloc.offset>in->range_end||
                   in->range_end-q.data.alloc.offset<q.data.alloc.size-1)))rc=5;
