@@ -25,6 +25,11 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
 #include <os/lock.h>
 #include <stdatomic.h>
 #include <pthread.h>
@@ -532,6 +537,73 @@ id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, M
 static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fire]; }
 #endif
 
+#ifdef NVGMTL_HAVE_TEXTURES
+/* Volcado del drawable al presentar (diagnóstico de tools/pixeles: separa "la app dibujó mal" de "la composición lo
+ * estropeó"). Inerte salvo petición: con el fichero nvgmetal-dump-request en /tmp (o en el TMPDIR del proceso, para
+ * apps con sandbox) se mira cada 250 ms; entonces, como mucho cada 2 s por proceso y en 8 ficheros rotatorios, los
+ * píxeles del drawable presentado van a nvgmetal-frame-<pid>-<k>.nvgf en ese mismo sitio: "NVGF", ancho, alto, 0
+ * (uint32 LE) y filas RGBA8. Se lee al completarse el command buffer, fuera del hilo de los handlers; el drawable ya se
+ * ha presentado, así que es ese cuadro salvo que la app lo reutilice en menos de lo que tarda la lectura. Solo
+ * formatos de 4 bytes BGRA8/RGBA8 (otros se anotan una vez). */
+static const char *dump_dir(void)
+{
+    static char tmp[600];
+    if (!access("/tmp/nvgmetal-dump-request", F_OK)) return "/tmp";
+    const char *t = getenv("TMPDIR");
+    if (!t || !*t) return NULL;
+    snprintf(tmp, sizeof tmp, "%s/nvgmetal-dump-request", t);
+    if (access(tmp, F_OK)) return NULL;
+    snprintf(tmp, sizeof tmp, "%s", t);
+    return tmp;
+}
+static const char *dump_wanted(void)
+{
+    static _Atomic uint64_t next; static const char *_Atomic dir;
+    const uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    if (now >= atomic_load(&next)) { atomic_store(&next, now + 250000000ull); atomic_store(&dir, dump_dir()); }
+    return atomic_load(&dir);
+}
+static void dump_drawable(id<MTLTexture> t, const char *dir)
+{
+    static _Atomic unsigned seq; static _Atomic int said;
+    const MTLPixelFormat f = t.pixelFormat;
+    const int bgra = f == MTLPixelFormatBGRA8Unorm || f == MTLPixelFormatBGRA8Unorm_sRGB;
+    const int rgba = f == MTLPixelFormatRGBA8Unorm || f == MTLPixelFormatRGBA8Unorm_sRGB;
+    if (!bgra && !rgba) { if (!atomic_exchange(&said, 1)) NVGMTLLog("frame dump: drawable format %lu not dumped (4-byte BGRA8/RGBA8 only)", (unsigned long)f); return; }
+    const NSUInteger w = t.width, h = t.height;
+    if (w < 64 || h < 64 || w > 16384 || h > 16384) return;
+    const size_t row = (size_t)w * 4;
+    uint32_t *px = malloc(row * h + 16);
+    if (!px) return;
+    px[0] = 0x4647564e; px[1] = (uint32_t)w; px[2] = (uint32_t)h; px[3] = 0;   /* "NVGF" */
+    uint8_t *b = (uint8_t *)(px + 4);
+    [t getBytes:b bytesPerRow:row fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
+    if (bgra) for (size_t i = 0; i < (size_t)w * h; i++) { uint8_t c = b[i * 4]; b[i * 4] = b[i * 4 + 2]; b[i * 4 + 2] = c; }
+    char dst[700], tmp[720];
+    snprintf(dst, sizeof dst, "%s/nvgmetal-frame-%d-%u.nvgf", dir, (int)getpid(), atomic_fetch_add(&seq, 1) % 8);
+    snprintf(tmp, sizeof tmp, "%s.tmp", dst);
+    FILE *o = fopen(tmp, "wb");
+    int ok = o && fwrite(px, 1, row * h + 16, o) == row * h + 16;
+    if (o) ok = !fclose(o) && ok;
+    if (!ok || rename(tmp, dst)) { unlink(tmp); if (!atomic_exchange(&said, 1)) NVGMTLLog("frame dump: cannot write %s (errno %d)", dst, errno); }
+    free(px);
+}
+static void dump_after(NVGMTLCommandBuffer *cb, id tex)
+{
+    static _Atomic uint64_t last;
+    const char *dir = dump_wanted();
+    if (!dir || ![tex conformsToProtocol:@protocol(MTLTexture)]) return;
+    const uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), l = atomic_load(&last);
+    if (l && now - l < 2000000000ull) return;
+    if (!atomic_compare_exchange_strong(&last, &(uint64_t){ l }, now)) return;
+    char *d = strdup(dir);
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> c) {
+        (void)c;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ dump_drawable(tex, d); free(d); });
+    }];
+}
+#endif
+
 @implementation NVGMTLCommandBuffer (Present)
 - (void)nvgPresent:(id<MTLDrawable>)drawable with:(void (^)(void))present
 {
@@ -546,6 +618,7 @@ static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fi
         ((void (*)(id, SEL, void (^)(id<MTLDrawable>)))objc_msgSend)(drawable, scheduled, ^(id<MTLDrawable> d) { (void)d; });
 #ifdef NVGMTL_HAVE_TEXTURES
     id tex = [(id)drawable respondsToSelector:@selector(texture)] ? [(id)drawable texture] : nil;
+    if (tex) dump_after(self, tex);   /* tools/pixeles: inerte sin nvgmetal-dump-request */
     struct nvg_cmd *c = [self cmd];
     if (c && [tex isKindOfClass:[NVGMTLSurfaceTexture class]] && [(NVGMTLSurfaceTexture *)tex cpuRoute]) {
         NVGMTLDeferredPresent *dp = [NVGMTLDeferredPresent new];

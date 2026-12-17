@@ -37,8 +37,24 @@ static void expected_for(CGColorSpaceRef cs)
 }
 
 /* píxeles en el espacio de color de la propia captura (el de la pantalla), sin pasar por sRGB */
+static uint8_t *load_nvgf(const char *path, int *w, int *h)   /* volcado del drawable de NVGMetal (NVGMTLPresent.m) */
+{
+    FILE *f = fopen(path, "rb"); uint32_t hd[4]; uint8_t *px = NULL;
+    if (!f) return NULL;
+    if (fread(hd, 4, 4, f) == 4 && hd[0] == 0x4647564e && hd[1] && hd[2] && hd[1] <= 16384 && hd[2] <= 16384) {
+        size_t n = (size_t)hd[1] * hd[2] * 4; px = malloc(n);
+        if (px && fread(px, 1, n, f) != n) { free(px); px = NULL; }
+        *w = (int)hd[1]; *h = (int)hd[2];
+    }
+    fclose(f);
+    if (px) { CGColorSpaceRef s = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); expected_for(s); CGColorSpaceRelease(s); }
+    return px;
+}
+
 static uint8_t *load(const char *path, int *w, int *h)
 {
+    size_t l = strlen(path);
+    if (l > 5 && !strcmp(path + l - 5, ".nvgf")) return load_nvgf(path, w, h);
     CFURLRef u = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, strlen(path), false);
     CGImageSourceRef src = u ? CGImageSourceCreateWithURL(u, NULL) : NULL;
     if (u) CFRelease(u);
