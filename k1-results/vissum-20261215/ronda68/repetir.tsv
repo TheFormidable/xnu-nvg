@@ -1,0 +1,2 @@
+clave	etapa	resultado	motivo en la app	motivo ahora
+f082551a6669c62f983652038da7f76c7ebc98b84827e8869b17b26810325fb3	reflection	FAIL	[unsupported] write to a texturecube_array: its face and array operands are not measured yet	air2nvvm: [unsupported] write to a texturecube_array: its face and array operands are not measured yet

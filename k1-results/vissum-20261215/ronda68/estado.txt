@@ -1,3 +1,10 @@
-inicio 2026-12-17 10:52:35 commit 37c7e56b ws 159
-bundle rc=2
-FALTA nvgmetal_compute
+inicio 2026-12-17 10:54:28 commit 49105be3 ws 159
+bundle rc=0
+cerrojo tomado 10:55:07
+apartado pipelines
+apartado s3keys.bin
+compute rc=0
+restaurado pipelines
+restaurado s3keys.bin
+cerrojo soltado 10:55:09
+fin 2026-12-17 10:55:10 ws 159

@@ -1,0 +1,46 @@
+device NVIDIA GeForce RTX 5050 on NVGAccelerator, max threads per group 1024
+pipeline probe_fill   ok 108.5 ms max 1024 static tg 0
+pipeline probe_copy   ok 10.9 ms max 1024 static tg 0
+pipeline probe_shared ok 10.5 ms max 64 static tg 256
+fill4096 status 4 0.139 ms
+fill4096 4096/4096
+fill1000 status 4 0.071 ms
+fill1000 1000/1000
+untouched 3096/3096
+copy     status 4 0.130 ms
+copy     65536/65536
+shared   status 4 0.074 ms
+shared   4096/4096
+pipeline fc-index     ok
+fc-index status 4 0.119 ms
+fc-index 4096/4096
+pipeline fc-name      ok
+fc-name  status 4 0.117 ms
+fc-name  4096/4096
+pipeline probe_levels ok
+levels: read back 0 wrong, blit 0 wrong (of 340)
+pipeline probe_levels_ab ok
+levels-ab: read back 0 wrong, blit 0 wrong (of 340)
+pipeline probe_stagein ok
+stagein: 0 of 1024 wrong
+pipeline stagein-dyn  ok
+stagein-dyn: 0 of 2048 wrong
+gaps: newCommandQueueWithDescriptor ok (max 16)
+gaps: resource state + useHeaps command buffer 4
+pipeline probe_simdmat ok
+simdmat  status 4 0.126 ms
+simdmat: 0 of 64 wrong
+pipeline probe_vft ok (supportsFunctionPointers 1)
+vft: 0 of 300 wrong
+dylib @executable_path/nvgmetal_probe_dylib.metallib
+pipeline probe_dyn linked    ok
+dylib    status 4 0.123 ms
+dylib linked: 0 of 256 wrong
+pipeline probe_dyn preloaded ok
+dylib    status 4 0.047 ms
+dylib preloaded: 0 of 256 wrong
+refused-capture: refused: probe_refuse: air2nvvm: [unsupported] write to a texturecube_array: its face and array operands are not measured yet
+refused-capture: pipeline refused; new records 1 .job 1 .air
+pipeline probe_cube_write ok
+cube-write: status 4, 0 of 384 wrong
+NVGMETAL_COMPUTE PASS 54/54

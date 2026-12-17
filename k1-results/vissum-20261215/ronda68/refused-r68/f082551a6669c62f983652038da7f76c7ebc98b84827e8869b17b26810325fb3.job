@@ -1,0 +1,11 @@
+stage reflection
+gstage 0
+result 1
+arg --entry
+arg probe_refuse
+arg --link-auto
+arg --heap-index
+arg raw
+arg --info-local
+state 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+error [unsupported] write to a texturecube_array: its face and array operands are not measured yet
