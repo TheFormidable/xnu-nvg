@@ -655,6 +655,61 @@ static void heaps(struct nvg_device *d, struct nvg_cq *q)
     }
 }
 
+/* C-078: a large automatic heap takes its memory piece by piece as resources land in it, not all at creation */
+static void heap_lazy(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[256];
+    struct nvg_heap *h = NULL;
+    struct nvg_heap_info hi = { 2ull << 30, NVG_STORAGE_PRIVATE, NVG_HEAP_AUTOMATIC };
+    CHECK(nvg_heap_create(d, &hi, &h, why, sizeof why) == 0 && h);
+    if (!h) { fprintf(stderr, "  heap_lazy: %s\n", why); return; }
+    CHECK(nvg_heap_size(h) == 2ull << 30 && nvg_heap_allocated(h) == 0 && nvg_heap_max_available(h, 256) == 2ull << 30);
+    /* 22 KB: one piece */
+    struct nvg_buffer *b = NULL, *big = NULL, *st = NULL;
+    uint64_t ob = 0, obig = 0, bsz = nvg_heap_buffer_size(d, 22 << 10), bigsz = nvg_heap_buffer_size(d, 3 * (NVG_HEAP_CHUNK / 2));
+    CHECK(nvg_heap_new_buffer(d, h, 22 << 10, NVG_HEAP_AUTO_OFFSET, &b, &ob, why, sizeof why) == 0 && b && b->address);
+    CHECK(nvg_heap_allocated(h) == NVG_HEAP_CHUNK && nvg_heap_used(h) == bsz);
+    /* a texture next to it shares the piece */
+    struct nvg_texture_desc td = desc2(NVG_TEX_2D, RGBA8, 64, 64, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE);
+    struct nvg_texture *t = NULL;
+    CHECK(nvg_heap_new_texture(d, h, &td, NVG_HEAP_AUTO_OFFSET, &t, NULL, why, sizeof why) == 0 && t);
+    CHECK(nvg_heap_allocated(h) == NVG_HEAP_CHUNK);
+    /* a resource larger than a piece: whole pieces of its own, in one range of memory */
+    CHECK(nvg_heap_new_buffer(d, h, 3 * (NVG_HEAP_CHUNK / 2), NVG_HEAP_AUTO_OFFSET, &big, &obig, why, sizeof why) == 0 && big);
+    CHECK(obig % NVG_HEAP_CHUNK == 0 && nvg_heap_allocated(h) == 3 * NVG_HEAP_CHUNK);
+    /* the memory works: data through the small buffer, the big one's last bytes, back */
+    CHECK(nvg_buffer_create(d, 4096, NVG_STORAGE_SHARED, &st) == 0 && st);
+    if (b && big && st) {
+        for (uint32_t i = 0; i < 1024; i++) ((uint32_t *)st->contents)[i] = i * 7 + 1;
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        nvg_blit_copy_buffer(c, st, 0, b, 0, 4096);
+        nvg_blit_copy_buffer(c, b, 0, big, 3 * (NVG_HEAP_CHUNK / 2) - 4096, 4096);
+        nvg_blit_fill_buffer(c, st, 0, 4096, 0);
+        nvg_blit_copy_buffer(c, big, 3 * (NVG_HEAP_CHUNK / 2) - 4096, st, 0, 4096);
+        run(c);
+        int ok = 1;
+        for (uint32_t i = 0; i < 1024; i++) ok &= ((uint32_t *)st->contents)[i] == i * 7 + 1;
+        CHECK(ok);
+    }
+    if (st) nvg_buffer_destroy(d, st);
+    /* once its resources are gone (and the GPU is done), a piece goes back */
+    if (big) { nvg_heap_buffer_release(d, h, obig, bigsz, 0); nvg_buffer_destroy(d, big); }
+    nvg_device_collect(d);
+    { uint64_t tsz = 0, tal = 0; nvg_texture_requirements(d, &td, &tsz, &tal, why, sizeof why);
+      CHECK(nvg_heap_allocated(h) == NVG_HEAP_CHUNK && nvg_heap_used(h) == bsz + tsz); }
+    if (b) { nvg_heap_buffer_release(d, h, ob, bsz, 0); nvg_buffer_destroy(d, b); }
+    nvg_texture_destroy(d, t);
+    nvg_device_collect(d);
+    CHECK(nvg_heap_allocated(h) == 0 && nvg_heap_used(h) == 0 && nvg_heap_max_available(h, 256) == 2ull << 30);
+    /* a small heap still takes its memory at creation (one piece: its size) */
+    struct nvg_heap *s = NULL;
+    struct nvg_heap_info si = { 1 << 20, NVG_STORAGE_PRIVATE, NVG_HEAP_AUTOMATIC };
+    CHECK(nvg_heap_create(d, &si, &s, why, sizeof why) == 0 && s && nvg_heap_allocated(s) == 1 << 20);
+    nvg_heap_destroy(d, s);
+    nvg_heap_destroy(d, h);
+    nvg_device_collect(d);
+}
+
 /* a kernel that samples [[texture(0)]] with [[sampler(0)]] and writes [[texture(1)]] (bgra of the sample), dispatched
  * by the device (nvg_compute_dispatch_*) against its fixed compute layout: the textures reach the argument set through
  * the package's argument hook, exactly as on the GPU */
@@ -1297,7 +1352,7 @@ int main(int argc, char **argv)
 #ifdef TEST_WITH_ARGS
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
-            { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
+            { "samplers", samplers_q }, { "heaps", heaps }, { "heap_lazy", heap_lazy }, { "compute", compute },
             { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "rebuild", rebuild } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;

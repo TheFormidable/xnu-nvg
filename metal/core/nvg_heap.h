@@ -15,6 +15,8 @@
 struct nvg_heap;
 enum { NVG_HEAP_AUTOMATIC = 0, NVG_HEAP_PLACEMENT = 1, NVG_HEAP_SPARSE = 2 };   /* MTLHeapType */
 #define NVG_HEAP_AUTO_OFFSET UINT64_MAX
+#define NVG_HEAP_CHUNK (64ull << 20)      /* a large automatic heap's piece of memory */
+#define NVG_HEAP_LAZY_MIN (256ull << 20)  /* automatic heaps from this size take their memory piece by piece */
 
 struct nvg_heap_info {
     uint64_t size;
@@ -27,6 +29,9 @@ int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, stru
 void nvg_heap_destroy(struct nvg_device *d, struct nvg_heap *h);
 uint64_t nvg_heap_size(const struct nvg_heap *h);
 uint64_t nvg_heap_used(struct nvg_heap *h);                    /* usedSize: bytes held by live resources */
+/* currentAllocatedSize: device memory the heap holds now (an automatic heap of NVG_HEAP_LAZY_MIN bytes or more takes
+ * its memory in NVG_HEAP_CHUNK pieces as resources land there, not all of it at creation) */
+uint64_t nvg_heap_allocated(struct nvg_heap *h);
 uint64_t nvg_heap_max_available(struct nvg_heap *h, uint64_t alignment);   /* maxAvailableSizeWithAlignment: */
 uint32_t nvg_heap_type(const struct nvg_heap *h);
 uint32_t nvg_heap_storage(const struct nvg_heap *h);

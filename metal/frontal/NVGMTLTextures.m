@@ -326,7 +326,7 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
 - (MTLHeapType)type { return _desc.type; }
 - (NSUInteger)size { return (NSUInteger)nvg_heap_size(_h); }
 - (NSUInteger)usedSize { return (NSUInteger)nvg_heap_used(_h); }
-- (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_heap_size(_h); }
+- (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_heap_allocated(_h); }
 - (NSUInteger)maxAvailableSizeWithAlignment:(NSUInteger)alignment { return (NSUInteger)nvg_heap_max_available(_h, alignment); }
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
 

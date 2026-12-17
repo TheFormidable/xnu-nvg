@@ -9,11 +9,15 @@
 #define HEAP_GRAIN NVG_HEAP_GRAIN     /* a heap's size and memory alignment: the GMMU's big page */
 
 struct range { uint64_t off, size; };
+/* a piece of the heap's memory: chunks [first, first + n) of the heap, one allocation; live = resources bound in it */
+struct seg { struct nvg_allocation al; uint8_t *map; uint64_t first, n, bytes; uint64_t live; };
 struct nvg_heap {
     struct nvg_device *d;
     struct nvg_heap_info info;
-    struct nvg_allocation al;
-    uint8_t *map;                     /* CPU address of the heap (Shared), else NULL */
+    int lazy;                         /* automatic heap of NVG_HEAP_LAZY_MIN or more: memory taken piece by piece */
+    uint64_t chunk, nchunks;          /* lazy: NVG_HEAP_CHUNK and size / chunk; else one chunk, the heap's size */
+    struct seg **segs;                /* per chunk: the piece backing it, or NULL (lazy, nothing there yet) */
+    uint64_t allocated;               /* bytes of memory the pieces hold */
     uint32_t type;                    /* memory type */
     int textures_ok;                  /* optimal images can live in this memory type */
     pthread_mutex_t mu;
@@ -24,12 +28,36 @@ struct nvg_heap {
 struct hres { struct nvg_heap *h; uint64_t off, size; int aliasable; };
 
 /* ---- the automatic heap's ranges ------------------------------------------------------------------------------------ */
+static uint64_t up(uint64_t v, uint64_t a) { return (v + a - 1) / a * a; }
+/* where a resource can go in free range i, or UINT64_MAX. A lazy heap keeps a resource of a piece or less inside one
+ * piece, and gives a larger one whole pieces nothing backs yet (one allocation for all of them). */
+static uint64_t range_fit(const struct nvg_heap *h, size_t i, uint64_t size, uint64_t align)
+{
+    const struct range *r = &h->free[i];
+    uint64_t o = up(r->off, align);
+    for (;;) {
+        if (o < r->off || o - r->off > r->size || r->size - (o - r->off) < size) return UINT64_MAX;
+        if (!h->lazy) return o;
+        if (size <= h->chunk) {
+            uint64_t c = o / h->chunk;
+            if ((o + size - 1) / h->chunk == c) return o;
+            o = up((c + 1) * h->chunk, align);
+            continue;
+        }
+        uint64_t a = up(up(o, h->chunk), align);
+        if (a != o) { if (a < o) return UINT64_MAX; o = a; continue; }
+        uint64_t c0 = o / h->chunk, c1 = (o + size - 1) / h->chunk, k = c0;
+        while (k <= c1 && !h->segs[k]) k++;
+        if (k > c1) return o;
+        o = up((k + 1) * h->chunk, align);
+    }
+}
 static int range_take(struct nvg_heap *h, uint64_t size, uint64_t align, uint64_t *off)
 {
     for (size_t i = 0; i < h->nfree; i++) {
         struct range *r = &h->free[i];
-        uint64_t o = (r->off + align - 1) / align * align;
-        if (o < r->off || o - r->off > r->size || r->size - (o - r->off) < size) continue;
+        uint64_t o = range_fit(h, i, size, align);
+        if (o == UINT64_MAX) continue;
         uint64_t head = o - r->off, tail = r->size - head - size;
         if (head && tail) {
             if (nvg_grow((void **)&h->free, &h->capfree, h->nfree + 1, sizeof *h->free)) return -1;
@@ -66,10 +94,52 @@ static void range_give(struct nvg_heap *h, uint64_t off, uint64_t size)
 }
 
 /* ---- life ---------------------------------------------------------------------------------------------------------- */
+/* the piece for chunks [c, c + n): 0, or the allocator's error (h->mu held) */
+static int seg_new(struct nvg_heap *h, uint64_t c, uint64_t n)
+{
+    struct seg *g = calloc(1, sizeof *g);
+    if (!g) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    void *map = NULL;
+    uint64_t bytes = n * h->chunk;
+    if (bytes > h->info.size - c * h->chunk) bytes = h->info.size - c * h->chunk;   /* the last piece ends with the heap */
+    int r = nvg_dev_alloc_memory(h->d, h->type, bytes, HEAP_GRAIN, &g->al, &map);
+    if (r) { free(g); return r; }
+    g->map = h->info.storage == NVG_STORAGE_PRIVATE ? NULL : map;
+    g->first = c; g->n = n; g->bytes = bytes;
+    for (uint64_t k = 0; k < n; k++) h->segs[c + k] = g;
+    h->allocated += bytes;
+    return 0;
+}
+static void seg_free(struct nvg_heap *h, struct seg *g)
+{
+    for (uint64_t k = 0; k < g->n; k++) h->segs[g->first + k] = NULL;
+    h->allocated -= g->bytes;
+    nvg_dev_free_memory(h->d, &g->al);
+    free(g);
+}
+/* a resource at [off, off + size) takes its memory: the piece there, made now when nothing backs it (h->mu held) */
+static int back(struct nvg_heap *h, uint64_t off, uint64_t size, struct seg **out)
+{
+    uint64_t c = off / h->chunk;
+    if (!h->segs[c]) { int r = seg_new(h, c, (off + size - 1) / h->chunk - c + 1); if (r) return r; }
+    *out = h->segs[c];
+    (*out)->live++;
+    return 0;
+}
+/* a resource there is gone and the GPU is done with it: a lazy heap's piece goes back with its last one */
+static void unback(struct nvg_heap *h, uint64_t off)
+{
+    pthread_mutex_lock(&h->mu);
+    struct seg *g = h->segs[off / h->chunk];
+    if (g && g->live && !--g->live && h->lazy) seg_free(h, g);
+    pthread_mutex_unlock(&h->mu);
+}
 static void heap_free(struct nvg_device *d, void *arg)
 {
     struct nvg_heap *h = arg;
-    nvg_dev_free_memory(d, &h->al);
+    (void)d;
+    for (uint64_t c = 0; c < h->nchunks; c++) if (h->segs[c]) seg_free(h, h->segs[c]);
+    free(h->segs);
     pthread_mutex_destroy(&h->mu);
     free(h->free);
     free(h);
@@ -116,15 +186,23 @@ int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, stru
         td->vk.GetDeviceImageMemoryRequirements(d->dev, &q, &r);
         h->textures_ok = (r.memoryRequirements.memoryTypeBits >> h->type) & 1;
     }
-    void *map = NULL;
-    int r = nvg_dev_alloc_memory(d, h->type, h->info.size, HEAP_GRAIN, &h->al, &map);
-    if (r) { nvg_say(why, n, "heap memory of %llu bytes: %d", (unsigned long long)h->info.size, r); free(h); return r; }
-    h->map = info->storage == NVG_STORAGE_PRIVATE ? NULL : map;
+    /* a large automatic heap takes its memory as resources land in it (Metal places them, so only the used pieces need
+     * memory); a placement heap's offsets are the app's, and a small heap is one piece, taken now */
+    h->lazy = info->type == NVG_HEAP_AUTOMATIC && h->info.size >= NVG_HEAP_LAZY_MIN;
+    h->chunk = h->lazy ? NVG_HEAP_CHUNK : h->info.size;
+    h->nchunks = (h->info.size + h->chunk - 1) / h->chunk;
+    h->segs = calloc(h->nchunks, sizeof *h->segs);
+    if (!h->segs) { free(h); nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    if (!h->lazy) {
+        int r = seg_new(h, 0, 1);
+        if (r) { nvg_say(why, n, "heap memory of %llu bytes: %d", (unsigned long long)h->info.size, r); free(h->segs); free(h); return r; }
+        h->segs[0]->live = 1;   /* the heap's own: never goes before the heap */
+    }
     pthread_mutex_init(&h->mu, NULL);
     atomic_init(&h->refs, 1);
     if (info->type == NVG_HEAP_AUTOMATIC) {
         if (nvg_grow((void **)&h->free, &h->capfree, 1, sizeof *h->free)) {
-            nvg_dev_free_memory(d, &h->al); pthread_mutex_destroy(&h->mu); free(h);
+            heap_free(d, h);
             nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY;
         }
         h->free[0] = (struct range){ 0, h->info.size };
@@ -142,6 +220,11 @@ uint64_t nvg_heap_used(struct nvg_heap *h)
     pthread_mutex_lock(&h->mu); uint64_t u = h->used; pthread_mutex_unlock(&h->mu);
     return u;
 }
+uint64_t nvg_heap_allocated(struct nvg_heap *h)
+{
+    pthread_mutex_lock(&h->mu); uint64_t a = h->allocated; pthread_mutex_unlock(&h->mu);
+    return a;
+}
 uint64_t nvg_heap_max_available(struct nvg_heap *h, uint64_t align)
 {
     if (!align || (align & (align - 1))) return 0;
@@ -157,15 +240,24 @@ uint64_t nvg_heap_max_available(struct nvg_heap *h, uint64_t align)
 }
 
 /* a range for a resource: automatic (offset NVG_HEAP_AUTO_OFFSET) or the placement heap's offset. 0, or -1 (why) */
-static int place(struct nvg_heap *h, uint64_t size, uint64_t align, uint64_t offset, uint64_t *off, char *why, size_t n)
+struct where { VkDeviceMemory mem; uint64_t at; uint8_t *map; };
+static int place(struct nvg_heap *h, uint64_t size, uint64_t align, uint64_t offset, uint64_t *off, struct where *w,
+                 char *why, size_t n)
 {
     if (h->info.type == NVG_HEAP_AUTOMATIC) {
         if (offset != NVG_HEAP_AUTO_OFFSET) { nvg_say(why, n, "an offset in an automatic heap (Metal places resources there)"); return -1; }
         pthread_mutex_lock(&h->mu);
-        int r = range_take(h, size, align, off);
-        if (!r) h->used += size;
+        int r = range_take(h, size, align, off), e = 0;
+        struct seg *g = NULL;
+        if (!r && (e = back(h, *off, size, &g)) != 0) range_give(h, *off, size);
+        if (!r && !e) {
+            h->used += size;
+            uint64_t in = *off - g->first * h->chunk;
+            *w = (struct where){ (VkDeviceMemory)g->al.memory, g->al.offset + in, g->map ? g->map + in : NULL };
+        }
         pthread_mutex_unlock(&h->mu);
         if (r) { nvg_say(why, n, "the heap has no free range of %llu bytes at alignment %llu", (unsigned long long)size, (unsigned long long)align); return -1; }
+        if (e) { nvg_say(why, n, "heap memory of %llu bytes for a resource there: %d", (unsigned long long)size, e); return e; }
         return 0;
     }
     if (offset == NVG_HEAP_AUTO_OFFSET) { nvg_say(why, n, "a placement heap needs the resource's offset"); return -1; }
@@ -174,7 +266,9 @@ static int place(struct nvg_heap *h, uint64_t size, uint64_t align, uint64_t off
                 (unsigned long long)align, (unsigned long long)size, (unsigned long long)h->info.size);
         return -1;
     }
-    pthread_mutex_lock(&h->mu); h->used += size; pthread_mutex_unlock(&h->mu);
+    pthread_mutex_lock(&h->mu); h->used += size; h->segs[0]->live++; pthread_mutex_unlock(&h->mu);
+    struct seg *g = h->segs[0];
+    *w = (struct where){ (VkDeviceMemory)g->al.memory, g->al.offset + offset, g->map ? g->map + offset : NULL };
     *off = offset;
     return 0;
 }
@@ -192,6 +286,7 @@ static void texture_gone(struct nvg_device *d, void *arg)   /* inside the textur
 {
     struct hres *r = arg;
     if (!r->aliasable) unplace(r->h, r->off, r->size, 1);   /* an aliasable one gave its range back already */
+    unback(r->h, r->off);
     heap_unref(d, r->h, 1);
     free(r);
 }
@@ -205,12 +300,14 @@ int nvg_heap_new_texture(struct nvg_device *d, struct nvg_heap *h, const struct 
     if (desc->storage != h->info.storage) { nvg_say(why, n, "a texture's storage mode must be its heap's"); return -1; }
     uint64_t size, align, off;
     if (nvg_texture_requirements(d, desc, &size, &align, why, n)) return -1;
-    if (place(h, size, align, offset, &off, why, n)) return -1;
+    struct where w;
+    int pe = place(h, size, align, offset, &off, &w, why, n);
+    if (pe) return pe;
     struct hres *r = calloc(1, sizeof *r);
-    if (!r) { unplace(h, off, size, 1); nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    if (!r) { unplace(h, off, size, 1); unback(h, off); nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     *r = (struct hres){ h, off, size, 0 };
-    int e = nvg_tex_new(d, desc, 0, (VkDeviceMemory)h->al.memory, h->al.offset + off, size, 0, 0, out, why, n);
-    if (e) { unplace(h, off, size, 1); free(r); return e; }
+    int e = nvg_tex_new(d, desc, 0, w.mem, w.at, size, 0, 0, out, why, n);
+    if (e) { unplace(h, off, size, 1); unback(h, off); free(r); return e; }
     atomic_fetch_add(&h->refs, 1);
     nvg_tex_on_release(*out, texture_gone, r);
     tpkg(*out)->bytes = size;
@@ -249,11 +346,12 @@ int nvg_heap_new_buffer(struct nvg_device *d, struct nvg_heap *h, uint64_t lengt
     *out = NULL;
     uint64_t size = 0, align = 0, off;
     if (!length || nvg_buffer_requirements(d, length, &size, &align)) { nvg_say(why, n, "buffer of %llu bytes", (unsigned long long)length); return -1; }
-    if (place(h, size, align, offset, &off, why, n)) return -1;
+    struct where w;
+    int pe = place(h, size, align, offset, &off, &w, why, n);
+    if (pe) return pe;
     struct nvg_buffer *b = NULL;
-    int r = nvg_buffer_create_on_memory(d, (VkDeviceMemory)h->al.memory, h->al.offset + off, length, h->info.storage,
-                                        h->map ? h->map + off : NULL, &b);
-    if (r) { unplace(h, off, size, 1); nvg_say(why, n, "heap buffer: %d", r); return r; }
+    int r = nvg_buffer_create_on_memory(d, w.mem, w.at, length, h->info.storage, w.map, &b);
+    if (r) { unplace(h, off, size, 1); unback(h, off); nvg_say(why, n, "heap buffer: %d", r); return r; }
     atomic_fetch_add(&h->refs, 1);
     *out = b;
     if (offset_out) *offset_out = off;
@@ -265,13 +363,14 @@ static void buffer_gone(struct nvg_device *d, void *arg)
 {
     struct bgone *g = arg;
     if (g->give) unplace(g->h, g->off, g->size, 1);
+    unback(g->h, g->off);
     heap_unref(d, g->h, 1);
     free(g);
 }
 void nvg_heap_buffer_release(struct nvg_device *d, struct nvg_heap *h, uint64_t offset, uint64_t size, int aliasable)
 {
     struct bgone *g = malloc(sizeof *g);
-    if (!g) { d->vk.DeviceWaitIdle(d->dev); if (!aliasable) unplace(h, offset, size, 1); heap_unref(d, h, 1); return; }
+    if (!g) { d->vk.DeviceWaitIdle(d->dev); if (!aliasable) unplace(h, offset, size, 1); unback(h, offset); heap_unref(d, h, 1); return; }
     *g = (struct bgone){ h, offset, size, !aliasable };
     if (nvg_dev_defer_fn(d, buffer_gone, g)) { d->vk.DeviceWaitIdle(d->dev); buffer_gone(d, g); }
 }
