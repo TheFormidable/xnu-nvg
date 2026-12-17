@@ -1846,7 +1846,7 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *v)
 /* ---- draws -------------------------------------------------------------------------------------------------------------- */
 /* The set with the packages' bindings for the stage: the last one when their writes (asked without a set: the hooks
  * only describe what is bound) and the table's chunk are what they were, else a new one (nvg_cmd_args_set). */
-static VkDescriptorSet extra_set(struct rcmd *x, struct stage *st, int L)
+static VkDescriptorSet extra_set(struct rcmd *x, struct stage *st, int L, int also)
 {
     struct nvg_cmd *c = x->c;
     struct nvg_device *d = c->d;
@@ -1854,14 +1854,15 @@ static VkDescriptorSet extra_set(struct rcmd *x, struct stage *st, int L)
     VkWriteDescriptorSet w[NVG_ARGS_BINDINGS];
     uint32_t n = 0;
     int known = 1;   /* every write described (one descriptor each, an image, sampler or buffer) */
-    for (int i = 0; i < NVG_EXT_SLOTS && known; i++) {
-        const struct nvg_args_hook *h = &d->args_hook[i];
-        if (!h->bound || !h->writes || !h->bound(c, L)) continue;
-        int k = h->writes(c, L, VK_NULL_HANDLE, w, NVG_ARGS_BINDINGS);
+    for (int i = 0; i < 2 * NVG_EXT_SLOTS && known; i++) {   /* L's writes, then also's (the merged set) */
+        const struct nvg_args_hook *h = &d->args_hook[i % NVG_EXT_SLOTS];
+        const int ls = i < NVG_EXT_SLOTS ? L : also;
+        if (ls < 0 || !h->bound || !h->writes || !h->bound(c, ls)) continue;
+        int k = h->writes(c, ls, VK_NULL_HANDLE, w, NVG_ARGS_BINDINGS);
         if (k < 0) return VK_NULL_HANDLE;
         for (int j = 0; j < k && known; j++) {
             if (n == NVG_ARGS_BINDINGS || w[j].descriptorCount != 1 || w[j].dstArrayElement) { known = 0; break; }
-            struct wsig g = { w[j].dstBinding, (uint32_t)w[j].descriptorType, 0, 0, 0 };
+            struct wsig g = { w[j].dstBinding | (ls != L ? 0x80000000u : 0), (uint32_t)w[j].descriptorType, 0, 0, 0 };
             if (w[j].pImageInfo) { g.a = (uint64_t)w[j].pImageInfo->sampler; g.b = (uint64_t)w[j].pImageInfo->imageView; g.c = (uint64_t)w[j].pImageInfo->imageLayout; }
             else if (w[j].pBufferInfo) { g.a = (uint64_t)w[j].pBufferInfo->buffer; g.b = w[j].pBufferInfo->offset; g.c = w[j].pBufferInfo->range; }
             else if (w[j].pTexelBufferView) g.a = (uint64_t)w[j].pTexelBufferView[0];
@@ -1873,7 +1874,7 @@ static VkDescriptorSet extra_set(struct rcmd *x, struct stage *st, int L)
         x->st.sets_reused++;
         return st->xset;
     }
-    VkDescriptorSet set = nvg_cmd_args_set(c, L, st->set_buffer);
+    VkDescriptorSet set = nvg_cmd_args_set_merged(c, L, st->set_buffer, also);
     if (!set) return VK_NULL_HANDLE;
     x->st.sets++;
     st->xset = known ? set : VK_NULL_HANDLE;
@@ -1891,6 +1892,10 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     struct stage *st = &x->s[s];
     int L = stage_layout[s];
     int extra = nvg_cmd_args_bound(c, L);   /* textures, samplers ... that another package keeps for this stage */
+    /* a mesh stage with an object function: the driver gives the task stage the mesh's set 0 descriptors (ronda 63), so
+     * the object's textures and samplers go into the mesh's set too, at the indices the mesh leaves free */
+    const int also = !s && x->pipe && x->pipe->desc.mesh && x->pipe->desc.object ? NVG_LAYOUT_OBJECT : -1;
+    if (also >= 0 && nvg_cmd_args_bound(c, also)) extra = 1;
     const uint32_t lv = nvg_texture_levels_gen ? nvg_texture_levels_gen(c, L) : 0;
     if (lv != st->lv_gen) { st->lv_gen = lv; st->table_dirty = 1; }
     if (st->table_dirty) {
@@ -1908,7 +1913,7 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
     VkDescriptorSet want;
     if (extra) {
         /* the packages' bindings (they keep no version): the last set if they are the same, else a new one */
-        if (!(want = extra_set(x, st, L))) return -1;
+        if (!(want = extra_set(x, st, L, also))) return -1;
     } else {
         if (!st->set) {
             if (!(st->set = nvg_cmd_args_set(c, L, st->set_buffer))) return -1;
