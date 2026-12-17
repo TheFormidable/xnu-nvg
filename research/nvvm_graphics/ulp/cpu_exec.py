@@ -6,7 +6,8 @@ the formulas air2nvvm writes can be measured apart from the hardware. Only the A
   - llvm.nvvm.read.sreg.i32(38..40) -> the thread index (cpu_tid), workgroup size 1, workgroup id 0; 12 (the lane)
     -> cpu_tid & 31
   - llvm.nvvm.vote(3, p) (ballot) -> every lane when p (the caller runs the 32 lanes one after the other);
-    llvm.nvvm.membar -> nothing (one thread at a time)
+    llvm.nvvm.membar, llvm.nvvm.barrier0 -> nothing (one thread at a time: a caller that needs a barrier runs the
+    threads twice)
   - nv.glv.adjust_*                   -> identity
   - llvm.nvvm.cvt.f16.f32(mode, x)    -> fptrunc (round to nearest even, what mode 4 does on the GPU)
   - llvm.nvvm.{sin,cos}.approx.f32    -> llvm.{sin,cos} (only in vertex code; the probe is compute)
@@ -84,8 +85,8 @@ def main():
             name = 'cpu.vote'
             body = ('  %m = select i1 %a1, i32 -1, i32 0\n  %s = insertvalue {i32, i1} undef, i32 %m, 0\n'
                     '  %r = insertvalue {i32, i1} %s, i1 %a1, 1\n  ret {i32, i1} %r')
-        elif name == 'llvm.nvvm.membar':
-            name = 'cpu.membar'
+        elif name in ('llvm.nvvm.membar', 'llvm.nvvm.barrier0'):
+            name = 'cpu.' + name.split('.')[2]
             body = '  ret void'
         elif name == 'llvm.nvvm.cvt.f16.f32':
             name = 'cpu.cvt.f16.f32'
@@ -111,7 +112,7 @@ def main():
     # the CPU run executes the formula exactly as written, so they go
     text = re.sub(r'\b(fast|reassoc|nnan|ninf|nsz|arcp|contract|afn) (?=(float|half|<|fadd|fsub|fmul|fdiv|frem|fneg|call|fcmp|select|nnan|ninf|nsz|arcp|contract|afn|reassoc|fast))', '', text)
     text = re.sub(r'\b(fast|reassoc|nnan|ninf|nsz|arcp|contract|afn) (?=(float|half|<|fadd|fsub|fmul|fdiv|frem|fneg|call|fcmp|select|nnan|ninf|nsz|arcp|contract|afn|reassoc|fast))', '', text)
-    text = text.replace('@llvm.nvvm.read.sreg.i32', '@cpu.sreg').replace('@llvm.nvvm.vote(', '@cpu.vote(').replace('@llvm.nvvm.membar(', '@cpu.membar(').replace('@llvm.nvvm.cvt.f16.f32', '@cpu.cvt.f16.f32')
+    text = text.replace('@llvm.nvvm.read.sreg.i32', '@cpu.sreg').replace('@llvm.nvvm.vote(', '@cpu.vote(').replace('@llvm.nvvm.membar(', '@cpu.membar(').replace('@llvm.nvvm.barrier0(', '@cpu.barrier0(').replace('@llvm.nvvm.cvt.f16.f32', '@cpu.cvt.f16.f32')
     text = text.replace('@llvm.nvvm.sin.approx.f32', '@cpu.sin.approx').replace('@llvm.nvvm.cos.approx.f32', '@cpu.cos.approx')
     for n in APPROX:
         text = text.replace('@' + n + '(', '@cpu.' + n.split('.')[2] + '.approx(')

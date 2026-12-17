@@ -3007,6 +3007,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
   std::map<Value *, const WordBlock *> buf;  // tracked pointer -> its block
   std::map<Value *, Value *> off;            // tracked pointer -> i32 byte offset into its block
   std::vector<Value *> work;
+  std::vector<ICmpInst *> cmps;              // comparisons of tracked pointers
   for (auto &kv : roots) { buf[kv.first] = &kv.second; off[kv.first] = B.getInt32(0); work.push_back(kv.first); }
   auto bad = [](Instruction *I, const Twine &why) {
     std::string t; raw_string_ostream os(t); I->print(os);
@@ -3035,6 +3036,10 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
         if (rmw->getValOperand() == p) bad(I, "stored to memory");
       } else if (auto *cx = dyn_cast<AtomicCmpXchgInst>(I); cx && buf[p]->as == 3) {
         if (cx->getNewValOperand() == p || cx->getCompareOperand() == p) bad(I, "stored to memory");
+      } else if (auto *cmp = dyn_cast<ICmpInst>(I)) {
+        // a comparison of two pointers (a select of pointers compared with another, Apple's compiler keeps these):
+        // their offsets, once every operand is known (below)
+        if (std::find(cmps.begin(), cmps.end(), cmp) == cmps.end()) cmps.push_back(cmp);
       } else bad(I, "used by an unsupported instruction");
     }
   }
@@ -3069,6 +3074,19 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     if (auto *phi = dyn_cast<PHINode>(kv.first))
       for (unsigned i = 0; i < phi->getNumIncomingValues(); ++i)
         cast<PHINode>(off[phi])->addIncoming(off.at(phi->getIncomingValue(i)), phi->getIncomingBlock(i));
+  // pointer comparisons: in one block, the same comparison of the byte offsets (pointer predicates are unsigned, and
+  // so are offsets into one block); two distinct blocks, or a block and null, are different objects
+  for (ICmpInst *cmp : cmps) {
+    Value *l = cmp->getOperand(0), *r = cmp->getOperand(1), *v = nullptr;
+    bool lt = buf.count(l), rt = buf.count(r);
+    B.SetInsertPoint(cmp);
+    if (lt && rt && buf[l] == buf[r]) v = B.CreateICmp(cmp->getPredicate(), off.at(l), off.at(r));
+    else if (cmp->isEquality() && ((lt && rt) || (lt && isa<ConstantPointerNull>(r)) || (rt && isa<ConstantPointerNull>(l))))
+      v = B.getInt1(cmp->getPredicate() == ICmpInst::ICMP_NE);
+    else bad(cmp, "compared with a pointer outside its block");
+    if (auto *vt = dyn_cast<VectorType>(cmp->getType())) v = B.CreateVectorSplat(vt->getElementCount(), v);
+    cmp->replaceAllUsesWith(v); cmp->eraseFromParent();
+  }
   // the typed accesses, in the forms NVIDIA's own lowering emits (seen in its GLSL/SPIR-V GLVCs):
   //   storage buffer: accesschain._p1_i._p1.<S>.3_i(@b, %S undef, 0, 0, i), load_i_p1_i, store_p1_i_i
   //   threadgroup:    accesschain._p3_i._p3._a<N>_i.2_i(@g, [N x i32] undef, 0, i), load_i_p3_i, store_p3_i_i
@@ -5009,6 +5027,8 @@ static int run(int argc, const char *const *argv, Io *io) {
         Res r; r.kind = "payload"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
         continue;
       }
+      // a constant expression left over from a function of the module that is not this entry's (gone) is no use
+      if (g.getAddressSpace() == 3) g.removeDeadConstantUsers();
       if (g.getAddressSpace() == 3 && !g.use_empty()) {
         X.usesShared = true; X.sharedBytes += M.getDataLayout().getTypeAllocSize(g.getValueType());
         Res r; r.kind = "shared"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);

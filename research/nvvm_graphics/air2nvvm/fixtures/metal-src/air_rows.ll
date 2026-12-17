@@ -407,6 +407,69 @@ define void @rowAsyncCopy(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr
   ret void
 }
 
+; ---- C-061: a float3 loaded from struct { float a[8]; } at a[1] (4-byte aligned, as Apple's compiler writes it) ----
+%struct.ScalarArr = type { [8 x float] }
+define void @rowStructVec(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %i = zext i32 %2 to i64
+  %s = getelementptr inbounds %struct.ScalarArr, ptr addrspace(1) %1, i64 %i
+  %a1 = getelementptr inbounds %struct.ScalarArr, ptr addrspace(1) %s, i64 0, i32 0, i64 1
+  %v = load <3 x float>, ptr addrspace(1) %a1, align 4
+  %x = extractelement <3 x float> %v, i64 0
+  %y = extractelement <3 x float> %v, i64 1
+  %z = extractelement <3 x float> %v, i64 2
+  %t = fadd float %x, %y
+  %u = fadd float %t, %z
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  store float %u, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- C-064 (AIR parts): threadgroup float4 a[16] indexed as scalars, and a select of two of its pointers compared with
+; a third; checked on the CPU by air_rows_tg.c (cpu_exec.py) ----
+@rowTgScalar.tg = internal unnamed_addr addrspace(3) global [16 x <4 x float>] undef, align 16
+define void @rowTgScalar(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  %x = load float, ptr addrspace(1) %p, align 4
+  %e = getelementptr inbounds float, ptr addrspace(3) @rowTgScalar.tg, i64 %i
+  store float %x, ptr addrspace(3) %e, align 4
+  tail call void @air.wg.barrier(i32 2, i32 1)
+  %j = xor i64 %i, 5
+  %f = getelementptr inbounds float, ptr addrspace(3) @rowTgScalar.tg, i64 %j
+  %y = load float, ptr addrspace(3) %f, align 4
+  %c = icmp ult i64 %i, 8
+  %sel = select i1 %c, ptr addrspace(3) %e, ptr addrspace(3) %f
+  %eq = icmp eq ptr addrspace(3) %sel, getelementptr inbounds (float, ptr addrspace(3) @rowTgScalar.tg, i64 3)
+  %z = select i1 %eq, float -1.0, float %y
+  %g = getelementptr inbounds <4 x float>, ptr addrspace(3) @rowTgScalar.tg, i64 2
+  %lt = icmp ult ptr addrspace(3) %f, %g
+  %w = select i1 %lt, float 100.0, float 0.0
+  %r = fadd float %z, %w
+  tail call void @air.wg.barrier(i32 2, i32 1)
+  store float %r, ptr addrspace(1) %p, align 4
+  ret void
+}
+
+; ---- C-087: an atomic on a threadgroup atomic_int a[1] with no index (the array's own address) ----
+@rowTgAtomicNoIndex.a = internal unnamed_addr addrspace(3) global [1 x i32] undef, align 4
+define void @rowTgAtomicNoIndex(ptr addrspace(1) noundef "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
+  %c = icmp eq i32 %1, 0
+  br i1 %c, label %init, label %go
+init:
+  store i32 0, ptr addrspace(3) @rowTgAtomicNoIndex.a, align 4
+  br label %go
+go:
+  tail call void @air.wg.barrier(i32 2, i32 1)
+  %o = tail call i32 @air.atomic.local.add.u.i32(ptr addrspace(3) @rowTgAtomicNoIndex.a, i32 1, i32 0, i32 2, i1 true)
+  tail call void @air.wg.barrier(i32 2, i32 1)
+  %v = load i32, ptr addrspace(3) @rowTgAtomicNoIndex.a, align 4
+  %i = zext i32 %1 to i64
+  %p = getelementptr inbounds i32, ptr addrspace(1) %0, i64 %i
+  %s = add i32 %v, %o
+  store i32 %s, ptr addrspace(1) %p, align 4
+  ret void
+}
+
 declare float @air.sinpi.f32(float) local_unnamed_addr #2
 declare float @air.cospi.f32(float) local_unnamed_addr #2
 declare float @air.tanpi.f32(float) local_unnamed_addr #2
@@ -467,6 +530,8 @@ declare ptr @air.simdgroup_async_copy_2d.p3i8.p1i8(i64, i64, ptr addrspace(3), i
 declare void @air.wait_simdgroup_events(i32, ptr) local_unnamed_addr #4
 declare ptr @air.get_null_simdgroup_event() local_unnamed_addr #2
 declare i1 @air.is_null_simdgroup_event(ptr) local_unnamed_addr #2
+declare void @air.wg.barrier(i32, i32) local_unnamed_addr #4
+declare i32 @air.atomic.local.add.u.i32(ptr addrspace(3), i32, i32, i32, i1) local_unnamed_addr #4
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -475,7 +540,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62, !66, !69}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62, !66, !69, !71, !73, !74}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -540,3 +605,10 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !68 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"o"}
 !69 = !{ptr @rowAsyncCopy, !2, !70}
 !70 = !{!4, !24, !12}
+!71 = !{ptr @rowStructVec, !2, !72}
+!72 = !{!4, !75, !12}
+!75 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read", !"air.address_space", i32 1, !"air.arg_type_size", i32 32, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"ScalarArr", !"air.arg_name", !"b"}
+!73 = !{ptr @rowTgScalar, !2, !3}
+!74 = !{ptr @rowTgAtomicNoIndex, !2, !76}
+!76 = !{!77, !9}
+!77 = !{i32 0, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"o"}
