@@ -107,5 +107,14 @@ if run rowBf16 AIR-018; then
         ok "AIR-018 float/half/int <-> bfloat, nearest even: $(tail -1 "$t/bf16.out")"
     else no "AIR-018 bfloat conversions: $(tail -3 "$t/bf16.out" 2>/dev/null)"; fi
 fi
+if run rowAsyncCopy AIR-011; then
+    # the copies on the CPU (ulp/cpu_exec.py), against their definitions
+    if has rowAsyncCopy '@air\.'; then no "AIR-011 an air.* call is left"
+    elif "$A" "$F" --entry rowAsyncCopy -o "$t/rowAsyncCopy.bc" --local-size 64,1,1 --link-auto > /dev/null 2>&1 && \
+         python3 -I "$R/ulp/cpu_exec.py" "$t/rowAsyncCopy.bc" rowAsyncCopy "$t/rowAsyncCopy.o" && \
+         clang-18 -O1 -o "$t/acopy" "$R/air2nvvm/fixtures/metal-src/air_rows_acopy.c" "$t/rowAsyncCopy.o" && "$t/acopy" > "$t/acopy.out"; then
+        ok "AIR-011 simdgroup async_copy 1d/2d (clamp to zero / edge), wait, null events: $(tail -1 "$t/acopy.out")"
+    else no "AIR-011 async_copy: $(tail -3 "$t/acopy.out" 2>/dev/null)"; fi
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]

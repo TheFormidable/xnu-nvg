@@ -3,7 +3,10 @@
 the formulas air2nvvm writes can be measured apart from the hardware. Only the ABI glue is replaced:
 
   - nv.glv.accesschain(table|push, ..., i) / nv.glv.load_*  -> the address of host buffer i (table) or 0 (push base)
-  - llvm.nvvm.read.sreg.i32(38..40) -> the thread index (cpu_tid), workgroup size 1, workgroup id 0
+  - llvm.nvvm.read.sreg.i32(38..40) -> the thread index (cpu_tid), workgroup size 1, workgroup id 0; 12 (the lane)
+    -> cpu_tid & 31
+  - llvm.nvvm.vote(3, p) (ballot) -> every lane when p (the caller runs the 32 lanes one after the other);
+    llvm.nvvm.membar -> nothing (one thread at a time)
   - nv.glv.adjust_*                   -> identity
   - llvm.nvvm.cvt.f16.f32(mode, x)    -> fptrunc (round to nearest even, what mode 4 does on the GPU)
   - llvm.nvvm.{sin,cos}.approx.f32    -> llvm.{sin,cos} (only in vertex code; the probe is compute)
@@ -49,7 +52,15 @@ def main():
         ret, name, args = m.groups()
         args = [a.strip() for a in re.split(r',(?![^{]*})', args)] if args else []
         params = ', '.join(f'{a} %a{i}' for i, a in enumerate(args))
-        if name.startswith('nv.glv.accesschain.'):
+        if name.startswith('nv.glv.accesschain._p3_'):
+            # threadgroup memory: a GEP into the variable over the trailing indices
+            idx = ', '.join(f'{a} %a{i}' for i, a in enumerate(args) if i > 1)
+            body = f'  %r = getelementptr {args[1]}, ptr addrspace(3) %a0, {idx}\n  ret ptr addrspace(3) %r'
+        elif re.match(r'nv\.glv\.load_\w+_p3_i$', name):
+            body = f'  %v = load {ret}, ptr addrspace(3) %a0\n  ret {ret} %v'
+        elif re.match(r'nv\.glv\.store_p3_\w+$', name):
+            body = f'  store {args[1]} %a1, ptr addrspace(3) %a0\n  ret void'
+        elif name.startswith('nv.glv.accesschain.'):
             # the last i32 index selects the table slot (buffer index) or the push word
             body = (f'  %k = zext i32 %a{len(args) - 1} to i64\n'
                     + ('  %k2 = add i64 %k, 4096\n  %r = inttoptr i64 %k2 to ptr addrspace(4)\n' if 'Push' in name
@@ -67,7 +78,15 @@ def main():
             name = 'cpu.sreg'
             body = ('  %t = load i32, ptr @cpu_tid\n'
                     '  %x = icmp eq i32 %a0, 38\n  %w = icmp ult i32 %a0, 44\n'
-                    '  %d = select i1 %w, i32 1, i32 0\n  %r = select i1 %x, i32 %t, i32 %d\n  ret i32 %r')
+                    '  %d = select i1 %w, i32 1, i32 0\n  %r0 = select i1 %x, i32 %t, i32 %d\n'
+                    '  %l = icmp eq i32 %a0, 12\n  %tl = and i32 %t, 31\n  %r = select i1 %l, i32 %tl, i32 %r0\n  ret i32 %r')
+        elif name == 'llvm.nvvm.vote':
+            name = 'cpu.vote'
+            body = ('  %m = select i1 %a1, i32 -1, i32 0\n  %s = insertvalue {i32, i1} undef, i32 %m, 0\n'
+                    '  %r = insertvalue {i32, i1} %s, i1 %a1, 1\n  ret {i32, i1} %r')
+        elif name == 'llvm.nvvm.membar':
+            name = 'cpu.membar'
+            body = '  ret void'
         elif name == 'llvm.nvvm.cvt.f16.f32':
             name = 'cpu.cvt.f16.f32'
             body = '  %r = fptrunc float %a1 to half\n  ret half %r'
@@ -92,7 +111,7 @@ def main():
     # the CPU run executes the formula exactly as written, so they go
     text = re.sub(r'\b(fast|reassoc|nnan|ninf|nsz|arcp|contract|afn) (?=(float|half|<|fadd|fsub|fmul|fdiv|frem|fneg|call|fcmp|select|nnan|ninf|nsz|arcp|contract|afn|reassoc|fast))', '', text)
     text = re.sub(r'\b(fast|reassoc|nnan|ninf|nsz|arcp|contract|afn) (?=(float|half|<|fadd|fsub|fmul|fdiv|frem|fneg|call|fcmp|select|nnan|ninf|nsz|arcp|contract|afn|reassoc|fast))', '', text)
-    text = text.replace('@llvm.nvvm.read.sreg.i32', '@cpu.sreg').replace('@llvm.nvvm.cvt.f16.f32', '@cpu.cvt.f16.f32')
+    text = text.replace('@llvm.nvvm.read.sreg.i32', '@cpu.sreg').replace('@llvm.nvvm.vote(', '@cpu.vote(').replace('@llvm.nvvm.membar(', '@cpu.membar(').replace('@llvm.nvvm.cvt.f16.f32', '@cpu.cvt.f16.f32')
     text = text.replace('@llvm.nvvm.sin.approx.f32', '@cpu.sin.approx').replace('@llvm.nvvm.cos.approx.f32', '@cpu.cos.approx')
     for n in APPROX:
         text = text.replace('@' + n + '(', '@cpu.' + n.split('.')[2] + '.approx(')
