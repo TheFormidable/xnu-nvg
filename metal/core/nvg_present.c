@@ -481,6 +481,12 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     {
         struct nvga_surf_state s0 = { .surface = p->surface, .plane = p->plane, .status = UINT32_MAX };
         const int s0e = k.surf_state(k.ctx, &s0);
+        /* NVGA 0.6.43: a plane whose video memory has the driver's rows (pitch > bytes_per_row) was reserved at pitch x
+         * height, rounded to 64 KiB, while bytes stays the IOSurface's (K1 17-dic: 15x888 refused, 113664 vs 57344) */
+        if (!s0e && s0.status == NVGA_ST_OK && s0.pitch_valid && s0.pitch > p->bytes_per_row) {
+            const uint64_t pv = ((uint64_t) s0.pitch * p->height + 0xffffull) & ~0xffffull;
+            if (pv > s0.bytes) s0.bytes = pv;
+        }
         if (!s0e && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
             pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
             nvg_say(why, why_len, "IOSurface %u plane %u: the driver's LINEAR image needs alloc %llu vs granted %llu (the plane's video "
