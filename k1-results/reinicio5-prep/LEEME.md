@@ -1,14 +1,14 @@
 # reinicio5-usb: arranque K1 desde la USB con XnuNvgRM de 1024 clientes, NVGA 0.6.45 con tablas grandes, final16 y B2
 
 Preparado el 17-dic sin sudo y sin instalar nada. Kexts y bundle desde fc35e7a0 (dd52adf, 9e5dcd9, 657cc3e, e59dd72):
-XnuNvgRM con 1024 clientes, NVGA 0.6.45 con tablas grandes, NVGGL con 4096 contextos, vfd.c con 64 clientes por descriptor.
+XnuNvgRM con 1024 clientes y UVM (build_kext.sh --uvm desde 909724d4, con dc9055a: /dev/nvidia-uvm, 137 objetos uvm, valla ISR; NVGDisplay reenlazado contra él), NVGA 0.6.45 con tablas grandes, NVGGL con 4096 contextos, vfd.c con 64 clientes por descriptor.
 Bundle de usuario = final16: test_abi_runtime 0 FAIL; con el XnuNvgRM antiguo cargado (reinicio3/32 clientes) compute 63/63 y
 tanda 52 PASS / 0 FAIL / 3 SKIP, así que también se puede instalar suelto (build/final16). Firmado B2 + b2_sign_extra; CHECK PASS.
 
 ## Contenido (sha256 del ejecutable)
 | pieza | versión | sha256 |
 |---|---|---|
-| XnuNvgRM.kext | 620.70.06 | `5fcb054381df6a323ff2324df56073738eac7c1a1e871780db66cda76933e4b0` |
+| XnuNvgRM.kext | 620.70.06 (--uvm) | `13b8bf2fc3a0b4f2b1c3af9f96f47358522f3f3b07b347d4e5cb35fd476e489f` |
 | NVGDisplay.kext | 620.70.06 | `332adf81e2780aa8b7631ffb7915c43e357ae5f6ab1c3caab3ecd9f9aa3282d7` |
 | NVGAccelerator.kext | 0.6.45 | `129ec2753f390e5ea1b951866cf71f6526bc689533e5d051ad495f0fb1c3eedf` |
 | NVGFramebuffer.kext | 0.1.11 | `b201466eb47d87da2a6c580955c4399fae5a87412bd556cad2a9ce17cb57981a` |
