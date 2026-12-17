@@ -90,7 +90,12 @@ int main(int argc, char **argv)
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         const int legacy = has_opt(argc, argv, "legacy"), second = has_opt(argc, argv, "second"), depth = has_opt(argc, argv, "depth");
         const int metal = has_opt(argc, argv, "metal");
-        printf("GLD_SPY_PROBE options legacy=%d second=%d depth=%d metal=%d\n", legacy, second, depth, metal);
+        /* msaa: a 4-sample pixel format (framebuffer 0 multisampled, resolved at present and glReadPixels), checked by a
+         * slanted edge that must have mixed pixels; retina: wantsBestResolutionOpenGLSurface, the viewport must be the
+         * backing size (view points x backingScaleFactor) */
+        const int msaa = has_opt(argc, argv, "msaa"), retina = has_opt(argc, argv, "retina");
+        printf("GLD_SPY_PROBE options legacy=%d second=%d depth=%d metal=%d msaa=%d retina=%d\n", legacy, second, depth, metal,
+               msaa, retina);
         if (metal) {
             id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
             id<MTLBuffer> mb = [dev newBufferWithLength:4 << 20 options:MTLResourceStorageModeShared];
@@ -104,13 +109,16 @@ int main(int argc, char **argv)
             printf("GLD_SPY_PROBE metal device \"%s\" buffer %s status %d\n", dev ? dev.name.UTF8String : "none",
                    mb ? "ok" : "nil", (int) cb.status);
         }
-        NSOpenGLPixelFormatAttribute at[16] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
+        NSOpenGLPixelFormatAttribute at[24] = { NSOpenGLPFAAccelerated, NSOpenGLPFANoRecovery, NSOpenGLPFADoubleBuffer,
                                                 NSOpenGLPFAColorSize, 24, NSOpenGLPFAAlphaSize, 8 };
         int na = 7;
         if (!legacy)
             at[na++] = NSOpenGLPFAOpenGLProfile, at[na++] = NSOpenGLProfileVersion4_1Core;
         if (depth)
             at[na++] = NSOpenGLPFADepthSize, at[na++] = 24;
+        if (msaa)
+            at[na++] = NSOpenGLPFAMultisample, at[na++] = NSOpenGLPFASampleBuffers, at[na++] = 1, at[na++] = NSOpenGLPFASamples,
+            at[na++] = 4;
         at[na] = 0;
         if (legacy) {
             void *gl = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_LAZY);
@@ -149,7 +157,7 @@ int main(int argc, char **argv)
                                                     backing:NSBackingStoreBuffered defer:NO];
         w.title = @"NVGGL gld_spy_probe";
         NSOpenGLView *v = [[NSOpenGLView alloc] initWithFrame:NSMakeRect(0, 0, bw, bh) pixelFormat:pf];
-        v.wantsBestResolutionOpenGLSurface = NO;
+        v.wantsBestResolutionOpenGLSurface = retina ? YES : NO;
         w.contentView = v;
         [w makeKeyAndOrderFront:nil];
         [NSApp activateIgnoringOtherApps:YES];
@@ -235,10 +243,55 @@ int main(int argc, char **argv)
             [ctx flushBuffer];
             usleep(16000);
         }
+        int extra_ok = 1;
+        if (msaa || retina) {   /* one more frame, read before its flush */
+            [ctx update];
+            const NSSize bk = [v convertSizeToBacking:v.bounds.size];
+            if (retina)
+                glViewport(0, 0, (GLsizei) bk.width, (GLsizei) bk.height);
+            glGetIntegerv(GL_VIEWPORT, vp);
+            glClearColor(0.0f, 0.2f, 0.8f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            if (legacy && p_begin) {
+                p_color3f(1.0f, 0.5f, 0.0f);
+                p_begin(GL_TRIANGLES);
+                for (int i = 0; i < 3; i++)
+                    p_vertex2f(tri[2 * i], tri[2 * i + 1]);
+                p_end();
+            } else {
+                glUseProgram(p);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            if (msaa) {
+                GLint sb = 0, sn = 0;
+                glGetIntegerv(GL_SAMPLE_BUFFERS, &sb);
+                glGetIntegerv(GL_SAMPLES, &sn);
+                int mixed = 0, rows = 0;
+                unsigned char *row = malloc((size_t) vp[2] * 4);
+                for (int y = vp[3] / 4; row && y < vp[3] * 3 / 4; y += 7, rows++) {   /* the two slanted edges cross these rows */
+                    glReadPixels(0, y, vp[2], 1, GL_RGBA, GL_UNSIGNED_BYTE, row);
+                    for (int x = 0; x < vp[2]; x++)
+                        mixed += row[4 * x] > 8 && row[4 * x] < 247;
+                }
+                free(row);
+                printf("GLD_SPY_PROBE msaa sample_buffers=%d samples=%d mixed_edge_pixels=%d in %d rows\n", sb, sn, mixed, rows);
+                extra_ok &= sb == 1 && sn >= 4 && mixed >= rows;   /* at least one antialiased pixel per edge row */
+            }
+            if (retina) {
+                printf("GLD_SPY_PROBE retina scale=%g view=%gx%g backing=%gx%g viewport=%dx%d\n", w.backingScaleFactor,
+                       v.bounds.size.width, v.bounds.size.height, bk.width, bk.height, vp[2], vp[3]);
+                unsigned char c[4] = { 0 };   /* the far corner of the backing is inside the drawable: blue */
+                glReadPixels((GLint) bk.width - 2, (GLint) bk.height - 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, c);
+                printf("GLD_SPY_PROBE retina far corner %u,%u,%u,%u\n", c[0], c[1], c[2], c[3]);
+                extra_ok &= vp[2] == (int) bk.width && vp[3] == (int) bk.height && c[0] == 0 && c[2] >= 203 && c[2] <= 205;
+            }
+            [ctx flushBuffer];
+        }
         GLenum e = glGetError();
         printf("GLD_SPY_PROBE frames=%d good=%d glerror=0x%x viewport=%dx%d nvggl=%d\n", frames, good, e, vp[2], vp[3],
                nvggl_mapped());
-        printf("GLD_SPY_PROBE %s\n", good == frames && !e ? "PASS" : "FAIL");
-        return good == frames && !e ? 0 : 1;
+        const int ok = good == frames && !e && extra_ok;
+        printf("GLD_SPY_PROBE %s\n", ok ? "PASS" : "FAIL");
+        return ok ? 0 : 1;
     }
 }
