@@ -1756,8 +1756,11 @@ struct Lower {
       // lowering where it meets table 8.2 (measured by the ULP probe) and takes the library where it does not.
       bool half = t->getScalarType()->isHalfTy();
       static const std::set<std::string> precise1 = {"sqrt", "sin", "cos", "tan", "exp", "exp2", "exp10", "log", "log2", "log10",
-                                                     "atan", "asin", "acos", "sinh", "cosh", "tanh"};
-      static const std::set<std::string> fastLib = {"asin", "acos", "atan", "atan2"};  // 382-573 ulp formulas vs 5 ulp
+                                                     "atan", "asin", "acos", "sinh", "cosh", "tanh",
+                                                     "sinpi", "cospi", "tanpi", "asinh", "acosh", "atanh"};
+      // 382-573 ulp formulas vs 5 ulp; the pi-scaled trigonometry and the inverse hyperbolics have no MUFU lowering
+      // that meets even table 8.2, so their fast forms take the precise library too (shader precision always)
+      static const std::set<std::string> fastLib = {"asin", "acos", "atan", "atan2", "sinpi", "cospi", "tanpi", "asinh", "acosh", "atanh"};
       // fmod (0 ulp): frem becomes |x| - floor(|x| * MUFU.RCP(|y|)) * |y| in NVIDIA's lowering; the library divides exactly
       std::string b = base.str();
       bool lib = (!fast || half || fastLib.count(b)) && !X.mathKeep.count(b);
@@ -1846,6 +1849,24 @@ struct Lower {
       Value *s = B.CreateBinaryIntrinsic(Intrinsic::copysign, ConstantFP::get(t, 1.0), a(0));
       return B.CreateSelect(B.CreateFCmpOEQ(a(0), ConstantFP::get(t, 0.0)), ConstantFP::get(t, 0.0), s);
     }
+    // --math approx (and double): sinpi/cospi/tanpi of the product with pi, the inverse hyperbolics as their logarithms
+    // (Metal's table 8.2 formulas); the default goes through metal_math above
+    if (base == "sinpi" || base == "cospi" || base == "tanpi") {
+      Value *px = B.CreateFMul(a(0), ConstantFP::get(t, M_PI));
+      auto sc = [&](bool sn) -> Value * {   // vertex shaders: MUFU.SIN/COS, as trig() above
+        if (X.stage == "vertex") return mufu(px, sn ? "llvm.nvvm.sin.approx.f32" : "llvm.nvvm.cos.approx.f32");
+        return B.CreateUnaryIntrinsic(sn ? Intrinsic::sin : Intrinsic::cos, px);
+      };
+      if (base == "sinpi") return sc(true);
+      if (base == "cospi") return sc(false);
+      return B.CreateFDiv(sc(true), sc(false));
+    }
+    if (base == "asinh" || base == "acosh") {   // log(x + sqrt(x*x +- 1))
+      Value *q = B.CreateFAdd(B.CreateFMul(a(0), a(0)), ConstantFP::get(t, base == "asinh" ? 1.0 : -1.0));
+      return B.CreateFMul(lg2(B.CreateFAdd(a(0), B.CreateUnaryIntrinsic(Intrinsic::sqrt, q))), ConstantFP::get(t, M_LN2));
+    }
+    if (base == "atanh")   // 0.5 * log((1 + x) / (1 - x))
+      return B.CreateFMul(lg2(B.CreateFDiv(B.CreateFAdd(ConstantFP::get(t, 1.0), a(0)), B.CreateFSub(ConstantFP::get(t, 1.0), a(0)))), ConstantFP::get(t, 0.5 * M_LN2));
     if (base == "atan") return map1([&](Value *x) { return atanS(B, x); });
     if (base == "atan2") return mapScalar2(B, a(0), a(1), [&](Value *y, Value *x) { return atan2S(B, y, x); });
     if (base == "asin") return map1([&](Value *x) { return asinS(B, x); });

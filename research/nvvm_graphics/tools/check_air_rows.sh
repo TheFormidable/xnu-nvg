@@ -1,0 +1,70 @@
+#!/bin/sh
+# Rows of docs/COMPORTAMIENTOS-REFERENCIA.md (area AIR) on air2nvvm: each entry of fixtures/metal-src/air_rows.ll must
+# translate, and its NVVM must show the lowering the row asks for (the values themselves need the GPU; the math
+# precision is ulp/'s CPU probe and mathlib/test_math). Cloud only; no NVIDIA library.
+# usage: check_air_rows.sh <air2nvvm command>      (last line: "AIR_ROWS PASS" or "AIR_ROWS FAIL n")
+set -u
+A=$1
+here=$(cd "$(dirname "$0")" && pwd); R=$(cd "$here/.." && pwd)
+F=$R/air2nvvm/fixtures/metal-src/air_rows.ll
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+bad=0
+ok() { echo "ok: $1"; }
+no() { echo "FAIL: $1"; bad=$((bad+1)); }
+run() {   # entry row -> $t/<entry>.ll, .json
+    if "$A" "$F" --entry "$1" -o "$t/$1.ll" --reflect "$t/$1.json" --local-size 32,1,1 --link-auto > "$t/$1.err" 2>&1; then return 0; fi
+    no "$2 $1 refused: $(tail -1 "$t/$1.err")"; return 1
+}
+has() { grep -q -- "$2" "$t/$1.ll"; }
+cnt() { grep -c -- "$2" "$t/$1.ll"; }
+
+if run rowMath AIR-004/005; then
+    has rowMath '@air\.' && no "AIR-004/005 rowMath: an air.* call is left" || ok "AIR-004/005 sinpi/cospi/tanpi/asinh/acosh/atanh (+fast, half, vector) translated"
+fi
+if run rowSincos AIR-006; then
+    has rowSincos '@air\.' && no "AIR-006 rowSincos: an air.* call is left" || ok "AIR-006 sincos (+fast, vector) translated"
+fi
+if run rowDistance AIR-007; then
+    has rowDistance '@air\.' && no "AIR-007 rowDistance: an air.* call is left" || ok "AIR-007 distance (+fast, half) translated"
+    # distance(a, b) - length(a - b) is the same expression on the same operands: it folds to 0, so the result is
+    # fast_distance + half distance only (no fsub of two square roots)
+    has rowDistance 'fsub float %.*, %' && no "AIR-007 distance(a,b) is not length(a-b)" || ok "AIR-007 distance(a,b) = length(a-b)"
+fi
+if run rowRateMap AIR-001; then
+    python3 -I - "$t/rowRateMap.ll" <<'PY' && ok "AIR-001 map_*_coordinates return their input" || no "AIR-001 the coordinate is not stored unchanged"
+import re, sys
+s = open(sys.argv[1]).read()
+if '@air.' in s: sys.exit(1)
+st = re.findall(r'store <2 x float> (%[\w.]+)', s)
+ld = set(re.findall(r'(%[\w.]+) = load <2 x float>', s))
+sys.exit(0 if st and all(v in ld for v in st) else 1)
+PY
+fi
+if run rowGatherCompare AIR-002; then
+    [ "$(cnt rowGatherCompare 'call <4 x float> @llvm.nvvm.tex.gather.compare.v4f32')" -ge 1 ] && \
+    [ "$(cnt rowGatherCompare 'call <4 x float> @llvm.nvvm.tex.gather.compare.offset.v4f32')" -ge 1 ] && \
+        ok "AIR-002 gather_compare: tex.gather.compare with and without offset" || no "AIR-002 gather_compare is not a tex.gather.compare"
+fi
+if run rowReadDepth AIR-003; then
+    [ "$(cnt rowReadDepth 'call <4 x float> @llvm.nvvm.tex.load.v4f32')" -eq 3 ] && \
+        ok "AIR-003 read_depth_2d/_array/_ms: three texel loads" || no "AIR-003 read of a depth texture is not a texel load"
+fi
+if run rowEmptyAsm C-107; then
+    has rowEmptyAsm 'asm' && no "C-107 the empty asm is left" || ok "C-107 empty inline asm dropped (tied value passed through)"
+fi
+run rowMemset C-143 && ok "C-143 memset of a local struct"
+run rowHelperBuffer C-125 && ok "C-125 device buffer passed to a helper"
+if run rowTextureArray C-112; then
+    python3 -I - "$t/rowTextureArray.json" <<'PY' && ok "C-112 array<texture2d, 4>: slots 0..3 bound, each index its texture" || no "C-112 the texture array does not bind slots 0..3"
+import json, sys
+j = json.load(open(sys.argv[1]))
+res = j.get('resources', j.get('bindings', []))
+slots = sorted(r.get('slot') for r in res if r.get('kind') in ('texture', 'image', 'texheap'))
+sys.exit(0 if slots == [0, 1, 2, 3] else 1)
+PY
+fi
+if run rowBranchSample C-060; then
+    has rowBranchSample 'tex.fetch' && ok "C-060 sample in a branch kept" || no "C-060 the sample in a branch was dropped"
+fi
+[ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
+[ $bad = 0 ]

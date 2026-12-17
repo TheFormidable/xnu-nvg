@@ -512,6 +512,82 @@ INL float tanh_p(float x) {
   return copysignf_(r, x);
 }
 
+/* ================= sinpi, cospi, tanpi ================= */
+/* x = n/2 + r exactly (n = rint(2x), |r| <= 1/4), q = n mod 4; no multiplication by pi before the reduction, so the
+ * result keeps its relative accuracy for every x. |x| >= 2^23 is an integer: r = 0, q = 2 when x is odd. sin(pi r)
+ * and cos(pi r) are their Taylor series in r (the first dropped term is under 0.05 ulp at |r| = 1/4), with pi*r
+ * formed as PI_HI*r plus its exact rounding error and PI_LO*r. */
+static const float SINPI_P[4] = {-5.167712780e+00f, 2.550164040e+00f, -5.992645293e-01f, 8.214588661e-02f};
+static const float COSPI_P[6] = {-4.934802201e+00f, 4.058712126e+00f, -1.335262769e+00f, 2.353306304e-01f, -2.580689139e-02f, 1.929574309e-03f};
+INL float pi_reduce(float x, int *q) {                         /* x finite */
+  float ax = FABS(x);
+  if (ax >= 0x1p23f) { *q = ax < 0x1p24f ? (int)((bits(x) & 1u) << 1) : 0; return 0.0f; }
+  float n = RINT(x + x);                                      /* 2x is exact */
+  *q = (int)n & 3;
+  return FMA(n, -0.5f, x);                                    /* exact */
+}
+INL float sinpi_core(float r) {                               /* sin(pi r), |r| <= 1/4 */
+  float z = r * r, ph = r * PI_HI, pl = FMA(r, PI_HI, -ph) + r * PI_LO;
+  return ph + FMA(r * z, POLY(SINPI_P, 4, z), pl);
+}
+INL float cospi_core(float r) { float z = r * r; return FMA(z, POLY(COSPI_P, 6, z), 1.0f); }
+INL float sinpi_p(float x) {
+  if (!finite_(x)) return x - x;
+  int q; float r = pi_reduce(x, &q);
+  float v = (q & 1) ? cospi_core(r) : sinpi_core(r);
+  v = (q & 2) ? -v : v;
+  return v == 0.0f ? copysignf_(0.0f, x) : v;                /* sinpi(+-n) = +-0 */
+}
+INL float cospi_p(float x) {
+  if (!finite_(x)) return x - x;
+  int q; float r = pi_reduce(x, &q);
+  float v = (q & 1) ? sinpi_core(r) : cospi_core(r);
+  v = ((q + 1) & 2) ? -v : v;
+  return v == 0.0f ? 0.0f : v;                                /* cospi(n + 1/2) = +0 */
+}
+INL float tanpi_p(float x) {
+  if (!finite_(x)) return x - x;
+  int q; float r = pi_reduce(x, &q);
+  float s = sinpi_core(r), c = cospi_core(r), t;
+  if (q & 1) t = s == 0.0f ? -c * mm_rcp(s) : div_acc(-c, s);  /* |s| >= pi 2^-25 when not 0: x is >= 1/4 there */
+  else t = div_acc(s, c);                                     /* c in [0.7, 1] */
+  return t == 0.0f ? copysignf_(0.0f, x) : t;
+}
+
+/* ================= asinh, acosh, atanh ================= */
+/* log(1 + y), y > -1 finite: y + log1p(y) - y directly when 1 + y lies in log_split's reduced range, else log(u) of
+ * u = 1 + y rounded plus the first-order term of the rounding error, (y - (u - 1)) / u */
+INL float log1p_acc(float y) {
+  if (y > -0.29289322f && y < 0.41421357f) return y + log1p_tail(y);
+  float u = 1.0f + y;
+  float c = u < 0x1p100f ? div_acc(y - (u - 1.0f), u) : 0.0f;
+  return log_p_c(u) + c;
+}
+/* asinh(a) = log1p(a + a^2 / (1 + sqrt(a^2 + 1))); beyond 2^12, log(a) + log(2) (the dropped 1/(4a^2) is < 2^-26) */
+INL float asinh_p(float x) {
+  float a = FABS(x), r;
+  if (!(a <= 0x1p12f)) r = log_p(a) + LN2_HI;                 /* inf and NaN through log_p */
+  else { float a2 = a * a; r = log1p_acc(a + div_acc(a2, 1.0f + sqrt_acc(a2 + 1.0f))); }
+  return copysignf_(r, x);
+}
+/* acosh(x) = log1p(t + sqrt(2t + t^2)), t = x - 1 (exact); beyond 2^12, log(x) + log(2) */
+INL float acosh_p(float x) {
+  if (!(x >= 1.0f)) return QNAN;
+  if (x > 0x1p12f) return log_p(x) + LN2_HI;
+  float t = x - 1.0f;
+  return log1p_acc(t + sqrt_acc(FMA(t, t, t + t)));
+}
+/* atanh(a) = log1p(2a / (1 - a)) / 2; below 1/2 as 2a + 2a * a / (1 - a), so that the rounding of 1 - a stays in the
+ * small term; 1 - a is exact from 1/2 up */
+INL float atanh_p(float x) {
+  float a = FABS(x), r;
+  if (!(a < 1.0f)) return a == 1.0f ? copysignf_(INF, x) : QNAN;
+  float d = 1.0f - a;
+  if (a < 0.5f) { float t = a + a; r = 0.5f * log1p_acc(FMA(t, div_acc(a, d), t)); }
+  else r = 0.5f * log1p_acc(div_acc(a + a, d));
+  return copysignf_(r, x);
+}
+
 /* ================= half helpers ================= */
 /* rsqrt rounded to half correctly: the float CR value rounded to half, then the half midpoints tested exactly (x has
  * 11 bits, a half midpoint m has 12: m^2 is exact in float and x*m^2 - 1 has one rounding in FFMA) */
@@ -598,5 +674,11 @@ F2(atan2_p, atan2_p(x, y))
 F1(asin_p, asin_p(x))
 F1(acos_p, acos_p(x))
 F1(sinh_p, sinh_p(x))
+F1(sinpi_p, sinpi_p(x))
+F1(cospi_p, cospi_p(x))
+F1(tanpi_p, tanpi_p(x))
+F1(asinh_p, asinh_p(x))
+F1(acosh_p, acosh_p(x))
+F1(atanh_p, atanh_p(x))
 F1(cosh_p, cosh_p(x))
 F1(tanh_p, tanh_p(x))
