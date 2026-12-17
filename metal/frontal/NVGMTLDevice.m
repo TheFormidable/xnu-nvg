@@ -466,6 +466,9 @@ static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
                  si ? si->si_addr : NULL, getpid(), n);
     for (int i = 0; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: crash: #%{public}d %{public}s", i, sym ? sym[i] : "?");
     nvg_crash_regs(uc);
+    /* the handler that was there may never return (No Man's Sky, final13: its own reporter left the game hung after a
+     * SIGSEGV, 2 of 3 runs): 20 s later SIGALRM, at its default action, ends the process */
+    signal(SIGALRM, SIG_DFL); alarm(20);
     struct sigaction *p = &nvg_prev_sa[sig & 31];
     if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) { p->sa_sigaction(sig, si, uc); return; } }
     else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); return; }
