@@ -179,7 +179,11 @@ static struct hz_res *hz_find(const struct nvg_hz *h, nvg_rid rid)
 
 static int hz_grow(struct nvg_hz *h)
 {
-    size_t ncap = h->cap * 2;
+    /* full of removed entries (resources created and released, C-079): rebuilt at the same size, so the table follows
+     * what is alive and not every resource it ever saw; it doubles only when the live ones pass half of it */
+    size_t live = 0;
+    for (size_t i = 0; i < h->cap; i++) if (h->tab[i].rid > HZ_TOMB) live++;
+    size_t ncap = (live + 1) * 2 > h->cap ? h->cap * 2 : h->cap;
     struct hz_res *n = calloc(ncap, sizeof *n);
     if (!n) return -1;
     for (size_t i = 0; i < h->cap; i++) {
@@ -225,6 +229,8 @@ void nvg_hz_remove(struct nvg_hz *h, nvg_rid rid)
     free(r->sub);
     r->sub = NULL; r->rid = HZ_TOMB; r->mips = r->layers = 0;
 }
+
+size_t nvg_hz_capacity(const struct nvg_hz *h) { return h->cap; }
 
 int nvg_hz_shape(const struct nvg_hz *h, nvg_rid rid, uint32_t *mips, uint32_t *layers)
 {

@@ -160,6 +160,25 @@ static void test_hazards_many(void)
     nvg_hz_destroy(h);
 }
 
+static void test_hazards_churn(void)
+{
+    /* C-079: 100 000 textures created and released one after another, a few alive: the table is sized by what is
+     * alive, not by every resource it ever saw (removed entries are dropped when it fills, without growing it) */
+    struct nvg_hz *h = nvg_hz_create();
+    for (nvg_rid r = 2; r < 10; r++) CHECK(nvg_hz_add_image(h, r, 1, 1, NVG_LAYOUT_UNDEFINED) == 0, "live %llu", (unsigned long long)r);
+    int ok = 1;
+    for (nvg_rid r = 100; r < 100100; r++) {
+        ok &= nvg_hz_add_image(h, r, 1, 1, NVG_LAYOUT_UNDEFINED) == 0;
+        nvg_hz_remove(h, r);
+    }
+    CHECK(ok, "churn adds");
+    CHECK(nvg_hz_capacity(h) <= 64, "capacity %zu after 100 000 short-lived images with 8 alive", nvg_hz_capacity(h));
+    uint32_t mips, layers;
+    for (nvg_rid r = 2; r < 10; r++) CHECK(nvg_hz_shape(h, r, &mips, &layers) == 0 && mips == 1, "kept %llu", (unsigned long long)r);
+    CHECK(nvg_hz_shape(h, 500, &mips, &layers) == -1, "removed stays removed");
+    nvg_hz_destroy(h);
+}
+
 /* ---- command-buffer trackers resolved at submit ---- */
 static int shape_of(void *ctx, nvg_rid rid, uint32_t *mips, uint32_t *layers)
 {
@@ -359,6 +378,7 @@ int main(void)
     test_hazards_buffers();
     test_hazards_images();
     test_hazards_many();
+    test_hazards_churn();
     test_hazards_local();
     test_hazards_local_grow();
     test_allocator();
