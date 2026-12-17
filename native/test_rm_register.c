@@ -785,7 +785,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     }
     if(q->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX){   /* only our GPU against itself reaches RM, the rest zero */
         uint32_t *p=(void*)(uintptr_t)q->params;assert(q->client==q->object&&q->size==1352);
-        assert(p[0]==1&&p[1]==1&&p[2]==0x100&&p[10]==0x100);
+        assert(p[0]==1&&p[1]<=1&&p[2]==0x100&&p[10]==(p[1]?0x100u:0u));
         for(unsigned k=3;k<338;k++)if(k!=10)assert(!p[k]);
         p[18]=0x1;p[18+64]=0x3;q->status=0;return 0;
     }
@@ -1474,6 +1474,9 @@ int main(void){
                 static uint32_t m[338];memset(m,0,sizeof(m));m[0]=1;m[1]=1;m[2]=0x100;m[10]=0x100;m[5]=0x77;
                 fq.cmd=NVG_SYSTEM_P2P_CAPS_MATRIX;fq.params=(uintptr_t)m;fq.size=1352;
                 assert(!nvg_guest_gpu_info(c,&fq)&&!fq.status&&m[18]==1&&m[18+64]==3&&!m[5]);   /* unused ids never reach RM */
+                memset(m,0,sizeof(m));m[0]=1;m[2]=0x100;   /* grpBCount 0: B is A */
+                assert(!nvg_guest_gpu_info(c,&fq)&&!fq.status&&m[18]==1&&!m[1]&&!m[10]);
+                m[1]=1;m[10]=0x100;
                 m[2]=0x200;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==22);m[2]=0x100;
                 m[0]=2;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==22);m[0]=1;
                 fq.size=1348;assert(nvg_guest_gpu_info(c,&fq)==-1&&*e==95);

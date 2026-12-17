@@ -1619,8 +1619,9 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
             if(arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX){
                 /* {grpACount, grpBCount, gpuIdGrpA[8], gpuIdGrpB[8], 5 x u32[8][8] out}: only our GPU against itself */
                 uint32_t in[18];memcpy(in,(const void*)(uintptr_t)arg->params,sizeof(in));
-                if(in[0]!=1||in[1]!=1||in[2]!=o->gpu_id||in[10]!=o->gpu_id)rc=22;
-                else{data.p2p[0]=1;data.p2p[1]=1;data.p2p[2]=o->gpu_id;data.p2p[10]=o->gpu_id;}
+                /* grpBCount 0 = group B is group A (the header's fast form, libcuda's in cuc12) */
+                if(in[0]!=1||in[1]>1||in[2]!=o->gpu_id||(in[1]&&in[10]!=o->gpu_id))rc=22;
+                else{data.p2p[0]=1;data.p2p[1]=in[1];data.p2p[2]=o->gpu_id;if(in[1])data.p2p[10]=o->gpu_id;}
             }
             if(arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ID_INFO||arg->cmd==NVG_GPU_INIT_STATUS){
                 uint32_t id;memcpy(&id,(const void*)(uintptr_t)arg->params,sizeof(id));
@@ -1668,7 +1669,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     else if(arg->cmd==NVG_GPU_ID_INFO&&data.info.gpu_id!=o->gpu_id)rc=5;
                     else if(arg->cmd==NVG_GPU_INIT_STATUS&&data.init.gpu_id!=o->gpu_id)rc=5;
                     else if(arg->cmd==NVG_GPU_DEVICE_IDS&&(data.devices.mask&(data.devices.mask-1u)))rc=5;
-                    else if(arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX&&(data.p2p[0]!=1||data.p2p[1]!=1||data.p2p[2]!=o->gpu_id||data.p2p[10]!=o->gpu_id))rc=5;
+                    else if(arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX&&(data.p2p[0]!=1||data.p2p[1]>1||data.p2p[2]!=o->gpu_id||(data.p2p[1]&&data.p2p[10]!=o->gpu_id)))rc=5;
                     if(!rc&&arg->cmd==NVG_GPU_UUID_FROM_ID){
                         uint32_t in[2];memcpy(in,(const void*)(uintptr_t)arg->params,sizeof(in));
                         if(data.uuid.gpu_id!=in[0]||data.uuid.flags!=in[1]||
