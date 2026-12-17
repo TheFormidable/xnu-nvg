@@ -384,6 +384,9 @@ int main(void)
         CHECK(h->modeSetConfig.mode.timings.hVisible == 2560 && h->modeSetConfig.mode.timings.pixelClockHz == 694300000u);
         CHECK(h->flags.modeChanged && h->flags.displaysChanged && h->flags.activeChanged);
         CHECK(h->flags.olutFpNormScaleChanged && h->modeSetConfig.olutFpNormScale == NVKMS_OLUT_FP_NORM_SCALE_DEFAULT);
+        /* C-074: the output colour format and depth are NVKMS's choice (YCbCr for a mode the sink only takes that way) */
+        CHECK(h->flags.colorFormatChanged && h->modeSetConfig.colorFormat == NV_KMS_DPY_ATTRIBUTE_REQUESTED_COLOR_FORMAT_UNKNOWN);
+        CHECK(h->flags.colorBpcChanged && h->modeSetConfig.colorBpc == NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_UNKNOWN);
         const struct NvKmsKapiLayerRequestedConfig *pl = &h->layerRequestedConfig[0];
         CHECK(pl->config.surface == (struct NvKmsKapiSurface *)F.last_surf && pl->flags.surfaceChanged);
         CHECK(pl->config.srcWidth == 2560 && pl->config.dstWidth == 2560 && pl->config.srcHeight == 1440);
