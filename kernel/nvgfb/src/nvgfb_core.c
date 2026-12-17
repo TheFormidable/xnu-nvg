@@ -271,6 +271,22 @@ void nvgfb_modes_finish(struct nvgfb_display *p)
     p->native = best;
 }
 
+void nvgfb_timing_limits(const struct nvgfb_dev *d, NvU64 *max_clk_hz, NvU32 *max_hz)
+{
+    NvU64 clk = 0;
+    NvU32 hz = 0, i, k;
+    for (i = 0; d && i < d->ndisplays; i++) {
+        const struct nvgfb_display *p = &d->disp[i];
+        for (k = 0; p->connected && k < p->nmodes; k++) {
+            const struct nvgfb_mode *m = &p->modes[k];
+            const NvU32 r = (m->refresh_mhz + 999u) / 1000u;
+            if (m->kmode.timings.pixelClockHz > clk) clk = m->kmode.timings.pixelClockHz;
+            if (r > hz) hz = r;
+        }
+    }
+    *max_clk_hz = clk; *max_hz = hz;
+}
+
 NvU32 nvgfb_start_mode(const struct nvgfb_display *p, NvU32 hz)
 {
     NvU32 i, best;

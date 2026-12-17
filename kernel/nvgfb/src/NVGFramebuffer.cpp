@@ -625,16 +625,16 @@ void NVGFramebuffer::publishAudio()
         const NvU32 mx = fD->caps.max_w > fD->caps.max_h ? fD->caps.max_w : fD->caps.max_h;   /* a turned raster fits too */
         si.maxHorizontalPixels = mx; si.maxVerticalPixels = mx;
         setProperty(kIOFBScalerInfoKey, &si, sizeof si);
-        /* CoreDisplay only generates and hands over detailed timings (the rotated ones among them) to a framebuffer
-         * that publishes a timing range, and only routes a rotation through IOFBSetTransform when the probe options
-         * say so (K1 14-dic: sizes offered and probed, yet no rotated timing was ever validated) */
-        UInt64 maxClk = 0; UInt32 maxHz = 0;
-        for (NvU32 i = 0; i < fD->ndisplays; i++)
-            for (NvU32 k = 0; k < fD->disp[i].nmodes; k++) {
-                const struct nvgfb_mode *m = &fD->disp[i].modes[k];
-                if (m->kmode.timings.pixelClockHz > maxClk) maxClk = m->kmode.timings.pixelClockHz;
-                if ((m->refresh_mhz + 999) / 1000 > maxHz) maxHz = (m->refresh_mhz + 999) / 1000;
-            }
+        /* CoreDisplay only routes a rotation through IOFBSetTransform when the probe options say so (K1 14-dic: sizes
+         * offered and probed, yet no rotated timing was ever validated) */
+        setProperty(kIOFBProbeOptionsKey, (unsigned long long)0x400 /* kIOFBSetTransform */, 32);
+    }
+    {   /* C-047: the timing range, always and after every enumeration. Without one macOS checks our modes against a
+         * default range and leaves the panel black above 60 Hz; it covers every mode NVKMS validated on the connected
+         * displays (nvgfb_timing_limits), and CoreDisplay only generates detailed timings (the rotated ones among them)
+         * for a framebuffer that publishes it. validateDetailedTiming still refuses what the head does not scan. */
+        NvU64 maxClk = 0; NvU32 maxHz = 0;
+        nvgfb_timing_limits(fD, &maxClk, &maxHz);
         IODisplayTimingRangeV1 r;
         bzero(&r, sizeof r);
         r.minPixelClock = 25000000ull; r.maxPixelClock = maxClk ? maxClk : 600000000ull;
@@ -656,7 +656,6 @@ void NVGFramebuffer::publishAudio()
         r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
         r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
         setProperty(kIOFBTimingRangeKey, &r, sizeof r);
-        setProperty(kIOFBProbeOptionsKey, (unsigned long long)0x400 /* kIOFBSetTransform */, 32);
     }
     char line[256];
     nvgau_ports_describe(fAudio, line, sizeof line);
