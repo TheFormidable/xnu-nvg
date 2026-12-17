@@ -1,0 +1,10 @@
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/NVGMTLDevice.m:425:23: error: cast of an Objective-C pointer to 'const char *' is disallowed with ARC
+  425 |     const char *was = (const char *)objc_getAssociatedObject(self, &nvg_zombie_class);
+      |                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/ike/xnu-nvg-work/wt-vissum/metal/frontal/NVGMTLDevice.m:441:5: error: 'objc_destructInstance' is unavailable: not available in automatic reference counting mode
+  441 |     objc_destructInstance(self);                 /* ivars released, associated objects removed: as a real free would */
+      |     ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/objc/runtime.h:894:30: note: 'objc_destructInstance' has been explicitly marked unavailable here
+  894 | OBJC_EXPORT void * _Nullable objc_destructInstance(id _Nullable obj) 
+      |                              ^
+2 errors generated.
