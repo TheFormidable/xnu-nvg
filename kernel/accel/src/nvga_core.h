@@ -173,6 +173,7 @@ struct nvga_stats {
     uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) refused with a write still outstanding */
     uint64_t holds_refused_compositor;   /* F4: a non-compositor task asked for a hold on a compositor's plane */
     uint64_t kernel_writes;    /* P7: nvga_kernel_wrote, the kext's own writes into a plane's video memory */
+    uint64_t evict_retries;    /* 0.6.45: allocations the RM refused, retried once after evicting */
 };
 #define NVGA_MAX_COMPOSITORS 4u
 

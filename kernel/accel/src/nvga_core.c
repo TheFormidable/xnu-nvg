@@ -241,6 +241,14 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
         uint32_t st = g->be->vram_alloc_plane
                     ? g->be->vram_alloc_plane(g->be->ctx, &p->desc, want, p->desc.layout, &h, &got)
                     : g->be->vram_alloc(g->be->ctx, want, p->desc.layout, &h, &got);
+        if (st && !h && nvga_evict(g, want)) {
+            /* 0.6.45 (K1 17-dic, Angry Birds after Cmd+Tab: 77 binds refused NO_VRAM): the RM decides how much video
+             * memory there is, as in the reference driver; when it refuses, planes NVGA can page off make room, once */
+            g->stats.evict_retries++;
+            st = g->be->vram_alloc_plane
+               ? g->be->vram_alloc_plane(g->be->ctx, &p->desc, want, p->desc.layout, &h, &got)
+               : g->be->vram_alloc(g->be->ctx, want, p->desc.layout, &h, &got);
+        }
         if (st || !h || got < want || got > g->vram_budget - g->vram_used) {
             if (!st && h) g->be->vram_free(g->be->ctx, h);
             lg(g, "vram_alloc refused", p, p->desc.bytes, st);
