@@ -42,7 +42,6 @@ struct nvg_args_hook {
 #define CHUNK_BYTES   (256u << 10)
 #define TABLE_BYTES   256u           /* 31 x u64, rounded to the descriptor's range */
 #define MAX_BYTES_ARG 4096u
-#define MAX_VARIANTS  16u
 #define SETS_PER_POOL 64u
 /* the hazard uses one dispatch or draw can declare: its table and bands plus the hooks' (useResource/useHeap) */
 #define NVG_CMD_USES  (NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS + 8192u)
@@ -225,8 +224,8 @@ struct nvg_kernel {
     void *ctx;
     uint32_t static_tg;
     pthread_mutex_t mu;
-    struct variant v[MAX_VARIANTS];
-    unsigned n;
+    struct variant *v;   /* grows: no cap of our own on a kernel's variants */
+    unsigned n, cap;
     struct nvg_kernel *knext, *kprev;   /* d->kernels */
 };
 

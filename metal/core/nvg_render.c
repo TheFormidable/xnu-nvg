@@ -33,7 +33,6 @@ void nvg_blit_copy_aspect(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint
 #define NVG_STAGE_TESS_CONTROL_SHADER 0x00000010ull   /* VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT */
 #define NVG_STAGE_TESS_EVAL_SHADER    0x00000020ull   /* ... _TESSELLATION_EVALUATION_SHADER_BIT: Metal's vertex function of a tessellated pipeline */
 #define NVG_STAGE_MESH_SHADER         0x00100000ull   /* VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT: Metal's mesh function */
-#define MAX_RVARIANTS 12u
 #define VIS_QUERIES_PER_POOL 64u
 static const int stage_layout[NSTAGES] = { NVG_LAYOUT_VERTEX, NVG_LAYOUT_FRAGMENT, NVG_LAYOUT_OBJECT };
 static const uint32_t stage_set[NSTAGES] = { 0, 1, 3 };   /* the set index of each stage's table (the object layout's set 3) */
@@ -225,7 +224,7 @@ struct nvg_render_pipeline {
     struct nvg_device *d;
     nvg_render_build_fn build;
     nvg_render_mesh_build_fn mbuild;   /* mesh pipelines */
-    uint32_t ml[MAX_RVARIANTS][NVG_MESH_KEY_WORDS]; unsigned nml;   /* the threadsPerMesh/ObjectThreadgroup and object threadgroup memory each mesh variant is built for (key >> 4, from 1) */
+    uint32_t (*ml)[NVG_MESH_KEY_WORDS]; unsigned nml, mlcap;   /* the threadsPerMesh/ObjectThreadgroup and object threadgroup memory each mesh variant is built for (key >> 4, from 1) */
     void *ctx;
     struct nvg_render_pipeline_desc desc;
     struct nvg_render_state rs;
@@ -239,7 +238,7 @@ struct nvg_render_pipeline {
     uint32_t vb_mask;                  /* the [[buffer(n)]] the vertex descriptor reads */
     VkPipelineColorBlendAttachmentState blend[8];
     pthread_mutex_t mu;
-    struct rvariant v[MAX_RVARIANTS]; unsigned n;
+    struct rvariant *v; unsigned n, cap;   /* grow: no cap of our own on a pipeline's variants */
     struct nvg_render_pipeline *pnext, *pprev;   /* the device's pipelines (rdev.pipes, B5) */
 };
 
@@ -514,8 +513,13 @@ static VkResult variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline 
     pthread_mutex_lock(&p->mu);
     for (unsigned i = 0; i < p->n; i++)
         if (p->v[i].key == key) { *out = p->v[i].pipe; pthread_mutex_unlock(&p->mu); return VK_SUCCESS; }
-    VkResult r = VK_ERROR_TOO_MANY_OBJECTS;
-    if (p->n < MAX_RVARIANTS && !(r = build_variant(p, key, out, why, why_len))) p->v[p->n++] = (struct rvariant){ key, *out };
+    VkResult r = VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (p->n == p->cap) {
+        unsigned cap = p->cap ? p->cap * 2 : 8;
+        struct rvariant *v = realloc(p->v, cap * sizeof *v);
+        if (v) { p->v = v; p->cap = cap; }
+    }
+    if (p->n < p->cap && !(r = build_variant(p, key, out, why, why_len))) p->v[p->n++] = (struct rvariant){ key, *out };
     pthread_mutex_unlock(&p->mu);
     return r;
 }
@@ -586,13 +590,18 @@ static uint32_t mesh_key(struct nvg_render_pipeline *p, const uint32_t l[NVG_MES
     pthread_mutex_lock(&p->mu);
     unsigned i = 0;
     while (i < p->nml && memcmp(p->ml[i], l, sizeof p->ml[i])) i++;
-    if (i == p->nml && p->nml < MAX_RVARIANTS) memcpy(p->ml[p->nml++], l, sizeof p->ml[i]);
+    if (i == p->nml && p->nml == p->mlcap && p->nml < (1u << 27)) {
+        unsigned cap = p->mlcap ? p->mlcap * 2 : 8;
+        uint32_t (*ml)[NVG_MESH_KEY_WORDS] = realloc(p->ml, cap * sizeof *ml);
+        if (ml) { p->ml = ml; p->mlcap = cap; }
+    }
+    if (i == p->nml && p->nml < p->mlcap) memcpy(p->ml[p->nml++], l, sizeof p->ml[i]);
     uint32_t k = i < p->nml ? (i + 1) << 4 : 0;
     pthread_mutex_unlock(&p->mu);
     return k;
 }
 
-struct pipes { size_t n; VkPipeline v[MAX_RVARIANTS]; };
+struct pipes { size_t n; VkPipeline v[]; };
 static void destroy_pipes(struct nvg_device *d, void *arg)
 {
     struct pipes *x = arg;
@@ -603,7 +612,7 @@ void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipelin
 {
     if (!p) return;
     pipe_unlist(d, p);
-    struct pipes *x = calloc(1, sizeof *x);
+    struct pipes *x = calloc(1, sizeof *x + (size_t)p->n * sizeof(VkPipeline));
     if (x) {
         for (unsigned i = 0; i < p->n; i++) x->v[x->n++] = p->v[i].pipe;
         if (nvg_dev_defer_fn(d, destroy_pipes, x)) x = NULL;
@@ -613,6 +622,7 @@ void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipelin
         for (unsigned i = 0; i < p->n; i++) d->vk.DestroyPipeline(d->dev, p->v[i].pipe, NULL);
     }
     pthread_mutex_destroy(&p->mu);
+    free(p->v); free(p->ml);
     free(p);
 }
 const struct nvg_render_state *nvg_render_pipeline_state(const struct nvg_render_pipeline *p) { return &p->rs; }

@@ -1513,6 +1513,7 @@ void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k)
             d->vk.DestroyPipeline(d->dev, k->v[i].pipe, NULL);
         }
     pthread_mutex_destroy(&k->mu);
+    free(k->v);
     free(k);
 }
 VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const uint32_t *tg_len, VkPipeline *out)
@@ -1533,8 +1534,13 @@ VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const
             pthread_mutex_unlock(&k->mu);
             return VK_SUCCESS;
         }
-    VkResult r = VK_ERROR_TOO_MANY_OBJECTS;
-    if (k->n < MAX_VARIANTS && !(r = k->build(k->ctx, k->d->layout, local, tg, out))) {
+    VkResult r = VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (k->n == k->cap) {
+        unsigned cap = k->cap ? k->cap * 2 : 16;
+        struct variant *v = realloc(k->v, cap * sizeof *v);
+        if (v) { k->v = v; k->cap = cap; }
+    }
+    if (k->n < k->cap && !(r = k->build(k->ctx, k->d->layout, local, tg, out))) {
         struct variant *v = &k->v[k->n++];
         memcpy(v->local, local, sizeof v->local); memcpy(v->tg, tg, sizeof tg); v->pipe = *out;
     }
