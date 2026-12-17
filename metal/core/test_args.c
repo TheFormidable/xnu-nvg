@@ -145,6 +145,14 @@ static void pure_tests(void)
     CHECK(nvg_reflect_texture_data_type(NULL) == 0);
     CHECK(nvg_reflect_texture_is_depth("depth2d<float>") && nvg_reflect_texture_is_depth("depthcube_array<float>"));
     CHECK(!nvg_reflect_texture_is_depth("texture2d<float>") && !nvg_reflect_texture_is_depth(NULL));
+    {   /* C-119: a metal::array of handles in an argument buffer is an array (count 1, whole size) */
+        struct nvg_reflect_member a = { .kind = NVG_ARG_TEXTURE, .count = 1, .size = 24 }, c = { .kind = NVG_ARG_TEXTURE, .count = 3, .size = 8, .array = 1 },
+                                  t = { .kind = NVG_ARG_TEXTURE, .count = 1, .size = 8 }, d = { .kind = NVG_ARG_DATA, .count = 1, .size = 24 };
+        uint32_t st = 0;
+        CHECK(nvg_reflect_member_array_length(&a, &st) == 3 && st == 8);
+        CHECK(nvg_reflect_member_array_length(&c, &st) == 3 && st == 8);
+        CHECK(nvg_reflect_member_array_length(&t, &st) == 0 && nvg_reflect_member_array_length(&d, &st) == 0);
+    }
 
     /* reflection */
     struct nvg_reflect r;

@@ -1176,6 +1176,14 @@ uint32_t nvg_reflect_texture_data_type(const char *t)
     }
     return 0;
 }
+uint32_t nvg_reflect_member_array_length(const struct nvg_reflect_member *m, uint32_t *stride)
+{   /* C-119: the same reading as the argument encoder's layout (a metal::array of handles: count 1, whole size) */
+    if (!m) return 0;
+    if (m->array) { if (stride) *stride = m->size; return m->count; }
+    int handle = m->kind == NVG_ARG_BUFFER || m->kind == NVG_ARG_TEXTURE || m->kind == NVG_ARG_SAMPLER;
+    if (handle && m->size > 8 && m->size % 8 == 0) { if (stride) *stride = 8; return m->size / 8; }
+    return 0;
+}
 int nvg_reflect_texture_is_depth(const char *t) { return t && !strncmp(t, "depth", 5) && nvg_reflect_texture_type(t) != UINT32_MAX; }
 static uint32_t kind_of(const char *k)
 {
