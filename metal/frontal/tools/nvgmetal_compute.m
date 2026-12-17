@@ -124,6 +124,31 @@ int main(int argc, char **argv)
                     return m * 11u + m;
                 }, @"shared");
         }
+        {   /* fc-defined (17-dic, MPS cnnConvArray_* of mediaanalysisd): is_function_constant_defined in the kernel itself, with
+             * the short2 constant given (its x) and not given (-1) */
+            NSString *src = @"#include <metal_stdlib>\nusing namespace metal;\n"
+                             "constant short2 fcd [[function_constant(40)]];\n"
+                             "kernel void probe_fc_defined(device int *o [[buffer(0)]], uint i [[thread_position_in_grid]])"
+                             " { short2 v = is_function_constant_defined(fcd) ? fcd : short2(-1, -1); o[i] = int(v.x) + int(i); }\n";
+            id<MTLLibrary> fl = [d newLibraryWithSource:src options:nil error:&err];
+            if (!fl) printf("fc-defined: source %s\n", err.localizedDescription.UTF8String);
+            check(fl != nil, @"fc-defined: source");
+            for (int given = 0; fl && given < 2; given++) {
+                MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+                const int16_t v2[2] = { 37, 5 };
+                if (given) [cv setConstantValue:v2 type:MTLDataTypeShort2 atIndex:40];
+                id<MTLFunction> f = [fl newFunctionWithName:@"probe_fc_defined" constantValues:cv error:&err];
+                id<MTLComputePipelineState> p = f ? [d newComputePipelineStateWithFunction:f error:&err] : nil;
+                NSString *nm = given ? @"fc-defined-set" : @"fc-defined-unset";
+                printf("pipeline %-16s %s\n", nm.UTF8String, p ? "ok" : err.localizedDescription.UTF8String);
+                check(p != nil, [NSString stringWithFormat:@"pipeline %@", nm]);
+                if (!p) continue;
+                id<MTLBuffer> o = buf(d, 256);
+                const int base = given ? 37 : -1;
+                if (run(q, p, @[ o ], NULL, 0, 0, 0, MTLSizeMake(256, 1, 1), MTLSizeMake(64, 1, 1), nm))
+                    count_bad(o.contents, 256, ^uint32_t(uint32_t i) { return (uint32_t)(base + (int)i); }, nm);
+            }
+        }
         for (int named = 0; named < 2; named++) {
             MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
             uint32_t mul = named ? 13 : 5, add = named ? 1000 : 9;
