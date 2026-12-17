@@ -19,6 +19,9 @@ void pix_palette(int i, uint8_t rgb[3])
     rgb[0] = rgb[1] = rgb[2] = 128;
 }
 
+static const uint8_t (*g_exp)[3];
+void pix_set_expected(const uint8_t (*exp)[3]) { g_exp = exp; }
+
 unsigned pix_check(unsigned code)
 {
     code &= 0xffff;
@@ -81,15 +84,16 @@ static void decode(const pix_img *im, pix_det *d, int tol)
     }
     d->code = bits & 0xffff;
     d->code_ok = ((bits >> 16) & 0xf) == pix_check(d->code);
-    d->cells_ok = 0; d->worst = 0; d->worst_sd = 0;
+    d->cells_ok = 0; d->cells_loose = 0; d->worst = 0; d->worst_sd = 0;
     for (int i = 0; i < PIX_PAL; i++) {
-        uint8_t e[3]; pix_palette(i, e);
+        uint8_t e[3]; if (g_exp) memcpy(e, g_exp[i], 3); else pix_palette(i, e);
         cell_mean(im, d, 1 + i % PIX_INNER_C, 3 + i / PIX_INNER_C, m, &sd);
         int err = 0;
         for (int c = 0; c < 3; c++) { int k = (int)fabs(m[c] - e[c]); if (k > err) err = k; }
         if (err > d->worst) d->worst = err;
         if (sd > d->worst_sd) d->worst_sd = sd;
         if (err <= tol) d->cells_ok++;
+        if (err <= PIX_TOL_VIDEO) d->cells_loose++;
     }
 }
 
@@ -131,7 +135,19 @@ int pix_find(const pix_img *im, int tol, pix_det *out, int max)
         /* anillo de 12x10 celdas: 40 de 120 celdas = 0,333 del área */
         double fill = (double)area / ((double)bw * bh);
         if (fill < 0.22 || fill > 0.45) continue;
-        pix_det d = { x0, y0, x1, y1, 0, 0, 0, 0, 0 };
+        /* un lado tapado en parte (barra de título encima del vídeo): su franja magenta sale más delgada que la del
+           lado opuesto; se recoloca ese borde con el grosor del opuesto (1 celda) */
+        int mx = (x0 + x1) / 2, my = (y0 + y1) / 2, t[4] = { 0, 0, 0, 0 };   /* arriba, abajo, izquierda, derecha */
+        while (y0 + t[0] <= y1 && magenta(im->px + ((size_t)(y0 + t[0]) * im->w + mx) * 4)) t[0]++;
+        while (y1 - t[1] >= y0 && magenta(im->px + ((size_t)(y1 - t[1]) * im->w + mx) * 4)) t[1]++;
+        while (x0 + t[2] <= x1 && magenta(im->px + ((size_t)my * im->w + x0 + t[2]) * 4)) t[2]++;
+        while (x1 - t[3] >= x0 && magenta(im->px + ((size_t)my * im->w + x1 - t[3]) * 4)) t[3]++;
+        if (t[0] * 5 < t[1] * 4) y0 = y1 + 1 - PIX_ROWS * t[1];
+        else if (t[1] * 5 < t[0] * 4) y1 = y0 - 1 + PIX_ROWS * t[0];
+        if (t[2] * 5 < t[3] * 4) x0 = x1 + 1 - PIX_COLS * t[3];
+        else if (t[3] * 5 < t[2] * 4) x1 = x0 - 1 + PIX_COLS * t[2];
+        if (y0 < 0 || x0 < 0 || y1 >= im->h || x1 >= im->w) continue;
+        pix_det d = { x0, y0, x1, y1, 0, 0, 0, 0, 0, 0 };
         decode(im, &d, tol);
         out[found++] = d;
     }

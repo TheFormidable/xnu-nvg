@@ -21,6 +21,9 @@ typedef struct {
     char detail[256];
 } pix_result;
 
+/* paneles (bit p) de vídeo: su paleta se mide con PIX_TOL_VIDEO */
+extern unsigned pix_eval_video_mask;
+
 /* devuelve cuántos resultados escribe (uno por panel; uno en estatico y app) */
 int pix_eval(const char *mode, const pix_frame *f, int nf, int panels, int expected, pix_result *r, int max);
 #endif

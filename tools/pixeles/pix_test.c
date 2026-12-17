@@ -58,6 +58,10 @@ static void selftest(void)
     for (size_t i = 0; i < (size_t)sw * sh; i++) { uint8_t t = a[i * 4]; a[i * 4] = a[i * 4 + 2]; a[i * 4 + 2] = t; }
     pix_img ai = { sw, sh, a }; n = pix_find(&ai, 32, d, PIX_MAXDET);
     EXPECT(n == 1 && d[0].cells_ok < PIX_PAL - 10, "R/B cambiados: celdas %d", n ? d[0].cells_ok : -1);
+    /* barra de título encima: las 30 primeras filas (de 50 del anillo) tapadas */
+    pix_draw(a, sw, sh, 0x0042); memset(a, 200, (size_t)sw * 4 * 30);
+    n = pix_find(&ai, 32, d, PIX_MAXDET);
+    EXPECT(n == 1 && d[0].code_ok && d[0].code == 0x42 && d[0].y0 == 0, "tapado arriba: n=%d código %04x y0 %d", n, n ? d[0].code : 0, n ? d[0].y0 : -1);
     /* estadísticas y diff */
     pix_stats s; uint8_t *k = calloc((size_t)sw * sh, 4); pix_img ki = { sw, sh, k };
     pix_compute_stats(&ki, &s); EXPECT(s.black > 0.99 && s.gray_flat > 0.99, "negro %f plano %f", s.black, s.gray_flat);

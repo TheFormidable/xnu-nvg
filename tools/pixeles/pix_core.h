@@ -18,6 +18,7 @@
 #define PIX_INNER_R 8
 #define PIX_PAL 60
 #define PIX_MAXDET 8
+#define PIX_TOL_VIDEO 80   /* sigue cazando gris (todo 128) y canales cambiados (~255) */
 
 typedef struct { int w, h; const uint8_t *px; } pix_img;   /* RGBA8, stride w*4 */
 
@@ -33,11 +34,15 @@ typedef struct {
     int code_ok;           /* 1 si el nibble de control cuadra */
     unsigned code;         /* bits 0-15 */
     int cells_ok;          /* celdas de paleta dentro de tolerancia (de PIX_PAL) */
+    int cells_loose;       /* dentro de PIX_TOL_VIDEO (vídeo: 4:2:0 y BT.709 mueven los colores saturados) */
     int worst;             /* peor error por canal entre las celdas de paleta */
     double worst_sd;       /* peor desviación típica dentro de una celda (basura/corrupción) */
 } pix_det;
 
 void pix_palette(int i, uint8_t rgb[3]);
+/* colores esperados de la paleta en el espacio de color de la captura (la app gestiona el color sRGB -> pantalla, y los
+   colores fuera de la gama de la pantalla se recortan: no se puede volver a sRGB). NULL = los sRGB de pix_palette. */
+void pix_set_expected(const uint8_t (*exp)[3]);
 unsigned pix_check(unsigned code);                         /* nibble de control */
 void pix_compute_stats(const pix_img *im, pix_stats *s);
 /* busca hasta max patrones; devuelve cuántos. tol = error máximo por canal admitido en la paleta */
