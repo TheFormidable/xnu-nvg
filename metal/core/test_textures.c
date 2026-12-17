@@ -234,6 +234,21 @@ static void optional(struct nvg_device *d, struct nvg_cq *q)
                 nvg_blit_texture_to_buffer(c, bm, 0, 2, o0, s8b, out, 16, 16, 0);
                 CHECK(nvg_cmd_error(c) == -1 && strstr(nvg_cmd_error_text(c), "outside"));
                 nvg_cmd_release(c);
+                /* C-121: texture to texture, level 2 (2x2) of one into level 2 of another, sized 2x2 and as a whole block */
+                struct nvg_texture *bn = mk(d, desc2(NVG_TEX_2D, BC1, 8, 8, 1, 3, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+                if (bn) {
+                    uint32_t s2[3] = { 2, 2, 1 };
+                    for (int k = 0; k < 2; k++) {
+                        memset((uint8_t *)out->contents + 32, 0, 8);
+                        c = nvg_cmd_create(d, q);
+                        nvg_blit_copy_texture(c, bm, 0, 2, o0, k ? s4 : s2, bn, 0, 2, o0);
+                        nvg_blit_texture_to_buffer(c, bn, 0, 2, o0, s2, out, 32, 8, 0);
+                        CHECK(nvg_cmd_error(c) == 0);
+                        run(c);
+                        CHECK(!memcmp((uint8_t *)out->contents + 32, blk + 8, 8));
+                    }
+                    nvg_texture_destroy(d, bn);
+                }
                 nvg_texture_destroy(d, bm);
             }
         }
