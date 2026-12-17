@@ -307,9 +307,9 @@ void XnuNvgRM::snapshotBootScreen()
  * HDMI audio share the link and must agree). Undone in reverse order at stop and at shutdown. */
 void XnuNvgRM::aspmApply()
 {
-    int on = 0;
-    if (!PE_parse_boot_argn("nvgaspm", &on, sizeof on) || on != 1) {
-        setProperty("xnvg-aspm", "as the firmware set it (nvgaspm=1 asks for L1)");
+    int on = 1;   /* validated in K1 (since 14-dic): L1 by default, nvgaspm=0 leaves the firmware's setting */
+    if (PE_parse_boot_argn("nvgaspm", &on, sizeof on) && on == 0) {
+        setProperty("xnvg-aspm", "as the firmware set it (nvgaspm=0)");
         return;
     }
     IOPCIDevice *up = OSDynamicCast(IOPCIDevice, (IOService *)nvxnu_kpi_pci_upstream_bridge(pci));

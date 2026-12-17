@@ -348,8 +348,9 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         // D-A12: the family's page-on/off stays on BAR1 (validated in the 11th K1) until the copy engine has passed its
         // K1 through NVGAControl (`nvga_ctl ce`, docs/NVGA-A4-copy-engine.md §7); nvgace=1 lets it try the copy
         // engine first (mode AUTO: BAR1 whenever the channel is not up or breaks) and holds to wake by callback.
-        uint32_t ce = 0;
-        const bool try_ce = PE_parse_boot_argn("nvgace", &ce, sizeof ce) && ce == 1;
+        // validated on the card (K1 since 15-dic): on by default, nvgace=0 holds to BAR1
+        uint32_t ce = 1;
+        const bool try_ce = !(PE_parse_boot_argn("nvgace", &ce, sizeof ce) && ce == 0);
         nvga_ce_set_mode(&s->rm, try_ce ? NVGA_COPY_AUTO : NVGA_COPY_BAR1);
         a->setProperty("nvga-copy-mode", try_ce ? "auto" : "bar1");
         // Holds' RM waiters (REGISTER_WAITER on the writer's semaphore) under the same switch: off, holds are polled as
