@@ -44,7 +44,10 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
         NVGMTLLog("initStandinWithDevice: refused foreign device %s", device ? object_getClassName(device) : "nil");
         return nil;
     }
-    NVGMTLLog("initStandinWithDevice: importing %lu bytes through Shared no-copy", (unsigned long)length);
+    static _Atomic unsigned long nstandin;   /* SkyLight calls this every frame: log the first few, then every 4096th */
+    unsigned long n = ++nstandin;
+    if (n <= 4 || (n & 4095) == 0)
+        NVGMTLLog("initStandinWithDevice: importing %lu bytes through Shared no-copy (call %lu)", (unsigned long)length, n);
     return (id)[device newBufferWithBytesNoCopy:bytes length:length options:MTLResourceStorageModeShared deallocator:deallocator];
 }
 - (void)dealloc { if (_b) nvg_buffer_destroy(_device.core, _b); }   /* released once the GPU is done with it */
