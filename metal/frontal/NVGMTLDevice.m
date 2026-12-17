@@ -366,6 +366,51 @@ static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
     else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); return; }
     signal(sig, SIG_DFL); raise(sig);
 }
+/* NVG_TLV_GUARD=1: No Man's Sky died in its own thread-local accessor (SetTexture -> AllocShaderBufferMemory: callq
+ * *(%rdi) through the TLV descriptor jumped to 0, to the stack, or faulted at 0x18; 15/16-dic) although dyld had set the
+ * descriptor: something in the process wrote over its __thread_vars. The pages that hold only the thread-local sections
+ * (__thread_vars, __thread_data, __thread_bss: descriptors and initial values, never written once dyld has bound them)
+ * of every image loaded before NVGMetal are made read-only, so the write that would corrupt them faults where it is
+ * made, and NVG_CRASH_LOG prints who made it. Diagnostic only: off unless asked. */
+#include <mach-o/dyld.h>
+#include <mach-o/getsect.h>
+#include <sys/mman.h>
+struct nvg_tlv_desc { void *thunk; unsigned long key, offset; };
+static void nvg_tlv_guard(void)
+{
+    const char *e = getenv("NVG_TLV_GUARD");
+    if (!e || e[0] != '1') return;
+    const uintptr_t pg = (uintptr_t)getpagesize();
+    unsigned guarded = 0;
+    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+        const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(i);
+        if (!h || h->magic != MH_MAGIC_64) continue;
+        unsigned long nv = 0, nd = 0, nb = 0;
+        uint8_t *v = getsectiondata(h, "__DATA", "__thread_vars", &nv);
+        if (!v || !nv) continue;
+        uint8_t *dd = getsectiondata(h, "__DATA", "__thread_data", &nd);
+        uint8_t *bb = getsectiondata(h, "__DATA", "__thread_bss", &nb);
+        /* every descriptor bound: else dyld has yet to write them (an image still being set up) */
+        const struct nvg_tlv_desc *t = (const struct nvg_tlv_desc *)v;
+        int bound = 1;
+        for (unsigned long k = 0; k < nv / sizeof *t; k++) if (!t[k].thunk) bound = 0;
+        if (!bound) continue;
+        uintptr_t lo = (uintptr_t)v, hi = lo + nv;
+        if (dd && nd && (uintptr_t)dd >= hi && (uintptr_t)dd - hi < 64) hi = (uintptr_t)dd + nd;
+        if (bb && nb && (uintptr_t)bb >= hi && (uintptr_t)bb - hi < 64) hi = (uintptr_t)bb + nb;
+        const uintptr_t a = (lo + pg - 1) & ~(pg - 1), b = hi & ~(pg - 1);   /* whole pages only: nothing else shares them */
+        const char *name = _dyld_get_image_name(i);
+        if (b <= a) {
+            NVGMTLLog("TLV guard: %s: thread-local sections %p-%p fill no whole page (not guarded)", name ?: "?", (void *)lo, (void *)hi);
+            continue;
+        }
+        const int r = mprotect((void *)a, b - a, PROT_READ);
+        NVGMTLLog("TLV guard: %s: %lu descriptors at %p, pages %p-%p read-only%s", name ?: "?", nv / sizeof *t, (void *)lo,
+                  (void *)a, (void *)b, r ? " FAILED" : "");
+        if (!r) guarded++;
+    }
+    NVGMTLLog("TLV guard: %u images guarded (a write to them faults: NVG_CRASH_LOG names the writer)", guarded);
+}
 static void nvg_crash_log(void)
 {
     const char *e = getenv("NVG_CRASH_LOG");
@@ -383,6 +428,7 @@ static void nvg_crash_log(void)
 {
     nvg_env_files();
     nvg_crash_log();
+    nvg_tlv_guard();
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
      * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
      * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
