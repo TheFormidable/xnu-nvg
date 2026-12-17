@@ -46,7 +46,7 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed,whole;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
@@ -3104,7 +3104,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_heap_extra *ring=NULL;
     for(unsigned k=0;k<r->heaps_hw;k++){
         struct discovery_heap_extra *v=&r->heaps[k];
-        if(v->virt&&v->bound_memory&&in.fifo_offset>=v->offset&&
+        if(v->virt&&v->bound_memory&&!v->bound_phys&&(!v->bound_offset||v->bound_offset==v->offset)&&in.fifo_offset>=v->offset&&   /* whole binds only (R10) */
            in.fifo_offset-v->offset<=v->bound_size&&bytes<=v->bound_size-(in.fifo_offset-v->offset)){ring=v;break;}
     }
     /* or a span that nvidia-uvm maps in this root's registered VA space (libcuda, k1cuctx14) */
@@ -4723,7 +4723,7 @@ static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct di
         q.dma_offset!=virt->bound_offset||q.size!=size||q.flags||q.status==UINT32_MAX))rc=5;
     if(rc){NVG_UNCERTAIN(o);return rc;}
     *status=q.status;
-    if(!q.status){virt->bound_memory=0;virt->bound_offset=virt->bound_size=0;}
+    if(!q.status){virt->bound_memory=0;virt->bound_offset=virt->bound_size=virt->bound_phys=0;}
     return 0;
 }
 static int sparse_unbind(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_sparse_bind *b,uint32_t *status){
@@ -4980,7 +4980,7 @@ static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct 
      * the request below is built from it alone, so nothing else reaches RM. */
     if(arg->vaspace||in.descriptor_type!=0||!in.descriptor||(in.descriptor&(page-1))||!bytes||bytes>NVG_OSDESC_MAX||
        in.descriptor+bytes<in.descriptor||in.type>=32||
-       !(in.flags&0x4000u)||(in.flags&~0x2c00d10fu)||((in.attr>>25)&3u)!=1u){fprintf(stderr,"NVG_OSDESC_REFUSED reason=profile\n");return 95;}
+       !(in.flags&0x4000u)||(in.flags&(0x80000u|0x20000u|0x4000000u|0x10u))){   /* R9: other flags and attr: RM validates (osdesc is sysmem only in RM) */fprintf(stderr,"NVG_OSDESC_REFUSED reason=profile\n");return 95;}
     if(!in.memory||root_guest_used(r,in.memory)||root_native_used(r,in.memory))return 22;
     const uint64_t span=(bytes+page-1)&~(page-1);
     if(!osdesc_range_ok(in.descriptor,span,writable)){fprintf(stderr,"NVG_OSDESC_REFUSED reason=not_mapped va=0x%llx bytes=0x%llx\n",(unsigned long long)in.descriptor,(unsigned long long)bytes);return 14;}
@@ -6190,9 +6190,13 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * (gl_va_profile) with the length it asked for (0x4000, the surface's bytes), which RM had rounded up to
      * the 64 KiB page. Only that: imported memory, that reservation, exactly its length, no flags. */
     const int gl_import=virt->gl_va&&phys->imported&&arg->length==virt->gl_va&&!arg->flags&&!arg->flags2;
-    if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
-       (arg->length!=virt->size&&!gl_import)||arg->length>virt->size||arg->length>phys->size||(arg->length&4095u)||
-       (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
+    /* R10: one bind per VA, which may be a part of it: a 4 KiB-aligned window of the memory (offset) at a place RM picks
+     * or at DMA_OFFSET_FIXED (bit 15) inside this reservation. RM checks the rest (virtmemMapTo). */
+    const int fixed=!!(arg->flags&0x8000u);const uint64_t vend=virt->offset+virt->size;(void)gl_import;
+    if((arg->offset&4095u)||arg->offset>phys->size||arg->length>phys->size-arg->offset||
+       (fixed?((arg->dma_offset&4095u)||arg->dma_offset<virt->offset||arg->dma_offset>=vend||arg->length>vend-arg->dma_offset):arg->dma_offset!=0)||
+       arg->flags2>2||arg->kind||!arg->length||arg->length>virt->size||(arg->length&4095u)||
+       (arg->flags&~0x40068ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
         /* ENABLE_FORCE_COMPRESSED_MAP (bit 30) is accepted with either PAGE_KIND. RM 620.70.06 virtual_mem.c
          * (dmaAllocMapping) only marks the source memdesc when its kind is already compressible, and the mark only
          * changes the PTE kind of a PAGE_KIND_VIRTUAL mapping to the compressed form of that same kind; with
@@ -6203,14 +6207,14 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         return 95;
     }
     if((arg->flags&0x20u)&&(((arg->flags>>8)&15u)>1||!phys->mapping.claimed||!phys->mapping.map.io_live||!phys->mapping.map.rm_live))return 95;
-    struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,
-        .length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
+    struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,.offset=arg->offset,
+        .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
-        q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
+        q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
-        virt->bound_memory=phys->handle;virt->bound_offset=q.dma_offset;virt->bound_size=q.length;
-        if(q.dma_offset!=0&&q.dma_offset!=virt->offset)rc=5;
+        virt->bound_memory=phys->handle;virt->bound_offset=q.dma_offset;virt->bound_size=q.length;virt->bound_phys=q.offset;
+        if(q.dma_offset!=0&&(q.dma_offset<virt->offset||q.dma_offset>vend-q.length||(fixed&&q.dma_offset!=arg->dma_offset)))rc=5;
     }
     if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
