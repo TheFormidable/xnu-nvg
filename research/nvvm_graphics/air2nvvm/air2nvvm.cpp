@@ -2587,6 +2587,11 @@ static Constant *insertAt(Constant *agg, uint64_t off, Constant *v, const DataLa
 // move the uses of an as2 pointer to a private (as0) one, retyping the pointer arithmetic that follows it
 static void retarget(Value *old, Value *nw) {
   auto *p0 = nw->getType();
+  // the pointer arithmetic that follows, transitively (a select of two GEPs of two tables, a phi of a GEP of a GEP):
+  // retyping only the direct users left a select in as2 over as0 operands, which normalizeAddressSpaces then made as1
+  // ("Select values must have same type", No Man's Sky's BC1 kernel, 17-dic)
+  std::vector<Instruction *> work, joins;
+  std::set<Instruction *> done;
   for (Use &U : make_early_inc_range(old->uses())) {
     auto *I = dyn_cast<Instruction>(U.getUser());
     if (!I) {
@@ -2594,12 +2599,24 @@ static void retarget(Value *old, Value *nw) {
       fail("legalization", "constant data " + old->getName() + " used by a constant expression: " + StringRef(u).trim().substr(0, 160));
     }
     U.set(nw);
-    if ((isa<GetElementPtrInst>(I) || isa<CastInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I)) && I->getType()->isPointerTy() &&
-        I->getType()->getPointerAddressSpace() == 2) {
-      Value *tmp = I; I->mutateType(p0);
-      (void)tmp;
-    }
+    work.push_back(I);
   }
+  while (!work.empty()) {
+    Instruction *I = work.back(); work.pop_back();
+    if (!(isa<GetElementPtrInst>(I) || isa<CastInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I)) || !I->getType()->isPointerTy() ||
+        I->getType()->getPointerAddressSpace() != 2 || !done.insert(I).second) continue;
+    I->mutateType(p0);
+    if (isa<PHINode>(I) || isa<SelectInst>(I)) joins.push_back(I);
+    for (User *u : I->users()) if (auto *J = dyn_cast<Instruction>(u)) work.push_back(J);
+  }
+  // a join of a private table and a real as2 pointer (a buffer): the other one goes generic too, by a cast
+  for (Instruction *I : joins)
+    for (Use &U : I->operands()) {
+      Value *v = U.get();
+      if (!v->getType()->isPointerTy() || v->getType()->getPointerAddressSpace() == p0->getPointerAddressSpace()) continue;
+      Instruction *at = isa<PHINode>(I) ? cast<PHINode>(I)->getIncomingBlock(U)->getTerminator() : I;
+      U.set(new AddrSpaceCastInst(v, p0, "", at->getIterator()));
+    }
 }
 
 // the [[payload]] argument (addrspace 6, a cast of the addrspace(3) payload global): its uses take the global itself,
