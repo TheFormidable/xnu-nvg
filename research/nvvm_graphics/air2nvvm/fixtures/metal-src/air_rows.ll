@@ -329,6 +329,51 @@ define void @rowPack(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addr
   ret void
 }
 
+; ---- AIR-018: float/half/int <-> bfloat (MSL 3.1) [inferred: air.convert.<to kind>.bf16.<from kind>.<from ty> and back,
+; the bfloat type of LLVM]; checked on the CPU by air_rows_bf16.c (cpu_exec.py) ----
+define void @rowBf16(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %i = zext i32 %2 to i64
+  %p = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  %x = load float, ptr addrspace(1) %p, align 4
+  %xi = bitcast float %x to i32
+  %b = tail call bfloat @air.convert.f.bf16.f.f32(float %x)
+  %f = tail call float @air.convert.f.f32.f.bf16(bfloat %b)
+  %bs = tail call bfloat @air.convert.f.bf16.s.i32(i32 %xi)
+  %bu = tail call bfloat @air.convert.f.bf16.u.i32(i32 %xi)
+  %si = tail call i32 @air.convert.s.i32.f.bf16(bfloat %b)
+  %h = tail call half @air.convert.f.f16.f.bf16(bfloat %b)
+  %v = insertelement <2 x float> <float 1.0, float 1.0>, float %x, i64 1
+  %bv = tail call <2 x bfloat> @air.convert.f.v2bf16.f.v2f32(<2 x float> %v)
+  %bv1 = extractelement <2 x bfloat> %bv, i64 1
+  %o = mul nuw i64 %i, 7
+  %q = getelementptr inbounds i32, ptr addrspace(1) %1, i64 %o
+  %b0 = bitcast bfloat %b to i16
+  %w0 = zext i16 %b0 to i32
+  store i32 %w0, ptr addrspace(1) %q, align 4
+  %w1 = bitcast float %f to i32
+  %q1 = getelementptr inbounds i32, ptr addrspace(1) %q, i64 1
+  store i32 %w1, ptr addrspace(1) %q1, align 4
+  %b2 = bitcast bfloat %bs to i16
+  %w2 = zext i16 %b2 to i32
+  %q2 = getelementptr inbounds i32, ptr addrspace(1) %q, i64 2
+  store i32 %w2, ptr addrspace(1) %q2, align 4
+  %b3 = bitcast bfloat %bu to i16
+  %w3 = zext i16 %b3 to i32
+  %q3 = getelementptr inbounds i32, ptr addrspace(1) %q, i64 3
+  store i32 %w3, ptr addrspace(1) %q3, align 4
+  %q4 = getelementptr inbounds i32, ptr addrspace(1) %q, i64 4
+  store i32 %si, ptr addrspace(1) %q4, align 4
+  %b5 = bitcast half %h to i16
+  %w5 = zext i16 %b5 to i32
+  %q5 = getelementptr inbounds i32, ptr addrspace(1) %q, i64 5
+  store i32 %w5, ptr addrspace(1) %q5, align 4
+  %b6 = bitcast bfloat %bv1 to i16
+  %w6 = zext i16 %b6 to i32
+  %q6 = getelementptr inbounds i32, ptr addrspace(1) %q, i64 6
+  store i32 %w6, ptr addrspace(1) %q6, align 4
+  ret void
+}
+
 declare float @air.sinpi.f32(float) local_unnamed_addr #2
 declare float @air.cospi.f32(float) local_unnamed_addr #2
 declare float @air.tanpi.f32(float) local_unnamed_addr #2
@@ -377,6 +422,13 @@ declare i32 @air.pack.unorm.rgb10a2.v4f32(<4 x float>) local_unnamed_addr #2
 declare <3 x float> @air.unpack.unorm.rg11b10f.v3f32(i32) local_unnamed_addr #2
 declare <3 x float> @air.unpack.unorm.rgb9e5.v3f32(i32) local_unnamed_addr #2
 declare <3 x half> @air.unpack.unorm.rg11b10f.v3f16(i32) local_unnamed_addr #2
+declare bfloat @air.convert.f.bf16.f.f32(float) local_unnamed_addr #2
+declare float @air.convert.f.f32.f.bf16(bfloat) local_unnamed_addr #2
+declare bfloat @air.convert.f.bf16.s.i32(i32) local_unnamed_addr #2
+declare bfloat @air.convert.f.bf16.u.i32(i32) local_unnamed_addr #2
+declare i32 @air.convert.s.i32.f.bf16(bfloat) local_unnamed_addr #2
+declare half @air.convert.f.f16.f.bf16(bfloat) local_unnamed_addr #2
+declare <2 x bfloat> @air.convert.f.v2bf16.f.v2f32(<2 x float>) local_unnamed_addr #2
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -385,7 +437,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62, !66}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -445,3 +497,6 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !63 = !{!64, !65, !12}
 !64 = !{i32 0, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"w"}
 !65 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"float", !"air.arg_name", !"o"}
+!66 = !{ptr @rowBf16, !2, !67}
+!67 = !{!4, !68, !12}
+!68 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"o"}
