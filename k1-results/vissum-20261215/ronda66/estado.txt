@@ -1,0 +1,10 @@
+inicio 2026-12-17 10:47:26 commit 694adb86 ws 159
+bundle rc=0
+cerrojo tomado 10:48:05
+apartado pipelines
+apartado s3keys.bin
+compute rc=1
+restaurado pipelines
+restaurado s3keys.bin
+cerrojo soltado 10:48:07
+fin 2026-12-17 10:48:07 ws 159
