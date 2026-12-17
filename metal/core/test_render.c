@@ -1485,8 +1485,8 @@ static void t_refusals(struct nvg_buffer *zero)
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "different textures"));
     memset(&pp, 0, sizeof pp);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "renderTargetWidth"));
-    /* a pipeline whose format is not the pass's: the command buffer fails with Metal's reason */
-    pd = color_desc(RGBA8);
+    /* a pipeline whose sample count is not the pass's: the command buffer fails with Metal's reason (formats: t_mismatch) */
+    pd = color_desc(RGBA8); pd.samples = 4;
     CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
     pp = pass1(bg, NVG_LOAD_CLEAR, CLEAR_BLACK);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
@@ -1494,9 +1494,12 @@ static void t_refusals(struct nvg_buffer *zero)
     nvg_render_set_pipeline(c, p);
     nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, zero, 0);
     CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == -1);
-    CHECK(strstr(nvg_cmd_error_text(c), "is not the pass's") != NULL);
+    CHECK(strstr(nvg_cmd_error_text(c), "sample count") != NULL);
     nvg_render_end(c);
     nvg_cmd_release(c);
+    nvg_render_pipeline_destroy(D, p);
+    pd = color_desc(RGBA8);
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
     c = nvg_cmd_create(D, Q);
     pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
     CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
@@ -1521,6 +1524,82 @@ static void t_refusals(struct nvg_buffer *zero)
     nvg_render_end(c);
     nvg_cmd_release(c);
     nvg_render_pipeline_destroy(D, p);
+}
+
+/* C-081 / C-099: a pipeline whose attachment formats are not the pass's draws into the pass's attachments, as on Apple's
+ * GPUs: RGBA8 on a BGRA8 target (the colors land right), a depth pipeline in a pass without depth, a pipeline without
+ * depth in a pass with one, a pipeline of another depth format in the middle of a pass */
+static void t_mismatch(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *bg = mk_tex(BGRA8, VK_FORMAT_B8G8R8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *dt = mk_tex(D32F, VK_FORMAT_D32_SFLOAT, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *ds = mk_tex(D32FS8, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p = NULL, *pz = NULL;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0 && p);
+    pd.depth_format = D32F;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &pz, why, sizeof why) == 0 && pz);
+    if (!p || !pz) return;
+    struct vtx v[12];
+    rect(v, -1, -1, 0, 1, 0.5f, 1, 0, 0, 1);        /* left half red */
+    rect(v + 6, 0, -1, 1, 1, 0.5f, 0, 1, 0, 1);     /* right half green */
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    uint32_t px[W * H];
+    /* RGBA8 pipeline, BGRA8 target: red is red (B, G, R, A in memory) */
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(bg, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 12, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    CHECK(bc.rs.color[0].pixel_format == BGRA8);   /* the variant was built for the pass's format */
+    readback(bg, px);
+    CHECK_PX(px, 10, 30, 0xffff0000u);   /* bytes 00 00 ff ff: B G R A of red */
+    CHECK_PX(px, 50, 30, GREEN);   /* green's bytes are the same in both orders */
+    /* the depth pipeline in a pass with no depth, then the plain one in a pass with depth, then the depth pipeline in a
+     * pass whose depth is Depth32Float_Stencil8 (C-099: another depth format in the middle of the pass) */
+    c = nvg_cmd_create(D, Q);
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, pz);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 12, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    readback(rt, px);
+    CHECK_PX(px, 10, 30, RED);
+    CHECK_PX(px, 50, 30, GREEN);
+    struct nvg_depth_stencil_desc dsd;
+    nvg_depth_stencil_default(&dsd);
+    dsd.depth_compare = 1; dsd.depth_write = 1;   /* Less */
+    for (int k = 0; k < 2; k++) {
+        c = nvg_cmd_create(D, Q);
+        pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        pp.depth.texture = k ? ds : dt; pp.depth.load = NVG_LOAD_CLEAR; pp.depth.store = NVG_STORE_DONT_CARE; pp.depth.clear[0] = 1.0;
+        if (k) { pp.stencil.texture = ds; pp.stencil.load = NVG_LOAD_CLEAR; pp.stencil.store = NVG_STORE_DONT_CARE; }
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, k ? pz : p);
+        bind_common(c, vb, zero);
+        nvg_render_set_depth_stencil(c, &dsd);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 12, 1, 0) == 0);
+        if (k) {   /* the pipeline of the pass's own formats after the other: both draw */
+            nvg_render_set_pipeline(c, p);
+            CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 12, 1, 0) == 0);
+        }
+        nvg_render_end(c);
+        run(c);
+        readback(rt, px);
+        CHECK_PX(px, 10, 30, RED);
+        CHECK_PX(px, 50, 30, GREEN);
+    }
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+    nvg_render_pipeline_destroy(D, pz);
 }
 
 /* 10. many draws in one encoder: bindings the secondary already holds are not recorded again, tables are reused */
@@ -2018,6 +2097,7 @@ int main(void)
     t_texture(zero);
     t_features(zero);
     t_refusals(zero);
+    t_mismatch(zero);
     t_many(zero);
     t_composite(zero);
 #ifdef NVG_RENDER_BENCH
