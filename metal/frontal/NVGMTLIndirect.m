@@ -218,7 +218,8 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 - (void)setFragmentBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_FRAGMENT]; }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)st atIndex:(NSUInteger)i
 {
-    REFUSE(@"setVertexBuffer:offset:attributeStride:atIndex:%lu: dynamic attribute strides are not supported", (unsigned long)i);
+    [self setBuffer:b offset:o atIndex:i stage:NVG_ICB_STAGE_VERTEX];
+    CORE_OR_REFUSE(nvg_icb_set_vertex_stride(_icb.core, (uint32_t)_i, (uint32_t)i, st > UINT32_MAX ? UINT32_MAX : (uint32_t)st, why_, sizeof why_));
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic
           baseInstance:(NSUInteger)bi
@@ -303,6 +304,7 @@ static uint32_t icb_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (ui
 {
     if (p && ![(id)p isKindOfClass:[NVGMTLComputePipelineState class]]) { REFUSE(@"setComputePipelineState: %s is not NVGMetal's", object_getClassName(p)); return; }
     if (p && !p.supportIndirectCommandBuffers) { REFUSE(@"setComputePipelineState: a pipeline made without supportIndirectCommandBuffers"); return; }
+    if (NVGMTLStageInIsDynamic(p)) { REFUSE(@"setComputePipelineState: a stage-in pipeline of dynamic stride (stage-in in indirect command buffers is not supported)"); return; }
     CORE_OR_REFUSE(nvg_icb_set_pipeline(_icb.core, (uint32_t)_i, p ? ((NVGMTLComputePipelineState *)p).kernel : NULL, why_, sizeof why_));
     [_icb hold:p slot:SLOT_PIPELINE command:_i];
 }
@@ -314,9 +316,11 @@ static uint32_t icb_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (ui
     CORE_OR_REFUSE(nvg_icb_set_buffer(c, (uint32_t)_i, NVG_ICB_STAGE_KERNEL, (uint32_t)index, buffer_core(b), o, why_, sizeof why_));
     [_icb hold:b slot:SLOT_BUFFERS + index command:_i];
 }
+/* a kernel's stride feeds only a stage-in layout of dynamic stride, and such a pipeline is refused in the ICB (its
+ * variant is chosen per dispatch by the compute encoder): for every other kernel the buffer is what Metal binds */
 - (void)setKernelBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)st atIndex:(NSUInteger)i
 {
-    REFUSE(@"setKernelBuffer:offset:attributeStride:atIndex:%lu: dynamic attribute strides are not supported", (unsigned long)i);
+    (void)st; [self setKernelBuffer:b offset:o atIndex:i];
 }
 static int size32(MTLSize s, uint32_t out[3])
 {
@@ -355,9 +359,7 @@ static int size32(MTLSize s, uint32_t out[3])
     if ([d respondsToSelector:@selector(supportRayTracing)] && d.supportRayTracing) {
         NVGMTLLog("newIndirectCommandBufferWithDescriptor: ray tracing in indirect command buffers is not supported"); return nil;
     }
-    if ([d respondsToSelector:@selector(supportDynamicAttributeStride)] && d.supportDynamicAttributeStride) {
-        NVGMTLLog("newIndirectCommandBufferWithDescriptor: dynamic attribute strides are not supported"); return nil;
-    }
+    /* supportDynamicAttributeStride: each command's setVertexBuffer:offset:attributeStride:atIndex: is replayed (nvg_icb) */
     if (d.maxVertexBufferBindCount > UINT32_MAX || d.maxFragmentBufferBindCount > UINT32_MAX || d.maxKernelBufferBindCount > UINT32_MAX) {
         NVGMTLLog("newIndirectCommandBufferWithDescriptor: buffer counts out of range"); return nil;
     }

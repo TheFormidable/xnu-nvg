@@ -134,6 +134,49 @@ static void t_icb_render(struct nvg_buffer *zero)
     rfix_free(&f);
 }
 
+/* 2b. supportDynamicAttributeStride: a command's attributeStride (48 bytes) is replayed, the encoder's own (32) put back */
+static void t_icb_stride(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct rfix f;
+    rfix_make(&f);
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    pd.layout[0].stride = 0; pd.dynamic_stride_mask = 1u;
+    struct nvg_render_pipeline *dp = NULL;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &f.bc, &dp, why, sizeof why) == 0 && dp);
+    struct nvg_icb_desc d = { NVG_ICB_DRAW, 0, 0, 3, 1, 0, 1, 0 };
+    struct nvg_icb *icb = NULL;
+    CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb);
+    if (!icb || !dp) { if (icb) nvg_icb_destroy(icb); if (dp) nvg_render_pipeline_destroy(D, dp); rfix_free(&f); return; }
+    struct vtx v[6];
+    rect(v, -1, -1, 0, 0, 0.5f, 1, 0, 0, 1);   /* left-bottom red, laid out at 48 bytes a vertex */
+    uint8_t wide[6 * 48];
+    memset(wide, 0x7f, sizeof wide);
+    for (int k = 0; k < 6; k++) memcpy(wide + 48 * k, &v[k], sizeof v[k]);
+    struct nvg_buffer *wb = mkbuf(wide, sizeof wide);
+    CHECK(nvg_icb_set_pipeline(icb, 0, dp, why, sizeof why) == 0);
+    icb_bind(icb, 0, &f, zero);
+    CHECK(nvg_icb_set_buffer(icb, 0, NVG_ICB_STAGE_VERTEX, 0, wb, 0, why, sizeof why) == 0);
+    CHECK(nvg_icb_set_vertex_stride(icb, 0, 0, 48, why, sizeof why) == 0);
+    CHECK(nvg_icb_draw(icb, 0, NVG_PRIM_TRIANGLE, 0, 6, 1, 0, why, sizeof why) == 0);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(f.rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, dp);
+    bind_common(c, f.top, zero);
+    nvg_render_set_vertex_stride(c, 0, (uint32_t)sizeof(struct vtx));
+    CHECK(nvg_icb_execute_render(c, icb, 0, 1) == 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);   /* the encoder's own stride again */
+    nvg_render_end(c);
+    run_hooks(c);
+    check_quadrants(f.rt, WHITE, WHITE, RED, BLACK);
+    CHECK(nvg_icb_set_vertex_stride(icb, 0, 31, 4, why, sizeof why) == -1);
+    nvg_buffer_destroy(D, wb);
+    nvg_icb_destroy(icb);
+    nvg_render_pipeline_destroy(D, dp);
+    rfix_free(&f);
+}
+
 /* 3. inherited pipeline and buffers: the commands only draw */
 static void t_icb_inherit(struct nvg_buffer *zero)
 {
@@ -510,6 +553,7 @@ int main(void)
     RB = mkbuf(NULL, W * H * 4);
 
     t_icb_render(zero);
+    t_icb_stride(zero);
     t_icb_inherit(zero);
     t_icb_compute();
     t_icb_blit(zero);

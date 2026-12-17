@@ -106,6 +106,16 @@ int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t s, uint32_t ind
     wrote(icb);
     return 0;
 }
+int nvg_icb_set_vertex_stride(struct nvg_icb *icb, uint32_t i, uint32_t index, uint32_t stride, char *why, size_t why_len)
+{
+    AT(i);
+    if (!(icb->desc.types & NVG_ICB_RENDER_TYPES)) { nvg_say(why, why_len, "attributeStride in a compute indirect command buffer"); return -1; }
+    if (index >= 31) { nvg_say(why, why_len, "attributeStride: buffer index %u", index); return -1; }
+    icb->cmd[i].vstride[index] = stride;
+    icb->cmd[i].vstride_set |= 1u << index;
+    wrote(icb);
+    return 0;
+}
 int nvg_icb_set_barrier(struct nvg_icb *icb, uint32_t i, uint32_t on)
 {
     if (i >= icb->desc.count) return -1;
@@ -271,7 +281,7 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
     int changes = !icb->desc.inherit_pipeline || !icb->desc.inherit_buffers;
     for (uint32_t k = 0; k < n && !changes; k++) {   /* raster state (M12), object threadgroup memory (M11) */
         const struct nvg_icb_cmd *x = &icb->cmd[first + k];
-        changes = x->rset != 0;
+        changes = x->rset != 0 || x->vstride_set != 0;
         for (uint32_t t = 0; t < NVG_TG_SLOTS && !changes; t++) changes = x->kind == NVG_ICB_K_MESH && x->tg_len[t];
     }
     if (changes && !(saved = nvg_render_save(c))) return -1;
@@ -292,6 +302,10 @@ int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t firs
                 uint32_t j = (uint32_t)__builtin_ctz(m);
                 nvg_render_set_buffer(c, stage[s], j, bb[j].b, bb[j].off);
             }
+        }
+        for (uint32_t m = x->vstride_set; m; m &= m - 1) {   /* the command's attributeStride */
+            uint32_t j = (uint32_t)__builtin_ctz(m);
+            nvg_render_set_vertex_stride(c, j, x->vstride[j]);
         }
         if (x->rset & NVG_ICB_R_DS) nvg_render_set_depth_stencil(c, &x->ds);
         if (x->rset & NVG_ICB_R_BIAS) nvg_render_set_depth_bias(c, x->bias, x->slope, x->bias_clamp);

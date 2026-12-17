@@ -292,6 +292,21 @@ int main(int argc, char **argv)
             printf("gaps: resource state + useHeaps command buffer %ld\n", (long)cb.status);
             check(cb.status == MTLCommandBufferStatusCompleted, [NSString stringWithFormat:@"gaps: command buffer %ld %@", (long)cb.status, cb.error]);
         }
+        {   /* base: MTLDevice selectors NVGMetal leaves to Apple's MTLIOAccelDevice (cruce_sdk.py lists them); printed, and
+             * the ones an app sizes work by must not be 0 */
+            printf("base: location %ld number %lu maxTransferRate %llu peerGroupID %llu peerCount %u peerIndex %u maxArgumentBufferSamplerCount %lu\n",
+                   (long)d.location, (unsigned long)d.locationNumber, (unsigned long long)d.maxTransferRate, (unsigned long long)d.peerGroupID,
+                   d.peerCount, d.peerIndex, (unsigned long)d.maxArgumentBufferSamplerCount);
+            check(d.maxArgumentBufferSamplerCount > 0, @"base: maxArgumentBufferSamplerCount 0");
+            check(d.location != MTLDeviceLocationUnspecified, @"base: location unspecified");
+            NSError *le = nil;
+            MTLLogStateDescriptor *lsd = [MTLLogStateDescriptor new];
+            id<MTLLogState> ls = [d newLogStateWithDescriptor:lsd error:&le];
+            printf("base: newLogStateWithDescriptor %s %s\n", ls ? "ok" : "nil", le ? le.localizedDescription.UTF8String : "");
+            NSError *ie = nil;
+            id<MTLIOCommandQueue> ioq = [d newIOCommandQueueWithDescriptor:[MTLIOCommandQueueDescriptor new] error:&ie];
+            printf("base: newIOCommandQueueWithDescriptor %s %s\n", ioq ? "ok" : "nil", ie ? ie.localizedDescription.UTF8String : "");
+        }
         {   /* simdmat: simdgroup_matrix 8x8 (the translator's whole-matrix lowering, S4) */
             id<MTLComputePipelineState> pm = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"probe_simdmat"] error:&err];
             printf("pipeline %-12s %s\n", "probe_simdmat", pm ? "ok" : err.localizedDescription.UTF8String);

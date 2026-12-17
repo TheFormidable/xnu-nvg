@@ -12,7 +12,7 @@
  *    (never a stale command run silently). Writes after the commit change nothing already recorded.
  *  - Refused with the reason: encoding from the GPU (command_buffer in shaders, the ICB's gpuResourceID), a range read
  *    by the GPU (executeCommandsInBuffer:indirectBuffer:), patches, mesh draws, stage-in regions, imageblocks,
- *    attribute strides and raster state in the ICB. */
+ *    and raster state in the ICB. Vertex attribute strides are replayed as the encoder's own (attributeStride). */
 #ifndef NVG_ICB_H
 #define NVG_ICB_H
 #include <stddef.h>
@@ -62,6 +62,9 @@ struct nvg_icb_cmd {
     struct nvg_depth_stencil_desc ds;
     uint32_t cull, winding, fill, clip;
     float bias, slope, bias_clamp;
+    /* setVertexBuffer:offset:attributeStride:atIndex: (supportDynamicAttributeStride): bit i of vstride_set */
+    uint32_t vstride_set;
+    uint32_t vstride[31];
 };
 enum { NVG_ICB_R_DS = 1, NVG_ICB_R_BIAS = 2, NVG_ICB_R_CLIP = 4, NVG_ICB_R_CULL = 8, NVG_ICB_R_WINDING = 16, NVG_ICB_R_FILL = 32 };
 
@@ -83,6 +86,8 @@ void nvg_icb_destroy(struct nvg_icb *icb);
  * a CPU write (nvg_icb.version). */
 int nvg_icb_reset_command(struct nvg_icb *icb, uint32_t i);
 int nvg_icb_set_pipeline(struct nvg_icb *icb, uint32_t i, void *pipeline, char *why, size_t why_len);
+/* the vertex stage's attributeStride for buffer index of command i (a layout of dynamic stride reads it); 0 or -1 (why) */
+int nvg_icb_set_vertex_stride(struct nvg_icb *icb, uint32_t i, uint32_t index, uint32_t stride, char *why, size_t why_len);
 int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t stage, uint32_t index, const struct nvg_buffer *b, uint64_t off,
                        char *why, size_t why_len);
 int nvg_icb_set_barrier(struct nvg_icb *icb, uint32_t i, uint32_t on);
