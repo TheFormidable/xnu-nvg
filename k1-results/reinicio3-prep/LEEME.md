@@ -11,10 +11,12 @@ Bundle de usuario = final13 (Metal desde 3b5f22c5, tanda 52 PASS / 0 FAIL / 3 SK
 | NVGAccelerator.kext | 0.6.44 | `dd05bb77f0ef45983f826e80406cf5eb2f9057993d0a27b890f10e34838f10e6` |
 | NVGFramebuffer.kext | 0.1.11 | `907a6ed7a9d2f5656f3d781c2cb1e05f1f1c8d76ee8717954844f347baedbfc1` |
 | NVGMetal.bundle frontal (firmado B2) | final13 | `0294af4f5578a0d2dd04715aeb286c1c21aa79e9f11b39bdd207b10cf5f1ef75` |
-| NVGGL | final13 | `63bc5e12c6b29187ef821d151a19401943256968cd9de1d2712088c61b7699d8` |
-| libnvggl_nv.dylib | final13 | `8b28c920062b253b0a1f52b7d766ae2034f64687d87a0851b5adc248788fff9f` |
-| nvggl_publish | final13 | `29975a8adbf6cc18eff595384c4b289520906eb3d7244f7d1f63713bbb11b8b9` |
-| VT plugin | = final12 (metal/video sin cambios) | |
+| NVGGL (firmado B2) | final13 | `1dba8ed162ea4411619d3115df45c2d74ce7cadea229d54f55da36215ebfa2ba` |
+| NVGGL.loader (copia suelta, firmada B2) | final13 | `578022e5e9d489d624d93d9934bf462cc8acffa007d8787e53f0c215dc45e057` |
+| libnvggl_nv.dylib (B2) | final13 | `32d3495284c8b5cecee1ad8c6d949e8a57dcdec9ad82ec48583425b946d14d74` |
+| libnvg_vulkan.dylib de nvggl/ (B2) | final13 | `15a723cc16d3147fa8a66f625dd411b0009efd055a2ef3142a107923b5299ef5` |
+| nvggl_publish (B2) | final13 | `570b1df69fd8e1ab2d2d029a71b38061717f8ecfef64d0581bba2fe8e8658334` |
+| VT plugin NVGVideoDecoder (B2; código = final12) | final13 | `dc0ba52ab964aac80669279a3844924213bfe219ac556c86e43173ceedbd57d8` |
 
 nvgrm, nvgdisplay y nvga son enlaces a b/ (salida completa de build_kext.sh); nvgfb/NVGFramebuffer.kext es una copia.
 
@@ -68,8 +70,16 @@ Solo final13 (sin reiniciar, sin B2): `cd ~/xnu-nvg-work/wt-diario && sudo tools
 - Solo B2: `sudo cp /Volumes/EFI/EFI/OC/config.plist.antes-b2 /Volumes/EFI/EFI/OC/config.plist` (o desde otro arranque).
 - Si no arranca o WindowServer se queda sin Metal: F12 → disco interno (sin USB arranca como siempre), y desde allí la línea anterior.
 - Todo: `sudo tools/tanda_final.sh vuelta-atras build/reinicio3-usb`.
-- Riesgo conocido: sin amfi_get_out_of_my_way solo NVGMetal lleva firma B2; NVGGL, libnvg_vulkan y el plugin VT van con firma ad hoc.
-  Si AMFI los rechaza, salen en el log de abajo y la vuelta atrás es config.plist.antes-b2.
+- Si AMFI rechaza algo, sale en el log de abajo y la vuelta atrás es config.plist.antes-b2.
+
+## Firma B2 de todo lo que carga con AMFI activo
+NVGMetal.bundle lo firma nvgmetal_elfsign.sh (55 gemelos). El resto lo firma \`tools/install/b2_sign_extra.sh DIR 02ae4327… ~/xnu-nvg-signing/signing.keychain-db\`:
+NVGGL.bundle, NVGGL.loader (el ejecutable firmado aparte para la ruta del cargador, porque la firma del bundle no vale fuera de él),
+libnvggl_nv.dylib, nvggl_publish, libnvg_vulkan.dylib y NVGVideoDecoder.bundle. Conserva los entitlements y flags que tuvieran
+(todos tenían flags=0x0, sin runtime endurecido). Todos pasan \`codesign --verify --deep --strict\` y la cadena llega a
+xnu-nvg Software Signing > Code Signing CA > Root CA. NVGGL_CHECK PASS y NVGMETAL_CHECK PASS (en reinicio3-usb y en final13).
+nvggl_install.sh ya no vuelve a firmar ad hoc al instalar: respeta una firma que no sea ad hoc (keep_sig) y, si existe,
+copia NVGGL.loader a la ruta del cargador. El plugin VT se copia con cp -R, que conserva la firma. Los kexts no cambian.
 
 ## Pruebas tras arrancar (las lanzo yo con el cerrojo)
 1. `nvram boot-args` sin amfi_get_out_of_my_way; kmutil showloaded con XnuNvgRM, NVGDisplay, NVGAccelerator 0.6.44 y NVGFramebuffer.
