@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * nvgpix: píxeles de apps reales en el Mac (lo usa apps_pixeles.sh; el análisis está en pix_core.c/pix_eval.c).
+ *   nvgpix ventana NOMBRE|PID             id, ancho y alto de la ventana visible más grande de la app (capa 0)
+ *   nvgpix analiza IMG.png [--tol N]      estadísticas y patrones NVG encontrados
+ *   nvgpix compara A.png B.png [--tol N]  fracción de píxeles distintos
+ *   nvgpix serie MODO DIR [--paneles N] [--esperado HEX] [--comp C] [--fila F] [--etiquetas a,b] [--oro ORO.png]
+ *                                         veredicto de DIR/f*.png (orden de nombre) en líneas CHECK de tools/tanda
+ * Las imágenes se pasan a RGBA8 sRGB con CoreGraphics (la captura viene en el espacio de la pantalla). */
+#import <Foundation/Foundation.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <ImageIO/ImageIO.h>
+#include "pix_core.h"
+#include "pix_eval.h"
+
+static uint8_t *load(const char *path, int *w, int *h)
+{
+    CFURLRef u = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, strlen(path), false);
+    CGImageSourceRef src = u ? CGImageSourceCreateWithURL(u, NULL) : NULL;
+    if (u) CFRelease(u);
+    CGImageRef img = src ? CGImageSourceCreateImageAtIndex(src, 0, NULL) : NULL;
+    if (src) CFRelease(src);
+    if (!img) return NULL;
+    *w = (int)CGImageGetWidth(img); *h = (int)CGImageGetHeight(img);
+    uint8_t *px = calloc((size_t)*w * *h, 4);
+    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef cx = CGBitmapContextCreate(px, *w, *h, 8, (size_t)*w * 4, cs, kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
+    if (cx) {
+        CGContextSetRGBFillColor(cx, 0, 0, 0, 1); CGContextFillRect(cx, CGRectMake(0, 0, *w, *h));
+        CGContextDrawImage(cx, CGRectMake(0, 0, *w, *h), img);
+        CGContextRelease(cx);
+    }
+    CGColorSpaceRelease(cs); CGImageRelease(img);
+    if (!cx) { free(px); return NULL; }
+    return px;
+}
+
+static int cmd_window(const char *name)   /* NOMBRE del dueño (traducido) o su pid */
+{
+    char *end; long pid = strtol(name, &end, 10); if (*end || !*name) pid = -1;
+    CFArrayRef l = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+    long best = -1; double area = 0; int bw = 0, bh = 0;
+    for (NSDictionary *d in (__bridge NSArray *)l) {
+        if (pid >= 0) { if ([d[(id)kCGWindowOwnerPID] longValue] != pid) continue; }
+        else {
+            NSString *own = d[(id)kCGWindowOwnerName];
+            if (!own || [own rangeOfString:@(name) options:NSCaseInsensitiveSearch].location == NSNotFound) continue;
+        }
+        if ([d[(id)kCGWindowLayer] intValue] != 0 || [d[(id)kCGWindowAlpha] doubleValue] <= 0) continue;
+        CGRect r; if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)d[(id)kCGWindowBounds], &r)) continue;
+        if (r.size.width * r.size.height > area) { area = r.size.width * r.size.height; best = [d[(id)kCGWindowNumber] longValue]; bw = (int)r.size.width; bh = (int)r.size.height; }
+    }
+    if (l) CFRelease(l);
+    if (best < 0) return 1;
+    printf("%ld %d %d\n", best, bw, bh);
+    return 0;
+}
+
+static int cmd_analyze(const char *path, int tol)
+{
+    int w, h; uint8_t *px = load(path, &w, &h);
+    if (!px) { printf("no se puede leer %s\n", path); return 1; }
+    pix_img im = { w, h, px }; pix_stats s; pix_det d[PIX_MAXDET];
+    pix_compute_stats(&im, &s);
+    int n = pix_find(&im, tol, d, PIX_MAXDET);
+    printf("%s %dx%d negro %.3f plano %.3f dominante %d,%d,%d media %.0f,%.0f,%.0f patrones %d\n", path, w, h, s.black, s.gray_flat,
+           s.dom_rgb[0], s.dom_rgb[1], s.dom_rgb[2], s.mean[0], s.mean[1], s.mean[2], n);
+    for (int i = 0; i < n; i++)
+        printf("  patrón %d en %d,%d-%d,%d código %04x %s celdas %d/%d peor %d sd %.1f\n", i, d[i].x0, d[i].y0, d[i].x1, d[i].y1,
+               d[i].code, d[i].code_ok ? "ok" : "MEZCLADO", d[i].cells_ok, PIX_PAL, d[i].worst, d[i].worst_sd);
+    free(px);
+    return 0;
+}
+
+static int cmd_compare(const char *a, const char *b, int tol)
+{
+    int aw, ah, bw, bh; uint8_t *pa = load(a, &aw, &ah), *pb = load(b, &bw, &bh);
+    if (!pa || !pb) { printf("no se puede leer\n"); return 2; }
+    pix_img ia = { aw, ah, pa }, ib = { bw, bh, pb }; double m = 0, f = pix_diff(&ia, &ib, tol, &m);
+    if (f < 0) printf("tamaño distinto %dx%d %dx%d\n", aw, ah, bw, bh); else printf("distintos %.4f media %.2f\n", f, m);
+    free(pa); free(pb);
+    return f < 0 ? 3 : 0;
+}
+
+static int cmd_series(int argc, char **argv)
+{
+    const char *mode = argv[2], *dir = argv[3], *comp = "MTL", *fila = "pixeles", *labels = NULL, *gold = NULL;
+    int panels = 1, expected = -1, tol = 32;
+    for (int i = 4; i + 1 < argc; i += 2) {
+        if (!strcmp(argv[i], "--paneles")) panels = atoi(argv[i + 1]);
+        else if (!strcmp(argv[i], "--esperado")) expected = (int)strtol(argv[i + 1], NULL, 16);
+        else if (!strcmp(argv[i], "--comp")) comp = argv[i + 1];
+        else if (!strcmp(argv[i], "--fila")) fila = argv[i + 1];
+        else if (!strcmp(argv[i], "--etiquetas")) labels = argv[i + 1];
+        else if (!strcmp(argv[i], "--oro")) gold = argv[i + 1];
+        else if (!strcmp(argv[i], "--tol")) tol = atoi(argv[i + 1]);
+    }
+    NSArray *all = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:@(dir) error:nil] sortedArrayUsingSelector:@selector(compare:)];
+    NSMutableArray *files = [NSMutableArray array];
+    for (NSString *f in all) if ([f hasPrefix:@"f"] && [f hasSuffix:@".png"]) [files addObject:[@(dir) stringByAppendingPathComponent:f]];
+    int nf = (int)files.count;
+    if (!nf) { printf("CHECK FAIL %s %s — sin capturas en %s (¿permiso de Grabación de pantalla para Terminal?)\n", comp, fila, dir); return 1; }
+    pix_frame *fr = calloc(nf, sizeof *fr); uint8_t *prev = NULL; int pw = 0, ph = 0;
+    for (int i = 0; i < nf; i++) {
+        int w, h; uint8_t *px = load([files[i] fileSystemRepresentation], &w, &h);
+        fr[i].diff_prev = -1;
+        if (!px) continue;
+        pix_img im = { w, h, px }; fr[i].w = w; fr[i].h = h;
+        pix_compute_stats(&im, &fr[i].st);
+        fr[i].n = pix_find(&im, tol, fr[i].d, PIX_MAXDET);
+        if (prev && pw == w && ph == h) { pix_img pi = { pw, ph, prev }; fr[i].diff_prev = pix_diff(&pi, &im, 24, NULL); }
+        free(prev); prev = px; pw = w; ph = h;
+    }
+    pix_result r[PIX_MAXDET]; int n = pix_eval(mode, fr, nf, panels, expected, r, PIX_MAXDET), fail = 0;
+    NSArray *lab = labels ? [@(labels) componentsSeparatedByString:@","] : nil;
+    for (int k = 0; k < n; k++) {
+        NSString *tag = (lab && k < (int)lab.count) ? lab[k] : [NSString stringWithFormat:@"%d", k];
+        NSArray *parts = [tag componentsSeparatedByString:@":"];   /* etiqueta[:componente] */
+        const char *c = parts.count > 1 ? [parts[1] UTF8String] : comp;
+        printf("CHECK %s %s %s%s%s — %s\n", r[k].verdict, c, fila, n > 1 || lab ? "-" : "", n > 1 || lab ? [parts[0] UTF8String] : "", r[k].detail);
+        if (strcmp(r[k].verdict, "PASS")) fail = 1;
+    }
+    if (gold && prev) {
+        int gw, gh; uint8_t *g = load(gold, &gw, &gh);
+        if (!g) printf("CHECK SKIP %s %s-oro — sin imagen de referencia (apps_pixeles.sh bendecir la guarda)\n", comp, fila);
+        else {
+            pix_img gi = { gw, gh, g }, li = { pw, ph, prev }; double m = 0, f = pix_diff(&gi, &li, 24, &m);
+            if (f < 0) printf("CHECK SKIP %s %s-oro — tamaño distinto (%dx%d frente a %dx%d)\n", comp, fila, pw, ph, gw, gh);
+            else { printf("CHECK %s %s %s-oro — distintos %.4f media %.2f\n", f <= 0.02 ? "PASS" : "FAIL", comp, fila, f, m); if (f > 0.02) fail = 1; }
+            free(g);
+        }
+    }
+    free(prev); free(fr);
+    return fail;
+}
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        int tol = 32;
+        for (int i = 1; i + 1 < argc; i++) if (!strcmp(argv[i], "--tol")) tol = atoi(argv[i + 1]);
+        if (argc >= 3 && !strcmp(argv[1], "ventana")) return cmd_window(argv[2]);
+        if (argc >= 3 && !strcmp(argv[1], "analiza")) return cmd_analyze(argv[2], tol);
+        if (argc >= 4 && !strcmp(argv[1], "compara")) return cmd_compare(argv[2], argv[3], tol);
+        if (argc >= 4 && !strcmp(argv[1], "serie")) return cmd_series(argc, argv);
+        fprintf(stderr, "uso: nvgpix ventana NOMBRE | analiza IMG | compara A B | serie MODO DIR [opciones]\n");
+        return 2;
+    }
+}

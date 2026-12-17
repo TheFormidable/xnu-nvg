@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0
+     Patrón NVG v1 (tools/pixeles/pix_core.h) en cuatro caminos de dibujo de un navegador, cada uno con su código de cuadro
+     que avanza en cada requestAnimationFrame: arriba-izquierda CSS (divs), arriba-derecha canvas 2D, abajo-izquierda WebGL
+     (scissor + clear), abajo-derecha <video> H.264 en bucle (código = índice de cuadro del vídeo). -->
+<html><head><meta charset="utf-8"><title>NVG pixeles</title>
+<style>
+html,body{margin:0;background:#c8c8c8;overflow:hidden}
+#g{display:grid;grid-template-columns:360px 360px;grid-gap:24px;padding:24px}
+.p{width:360px;height:300px;display:grid;grid-template-columns:repeat(12,30px);grid-template-rows:repeat(10,30px)}
+.p div{width:30px;height:30px}
+canvas,video{width:360px;height:300px;display:block}
+</style></head><body><div id="g">
+<div class="p" id="css"></div><canvas id="c2" width="360" height="300"></canvas>
+<canvas id="gl" width="360" height="300"></canvas><video id="v" src="video_h264.mp4" muted loop autoplay playsinline></video>
+</div><script>
+const COLS=12,ROWS=10,IC=10;
+function mag(c){return c[0]>180&&c[1]<90&&c[2]>180}
+const PAL=[];{const lv=[0,85,170,255];for(let n=0;n<64;n++){const c=[lv[(n>>4)&3],lv[(n>>2)&3],lv[n&3]];if(!mag(c))PAL.push(c)}PAL.length=60}
+function chk(k){k&=0xffff;return (k^(k>>4)^(k>>8)^(k>>12))&15}
+function cell(code,cx,cy){const bits=(code&0xffff)|chk(code)<<16;
+ if(cx==0||cy==0||cx==COLS-1||cy==ROWS-1)return[255,0,255];
+ if(cy<=2){const v=(bits>>((cy-1)*IC+cx-1))&1?255:0;return[v,v,v]}
+ return PAL[(cy-3)*IC+cx-1]}
+const css=document.getElementById('css'),divs=[];
+for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const d=document.createElement('div');css.appendChild(d);divs.push(d)}
+const c2=document.getElementById('c2').getContext('2d');
+const gl=document.getElementById('gl').getContext('webgl',{antialias:false});
+let n=0;
+function draw(){
+ const code=n++&0xffff;
+ for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const c=cell(code,x,y),s='rgb('+c+')';
+  divs[y*COLS+x].style.background=s; c2.fillStyle=s; c2.fillRect(x*30,y*30,30,30);
+  if(gl){gl.enable(gl.SCISSOR_TEST);gl.scissor(x*30,(ROWS-1-y)*30,30,30);gl.clearColor(c[0]/255,c[1]/255,c[2]/255,1);gl.clear(gl.COLOR_BUFFER_BIT)}}
+ requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script></body></html>

@@ -12,6 +12,7 @@
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
 #   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/TANDA-SIGUIENTE.md)
+#   tools/tanda_final.sh apps [ESCENAS]        PÍXELES de apps reales en pantalla (tools/pixeles/apps_pixeles.sh), lo lanza Isaac
 #   sudo tools/tanda_final.sh vuelta-atras [DIR]   runs every restore of DIR/vuelta-atras.txt (reboot after)
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -70,9 +71,11 @@ pruebas)   # after the reboot: the whole K1 check (docs/TANDA-SIGUIENTE.md); on-
   grep -h '^CHECK ' "$R"/*/out.txt > "$R/checks.txt" 2>/dev/null
   echo; echo "RESUMEN: $(grep -c ' PASS ' "$R/checks.txt") PASS, $(grep -c ' FAIL ' "$R/checks.txt") FAIL, $(grep -c ' SKIP ' "$R/checks.txt") SKIP -> $R/checks.txt"
   grep ' FAIL ' "$R/checks.txt" ;;
+apps)   # pixels of real apps on screen (Isaac launches it: it opens windows)
+  exec "$X/tools/pixeles/apps_pixeles.sh" "${@:2}" ;;
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
   echo "Hecho. Reinicia." ;;
-*) sed -n '3,15p' "$0"; exit 2 ;;
+*) sed -n '3,16p' "$0"; exit 2 ;;
 esac
