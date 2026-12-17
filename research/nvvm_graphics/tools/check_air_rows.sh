@@ -67,5 +67,15 @@ fi
 if run rowBranchSample C-060; then
     has rowBranchSample 'tex.fetch' && ok "C-060 sample in a branch kept" || no "C-060 the sample in a branch was dropped"
 fi
+if run rowConstexprSampler C-113; then
+    python3 -I - "$t/rowConstexprSampler.json" <<'PY' && ok "C-113 constexpr samplers as i64 / {i64, i64}: state words kept" || no "C-113 a constexpr sampler lost its state words"
+import json, sys
+w = sorted(tuple(r['words']) for r in json.load(open(sys.argv[1]))['resources'] if r['kind'] == 'sampler')
+sys.exit(0 if w == [(34901797601020489, 7), (34901797601028681, 0)] else 1)
+PY
+fi
+if run rowEeveeBits C-158; then
+    has rowEeveeBits '@air\.' && no "C-158 an air.* call is left" || ok "C-158 image atomic in an out-of-line helper in a loop, simd_is_first"
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]

@@ -4747,8 +4747,18 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (!inEntry) continue;
         TexInfo s; s.slot = 16 + k++; s.dim = "sampler";
         s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
-        if (auto *cd = dyn_cast_or_null<ConstantDataArray>(g.hasInitializer() ? g.getInitializer() : nullptr))
-          for (unsigned w = 0; w < 2 && w < cd->getNumElements(); ++w) X.res.back().words[w] = cd->getElementAsInteger(w);
+        // the state words: [2 x i64] (Apple's compiler today), or a lone i64 / a struct or array of integers (other
+        // toolchains' spellings, C-113): its integers in order, as 64-bit words
+        if (g.hasInitializer()) {
+          std::vector<uint64_t> ws;
+          std::function<void(Constant *)> flat = [&](Constant *c) {
+            if (auto *ci = dyn_cast<ConstantInt>(c)) ws.push_back(ci->getZExtValue());
+            else if (auto *cd = dyn_cast<ConstantDataSequential>(c)) { if (cd->getElementType()->isIntegerTy()) for (unsigned k = 0; k < cd->getNumElements(); ++k) ws.push_back(cd->getElementAsInteger(k)); }
+            else if (isa<ConstantAggregate>(c)) for (Use &o : c->operands()) flat(cast<Constant>(o.get()));
+          };
+          flat(g.getInitializer());
+          for (unsigned w = 0; w < 2 && w < ws.size(); ++w) X.res.back().words[w] = ws[w];
+        }
         int id = nextId++; X.resById[id] = s;
         for (Use &u : make_early_inc_range(g.uses())) {
           if (auto *ui = dyn_cast<Instruction>(u.getUser()); ui && ui->getFunction() != entry) continue;
