@@ -22,7 +22,7 @@ static int fails, checks;
 struct fake {
     uint64_t t;
     uint32_t next_mem, allocs, frees, shares, revokes, copies_on, copies_off, flips;
-    uint32_t refuse_alloc, refuse_flip, refuse_copy, last_flip_mem, last_flip_head;
+    uint32_t refuse_alloc, refuse_alloc_n, refuse_flip, refuse_copy, last_flip_mem, last_flip_head;
     uint64_t sem[16];          /* semaphore values by sem_ref - 1 */
     uint32_t sem_refs, sem_unrefs, exports, exported6, sem_ref_fds;
     /* A5 */
@@ -32,7 +32,7 @@ struct fake {
 static struct fake F;
 
 static uint32_t f_alloc(void *c, uint64_t b, uint32_t l, uint32_t *m, uint64_t *got)
-{ (void)c; (void)l; if (F.refuse_alloc) return NVGA_ST_NO_VRAM; *m = 0xbeef0000u + ++F.next_mem; *got = (b + 0xffff) & ~0xffffull; F.allocs++; return 0; }
+{ (void)c; (void)l; if (F.refuse_alloc) return NVGA_ST_NO_VRAM; if (F.refuse_alloc_n) { F.refuse_alloc_n--; return NVGA_ST_NO_VRAM; } *m = 0xbeef0000u + ++F.next_mem; *got = (b + 0xffff) & ~0xffffull; F.allocs++; return 0; }
 static void f_free(void *c, uint32_t m) { (void)c; (void)m; F.frees++; }
 static uint32_t f_share(void *c, uint32_t m, uint32_t cl, int g) { (void)c; (void)m; (void)cl; if (g) F.shares++; else F.revokes++; return 0; }
 static int f_owner(void *c, uint32_t cl, uint64_t task)
@@ -379,6 +379,19 @@ static void test_cpu_pageoff(void)
     CHECK(nvga_plane_vram(&G, 2, 0) == NVGA_ST_OK && G.stats.evictions == 1 && G.vram_used == one);
     r = share_req(2, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
     CHECK(nvga_plane_vram(&G, 1, 0) == NVGA_ST_NO_VRAM);                           /* plane 2 is granted */
+
+    /* 0.6.45: the RM decides. Under the budget, an allocation the RM refuses evicts what nobody holds and is tried once
+     * more (K1 17-dic, Angry Birds after Cmd+Tab: binds refused NO_VRAM); with nothing to evict it stays refused */
+    reset(4 * one);
+    nvga_plane_add(&G, 1, 0, TASK_APP, &D1080, 1);
+    nvga_plane_add(&G, 2, 0, TASK_APP, &D1080, 2);
+    CHECK(nvga_plane_vram(&G, 1, 0) == NVGA_ST_OK);
+    F.refuse_alloc_n = 1;
+    CHECK(nvga_plane_vram(&G, 2, 0) == NVGA_ST_OK && G.stats.evictions == 1 && G.stats.evict_retries == 1 && G.vram_used == one);
+    r = share_req(2, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    F.refuse_alloc_n = 1;
+    CHECK(nvga_plane_vram(&G, 1, 0) == NVGA_ST_NO_VRAM && G.stats.evict_retries == 1);   /* nothing to evict: no retry */
+    F.refuse_alloc_n = 0;
 }
 
 /* A5 (docs/NVGA-A5-pantalla.md): vram_alloc_plane, flip_wait with the hold's semaphore, flip_failed */

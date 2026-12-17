@@ -31,7 +31,11 @@ struct nvga_cache_vid {
     uint32_t fbres;                 // a display pipe's framebuffer resource: wired and mapped in the family's books only
 };
 
-#define NVGA_A4_BUDGET (2ull << 30)   // video memory IOSurface planes may hold; the rest of the 8 GiB is the apps'
+// 0.6.45 (K1 17-dic, Angry Birds after Cmd+Tab: 77 binds refused at the old 2 GiB): no fixed share of the card. The RM
+// decides, as in the reference driver; when it refuses, NVGA evicts the planes it can page off and tries once more.
+#define NVGA_A4_BUDGET (1ull << 62)
+// The family's video memory capacity (accel +0x20 at start): what it was before 0.6.45, not the planes' limit any more.
+#define NVGA_FAM_VRAM (2ull << 30)
 
 namespace nvgak {
 // ---- nvga_surf.cpp ----

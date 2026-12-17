@@ -432,6 +432,10 @@ static uint32_t plane_geometry(OSObject *surf, uint32_t plane, IOMemoryDescripto
         height = nvga_ios_plane_h(surf, plane);
         pitch = nvga_ios_plane_bpr(surf, plane);
     }
+    // 0.6.45 (K1 17-dic, 0.6.44's log: a two-plane 1920x1080 surface, plane 1 at 18696320 said 9200064 bytes but the memory
+    // ends 8927104 after it): the plane's rows fit, its size counts padding past the memory; the plane is what is there.
+    if (count && off < md_len && size > md_len - off && height <= (md_len - off) / (pitch ? pitch : 1))
+        size = md_len - off;
     // Reject narrowing and out-of-bounds geometry before importing a plane into the ICD.
     if (!size || off >= md_len || size > md_len - off ||
         !width || !height || !pitch || width > UINT32_MAX ||

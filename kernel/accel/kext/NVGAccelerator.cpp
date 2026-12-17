@@ -62,7 +62,7 @@ nvga_ret_t NVGAccelerator::populateAccelConfig(IOAccelConfig *c)   // slot 310
     *(uint32_t *) (p + 0x18) = NVGA_EV_NUM_STAMPS;   // P5: stamps; the family keeps 8, the rest mirror semaphores
     // The family's video memory capacity (accel +0xca8, copied to its video memory list at start): left 0, every wire of
     // its video memory failed ("size 0 bytes") and IOSurface and surface buffers could not be prepared (K1 12-11).
-    *(uint64_t *) (p + 0x20) = NVGA_A4_BUDGET;
+    *(uint64_t *) (p + 0x20) = NVGA_FAM_VRAM;
     *(uint32_t *) (p + 0x28) = 1u;            // display heads: none driven in A3m; the reference driver writes its head count
     *(uint32_t *) (p + 0x30) = 0x40004000u;   // 16384 x 16384
     *(uint32_t *) (p + 0x34) = 0x00008000u;
