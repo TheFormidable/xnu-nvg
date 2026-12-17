@@ -1,0 +1,3 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 10:16:14.473 Df log[11305:fab2] [com.apple.log:] log run noninteractively, parent: 10506 (zsh), args: '/usr/bin/log' 'show' '--start' '2026-12-17 10:15:48' '--predicate' 'process CONTAINS[c] "No Man" OR (eventMessage CONTAINS "Xid" AND process != "log")' '--style' 'compact'
+2026-12-17 10:16:51.834 Df kernel[0:213] (apfs) tx_flush:1362: disk2 xid 151459 tx stats: # 1360 owait 72 777us finish 1331 bar2 1317 f 197 enter 245 fq 76 325 582us close 0us prep 226us flush 495us
