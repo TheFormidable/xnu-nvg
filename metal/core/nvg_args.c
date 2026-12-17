@@ -911,8 +911,10 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     }
     uint64_t al = c->host_pointer_alignment;
     if (!p || !length || length - 1 > UINTPTR_MAX - (uintptr_t)p || ((uintptr_t)p % al) || (length % al)) {
-        nvg_say(why, why_len, "pointer %p and length %llu must be multiples of %llu bytes (a page)", p,
-                (unsigned long long)length, (unsigned long long)al);
+        /* C-006: where the pointer falls in its page and what the length leaves over, so the log says which is off */
+        nvg_say(why, why_len, "pointer %p and length %llu must be multiples of %llu bytes (a page): the pointer is %llu byte(s) "
+                "into its page, the length %llu byte(s) past a page", p, (unsigned long long)length, (unsigned long long)al,
+                (unsigned long long)((uintptr_t)p % al), (unsigned long long)(length % al));
         return -1;
     }
     VkMemoryHostPointerPropertiesEXT hp = { VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT, NULL, 0 };

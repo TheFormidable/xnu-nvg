@@ -617,6 +617,14 @@ static void nocopy_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(mem != NULL);
     memset(mem, 0x11, len);
     CHECK(nvg_args_buffer_nocopy(d, mem + 1, len - al, &b, &nc, why, sizeof why) == -1 && strstr(why, "multiples"));
+    {   /* C-006: the refusal names the alignment asked, where the pointer falls in its page and what the length leaves over */
+        char want[96];
+        snprintf(want, sizeof want, "%zu bytes", al);
+        CHECK(strstr(why, want) && strstr(why, "1 byte(s) into its page"));
+        CHECK(nvg_args_buffer_nocopy(d, mem, len - 1, &b, &nc, why, sizeof why) == -1);
+        snprintf(want, sizeof want, "%zu byte(s) past a page", al - 1);
+        CHECK(strstr(why, "0 byte(s) into its page") && strstr(why, want));
+    }
     CHECK(nvg_args_buffer_nocopy(d, mem, len - 1, &b, &nc, why, sizeof why) == -1 && !b);
     CHECK(nvg_args_buffer_nocopy(d, (void *)(uintptr_t)(UINTPTR_MAX - (al - 1)), 2 * al, &b, &nc, why, sizeof why) == -1 && !b && !nc);
     CHECK(nvg_args_buffer_nocopy(d, mem, len, &b, &nc, why, sizeof why) == 0 && b && nc);
