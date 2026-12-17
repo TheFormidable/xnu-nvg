@@ -77,5 +77,12 @@ fi
 if run rowEeveeBits C-158; then
     has rowEeveeBits '@air\.' && no "C-158 an air.* call is left" || ok "C-158 image atomic in an out-of-line helper in a loop, simd_is_first"
 fi
+if run rowIntOps AIR-008; then
+    has rowIntOps '@air\.' && no "AIR-008 an air.* call is left" || ok "AIR-008 mad_hi, max3/min3/median3 of integers"
+fi
+if run rowQuadCount AIR-012; then
+    # 32 threads (--local-size 32,1,1): (32 + 3) >> 2 = 8 quadgroups, folded or computed from the workgroup size
+    grep -q 'store i32 8,\|lshr i32 %.*, 2' "$t/rowQuadCount.ll" && ok "AIR-012 quadgroups_per_threadgroup" || no "AIR-012 quadgroups_per_threadgroup is not ceil(n/4)"
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]
