@@ -200,6 +200,17 @@ static void times(struct nvg_device *d, struct nvg_cq *q)
     printf("clock: timestamps %d, calibrated %d, same clock %d, domain %d, deviation %llu ns, period %.3f ns, bits %u (%s)\n",
            clk.timestamps, clk.calibrated, clk.same_clock, (int)clk.host_domain, (unsigned long long)clk.deviation_ns,
            clk.period_ns, clk.valid_bits, clk.why);
+    {   /* SEL-003: the timestamp frequency the device reports is the driver's tick rate, 0 without timestamps */
+        struct nvg_sync_clock k = clk;
+        k.timestamps = 1; k.period_ns = 1.0;
+        CHECK(nvg_sync_timestamp_hz(&k) == 1000000000ull, "SEL-003 1 ns period");
+        k.period_ns = 32.0;
+        CHECK(nvg_sync_timestamp_hz(&k) == 31250000ull, "SEL-003 32 ns period");
+        k.timestamps = 0;
+        CHECK(nvg_sync_timestamp_hz(&k) == 0, "SEL-003 no timestamps");
+        k.timestamps = 1; k.period_ns = 0;
+        CHECK(nvg_sync_timestamp_hz(&k) == 0, "SEL-003 no period");
+    }
     if (!clk.timestamps || !clk.calibrated) {
         printf("test_sync: GPU times not available on this device (%s): those checks skipped\n", clk.why);
         return;

@@ -762,6 +762,10 @@ static uint64_t nvg_pcie_rate(uint64_t rid)
     return nvg_device_working_set(_core);
 }
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
+/* SEL-003: SPI that frameworks (Apple's GL, MPS, Core ML) read for sizing: the card's SMs as the driver reports them
+ * (VK_NV_shader_sm_builtins; 0 when it does not), and the device-local heap that Private resources live in */
+- (unsigned int)gpuCoreCount { return nvg_device_caps(_core)->sm_count; }
+- (uint64_t)dedicatedMemorySize { return nvg_device_caps(_core)->private_heap_bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
 /* SPI that new_compositor reads (P6, README-caps.md): answered here instead of from Apple's featureProfile/initLimits

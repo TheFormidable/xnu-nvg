@@ -425,6 +425,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
     if ((d->caps.memory_budget = has_ext(ext, ne, "VK_EXT_memory_budget"))) want[nw++] = "VK_EXT_memory_budget";
+    /* SEL-003: the card's SM count (MTLDevice's gpuCoreCount) is a property of VK_NV_shader_sm_builtins; reading it needs
+     * the extension listed, not enabled */
+    const int sm_builtins = has_ext(ext, ne, "VK_NV_shader_sm_builtins");
     if (info->ngx_exts && info->n_ngx_exts && info->n_ngx_exts <= 12) {
         /* NGX's list, all or nothing (repeats are dropped before vkCreateDevice) */
         uint32_t have = 0;
@@ -562,8 +565,11 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         if (d->caps.external_memory_host) p13.pNext = &ph;
         VkPhysicalDeviceAccelerationStructurePropertiesKHR pas = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR };
         if (want_rt && fas.accelerationStructure && frq.rayQuery) { pas.pNext = p13.pNext; p13.pNext = &pas; }
+        VkPhysicalDeviceShaderSMBuiltinsPropertiesNV psm = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SM_BUILTINS_PROPERTIES_NV };
+        if (sm_builtins) { psm.pNext = p13.pNext; p13.pNext = &psm; }
         VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &p12 };
         d->vk.GetPhysicalDeviceProperties2(d->phys, &p2);
+        d->caps.sm_count = sm_builtins ? psm.shaderSMCount : 0;
         if (want_rt && fas.accelerationStructure && frq.rayQuery) {
             d->caps.as_scratch_align = pas.minAccelerationStructureScratchOffsetAlignment ? pas.minAccelerationStructureScratchOffsetAlignment : 1;
             d->caps.as_max_geometries = pas.maxGeometryCount > UINT32_MAX ? UINT32_MAX : (uint32_t)pas.maxGeometryCount;

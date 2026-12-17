@@ -7,6 +7,7 @@
  *            an argument buffer has a textureReferenceType
  *   C-120    [encoder commandBuffer] of every encoder kind is its command buffer; a struct member array keeps its length
  *   C-175    the device's properties: no object-valued one is nil
+ *   SEL-003  gpuCoreCount, dedicatedMemorySize, getTimestampFrequency non-zero; areBarycentricCoordsSupported = the claim
  *   C-028    reflection asked again through new function objects of one library: its kept answer (same array, fast)
  * Last line: NVGMETAL_REFLECT PASS or FAIL. GPU work: run only in a GPU window (falta GPU). */
 #import <Foundation/Foundation.h>
@@ -122,6 +123,18 @@ int main(int argc, char **argv)
         check([(id)pe commandBuffer] == cb && [sub commandBuffer] == cb, @"C-120 parallel render encoder and sub-encoder commandBuffer");
         [sub endEncoding]; [pe endEncoding];
         [cb commit]; [cb waitUntilCompleted];
+
+        /* SEL-003: device information SPI answered with the card's figures */
+        {
+            SEL sc = sel_registerName("gpuCoreCount"), sm = sel_registerName("dedicatedMemorySize"), st = sel_registerName("getTimestampFrequency");
+            unsigned cores = [(id)d respondsToSelector:sc] ? ((unsigned (*)(id, SEL))objc_msgSend)(d, sc) : 0;
+            uint64_t vram = [(id)d respondsToSelector:sm] ? ((uint64_t (*)(id, SEL))objc_msgSend)(d, sm) : 0;
+            uint64_t hz = [(id)d respondsToSelector:st] ? ((uint64_t (*)(id, SEL))objc_msgSend)(d, st) : 0;
+            check(cores > 0, [NSString stringWithFormat:@"SEL-003 gpuCoreCount %u (the card's SMs)", cores]);
+            check(vram >= (1ull << 30), [NSString stringWithFormat:@"SEL-003 dedicatedMemorySize %llu", (unsigned long long)vram]);
+            check(hz > 0, [NSString stringWithFormat:@"SEL-003 getTimestampFrequency %llu Hz", (unsigned long long)hz]);
+            check(d.barycentricCoordsSupported == d.supportsShaderBarycentricCoordinates, @"SEL-003 areBarycentricCoordsSupported = the claim");
+        }
 
         /* C-175: every object-valued property of the device answers */
         unsigned n = 0;

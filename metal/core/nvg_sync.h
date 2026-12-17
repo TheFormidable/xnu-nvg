@@ -49,6 +49,8 @@ struct nvg_sync_clock {
     char why[96];              /* why not calibrated, when not */
 };
 void nvg_sync_clock(struct nvg_device *d, struct nvg_sync_clock *out);
+/* SEL-003: GPU timestamp ticks per second (1e9 / timestampPeriod, rounded); 0 when command buffers write none */
+uint64_t nvg_sync_timestamp_hz(const struct nvg_sync_clock *c);
 
 /* ---- events -------------------------------------------------------------------------------------------------------- */
 #define NVG_EVENT_SHARED 0x1u        /* MTLSharedEvent: exportable when the device can export semaphores */
