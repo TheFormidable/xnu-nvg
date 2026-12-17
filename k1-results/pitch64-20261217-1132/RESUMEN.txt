@@ -1,0 +1,10 @@
+K1 USB reinicio2-usb, 17-dic. NVGA 0.6.43, nvga-pitch-rows=driver, nvga-copy-mode=auto
+NVGMetal sha256 a64864b85dcd0e00ecc72aaa8151906c48d12a63b75bde3046f03aaf4759f536
+CHECK PASS ACC IOSurface filas 64 B (nvga-pitch-rows = driver)
+CHECK PASS MTL IOSurface 64 B — 2 texturas WS por P3, 0 por el pitch
+WS NVGMetal: "by the CPU route" 2, "rows of" 0
+ P3 #1: IOSurface 58 plano 1 RG16Unorm 1920x1080: import refused -2 (0x80000002), alloc 8640000 vs granted 0, asked 8642560
+ P3 #2: IOSurface 256 plano 0 BGRA8 15x888: LINEAR necesita alloc 113664 vs granted 57344 (VRAM hecha antes a 64 B/fila x 888)
+NVGA: page-on failed 0, copy_rows/multi-line 0, fail/error/broken reales 0 (121 = contadores "failed 0" + 1 aviso kernelmanagerd)
+Xid reales 0 (3 coincidencias = las propias órdenes log)
+Píxeles preview: FAIL sin capturas (falta permiso Grabación de pantalla para la app Claude) -> k1-results/pixeles-20261217-113140
