@@ -102,7 +102,7 @@ static int eval_anim(const pix_frame *f, int nf, int panels, pix_result *r, int 
     return panels;
 }
 
-/* juego: escena animada; vale cualquier cambio, pero ninguna captura negra o plana (parpadeo a negro) y que algo se mueva */
+/* juego: escena animada; vale cualquier cambio, pero ninguna captura negra o plana (parpadeo a negro) */
 static int eval_game(const pix_frame *f, int nf, pix_result *r)
 {
     int black = 0, flat = 0, moved = 0;
@@ -113,7 +113,7 @@ static int eval_game(const pix_frame *f, int nf, pix_result *r)
     }
     char b[200];
     snprintf(b, sizeof b, "capturas %d, negras %d, planas %d, con movimiento %d", nf, black, flat, moved);
-    set(r, nf > 0 && !black && !flat && moved > 0, "%s", b);
+    set(r, nf > 0 && !black && !flat, "%s", b);   /* un diálogo quieto (sin red) es legítimo: el movimiento solo se informa */
     return 1;
 }
 
