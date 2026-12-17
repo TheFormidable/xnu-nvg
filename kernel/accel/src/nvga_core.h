@@ -27,7 +27,18 @@ struct nvga_plane_desc {
     uint32_t layout;                               /* enum nvga_layout; v1 shares NVGA_LAYOUT_PITCH only (NVGA-D6)      */
     uint32_t cpu_cacheable;                        /* the IOSurface asked for a cacheable CPU mapping                   */
     uint64_t vram_min;                             /* video memory to allocate at least (0: bytes): see nvga_vram_min   */
+    /* 0.6.43 (IOSurface rows of 64 bytes): the row pitch of the plane's video memory. 0 = bytes_per_row (the copies
+     * keep the IOSurface's bytes as they are). Otherwise the core set it (nvga_plane_add) to bytes_per_row rounded up
+     * to NVGA_DRV_PITCH_ALIGN, the driver's own linear layout, and every copy between the pages and the video memory
+     * converts the rows (backend copy_rows): a Vulkan image of the driver imports that memory exactly (route P1), with
+     * no private image for the CPU to keep in step (route P3). */
+    uint32_t vram_pitch, rsvd0;
 };
+/* The row pitch of the plane's video memory. */
+static inline uint32_t nvga_vram_pitch(const struct nvga_plane_desc *d)
+{
+    return d->vram_pitch ? d->vram_pitch : d->bytes_per_row;
+}
 
 /* NVGA 0.5.9 (15th K1, G4): the ICD imports a linear image with its own layout, rows aligned to 128 bytes and the
  * height rounded up to 128 rows (1920x1080 BGRA: 7680 x 1152 = 8847360 bytes), and refuses video memory smaller than
@@ -96,6 +107,11 @@ struct nvga_backend {
      * sem_ref is lent to a flip_wait flip that drops it later (the waiter belongs to the hold, not to the flip). Disarming a waiter that already fired is a no-op. */
     uint32_t (*sem_arm)(void *ctx, uint32_t sem_ref, uint64_t value);
     void     (*sem_disarm)(void *ctx, uint32_t sem_ref, uint64_t value);
+    /* 0.6.43, optional (NULL: the video memory keeps the IOSurface's rows). As copy, row by row: `rows` rows of
+     * row_bytes bytes, sys_pitch bytes apart in the system pages and vram_pitch bytes apart in the video memory. The
+     * bytes of a video memory row past row_bytes are left as they are. Synchronous, like copy. */
+    uint32_t (*copy_rows)(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint32_t sys_pitch, uint32_t vram_pitch,
+                          uint32_t row_bytes, uint32_t rows, int to_vram);
 };
 
 struct nvga_hold {
@@ -172,10 +188,20 @@ struct nvga {
     /* 0.6.34 (full-screen black, K1 13-dic): the plane each head flipped last, for the flip diagnostic line */
     uint32_t diag_surface[NVGA_MAX_HEADS], diag_plane[NVGA_MAX_HEADS];
     uint64_t diag_pageon_granted;                  /* page-ons over a plane some task already imported */
+    uint32_t pitch_rows;                           /* 0.6.43: 1 = planes of rows not a multiple of 128 B get video
+                                                    * memory of the driver's rows (nvga_set_pitch_rows) */
+    uint32_t pitched_planes;                       /* planes added with such video memory (diagnostic) */
 };
 
 void     nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane *table, uint32_t n,
                    uint64_t vram_budget);
+
+/* 0.6.43: on (the default when the backend has copy_rows; boot-arg nvgapitch=0 turns it off), planes added from now
+ * on whose rows are not a multiple of NVGA_DRV_PITCH_ALIGN get video memory with the driver's rows (desc.vram_pitch).
+ * Planes already added keep what they have. */
+void     nvga_set_pitch_rows(struct nvga *g, int on);
+/* The row pitch nvga_plane_add would give the video memory of a plane of desc d now: 0 = its own bytes_per_row. */
+uint32_t nvga_vram_pitch_for(const struct nvga *g, const struct nvga_plane_desc *d);
 
 /* The family created an IOSurface resource for a plane (system memory only until a GPU wants it). */
 uint32_t nvga_plane_add(struct nvga *g, uint32_t surface, uint32_t plane, uint64_t task,

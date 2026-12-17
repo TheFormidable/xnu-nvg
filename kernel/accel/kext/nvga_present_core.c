@@ -69,6 +69,7 @@ int nvga_pres_scanout_plane(const struct nvga_plane_desc *d, const struct nvga_p
 {
     uint32_t f = 0, bpp = 0;
     if (!d || !hd || d->layout != NVGA_LAYOUT_PITCH) return 0;
+    if (d->vram_pitch && d->vram_pitch != d->bytes_per_row) return 0;   /* 0.6.43: video memory of other rows */
     if (!d->width || d->width != hd->width || d->height != hd->height) return 0;
     if (nvga_pres_format(d->format, hd->formats, &f, &bpp)) return 0;
     if ((uint64_t) d->bytes_per_row < (uint64_t) d->width * bpp) return 0;
@@ -333,10 +334,12 @@ static void fw_log(void *c, const char *w, uint32_t s, uint32_t pl, uint64_t a, 
 { if (RM(c)->rm.log) RM(c)->rm.log(RM(c)->rm.ctx, w, s, pl, a, b); }
 static uint32_t fw_sem_arm(void *c, uint32_t r, uint64_t v) { return RM(c)->rm.sem_arm(RM(c)->rm.ctx, r, v); }
 static void fw_sem_disarm(void *c, uint32_t r, uint64_t v) { RM(c)->rm.sem_disarm(RM(c)->rm.ctx, r, v); }
+static uint32_t fw_copy_rows(void *c, uint32_t m, uint64_t s, uint32_t sp, uint32_t vp, uint32_t rb, uint32_t rows, int on)
+{ return RM(c)->rm.copy_rows(RM(c)->rm.ctx, m, s, sp, vp, rb, rows, on); }
 
 /* Every entry of struct nvga_backend that takes ctx must be forwarded below (or replaced by this layer): be->ctx is
  * this layer's from here on. A new entry changes the size and stops the build here until it is. */
-_Static_assert(sizeof(struct nvga_backend) == sizeof(void *) * 20,
+_Static_assert(sizeof(struct nvga_backend) == sizeof(void *) * 21,
                "struct nvga_backend changed: forward its new entries in nvga_pres_attach");
 
 void nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, struct nvga_backend *be)
@@ -355,6 +358,7 @@ void nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, stru
     be->log = p->rm.log ? fw_log : 0;
     be->sem_arm = p->rm.sem_arm ? fw_sem_arm : 0;
     be->sem_disarm = p->rm.sem_disarm ? fw_sem_disarm : 0;
+    be->copy_rows = p->rm.copy_rows ? fw_copy_rows : 0;   /* 0.6.43 */
     be->vram_alloc_plane = pres_vram_alloc_plane;
     be->vram_free = pres_vram_free;
     be->flip = pres_flip;

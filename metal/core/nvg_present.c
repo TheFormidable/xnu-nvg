@@ -352,6 +352,19 @@ __attribute__((weak)) void nvg_texture_destroy(struct nvg_device *d, struct nvg_
 }
 
 /* ---- IOSurface textures --------------------------------------------------------------------------------------------- */
+/* NVGA 0.6.43 (ABI 1.6): the row pitch of the plane's video memory. The IOSurface's own rows, or, for a plane whose
+ * rows are not a multiple of 128 bytes, those rows rounded up to 128 (the driver's linear layout: NVGA converts the
+ * rows at each page-on and page-off), so the exact import (P1) has the image the driver lays out. A kext before 1.6
+ * keeps the IOSurface's rows in video memory. */
+static uint32_t vram_row(const struct nvg_present_kernel *k, const struct nvg_surface_plane *p)
+{
+    struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane, .status = UINT32_MAX };
+    if (k->surf_state && !k->surf_state(k->ctx, &s) && (s.status == NVGA_ST_OK || s.status == NVGA_ST_NO_SURFACE) &&
+        s.pitch_valid && s.pitch >= p->bytes_per_row && s.pitch - p->bytes_per_row < 128u)
+        return s.pitch;
+    return p->bytes_per_row;
+}
+
 /* route P1: the texture is the plane's video memory. *tried: 0 when the refusal came before the route was possible at
  * all (no NVGA, a descriptor the plane cannot hold): no other route then either */
 static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
@@ -370,8 +383,10 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
     if (nvg_present_check(desc, p, why, why_len)) return -1;
     *tried = 1;
     uint64_t alloc = 0; uint32_t type = 0;
-    if (nvg_present_import_shape(d, desc, p->bytes_per_row, &alloc, &type, why, why_len)) return -1;
-    const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    /* NVGA 0.6.43: video memory of the driver's rows for a plane whose own rows it cannot have (64-byte aligned) */
+    const uint32_t row = vram_row(&k, p);
+    if (nvg_present_import_shape(d, desc, row, &alloc, &type, why, why_len)) return -1;
+    const uint64_t bytes = (uint64_t)row * p->height;
     /* K1 24H241 (WindowServer abort at the first desktop capture after login, 2026-12-10): a second texture on a plane
      * this process has imported already (the display's surface, as the capture's destination) imported it again; the
      * driver refused the second import (-2, NVGA "bind at grant/export refused") and SkyLight aborted on the nil
@@ -398,7 +413,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
             int tr = p->owner ? k.seed(k.ctx, p->owner, &seed) : -1;
             if (tr) nvg_say(why, why_len, "IOSurface %u plane %u: its seed cannot be read", p->surface, p->plane);
             if (!tr)
-                tr = nvg_texture_create_on_memory_ex(d, desc, shared, 0, p->bytes_per_row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
+                tr = nvg_texture_create_on_memory_ex(d, desc, shared, 0, row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
                                                      &t, why, why_len);
             struct nvg_surface_texture *st = (!tr && t) ? calloc(1, sizeof *st) : NULL;
             if (!st) {
@@ -436,7 +451,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
         pthread_mutex_unlock(&pd->mu);
         if (e) {
             struct nvg_texture *t = NULL;
-            const int tr = nvg_texture_create_on_memory_ex(d, desc, e->memory, 0, p->bytes_per_row,
+            const int tr = nvg_texture_create_on_memory_ex(d, desc, e->memory, 0, row,
                                                            VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, &t, why, why_len);
             struct nvg_surface_texture *st = (!tr && t) ? calloc(1, sizeof *st) : NULL;
             if (st) {
@@ -504,7 +519,7 @@ static int exact_create(struct nvg_device *d, const struct nvg_texture_desc *des
         return r;
     }
     struct nvg_texture *t = NULL;
-    int tr = nvg_texture_create_on_memory_ex(d, desc, mem, 0, p->bytes_per_row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
+    int tr = nvg_texture_create_on_memory_ex(d, desc, mem, 0, row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
                                              &t, why, why_len);
     if (tr || !t) { d->vk.FreeMemory(d->dev, mem, NULL); return tr ? tr : -1; }
     struct nvg_surface_texture *st = calloc(1, sizeof *st);
@@ -621,11 +636,11 @@ static void free_memory(struct nvg_device *d, void *arg) { d->vk.FreeMemory(d->d
  * height bytes, registered with the device (foreign). *mem the imported memory, *seed the plane's seed before the grant,
  * *block NVGA's name of the memory (0: not known). 0, a VkResult (< 0) or -1 (why). */
 static int import_plane_buffer(struct nvg_device *d, struct present_dev *pd, const struct nvg_present_kernel *k,
-                               const struct nvg_surface_plane *p, void *contents, struct nvg_buffer **out, VkDeviceMemory *out_mem,
+                               const struct nvg_surface_plane *p, uint32_t row, void *contents, struct nvg_buffer **out, VkDeviceMemory *out_mem,
                                uint32_t *out_seed, uint32_t *out_block, char *why, size_t why_len)
 {
     *out = NULL; *out_mem = VK_NULL_HANDLE; *out_seed = 0; *out_block = 0;
-    const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    const uint64_t bytes = (uint64_t)row * p->height;   /* the video memory's rows (vram_row) */
     if (!bytes) { nvg_say(why, why_len, "IOSurface %u: no bytes in plane %u", p->surface, p->plane); return -1; }
     if (!p->owner) { nvg_say(why, why_len, "IOSurface %u: no surface to read its seed from", p->surface); return -1; }
     /* the driver must import an opaque fd into a buffer of these usages (the same question the image path asks) */
@@ -768,7 +783,15 @@ int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_pla
     }
     if (p->plane) { nvg_say(why, why_len, "IOSurface %u: no plane %u", p->surface, p->plane); return -1; }
     struct nvg_buffer *b = NULL; VkDeviceMemory mem = VK_NULL_HANDLE; uint32_t seed = 0, block = 0;
-    const int r = import_plane_buffer(d, pd, &k, p, contents, &b, &mem, &seed, &block, why, why_len);
+    /* NVGA 0.6.43: a buffer is the plane's bytes as the IOSurface lays them out; video memory of the driver's rows is
+     * not that (the reference driver has no IOSurface buffers at all) */
+    const uint32_t row = vram_row(&k, p);
+    if (row != p->bytes_per_row) {
+        nvg_say(why, why_len, "IOSurface %u: its video memory has rows of %u bytes (the driver's), not the surface's %u: a buffer "
+                "would not see the surface's bytes", p->surface, row, p->bytes_per_row);
+        return -1;
+    }
+    const int r = import_plane_buffer(d, pd, &k, p, row, contents, &b, &mem, &seed, &block, why, why_len);
     if (r) return r;
     struct nvg_surface_texture *st = st_make(d, b, mem);
     if (!st) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
@@ -808,13 +831,14 @@ static int p2_create(struct nvg_device *d, struct present_dev *pd, const struct 
     int r = nvg_texture_create(d, desc, &t, why, why_len);
     if (r || !t) return r ? r : -1;
     struct nvg_buffer *b = NULL; VkDeviceMemory mem = VK_NULL_HANDLE; uint32_t seed = 0, block = 0;
-    if ((r = import_plane_buffer(d, pd, k, p, NULL, &b, &mem, &seed, &block, why, why_len))) { nvg_texture_destroy(d, t); return r; }
+    const uint32_t row = vram_row(k, p);   /* NVGA 0.6.43: the video memory's rows */
+    if ((r = import_plane_buffer(d, pd, k, p, row, NULL, &b, &mem, &seed, &block, why, why_len))) { nvg_texture_destroy(d, t); return r; }
     struct nvg_surface_texture *st = st_make(d, b, mem);
     if (!st) { nvg_texture_destroy(d, t); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     st->tex = t; st->buf = b; st->memory = mem; st->surface = p->surface; st->plane = p->plane; st->bytes = b->length;
     st->owner = p->owner; st->seed = seed; st->block = block;
-    st->copy = 1; st->row_texels = p->bytes_per_row / bpe;
-    st->users = 1; st->row_bytes = p->bytes_per_row; st->width = desc->width; st->height = desc->height; st->bpe = bpe;
+    st->copy = 1; st->row_texels = row / bpe;
+    st->users = 1; st->row_bytes = row; st->width = desc->width; st->height = desc->height; st->bpe = bpe;
     /* as P3: the image outlives the texture that made it (p2_find), so it holds the surface it reads the seed of.
      * K1 24H241 18:58 and 19:02: WindowServer died in IOSurfaceGetSeed on a menu bar surface already released. */
     if (k->surface_retain) k->surface_retain(k->ctx, p->owner);

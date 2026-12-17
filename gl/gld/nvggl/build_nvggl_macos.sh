@@ -37,7 +37,9 @@ clang $CF -bundle -I "$O/gen" -I "$H" "$H/nvggl.c" "$O/gen/nvggl_forward.S" \
 nm -gU "$B/Contents/MacOS/NVGGL" | awk '{print $3}' | sort | diff - "$O/gen/apple.txt" > /dev/null \
   || fail "NVGGL does not export exactly Apple's symbols"
 clang $CF -dynamiclib -install_name @rpath/libnvggl_nv.dylib -I "$O/gen" -I "$H" -I "$X/include" -I "$X/gl/egl" -I "$VK" \
-  "$H/nvggl_nvidia.c" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" -framework CoreFoundation -framework OpenGL -framework IOSurface -lobjc \
+  -I "$X/kernel/accel/include" \
+  "$H/nvggl_nvidia.c" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" -framework CoreFoundation -framework OpenGL -framework IOSurface \
+  -framework IOKit -lobjc \
   -o "$O/libnvggl_nv.dylib" || fail "libnvggl_nv.dylib"
 [ "$(nm -gU "$O/libnvggl_nv.dylib" | awk '{print $3}' | grep -c '^_nvggl_nv_')" = 3 ] || fail "libnvggl_nv.dylib exports"
 codesign -s - --force "$O/libnvggl_nv.dylib" > /dev/null

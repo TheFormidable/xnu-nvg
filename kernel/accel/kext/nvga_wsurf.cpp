@@ -103,8 +103,9 @@ static bool ws_access(struct nvga *g, struct ws_side *x, int write)
         put32(&g_wsurf.blit_last_access, st);
         return false;
     }
-    x->p.width = d.width, x->p.height = d.height, x->p.pitch = d.bytes_per_row, x->p.format = d.format;
-    x->p.bytes = d.bytes;
+    // 0.6.43: the blits address the video memory, whose rows may be the driver's (desc.vram_pitch), not the IOSurface's
+    x->p.width = d.width, x->p.height = d.height, x->p.pitch = nvga_vram_pitch(&d), x->p.format = d.format;
+    x->p.bytes = d.vram_pitch ? (uint64_t) d.vram_pitch * d.height : d.bytes;
     return true;
 }
 

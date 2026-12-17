@@ -93,6 +93,7 @@ struct nvga_a4 {
     struct nvga_rm rm;
     struct nvga_backend be;
     uint32_t (*rm_copy)(void *, uint32_t, uint64_t, uint64_t, int);   // nvga_rm's copy, wrapped by a4_copy
+    uint32_t (*rm_copy_rows)(void *, uint32_t, uint64_t, uint32_t, uint32_t, uint32_t, uint32_t, int);   // 0.6.43, a4_copy_rows
     struct nvga core;
     struct nvga_plane *planes;    // cap entries each (0.6.37), the core's table; grown under the family's lock
     struct nvga_a4_side *side;
@@ -259,6 +260,34 @@ static uint32_t a4_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
     return st;
 }
 
+// 0.6.43 (IOSurface rows of 64 bytes): the same, for a plane whose video memory has the driver's rows (copy_rows)
+static uint32_t a4_copy_rows(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint32_t sys_pitch, uint32_t vram_pitch,
+                             uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    struct nvga_a4 *s = __atomic_load_n(&g_a4, __ATOMIC_ACQUIRE);
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) sys_cookie;
+    if (!s || !md || !s->rm_copy_rows)
+        return 1;
+    IOReturn p = md->prepare(to_vram ? kIODirectionOut : kIODirectionIn);
+    if (p != kIOReturnSuccess) {
+        IOLog("NVGA: A4: prepare de la IOSurface 0x%x\n", p);
+        return 1;
+    }
+    uint64_t t0 = 0, t1 = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+    uint32_t st = s->rm_copy_rows(ctx, rm_memory, sys_cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
+    absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
+    md->complete(to_vram ? kIODirectionOut : kIODirectionIn);
+    const int k = to_vram ? 1 : 0;
+    const uint64_t dt = t1 - t0, bytes = (uint64_t) row_bytes * rows;
+    OSIncrementAtomic64((volatile SInt64 *) &g_copy_stats[k].calls);
+    OSAddAtomic64((SInt64) bytes, (volatile SInt64 *) &g_copy_stats[k].bytes);
+    OSAddAtomic64((SInt64) dt, (volatile SInt64 *) &g_copy_stats[k].ns);
+    if (dt > g_copy_stats[k].max_ns) g_copy_stats[k].max_ns = dt;
+    if (st) OSIncrementAtomic64((volatile SInt64 *) &g_copy_stats[k].failed);
+    return st;
+}
+
 // ioreg "nvga-copy-stats": page-off (the CPU reads video memory, BAR1 reads ran at 9 MiB/s on the 11th K1) and page-on
 // counted, with the bytes and the wall time they took. K1 24H241 15:51: WindowServer's thread spent 90% in the kernel
 // at 12 flips a second and nothing said where.
@@ -330,8 +359,16 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         nvga_rm_backend(&s->rm, &s->be);
         s->rm_copy = s->be.copy;
         s->be.copy = a4_copy;
+        s->rm_copy_rows = s->be.copy_rows;
+        s->be.copy_rows = s->rm_copy_rows ? a4_copy_rows : nullptr;
         nvgak::present_attach(a, &s->rm, &s->be);   // A5: scan-out memory and flips (nvga_present.cpp)
         nvga_init(&s->core, &s->be, s->planes, s->cap, NVGA_A4_BUDGET);
+        // 0.6.43: planes of rows not a multiple of 128 bytes get video memory of the driver's rows (route P1 instead of
+        // P3); nvgapitch=0 keeps the IOSurface's rows in video memory, as before
+        uint32_t pitch_rows = 1;
+        if (PE_parse_boot_argn("nvgapitch", &pitch_rows, sizeof pitch_rows) && pitch_rows == 0)
+            nvga_set_pitch_rows(&s->core, 0);
+        a->setProperty("nvga-pitch-rows", s->core.pitch_rows ? "driver" : "iosurface");
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
           s->rm.gpu_id, s->rm.h_client);
@@ -897,8 +934,9 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
     case NVGA_SEL_SURF_EXPORT:
         size = sizeof(r.exp);
         break;
-    case NVGA_SEL_SURF_STATE:   // 56 bytes (ABI 1.5, with the generation) or the 48 of earlier callers
-        size = args->structureInputSize == NVGA_SURF_STATE_V1_SIZE ? NVGA_SURF_STATE_V1_SIZE : sizeof(r.state);
+    case NVGA_SEL_SURF_STATE:   // 64 bytes (ABI 1.6, with the pitch), 56 (1.5, the generation) or the 48 of earlier callers
+        size = args->structureInputSize == NVGA_SURF_STATE_V1_SIZE ? NVGA_SURF_STATE_V1_SIZE
+             : args->structureInputSize == NVGA_SURF_STATE_V2_SIZE ? NVGA_SURF_STATE_V2_SIZE : sizeof(r.state);
         break;
     default:
         return kIOReturnUnsupported;
@@ -1001,9 +1039,20 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                 break;
             }
             case NVGA_SEL_SURF_STATE:
-                if (surf)
+                if (surf) {
                     nvga_state(&s->core, &r.state);
-                else
+                    // 0.6.43: a plane not in NVGA yet still answers the row pitch its video memory will have, so an
+                    // importer lays its image out before the grant that adds the plane (status stays NO_SURFACE)
+                    IOMemoryDescriptor *gmd;
+                    uint64_t goff;
+                    struct nvga_plane_desc gd;
+                    if (r.state.status == NVGA_ST_NO_SURFACE &&
+                        plane_geometry(surf, r.state.plane & 0xffffu, &gmd, &goff, &gd) == NVGA_ST_OK) {
+                        const uint32_t vp = nvga_vram_pitch_for(&s->core, &gd);
+                        r.state.pitch = vp ? vp : gd.bytes_per_row;
+                        r.state.pitch_valid = 1;
+                    }
+                } else
                     fail = NVGA_ST_NO_SURFACE;
                 break;
             }

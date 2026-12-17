@@ -251,6 +251,60 @@ static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
     return st;
 }
 
+/* 0.6.43: page-on/off of a plane whose video memory has the driver's rows (core desc.vram_pitch): the copy engine with
+ * a multi-line copy, or BAR1 windows of whole rows, each row copied apart. */
+static uint32_t bar1_window(struct nvga_rm *rm, uint32_t h, uint64_t bytes, uint64_t off, uint64_t len,
+                            volatile uint8_t **va, NvP64 *linear);
+static void bar1_unwindow(struct nvga_rm *rm, uint32_t h, NvP64 linear);
+static uint32_t bar1_copy_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t sys_cookie, uint32_t sys_pitch,
+                               uint32_t vram_pitch, uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    uint32_t per = (uint32_t) (NVGA_RM_CHUNK / vram_pitch);
+    if (!per)
+        per = 1;
+    for (uint32_t first = 0; first < rows; first += per) {
+        const uint32_t k = rows - first < per ? rows - first : per;
+        volatile uint8_t *va = 0;
+        NvP64 linear = 0;
+        uint32_t st = bar1_window(rm, m->handle, m->bytes, (uint64_t) first * vram_pitch,
+                                  (uint64_t) (k - 1u) * vram_pitch + row_bytes, &va, &linear);
+        if (st != NV_OK)
+            return st;
+        uint32_t cst = 0;
+        for (uint32_t r = 0; r < k && !cst; r++)
+            cst = rm->sys.copy(rm->sys.ctx, sys_cookie, (uint64_t) (first + r) * sys_pitch, va + (uint64_t) r * vram_pitch,
+                               row_bytes, to_vram);
+        bar1_unwindow(rm, m->handle, linear);
+        if (cst)
+            return NV_ERR_OPERATING_SYSTEM;
+    }
+    return NV_OK;
+}
+
+static uint32_t be_copy_rows(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint32_t sys_pitch, uint32_t vram_pitch,
+                             uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    struct nvga_rm *rm = ctx;
+    struct nvga_rm_mem *m = mem_of(rm, rm_memory);
+    if (!m || !rm->sys.copy || !rows || !row_bytes || row_bytes > sys_pitch || row_bytes > vram_pitch ||
+        (uint64_t) (rows - 1u) * vram_pitch + row_bytes > m->bytes)
+        return NV_ERR_INVALID_ARGUMENT;
+    const uint64_t bytes = (uint64_t) row_bytes * rows;
+    if (rm->ce.mode != NVGA_COPY_BAR1) {
+        uint32_t st = nvga_ce_copy_rows(rm, m, sys_cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
+        if (st != NVGA_CE_USE_BAR1)
+            return st;
+    }
+    const uint64_t t0 = rm->sys.now_ns ? rm->sys.now_ns(rm->sys.ctx) : 0;
+    uint32_t st = bar1_copy_rows(rm, m, sys_cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
+    if (st == NV_OK) {
+        rm->ce.st.bar1_bytes += bytes;
+        rm->ce.st.bar1_ns += (rm->sys.now_ns ? rm->sys.now_ns(rm->sys.ctx) : 0) - t0;
+        rm->ce.st.bar1_copies++;
+    }
+    return st;
+}
+
 /* Kernel mapping of the page that holds byte `at` of memory h (allocated under the device), as KAPI maps semaphore
  * memory (nvRmApiMapMemory on the device, flags 0). */
 static uint32_t map_page(struct nvga_rm *rm, uint32_t h, uint64_t at, uint64_t *map, uint32_t *off)
@@ -663,6 +717,7 @@ void nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be)
     be->fd_of_task = be_fd_of_task;
     be->export_fd = be_export_fd;
     be->copy = be_copy;
+    be->copy_rows = be_copy_rows;
     be->sem_ref = be_sem_ref;
     be->sem_read = be_sem_read;
     be->sem_unref = be_sem_unref;

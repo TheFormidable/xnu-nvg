@@ -88,7 +88,7 @@ static struct {
     NV_SEMAPHORE_SURFACE_ALLOC_PARAMETERS ssp; uint32_t h_semsurf, ss_parent;
     uint32_t bind_engine, scheduled, token_index, bound_channel, bound_index, unbound, ceid_queries;
     /* the GPU */
-    uint32_t gp_get, ext_base, subch4_obj, ce_in_hi, ce_in_lo, ce_out_hi, ce_out_lo, ce_len, remap_b, remap_comp;
+    uint32_t gp_get, ext_base, subch4_obj, ce_in_hi, ce_in_lo, ce_out_hi, ce_out_lo, ce_len, remap_b, remap_comp; uint32_t ce_pin, ce_pout, ce_lines, multi;   /* 0.6.43: multi-line copies */
     unsigned fills;
     uint32_t sem_lo, sem_hi, pay_lo, pay_hi;
     unsigned launches, releases, nonstall, kicks_seen, gpu_errors;
@@ -217,6 +217,18 @@ static void gpu_step(void)
                     if (addr == 0x400) R.ce_in_hi = d; else if (addr == 0x404) R.ce_in_lo = d;
                     else if (addr == 0x408) R.ce_out_hi = d; else if (addr == 0x40c) R.ce_out_lo = d;
                     else if (addr == 0x418) R.ce_len = d;
+                    else if (addr == 0x410) R.ce_pin = d; else if (addr == 0x414) R.ce_pout = d;
+                    else if (addr == 0x41c) R.ce_lines = d;
+                    else if (addr == 0x300 && d == (0x04000186u | (1u << 9))) {   /* 0.6.43: MULTI_LINE_ENABLE, pitched */
+                        uint64_t src = ((uint64_t) R.ce_in_hi << 32) | R.ce_in_lo, dst = ((uint64_t) R.ce_out_hi << 32) | R.ce_out_lo;
+                        if (!R.ce_lines || R.ce_pin < R.ce_len || R.ce_pout < R.ce_len) { gpu_error("multi-line copy geometry", R.ce_lines); return; }
+                        for (uint32_t l = 0; l < R.ce_lines; l++) {
+                            unsigned char *s = translate(src + (uint64_t) l * R.ce_pin, R.ce_len), *t = translate(dst + (uint64_t) l * R.ce_pout, R.ce_len);
+                            if (!s || !t) { gpu_error("CE multi-line copy outside a mapping", s ? dst : src); return; }
+                            memmove(t, s, R.ce_len);
+                        }
+                        R.copied += (uint64_t) R.ce_len * R.ce_lines; R.launches++; R.multi++; has_launch = 1;
+                    }
                     else if (addr == 0x704) R.remap_b = d;   /* P7: SET_REMAP_CONST_B, SET_REMAP_COMPONENTS */
                     else if (addr == 0x708) R.remap_comp = d;
                     else if (addr == 0x300 && d == 0x04000586u) {   /* P7: the same with REMAP_ENABLE: a fill */
@@ -992,6 +1004,38 @@ static void test_blit(void)
     CHECK(R.gpu_errors == 0);
 }
 
+
+/* 0.6.43: page-on and page-off of a plane of 832-byte rows into video memory of 896-byte rows, through the copy engine
+ * (multi-line, chunks of whole rows) and through BAR1 (row by row) */
+static void test_copy_rows(void)
+{
+    reset(); open_rm();
+    CHECK(BE.copy_rows != NULL);
+    const uint32_t sp = 832, vp = 896, rows = 12000;   /* 12000 x 832 = 9.5 MiB: two staging chunks */
+    const uint64_t n = (uint64_t) sp * rows;
+    uint32_t h = vram((uint64_t) vp * rows);
+    pattern(n, 7);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && R.multi == 2 && RM.ce.st.ce_copies == 1);
+    int ok = 1;
+    for (uint32_t r = 0; r < rows && ok; r++) ok = memcmp((unsigned char *) obj(h)->mem + (uint64_t) r * vp, SYS + (uint64_t) r * sp, sp) == 0;
+    CHECK(ok);
+    memset(SYS, 0, n);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 0) == NV_OK && R.multi == 4);
+    CHECK(same_as_pattern(n, 7));
+    nvga_ce_set_mode(&RM, NVGA_COPY_BAR1);
+    memset(SYS, 0, n);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 0) == NV_OK && R.multi == 4 && RM.ce.st.bar1_copies == 1);
+    CHECK(same_as_pattern(n, 7));
+    memset(obj(h)->mem, 0, (size_t) vp * rows);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && RM.ce.st.bar1_copies == 2);
+    ok = 1;
+    for (uint32_t r = 0; r < rows && ok; r++) ok = memcmp((unsigned char *) obj(h)->mem + (uint64_t) r * vp, SYS + (uint64_t) r * sp, sp) == 0;
+    CHECK(ok);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows + 1000, 1) == NV_ERR_INVALID_ARGUMENT);   /* past the memory */
+    nvga_rm_close(&RM);
+    CHECK(R.gpu_errors == 0);
+}
+
 int main(void)
 {
     test_bringup();
@@ -1002,6 +1046,7 @@ int main(void)
     test_unavailable();
     test_holds();
     test_blit();
+    test_copy_rows();
     reset();
     printf("nvga ce: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;

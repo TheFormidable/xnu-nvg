@@ -79,19 +79,31 @@ static int k_vram_fd(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes
     return e > 0 ? e : EIO;
 }
 static void k_vram_close(void *ctx, int fd) { ((struct present_kernel *)ctx)->rt.vram_close(fd); }
-/* ABI 1.5: the 56-byte record carries the plane's write generation; an NVGA before 0.6.39 takes only the 48 bytes of
- * ABI 1.4 (then gen_valid stays 0 and P3 decides by the seed and the residency, as before) */
+/* ABI 1.6: the 64-byte record carries the row pitch of the plane's video memory (NVGA 0.6.43); ABI 1.5 the 56-byte one
+ * the write generation (an NVGA before 0.6.39 takes only the 48 bytes of ABI 1.4: then gen_valid stays 0 and P3
+ * decides by the seed and the residency, as before). Each kext refuses a record longer than its own. */
 static int k_state(void *ctx, struct nvga_surf_state *s)
 {
-    static _Atomic int v1;
-    if (!atomic_load(&v1)) {
+    static _Atomic int level;   /* 0: try 64, 1: 56, 2: 48 */
+    int lv = atomic_load(&level);
+    if (lv == 0) {
         struct nvga_surf_state t = *s;
         if (!nvga_call(ctx, NVGA_SEL_SURF_STATE, &t, sizeof t)) { *s = t; return 0; }
     }
+    s->pitch = 0; s->pitch_valid = 0;
+    if (lv <= 1) {
+        struct nvga_surf_state t = *s;
+        if (!nvga_call(ctx, NVGA_SEL_SURF_STATE, &t, NVGA_SURF_STATE_V2_SIZE)) {
+            *s = t; s->pitch = 0; s->pitch_valid = 0;
+            if (lv == 0 && !atomic_exchange(&level, 1))
+                NVGMTLLog("presentation: NVGA without the video memory's row pitch (ABI before 1.6): planes of 64-byte rows stay on P3");
+            return 0;
+        }
+    }
     s->gen = 0; s->gen_valid = 0;
     const int e = nvga_call(ctx, NVGA_SEL_SURF_STATE, s, NVGA_SURF_STATE_V1_SIZE);
-    if (!e && !atomic_exchange(&v1, 1)) NVGMTLLog("presentation: NVGA without the write generation (ABI before 1.5): P3 reads by seed and residency");
-    s->gen = 0; s->gen_valid = 0;
+    if (!e && atomic_exchange(&level, 2) != 2) NVGMTLLog("presentation: NVGA without the write generation (ABI before 1.5): P3 reads by seed and residency");
+    s->gen = 0; s->gen_valid = 0; s->pitch = 0; s->pitch_valid = 0;
     return e;
 }
 static int k_dirty(void *ctx, struct nvga_surf_share *r) { return nvga_call(ctx, NVGA_SEL_SURF_DIRTY, r, sizeof *r); }

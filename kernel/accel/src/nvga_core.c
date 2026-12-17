@@ -27,7 +27,34 @@ void nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane 
     memset(g, 0, sizeof *g);
     memset(table, 0, sizeof *table * n);
     g->be = be; g->planes = table; g->nplanes = n; g->vram_budget = budget;
+    g->pitch_rows = be && be->copy_rows ? 1u : 0u;
     for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++) g->heads[h].stats.head = h;
+}
+
+void nvga_set_pitch_rows(struct nvga *g, int on) { g->pitch_rows = on && g->be && g->be->copy_rows ? 1u : 0u; }
+
+/* 0.6.43 (IOSurface rows of 64 bytes): rows the driver's linear image cannot have (IOSurface's 64-byte alignment
+ * against the driver's 128) get video memory of the driver's rows; the copies convert them. The allocation (vram_min)
+ * has room for them: rows rounded to NVGA_DRV_PITCH_ALIGN, height to NVGA_DRV_ROWS_ALIGN. */
+uint32_t nvga_vram_pitch_for(const struct nvga *g, const struct nvga_plane_desc *d)
+{
+    if (!g->pitch_rows || !d || d->layout != NVGA_LAYOUT_PITCH || !d->height || !(d->bytes_per_row % NVGA_DRV_PITCH_ALIGN) ||
+        (uint64_t) d->bytes_per_row * d->height > d->bytes)
+        return 0;
+    const uint64_t vp = ((uint64_t) d->bytes_per_row + NVGA_DRV_PITCH_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_PITCH_ALIGN - 1);
+    if (vp > UINT32_MAX || (vp * d->height) / vp != d->height) return 0;
+    return (uint32_t) vp;
+}
+
+/* 0.6.43: a page-on (to_vram 1) or page-off of the whole plane, converting the rows when its video memory has the
+ * driver's rows (desc.vram_pitch) */
+static uint32_t plane_copy(struct nvga *g, struct nvga_plane *p, int to_vram)
+{
+    const struct nvga_plane_desc *d = &p->desc;
+    if (d->vram_pitch && d->vram_pitch != d->bytes_per_row && g->be->copy_rows)
+        return g->be->copy_rows(g->be->ctx, p->rm_memory, p->sys_cookie, d->bytes_per_row, d->vram_pitch, d->bytes_per_row,
+                                d->height, to_vram);
+    return g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, d->bytes, to_vram);
 }
 
 static struct nvga_plane *find(struct nvga *g, uint32_t surface, uint32_t plane)
@@ -48,6 +75,12 @@ uint32_t nvga_plane_add(struct nvga *g, uint32_t surface, uint32_t plane, uint64
         if (p->surface) continue;
         memset(p, 0, sizeof *p);
         p->surface = surface; p->plane = plane; p->owner_task = task; p->desc = *d; p->sys_cookie = sys_cookie;
+        /* 0.6.43: video memory of the driver's rows for rows it cannot have (nvga_vram_pitch_for) */
+        if ((p->desc.vram_pitch = nvga_vram_pitch_for(g, d)) != 0) {
+            const uint64_t need = (uint64_t) p->desc.vram_pitch * d->height;
+            if (p->desc.vram_min < need) p->desc.vram_min = (need + 0xffffull) & ~0xffffull;
+            g->pitched_planes++;
+        }
         p->valid = NVGA_VALID_SYS;   /* the IOSurface's own pages hold its first content */
         return NVGA_ST_OK;
     }
@@ -179,7 +212,7 @@ uint64_t nvga_evict(struct nvga *g, uint64_t want)
         if (!p->surface || !p->rm_memory || !plane_ready(g, p) || pinned(p)) continue;
         if (!(p->valid & NVGA_VALID_SYS)) {
             if (!(p->valid & NVGA_VALID_VRAM)) continue;
-            if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "evict: page-off failed, kept", p, 0, 0); continue; }
+            if (plane_copy(g, p, 0)) { lg(g, "evict: page-off failed, kept", p, 0, 0); continue; }
             p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
         }
         freed += p->vram_bytes;
@@ -220,7 +253,7 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
     }
     if (!(p->valid & NVGA_VALID_VRAM)) {
         if (!(p->valid & NVGA_VALID_SYS)) return NVGA_ST_INVALID;
-        if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on failed", p, 0, 0); return NVGA_ST_RM; }
+        if (plane_copy(g, p, 1)) { lg(g, "page-on failed", p, 0, 0); return NVGA_ST_RM; }
         p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
         /* 0.6.34: an importer's GPU writes NVGA was not told of are overwritten here by the system copy; said at 1, 2,
          * 4, ... and every 256th, with the grants and the plane's flips (scanout) */
@@ -243,6 +276,8 @@ static uint32_t request_size(struct nvga *g, struct nvga_plane *p, uint32_t plan
     const int ranged = (plane & NVGA_PLANE_RANGED) != 0;
     const uint64_t off = ranged ? size >> 32 : 0, len = ranged ? (size & 0xffffffffu) : size;
     if (!len || off + len < off) return NVGA_ST_INVALID;
+    /* 0.6.43: a range of the plane's bytes means nothing in video memory of other rows */
+    if (ranged && p->desc.vram_pitch) { lg(g, "size: a range of a plane whose video memory has the driver's rows", p, off, len); return NVGA_ST_UNSUPPORTED; }
     if (ranged || len <= p->desc.bytes) return off + len > p->desc.bytes ? NVGA_ST_INVALID : NVGA_ST_OK;
     const uint64_t want = p->desc.vram_min > p->desc.bytes ? p->desc.vram_min : p->desc.bytes;
     if (len > want && len - want > want) { lg(g, "size: more than twice the plane's video memory", p, len, want); return NVGA_ST_INVALID; }
@@ -443,6 +478,7 @@ void nvga_state(struct nvga *g, struct nvga_surf_state *s)
     }
     s->ready = (uint32_t)(plane_ready(g, p) && !p->cpu_write);
     s->gen = p->gen; s->gen_valid = 1;
+    s->pitch = nvga_vram_pitch(&p->desc); s->pitch_valid = 1;   /* ABI 1.6 */
     s->valid = p->valid; s->block = p->block; s->bytes = p->desc.bytes; s->scanout = p->scanout ? 1 : 0;
     s->grants = s->holds_open = s->holds_armed = 0;
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) s->grants++;
@@ -492,7 +528,7 @@ static uint32_t pageoff(struct nvga *g, struct nvga_plane *p, int force)
         lg(g, "page-off: no copy is valid", p, p->valid, 0);
         return NVGA_ST_INVALID;
     }
-    if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) {
+    if (plane_copy(g, p, 0)) {
         lg(g, "page-off failed", p, 0, 0);
         return NVGA_ST_RM;
     }
@@ -586,7 +622,7 @@ uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane)
     p->valid = NVGA_VALID_SYS;
     if (!p->rm_memory) return NVGA_ST_OK;   /* nothing in video memory: the next grant pages it on */
     /* Video memory stays the home copy while anyone may read it there (a grant, a flip). */
-    if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on after CPU write failed", p, 0, 0); return NVGA_ST_RM; }
+    if (plane_copy(g, p, 1)) { lg(g, "page-on after CPU write failed", p, 0, 0); return NVGA_ST_RM; }
     p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
     return NVGA_ST_OK;
 }

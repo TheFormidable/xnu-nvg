@@ -105,6 +105,9 @@ static inline uint64_t nvga_sem_value(const struct nvga_rm_sem *e)
 
 /* nvga_ce.c, for nvga_rm.c */
 uint32_t nvga_ce_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t sys_cookie, uint64_t bytes, int to_vram);
+/* 0.6.43: as nvga_ce_copy, converting the row pitch (backend copy_rows). NVGA_CE_USE_BAR1 as nvga_ce_copy. */
+uint32_t nvga_ce_copy_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t sys_cookie, uint32_t sys_pitch,
+                           uint32_t vram_pitch, uint32_t row_bytes, uint32_t rows, int to_vram);
 void     nvga_ce_forget_mem(struct nvga_rm *rm, struct nvga_rm_mem *m);   /* unmap its GPU VA, before the free */
 /* P7: nvga_rm_blit through the copy engine (arguments already checked; s NULL for a fill). NVGA_CE_USE_BAR1 when the
  * caller should blit through BAR1 instead. */

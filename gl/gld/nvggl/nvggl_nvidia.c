@@ -27,6 +27,7 @@
 #include <OpenGL/gl3.h>
 #include <OpenGL/CGLIOSurface.h>
 #include <IOSurface/IOSurface.h>
+#include <IOKit/IOKitLib.h>
 #include <mach/mach_time.h>
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
@@ -43,6 +44,7 @@
 #include "nvg_egl.h"
 #include "nvg_api.h"
 #include "nvg_binding_abi.h"
+#include "nvga_abi.h"
 
 static __thread CGLContextObj t_cgl;   /* the CGL context whose NVIDIA context is current on this thread */
 static void nv_switch(CGLContextObj cgl);
@@ -795,6 +797,36 @@ static int iost_copy_out(struct nv_ctx *c, const char *why)
     return n;
 }
 /* CGLTexImageIOSurface2D, rebound in the app's images (iost_rebind): Apple's for Apple's contexts */
+
+/* NVGA 0.6.43 (ABI 1.6): the row pitch of an IOSurface plane's video memory. NVGA gives a plane whose rows are not a
+ * multiple of 128 bytes (IOSurface aligns them to 64) video memory of the driver's rows, rounded up to 128, and converts
+ * them at each copy; the pixel buffer over that memory then has those rows. Asked of NVGA's SURF_STATE on this
+ * process's own NVGA_UC_CONTROL connection (opened once and never closed: a close revokes the task's grants); a kext
+ * before 1.6 (it refuses the 64-byte record) keeps the IOSurface's rows. */
+static size_t gl_vram_row(uint32_t surface, uint32_t plane, size_t row)
+{
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    static io_connect_t conn;
+    static int state;   /* 0 not tried, 1 open, -1 none or a kext before ABI 1.6 */
+    pthread_mutex_lock(&mu);
+    if (!state) {
+        io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+        state = s && IOServiceOpen(s, mach_task_self(), NVGA_UC_CONTROL, &conn) == KERN_SUCCESS ? 1 : -1;
+        if (s) IOObjectRelease(s);
+    }
+    struct nvga_surf_state st;
+    memset(&st, 0, sizeof st);
+    st.surface = surface; st.plane = plane; st.status = UINT32_MAX;
+    size_t n = sizeof st;
+    if (state == 1 && IOConnectCallStructMethod(conn, NVGA_SEL_SURF_STATE, &st, sizeof st, &st, &n) != KERN_SUCCESS)
+        state = -1;
+    pthread_mutex_unlock(&mu);
+    if (state == 1 && n == sizeof st && (st.status == NVGA_ST_OK || st.status == NVGA_ST_NO_SURFACE) && st.pitch_valid &&
+        st.pitch >= row && st.pitch - row < 128u)
+        return st.pitch;
+    return row;
+}
+
 static CGLError w_tex_iosurface(CGLContextObj ctx, GLenum target, GLenum internal, GLsizei w, GLsizei h, GLenum format,
                                 GLenum type, IOSurfaceRef surf, GLuint plane)
 {
@@ -849,6 +881,7 @@ static CGLError w_tex_iosurface(CGLContextObj ctx, GLenum target, GLenum interna
         t->tex = (GLuint) tex, t->target = target, t->fmt = format, t->type = type, t->w = w, t->h = h, t->bpp = bpp;
         t->plane = plane, t->id = IOSurfaceGetID(surf);
         t->row = IOSurfaceGetPlaneCount(surf) ? IOSurfaceGetBytesPerRowOfPlane(surf, plane) : IOSurfaceGetBytesPerRow(surf);
+        t->row = gl_vram_row(t->id, plane, t->row);   /* NVGA 0.6.43: the rows of the plane's video memory */
         t->bytes = ((uint64_t) t->row * (uint64_t) h + 4095) & ~(uint64_t) 4095;
         if (!t->row || t->row % (size_t) bpp || t->row / (size_t) bpp < (size_t) w)
             why = "row pitch", ret = kCGLBadValue;

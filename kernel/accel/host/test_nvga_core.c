@@ -62,7 +62,7 @@ static uint32_t f_alloc_plane(void *c, const struct nvga_plane_desc *d, uint64_t
 { F.plane_allocs++; F.last_plane_w = d->width; return f_alloc(c, b, l, m, got); }
 static uint32_t f_flip_wait(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d, uint32_t sem, uint64_t v)
 { (void)c; (void)d; if (F.refuse_flip_wait) return NVGA_ST_RM; F.flip_waits++; F.last_flip_head = h; F.last_flip_mem = m; F.last_wait_sem = sem; F.last_wait_value = v; return 0; }
-static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, 0x42475241u /* 'BGRA' */, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0, 0 };
+static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, 0x42475241u /* 'BGRA' */, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0, 0, 0, 0 };
 
 static struct nvga G;
 static struct nvga_plane T[16];
@@ -694,6 +694,47 @@ static void test_vram_min(void)
     CHECK(r.status == NVGA_ST_INVALID);                                   /* a range stays inside the plane */
 }
 
+
+/* 0.6.43: a plane of 64-byte-aligned rows gets video memory of the driver's 128-byte rows; every copy converts them */
+static struct { uint32_t calls, on, sys_pitch, vram_pitch, row_bytes, rows; } R;
+static uint32_t f_copy_rows(void *c, uint32_t m, uint64_t s, uint32_t sp, uint32_t vp, uint32_t rb, uint32_t rows, int on)
+{ (void)c; (void)m; (void)s; R.calls++; R.on = (uint32_t)on; R.sys_pitch = sp; R.vram_pitch = vp; R.row_bytes = rb; R.rows = rows;
+  if (on) F.copies_on++; else F.copies_off++; return 0; }
+static void test_pitch_rows(void)
+{
+    struct nvga_backend be = BE; be.copy_rows = f_copy_rows;
+    memset(&F, 0, sizeof F); memset(&R, 0, sizeof R); F.t = 1000;
+    nvga_init(&G, &be, T, 16, 1ull << 30);
+    CHECK(G.pitch_rows == 1);
+    /* 200x96 BGRA: IOSurface rows of 832 bytes (64-aligned), the driver's 896 */
+    const struct nvga_plane_desc d = { 200, 96, 832, 0x42475241u, 832ull * 96, NVGA_LAYOUT_PITCH, 0, nvga_vram_min(832, 96), 0, 0 };
+    CHECK(nvga_plane_add(&G, 20, 0, TASK_APP, &d, 0x8000) == NVGA_ST_OK);
+    CHECK(G.pitched_planes == 1);
+    struct nvga_surf_state st = { .surface = 20, .plane = 0 };
+    nvga_state(&G, &st);
+    CHECK(st.status == NVGA_ST_OK && st.pitch_valid == 1 && st.pitch == 896);
+    struct nvga_surf_share r = share_req(20, 0, APP_CLIENT, 896ull * 128);   /* the driver's image: 896 x 128 rows */
+    nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_OK && r.size >= 896ull * 96);
+    CHECK(R.calls == 1 && R.on == 1 && R.sys_pitch == 832 && R.vram_pitch == 896 && R.row_bytes == 832 && R.rows == 96);
+    /* a range of the plane's bytes has no meaning in such video memory */
+    r = share_req(20, NVGA_PLANE_RANGED, APP_CLIENT, (0ull << 32) | 4096); nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_UNSUPPORTED);
+    /* page-off for eviction converts back (the app's GPU wrote it: only the video memory is current) */
+    r = share_req(20, 0, APP_CLIENT, 0); r.block = 0; nvga_dirty(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    CHECK(nvga_cpu_lock(&G, 20, 0, 0) == NVGA_ST_OK && R.calls == 2 && R.on == 0 && R.vram_pitch == 896 && R.rows == 96);
+    CHECK(nvga_cpu_unlock(&G, 20, 0) == NVGA_ST_OK);
+    /* 128-byte rows stay as they are; and nvgapitch=0 turns it off for later planes */
+    const struct nvga_plane_desc e = { 224, 96, 896, 0x42475241u, 896ull * 96, NVGA_LAYOUT_PITCH, 0, nvga_vram_min(896, 96), 0, 0 };
+    CHECK(nvga_plane_add(&G, 21, 0, TASK_APP, &e, 0x9000) == NVGA_ST_OK);
+    st = (struct nvga_surf_state){ .surface = 21, .plane = 0 }; nvga_state(&G, &st); CHECK(st.pitch == 896 && G.pitched_planes == 1);
+    nvga_set_pitch_rows(&G, 0);
+    CHECK(nvga_plane_add(&G, 22, 0, TASK_APP, &d, 0xa000) == NVGA_ST_OK);
+    st = (struct nvga_surf_state){ .surface = 22, .plane = 0 }; nvga_state(&G, &st); CHECK(st.pitch == 832 && G.pitched_planes == 1);
+    /* without copy_rows in the backend it never turns on */
+    nvga_init(&G, &BE, T, 16, 1ull << 30); nvga_set_pitch_rows(&G, 1); CHECK(G.pitch_rows == 0);
+}
+
 int main(void)
 {
     test_vram_min();
@@ -702,6 +743,7 @@ int main(void)
     test_hold_wakeups();
     test_compositor();
     test_kernel_access();
+    test_pitch_rows();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

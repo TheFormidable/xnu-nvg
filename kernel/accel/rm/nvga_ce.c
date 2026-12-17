@@ -1039,6 +1039,115 @@ uint32_t nvga_ce_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie
     return st;
 }
 
+/* 0.6.43 (IOSurface rows of 64 bytes): `lines` lines of `bytes` bytes, pitch_in apart at src and pitch_out apart at dst,
+ * in one multi-line LAUNCH_DMA (the CE converts the row pitch; UVM's memcopy with MULTI_LINE_ENABLE). */
+static uint64_t push_copy_2d(struct nvga_rm *rm, uint64_t dst, uint64_t src, uint32_t pitch_out, uint32_t pitch_in,
+                             uint32_t bytes, uint32_t lines)
+{
+    volatile uint32_t *p = push_begin(rm, 11 + 8);
+    if (!p)
+        return 0;
+    uint32_t n = 0;
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_OFFSET_IN_UPPER, 8);   /* OFFSET_IN/OUT, PITCH_IN/OUT, LINE_LENGTH/COUNT */
+    p[n++] = hi32(src);
+    p[n++] = lo32(src);
+    p[n++] = hi32(dst);
+    p[n++] = lo32(dst);
+    p[n++] = pitch_in;
+    p[n++] = pitch_out;
+    p[n++] = bytes;
+    p[n++] = lines;
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LAUNCH_DMA, 1);
+    p[n++] = DRF_DEF(C7B5, _LAUNCH_DMA, _DATA_TRANSFER_TYPE, _NON_PIPELINED) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _FLUSH_ENABLE, _TRUE) | DRF_DEF(C7B5, _LAUNCH_DMA, _FLUSH_TYPE, _SYS) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _SEMAPHORE_TYPE, _NONE) | DRF_DEF(C7B5, _LAUNCH_DMA, _INTERRUPT_TYPE, _NONE) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_MEMORY_LAYOUT, _PITCH) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _TRUE) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE) | DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) |
+             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | DRF_DEF(C7B5, _LAUNCH_DMA, _DISABLE_PLC, _TRUE);
+    return push_end(rm, p, n);
+}
+
+/* As pipeline, by whole rows: a staging buffer holds rows packed at the system pitch (the IOSurface's own layout, so
+ * the kext copies them in one piece), and the CE moves them to or from the video memory's rows. */
+static uint32_t pipeline_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint32_t sys_pitch,
+                              uint32_t vram_pitch, uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    struct nvga_ce *ce = &rm->ce;
+    const uint32_t R = (uint32_t) (ce->stage_bytes / sys_pitch);   /* rows a staging buffer holds (caller: >= 1) */
+    const uint32_t chunks = (rows + R - 1) / R;
+    uint64_t v[2] = { 0, 0 };
+    uint32_t st = NV_OK;
+#define ROWS(k) ((k) * R + R <= rows ? R : rows - (k) * R)
+#define VRAM(k) (m->gpu_va + (uint64_t) (k) * R * vram_pitch)
+#define SYSOFF(k) ((uint64_t) (k) * R * sys_pitch)
+#define SYSLEN(k) ((uint64_t) (ROWS(k) - 1u) * sys_pitch + row_bytes)
+    if (!to_vram) {
+        if (!(v[0] = push_copy_2d(rm, ce->stage[0].gpu, VRAM(0), sys_pitch, vram_pitch, row_bytes, ROWS(0))))
+            return NV_ERR_INVALID_STATE;
+        for (uint32_t k = 0; k < chunks && st == NV_OK; k++) {
+            if (k + 1 < chunks && !(v[(k + 1) & 1] = push_copy_2d(rm, ce->stage[(k + 1) & 1].gpu, VRAM(k + 1), sys_pitch,
+                                                                  vram_pitch, row_bytes, ROWS(k + 1))))
+                return NV_ERR_INVALID_STATE;
+            if ((st = wait_timeline(rm, v[k & 1])) != NV_OK)
+                break;
+            if (row_bytes == sys_pitch)   /* the rows are the whole stretch: one copy */
+                st = sys_copy(rm, cookie, SYSOFF(k), &ce->stage[k & 1], SYSLEN(k), 0);
+            else                          /* the bytes between rows are not the plane's: row by row */
+                for (uint32_t r = 0; r < ROWS(k) && st == NV_OK; r++) {
+                    struct nvga_ce_buf b = ce->stage[k & 1];
+                    b.cpu += (uint64_t) r * sys_pitch;
+                    st = sys_copy(rm, cookie, SYSOFF(k) + (uint64_t) r * sys_pitch, &b, row_bytes, 0);
+                }
+        }
+        if (st != NV_OK && ce->state == NVGA_CE_READY && ce->submitted)
+            wait_timeline(rm, ce->submitted);
+        return st;
+    }
+    for (uint32_t k = 0; k < chunks; k++) {
+        if (v[k & 1] && (st = wait_timeline(rm, v[k & 1])) != NV_OK)
+            return st;
+        if ((st = sys_copy(rm, cookie, SYSOFF(k), &ce->stage[k & 1], SYSLEN(k), 1)) != NV_OK)
+            break;
+        if (!(v[k & 1] = push_copy_2d(rm, VRAM(k), ce->stage[k & 1].gpu, vram_pitch, sys_pitch, row_bytes, ROWS(k))))
+            return NV_ERR_INVALID_STATE;
+    }
+#undef ROWS
+#undef VRAM
+#undef SYSOFF
+#undef SYSLEN
+    uint32_t w = ce->submitted ? wait_timeline(rm, ce->submitted) : NV_OK;
+    return st != NV_OK ? st : w;
+}
+
+uint32_t nvga_ce_copy_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint32_t sys_pitch, uint32_t vram_pitch,
+                           uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    struct nvga_ce *ce = &rm->ce;
+    const int forced = ce->mode == NVGA_COPY_CE;
+    if (ce->state == NVGA_CE_OFF)
+        nvga_ce_start(rm);
+    if (ce->state != NVGA_CE_READY)
+        return forced ? (ce->init_status ? ce->init_status : NV_ERR_NOT_SUPPORTED) : NVGA_CE_USE_BAR1;
+    if (!rows || !row_bytes || row_bytes > sys_pitch || row_bytes > vram_pitch || sys_pitch > ce->stage_bytes)
+        return forced ? NV_ERR_INVALID_ARGUMENT : NVGA_CE_USE_BAR1;
+    uint32_t st = vram_va(rm, m);
+    if (st != NV_OK)
+        return forced ? st : NVGA_CE_USE_BAR1;
+    const uint64_t t0 = now(rm);
+    st = pipeline_rows(rm, m, cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
+    if (st == NV_OK) {
+        ce->st.ce_bytes += (uint64_t) row_bytes * rows;
+        ce->st.ce_ns += now(rm) - t0;
+        ce->st.ce_copies++;
+        return NV_OK;
+    }
+    if (ce->state != NVGA_CE_READY && !forced)
+        return NVGA_CE_USE_BAR1;
+    return st;
+}
+
 /* ---- P7: WindowServer's legacy blits (nvga_rm_blit) ----
  * One line is one LAUNCH_DMA, non-pipelined, so each waits for the one before: lines that overlap are copied in the
  * order memmove would use, and a line whose source and destination overlap goes through stage[0]. A fill line is UVM's
