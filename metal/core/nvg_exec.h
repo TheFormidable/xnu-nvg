@@ -116,6 +116,8 @@ void nvg_hz_destroy(struct nvg_hz *h);
 int nvg_hz_add_buffer(struct nvg_hz *h, nvg_rid rid);
 int nvg_hz_add_image(struct nvg_hz *h, nvg_rid rid, uint32_t mips, uint32_t layers, uint32_t layout);
 void nvg_hz_remove(struct nvg_hz *h, nvg_rid rid);
+/* Entries the table has room for (tests: it follows the resources alive, not every one it ever saw). */
+size_t nvg_hz_capacity(const struct nvg_hz *h);
 /* The barriers that must run before work using uses[0..n). The state is committed only when every image barrier fit
  * (image_needed <= image_cap); otherwise nothing changes and the call returns 1 so the caller can grow the array.
  * Returns -1 for an unknown resource or a range outside the image, 0 on success. Two uses of one resource in the
