@@ -186,6 +186,8 @@ static int mode_same(const struct NvKmsKapiDisplayModeTimings *a, const struct N
            a->flags.interlaced == b->flags.interlaced && a->flags.doubleScan == b->flags.doubleScan;
 }
 
+static int mode_before(const struct nvgfb_mode *a, const struct nvgfb_mode *b);
+
 int nvgfb_mode_add(struct nvgfb_display *p, const struct NvKmsKapiDisplayMode *m, NvBool preferred)
 {
     const struct NvKmsKapiDisplayModeTimings *t = &m->timings;
@@ -214,7 +216,26 @@ int nvgfb_mode_add(struct nvgfb_display *p, const struct NvKmsKapiDisplayMode *m
             return 0;
         }
     }
-    if (p->nmodes >= NVGFB_MAX_MODES) return 0;
+    if (p->nmodes >= NVGFB_MAX_MODES) {
+        /* C-163/C-170: NVKMS lists more valid modes than the table holds, in its own order (an ultrawide's native size
+         * or a 165 Hz rate can come last). The new mode takes the place of the one that sorts last (the smallest, then
+         * the slowest), never of an EDID-preferred one, when it sorts before it; so the table ends with the largest
+         * and fastest modes whatever the listing order. */
+        struct nvgfb_mode cand;
+        NvU32 worst = NVGFB_NO_INDEX;
+        z(&cand, sizeof cand);
+        cp(&cand.kmode, m, sizeof *m);
+        cand.width = t->hVisible; cand.height = t->vVisible;
+        cand.refresh_mhz = nvgfb_refresh_mhz(t);
+        cand.preferred = preferred ? 1 : 0;
+        for (i = 0; i < p->nmodes; i++) {
+            if (p->modes[i].preferred) continue;
+            if (worst == NVGFB_NO_INDEX || mode_before(&p->modes[worst], &p->modes[i])) worst = i;
+        }
+        if (worst == NVGFB_NO_INDEX || (!preferred && !mode_before(&cand, &p->modes[worst]))) return 0;
+        cp(&p->modes[worst], &cand, sizeof cand);
+        return 1;
+    }
     o = &p->modes[p->nmodes++];
     z(o, sizeof *o);
     cp(&o->kmode, m, sizeof *m);
