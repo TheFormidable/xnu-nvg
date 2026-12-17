@@ -374,6 +374,39 @@ define void @rowBf16(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addr
   ret void
 }
 
+; ---- AIR-011: simdgroup_event::async_copy 1d / 2d (device -> threadgroup), wait, null events [inferred: the MSL
+; header's __metal_simdgroup_async_copy_1d/_2d, __metal_wait_simdgroup_events, events as pointers]; checked on the CPU
+; by air_rows_acopy.c (cpu_exec.py) ----
+@rowAsyncCopy.tg = internal unnamed_addr addrspace(3) global [64 x float] undef, align 4
+define void @rowAsyncCopy(ptr addrspace(1) noundef "air-buffer-no-alias" %0, ptr addrspace(1) noundef "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #0 {
+  %ev = alloca [3 x ptr], align 8
+  %t1 = getelementptr inbounds float, ptr addrspace(3) @rowAsyncCopy.tg, i64 16
+  %t2 = getelementptr inbounds float, ptr addrspace(3) @rowAsyncCopy.tg, i64 48
+  %e1 = tail call ptr @air.simdgroup_async_copy_1d.p3i8.p1i8(i64 4, i64 4, ptr addrspace(3) @rowAsyncCopy.tg, ptr addrspace(1) %1, i64 16)
+  %e2 = tail call ptr @air.simdgroup_async_copy_2d.p3i8.p1i8(i64 4, i64 4, ptr addrspace(3) %t1, i64 8, i64 1, <2 x i64> <i64 8, i64 4>, ptr addrspace(1) %1, i64 10, i64 1, <2 x i64> <i64 6, i64 3>, <2 x i64> <i64 1, i64 0>, i32 0)
+  %e3 = tail call ptr @air.simdgroup_async_copy_2d.p3i8.p1i8(i64 4, i64 4, ptr addrspace(3) %t2, i64 4, i64 1, <2 x i64> <i64 4, i64 4>, ptr addrspace(1) %1, i64 10, i64 1, <2 x i64> <i64 3, i64 2>, <2 x i64> <i64 0, i64 0>, i32 1)
+  store ptr %e1, ptr %ev, align 8
+  %ev1 = getelementptr inbounds ptr, ptr %ev, i64 1
+  store ptr %e2, ptr %ev1, align 8
+  %ev2 = getelementptr inbounds ptr, ptr %ev, i64 2
+  store ptr %e3, ptr %ev2, align 8
+  call void @air.wait_simdgroup_events(i32 3, ptr %ev)
+  %nl = tail call ptr @air.get_null_simdgroup_event()
+  %n0 = tail call i1 @air.is_null_simdgroup_event(ptr %nl)
+  %n1 = tail call i1 @air.is_null_simdgroup_event(ptr %e1)
+  %i = zext i32 %2 to i64
+  %src = getelementptr inbounds float, ptr addrspace(3) @rowAsyncCopy.tg, i64 %i
+  %v = load float, ptr addrspace(3) %src, align 4
+  %dst = getelementptr inbounds float, ptr addrspace(1) %0, i64 %i
+  store float %v, ptr addrspace(1) %dst, align 4
+  %z0 = uitofp i1 %n0 to float
+  %z1 = uitofp i1 %n1 to float
+  %f = fadd float %z0, %z1
+  %d64 = getelementptr inbounds float, ptr addrspace(1) %0, i64 64
+  store float %f, ptr addrspace(1) %d64, align 4
+  ret void
+}
+
 declare float @air.sinpi.f32(float) local_unnamed_addr #2
 declare float @air.cospi.f32(float) local_unnamed_addr #2
 declare float @air.tanpi.f32(float) local_unnamed_addr #2
@@ -429,6 +462,11 @@ declare bfloat @air.convert.f.bf16.u.i32(i32) local_unnamed_addr #2
 declare i32 @air.convert.s.i32.f.bf16(bfloat) local_unnamed_addr #2
 declare half @air.convert.f.f16.f.bf16(bfloat) local_unnamed_addr #2
 declare <2 x bfloat> @air.convert.f.v2bf16.f.v2f32(<2 x float>) local_unnamed_addr #2
+declare ptr @air.simdgroup_async_copy_1d.p3i8.p1i8(i64, i64, ptr addrspace(3), ptr addrspace(1), i64) local_unnamed_addr #4
+declare ptr @air.simdgroup_async_copy_2d.p3i8.p1i8(i64, i64, ptr addrspace(3), i64, i64, <2 x i64>, ptr addrspace(1), i64, i64, <2 x i64>, <2 x i64>, i32) local_unnamed_addr #4
+declare void @air.wait_simdgroup_events(i32, ptr) local_unnamed_addr #4
+declare ptr @air.get_null_simdgroup_event() local_unnamed_addr #2
+declare i1 @air.is_null_simdgroup_event(ptr) local_unnamed_addr #2
 declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)
 
 attributes #0 = { convergent mustprogress nounwind }
@@ -437,7 +475,7 @@ attributes #2 = { mustprogress nofree nounwind readnone willreturn }
 attributes #3 = { argmemonly mustprogress nofree nounwind willreturn writeonly }
 attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly willreturn }
 
-!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62, !66}
+!air.kernel = !{!1, !5, !6, !7, !10, !14, !20, !21, !22, !25, !50, !53, !57, !58, !61, !62, !66, !69}
 !air.fragment = !{!30}
 
 !1 = !{ptr @rowMath, !2, !3}
@@ -500,3 +538,5 @@ attributes #4 = { argmemonly convergent mustprogress nofree nounwind readonly wi
 !66 = !{ptr @rowBf16, !2, !67}
 !67 = !{!4, !68, !12}
 !68 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 4, !"air.arg_type_align_size", i32 4, !"air.arg_type_name", !"uint", !"air.arg_name", !"o"}
+!69 = !{ptr @rowAsyncCopy, !2, !70}
+!70 = !{!4, !24, !12}
