@@ -17,7 +17,7 @@
  *  - CPU writes (NVGA §9.3): nvg-core grants a plane again (the runtime's nvg_surface_refresh_v1) when a command buffer
  *    uses it and its IOSurfaceGetSeed moved since the last grant; NVGA uploads what the CPU wrote before answering.
  *  - presentDrawable: Metal's rule: the drawable is presented once the command buffer is scheduled, so after its holds
- *    were opened (nvg_present_commit, before the submission). atTime / afterMinimumDuration ask the drawable the same.
+ *    were opened (nvg_present_commit, before the submission), on a serial queue of its own (C-114). atTime / afterMinimumDuration ask the drawable the same.
  *    A drawable of a P3 texture waits for the copy of its pixels to the surface's pages (nvg_present_after_out). */
 #import "NVGMTLInternal.h"
 #import <IOKit/IOKitLib.h>
@@ -524,6 +524,19 @@ id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, M
 }
 @end
 
+/* C-114: nvg-core runs command buffer handlers where it submits and watches the device's work, and a -present may do GPU
+ * work of its own and wait for it (Metal's HUD draws its overlay then): presents go out on their own serial queue, in
+ * the order their command buffers reached it */
+static dispatch_queue_t present_queue(void)
+{
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("NVGMetal.present", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
+                                                                                             QOS_CLASS_USER_INTERACTIVE, 0));
+    });
+    return q;
+}
 #ifdef NVGMTL_HAVE_TEXTURES
 /* A drawable whose texture is a route P3 image is shown only when its pixels are in the surface's pages (the copy after
  * the GPU, nvg_present_after_out); every other drawable on the scheduled handler, as Metal does. The completed handler
@@ -532,7 +545,7 @@ id<MTLTexture> NVGMTLBufferView(id<MTLBuffer> buffer, struct nvg_buffer *core, M
 - (void)fire;
 @end
 @implementation NVGMTLDeferredPresent
-- (void)fire { if (!atomic_exchange(&done, 1)) present(); }
+- (void)fire { if (!atomic_exchange(&done, 1)) dispatch_async(present_queue(), present); }
 @end
 static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fire]; }
 #endif
@@ -629,7 +642,7 @@ static void dump_after(NVGMTLCommandBuffer *cb, id tex)
         }
     }
 #endif
-    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; present(); }];
+    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; dispatch_async(present_queue(), present); }];   /* C-114 */
 }
 - (void)presentDrawable:(id<MTLDrawable>)drawable
 {
