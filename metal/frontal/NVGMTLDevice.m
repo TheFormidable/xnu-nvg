@@ -705,6 +705,40 @@ static void nvg_crash_log(void)
     return ((uint64_t (*)(struct objc_super *, SEL))objc_msgSendSuper)(&sup, _cmd);
 }
 - (NSString *)vendorName { return @"NVIDIA"; }
+/* where the GPU sits: a PCIe card in a slot (Apple's base said BuiltIn, 0, with a transfer rate of 0: an integrated GPU's
+ * answers). maxTransferRate: the PCIe link's, from IOPCIExpressLinkStatus of the GPU's PCI device (speed bits 3:0,
+ * width bits 9:4), per lane after line coding; 0 when the registry does not say */
+- (MTLDeviceLocation)location { return MTLDeviceLocationSlot; }
+static uint64_t nvg_pcie_rate(uint64_t rid)
+{
+    if (!rid) return 0;
+    io_registry_entry_t e = IOServiceGetMatchingService(kIOMainPortDefault, IORegistryEntryIDMatching(rid));
+    uint64_t rate = 0;
+    for (int up = 0; e && up < 8 && !rate; up++) {
+        CFTypeRef v = IORegistryEntryCreateCFProperty(e, CFSTR("IOPCIExpressLinkStatus"), kCFAllocatorDefault, 0);
+        if (v && CFGetTypeID(v) == CFNumberGetTypeID()) {
+            uint32_t st = 0;
+            CFNumberGetValue((CFNumberRef)v, kCFNumberSInt32Type, &st);
+            static const uint64_t lane[7] = { 0, 250000000ull, 500000000ull, 984615384ull, 1969230769ull, 3938461538ull, 7876923077ull };
+            const uint32_t speed = st & 0xf, width = (st >> 4) & 0x3f;
+            if (speed && speed < 7 && width) rate = lane[speed] * width;
+        }
+        if (v) CFRelease(v);
+        io_registry_entry_t parent = 0;
+        if (IORegistryEntryGetParentEntry(e, kIOServicePlane, &parent) != KERN_SUCCESS) parent = 0;
+        IOObjectRelease(e);
+        e = parent;
+    }
+    if (e) IOObjectRelease(e);
+    return rate;
+}
+- (uint64_t)maxTransferRate
+{
+    static uint64_t rate;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ rate = nvg_pcie_rate(self.registryID); });
+    return rate;
+}
 - (BOOL)hasUnifiedMemory { return NO; }
 - (BOOL)isLowPower { return NO; }
 - (BOOL)isHeadless { return NO; }
