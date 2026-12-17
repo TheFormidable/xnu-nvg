@@ -116,5 +116,22 @@ if run rowAsyncCopy AIR-011; then
         ok "AIR-011 simdgroup async_copy 1d/2d (clamp to zero / edge), wait, null events: $(tail -1 "$t/acopy.out")"
     else no "AIR-011 async_copy: $(tail -3 "$t/acopy.out" 2>/dev/null)"; fi
 fi
+if run rowStructVec C-061; then
+    # the float3 of a scalar array keeps its 4-byte alignment (a 16-byte vector access would read the wrong bytes)
+    grep -q 'load <3 x float>, ptr addrspace(1) .*, align 4$' "$t/rowStructVec.ll" && ok "C-061 float3 from a struct's float array: one load, align 4" || \
+        no "C-061 the float3 load lost its 4-byte alignment"
+fi
+if run rowTgScalar C-064; then
+    # on the CPU (ulp/cpu_exec.py): scalar indexing of a float4 threadgroup array, pointer comparisons by offset
+    if "$A" "$F" --entry rowTgScalar -o "$t/rowTgScalar.bc" --local-size 16,1,1 --link-auto > /dev/null 2>&1 && \
+       python3 -I "$R/ulp/cpu_exec.py" "$t/rowTgScalar.bc" rowTgScalar "$t/rowTgScalar.o" && \
+       clang-18 -O1 -o "$t/tg" "$R/air2nvvm/fixtures/metal-src/air_rows_tg.c" "$t/rowTgScalar.o" && "$t/tg" > "$t/tg.out"; then
+        ok "C-064 threadgroup float4 array indexed as scalars, select of pointers compared: $(tail -1 "$t/tg.out")"
+    else no "C-064 threadgroup scalar indexing / pointer compare: $(tail -3 "$t/tg.out" 2>/dev/null)"; fi
+fi
+if run rowTgAtomicNoIndex C-087; then
+    grep -q 'nv.glv.atomic_p3_i' "$t/rowTgAtomicNoIndex.ll" && ok "C-087 atomic on threadgroup atomic_int a[1] with no index" || \
+        no "C-087 the atomic on a[1] is not a threadgroup atomic"
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]
