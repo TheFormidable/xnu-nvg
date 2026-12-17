@@ -328,23 +328,25 @@ int main(int argc, char **argv)
                     check(!bad, [NSString stringWithFormat:@"dylib %s: %u wrong", wn, bad]);
                 }
             }
-            /* refused-capture (auditoría causa 3): the same function without its preloaded library is refused by the
-             * translator; NVGMetal keeps that stage for replay in NVG_REFUSED_DIR (one .job + .air) */
+            /* refused-capture (auditoría causa 3): a kernel the translator refuses (a write to a texturecube_array, "not
+             * measured yet" in air2nvvm; change the probe when that is measured); NVGMetal keeps that stage for replay in
+             * NVG_REFUSED_DIR (one .job + .air) */
             const char *rdir = getenv("NVG_REFUSED_DIR");
-            if (dl2 && rdir && *rdir && strcmp(rdir, "0")) {
-                MTLCompileOptions *uo = [MTLCompileOptions new];
-                uo.libraries = @[ dl2 ];
-                id<MTLLibrary> ul = [d newLibraryWithSource:user options:uo error:&err];
-                id<MTLFunction> uf = ul ? [ul newFunctionWithName:@"probe_dyn"] : nil;
+            if (rdir && *rdir && strcmp(rdir, "0")) {
+                NSString *rs = @"#include <metal_stdlib>\nusing namespace metal;\n"
+                                "kernel void probe_refuse(texturecube_array<float, access::write> t [[texture(0)]], uint2 p [[thread_position_in_grid]])"
+                                " { t.write(float4(1.0), p, 0, 0); }\n";
+                id<MTLLibrary> rl = [d newLibraryWithSource:rs options:nil error:&err];
+                id<MTLFunction> rf = rl ? [rl newFunctionWithName:@"probe_refuse"] : nil;
+                if (!rf) printf("refused-capture: source %s\n", err.localizedDescription.UTF8String);
                 NSArray *before = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:@(rdir) error:nil] ?: @[];
-                MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
-                cd.computeFunction = uf;
-                id<MTLComputePipelineState> pr = uf ? [d newComputePipelineStateWithDescriptor:cd options:MTLPipelineOptionNone reflection:NULL error:&err] : nil;
+                id<MTLComputePipelineState> pr = rf ? [d newComputePipelineStateWithFunction:rf error:&err] : nil;
+                if (rf && !pr) printf("refused-capture: refused: %s\n", err.localizedDescription.UTF8String);
                 NSArray *after = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:@(rdir) error:nil] ?: @[];
                 unsigned jobs = 0, airs = 0;
                 for (NSString *f in after) if (![before containsObject:f]) { jobs += [f hasSuffix:@".job"]; airs += [f hasSuffix:@".air"]; }
                 printf("refused-capture: pipeline %s; new records %u .job %u .air\n", pr ? "made (want refused)" : "refused", jobs, airs);
-                check(uf && !pr && jobs == 1 && airs == 1, [NSString stringWithFormat:@"refused-capture: %u .job %u .air", jobs, airs]);
+                check(rf && !pr && jobs == 1 && airs == 1, [NSString stringWithFormat:@"refused-capture: %u .job %u .air", jobs, airs]);
             }
         }
         {   /* cube-write: a storage cube written by faces (texturecube::write(color, uint2, face)), read back face by face */
