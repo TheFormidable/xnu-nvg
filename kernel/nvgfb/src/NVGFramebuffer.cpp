@@ -32,6 +32,7 @@
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
 #include "nvgfb_dtrot.h"
+#include "nvgfb_once.h"
 #include <libkern/OSByteOrder.h>
 /* IOGraphicsTypesPrivate.h: a detailed timing carries its mode id in its first word (detailedTimingModeID, named
  * __reservedA[0] in the public header); read by offset so either spelling of the SDK builds */
@@ -111,6 +112,12 @@ class NVGFramebuffer : public IOFramebuffer {
      * call; once fStopping is set the calls return without touching KAPI or IOFramebuffer. */
     void kick(thread_call_t c) { if (fStopping || !c) return; retain(); if (thread_call_enter(c)) release(); }
     void uncall(thread_call_t c) { if (c && thread_call_cancel(c)) release(); }
+    /* C-144: the cursor, flip-done and semaphore calls, one scheduled or running at a time (nvgfb_once.h). A request
+     * while one runs makes it run once more when it ends, so the last position, flip or semaphore is never lost; a
+     * source faster than the gate drains never parks more than one thread of the group. */
+    volatile uint32_t fCurOnce = 0, fFlipOnce = 0, fSemOnce = 0;
+    void kickOnce(thread_call_t c, volatile uint32_t *s) { if (nvgfb_once_arm(s)) kick(c); }
+    void againOnce(thread_call_t c, volatile uint32_t *s) { if (nvgfb_once_end(s)) kick(c); }
     volatile UInt32 fSemPending = 0;                /* bit i: display semaphore i to release (F3) */
     volatile SInt32 fFlipEvents = 0;                /* FLIP_OCCURRED on our head's primary layer, not yet consumed */
     volatile SInt32 fHead = -1;                     /* head being driven, read by the callbacks */
@@ -690,7 +697,7 @@ void NVGFramebuffer::kapiEvent(const struct NvKmsKapiEvent *e)
     case NVKMS_EVENT_TYPE_FLIP_OCCURRED:
         if ((SInt32)e->u.flipOccurred.head == fb->fHead && e->u.flipOccurred.layer == NVKMS_KAPI_LAYER_PRIMARY_IDX) {
             OSIncrementAtomic(&fb->fFlipEvents);
-            fb->kick(fb->fFlipCall);
+            fb->kickOnce(fb->fFlipCall, &fb->fFlipOnce);
         }
         break;
     case NVKMS_EVENT_TYPE_DPY_CHANGED:
@@ -813,7 +820,9 @@ void NVGFramebuffer::hotplugFire(thread_call_param_t p, thread_call_param_t)
 void NVGFramebuffer::flipFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    nvgfb_once_begin(&fb->fFlipOnce);
     if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gFlipDone);
+    fb->againOnce(fb->fFlipCall, &fb->fFlipOnce);
     fb->release();
 }
 
@@ -959,13 +968,15 @@ void NVGFramebuffer::semDefer(void *ctx, NvU32 sem_index)
     NVGFramebuffer *fb = (NVGFramebuffer *)ctx;   /* NVKMS semaphore-surface callback context: no KAPI here */
     OSIncrementAtomic64(&fb->fSemCallbacks);
     if (sem_index < 32) OSBitOrAtomic(1u << sem_index, &fb->fSemPending);
-    fb->kick(fb->fSemCall);
+    fb->kickOnce(fb->fSemCall, &fb->fSemOnce);
 }
 
 void NVGFramebuffer::semFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    nvgfb_once_begin(&fb->fSemOnce);
     if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gSem);
+    fb->againOnce(fb->fSemCall, &fb->fSemOnce);
     fb->release();
 }
 
@@ -2116,7 +2127,7 @@ IOReturn NVGFramebuffer::setCursorState(SInt32 x, SInt32 y, bool visible)
     const bool same = x == fCurX && y == fCurY && visible == fCurVis && fCurSent;
     fCurX = x; fCurY = y; fCurVis = visible; fCurSent = false;
     IOSimpleLockUnlockEnableInterrupt(fCurLock, st);
-    if (!same) kick(fCurCall);
+    if (!same) kickOnce(fCurCall, &fCurOnce);
     return kIOReturnSuccess;
 }
 
@@ -2140,7 +2151,9 @@ IOReturn NVGFramebuffer::gCursor(OSObject *o, void *, void *, void *, void *)
 void NVGFramebuffer::curFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *me = (NVGFramebuffer *)p;
+    nvgfb_once_begin(&me->fCurOnce);
     if (!me->fStopping && me->fGate) me->fGate->runAction(gCursor);
+    me->againOnce(me->fCurCall, &me->fCurOnce);
     me->release();   /* the retain kick() took */
 }
 
