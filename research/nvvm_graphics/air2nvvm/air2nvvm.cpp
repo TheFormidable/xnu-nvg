@@ -26,6 +26,7 @@
 #include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstIterator.h"
+#include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/Intrinsics.h"
 #include "llvm/IR/LLVMContext.h"
@@ -888,6 +889,17 @@ struct Lower {
       t.selT = &texOf(si->getTrueValue(), what, fn, true); t.selF = &texOf(si->getFalseValue(), what, fn, true);
       return selInfo[si] = t;
     }
+    // a texture picked by a condition or by an index into an array<texture, n> argument (C-112): each arm's handle,
+    // selected; the arms must be the same kind of texture
+    if (auto *si = dyn_cast<SelectInst>(v); si && !sampler) {
+      auto it = selInfo.find(si);
+      if (it != selInfo.end()) return it->second;
+      TexInfo &a = texOf(si->getTrueValue(), what, fn), &b = texOf(si->getFalseValue(), what, fn);
+      if (a.dim != b.dim || a.comp != b.comp || a.depth != b.depth || a.storage != b.storage || a.null || b.null)
+        fail("resource", "a texture selected between textures of different types");
+      TexInfo t = a; t.sel = si; t.selT = &a; t.selF = &b; t.dyn = nullptr; t.handleGlobal = nullptr;
+      return selInfo[si] = t;
+    }
     // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
     // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
     // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
@@ -1123,7 +1135,8 @@ struct Lower {
                    {B.getInt64(0xd40 | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l, v});
       return nullptr;
     }
-    if (name.starts_with("air.read_texture_")) {
+    // depth2d[_array|_ms|_ms_array]::read is a texel read like a texture's (one component, {float, i8})
+    if (name.starts_with("air.read_texture_") || name.starts_with("air.read_depth_")) {
       // a handle an argument buffer holds is read through the heap of sampled images when the call's access (its last
       // operand: 0 sample, 1 read, 2 write, 3 read_write) says the texture is not a storage one (probe_bindless)
       auto *acc = dyn_cast<ConstantInt>(arg(n - 1));
@@ -1170,7 +1183,9 @@ struct Lower {
                               {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, B.getInt1(name.starts_with("air.calculate_clamped_lod_"))});
       return ci->getType()->isFloatTy() ? r : B.CreateFPCast(r, ci->getType());
     }
-    bool compare = name.starts_with("air.sample_compare_"), gather = name.starts_with("air.gather_");
+    // gather_compare_depth_*(texture, sampler, [i32,] coord, [layer,] reference, [offset,] ...): the four comparisons
+    // of the footprint, NVIDIA's tex.gather.compare (as textureGather of a shadow sampler)
+    bool compare = name.starts_with("air.sample_compare_") || name.starts_with("air.gather_compare_"), gather = name.starts_with("air.gather_");
     if (name.starts_with("air.sample_texture_") || name.starts_with("air.sample_depth_") || compare ||
         name.starts_with("air.gather_texture_") || name.starts_with("air.gather_depth_")) {
       TexInfo &t = texOf(arg(0), "sample", name); TexInfo &s = texOf(arg(1), "sampler", "", true);
@@ -1794,6 +1809,32 @@ struct Lower {
     if (base == "sin") return trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32");
     if (base == "cos") return trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32");
     if (base == "tan") return B.CreateFDiv(trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32"), trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32"));
+    // sincos(x, thread T &c) (air.sincos / air.fast_sincos, CoreImage's ci_stdlib): returns sin(x) and stores cos(x)
+    // through the pointer. Precise (and half) take the library's one-reduction __mm_sincos_p per element; fast float
+    // keeps what fast sin and cos get (table 8.2)
+    if (base == "sincos") {
+      Type *st = t->getScalarType();
+      Value *sv, *cv;
+      if (X.metalMath && (!fast || st->isHalfTy()) && (st->isFloatTy() || st->isHalfTy()) && !X.mathKeep.count("sin") && !X.mathKeep.count("cos")) {
+        auto *vt = dyn_cast<FixedVectorType>(t);
+        unsigned k = vt ? vt->getNumElements() : 1;
+        auto *v2 = FixedVectorType::get(B.getFloatTy(), 2);
+        FunctionCallee f = X.decl("__mm_sincos_p", v2, {B.getFloatTy()}, true);
+        sv = vt ? (Value *)UndefValue::get(t) : nullptr; cv = sv;
+        for (unsigned i = 0; i < k; ++i) {
+          Value *e = vt ? B.CreateExtractElement(a(0), i) : a(0);
+          if (st->isHalfTy()) e = B.CreateFPExt(e, B.getFloatTy());
+          Value *both = B.CreateCall(f, {e});
+          Value *si = B.CreateExtractElement(both, uint64_t(0)), *co = B.CreateExtractElement(both, 1);
+          if (st->isHalfTy()) { si = B.CreateFPTrunc(si, st); co = B.CreateFPTrunc(co, st); }
+          sv = vt ? B.CreateInsertElement(sv, si, i) : si; cv = vt ? B.CreateInsertElement(cv, co, i) : co;
+        }
+      } else {
+        sv = trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32"); cv = trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32");
+      }
+      B.CreateStore(cv, a(1));
+      return sv;
+    }
     // half log2: NVIDIA's 620.70.06 compiler traps (SIGILL in _nv002nvvm) on llvm.log2.f16 in a fragment shader
     // (QuartzCore's variable_blur_frag_lph and glass_background*_lph; the same NVVM with llvm.log2.f32 between an
     // fpext and an fptrunc compiles). Its own GLSL lowering of a float16_t log2 is llvm.nvvm.lg2.approx.f16; the float
@@ -1887,9 +1928,11 @@ struct Lower {
       for (unsigned i = 1; i < k; ++i) r = B.CreateFAdd(r, B.CreateExtractElement(m, i));
       return r;
     }
-    if (base == "length") {
-      if (!a(0)->getType()->isVectorTy()) return un(Intrinsic::fabs);
-      Value *m = B.CreateFMul(a(0), a(0)); unsigned k = cast<FixedVectorType>(a(0)->getType())->getNumElements();
+    // distance(a, b) is length(a - b), the same lowering (MSL 6.9); a scalar's is |a - b|
+    if (base == "length" || base == "distance") {
+      Value *v = base == "distance" ? B.CreateFSub(a(0), a(1)) : a(0);
+      if (!v->getType()->isVectorTy()) return B.CreateUnaryIntrinsic(Intrinsic::fabs, v);
+      Value *m = B.CreateFMul(v, v); unsigned k = cast<FixedVectorType>(v->getType())->getNumElements();
       Value *r = B.CreateExtractElement(m, uint64_t(0));
       for (unsigned i = 1; i < k; ++i) r = B.CreateFAdd(r, B.CreateExtractElement(m, i));
       return B.CreateUnaryIntrinsic(Intrinsic::sqrt, r);
@@ -2129,7 +2172,21 @@ struct Lower {
   // nullptr: lowered and erased (void); otherwise the replacement
   void call(CallInst *ci) {
     Function *f = ci->getCalledFunction();
-    if (!f) fail("legalization", "indirect call (visible functions need linking)");
+    if (!f) {
+      // an empty inline asm (ANGLE's optimization barrier, asm volatile("" ::: "memory") or asm("" : "+r"(x))): no
+      // instruction to run; a value it returns is its tied operand, unchanged
+      if (auto *ia = dyn_cast<InlineAsm>(ci->getCalledOperand()); ia && StringRef(ia->getAsmString()).trim().empty()) {
+        Value *r = nullptr;
+        if (!ci->getType()->isVoidTy()) {
+          for (Value *op : ci->args()) if (op->getType() == ci->getType()) { r = op; break; }
+          if (!r) fail("legalization", "an empty inline asm whose result is none of its operands");
+          ci->replaceAllUsesWith(r);
+        }
+        ci->eraseFromParent();
+        return;
+      }
+      fail("legalization", ci->isInlineAsm() ? "inline asm that is not empty" : "indirect call (visible functions need linking)");
+    }
     StringRef n = f->getName();
     if (!n.starts_with("air.")) return;
     B.SetInsertPoint(ci);
@@ -2267,6 +2324,12 @@ struct Lower {
                n.starts_with("air.fence_texture_") || (n.starts_with("air.atomic_") && n.contains("_texture_")))
       r = texture(ci, n);
     else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
+    else if (n.starts_with("air.map_screen_to_physical_coordinates") || n.starts_with("air.map_physical_to_screen_coordinates")) {
+      // rasterization rate maps: the device has none (newRasterizationRateMapWithDescriptor: returns nil), so a decoder
+      // only ever sees the identity mapping: the coordinate operand (the one of the result's type), unchanged
+      for (Value *op : ci->args()) if (op->getType() == ci->getType()) { r = op; break; }
+      if (!r) fail("intrinsic", n.str() + " without a coordinate operand of its result's type");
+    }
     else if (n.ends_with("_mesh") || n.contains("_mesh.")) mesh(ci, n);
     else if (n.starts_with("air.pack.") || n.starts_with("air.unpack.")) r = pack(ci, n);
     else if (n.starts_with("air.load.device_coherent.") || n.starts_with("air.load.system_coherent.")) {
@@ -4112,14 +4175,40 @@ static int run(int argc, const char *const *argv, Io *io) {
         v = ConstantPointerNull::get(cast<PointerType>(ty));
         X.notes.push_back("intersection function table argument: only accepted when intersect() does not use it");
       } else if (kind == "air.texture") {
-        TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
+        std::string tn = afterStr(n, "air.arg_type_name");
         int tloc = (int)after(n, "air.location_index");
         if (tloc < 0) fail("metadata", "texture without a constant location_index");
-        t.slot = tloc;
-        if (has(n, "air.write") || has(n, "air.read_write")) t.storage = true;
-        if (X.texHeap && !t.storage) t.heap = true;
-        else t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
-        X.resById[nextId] = t; v = X.placeholderFor(nextId++, ty);
+        int64_t cnt = 1;   // array<texture2d<T>, n>: air.location_index L n, the textures of slots L..L+n-1
+        for (unsigned q = 0; q + 2 < n->getNumOperands(); ++q)
+          if (mdstr(n->getOperand(q)) == "air.location_index") { int64_t c; if (intValue(n->getOperand(q + 2), c)) cnt = c; }
+        if (StringRef(tn).starts_with("array<")) {   // "array<texture2d<float, sample>, 4>": the element type
+          std::string in = tn.substr(6);
+          size_t cut = in.rfind(',');
+          tn = cut == std::string::npos ? in : in.substr(0, cut);
+        }
+        auto one = [&](unsigned slot) {
+          TexInfo t = parseTexType(tn);
+          t.slot = slot;
+          if (has(n, "air.write") || has(n, "air.read_write")) t.storage = true;
+          if (X.texHeap && !t.storage) t.heap = true;
+          else t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
+          X.resById[nextId] = t;
+          return nextId++;
+        };
+        if (cnt > 1 || (ty->isPointerTy() && cast<PointerType>(ty)->getAddressSpace() == 0)) {
+          // an array of textures (passed byval, as array<sampler, n>): an array of their handles the function indexes;
+          // each load of an entry becomes the selection of its texture by the index (C-112)
+          Type *et = PointerType::get(C, 1);
+          auto *A = B.CreateAlloca(ArrayType::get(et, (uint64_t)cnt), nullptr, "nvmtl.texarr");
+          std::vector<Value *> el;
+          for (int64_t k = 0; k < cnt; ++k) {
+            Value *ph = X.placeholderFor(one((unsigned)(tloc + k)), et);
+            B.CreateStore(ph, B.CreateConstInBoundsGEP2_64(A->getAllocatedType(), A, 0, (uint64_t)k));
+            el.push_back(ph);
+          }
+          X.smpArrays.push_back({A, el});
+          v = A;
+        } else v = X.placeholderFor(one((unsigned)tloc), ty);
       } else if (kind == "air.sampler") {
         int sloc = (int)after(n, "air.location_index");
         if (sloc < 0) fail("metadata", "sampler without a constant location_index");
@@ -4755,6 +4844,7 @@ static int run(int argc, const char *const *argv, Io *io) {
               IRBuilder<> lb(li);
               Value *r = el.back();
               if (!idx) r = el[0];
+              else if (auto *ki = dyn_cast<ConstantInt>(idx); ki && ki->getZExtValue() < el.size()) r = el[ki->getZExtValue()];
               else for (size_t k = el.size() - 1; k-- > 0;)
                 r = lb.CreateSelect(lb.CreateICmpEQ(idx, ConstantInt::get(idx->getType(), k)), el[k], r);
               if (r->getType() != li->getType()) r = lb.CreatePointerCast(r, li->getType());

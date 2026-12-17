@@ -26,9 +26,10 @@ if run rowSincos AIR-006; then
 fi
 if run rowDistance AIR-007; then
     has rowDistance '@air\.' && no "AIR-007 rowDistance: an air.* call is left" || ok "AIR-007 distance (+fast, half) translated"
-    # distance(a, b) - length(a - b) is the same expression on the same operands: it folds to 0, so the result is
-    # fast_distance + half distance only (no fsub of two square roots)
-    has rowDistance 'fsub float %.*, %' && no "AIR-007 distance(a,b) is not length(a-b)" || ok "AIR-007 distance(a,b) = length(a-b)"
+    # distance(a, b) is length(a - b): the difference of the operands, then the square root of its dot with itself
+    # (4 square roots: distance, length, fast distance, half distance)
+    [ "$(cnt rowDistance 'call [fast ]*[a-z]* @llvm.sqrt')" -eq 4 ] && has rowDistance 'fsub <3 x float> %a' && \
+        ok "AIR-007 distance(a,b) = length(a-b)" || no "AIR-007 distance(a,b) is not length(a-b)"
 fi
 if run rowRateMap AIR-001; then
     python3 -I - "$t/rowRateMap.ll" <<'PY' && ok "AIR-001 map_*_coordinates return their input" || no "AIR-001 the coordinate is not stored unchanged"
