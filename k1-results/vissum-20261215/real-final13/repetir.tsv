@@ -1,0 +1,2 @@
+clave	etapa	resultado	motivo en la app	motivo ahora
+a559a6ab0cc892369b7bc66ac611f0116b5e41ac797d4235e7f6a33ebd5fcd0e	reflection	FAIL	[unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have	air2nvvm: [unsupported] argument kind air.imageblock: imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have
