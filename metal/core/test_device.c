@@ -154,6 +154,26 @@ static void device_tests(struct nvg_device *d)
     CHECK(o[1000] == 0);                                   /* nothing past the grid */
     CHECK(nvg_kernel_variant_count(k) == 2 && bc.builds == 2);
 
+    /* 1b. C-066: setBuffer:offset: with an offset below every descriptor alignment (4 bytes, one element): the kernel's
+     * writes land from that byte on, nothing rounded down, the word before it untouched */
+    {
+        memset(out->contents, 0xee, 4096 * 4);
+        c = nvg_cmd_create(d, q);
+        nvg_compute_begin(c);
+        nvg_compute_set_kernel(c, k);
+        nvg_compute_set_buffer(c, 0, in, 0);
+        nvg_compute_set_buffer(c, 1, out, 4);
+        CHECK(nvg_compute_set_bytes(c, 2, ma, sizeof ma) == 0);
+        nvg_compute_set_buffer(c, 3, info, 0);
+        uint32_t t1b[3] = { 100, 1, 1 };
+        CHECK(nvg_compute_dispatch_threads(c, t1b, g1) == 0);
+        nvg_compute_end(c);
+        run(d, q, c);
+        int at = o[0] == 0xeeeeeeeeu && o[101] == 0xeeeeeeeeu;
+        for (uint32_t i = 0; i < 100; i++) at &= o[1 + i] == src[i] * 3 + 5;
+        CHECK(at);
+    }
+
     /* 2. a 2D grid 37 x 23 with 8 x 4 groups (four regions), then dispatchThreadgroups on the same buffers */
     memset(out->contents, 0, 4096 * 4);
     c = nvg_cmd_create(d, q);
