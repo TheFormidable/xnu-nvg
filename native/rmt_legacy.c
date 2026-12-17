@@ -11,7 +11,8 @@
  *   selector 8  forget a mapping token        clientMemoryForType(token): map RM memory into the process
  *
  * Rules: no escape outside rmt_ioctls[] (exact size, or a whole number of elements for card info) reaches the kernel;
- * errors are positive Linux errno; nothing runs as root; no operation is emulated when the kernel lacks it. */
+ * errors are positive Linux errno; nothing runs as root but Apple's platform processes (nvg_root.h, B6); no operation is emulated when the kernel lacks it. */
+#include "nvg_root.h"
 #include "../include/rmt_abi.h"
 #include <errno.h>
 #include <string.h>
@@ -46,7 +47,7 @@ static int note(void *ctx, kern_return_t kr, int rc) {
 
 static int legacy_open(void *ctx, int device, uintptr_t *conn) {
     if (!conn || (device != 0 && device != 1)) return EINVAL;
-    if (geteuid() == 0) return EACCES;
+    if (nvg_root_refused()) return EACCES;
     io_iterator_t it = IO_OBJECT_NULL;
     kern_return_t kr = IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("NVRM"), &it);
     if (kr != KERN_SUCCESS) return note(ctx, kr, ENODEV);

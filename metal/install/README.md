@@ -119,5 +119,5 @@ deja el bundle legible por todos y `nvgb_verify` lo exige.
 - WindowServer es un proceso con hardened runtime. Cargar un bundle con firma ad hoc y mapear el cierre ELF como
   ejecutable (el cargador en proceso) depende de la política de firma de este sistema (AMFI, SIP). En MetalTest ya funciona
   porque no tiene hardened runtime. Para WindowServer hay que medirlo en F4, y no se anuncia hasta entonces.
-- El cargador se niega a alojar el cierre como root (`nvg_loader.c`). WindowServer corre como `_windowserver`, así que no
-  le afecta. Un proceso root que pida Metal recibirá el rechazo con su motivo.
+- El cargador aloja el cierre como root solo en procesos de plataforma de Apple (`native/nvg_root.h`, B6: loginwindow).
+  WindowServer corre como `_windowserver`. Cualquier otro proceso root recibe el rechazo con su motivo.

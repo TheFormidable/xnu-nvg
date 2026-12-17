@@ -1,5 +1,6 @@
 /* Integrated, explicitly activated capability and version-query backend.
  * No IOKit operations at library load. Control and device clients; no arbitrary RM escapes. */
+#include "nvg_root.h"
 #include "nvrm_backend.h"
 #include "vfd.h"
 #include "blackwell_packet.h"
@@ -50,7 +51,7 @@ static void record(unsigned operation,int ok,uint32_t status){
     pthread_mutex_unlock(&diagnostic);
 }
 static int open_type(unsigned type,uintptr_t *out){
-    if(geteuid()==0){record(0,0,0);return 13;}
+    if(nvg_root_refused()){record(0,0,0);return 13;}
     struct rmt_io_ctx f={0};
     int rc=rmt->open(&f,(int)type,out);
     if(rc){record(0,0,f.status);return rc==ENODEV?19:13;}
@@ -128,7 +129,7 @@ static int native_surf_share(void *ctx,uintptr_t cookie,uint32_t escape,struct n
  * mapping descriptor or user address. RM decides access and heap size. */
 static int native_legacy_local(void *ctx,uintptr_t cookie,struct nvg_linux_alloc_mem *arg){
     (void)ctx;
-    if(geteuid()==0||arg->cls!=NVG_RM_LEGACY_LOCAL_USER||arg->flags!=0x10000u||
+    if(nvg_root_refused()||arg->cls!=NVG_RM_LEGACY_LOCAL_USER||arg->flags!=0x10000u||
        arg->fd!=-1||arg->memory||arg->limit!=UINT64_C(0xffffffff))return 95;
     struct nvg_linux_alloc_mem response={.status=UINT32_MAX};
     if(rm_escape(cookie,NVG_ESC_ALLOC_MEMORY_FD,arg,&response,sizeof(response)))return 5;
@@ -748,7 +749,7 @@ static int native_event_wait(void *ctx,uintptr_t cookie,uint32_t seen,uint32_t u
     *out=(uint64_t)count|((uint64_t)reason<<32);return 0;
 }
 static int start_backend(int registration,int roots){
-    if(geteuid()==0)return 13;
+    if(nvg_root_refused())return 13;
     pthread_mutex_lock(&lifecycle);
     int rc=16;
     if(!active){

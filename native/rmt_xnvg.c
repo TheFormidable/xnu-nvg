@@ -20,6 +20,7 @@
  *
  * Rules as legacy-v0: no escape outside rmt_ioctls[] reaches the kernel; errors are positive Linux errno; nothing runs
  * as root; nothing is emulated when the kernel lacks it (surface share and fences stay NULL). */
+#include "nvg_root.h"
 #include <stdlib.h>
 #include "../include/rmt_abi.h"
 #include <errno.h>
@@ -142,7 +143,7 @@ int rmt_xnvg_present(void) { return rmt_xnvg_service_count() == 1; }
 
 static int xnvg_open(void *ctx, int device, uintptr_t *conn) {
     if (!conn || (device != 0 && device != 1)) return EINVAL;
-    if (geteuid() == 0) return EACCES;
+    if (nvg_root_refused()) return EACCES;
     io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("XnuNvgRM"));
     if (!svc) return ENODEV;
     if (!rmt_xnvg_present()) { IOObjectRelease(svc); return ENODEV; }   /* exactly one GPU service */
