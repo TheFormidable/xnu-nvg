@@ -1,0 +1,40 @@
+device NVIDIA GeForce RTX 5050 on NVGAccelerator, max threads per group 1024
+pipeline probe_fill   ok 105.9 ms max 1024 static tg 0
+pipeline probe_copy   ok 10.4 ms max 1024 static tg 0
+pipeline probe_shared ok 12.2 ms max 64 static tg 256
+fill4096 status 4 0.116 ms
+fill4096 4096/4096
+fill1000 status 4 0.117 ms
+fill1000 1000/1000
+untouched 3096/3096
+copy     status 4 0.121 ms
+copy     65536/65536
+shared   status 4 0.071 ms
+shared   4096/4096
+pipeline fc-index     ok
+fc-index status 4 0.124 ms
+fc-index 4096/4096
+pipeline fc-name      ok
+fc-name  status 4 0.078 ms
+fc-name  4096/4096
+pipeline probe_levels ok
+levels: read back 0 wrong, blit 0 wrong (of 340)
+pipeline probe_levels_ab ok
+levels-ab: read back 0 wrong, blit 0 wrong (of 340)
+pipeline probe_stagein ok
+stagein: 0 of 1024 wrong
+pipeline probe_simdmat ok
+simdmat  status 4 0.135 ms
+simdmat: 0 of 64 wrong
+pipeline probe_vft ok (supportsFunctionPointers 1)
+vft: 0 of 300 wrong
+dylib @executable_path/nvgmetal_probe_dylib.metallib
+pipeline probe_dyn linked    ok
+dylib    status 4 0.129 ms
+dylib linked: 0 of 256 wrong
+pipeline probe_dyn preloaded ok
+dylib    status 4 0.062 ms
+dylib preloaded: 0 of 256 wrong
+pipeline probe_cube_write ok
+cube-write: status 4, 0 of 384 wrong
+NVGMETAL_COMPUTE PASS 46/46
