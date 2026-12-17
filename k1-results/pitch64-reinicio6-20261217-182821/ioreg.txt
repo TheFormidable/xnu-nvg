@@ -1,0 +1,5 @@
+    | |   |   | | |   "nvga-pitch-rows" = "driver"
+   92    1 0xffffff8004313000 0x11b7000  0x11b7000  com.theformidable.xnu-nvg.NVGRM (620.70.06) A1083373-FA8F-3167-9ECF-8BF50E6276CC <18 9 7 6 3 1>
+   98    0 0xffffff80054ca000 0x1a8000   0x1a8000   com.theformidable.xnu-nvg.NVGDisplay (620.70.06) D79E7C88-B786-386F-859C-604B9938FF3F <92 7 6 3>
+  117    0 0xffffff7f971de000 0x1d544    0x1d544    com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11) DF90FB3A-9DB2-39A3-A0F8-23939FFF7279 <116 9 7 6 3 1>
+  131    1 0xffffff7f97177000 0x3e0ac    0x3e0ac    com.theformidable.xnu-nvg.NVGAccelerator (0.6.46) E42CD492-A35C-356D-9C36-458F7FDE96D0 <130 125 116 81 18 9 7 6 3 1>

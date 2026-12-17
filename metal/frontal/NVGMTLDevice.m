@@ -459,6 +459,12 @@ static void nvg_crash_regs(void *uc)
 }
 static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
 {
+    /* first, before anything here can block (backtrace_symbols and os_log allocate: a fault inside malloc deadlocks them),
+     * and the handler that was there may never return (No Man's Sky, final13/final20: hung after a SIGSEGV): 20 s later
+     * SIGALRM, unblocked and at its default action, ends the process */
+    signal(SIGALRM, SIG_DFL);
+    sigset_t al; sigemptyset(&al); sigaddset(&al, SIGALRM); pthread_sigmask(SIG_UNBLOCK, &al, NULL);
+    alarm(20);
     void *pcs[64];
     const int n = backtrace(pcs, 64);
     char **sym = backtrace_symbols(pcs, n);
@@ -466,9 +472,6 @@ static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
                  si ? si->si_addr : NULL, getpid(), n);
     for (int i = 0; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: crash: #%{public}d %{public}s", i, sym ? sym[i] : "?");
     nvg_crash_regs(uc);
-    /* the handler that was there may never return (No Man's Sky, final13: its own reporter left the game hung after a
-     * SIGSEGV, 2 of 3 runs): 20 s later SIGALRM, at its default action, ends the process */
-    signal(SIGALRM, SIG_DFL); alarm(20);
     struct sigaction *p = &nvg_prev_sa[sig & 31];
     if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) { p->sa_sigaction(sig, si, uc); return; } }
     else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); return; }
