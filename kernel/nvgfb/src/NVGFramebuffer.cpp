@@ -1274,8 +1274,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
 }
 
 /* As the reference driver's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
- * the screen (framebufferConsoleDisabled hands the firmware console's VRAM back to the RM, and a verbose boot would
- * keep writing into it). Once per boot, on the first light of any head. Given back when that light fails, unless the
+ * the screen (a verbose boot would keep writing into the firmware console, whose VRAM stays reserved: C-161). Once per boot, on the first light of any head. Given back when that light fails, unless the
  * RM had already silenced the console for its BAR1 move (xnvgbar1: D-K41). */
 static volatile UInt32 g_console_quiet;
 
@@ -1360,7 +1359,9 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     fLit = true;
     if (realloc) clearFront();   /* new memory only: through the KAPI kernel mapping (bridge) or the aperture (target) */
     else FBLOG("same scanout buffer: aperture and contents kept");
-    if (fTable.framebufferConsoleDisabled) fTable.framebufferConsoleDisabled(fD->dev);   /* GOP console no longer shown */
+    /* C-161: the firmware console's VRAM stays reserved (no framebufferConsoleDisabled). Given back, the RM hands it to
+     * the next allocation while the platform console can still write through its old address (black, only the cursor);
+     * nvidia-drm gives it back only when its fbdev has removed the firmware framebuffer, which macOS never does. */
     vblankRegister();
     /* Device exports exist before EDID enumeration/modeset. Only signal
      * readiness after a successful mode and the real BAR1 aperture exist. */
