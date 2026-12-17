@@ -4838,7 +4838,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if(!r->legacy_native)NVG_EXTRA_REFUSE(95,"no_legacy_virtual");
         if(arg->vaspace!=r->va_guest)NVG_EXTRA_REFUSE(95,"other_vaspace");
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
-    }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in)&&!gl_phys_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
+    }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in)&&!gl_phys_profile(in)&&!generic_phys_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
     if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in))&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"profile_owner");   /* those profiles only for the client's own memory */
     if(notifier&&(!r->device_native||in->owner!=r->device_guest))NVG_EXTRA_REFUSE(95,"notifier_device");   /* and the notifier only for its own Device */
 #undef NVG_EXTRA_REFUSE
@@ -4870,7 +4870,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
             if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in)||notifier)&&q.data.alloc.size==in->size)
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_client_sysmem_profile(in)||notifier,
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
-            if(!virt&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du)&&   /* 0x410d: Zink's host-visible VIDMEM */
+            /* R8: and any other owned physical allocation that does not say MAP_NOT_REQUIRED: RM/BAR1 decide at NVOS33 */
+            if(!virt&&!r->heaps[k].mapping.native&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du||(generic_phys_heap_profile(in)&&!(in->flags&0x8000u)))&&   /* 0x410d: Zink's host-visible VIDMEM */
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size}};

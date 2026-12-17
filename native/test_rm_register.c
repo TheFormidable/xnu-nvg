@@ -255,6 +255,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x5c0c||a->object==0x5c0d||a->object==0x5c0e||a->object==0x5c0f||a->object==0x5c10){memlocal_frees++;a->status=0;return 0;}
     if(a->object==0x3e3e){assert(a->parent==0x6789);a->status=0;return 0;}   /* X4 sysmem */
     if(a->object==0xbee0a004u){assert(a->parent==0x789a);generic_frees++;a->status=0;return 0;}   /* R3 */
+    if(a->object==0x8e8eu){assert(a->parent==0x6789);a->status=0;return 0;}   /* R8 */
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -403,16 +404,30 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     worker_dma_unbinds++;a->status=0;return 0;
 }
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
+    if(a->data.alloc.memory==0x8e8eu){   /* R8: a physical form no profile lists goes to RM as asked */
+        assert(a->function==2&&!a->vaspace&&a->data.alloc.flags==0x4105u&&a->data.alloc.attr==0x1a800000u&&a->data.alloc.attr2==0x10u&&
+               a->data.alloc.size==0x30000&&a->data.alloc.alignment==0x10000&&!a->data.alloc.type);
+        a->status=0;return 0;
+    }
+    {   /* R8: generic physical requests that are not libcuda's exact forms: RM's own refusal */
+        const struct nvg_heap_alloc *h=&a->data.alloc;
+        int exact=(h->memory==0x5c0e&&h->flags==0xc001&&h->owner==0x1234&&h->attr==0x5a000000u&&!h->attr2&&h->size==0x2900000&&!h->alignment)||
+                  (h->memory==0x5c0f&&h->flags==0xc001&&h->type==13&&h->attr==0x3a000000u&&!h->attr2&&h->size==0x1000)||
+                  (h->memory==0x5c10&&h->flags==0xc001&&h->owner==0x1234&&h->attr==0x3a000000u&&h->attr2==4&&h->size==0x200000&&!h->alignment);
+        if((h->memory==0x5c0e||h->memory==0x5c0f||h->memory==0x5c10)&&!exact){a->status=0x1f;return 0;}
+    }
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.memory==0x9acd){   /* GL-E2: the sparse VA of a buffer over imported memory */
         assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x1002000u&&a->data.alloc.size==0x10000&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
         a->data.alloc.offset=0x17000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d&&a->data.alloc.size==UINT64_C(0x4000000)){
+        if(a->data.alloc.attr2!=8){a->status=0x1f;return 0;}   /* R8: RM's own refusal */
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x1400d||a->data.alloc.flags==0x1c00d){
+        if(a->data.alloc.attr){a->status=0x1f;return 0;}   /* R8: RM's own refusal */
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==3&&
                !a->data.alloc.attr&&a->data.alloc.attr2==4&&!a->data.alloc.range_begin&&
                a->data.alloc.range_end==UINT64_MAX&&
@@ -433,6 +448,7 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                a->data.alloc.size==524288&&a->data.alloc.alignment==512);
         a->data.alloc.memory=0x9ac2;a->data.alloc.offset=0xa000000;a->status=0;return 0;
     }
+    if(a->data.alloc.flags==0x400d&&a->data.alloc.range_end==UINT64_MAX&&a->data.alloc.attr2==5){a->status=0x1f;return 0;}   /* R8: RM's own refusal */
     if(a->data.alloc.flags==0x400d&&a->data.alloc.range_end==UINT64_MAX){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&!a->data.alloc.range_begin);
         assert((a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==8&&a->data.alloc.size==(a->data.alloc.memory==1?131072:262144))||
@@ -447,6 +463,7 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xc10d&&a->data.alloc.range_end==UINT64_MAX){
+        if(a->data.alloc.size!=65536||a->data.alloc.alignment!=65536){a->status=0x1f;return 0;}   /* R8: RM's own refusal */
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.alignment==65536&&a->data.alloc.size==65536);
         a->status=0;return 0;
     }
@@ -465,12 +482,15 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                !a->data.alloc.alignment&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
         a->data.alloc.offset=0;a->data.alloc.attr=0x5a000000u;a->data.alloc.limit=0x28fffff;memlocal_allocs++;a->status=0;return 0;
     }
+    if(a->data.alloc.memory==0x5c0d&&!(a->data.alloc.flags==0x1c101&&a->data.alloc.owner==0x1234&&a->data.alloc.attr==0x18000000u&&!a->data.alloc.attr2&&
+       a->data.alloc.size==0x200000&&a->data.alloc.alignment==0x200000)){a->status=0x1f;return 0;}   /* R8: RM's own refusal of the variants */
     if(a->data.alloc.flags==0x1c101&&a->data.alloc.memory==0x5c0d){   /* libcuda's 2 MiB VIDMEM, class 0x40 */
         assert(!a->vaspace&&a->data.alloc.owner==0x1234&&a->data.alloc.attr==0x18000000u&&!a->data.alloc.attr2&&a->data.alloc.size==0x200000&&
                a->data.alloc.alignment==0x200000&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
         a->data.alloc.offset=0x40000000;a->data.alloc.attr=0x19000000u;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d&&a->data.alloc.memory==0x5c0c){   /* class 0x40 sent as RM's own ALLOC_SIZE */
+        if(a->data.alloc.attr2!=4){a->status=0x1f;return 0;}   /* R8: RM's own refusal */
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&!a->data.alloc.attr&&a->data.alloc.attr2==4&&a->data.alloc.size==0x200000&&
                !a->data.alloc.range_begin&&!a->data.alloc.range_end&&!a->data.alloc.alignment);
         a->data.alloc.offset=0x30000000;a->data.alloc.attr=0x800000u;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
@@ -1642,7 +1662,7 @@ int main(void){
             {
                 struct nvg_heap32 sys4=iph;sys4.data.alloc.memory=2;sys4.data.alloc.attr2=4;sys4.data.alloc.size=1048576;
                 struct nvg_heap32 bad4=sys4;bad4.data.alloc.attr2=5;
-                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad4)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad4)&&bad4.status==0x1f);   /* R8: RM decides, and refuses */
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sys4)&&!sys4.status);
                 struct nvg_rm_free sys4f={.root=a.object,.parent=dc.object,.object=2};
                 assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
@@ -1651,10 +1671,20 @@ int main(void){
                 assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
                 struct nvg_heap32 al64=sys4;al64.data.alloc.flags=0xc10d;al64.data.alloc.size=65536;al64.data.alloc.alignment=65536;
                 struct nvg_heap32 al64bad=al64;al64bad.data.alloc.size=65536+4096;
-                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64bad)==-1&&*e==95);
-                al64bad=al64;al64bad.data.alloc.alignment=4096;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64bad)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64bad)&&al64bad.status==0x1f);   /* R8: RM decides */
+                al64bad=al64;al64bad.data.alloc.alignment=4096;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64bad)&&al64bad.status==0x1f);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64)&&!al64.status);
                 assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
+                {   /* R8: any other owned physical allocation with a provided handle goes to RM, and is mapped and freed like the rest */
+                    struct nvg_heap32 g=sys4;g.data.alloc.memory=0x8e8e;g.data.alloc.flags=0x4105;g.data.alloc.attr=0x1a800000u;g.data.alloc.attr2=0x10;
+                    g.data.alloc.size=0x30000;g.data.alloc.alignment=0x10000;g.data.alloc.range_end=0;
+                    struct nvg_heap32 gv=g;gv.data.alloc.flags|=0x80000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&gv)==-1);   /* VIRTUAL: not physical */
+                    gv=g;gv.data.alloc.offset=0x1000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&gv)==-1);   /* fixed offset */
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&g)&&!g.status);
+                    struct nvg_rm_free gf={.root=a.object,.parent=dc.object,.object=0x8e8e};
+                    assert(!nvg_guest_root_free(c,&gf)&&!gf.status);
+                    puts("RM_WORKER_GENERIC_HEAP_FIXTURE PASS: unlisted physical allocation to RM as asked, VIRTUAL/fixed offset kept out, free");
+                }
                 puts("RM_WORKER_ICD_ALIGNED_64K_FIXTURE PASS: map-not-required 0xc10d 64KiB-aligned profile, size and alignment refusal");
                 puts("RM_WORKER_ICD_SYSMEM_ATTR2_FIXTURE PASS: 0xa2000000/0xa2800000 attr2 4 profiles (1MiB, 16KiB), attr2 5 refused, owned free");
             }
@@ -1831,7 +1861,7 @@ int main(void){
                 /* k 2: libcuda's interop context, the same VIDMEM family with MAP_NOT_REQUIRED (480 KiB observed) */
                 local.data.alloc.flags=k==2?0x1c00d:0x1400d;local.data.alloc.attr2=4;
                 local.data.alloc.size=k==2?0x78000:k?512:524288;local.data.alloc.range_end=UINT64_MAX;
-                if(k==2){struct nvg_heap32 cached=local;cached.data.alloc.attr=0x800000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cached)==-1);}
+                if(k==2){struct nvg_heap32 cached=local;cached.data.alloc.attr=0x800000u;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cached)&&cached.status==0x1f);}   /* R8: RM decides */
                 struct nvg_heap32 bad=local;bad.data.alloc.range_end=UINT64_MAX-1;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&local)&&!local.status);
@@ -1926,7 +1956,7 @@ int main(void){
                 MP_RESET();mp.attr=0x2000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* PCI: class 0x3e */
                 MP_RESET();mp.flags|=0x80000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* VIRTUAL: 0x3e */
                 MP_RESET();mp.range_hi=0x1000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* range without USE_BEGIN_END */
-                MP_RESET();mp.attr2=8;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&!memlocal_allocs);   /* not a known profile */
+                MP_RESET();mp.attr2=8;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&ma.status==0x1f&&!memlocal_allocs);ma.status=0;   /* R8: RM decides */
                 MP_RESET();ma.size=64;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);ma.size=0;
                 ma.flags=1;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);ma.flags=0;
                 ma.parent=sc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&!memlocal_allocs);ma.parent=dc.object;   /* not the device */
@@ -1940,11 +1970,11 @@ int main(void){
                 /* libcuda's own form (k1cuctx3): client-owned 2 MiB VIDMEM, 2 MiB aligned, map not required */
                 #define MP_CUDA() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0x1c101,mp.attr=0x18000000u,mp.size=0x200000,mp.alignment=0x200000)
                 ma.object=0x5c0d;ma.size=0;
-                MP_CUDA();mp.owner=0x474c0000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==1);   /* not its own client */
-                MP_CUDA();mp.size=0x100000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);    /* not whole 2 MiB */
-                MP_CUDA();mp.alignment=0x10000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
-                MP_CUDA();mp.attr2=4;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
-                MP_CUDA();mp.flags=0x1c100;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
+                MP_CUDA();mp.owner=0x474c0000u;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==1);}ma.status=0;   /* R8: RM decides */   /* not its own client */
+                MP_CUDA();mp.size=0x100000;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==1);}ma.status=0;   /* R8: RM decides */    /* not whole 2 MiB */
+                MP_CUDA();mp.alignment=0x10000;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==1);}ma.status=0;   /* R8: RM decides */
+                MP_CUDA();mp.attr2=4;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==1);}ma.status=0;   /* R8: RM decides */
+                MP_CUDA();mp.flags=0x1c100;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==1);}ma.status=0;   /* R8: RM decides */
                 MP_CUDA();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==2&&mp.offset==0x40000000&&mp.attr==0x19000000u);
                 mf.object=0x5c0d;assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&memlocal_frees==2);
                 /* NV01_MEMORY_SYSTEM (0x3e): the same ALLOC_SIZE with LOCATION other than VIDMEM, through the same heap profiles */
@@ -1953,7 +1983,7 @@ int main(void){
                 MP_RESET();mp.attr=0x42000000u;mp.attr2=8;mp.size=0x4000000;mp.flags|=0x80000u;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* VIRTUAL is 0x50a0 */
                 MP_RESET();mp.attr=0x42000000u;mp.attr2=9;mp.size=0x4000000;
-                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* not a known profile: NVG_HEAP_REFUSED names it */
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&ma.status==0x1f);ma.status=0;   /* R8: RM decides */
                 MP_RESET();mp.attr=0x42000000u;mp.attr2=8;mp.size=0x4000000;
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&mp.size==0x4000000);   /* the ICD's PCI heap profile */
                 struct nvg_rm_free sf2={.root=a.object,.parent=dc.object,.object=2};
@@ -1962,36 +1992,36 @@ int main(void){
                 #define MP_SYS() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0xc001,mp.attr=0x5a000000u,mp.size=0x2900000)
                 ma.object=0x5c0e;
                 const unsigned ms=memlocal_allocs,fs=memlocal_frees;
-                MP_SYS();mp.owner=0x474c0000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==ms);   /* not its own client */
-                MP_SYS();mp.size=0x2900800;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms);    /* not whole pages */
-                MP_SYS();mp.attr=0x1a000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms);   /* not write-combined */
-                MP_SYS();mp.alignment=0x200000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms);
-                MP_SYS();mp.attr2=4;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms);
-                MP_SYS();mp.attr=0x58000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==ms);   /* VIDMEM: 0x40's */
+                MP_SYS();mp.owner=0x474c0000u;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms);}ma.status=0;   /* not its own client */
+                MP_SYS();mp.size=0x2900800;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms);}ma.status=0;    /* not whole pages */
+                MP_SYS();mp.attr=0x1a000000u;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms);}ma.status=0;   /* not write-combined */
+                MP_SYS();mp.alignment=0x200000;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms);}ma.status=0;
+                MP_SYS();mp.attr2=4;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms);}ma.status=0;
+                MP_SYS();mp.attr=0x58000000u;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms);}ma.status=0;   /* VIDMEM: 0x40's */
                 MP_SYS();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==ms+1&&mp.limit==0x28fffff);
                 struct nvg_rm_free sf3={.root=a.object,.parent=dc.object,.object=0x5c0e};
                 assert(!nvg_guest_root_free(c,&sf3)&&!sf3.status&&memlocal_frees==fs+1);
                 /* and its notifier page (k1cuctx12): NOTIFIER, CACHED, owned by the Device; RM gets the Device's native handle */
                 #define MP_NOT() (memset(&mp,0,sizeof mp),mp.owner=dc.object,mp.type=13,mp.flags=0xc001,mp.attr=0x3a000000u,mp.size=0x1000)
                 ma.object=0x5c0f;
-                MP_NOT();mp.owner=a.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==ms+1);   /* not its Device */
-                MP_NOT();mp.type=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+1);
-                MP_NOT();mp.type=7;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+1);
-                MP_NOT();mp.size=0x1800;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+1);
-                MP_NOT();mp.size=0x20000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+1);
-                MP_NOT();mp.attr=0x5a000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+1);   /* WC is the other profile */
+                MP_NOT();mp.owner=a.object;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+1);}ma.status=0;   /* not its Device */
+                MP_NOT();mp.type=0;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+1);}ma.status=0;
+                MP_NOT();mp.type=7;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+1);}ma.status=0;
+                MP_NOT();mp.size=0x1800;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+1);}ma.status=0;
+                MP_NOT();mp.size=0x20000;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+1);}ma.status=0;
+                MP_NOT();mp.attr=0x5a000000u;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+1);}ma.status=0;   /* WC is the other profile */
                 MP_NOT();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==ms+2&&mp.limit==0xfff);
                 struct nvg_rm_free nf4={.root=a.object,.parent=dc.object,.object=0x5c0f};
                 assert(!nvg_guest_root_free(c,&nf4)&&!nf4.status&&memlocal_frees==fs+2);
                 /* and its 2 MiB CACHED sysmem (cuc1): client-owned, type 0, attr2 GPU_CACHEABLE_YES */
                 #define MP_CSY() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0xc001,mp.attr=0x3a000000u,mp.attr2=4,mp.size=0x200000)
                 ma.object=0x5c10;
-                MP_CSY();mp.owner=dc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==ms+2);   /* not its own client */
-                MP_CSY();mp.attr2=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);   /* GPU_CACHEABLE_NO */
-                MP_CSY();mp.attr2=8;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
-                MP_CSY();mp.type=7;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
-                MP_CSY();mp.size=0x200800;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
-                MP_CSY();mp.alignment=0x200000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==ms+2);
+                MP_CSY();mp.owner=dc.object;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+2);}ma.status=0;   /* not its own client */
+                MP_CSY();mp.attr2=2;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+2);}ma.status=0;   /* GPU_CACHEABLE_NO */
+                MP_CSY();mp.attr2=8;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+2);}ma.status=0;
+                MP_CSY();mp.type=7;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+2);}ma.status=0;
+                MP_CSY();mp.size=0x200800;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+2);}ma.status=0;
+                MP_CSY();mp.alignment=0x200000;ma.status=0;{int r_=nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma);assert((r_==-1||ma.status==0x1f)&&memlocal_allocs==ms+2);}ma.status=0;
                 MP_CSY();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==ms+3&&mp.limit==0x1fffff);
                 struct nvg_rm_free cf5={.root=a.object,.parent=dc.object,.object=0x5c10};
                 assert(!nvg_guest_root_free(c,&cf5)&&!cf5.status&&memlocal_frees==fs+3);

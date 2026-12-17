@@ -211,6 +211,15 @@ static inline int heap_fixed_va_profile(const struct nvg_heap_alloc *a){
     struct nvg_heap_alloc b=*a;b.flags&=~NVG_NVOS32_FIXED_ADDRESS;b.offset=0;
     return heap_extra_profile(&b)==2;
 }
+/* R8: any other physical allocation under a handle the caller names (MEMORY_HANDLE_PROVIDED), whole, untyped, with no
+ * VA, range, fixed offset or sparse residency: RM picks pages, location, coherency and page size from attr/attr2 and
+ * refuses what it does not allow, as on Linux. The fixed families above stay for what they add (typed images, CUDA's
+ * MAP_FIXED, the notifier owned by the Device). */
+static inline int generic_phys_heap_profile(const struct nvg_heap_alloc *a){
+    const uint32_t never=0x80000u|0x20000u|0x4000000u|0x10u;   /* VIRTUAL, USE_BEGIN_END, SPARSE, FIXED_ADDRESS_ALLOCATE */
+    return (a->flags&0x4000u)&&!(a->flags&never)&&a->memory&&!a->type&&a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&
+           !a->range_begin&&(!a->range_end||a->range_end==UINT64_MAX)&&!a->width&&!a->height;
+}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a)||gl_phys_profile(a))return 1;
     if(cuda_vidmem_profile(a)||cuda_client_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
@@ -227,6 +236,7 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&typed_sparse_attr(a->type,a->attr)&&a->attr2==4&&
        a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 4;
     if(gl_va_profile(a))return 2;
+    if(generic_phys_heap_profile(a))return 1;
     if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
