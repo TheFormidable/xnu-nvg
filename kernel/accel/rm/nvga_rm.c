@@ -23,9 +23,20 @@ _Static_assert(sizeof(nvidia_modeset_rm_ops_t) <= sizeof(((struct nvga_rm *)0)->
 
 static struct nvga_rm_mem *mem_of(struct nvga_rm *rm, uint32_t h)
 {
-    for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++)
+    for (uint32_t i = 0; i < rm->mem_hw; i++)
         if (h && rm->mem[i].handle == h)
             return &rm->mem[i];
+    return 0;
+}
+
+/* a free slot of mem[]: below the high-water mark, else the next one (the mark grows when the slot is filled) */
+static struct nvga_rm_mem *mem_take(struct nvga_rm *rm)
+{
+    for (uint32_t i = 0; i < rm->mem_hw; i++)
+        if (!rm->mem[i].handle)
+            return &rm->mem[i];
+    if (rm->mem_hw < NVGA_RM_MAX_MEM)
+        return &rm->mem[rm->mem_hw++];
     return 0;
 }
 
@@ -34,10 +45,7 @@ static struct nvga_rm_mem *mem_of(struct nvga_rm *rm, uint32_t h)
 static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32_t *rm_memory, uint64_t *granted)
 {
     struct nvga_rm *rm = ctx;
-    struct nvga_rm_mem *slot = mem_of(rm, 0);
-    for (uint32_t i = 0; !slot && i < NVGA_RM_MAX_MEM; i++)
-        if (!rm->mem[i].handle)
-            slot = &rm->mem[i];
+    struct nvga_rm_mem *slot = mem_take(rm);
     if (!slot)
         return NV_ERR_INSUFFICIENT_RESOURCES;
     if (layout != NVGA_LAYOUT_PITCH)
@@ -75,10 +83,7 @@ static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32
  * last handle goes. */
 uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src, uint64_t bytes, uint32_t *handle)
 {
-    struct nvga_rm_mem *slot = 0;
-    for (uint32_t i = 0; !slot && i < NVGA_RM_MAX_MEM; i++)
-        if (!rm->mem[i].handle)
-            slot = &rm->mem[i];
+    struct nvga_rm_mem *slot = mem_take(rm);
     if (!slot)
         return NV_ERR_INSUFFICIENT_RESOURCES;
     nvidia_kernel_rmapi_ops_t d;
@@ -360,11 +365,15 @@ static void sem_release(struct nvga_rm *rm, struct nvga_rm_sem *e)
 
 static struct nvga_rm_sem *sem_slot(struct nvga_rm *rm, uint32_t *slot)
 {
-    for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++)
+    for (uint32_t i = 0; i < rm->sem_hw; i++)
         if (!rm->sem[i].h_surface) {
             *slot = i;
             return &rm->sem[i];
         }
+    if (rm->sem_hw < NVGA_RM_MAX_SEM) {
+        *slot = rm->sem_hw;
+        return &rm->sem[rm->sem_hw++];
+    }
     return 0;
 }
 
@@ -373,7 +382,7 @@ static struct nvga_rm_sem *sem_slot(struct nvga_rm *rm, uint32_t *slot)
  * compared: the writer may free its object and reuse the handle for another surface while a hold still has the old. */
 static struct nvga_rm_sem *sem_same(struct nvga_rm *rm, const struct nvga_rm_sem *e, uint32_t index)
 {
-    for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++) {
+    for (uint32_t i = 0; i < rm->sem_hw; i++) {
         struct nvga_rm_sem *o = &rm->sem[i];
         if (o == e || !o->refs || o->index != index || !o->h_mem)
             continue;
@@ -677,10 +686,10 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
 void nvga_rm_close(struct nvga_rm *rm)
 {
     nvidia_modeset_rm_ops_t *o = nvga_ops_of(rm);
-    for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++)
+    for (uint32_t i = 0; i < rm->sem_hw; i++)
         if (rm->sem[i].h_surface)
             sem_release(rm, &rm->sem[i]);
-    for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++)
+    for (uint32_t i = 0; i < rm->mem_hw; i++)
         if (rm->mem[i].handle)
             be_vram_free(rm, rm->mem[i].handle);
     if (rm->h_client)

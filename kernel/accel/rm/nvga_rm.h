@@ -24,8 +24,8 @@ extern "C" {
 #endif
 
 #define NVGA_RM_CHUNK (16ull << 20)      /* largest BAR1 window one page-on/off step maps */
-#define NVGA_RM_MAX_MEM 1024u            /* video-memory objects NVGA tracks at once      */
-#define NVGA_RM_MAX_SEM 256u             /* semaphore-surface entries referenced at once  */
+#define NVGA_RM_MAX_MEM 8192u            /* video-memory objects NVGA tracks at once: the reference keeps no table, the RM decides; loops stop at mem_hw */
+#define NVGA_RM_MAX_SEM 2048u            /* semaphore-surface entries referenced at once; loops stop at sem_hw */
 
 /* What the kext provides: the IOSurface's system-memory side, and its log. */
 struct nvga_rm_sys {
@@ -123,6 +123,7 @@ struct nvga_rm {
     int gpu_open;
     struct nvga_rm_sys sys;
     struct nvga_rm_mem mem[NVGA_RM_MAX_MEM];
+    uint32_t mem_hw, sem_hw;        /* high-water marks of mem[] and sem[] */
     uint32_t sem_stride, sem_max_off; /* NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT; stride 0: no support */
     struct nvga_rm_sem sem[NVGA_RM_MAX_SEM];
     uint32_t last_status;           /* last RM status, for the log and the caps of the user client */

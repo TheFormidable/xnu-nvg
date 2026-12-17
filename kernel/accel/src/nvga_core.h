@@ -13,8 +13,8 @@
 #include <stdint.h>
 #include "nvga_abi.h"
 
-#define NVGA_MAX_GRANTS 8   /* processes that may hold one plane's video memory at once (WindowServer, app, capture) */
-#define NVGA_MAX_HOLDS  8   /* writers in flight on one plane (frames in flight x queues)                             */
+#define NVGA_MAX_GRANTS 16  /* processes that may hold one plane's video memory at once (WindowServer, app, captures)   */
+#define NVGA_MAX_HOLDS  32  /* writers in flight on one plane: 8 refused command buffers (17-dic); no such count in the reference */
 #define NVGA_MAX_HEADS  4
 #define NVGA_PRESENT_Q  4   /* display pipe transactions queued per head                                               */
 

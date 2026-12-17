@@ -136,7 +136,7 @@ static int hook_lock_ready(void)
 
 static void close_hook_call(nvxnu_file_t *f)
 {
-    NvU32 clients[NVG_RM_MAX_TRACKED_CLIENTS];
+    NvU32 *clients = NULL;   /* 4 KiB: on the heap, not the kernel stack */
     struct nvg_rm_conn_closed ev;
     void *task;
     unsigned int pid;
@@ -148,9 +148,13 @@ static void close_hook_call(nvxnu_file_t *f)
         ev.conn = f->id;
         ev.pid = pid;
         ev.task = task;
-        ev.nclients = nvxnu_file_clients(f, clients, NVG_RM_MAX_TRACKED_CLIENTS);
+        if (os_alloc_mem((void **)&clients, NVG_RM_MAX_TRACKED_CLIENTS * sizeof(NvU32)) != NV_OK)
+            clients = NULL;
+        ev.nclients = clients ? nvxnu_file_clients(f, clients, NVG_RM_MAX_TRACKED_CLIENTS) : 0;
         ev.clients = clients;
         hook_fn(hook_ctx, &ev);
+        if (clients)
+            os_free_mem(clients);
     }
     (void)os_release_semaphore(hook_lock);
 }
@@ -566,7 +570,7 @@ void nvxnu_rmt_cancel_waits(void *conn)
 
 /* --- R5: process mappings (nvidia_mmap_helper) ------------------------------------------------------------------- */
 
-#define NVXNU_MAP_MAX_RANGES 4096u  /* 16 MiB of scattered 4 KiB pages; contiguous runs take one range */
+#define NVXNU_MAP_MAX_RANGES 0x100000u  /* 4 GiB of scattered 4 KiB pages (Linux maps any size); the list is sized to the mapping, contiguous runs take one range */
 
 static int cache_of_nv(NvU32 caching)
 {

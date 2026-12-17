@@ -74,7 +74,7 @@ typedef struct nvxnu_file {
     void               *owner_task;
     NvU32               nclients;
     NvBool              clients_overflow;
-    NvU32               clients[32];   /* NVG_RM_MAX_TRACKED_CLIENTS */
+    NvU32               clients[1024];   /* NVG_RM_MAX_TRACKED_CLIENTS */
 } nvxnu_file_t;
 
 static inline nvxnu_gpu_t *nvxnu_gpu_of(nv_state_t *nv) { return (nvxnu_gpu_t *)nv; }
