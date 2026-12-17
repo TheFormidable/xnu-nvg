@@ -35,6 +35,12 @@ int32_t nvga_gamma_q16(uint32_t fbits);
  * (n < 2, m < 2, max <= min). Values outside [min, max] are clamped. */
 int nvga_gamma_to_u16(const uint32_t *rgb, uint32_t n, uint32_t min_bits, uint32_t max_bits, uint16_t *out, uint32_t m);
 
+/* The brightest value of the table (out[3*m]). A table whose peak is under NVGA_GAMMA_MIN_PEAK (1/16 of full scale) is not
+ * applied: K1 reinicio6 18:29 turned the screen black with one (a garbage range). Night Shift, True Tone, ColorSync and
+ * the brightness fades never go that low; WindowServer's fade to black at log out has its own path (DPMS). */
+#define NVGA_GAMMA_MIN_PEAK 0x1000u
+uint16_t nvga_gamma_peak(const uint16_t *out, uint32_t m);
+
 #ifdef __cplusplus
 }
 #endif
