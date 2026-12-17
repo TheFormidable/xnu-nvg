@@ -84,5 +84,12 @@ if run rowQuadCount AIR-012; then
     # 32 threads (--local-size 32,1,1): (32 + 3) >> 2 = 8 quadgroups, folded or computed from the workgroup size
     grep -q 'store i32 8,\|lshr i32 %.*, 2' "$t/rowQuadCount.ll" && ok "AIR-012 quadgroups_per_threadgroup" || no "AIR-012 quadgroups_per_threadgroup is not ceil(n/4)"
 fi
+if run rowSimdRotate AIR-009; then
+    # every rotate / and_fill is a shfl.idx at a computed lane (and_fill: data and filling, then a select): 4 rotates,
+    # 4 and_fill of a float, one of a half4 (4 lanes x 2), one rotate of a uint
+    if has rowSimdRotate '@air\.'; then no "AIR-009 an air.* call is left"
+    elif [ "$(cnt rowSimdRotate 'call {.*} @llvm.nvvm.shfl.idx.i32p')" -eq 21 ]; then ok "AIR-009 shuffle_rotate_up/down, shuffle_and_fill_up/down (simd, quad)"
+    else no "AIR-009 rotate/and_fill are not shfl.idx at a computed lane"; fi
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]

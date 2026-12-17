@@ -1412,6 +1412,35 @@ struct Lower {
     if (op == "shuffle_xor") return shfl("bfly", arg(0), lane16(arg(1)), c);
     if (op == "shuffle_up") return shfl("up", arg(0), lane16(arg(1)), quad ? 0x1c00 : 0);
     if (op == "shuffle_down") return shfl("down", arg(0), lane16(arg(1)), c);
+    if (op == "shuffle_rotate_down" || op == "shuffle_rotate_up") {
+      // the lane (i ± delta) mod w of this simdgroup (w = 32) or quad (w = 4)
+      Value *lane = X.sreg(12), *d = B.CreateAnd(lane16(arg(1)), B.getInt32(w - 1));
+      Value *in = B.CreateAnd(lane, B.getInt32(w - 1));
+      Value *j = B.CreateAnd(op == "shuffle_rotate_down" ? B.CreateAdd(in, d) : B.CreateSub(in, d), B.getInt32(w - 1));
+      return shfl("idx", arg(0), B.CreateOr(B.CreateAnd(lane, B.getInt32(~(w - 1))), j), 31);
+    }
+    if (op == "shuffle_and_fill_down" || op == "shuffle_and_fill_up") {
+      // (data, filling, delta[, modulo]): the simdgroup (quad) in segments of `modulo` lanes (the whole group when
+      // absent, 0 or wider); lane i of a segment takes data from lane i ± delta of its segment, or, past the segment's
+      // end (down) or before its start (up), filling from the lane delta wraps to
+      Value *lane = X.sreg(12), *d = lane16(arg(2));
+      Value *m = ci->arg_size() > 3 ? lane16(arg(3)) : B.getInt32(w);
+      m = B.CreateSelect(B.CreateOr(B.CreateICmpEQ(m, B.getInt32(0)), B.CreateICmpUGT(m, B.getInt32(w))), B.getInt32(w), m);
+      Value *grp = B.CreateAnd(lane, B.getInt32(~(w - 1))), *in = B.CreateAnd(lane, B.getInt32(w - 1));
+      Value *li = B.CreateURem(in, m), *seg = B.CreateAdd(grp, B.CreateSub(in, li));
+      Value *own, *src;
+      if (op == "shuffle_and_fill_down") {
+        Value *j = B.CreateAdd(li, d);
+        own = B.CreateICmpULT(j, m);
+        src = B.CreateSelect(own, j, B.CreateSub(j, m));
+      } else {
+        own = B.CreateICmpUGE(li, d);
+        src = B.CreateSelect(own, B.CreateSub(li, d), B.CreateSub(B.CreateAdd(li, m), d));
+      }
+      src = B.CreateAnd(B.CreateAdd(seg, src), B.getInt32(31));
+      Value *a = shfl("idx", arg(0), src, 31), *f = shfl("idx", arg(1), src, 31);
+      return B.CreateSelect(own, a, f);
+    }
     if (op == "broadcast_first") {
       Value *first = B.CreateBinaryIntrinsic(Intrinsic::cttz, ballot(B.getTrue()), B.getTrue());
       return shfl("idx", arg(0), first, 31);
