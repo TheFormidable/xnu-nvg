@@ -137,5 +137,12 @@ fi
 if "$A" "$R/air2nvvm/fixtures/metal-src/air_rows_dbg.ll" --entry rowDebug -o "$t/rowDebug.ll" --local-size 32,1,1 --link-auto > "$t/rowDebug.err" 2>&1; then
     grep -q '!dbg\|!DI\|llvm\.dbg' "$t/rowDebug.ll" && no "C-127 debug information left in the NVVM" || ok "C-127 debug information (-g, -gline-tables-only) dropped"
 else no "C-127 rowDebug refused: $(head -1 "$t/rowDebug.err")"; fi
+# C-137: translation time bounded on a large kernel (8000 blocks, 88k lines: 8 s before, quadratic in the calls)
+python3 -I "$R/air2nvvm/fixtures/metal-src/air_rows_big.py" 8000 "$F" > "$t/big.ll"
+s0=$(date +%s%N)
+if "$A" "$t/big.ll" --entry big -o "$t/big.bc" --local-size 32,1,1 --link-auto > "$t/big.err" 2>&1; then
+    ms=$(( ($(date +%s%N) - s0) / 1000000 ))
+    [ $ms -lt 5000 ] && ok "C-137 a kernel of 8000 library calls translates in $ms ms (< 5 s)" || no "C-137 a kernel of 8000 library calls took $ms ms"
+else no "C-137 big kernel refused: $(head -1 "$t/big.err")"; fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]

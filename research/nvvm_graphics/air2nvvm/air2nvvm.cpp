@@ -2666,18 +2666,35 @@ static void fuseMathCalls(Ctx &X, Function *F) {
     if (auto *ci = dyn_cast<CallInst>(&I))
       if (Function *f = ci->getCalledFunction(); f && f->getName().starts_with("__mm_")) calls.push_back(ci);
   std::set<CallInst *> gone;
-  // duplicates
-  for (size_t i = 0; i < calls.size(); ++i) {
-    if (gone.count(calls[i])) continue;
-    for (size_t j = 0; j < calls.size(); ++j) {
-      CallInst *a = calls[i], *b = calls[j];
-      if (i == j || gone.count(b) || a->getCalledFunction() != b->getCalledFunction() || !DT.dominates(a, b)) continue;
-      bool same = true;
-      for (unsigned k = 0; k < a->arg_size(); ++k) same &= key(a->getArgOperand(k)) == key(b->getArgOperand(k));
-      if (!same) continue;
-      b->replaceAllUsesWith(a); gone.insert(b);
+  // the pairs compared: every pair (in program order, operands read as they are at that moment, so a duplicate found
+  // makes its users' operands equal too); past 2048 calls (a large ML kernel: n^2 pairs, seconds) only the pairs of
+  // one function with the same operands at the start, which finds the same duplicates but those such a replacement
+  // makes. Below the bound the result is the one every validated shader was compiled with.
+  bool big = calls.size() > 2048;
+  using Key = std::pair<Function *, std::vector<std::pair<Value *, int64_t>>>;
+  std::map<Key, std::vector<CallInst *>> groups;
+  auto keyOf = [&](CallInst *c) {
+    Key k{c->getCalledFunction(), {}};
+    for (unsigned i = 0; i < c->arg_size(); ++i) k.second.push_back(key(c->getArgOperand(i)));
+    return k;
+  };
+  if (big) for (CallInst *c : calls) groups[keyOf(c)].push_back(c);
+  auto dups = [&](const std::vector<CallInst *> &cs) {
+    for (size_t i = 0; i < cs.size(); ++i) {
+      if (gone.count(cs[i])) continue;
+      for (size_t j = 0; j < cs.size(); ++j) {
+        CallInst *a = cs[i], *b = cs[j];
+        if (i == j || gone.count(b) || a->getCalledFunction() != b->getCalledFunction() || !DT.dominates(a, b)) continue;
+        bool same = true;
+        for (unsigned k = 0; k < a->arg_size(); ++k) same &= key(a->getArgOperand(k)) == key(b->getArgOperand(k));
+        if (!same) continue;
+        b->replaceAllUsesWith(a); gone.insert(b);
+      }
     }
-  }
+  };
+  // duplicates
+  if (big) for (auto &kv : groups) dups(kv.second);
+  else dups(calls);
   for (CallInst *c : gone) c->eraseFromParent();
   // sin/cos pairs
   std::vector<CallInst *> sins, coss;
@@ -2686,8 +2703,10 @@ static void fuseMathCalls(Ctx &X, Function *F) {
     if (n == "__mm_sin_p") sins.push_back(c); else if (n == "__mm_cos_p") coss.push_back(c);
   }
   std::set<CallInst *> used;
+  std::map<std::pair<Value *, int64_t>, std::vector<CallInst *>> cosOf;   // past the bound: the cos_p of each operand
+  if (big) for (CallInst *cc : coss) cosOf[key(cc->getArgOperand(0))].push_back(cc);
   for (CallInst *sc : sins)
-    for (CallInst *cc : coss) {
+    for (CallInst *cc : big ? cosOf[key(sc->getArgOperand(0))] : coss) {
       if (used.count(cc) || key(sc->getArgOperand(0)) != key(cc->getArgOperand(0))) continue;
       CallInst *first = DT.dominates(sc, cc) ? sc : DT.dominates(cc, sc) ? cc : nullptr;
       if (!first) continue;
@@ -2749,6 +2768,11 @@ static void linkMathLib(Ctx &X, Function *entry) {
     std::vector<CallInst *> calls;
     for (Instruction &I : instructions(entry))
       if (auto *ci = dyn_cast<CallInst>(&I)) if (Function *f = ci->getCalledFunction(); f && !f->isDeclaration()) calls.push_back(ci);
+    // inlining splits the call's block and moves what follows the call into the new block: in program order, n calls
+    // in one block move O(n^2) instructions (a large ML kernel: 8000 library calls, 8 s). Past 1024 calls the last is
+    // inlined first, so each split moves only the few instructions up to the next call; below, the order (and so the
+    // names of the copies, and the bitcode of every validated shader) stays as it was
+    if (calls.size() > 1024) std::reverse(calls.begin(), calls.end());
     for (CallInst *ci : calls) {
       InlineFunctionInfo ifi;
       if (!InlineFunction(*ci, ifi).isSuccess()) fail("legalization", "cannot inline " + ci->getCalledFunction()->getName());
