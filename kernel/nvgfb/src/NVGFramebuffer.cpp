@@ -51,6 +51,12 @@ static bool nvgfbArgIs1(const char *name)
     int v = 0;
     return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
 }
+/* validated in K1: on unless the boot-arg is 0 */
+static bool nvgfbArgNot0(const char *name)
+{
+    int v = 1;
+    return !(PE_parse_boot_argn(name, &v, sizeof v) && v == 0);
+}
 /* nvgfbhz: 0 (default) the EDID's preferred mode at boot; 1 the fastest rate NVKMS validated at the native raster;
  * N (2..1000) the fastest at most N Hz there (nvgfb_start_mode) */
 static NvU32 nvgfbHz()
@@ -482,12 +488,12 @@ bool NVGFramebuffer::start(IOService *provider)
     /* gamma is opt-in until a K1 has run it: boot-arg nvgfbgamma=1. The hardware cursor is on (nvgfbcursor=0 turns it
      * off): the software cursor is drawn into the boot surface, which the screen no longer scans out once the display
      * pipe flips its own surfaces (K1 12-11 03:14: no pointer). */
-    fNoGamma = !nvgfbArgIs1("nvgfbgamma");
+    fNoGamma = !nvgfbArgNot0("nvgfbgamma");   /* on since the K1s of 15-17 dic; nvgfbgamma=0 turns it off */
     int cursorArg = 1;
     fNoCursor = PE_parse_boot_argn("nvgfbcursor", &cursorArg, sizeof cursorArg) && cursorArg == 0;
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
-    fXformArg = nvgfbArgIs1("nvgfbxform");
-    fHdrArg = nvgfbArgIs1("nvgfbhdr");
+    fXformArg = nvgfbArgNot0("nvgfbxform");
+    fHdrArg = nvgfbArgNot0("nvgfbhdr");
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     fRotCall = thread_call_allocate(rotFire, this);

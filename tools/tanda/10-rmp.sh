@@ -9,7 +9,7 @@ if [ -n "$p" ]; then check PASS RMP "Enlace PCIe / ReBAR (xnvg-pcie)" "$p narrow
 a=$(prop "$rm" xnvg-aspm)
 case "$a" in
   *"L1 on"*) check PASS RMP "ASPM L1" "$a" ;;
-  *firmware*) check SKIP RMP "ASPM L1" "nvgaspm=1 not in boot-args: $a" ;;
+  *firmware*) check SKIP RMP "ASPM L1" "nvgaspm=0 in boot-args: $a" ;;
   *"does not support L1"*) check SKIP RMP "ASPM L1" "hardware: $a (the RM leaves it off, as it must)" ;;
   *) check FAIL RMP "ASPM L1" "${a:-xnvg-aspm missing}" ;;
 esac
