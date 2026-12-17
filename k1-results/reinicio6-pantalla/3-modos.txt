@@ -1,0 +1,40 @@
+Graphics/Displays:
+
+    Display:
+
+      Type: GPU
+      Bus: PCIe
+      PCIe Lane Width: x8
+      VRAM (Total): 8 GB
+      Vendor: NVIDIA (0x10de)
+      Device ID: 0x2d83
+      Revision ID: 0x00a1
+      Metal: Supported
+      Displays:
+        MSI MP242L:
+          Resolution: 1920 x 1080 (1080p FHD - Full High Definition)
+          UI Looks like: 1920 x 1080 @ 99.00Hz
+          Framebuffer Depth: 24-Bit Color (ARGB8888)
+          Display Serial Number: 1322131231233
+          Main Display: Yes
+          Mirror: Off
+          Online: Yes
+          Rotation: Supported
+
+---
+    | |   |   | |     |   "IOFBCurrentPixelCount" = 2288000
+    | |   |   | |     |   "IOFBCurrentPixelClock" = 228000000
+    | |   |   | |     |   "IOFBDetailedTimings" = (<0030008000000000000000000000000000000000300000003804000080070000000000000000000020eed9080000000020eed9080000000020eed908000000008007000018010000580000002c000000380400002d000000040000000500000000000000000000000000000000000000010000000000000001000000
+    | |   |   | |     |   "IOFBCurrentPixelCountReal" = 2288000
+    | |   |   | | |   "nvga-slots" = {"cache: only +0x10 moved (an unlock), no page-on"=534212,"NVGAccelerator::newDisplayMachine"=1,"cache: deviceCacheForIOSurface"=538847,"NVGADisplayPipe::isTransactionComplete"=85070,"NVGAMemoryMap::commitIntoGPUPageTable"=20,"cache: page-on after a CPU write"=32
+    | |   |   | | |   "nvga-enabled-from" = "displayModeDidChange"
+EDID preferido: 1920x1080 pclk 148.50MHz htot 2200 vtot 1125 -> 60.00 Hz
+EDID bloques 2
+DTD EDID: ['1920x1080@60.00', '1920x1080@84.90', '1920x1080@99.65']
+rango: V 48-100 Hz, H 30-120 kHz, pclk max 360 MHz
+modos IOFBDetailedTimings: 5
+ pclk 148500000 hA/hB 88 44 vA/vB 4 5
+ pclk 228000000 hA/hB 48 32 vA/vB 3 5
+ pclk 198500000 hA/hB 48 32 vA/vB 3 5
+ pclk 148350000 hA/hB 88 44 vA/vB 4 5
+ pclk 148500000 hA/hB 528 44 vA/vB 4 5

@@ -1,0 +1,7 @@
+{ sec = 1797549799, usec = 524187 } Thu Dec 17 18:23:19 2026
+total 392
+-rwxr-xr-x  1 root  wheel  198336 Dec 17 18:19:34 2026 NVGFramebuffer
+73e51cc4422d57574cf569cb099627a276159d17df308c40b88fed21ae0a0c66  /Library/Extensions/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer
+0.1.11
+UUID: DF90FB3A-9DB2-39A3-A0F8-23939FFF7279 (x86_64) /Library/Extensions/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer
+UUID: DF90FB3A-9DB2-39A3-A0F8-23939FFF7279 (x86_64) wt-diario/build/reinicio6-usb/nvgfb/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer
