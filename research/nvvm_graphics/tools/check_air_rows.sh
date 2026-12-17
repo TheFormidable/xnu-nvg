@@ -91,5 +91,12 @@ if run rowSimdRotate AIR-009; then
     elif [ "$(cnt rowSimdRotate 'call {.*} @llvm.nvvm.shfl.idx.i32p')" -eq 21 ]; then ok "AIR-009 shuffle_rotate_up/down, shuffle_and_fill_up/down (simd, quad)"
     else no "AIR-009 rotate/and_fill are not shfl.idx at a computed lane"; fi
 fi
+if run rowPack AIR-017; then
+    # the formulas on the CPU (ulp/cpu_exec.py: only the ABI glue is replaced), every word against the formats
+    "$A" "$F" --entry rowPack -o "$t/rowPack.bc" --local-size 32,1,1 --link-auto > /dev/null 2>&1 && \
+    python3 -I "$R/ulp/cpu_exec.py" "$t/rowPack.bc" rowPack "$t/rowPack.o" && \
+    clang-18 -O1 -o "$t/pack" "$R/air2nvvm/fixtures/metal-src/air_rows_pack.c" "$t/rowPack.o" -lm && "$t/pack" > "$t/pack.out" && \
+        ok "AIR-017 unpack rgb10a2/rg11b10f/rgb9e5, pack rgb10a2: $(tail -1 "$t/pack.out")" || no "AIR-017 pack/unpack: $(tail -3 "$t/pack.out" 2>/dev/null)"
+fi
 [ $bad = 0 ] && echo "AIR_ROWS PASS" || echo "AIR_ROWS FAIL $bad"
 [ $bad = 0 ]
