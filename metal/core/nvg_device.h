@@ -168,6 +168,8 @@ void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b);
 int nvg_buffer_requirements(struct nvg_device *d, uint64_t length, uint64_t *size, uint64_t *align);
 struct nvg_buffer_stats { uint64_t live, parked, bytes; };
 struct nvg_buffer_stats nvg_buffer_stats(struct nvg_device *d);
+/* the bytes of every resource the device holds now (MTLDevice.currentAllocatedSize) */
+uint64_t nvg_device_allocated(struct nvg_device *d);
 
 /* ---- kernels ----------------------------------------------------------------------------------------------------- */
 /* Builds the kernel's pipeline for a local size and the threadgroup memory lengths set per [[threadgroup(n)]] index
