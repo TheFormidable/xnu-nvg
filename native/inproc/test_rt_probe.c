@@ -517,6 +517,7 @@ static int cuda_latency(void) {
     return worst;
 }
 
+#include "rt_probe_cuda_mem.h"
 #include "rt_probe_optix.h"
 
 static unsigned ngx_arch(unsigned a, unsigned chip) {   /* libnvidia-ngx nvmlArchToNGX, per the cloud's disassembly */
@@ -1066,6 +1067,7 @@ int main(int argc, char **argv) {
     if (want('5')) { int k = ray_tracing(1); if (k > rc) rc = k; }
     if (want('6')) { int k = nvml_check(); if (k > rc) rc = k; }
     if (getenv("NVG_PROBE_PHASES") && want('c')) { int k = cuda_latency(); if (k > rc) rc = k; }
+    if (getenv("NVG_PROBE_PHASES") && want('m')) { int k = cuda_mem_phase(); if (k > rc) rc = k; }      /* CUDA memory API: pinned, async, managed */
     if (getenv("NVG_PROBE_PHASES") && want('o')) { int k = optix_phase(); if (k > rc) rc = k; }   /* OptiX: RT cores on libcuda's context */
     if (want('7')) {
         /* NVG_NGX_CYCLES=K (1..20): the whole NGX stack K times (instance, device, NGX init, features, shutdown,
