@@ -1,0 +1,32 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-18 18:28:12.187 Df kernel[0:77a] [14441.841546]: NVRM-xnu: rmt refused #19 (pid 39661): RM_VID_HEAP_CONTROL function/total/free 0x2 0x0 0x0 0x0: status 0x51
+2026-12-18 18:28:12.187 Df kernel[0:77a] [14441.995318]: NVRM-xnu: rmt refused #20 (pid 39661): RM_VID_HEAP_CONTROL function/total/free 0x2 0x0 0x0 0x0: status 0x51
+2026-12-18 18:39:06.362 Df kernel[0:77a] [15097.149865]: NVRM-xnu: rmt refused #21 (pid 42299): RM_VID_HEAP_CONTROL function/total/free 0x2 0x0 0x0 0x0: status 0x51
+2026-12-18 18:39:06.362 Df kernel[0:77a] [15097.150092]: NVRM-xnu: rmt refused #22 (pid 42299): RM_VID_HEAP_CONTROL function/total/free 0x2 0x0 0x0 0x0: status 0x51
+2026-12-18 18:41:37.749 Df kernel[0:33db0] NVRM: GPU at PCI:0000:01:00: GPU-ed597e12-fdac-ab84-914c-1a9f12a2e609
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.356986]: NVRM: GPU Board Serial Number: 0
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.356989]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 0, SM 0): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.356994]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 0, SM 0): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.357123]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x505730=0x6000b 0x505734=0x24 0x505728=0x1c81fb60 0x50572c=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.357595]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 0, SM 1): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.357643]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 0, SM 1): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.357777]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x5057b0=0x1000b 0x5057b4=0x24 0x5057a8=0x1c81fb60 0x5057ac=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.358243]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 1, SM 0): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.358299]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 1, SM 0): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.358424]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x506730=0x5000b 0x506734=0x24 0x506728=0x1c81fb60 0x50672c=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.358825]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 1, SM 1): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.358878]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 1, SM 1): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.358999]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x5067b0=0xb 0x5067b4=0x24 0x5067a8=0x1c81fb60 0x5067ac=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.359453]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 2, SM 0): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.359507]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 2, SM 0): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.359629]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x507730=0x3000b 0x507734=0x24 0x507728=0x1c81fb60 0x50772c=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.360032]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 2, SM 1): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.360083]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 2, SM 1): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.360204]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x5077b0=0xb 0x5077b4=0x24 0x5077a8=0x1c81fb60 0x5077ac=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.360664]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 4, SM 0): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.360712]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 4, SM 0): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.360837]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x509730=0x1000b 0x509734=0x24 0x509728=0x1c81fb60 0x50972c=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.361253]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Warp Exception on (GPC 0, TPC 4, SM 1): Illegal Instruction Parameter
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.361311]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics SM Global Exception on (GPC 0, TPC 4, SM 1): Multiple Warp Errors
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.361431]: NVRM: Xid (PCI:0000:01:00): 13, pid=42446, name=llama-completion, Graphics Exception: ESR 0x5097b0=0x5000b 0x5097b4=0x24 0x5097a8=0x1c81fb60 0x5097ac=0x1174
+2026-12-18 18:41:37.749 Df kernel[0:33db0] [15248.361891]: NVRM: Xid (PCI:
