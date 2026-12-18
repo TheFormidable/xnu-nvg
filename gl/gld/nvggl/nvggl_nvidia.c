@@ -270,8 +270,20 @@ static struct nv_ctx *find(CGLContextObj cgl)
     return NULL;
 }
 
+/* EGL's bound API is per thread and starts as OpenGL ES on every thread (EGL 1.5 3.7): nv_open bound OpenGL on its
+ * own thread only, so a context made on another thread was an ES one with a desktop profile mask, EGL_BAD_ATTRIBUTE
+ * (K1 17-dic, Firefox: the compositor's context taken on its thread, every WebGL context on the WebGL thread refused at
+ * 4.1 and 3.3 with 0x3004 and left on Apple's GL). Bound once per thread before any create or make current. */
+static __thread int t_gl_api;
+static int bind_gl_api(void)
+{
+    if (!t_gl_api && nvg_egl_bind_api(g_e, 0x30A2 /* EGL_OPENGL_API */))
+        t_gl_api = 1;
+    return t_gl_api;
+}
 static int current(struct nv_ctx *c)
 {
+    bind_gl_api();
     if (!nvg_egl_make_current(g_e, g_dpy, c->pb, c->pb, c->ctx))
         return 0;
     t_cgl = c->cgl, t_cur = c;
@@ -322,6 +334,8 @@ static int make_context(struct nv_ctx *c, int legacy)
     static const EGLint vcompat[] = { 0x30FD, 2, 0x3038 };   /* PROFILE_MASK = COMPATIBILITY, highest version */
     static const EGLint sa[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
     const EGLint *const tries[2] = { legacy ? vcompat : v41, legacy ? NULL : v33 };
+    if (!bind_gl_api())
+        LOG("NVGGL NVIDIA eglBindAPI(OpenGL) refused on this thread: egl 0x%x", (unsigned) p_get_error());
     for (int k = 0; k < 2 && tries[k]; k++) {
         EGLSurface pb = p_create_pb(g_dpy, g_cfg[1], sa);
         EGLContext x = pb && g_share ? p_create_ctx(g_dpy, g_cfg[1], g_share, tries[k]) : NULL;
