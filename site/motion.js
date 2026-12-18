@@ -147,7 +147,7 @@ if (!reduce) {
       animate(rest, { opacity: [0, 1], y: [30, 0], duration: 1200, ease, delay: 400 });
     });
   });
-  ['.metrics', '.flow', '.status-grid', '.roadmap', '.manifesto', '.footer'].forEach(sel => $(sel).forEach(el => {
+  ['.metrics', '.milestones', '.flow', '.status-grid', '.roadmap', '.manifesto', '.footer'].forEach(sel => $(sel).forEach(el => {
     const kids = [...el.children];
     utils.set(kids, { opacity: 0 });
     reveal(el, () => animate(kids, { opacity: [0, 1], y: [50, 0], rotateX: [-25, 0], scale: [.94, 1], duration: 1200, ease, delay: stagger(120) }));
@@ -195,7 +195,7 @@ if (!reduce) {
     animate(b, { left: ['-35%', '100%'], duration: 2000, loop: true, ease: 'inOutSine' }); });
 
   // Tarjetas con inclinación 3D y reflejo.
-  if (fine) $('.status-card, .module, .phase, .metric').forEach(el => {
+  if (fine) $('.status-card, .module, .phase, .metric, .ms').forEach(el => {
     el.classList.add('fx-tilt');
     el.append(Object.assign(document.createElement('i'), { className: 'fx-glare' }));
     el.addEventListener('pointermove', e => {
