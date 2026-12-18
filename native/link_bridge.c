@@ -117,7 +117,7 @@ int nvg_link_export(unsigned id,const char *name,const char *version,uintptr_t a
     return nvg_link_export_sized(id,name,version,address,0);
 }
 int nvg_link_image(unsigned id,uintptr_t base,size_t span,const struct nvg_phdr *p,unsigned n){
-    if(!id||id>MODULES||!base||!span||span>256u*1024u*1024u||
+    if(!id||id>MODULES||!base||!span||span>2048ull*1024u*1024u||
        span>UINTPTR_MAX-base||!p||!n||n>1024)return 22;
     unsigned loads=0;
     for(unsigned i=0;i<n;i++)if(p[i].type==1){
