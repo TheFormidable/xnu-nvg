@@ -28,6 +28,7 @@ toolkit() {
 toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 toolkit libnvrtc.so.12 libnvrtc.so.12 nvrtc '^nvrtc'
 toolkit libcublas.so.12 libcublas.so.12 cublas '^cublas'
+toolkit libnvidia-ml.so.620.70.06 libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
 # host test: a stand-in runtime in a directory of its own, named like the real one
 T=$O/cuda-test; rm -rf "$T"; mkdir -p "$T"
 if [ $fmt = macho ]; then "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -dynamiclib -install_name @rpath/$rt test_cuda_fake_runtime.c -o "$T/$rt"
@@ -42,5 +43,6 @@ NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
 [ $fmt = macho ] && [ -r "$O/libnvrtc.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvrtc_dylib_gpu.c -L"$O" -lnvrtc -lcuda "${rpath[@]}" -o "$O/nvrtc_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cudart_dylib_gpu.c -L"$O" -lcudart "${rpath[@]}" -o "$O/cudart_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcublas.dylib" ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cublas_dylib_gpu.c -L"$O" -lcublas -lcudart "${rpath[@]}" -o "$O/cublas_dylib_gpu"
+[ $fmt = macho ] && [ -r "$O/libnvidia-ml.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvml_dylib_gpu.c -L"$O" -lnvidia-ml "${rpath[@]}" -o "$O/nvml_dylib_gpu"
 [ $fmt = macho ] && codesign -f -s - "$O/$lib" >/dev/null 2>&1 || true
 echo "CUDA_DYLIB BUILD PASS $O/$lib"

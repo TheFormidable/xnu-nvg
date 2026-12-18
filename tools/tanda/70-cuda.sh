@@ -86,6 +86,10 @@ case ",${2:-}," in *,dylib,*)
       NVG_OPTIONAL_TRACE=1 timeout 300 "$X/build/cublas_dylib_gpu" > "$O/dylib-cublas.txt" 2>&1
       l=$(grep -m1 '^CUBLAS_DYLIB_GPU' "$O/dylib-cublas.txt" | cut -c1-240); case "$l" in "CUBLAS_DYLIB_GPU PASS"*) c PASS dylib-cublas "${l#CUBLAS_DYLIB_GPU PASS }";; *) c FAIL dylib-cublas "${l:-sin línea CUBLAS_DYLIB_GPU: $(tail -1 "$O/dylib-cublas.txt" | cut -c1-160)}";; esac
     else c SKIP dylib-cublas "libcublas.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
+    if [ -x "$X/build/nvml_dylib_gpu" ]; then     # NVIDIA's NVML from a native program
+      NVG_OPTIONAL_TRACE=1 timeout 120 "$X/build/nvml_dylib_gpu" > "$O/dylib-nvml.txt" 2>&1
+      l=$(grep -m1 '^NVML_DYLIB_GPU' "$O/dylib-nvml.txt" | cut -c1-240); case "$l" in "NVML_DYLIB_GPU PASS"*) c PASS dylib-nvml "${l#NVML_DYLIB_GPU PASS }";; *) c FAIL dylib-nvml "${l:-sin línea NVML_DYLIB_GPU: $(tail -1 "$O/dylib-nvml.txt" | cut -c1-160)}";; esac
+    else c SKIP dylib-nvml "libnvidia-ml no está en el directorio del driver"; fi
     unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
   else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
 esac

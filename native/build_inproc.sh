@@ -68,6 +68,7 @@ optional_manifest libnvrtc-builtins.so.12.9 nvrtcbuiltins
 optional_manifest libcudart.so.12 cudart
 optional_manifest libcublasLt.so.12 cublaslt
 optional_manifest libcublas.so.12 cublas   # CUDA toolkit runtime (not part of the driver pack; see docs/CUDA-UVM.md)
+optional_manifest libnvidia-ml.so.620.70.06 nvml   # NVIDIA's NVML; without it the runtime's own NVML answers
 optional_manifest libnvidia-ngx.so.620.70.06 ngx
 optional_manifest libnvidia-ngx-dlss.so.310.9.16 dlss
 optional_manifest libnvg_ngx_probe.so ngxprobe
