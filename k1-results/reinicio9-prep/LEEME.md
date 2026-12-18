@@ -30,7 +30,7 @@ Son las del arranque actual y las de la config.plist de la USB (leído el 18-dic
 
 ## Comando único (Isaac)
 ```
-cd ~/xnu-nvg-work/wt-diario && git pull -q && diskutil info disk3s1 | grep -q 'Volume Read-Only: *No' && sudo tools/tanda_final.sh instalar build/reinicio9-usb && sudo tools/install/b2_usb.sh /Volumes/EFI
+cd ~/xnu-nvg-work/wt-diario && diskutil info disk3s1 | grep -q 'Volume Read-Only: *No' && sudo tools/tanda_final.sh instalar build/reinicio9-usb && sudo tools/install/b2_usb.sh /Volumes/EFI
 ```
 Salida esperada:
 - NVGMETAL_INSTALL PASS ... frontal a99a0e4f11209797
@@ -41,7 +41,7 @@ Salida esperada:
 
 Luego reinicia desde el menú Apple y elige la USB con F12.
 
-Solo final34, sin reiniciar: `cd ~/xnu-nvg-work/wt-diario && git pull -q && sudo tools/tanda_final.sh instalar build/final34`
+Solo final34, sin reiniciar: `cd ~/xnu-nvg-work/wt-diario && sudo tools/tanda_final.sh instalar build/final34`
 
 ## Vuelta atrás
 - B2: `sudo cp /Volumes/EFI/EFI/OC/config.plist.antes-b2 /Volumes/EFI/EFI/OC/config.plist`
