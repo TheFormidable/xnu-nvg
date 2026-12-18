@@ -66,6 +66,14 @@ int main(void){
     int dev=open("/dev/null",O_RDONLY);assert(dev>=0);
     assert(nvg_guest_import(dev,0)<0&&*err==95);assert(!close(dev));
     assert(nvg_guest_import(-1,0)<0&&*err==9);
+    {   /* /proc/meminfo, read the way the driver does: open, one read of 1023 bytes, MemTotal first */
+        int m=nvg_guest_open("/proc/meminfo",0,0);assert(m>=0);
+        char b[1024];ssize_t r=nvg_guest_read(m,b,1023);assert(r>0);b[r]=0;
+        unsigned long total=0,avail=0;
+        assert(sscanf(b,"MemTotal: %lu kB",&total)==1&&total>=65536);
+        char *a=strstr(b,"MemAvailable");assert(a&&sscanf(a,"MemAvailable: %lu kB",&avail)==1&&avail>0&&avail<=total);
+        assert(!nvg_guest_close(m));
+    }
     {   /* /proc/self/maps: the real regions, sorted, non-overlapping, covering the stack and the heap */
         int local=0;char *heap=malloc(64);assert(heap);
         assert(nvg_guest_open("/proc/self/maps",1,0)<0&&*err==13);
