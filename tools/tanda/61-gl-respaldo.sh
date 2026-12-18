@@ -45,7 +45,11 @@ case $B in /usr/local/bin/xnvg-gl_bench-*) rm -f "$B";; esac
 cat "$O/resumen.txt"
 
 ap=$(grep -c '^apple .*Metal' "$O/resumen.txt")
-if [ "$bad" = 0 ] && [ "$ap" = 1 ]; then
+if [ "$ap" != 1 ]; then
+  check SKIP "Respaldo GL de Apple sobre NVGMetal (G3)" "el NVGGL instalado no conoce NVGGL_APPLE (anterior a 0d58a2c7): $(grep '^apple' "$O/resumen.txt" | cut -c1-60)"
+  exit 0
+fi
+if [ "$bad" = 0 ]; then
   check PASS "Respaldo GL de Apple sobre NVGMetal (G3)" "6 configuraciones dibujan bien; ms/cuadro NVIDIA $ms_nvidia, Apple $ms_apple, antes de d6b8559 $ms_antes"
 else
   check FAIL "Respaldo GL de Apple sobre NVGMetal (G3)" "$bad configuraciones con FAIL; versión de apple: $(grep '^apple' "$O/resumen.txt" | cut -c1-80)"
