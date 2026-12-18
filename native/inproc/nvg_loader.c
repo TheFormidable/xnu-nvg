@@ -72,14 +72,15 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 15u
+#define NOPT 16u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
                                                                         { 42u, "optix" },     /* libnvoptix.so.1 (OptiX; it dlopen()s rtcore and libcuda itself) */
                                                                         { 43u, "cudart" },
                                                                         { 44u, "nvrtc" }, { 45u, "nvrtcbuiltins" },
-                                                                        { 46u, "cublas" }, { 47u, "cublaslt" } };  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 46u, "cublas" }, { 47u, "cublaslt" },
+                                                                        { 48u, "nvml" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) when its file is there */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -763,11 +764,15 @@ static void optional_prepare(void) {
     if (!fdres || fdres(optional_fd_resolve)) note("dlopen(/proc/self/fd/N) resolver not installed");
     for (unsigned k = 0; k < NOPT; k++) {
         if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
+        if (OSPEC[k].id == 48u && getenv("NVG_NVML") && !strcmp(getenv("NVG_NVML"), "own")) { OS[k].state = 4; note("NVG_NVML=own: NVIDIA's libnvidia-ml.so.1 not offered"); continue; }
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
         if (parse_manifest(OS[k].manifest, (int)k)) { snprintf(OS[k].error, sizeof OS[k].error, "%s", g_error); memcpy(g_error, saved, sizeof saved); OS[k].state = 3; note("optional manifest refused: %s", OS[k].error); continue; }
         if (!defer || defer(OPTM[k].id, OPTM[k].name, OPTM[k].soname, optional_load)) { snprintf(OS[k].error, sizeof OS[k].error, "link defer refused"); OS[k].state = 3; continue; }
         OS[k].state = 1;
         note("optional %s (%s) deferred until the vendor closure dlopen()s it, manifest=%.16s", OPTM[k].soname, OPTM[k].name, OS[k].sha);
+    }
+    for (unsigned k = 0; k < NOPT; k++) if (OSPEC[k].id == 48u && OS[k].state == 1) {   /* the vendor's NVML answers for libnvidia-ml.so.1 */
+        NV.state = 4; note("xnu-nvg NVML not offered: NVIDIA's %s serves libnvidia-ml.so.1", OPTM[k].name); return;
     }
     if (access(NV.path, R_OK)) { NV.state = 0; return; }
     char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
