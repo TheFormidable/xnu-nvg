@@ -24,5 +24,6 @@ NVG_CUDA_RUNTIME="$T/$rt" "$T/test_cuda_dylib"
 NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_gpu.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_gpu"
+[ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_ipc.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_ipc"
 [ $fmt = macho ] && codesign -f -s - "$O/$lib" >/dev/null 2>&1 || true
 echo "CUDA_DYLIB BUILD PASS $O/$lib"

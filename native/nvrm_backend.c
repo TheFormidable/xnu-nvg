@@ -86,6 +86,12 @@ static int native_va_dup(void *ctx,uintptr_t cookie,struct nvg_dup55 *arg){
     if(rm_escape(cookie,0x34,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
+static int native_rm_share(void *ctx,uintptr_t cookie,struct nvg_share57 *arg){
+    (void)ctx;
+    struct nvg_share57 response={.status=UINT32_MAX};
+    if(rm_escape(cookie,0x35,arg,&response,sizeof(response)))return 5;
+    *arg=response;return 0;
+}
 /* Under NVGRM (xnvg-v1) the surface share is NVGAccelerator's (kernel/accel/include/nvga_abi.h): NVGA_SEL_SURF_GRANT
  * and NVGA_SEL_SURF_DIRTY take NVRMSurfShareEsc v2's 40-byte record unchanged (GRANT = the reference driver's SURF_VRAM). One
  * NVGA_UC_CONTROL per process, opened on first use on the NVGAccelerator service and kept: closing it revokes the
@@ -766,7 +772,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration&&sysmem_opt_in())rc=nvg_vfd_enable_system_memory(native_system_memory);if(!rc&&registration)rc=nvg_vfd_enable_os_descriptor(native_os_descriptor);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(!rc&&registration)rc=nvg_vfd_enable_worker_dma(bind_dma,unbind_dma);if(!rc&&registration)rc=nvg_vfd_enable_os_events(native_os_event,native_event_wait);if(!rc&&registration)rc=nvg_vfd_enable_surface_share(native_surf_share);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_rm_share(native_rm_share);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration&&sysmem_opt_in())rc=nvg_vfd_enable_system_memory(native_system_memory);if(!rc&&registration)rc=nvg_vfd_enable_os_descriptor(native_os_descriptor);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(!rc&&registration)rc=nvg_vfd_enable_worker_dma(bind_dma,unbind_dma);if(!rc&&registration)rc=nvg_vfd_enable_os_events(native_os_event,native_event_wait);if(!rc&&registration)rc=nvg_vfd_enable_surface_share(native_surf_share);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(!rc)rc=nvg_vfd_enable_submit_probe(submit_release);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));

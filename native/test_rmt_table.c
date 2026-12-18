@@ -44,6 +44,7 @@ int main(void)
     row(NVG_IOCTL_RM_ALLOC64, NVG_ESC_RM_ALLOC, sizeof(struct nvg_rm_alloc64), "RM_ALLOC64");
     row(NVG_IOCTL_ALLOC_MEMORY_FD, NVG_ESC_ALLOC_MEMORY_FD, sizeof(struct nvg_linux_alloc_mem), "ALLOC_MEMORY");
     row(NVG_IOCTL_DUP_OBJECT, 0x34u, sizeof(struct nvg_dup55), "DUP_OBJECT");
+    row(NVG_IOCTL_RM_SHARE, 0x35u, sizeof(struct nvg_share57), "SHARE");
     row(NVG_IOCTL_HEAP32, NVG_ESC_HEAP32, sizeof(struct nvg_heap32), "VID_HEAP_CONTROL");
     row(NVG_IOCTL_MAP_MEMORY_FD, NVG_ESC_MAP, sizeof(struct nvg_linux_map_mem), "MAP_MEMORY");
     row(NVG_IOCTL_UNMAP_MEMORY, NVG_ESC_UNMAP, sizeof(struct nvg_linux_unmap_mem), "UNMAP_MEMORY");
@@ -61,7 +62,7 @@ int main(void)
         sizeof(struct nvg_rm_card), "CARD_INFO");
 
     /* the table holds exactly those rows, without duplicates */
-    CHECK(rmt_ioctl_count == 20, "allowlist has %zu rows, expected 20", rmt_ioctl_count);
+    CHECK(rmt_ioctl_count == 21, "allowlist has %zu rows, expected 21", rmt_ioctl_count);
     for (size_t i = 0; i < rmt_ioctl_count; i++)
         for (size_t j = i + 1; j < rmt_ioctl_count; j++)
             CHECK(rmt_ioctls[i].request != rmt_ioctls[j].request, "duplicate row %s", rmt_ioctls[i].name);

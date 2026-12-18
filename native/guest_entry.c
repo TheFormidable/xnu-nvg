@@ -1164,6 +1164,15 @@ static int ioctl_abi_inner(int fd,unsigned long request,...){
         void *arg=va_arg(ap,void *);
         va_end(ap);return ioctl_result(fd,request,heap_diag(fd,arg));
     }
+    if(request==NVG_IOCTL_RM_SHARE){   /* the guest runs in this task: its parameters are read and written in place */
+        va_list ap;va_start(ap,request);
+        struct nvg_share57 *arg=va_arg(ap,struct nvg_share57 *);
+        va_end(ap);
+        if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+        struct nvg_share57 q=*arg;int rc=nvg_guest_rm_share(fd,&q);
+        if(!rc)arg->status=q.status;
+        return ioctl_result(fd,request,rc);
+    }
     if(request==NVG_IOCTL_DUP_OBJECT){
         va_list ap;va_start(ap,request);
         void *arg=va_arg(ap,void *);

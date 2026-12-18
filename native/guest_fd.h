@@ -99,6 +99,7 @@ int nvg_guest_map_unmap(int,struct nvg_linux_unmap_mem *);
 int nvg_guest_map_munmap(uint64_t,size_t);
 int nvg_guest_attach_gpus_fd(int,const struct nvg_attach_fd *);
 int nvg_guest_va_dup(int,struct nvg_dup55 *);
+int nvg_guest_rm_share(int,struct nvg_share57 *);
 int nvg_guest_gpu_info(int,struct nvg_rm_control *);
 #include "rm_map.h"
 int nvg_guest_memory_roundtrip(int,uint32_t,struct nvg_map_result *);

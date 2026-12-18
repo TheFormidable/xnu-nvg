@@ -1378,6 +1378,13 @@ int nvg_guest_va_dup(int fd,struct nvg_dup55 *arg){
     else rc=nvg_vfd_va_dup(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_rm_share(int fd,struct nvg_share57 *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_rm_share(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_attach_gpus_fd(int fd,const struct nvg_attach_fd *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;

@@ -52,6 +52,8 @@ int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn);
 int nvg_vfd_enable_heap(nvg_heap_fn);
 int nvg_vfd_enable_va_dup(nvg_dup_fn);
 int nvg_vfd_va_dup(nvg_vfd,struct nvg_dup55 *);
+int nvg_vfd_enable_rm_share(nvg_share_fn);
+int nvg_vfd_rm_share(nvg_vfd,struct nvg_share57 *);
 /* nvidia-uvm's RM handles (vfd.c): the client must be a live root of this process with a device and subdevice; an
  * object is translated only through tracked ownership. 0, or EINVAL. */
 #define NVG_UVM_OBJ_VASPACE 1
