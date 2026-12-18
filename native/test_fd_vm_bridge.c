@@ -85,11 +85,23 @@ int main(void){
     assert(nvg_mmap(NULL,0xdbf00,3,0x62,-1,0)==MAP_FAILED&&*e==12);
     {   /* MAP_FIXED anonymous inside the guest's own region replaces its pages; outside it stays refused */
         unsigned char *r=nvg_mmap(NULL,0x4000,3,0x22,-1,0);assert(r!=MAP_FAILED);r[0x1000]=7;
-        assert(nvg_mmap(r+0x1000,0x1000,0,0x32,-1,0)==MAP_FAILED&&r[0x1000]==7);   /* refused by default */
-        setenv("NVG_VM_FIXED","1",1);
+        setenv("NVG_VM_FIXED","0",1);
+        assert(nvg_mmap(r+0x1000,0x1000,0,0x32,-1,0)==MAP_FAILED&&r[0x1000]==7);   /* switched off */
+        unsetenv("NVG_VM_FIXED");
         assert(nvg_mmap(r+0x1000,0x1000,0,0x32,0,0)==r+0x1000);
         assert(nvg_mmap(r+0x1000,0x1000,3,0x32,-1,0)==r+0x1000&&r[0x1000]==0);
+        r[0x2000]=9;assert(nvg_mmap(r+0x2000,0x1000,3,0x31,-1,0)==r+0x2000&&r[0x2000]==0);   /* MAP_SHARED too (libcuda, cuc14) */
         assert(nvg_mmap((void*)(uintptr_t)0x7f0000000000ull,0x1000,0,0x32,-1,0)==MAP_FAILED);
+        /* a hole made for another layer's mapping, and given back */
+        int nvg_vm_hole(void *,size_t),nvg_vm_refill(void *,size_t);
+        assert(!nvg_vm_hole(r+0x3000,0x1000)&&!nvg_vm_refill(r+0x3000,0x1000)&&!nvg_mprotect(r+0x3000,0x1000,3));r[0x3000]=1;
+        assert(nvg_vm_hole((void*)(uintptr_t)0x7f0000000000ull,0x1000)==-1);
+#ifdef __APPLE__
+        /* pages in a tracked region that are not the guest's own (no tag) are never replaced */
+        assert(!munmap(r+0x1000,0x1000)&&mmap(r+0x1000,0x1000,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON|MAP_FIXED,-1,0)==(void*)(r+0x1000));
+        r[0x1000]=5;assert(nvg_mmap(r+0x1000,0x1000,3,0x32,-1,0)==MAP_FAILED&&r[0x1000]==5);
+        assert(nvg_mmap(r,0x4000,0,0x32,-1,0)==MAP_FAILED&&r[0x1000]==5);
+#endif
         unsetenv("NVG_VM_FIXED");assert(!nvg_munmap(r,0x4000));
     }
     setenv("NVG_VM_EXEC","0",1);assert(nvg_mmap(NULL,0x2000,7,0x22,-1,0)==MAP_FAILED);unsetenv("NVG_VM_EXEC");

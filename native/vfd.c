@@ -4,6 +4,7 @@
 /* Stage 14: internal capability-only virtual descriptor registry.
  * No syscall or ioctl forwarding. Serialize callbacks, no reentrancy. */
 #include "vfd.h"
+#include "vm_tag.h"
 #include "blackwell_packet.h"
 #include "uvm_fd.h"
 #include <pthread.h>
@@ -4162,7 +4163,8 @@ static int alias_fixed(uint64_t fixed,uint64_t source,uint64_t bytes){
 }
 static int alias_reserve_raw(uint64_t address,uint64_t bytes){
     mach_vm_address_t a=address;
-    if(mach_vm_allocate(mach_task_self(),&a,bytes,VM_FLAGS_FIXED|VM_FLAGS_OVERWRITE)!=KERN_SUCCESS||a!=address)return -1;
+    /* tagged as the guest's anonymous memory (vm_tag.h): the guest may MAP_FIXED over its reservation again */
+    if(mach_vm_allocate(mach_task_self(),&a,bytes,VM_FLAGS_FIXED|VM_FLAGS_OVERWRITE|VM_MAKE_TAG(NVG_VM_TAG))!=KERN_SUCCESS||a!=address)return -1;
     return mach_vm_protect(mach_task_self(),a,bytes,0,VM_PROT_NONE)==KERN_SUCCESS?0:-1;
 }
 #else

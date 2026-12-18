@@ -116,6 +116,33 @@ static int tracked(void *p,size_t n,int exact){
     }
     return -1;
 }
+/* The guest's anonymous memory carries a VM tag on Darwin (mmap's fd for MAP_ANON), so a range can be asked whether all
+ * of it is still that memory. vfd.c gives its reservations inside guest ranges the same tag (NVG_VM_TAG, vm_tag.h). */
+#include "vm_tag.h"
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#define NVG_ANON_FD VM_MAKE_TAG(NVG_VM_TAG)
+static int range_is_guest(uintptr_t a,size_t n){
+    mach_vm_address_t at=a;const mach_vm_address_t end=(mach_vm_address_t)a+n;
+    while(at<end){
+        mach_vm_address_t start=at;mach_vm_size_t size=0;natural_t depth=0;
+        struct vm_region_submap_info_64 info;
+        for(;;){
+            mach_msg_type_number_t count=VM_REGION_SUBMAP_INFO_COUNT_64;start=at;
+            if(mach_vm_region_recurse(mach_task_self(),&start,&size,&depth,(vm_region_recurse_info_t)&info,&count)!=KERN_SUCCESS)return 0;
+            if(!info.is_submap)break;
+            depth++;
+        }
+        if(start>at||!size||info.user_tag!=NVG_VM_TAG)return 0;   /* a hole, or not the guest's anonymous memory */
+        at=start+size;
+    }
+    return 1;
+}
+#else
+#define NVG_ANON_FD -1
+static int range_is_guest(uintptr_t a,size_t n){(void)a;(void)n;return 1;}   /* no tag off Darwin: the table decides */
+#endif
 static int prot_native(int p){
     if(p&~3)return -1;
     return ((p&1)?PROT_READ:0)|((p&2)?PROT_WRITE:0);
@@ -150,19 +177,28 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
             fprintf(stderr,"NVG_VM_32BIT_UNAVAILABLE length=0x%zx prot=0x%x flags=0x%x: no low 2 GB on Darwin, ENOMEM as Linux\n",length,prot,flags);
         fail(ENOMEM);return MAP_FAILED;
     }
-    /* MAP_FIXED stays refused: a tracked range can hold host pages once part of it was unmapped or replaced outside
-     * this bridge (vfd's device aliases), and a fixed anonymous mapping there zeroed them (K1 15-dic, 0dd2f1c: No Man's
-     * Sky's TLV thunks read 0). Opt in with NVG_VM_FIXED=1 only to measure. */
+    /* MAP_FIXED|MAP_ANONYMOUS, as Linux: it replaces what the guest holds at that address (libcuda commits and gives
+     * back pieces of its reservations this way; cuc14: a refused 2 MB shared RW one ended cuDevicePrimaryCtxRetain with
+     * OUT_OF_MEMORY). Only over pages that are the guest's own anonymous memory: the range must lie in a tracked region
+     * AND, on Darwin, every page of it must carry this bridge's VM tag, so host pages that came to sit in a hole of a
+     * tracked region (K1 15-dic, 0dd2f1c: No Man's Sky's TLV thunks read 0) or a live device alias are never replaced.
+     * NVG_VM_FIXED=0 refuses them all, as before. */
     int fixed=0;
-    if((flags&0x10)&&(flags&~0x10)==0x22&&!off&&hint&&n&&!((uintptr_t)hint%PAGE)){
+    if((flags&0x10)&&(flags&0x20)&&((flags&~0x10)==0x22||(flags&~0x10)==0x21)&&hint&&n&&!((uintptr_t)hint%PAGE)){
         const char *fx=getenv("NVG_VM_FIXED");
-        if(fx&&fx[0]=='1'){pthread_mutex_lock(&vm_lock);fixed=tracked(hint,n,0)>=0;pthread_mutex_unlock(&vm_lock);}
+        if(!fx||fx[0]!='0'){
+            pthread_mutex_lock(&vm_lock);fixed=tracked(hint,n,0)>=0;pthread_mutex_unlock(&vm_lock);
+            if(fixed&&!range_is_guest((uintptr_t)hint,n)){
+                fixed=0;
+                fprintf(stderr,"NVG_VM_FIXED_NOT_GUEST address=%p bytes=0x%zx prot=0x%x flags=0x%x\n",hint,n,prot,flags);
+            }
+        }
         if(fixed)flags&=~0x10;
     }
     if(!n||n>PTRDIFF_MAX||sysconf(_SC_PAGESIZE)!=PAGE||np<0||
        (flags&~0x23)||((flags&3)!=1&&(flags&3)!=2)||off<0||off%PAGE){
         /* K1 24H241: said, so a refused guest mapping is seen in the unified log (nvg_note.h) */
-        fprintf(stderr,"NVG_VM_MMAP_REFUSED length=0x%zx prot=0x%x flags=0x%x fd=%d offset=0x%llx\n",length,prot,flags,fd,(unsigned long long)off);
+        fprintf(stderr,"NVG_VM_MMAP_REFUSED hint=%p length=0x%zx prot=0x%x flags=0x%x fd=%d offset=0x%llx\n",hint,length,prot,flags,fd,(unsigned long long)off);
         fail(EINVAL);return MAP_FAILED;
     }
     int nf=(flags&3)==1?MAP_SHARED:MAP_PRIVATE;
@@ -176,14 +212,14 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
 #endif
     if(fixed){
         /* inside a tracked region: no new entry, the region keeps covering it */
-        int old=errno;void *p=mmap(hint,n,np,nf|MAP_FIXED,-1,0);int e=errno;errno=old;
+        int old=errno;void *p=mmap(hint,n,np,nf|MAP_FIXED,NVG_ANON_FD,0);int e=errno;errno=old;
         if(p==MAP_FAILED){fprintf(stderr,"NVG_VM_MMAP_FAILED length=0x%zx prot=0x%x flags=0x%x fixed=1 errno=%d\n",n,prot,flags|0x10,e);fail(e);}
         return p;
     }
     pthread_mutex_lock(&vm_lock);
     int i;for(i=0;i<regions_hw&&regions[i].length;i++){}
     if(i==LIMIT){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_TABLE_FULL",NULL,n,LIMIT);fail(ENOMEM);return MAP_FAILED;}
-    int old=errno;void *p=mmap(hint,n,np,nf,fd,(off_t)off);int e=errno;errno=old;
+    int old=errno;void *p=mmap(hint,n,np,nf,(flags&0x20)?NVG_ANON_FD:fd,(off_t)off);int e=errno;errno=old;
     if(p!=MAP_FAILED){regions[i]=(struct region){(uintptr_t)p,n};if(i>=regions_hw)regions_hw=i+1;}
     pthread_mutex_unlock(&vm_lock);
     if(p==MAP_FAILED){fprintf(stderr,"NVG_VM_MMAP_FAILED length=0x%zx prot=0x%x flags=0x%x fd=%d errno=%d\n",n,prot,flags,fd,e);fail(e);}
@@ -232,6 +268,27 @@ static int vm_op(void *p,size_t length,int op,int arg,int posix){
     return rc?fail(e):0;
 }
 int nvg_munmap(void *p,size_t n){return vm_op(p,n,0,0,0);}
+/* A range inside a region the guest holds is emptied for a mapping another layer puts there (the kext's uvm_mmap), and
+ * given back as an inaccessible reservation when that mapping ended or failed. The region stays tracked throughout. */
+int nvg_vm_hole(void *p,size_t length){
+    size_t n=rounded(length);
+    if(!n||((uintptr_t)p%PAGE))return fail(EINVAL);
+    pthread_mutex_lock(&vm_lock);int i=tracked(p,n,0);pthread_mutex_unlock(&vm_lock);
+    if(i<0||!range_is_guest((uintptr_t)p,n)){vm_note("NVG_VM_HOLE_REFUSED",p,n,i);return fail(EINVAL);}
+    int old=errno,rc=munmap(p,n),e=errno;errno=old;
+    return rc?fail(e):0;
+}
+int nvg_vm_refill(void *p,size_t length){
+    size_t n=rounded(length);
+    if(!n||((uintptr_t)p%PAGE))return fail(EINVAL);
+    pthread_mutex_lock(&vm_lock);int i=tracked(p,n,0);pthread_mutex_unlock(&vm_lock);
+    if(i<0)return fail(EINVAL);
+    /* no MAP_FIXED: if anything came to sit in the hole meanwhile it is not replaced */
+    int old=errno;void *v=mmap(p,n,PROT_NONE,MAP_PRIVATE|MAP_ANON,NVG_ANON_FD,0);int e=errno;errno=old;
+    if(v==MAP_FAILED)return fail(e);
+    if(v!=p){munmap(v,n);vm_note("NVG_VM_REFILL_MOVED",p,n,0);return fail(EBUSY);}
+    return 0;
+}
 int nvg_mprotect(void *p,size_t n,int prot){int v=prot_native(prot);return v<0?fail(ENOTSUP):vm_op(p,n,1,v,0);}
 int nvg_mlock(void *p,size_t n){return vm_op(p,n,2,0,0);}
 int nvg_munlock(void *p,size_t n){return vm_op(p,n,3,0,0);}
