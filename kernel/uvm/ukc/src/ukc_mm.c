@@ -6,8 +6,9 @@
 // mm leaves the registry and mm_count's own reference goes, as on Linux at exit_mmap.
 //
 // VMAs: only the mappings of /dev/nvidia-uvm made through ukc_file_mmap (ukc_file.c: semaphore pools, whose pages
-// uvm_mmap inserts at once). find_vma finds those; get/pin_user_pages still fail with -EFAULT and handle_mm_fault raises
-// SIGBUS (no managed memory, which needs CPU faults), as Linux answers for an address range it cannot fault in.
+// uvm_mmap inserts at once, and managed ranges, whose pages come by the faults ukc_file_fault delivers). find_vma finds
+// those; get/pin_user_pages still fail with -EFAULT and handle_mm_fault raises SIGBUS, as Linux answers for an address
+// range it cannot fault in.
 #include "ukc_internal.h"
 
 static DEFINE_SPINLOCK(g_mm_lock);

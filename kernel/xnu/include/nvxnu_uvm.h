@@ -60,15 +60,25 @@ void nvxnu_uvm_release(void *file);  /* uvm_release: the last reference, no call
  * negative errno. */
 long nvxnu_uvm_mmap(void *file, unsigned long long addr, unsigned long long len, unsigned int prot,
                     unsigned long long offset);
+/* prot may carry NVXNU_UVM_MMAP_RESERVED: [addr, addr+len) is, and stays, an inaccessible reservation of the task.
+ * Only then is a mapping kept whose pages come by faults (managed memory); a semaphore pool still needs addr free. */
+#define NVXNU_UVM_MMAP_RESERVED 0x100u
+/* The calling task touched addr in a managed mapping it made with nvxnu_uvm_mmap: the page fault nvidia-uvm serves on
+ * Linux (uvm_vm_fault). write: the access was a write. 0 (the access can be retried) or a negative errno. */
+long nvxnu_uvm_fault(void *file, unsigned long long addr, int write);
 /* munmap of exactly a range nvxnu_uvm_mmap mapped: the vma's close, as Linux. 0 or a negative errno. */
 long nvxnu_uvm_munmap(void *file, unsigned long long addr, unsigned long long len);
 
 /* --- the connection core ------------------------------------------------------------------------------------- */
 
 #define NVXNU_UVM_ABI           2u            /* the XnuNvgUVMABI property; 2 adds MMAP and MUNMAP */
+/* The XnuNvgUVMFault property, 1: FAULT and NVXNU_UVM_MMAP_RESERVED exist. A property of its own, not a new ABI
+ * number, because runtimes already installed refuse an ABI above the one they know. */
+#define NVXNU_UVM_FAULT_LEVEL   1u
 #define NVXNU_UVM_SELECTOR_SET_FD 0xFFFF0001u /* native/uvm_fd.c, NVGUVM_SELECTOR_SET_FD */
 #define NVXNU_UVM_SELECTOR_MMAP   0xFFFF0002u /* in: addr, len, prot, offset; out: 0 or -errno */
 #define NVXNU_UVM_SELECTOR_MUNMAP 0xFFFF0003u /* in: addr, len; out: 0 or -errno */
+#define NVXNU_UVM_SELECTOR_FAULT  0xFFFF0004u /* XnuNvgUVMFault 1. in: addr, write (0 or 1); out: 0 or -errno */
 
 struct nvxnu_uvm_conn {
     void *file;     /* nvxnu_uvm_open's handle; 0 once released */

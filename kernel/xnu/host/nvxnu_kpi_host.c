@@ -727,6 +727,39 @@ void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const unsigned lon
     return (void *)(uintptr_t)addr;
 }
 
+/* host: a table of the single pages "mapped" (address, physical, writable), for the tests to read */
+#define HOST_UPAGES 64
+static struct { unsigned long long addr, phys; int state; } host_upages[HOST_UPAGES];
+int nvxnu_host_user_spaces_live, nvxnu_host_user_pages_live;
+int nvxnu_kpi_host_user_page_state(unsigned long long addr, unsigned long long *phys)   /* 0 none, 1 read-only, 2 read/write */
+{
+    int i;
+    for (i = 0; i < HOST_UPAGES; i++)
+        if (host_upages[i].state && host_upages[i].addr == addr) { if (phys) *phys = host_upages[i].phys; return host_upages[i].state; }
+    return 0;
+}
+void *nvxnu_kpi_user_space_get(void) { nvxnu_host_user_spaces_live++; return &nvxnu_host_user_spaces_live; }
+void nvxnu_kpi_user_space_put(void *space) { if (space) nvxnu_host_user_spaces_live--; }
+void *nvxnu_kpi_user_page_map(void *space, unsigned long long addr, unsigned long long phys, int writable)
+{
+    int i;
+    if (space != &nvxnu_host_user_spaces_live || addr == 0 || (addr & 4095)) return NULL;
+    for (i = 0; i < HOST_UPAGES; i++)
+        if (!host_upages[i].state) {
+            host_upages[i].addr = addr; host_upages[i].phys = phys; host_upages[i].state = writable ? 2 : 1;
+            nvxnu_host_user_pages_live++;
+            return &host_upages[i];
+        }
+    return NULL;
+}
+void nvxnu_kpi_user_page_unmap(void *space, unsigned long long addr, void *page)
+{
+    int i;
+    (void)space;
+    for (i = 0; i < HOST_UPAGES; i++)
+        if (page == &host_upages[i] && host_upages[i].state && host_upages[i].addr == addr) { host_upages[i].state = 0; nvxnu_host_user_pages_live--; }
+}
+
 void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
 {
     return nvxnu_kpi_map_pages(phys, count, cache, map);   /* the host has no lazy kernel mappings */

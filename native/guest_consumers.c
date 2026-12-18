@@ -93,14 +93,20 @@ static void *guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
 /* mmap of /dev/nvidia-uvm: libcuda maps its UVM semaphore pool for the CPU with MAP_SHARED|MAP_FIXED at the pool's own
  * address, offset == address (uvm_mmap's rule), over the reservation it holds there. The reservation is unmapped first,
  * as Linux's mmap_region does, then the kext's uvm_mmap maps the pool's pages at that address; the range stays the
- * guest's (tracked). A failure puts an inaccessible reservation back. Any other mmap of the fd is refused by uvm_mmap's own rules
+ * guest's (tracked). A failure puts an inaccessible reservation back. A managed range (cuMemAllocManaged) is mapped the
+ * same way by libcuda; its pages come by faults, see below. Any other mmap of the fd is refused by uvm_mmap's own rules
  * in the kext, not here, except what cannot reach it: no address, or one outside what the guest holds. */
 static void *uvm_mmap(uint32_t token,void *p,size_t n,int prot,int flags,int fd,int64_t off){
     size_t len=(n+4095)&~(size_t)4095;int rc=0;
     if(!p||flags!=0x11||off<0||(uint64_t)off!=(uint64_t)(uintptr_t)p||!len)rc=22;
     else if(!nvg_vm_guest_owns(p,len))rc=22;
     else if(nvg_vm_hole(p,len))rc=*nvg_errno_location();
-    else if((rc=nvg_uvm_mmap(token,(uint64_t)(uintptr_t)p,len,(uint32_t)prot,(uint64_t)off)))nvg_vm_refill(p,len);
+    else if((rc=nvg_uvm_mmap(token,(uint64_t)(uintptr_t)p,len,(uint32_t)prot,(uint64_t)off))){
+        nvg_vm_refill(p,len);
+        /* EOPNOTSUPP: the mapping's pages come by faults (managed memory). Where the kernel serves them, the range
+         * stays the inaccessible reservation it is again, and the kernel maps single pages over it (uvm_fd.c). */
+        if(rc==95){int f=nvg_uvm_mmap_faulting(token,(uint64_t)(uintptr_t)p,len,(uint32_t)prot,(uint64_t)off);if(f!=19)rc=f;}
+    }
     {
         static int said;
         if(vm_trace()||__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<32){

@@ -592,7 +592,26 @@ static void fop_vm_close(struct vm_area_struct *v)
     atomic_inc(&g_vm_closes);
     unmap_mapping_range(v->vm_file->f_mapping, v->vm_start, v->vm_end - v->vm_start, 1);
 }
+/* a managed-like fault handler: read faults insert the page read-only, write faults drop what is there and insert it
+ * read/write, as nvidia-uvm upgrades (unmap_mapping_range, then vm_insert_page) */
+static atomic_t g_vm_faults;
+static int g_fault_ret;
+static vm_fault_t fop_vm_fault(struct vm_fault *vmf)
+{
+    struct vm_area_struct *v = vmf->vma;
+    int r;
+    atomic_inc(&g_vm_faults);
+    if (g_fault_ret) return (vm_fault_t)g_fault_ret;
+    if (vmf->flags & FAULT_FLAG_WRITE) {
+        unmap_mapping_range(v->vm_file->f_mapping, vmf->address, PAGE_SIZE, 1);
+        v->vm_page_prot = vm_get_page_prot(v->vm_flags);
+    }
+    else v->vm_page_prot = vm_get_page_prot(v->vm_flags & ~VM_WRITE);
+    r = vm_insert_page(v, vmf->address, g_mpages[(vmf->address >> PAGE_SHIFT) & 1]);
+    return r == 0 || r == -EBUSY ? VM_FAULT_NOPAGE : VM_FAULT_SIGBUS;
+}
 static const struct vm_operations_struct g_vm_ops = { .close = fop_vm_close };
+static const struct vm_operations_struct g_vm_ops_managed = { .close = fop_vm_close, .fault = fop_vm_fault };
 static int fop_mmap(struct file *f, struct vm_area_struct *v)
 {
     unsigned long a;
@@ -601,7 +620,8 @@ static int fop_mmap(struct file *f, struct vm_area_struct *v)
     if (v->vm_start != v->vm_pgoff << PAGE_SHIFT) return -EINVAL;
     if (!(v->vm_flags & VM_SHARED)) return -EINVAL;
     v->vm_ops = &g_vm_ops;
-    if (v->vm_start == 0x500000000ul) return 0;   /* a "managed" range: pages come by faults, never inserted */
+    if (v->vm_start == 0x500000000ul) return 0;   /* pages never inserted and no fault handler */
+    if (v->vm_start == 0x600000000ul) { v->vm_ops = &g_vm_ops_managed; return 0; }   /* a "managed" range: pages come by faults */
     for (a = v->vm_start; a < v->vm_end; a += PAGE_SIZE, i++) {
         int r = vm_insert_page(v, a, g_mpages[i % 2]);
         if (r) return r;
@@ -641,22 +661,56 @@ static void test_file(void)
         g_mpages[0] = alloc_page(GFP_KERNEL);
         g_mpages[1] = alloc_page(GFP_KERNEL);
         CHECK(g_mpages[0] && g_mpages[1]);
-        CHECK(ukc_file_mmap(f, 0x406e00001ul, 0x2000, 0x406e00, 3) == -EINVAL);
-        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 4) == -EINVAL);
-        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x1, 3) == -EINVAL && atomic_read(&g_vm_closes) == 0);
-        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3) == 0);
+        CHECK(ukc_file_mmap(f, 0x406e00001ul, 0x2000, 0x406e00, 3, 0) == -EINVAL);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 4, 0) == -EINVAL);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x1, 3, 0) == -EINVAL && atomic_read(&g_vm_closes) == 0);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3, 0) == 0);
         CHECK(nvxnu_host_maps_live == live + 1 && nvxnu_kpi_host_last_user_map[0] == 0x406e00000ull);
         CHECK(nvxnu_kpi_host_last_user_map[1] == page_to_phys(g_mpages[0]) && nvxnu_kpi_host_last_user_map[2] == 2);
         CHECK(find_vma(current->mm, 0x406e01000ul) != NULL && find_vma(current->mm, 0x406e01000ul)->vm_start == 0x406e00000ul);
-        CHECK(ukc_file_mmap(f, 0x406e01000ul, 0x1000, 0x406e01, 3) == -EBUSY);
-        CHECK(ukc_file_mmap(f, 0x500000000ul, 0x1000, 0x500000, 3) == -EOPNOTSUPP && atomic_read(&g_vm_closes) == 1);
+        CHECK(ukc_file_mmap(f, 0x406e01000ul, 0x1000, 0x406e01, 3, 0) == -EBUSY);
+        CHECK(ukc_file_mmap(f, 0x500000000ul, 0x1000, 0x500000, 3, 0) == -EOPNOTSUPP && atomic_read(&g_vm_closes) == 1);
         CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x1000) == -EINVAL);
         CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x2000) == 0 && atomic_read(&g_vm_closes) == 2);
         CHECK(nvxnu_host_maps_live == live && ukc_file_munmap(f, 0x406e00000ul, 0x2000) == -EINVAL);
-        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3) == 0 && nvxnu_host_maps_live == live + 1);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3, 0) == 0 && nvxnu_host_maps_live == live + 1);        /* managed memory: kept only over a reservation, pages by faults, one by one */
+        {
+            extern int nvxnu_host_user_spaces_live, nvxnu_host_user_pages_live;
+            extern int nvxnu_kpi_host_user_page_state(unsigned long long addr, unsigned long long *phys);
+            unsigned long long ph = 0;
+            int closes = atomic_read(&g_vm_closes);
+            CHECK(ukc_file_mmap(f, 0x600000000ul, 0x3000, 0x600000, 3, 0) == -EOPNOTSUPP && atomic_read(&g_vm_closes) == closes + 1);
+            CHECK(ukc_file_mmap(f, 0x500000000ul, 0x1000, 0x500000, 3, UKC_MMAP_RESERVED) == -EOPNOTSUPP);   /* no fault handler */
+            CHECK(ukc_file_mmap(f, 0x600000000ul, 0x3000, 0x600000, 3, UKC_MMAP_RESERVED) == 0);
+            CHECK(nvxnu_host_user_spaces_live == 1 && nvxnu_host_user_pages_live == 0 && nvxnu_host_maps_live == live + 1);
+            CHECK(find_vma(current->mm, 0x600002000ul) != NULL);
+            CHECK(ukc_file_fault(f, 0x700000000ul, 0) == -EFAULT && ukc_file_fault(f, 0x406e00000ul, 0) == -EFAULT);
+            CHECK(ukc_file_fault(f, 0x600001234ul, 0) == 0 && atomic_read(&g_vm_faults) == 1);
+            CHECK(nvxnu_kpi_host_user_page_state(0x600001000ull, &ph) == 1 && ph == page_to_phys(g_mpages[1]));
+            CHECK(page_ref_count(g_mpages[1]) == 2 && nvxnu_kpi_host_user_page_state(0x600000000ull, NULL) == 0);
+            CHECK(ukc_file_fault(f, 0x600001000ul, 0) == 0 && nvxnu_host_user_pages_live == 1);     /* there already */
+            CHECK(ukc_file_fault(f, 0x600001ff8ul, 1) == 0 && nvxnu_kpi_host_user_page_state(0x600001000ull, NULL) == 2);
+            CHECK(ukc_file_fault(f, 0x600000000ul, 1) == 0 && ukc_file_fault(f, 0x600002000ul, 0) == 0);
+            CHECK(nvxnu_host_user_pages_live == 3 && page_ref_count(g_mpages[0]) == 3);
+            unmap_mapping_range(f->f_mapping, 0x600001000ul, 0x1000, 1);                           /* one page revoked */
+            CHECK(nvxnu_host_user_pages_live == 2 && nvxnu_kpi_host_user_page_state(0x600001000ull, NULL) == 0);
+            CHECK(page_ref_count(g_mpages[1]) == 1 && nvxnu_kpi_host_user_page_state(0x600002000ull, NULL) == 1);
+            g_fault_ret = VM_FAULT_SIGBUS;
+            CHECK(ukc_file_fault(f, 0x600001000ul, 0) == -EFAULT);
+            g_fault_ret = VM_FAULT_OOM;
+            CHECK(ukc_file_fault(f, 0x600001000ul, 0) == -ENOMEM);
+            g_fault_ret = 0;
+            CHECK(ukc_file_munmap(f, 0x600000000ul, 0x3000) == 0);                                 /* the rest goes with the VMA */
+            CHECK(nvxnu_host_user_pages_live == 0 && nvxnu_host_user_spaces_live == 0 && page_ref_count(g_mpages[0]) == 1);
+            CHECK(ukc_file_fault(f, 0x600000000ul, 0) == -EFAULT);
+            CHECK(ukc_file_mmap(f, 0x600000000ul, 0x3000, 0x600000, 3, UKC_MMAP_RESERVED) == 0 && ukc_file_fault(f, 0x600000000ul, 1) == 0);
+            CHECK(nvxnu_host_user_pages_live == 1);                                                 /* left for the file's close */
+        }
     }
     ukc_file_release(f);                                    /* the descriptor goes; our fget reference stays */
-    CHECK(atomic_read(&g_vm_closes) == 3);                  /* its mapping went with it */
+    CHECK(atomic_read(&g_vm_closes) == 7);                  /* its mappings went with it */
+    { extern int nvxnu_host_user_spaces_live, nvxnu_host_user_pages_live;
+      CHECK(nvxnu_host_user_pages_live == 0 && nvxnu_host_user_spaces_live == 0 && page_ref_count(g_mpages[0]) == 1); }
     CHECK(fget(7) == NULL && atomic_read(&g_releases) == 0);
     fput(h);
     CHECK(atomic_read(&g_releases) == 1);

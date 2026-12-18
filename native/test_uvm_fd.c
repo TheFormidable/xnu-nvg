@@ -39,7 +39,19 @@ static int fmmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,uint32_t pr
 static int fmunmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,long *ret){
     (void)c;munmaps++;mm_cookie=cookie;mm_args[0]=addr;mm_args[1]=len;*ret=0;return 0;
 }
-static const struct nvg_uvm_ops fake={op,bind,call,cl,fmmap,fmunmap};
+/* the kernel's side of a managed mapping, played with mprotect: a read fault makes the page readable, a write fault
+ * writable, as nvidia-uvm maps a page read-only or read/write */
+#include <sys/mman.h>
+#include <signal.h>
+static volatile int faults,fault_writes;static volatile long fault_ret;static volatile uint64_t fault_addr;
+static int ffault(void *c,uintptr_t cookie,uint64_t addr,int write,long *ret){
+    (void)c;(void)cookie;faults++;fault_writes+=write;fault_addr=addr;*ret=fault_ret;
+    if(!fault_ret)mprotect((void*)(uintptr_t)(addr&~4095ull),4096,write?PROT_READ|PROT_WRITE:PROT_READ);
+    return 0;
+}
+static volatile sig_atomic_t chained;static void *chain_page;
+static void chain_handler(int sig,siginfo_t *info,void *uc){(void)sig;(void)uc;chained++;mprotect((void*)((uintptr_t)info->si_addr&~(uintptr_t)4095),4096,PROT_READ|PROT_WRITE);}
+static const struct nvg_uvm_ops fake={op,bind,call,cl,fmmap,fmunmap,ffault};
 struct init {uint64_t flags;uint32_t status,pad;};
 struct mm {int32_t fd;uint32_t status;};
 int main(void){
@@ -117,7 +129,31 @@ int main(void){
         assert(!nvg_uvm_munmap_range(0x406d00000ull,0x400000,rb,rl,&rest)&&munmaps==1&&mm_args[0]==0x406e00000ull&&mm_args[1]==0x200000);
         assert(rest==2&&rb[0]==0x406d00000ull&&rl[0]==0x100000&&rb[1]==0x407000000ull&&rl[1]==0x100000);
         assert(nvg_uvm_munmap_range(0x406e00000ull,0x200000,rb,rl,&rest)==-1);   /* gone */
-        assert(!nvg_uvm_mmap(tok,0x406e00000ull,0x200000,3,0x406e00000ull)&&mmaps==3);   /* dropped with its connection below */
+        assert(!nvg_uvm_mmap(tok,0x406e00000ull,0x200000,3,0x406e00000ull)&&mmaps==3);   /* dropped with its connection below */        /* a managed mapping: MMAP with the reserved flag, and the process's faults inside it go to the kernel */
+        {
+            struct sigaction old;memset(&old,0,sizeof old);old.sa_sigaction=chain_handler;old.sa_flags=SA_SIGINFO;sigemptyset(&old.sa_mask);
+            assert(!sigaction(SIGSEGV,&old,NULL)&&!sigaction(SIGBUS,&old,NULL));   /* the process's own handlers, set before */
+            volatile unsigned char *r=mmap(NULL,0x4000,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);assert(r!=MAP_FAILED);
+            chain_page=mmap(NULL,0x1000,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);assert(chain_page!=MAP_FAILED);
+            uint64_t b=(uint64_t)(uintptr_t)r;int before=mmaps;
+            assert(nvg_uvm_fault(b,0)==-1);                                        /* no managed mapping yet */
+            assert(nvg_uvm_mmap_faulting(tok,b,0x4000,7,b)==22);
+            assert(!nvg_uvm_mmap_faulting(tok,b,0x4000,3,b)&&mmaps==before+1&&mm_args[2]==0x103&&mm_args[0]==b);
+            assert(nvg_uvm_fault(b+0x4000,0)==-1&&!faults);                        /* past its end */
+            unsigned char v=r[0x1005];                                             /* read: one fault, read access */
+            assert(v==0&&faults==1&&fault_writes==0&&fault_addr==b+0x1005);
+            r[0x1006]=7;                                                           /* write to the read-only page: a write fault */
+            assert(faults==2&&fault_writes==1&&r[0x1006]==7&&faults==2);
+            r[0x2000]=9;assert(faults==3&&fault_writes==2&&r[0x2000]==9);          /* first touch by a write */
+            assert(nvg_uvm_fault(b+0x3000,1)==0&&faults==4);                       /* asked directly */
+            fault_ret=-14;assert(nvg_uvm_fault(b,0)==14&&faults==5);fault_ret=0;   /* nvidia-uvm's SIGBUS: an errno */
+            *(volatile unsigned char *)chain_page=1;                               /* a fault elsewhere: the process's handler */
+            assert(chained==1&&faults==5);
+            assert(!nvg_uvm_munmap_range(b,0x4000,rb,rl,&rest)&&mm_args[0]==b&&mm_args[1]==0x4000);
+            assert(nvg_uvm_fault(b,0)==-1);                                        /* gone with the mapping */
+            assert(!nvg_uvm_mmap_faulting(tok,b,0x4000,3,b));                      /* dropped with its connection below */
+            munmap(chain_page,0x1000);
+        }
     }
     /* dup shares the open file: same connection, closed with the last descriptor. */
     int d=nvg_guest_dup(a,3,1);assert(d>=3);
@@ -128,7 +164,7 @@ int main(void){
     assert(!nvg_guest_close(a)&&closed==2&&!nvg_uvm_serial_live(serial_a)&&nvg_uvm_serial_live(serial_b));
     assert(!nvg_guest_close(b)&&closed==2&&!nvg_guest_close(d)&&closed==3&&!nvg_uvm_any_initialized()&&!nvg_uvm_serial_live(serial_b));
     assert(nvg_guest_ioctl_abi(a,NVG_UVM_INITIALIZE,&in3)<0);
-    {uint64_t rb[8],rl[8];int rest;assert(nvg_uvm_munmap_range(0x406e00000ull,0x200000,rb,rl,&rest)==-1&&munmaps==1);}
+    {uint64_t rb[8],rl[8];int rest;assert(nvg_uvm_munmap_range(0x406e00000ull,0x200000,rb,rl,&rest)==-1&&munmaps==2);}
     uint32_t t;assert(nvg_guest_uvm_token(a,&t)==9);
     if(ctl_like>=0){assert(nvg_guest_uvm_token(ctl_like,&t)==25);assert(!nvg_guest_close(ctl_like));}
     assert(nvg_guest_fork_allowed());
