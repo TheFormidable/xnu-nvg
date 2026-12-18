@@ -41,6 +41,10 @@ rm -f "$out.pg"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.fl" "$here/test_fps_limit.c" && "$out.fl" || { rm -f "$out.fl"; exit 1; }
 rm -f "$out.fl"
+# M33: Game Mode queue priority (which processes ask the driver for a high-priority queue)
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.gp" "$here/test_game_priority.c" && "$out.gp" || { rm -f "$out.gp"; exit 1; }
+rm -f "$out.gp"
 # the unified memory manager policy (working set from the driver's budget, the allocator's pool of empty blocks)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.mm" "$here/test_memmgr.c" && "$out.mm" || { rm -f "$out.mm"; exit 1; }

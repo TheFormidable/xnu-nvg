@@ -4,6 +4,7 @@
 #include "nvg_memmgr.h"
 #include "nvg_vramgate.h"
 #include "nvg_facade_flush.h"
+#include "nvg_game_priority.h"
 #include "../../include/nvg_binding_abi.h"
 /* the textures package's levels table (address-table entry 31); weak: the core's own tests link without it */
 uint32_t nvg_texture_levels_gen(struct nvg_cmd *, int) __attribute__((weak));
@@ -497,6 +498,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* programmable sample positions (Metal's setSamplePositions:count:): VK_EXT_sample_locations (no feature struct) */
     const int want_sloc = has_ext(ext, ne, "VK_EXT_sample_locations");
     uint32_t divisor = has_ext(ext, ne, "VK_KHR_vertex_attribute_divisor") ? 1 : has_ext(ext, ne, "VK_EXT_vertex_attribute_divisor") ? 2 : 0;
+    const int gp_khr = has_ext(ext, ne, "VK_KHR_global_priority"), gp_ext = has_ext(ext, ne, "VK_EXT_global_priority");
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
         nvg_say(why, why_len, "an exportable timeline was asked for and the device lacks VK_KHR_external_semaphore_fd"); goto fail;
@@ -641,6 +643,37 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.queue_family = family;
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, family, 1, &prio };
+    /* M33 Game Mode: ask the driver for a high-priority queue; it decides what that is on the GPU (nvg_game_priority.h) */
+    VkDeviceQueueGlobalPriorityCreateInfoKHR gpri = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_GLOBAL_PRIORITY_CREATE_INFO_KHR };
+    {
+        const int khr = gp_khr, ext_gp = !khr && gp_ext;
+        const char *genv = getenv("NVG_GAME_GPU_PRIORITY");
+        if (genv && (khr || ext_gp)) {
+            uint32_t sup[VK_MAX_GLOBAL_PRIORITY_SIZE_KHR], nsup = 0;
+            PFN_vkGetPhysicalDeviceQueueFamilyProperties2 q2 =
+                (PFN_vkGetPhysicalDeviceQueueFamilyProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceQueueFamilyProperties2");
+            if (khr && q2 && nq) {
+                VkQueueFamilyGlobalPriorityPropertiesKHR gp[16];
+                VkQueueFamilyProperties2 qp2[16];
+                for (uint32_t i = 0; i < nq; i++) {
+                    gp[i] = (VkQueueFamilyGlobalPriorityPropertiesKHR){ .sType = VK_STRUCTURE_TYPE_QUEUE_FAMILY_GLOBAL_PRIORITY_PROPERTIES_KHR };
+                    qp2[i] = (VkQueueFamilyProperties2){ .sType = VK_STRUCTURE_TYPE_QUEUE_FAMILY_PROPERTIES_2, .pNext = &gp[i] };
+                }
+                uint32_t n2 = nq;
+                q2(d->phys, &n2, qp2);
+                if (family < n2)
+                    for (uint32_t i = 0; i < gp[family].priorityCount && i < VK_MAX_GLOBAL_PRIORITY_SIZE_KHR; i++)
+                        sup[nsup++] = (uint32_t)gp[family].priorities[i];
+            }
+            const uint32_t want_p = nvg_game_priority_pick(genv, (info->flags & NVG_DEV_GAME) != 0, info->app, sup, nsup);
+            if (want_p) {
+                gpri.globalPriority = (VkQueueGlobalPriorityKHR)want_p;
+                qci.pNext = &gpri;
+                want[nw++] = khr ? "VK_KHR_global_priority" : "VK_EXT_global_priority";
+                d->caps.global_priority = want_p;
+            }
+        }
+    }
     VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT ediv = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_EXT,
         .vertexAttributeInstanceRateDivisor = VK_TRUE, .vertexAttributeInstanceRateZeroDivisor = fdiv.vertexAttributeInstanceRateZeroDivisor };
@@ -823,7 +856,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         nw = n;
     }
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
-    if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
+    r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev);
+    if (r == VK_ERROR_NOT_PERMITTED_KHR && qci.pNext == &gpri) {   /* the driver keeps that priority for privileged processes */
+        fprintf(stderr, "nvg: queue priority %u not permitted by the driver; default priority\n", d->caps.global_priority);
+        qci.pNext = NULL;
+        d->caps.global_priority = 0;
+        r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev);
+    } else if (!r && qci.pNext == &gpri) fprintf(stderr, "nvg: Game Mode: queue priority %u (driver's choice on the GPU)\n", d->caps.global_priority);
+    if (r) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
     if (d->recover) {
         d->mem_capture = (PFN_vkGetDeviceMemoryOpaqueCaptureAddress)d->gdpa(d->dev, "vkGetDeviceMemoryOpaqueCaptureAddress");
