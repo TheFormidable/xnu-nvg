@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <pthread.h>
 #include "nvg_shader.h"
 #include "nvg_ngx.h"
 #include "nvg_game_priority.h"
@@ -79,7 +80,7 @@ static int process_is_game(void)
 #endif
 }
 
-int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
+static int frontal_open_here(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
     memset(f, 0, sizeof *f);
@@ -162,6 +163,39 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
 fail:
     nvg_frontal_close(f);
     return -1;
+}
+
+/* The driver's device creation, its CUDA module (NGX's device extensions) and NGX's init run deep on the stack. An app may
+ * create its MTLDevice on a dispatch thread (512 KiB: No Man's Sky does, on com.Metal.DeviceDispatch); there the open runs
+ * on a thread of its own with a 16 MiB stack, and the caller waits for it. */
+#define NVG_FRONTAL_STACK (16u << 20)
+struct frontal_open_args {
+    const char *app, *templates, *dp_templates, *key_cache, *compute_layout, *graphics_layout;
+    struct nvg_frontal *f; char *why; size_t why_len; int rc;
+};
+static void *frontal_open_thread(void *p)
+{
+    struct frontal_open_args *a = p;
+    a->rc = frontal_open_here(a->app, a->templates, a->dp_templates, a->key_cache, a->compute_layout, a->graphics_layout,
+                              a->f, a->why, a->why_len);
+    return NULL;
+}
+int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
+                     const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
+{
+#ifdef __APPLE__
+    if (pthread_get_stacksize_np(pthread_self()) < NVG_FRONTAL_STACK) {
+        struct frontal_open_args a = { app, templates, dp_templates, key_cache, compute_layout, graphics_layout, f, why, why_len, -1 };
+        pthread_attr_t at;
+        pthread_t t;
+        if (!pthread_attr_init(&at)) {
+            int ok = !pthread_attr_setstacksize(&at, NVG_FRONTAL_STACK) && !pthread_create(&t, &at, frontal_open_thread, &a);
+            pthread_attr_destroy(&at);
+            if (ok) { pthread_join(t, NULL); return a.rc; }
+        }
+    }
+#endif
+    return frontal_open_here(app, templates, dp_templates, key_cache, compute_layout, graphics_layout, f, why, why_len);
 }
 
 int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
