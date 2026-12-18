@@ -1,0 +1,40 @@
+ox14 (0f78ddc1, NVGRM 9E70B15E): tools/tanda/70-cuda.sh k1-results/ox14 api,dylib, una vez, rc=0
+Sin pánico ni cuelgue; xnvg-xid count=0 antes y después; Xid/assert del log 0 -> 0
+
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 26.2 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.022 p99 0.065 max 0.065 ge5ms 0 gpu_ms p50 0.014 p99 0.041
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.100 p99 0.199 max 0.199 ge5ms 0 gpu_ms p50 0.015 p99 0.026
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 5137 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 1.1 ms
+CHECK PASS CUDA api-attrs - driver 13050, sm_120, threads/block 1024, uva 1, managed 1, func threads 1024, api 3020, range 12288, memtype 2
+CHECK PASS CUDA api-ptx - words 1024/1024, JIT in 1.0 ms
+CHECK PASS CUDA api-link - words 1024/1024, linked image 4200 bytes
+CHECK PASS CUDA api-ctx - two created contexts: words 1024/1024 and 1024/1024, primary current again 1
+CHECK PASS CUDA api-streams - 4 streams x 8 launches: words 1024 1024 1024 1024 of 1024, callback hits 1 status 0
+CHECK PASS CUDA api-threads - 4 threads x 16 launches: words 1024 1024 1024 1024 of 1024
+CHECK PASS CUDA api-hostreg - kernel->registered 1024/1024, registered->device 1024/1024
+CHECK PASS CUDA api-async - stream-ordered allocation: words 1024/1024
+CHECK PASS CUDA api-graph - two kernel nodes: words 1024/1024 and 1024/1024, replay 1024/1024
+CHECK PASS CUDA api-big - 1 GiB filled, ends 32/32, free 5135 -> 4111 -> 5135 MiB in 4.7 ms
+CHECK PASS CUDA api-errors - 64 TiB alloc = 2, missing function = 500, invalid PTX = 218, kernel afterwards 1024/1024 (rc 0)
+CHECK FAIL CUDA api-ipc - ipc REFUSED cuIpcGetMemHandle(hnd, d) = 304 (CUDA_ERROR_OPERATING_SYSTEM)
+CHECK PASS CUDA dylib - words 1024/1024, 3 pass(es)
+CHECK PASS CUDA dylib-procesos - 3 procesos a la vez, 8 pasadas cada uno, 1024/1024
+CHECK PASS CUDA dylib-xid - xnvg-xid count 0 antes y después
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK FAIL CUDA recursos - RES done fds=23 sockets=5 rm_live=46 threads=3 rss_mb=449.4 (tras cuInit: 45)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
+
+api-ipc (probe.log 6245-6255): MEMLOCAL 2 MiB rc=0 (memory=0x5c000243), UVM 0x49/0x21 rc=0, NVG_IOCTL request=0xc0184635 (NV_ESC_RM_SHARE) rc=-1 errno=25 -> 304
+El objeto de ipc 0x5c000243 SÍ se libera: NVG_HEAP_FREE_NATIVE object=0x5c000243 result=0x0 (línea 6258).
+rm_live 45 -> 46 aparece en after_cuda_api; el handle 0x5c000243 se reutiliza 5 veces en la fase api y siempre se libera.
+64 TiB: NVG_HEAP_EXTRA_NATIVE rc=0 status=0x51 (NV_ERR_NO_MEMORY) -> CUDA 2, correcto.
+
+RES after_cuInit fds=29 sockets=5 rm_live=45 threads=3 rss_mb=293.6
+RES after_cuda fds=29 sockets=5 rm_live=45 threads=3 rss_mb=330.9
+RES after_cuda_mem fds=29 sockets=5 rm_live=45 threads=3 rss_mb=347.9
+RES after_cuda_api fds=29 sockets=5 rm_live=46 threads=3 rss_mb=449.4
+RES done fds=23 sockets=5 rm_live=46 threads=3 rss_mb=449.4
