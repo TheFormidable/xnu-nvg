@@ -23,7 +23,7 @@ ICD pide otra cosa (`flags=0x2`, `duration=2`), y esa ya se acepta desde el Stag
 
 ## 2. Qué cambia esta rama
 
-Todo va detrás de `NVG_CUDA_PERF_BOOST=1` (opción `cudaboost` de `k1-cuinit.sh`). Sin esa variable, el comportamiento es
+Desde el 18-dic (ox13) el boost de libcuda se reenvía por defecto; `NVG_CUDA_PERF_BOOST=0` lo apaga. Antes iba detrás de `NVG_CUDA_PERF_BOOST=1` (opción `cudaboost` de `k1-cuinit.sh`). Con `=0`, el comportamiento es
 exactamente el de antes, y la prueba de host lo comprueba.
 
 - **Se acepta exactamente `{0x12, 0xffffffff}`**, la petición de libcuda, y se reenvía tal cual al RM de NVGRM. No se

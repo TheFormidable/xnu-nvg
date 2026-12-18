@@ -1959,8 +1959,9 @@ int main(void){
             boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);
             boost[1]=2;boostq.object=0x789a;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==22);
             boostq.object=sc.object;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status);
-            boost[0]=0x12;boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95&&!cuda_boosts);   /* CUDA boost: off by default */
-            setenv("NVG_CUDA_PERF_BOOST","1",1);
+            setenv("NVG_CUDA_PERF_BOOST","0",1);
+            boost[0]=0x12;boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95&&!cuda_boosts);   /* CUDA boost turned off */
+            unsetenv("NVG_CUDA_PERF_BOOST");                                              /* on by default */
             assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status&&cuda_boosts==1);
             boost[1]=3600;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);          /* only the until-cleared form libcuda sends */
             boost[0]=0x32;boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);   /* no ASYNC/PRIORITY/other bits */
@@ -1969,7 +1970,6 @@ int main(void){
             boostq.object=0x789a;boost[1]=0;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==22);   /* foreign subdevice */
             boostq.object=sc.object;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status&&boost_clears==1);
             boost[0]=0x12;boost[1]=UINT32_MAX;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status&&cuda_boosts==2);   /* held until the subdevice goes */
-            unsetenv("NVG_CUDA_PERF_BOOST");
             boost[0]=2;boost[1]=2;
             puts("RM_WORKER_ICD_VIRTUAL_ARENA_FIXTURE PASS: exact range, owned VA, native reservation, DMA bind and ordered free");
             struct nvg_rm_control wd={.client=a.object,.object=sc.object,.cmd=0x2080220bu};
