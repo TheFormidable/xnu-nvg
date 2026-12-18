@@ -1,0 +1,308 @@
+date Thu Dec 17 21:47:35 -05 2026
+boottime { sec = 1797559453, usec = 83064 } Thu Dec 17 21:04:13 2026
+bootargs -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+commit 676da677ee77f78d1796295d33da472c228e1e3d branch 
+phases c options cudaboost,cubin,curep=4
+xnvg-state ready
+XnuNvgUVM services 1
+      "xnvg-pm" = "running"
+      "xnvg-uvm" = "ready"
+      "xnvg-level" = 1
+      "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+      "xnvg-state" = "ready"
+      "xnvg-crumb" = "17 gpu-init-ok 0 t=4464ms"
+      "xnvg-pat-wc" = 1
+      "xnvg-aspm" = "the upstream port does not support L1"
+      "xnvg-log" = "NVRM-xnu: STUB nv_acpi_is_battery_present
+      "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+      "xnvg-xid" = {"log-lines-not-printed"=0,"count"=0,"last"=0,"last-uptime-ns"=0}
+      "xnvg-boot-hold" = "GPU ready"
+      "xnvg-pcie-narrow" = 1
+NOTE: an XnuNvgUVM service exists: /dev/nvidia-uvm is served by NVGRM in this boot
+rc=4
+WindowServer before: 159 Thu Dec 17 21:04:14 2026    
+WindowServer after:  159 Thu Dec 17 21:04:14 2026    
+gauges before: nvrm_kmap_live=absent nvrm_dma_live_bytes=absent nvrmfb_vram_mapped_bytes=absent nvrm_fence_live=absent nvaccel_res_new=absent nvaccel_res_free=absent 
+gauges after:  nvrm_kmap_live=absent nvrm_dma_live_bytes=absent nvrmfb_vram_mapped_bytes=absent nvrm_fence_live=absent nvaccel_res_new=absent nvaccel_res_free=absent 
+OPTIONAL P0_loaded {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"deferred","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x0","load_ms":0.0,"triggers":0,"refused_calls":{},"error":""},{"slot":"rtcore","name":"libnvidia-rtcore.so.620.70.06","s
+OPTIONAL after_cuda_dlopen {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11ce97000","load_ms":254.5,"triggers":1,"refused_calls":{},"error":""},{"slot":"rtcore","name":"libnvidia-rtcore.
+NVG_OPTIONAL_REFUSED shm_open
+NVG_OPTIONAL_REFUSED timerfd_create
+OPTIONAL after_cuInit {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11ce97000","load_ms":254.5,"triggers":1,"refused_calls":{"timerfd_create":1,"shm_open":1},"error":""},{"slot":"rtcore"
+RT_PROBE CUDA_REFUSED cuModuleLoadData(&mod, cubin ? (const void *)k_sm120_cubin : (const void *)k_ptx) = 709 (CUDA_ERROR_CONTEXT_IS_DESTROYED)
+OPTIONAL final {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11ce97000","load_ms":254.5,"triggers":1,"refused_calls":{"timerfd_create":1,"shm_open":1},"error":""},{"slot":"rtcore","name"
+RT_PROBE DONE rc=4
+rc 4
+kernel Xid/assert lines before 35 after 52
+--- UVM traffic
+NVG_IO op=device_open rc=26 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=openat rc=26 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=device_open rc=27 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=openat rc=27 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_UVM request=0x30000001 rc=0 rmStatus=0x0
+NVG_UVM request=0x4b rc=0 rmStatus=0x10006
+NVG_UVM request=0x27 rc=0 rmStatus=0x0
+NVG_UVM request=0x25 rc=0 rmStatus=0x0
+NVG_UVM request=0x19 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x400000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00000c base=0x400000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x10000000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00000f base=0x10000000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x10002000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000010 base=0x10002000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000011 base=0x118000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x400200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000015 base=0x400200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x400400000 length=0x2900000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000017 base=0x400400000 length=0x2900000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x406a00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00001d base=0x406a00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x406c00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000054 base=0x406c00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000056 base=0x118200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x44 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x44 base=0x406e00000 length=0x200000
+NVG_UVM request=0x48 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118400000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000058 base=0x118400000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118600000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00005a base=0x118600000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118800000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00005c base=0x118800000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x407000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00005e base=0x407000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x407200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000060 base=0x407200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118a00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000062 base=0x118a00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x118c00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000064 base=0x118c00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x41 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x407400000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000067 base=0x407400000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x119000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000069 base=0x119000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x119200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00006b base=0x119200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x119400000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00006d base=0x119400000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x119600000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c00006f base=0x119600000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x119800000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d0031c memory=0x5c000071 base=0x119800000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x10000000000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x10002000000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x119800000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x119200000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x119600000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x119400000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x119000000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118e00000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x407400000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118800000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118600000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118400000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118200000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118000000 length=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x1c rc=0 rmStatus=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x400400000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x400200000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x400000000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x407000000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x407200000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x406c00000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x406a00000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118c00000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x118a00000 length=0x0
+NVG_UVM request=0x22 rc=0 rmStatus=0x1f
+NVG_UVM_RANGE request=0x22 base=0x406e00000 length=0x0
+NVG_UVM request=0x1a rc=0 rmStatus=0x0
+--- cuInit
+OPTIONAL P0_loaded {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"deferred","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x0","load_ms":0.0,"t
+OPTIONAL after_cuda_dlopen {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11ce97000","l
+NVG_LINK op=lookup name=cuInit version= flags=0x20 ok=1
+NVG_OPTIONAL_REFUSED shm_open
+NVG_OPTIONAL_REFUSED timerfd_create
+cuInit(0) in 184.5 ms
+OPTIONAL after_cuInit {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11ce97000","load_m
+RT_PROBE CUDA_REFUSED cuModuleLoadData(&mod, cubin ? (const void *)k_sm120_cubin : (const void *)k_ptx) = 709 (CUDA_ERROR_CONTEXT_IS_DESTROYED)
+OPTIONAL final {"slot":"libcuda","name":"libcuda.so.620.70.06","soname":"libcuda.so.1","state":"loaded","manifest_sha256":"fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb","sha256":"aa6bd5117c0c66bb804ec63b31b8b5d54130259b1079941b9e00e6b928e8ed71","base":"0x11ce97000","load_ms":254.
+RT_PROBE DONE rc=4
+--- resources
+RES done fds=23 sockets=5 rm_live=45 threads=2 rss_mb=325.8
+--- fork-for-exec (NGX updater)
+--- CUDA (phase c)
+cuInit(0) in 184.5 ms
+RT_PROBE CUDA_REFUSED cuModuleLoadData(&mod, cubin ? (const void *)k_sm120_cubin : (const void *)k_ptx) = 709 (CUDA_ERROR_CONTEXT_IS_DESTROYED)
+--- PERF_BOOST and P-state
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_PERF_BOOST_INPUT diagnostic_only=0 flags=0x12 duration=4294967295
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x12 duration=4294967295 kind=cuda-until-clear
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c00000c owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00000c size=0x200000 offset=0x71400000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c00000f owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00000f size=0x200000 offset=0x71600000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000010 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000010 size=0x200000 offset=0x71800000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000011 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000011 size=0x200000 offset=0x71a00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000015 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000015 size=0x200000 offset=0x7aa00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000056 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000056 size=0x200000 offset=0x7ac00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000058 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000058 size=0x200000 offset=0x7ae00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c00005e owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00005e size=0x200000 offset=0x7b000000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000060 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000060 size=0x200000 offset=0x7e200000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000064 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000064 size=0x200000 offset=0x7e400000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c000069 owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000069 size=0x200000 offset=0x7e600000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c00006d owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00006d size=0x200000 offset=0x7ec00000 attr=0x11800000 attr2=0x100005
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d0031c parent=0x5c000002 object=0x5c00006f owner=0xc1d0031c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00006f size=0x200000 offset=0x7ee00000 attr=0x11800000 attr2=0x100005
+NVG_ALLOC64_REFUSED root=0xc1d0031c parent=0x5c000002 object=0x5c000073 class=0x83de params_present=1 rights_present=0 size=0 flags=0x0 errno=95
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x10 duration=0 kind=clear
+--- submit -> fence (s148/fence_latency.py)
+== /Users/ike/xnu-nvg-work/cuda/s146/runs/s148-tanda-20261217-214734/probe.log
+  no NVG_EVENT_POLL lines (run without NVG_EVENT_TRACE=1, or no guest polled an RM event file)
+--- new kernel lines
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.504481]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007c with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.504485]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.504869]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007c with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.504876]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.505655]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007d with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.505659]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.506067]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007d with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.506070]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.506820]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007e with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.506823]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.507113]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007e with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.507117]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.507642]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007f with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.507645]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.508233]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x0000007f with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.508237]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.509630]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000080 with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.509633]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.510252]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000080 with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.510256]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.510954]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000081 with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.510958]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.511163]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000081 with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.511166]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.512114]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000082 with unbound allocations!
+> 2026-12-17 21:48:05.551 Df kernel[0:209] [ 2633.512117]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.513020]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000082 with unbound allocations!
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.513023]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.513710]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000083 with unbound allocations!
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.513713]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.513908]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000083 with unbound allocations!
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.513911]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.514058]: NVRM: GPU0 kchannelIsSchedulable_IMPL: Cannot schedule externally-owned channel 0x00000083 with unbound allocations!
+> 2026-12-17 21:48:05.578 Df kernel[0:209] [ 2633.514061]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:3106
+> 2026-12-17 21:48:11.019 Df log[20795:152c6] [com.apple.log:] log run noninteractively, parent: 20302 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+GUARD FAIL: kernel Xid/assert lines 35 -> 52
