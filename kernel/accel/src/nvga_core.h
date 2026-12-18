@@ -151,6 +151,16 @@ struct nvga_plane {
     uint32_t writes, unwritten_flips;
     /* audit 14-dic: every write NVGA hears of, never reset (writes is reset with new video memory) */
     uint32_t gen;
+    /* A1 (page-off without the family's lock): a copy to system memory runs with the lock let go (nvga_pageoff_begin/end);
+     * the plane's video memory and system memory stay put meanwhile (no eviction, no removal: removal waits for end) */
+    uint32_t po_inflight, po_remove;
+};
+
+/* A1: what an unlocked page-off copies, taken under the lock by nvga_pageoff_begin and given back to nvga_pageoff_end */
+struct nvga_po_ticket {
+    uint32_t surface, plane, rm_memory, block, gen;
+    uint64_t sys_cookie;
+    struct nvga_plane_desc desc;
 };
 
 enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED = 2 };
@@ -174,6 +184,7 @@ struct nvga_stats {
     uint64_t holds_refused_compositor;   /* F4: a non-compositor task asked for a hold on a compositor's plane */
     uint64_t kernel_writes;    /* P7: nvga_kernel_wrote, the kext's own writes into a plane's video memory */
     uint64_t evict_retries;    /* 0.6.45: allocations the RM refused, retried once after evicting */
+    uint64_t po_unlocked, po_unlocked_raced;   /* A1: page-offs copied without the lock, and those a write overtook */
 };
 #define NVGA_MAX_COMPOSITORS 4u
 
@@ -236,6 +247,15 @@ uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int wri
 uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane);
 /* Device cache readback: force records a deadline; no copy while GPU writes are outstanding. */
 uint32_t nvga_cpu_pageoff(struct nvga *g, uint32_t surface, uint32_t plane, int force);
+/* A1, docs/A1-pageoff-sin-cerrojo.md. begin (lock held): NVGA_ST_OK with *copy 1 and the ticket when a copy is needed
+ * (the plane is marked in flight), *copy 0 when system memory is current; BUSY while a writer is outstanding or another
+ * page-off is in flight. nvga_pageoff_copy runs without the family's lock (the backend must serialise itself).
+ * end (lock held): the plane is marked current only when the copy succeeded and its block and generation did not
+ * move; BUSY then (a write came in: copy again). A removal asked meanwhile happens here. */
+uint32_t nvga_pageoff_begin(struct nvga *g, uint32_t surface, uint32_t plane, struct nvga_po_ticket *t, int *copy);
+uint32_t nvga_pageoff_copy(const struct nvga_backend *be, const struct nvga_po_ticket *t);
+uint32_t nvga_pageoff_end(struct nvga *g, const struct nvga_po_ticket *t, uint32_t copy_status);
+int      nvga_pageoff_inflight(struct nvga *g, uint32_t surface, uint32_t plane);
 /* Video memory holding the newest content (allocated within the budget, evicting others, and paged on). */
 uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);
 
