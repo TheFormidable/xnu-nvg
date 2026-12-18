@@ -140,11 +140,15 @@ static const char *nvggl_where(uint64_t v, char *b, size_t n)
  *   "<process> [present] [dylib]"   that process gets NVIDIA's GL even if it is a system one, from another dylib if
  *                                   named (a dev build, a path starting with '/'); "present" is the default and kept
  *                                   for old files. The process name may hold spaces ("Firefox GPU Helper").
- *   "*off"                          nobody gets NVIDIA's GL (the forwarders only). */
+ *   "*off"                          nobody gets NVIDIA's GL (the forwarders only).
+ * NVGGL_APPLE=1 in a process's environment keeps that process on Apple's GL (over NVGMetal): how the fallback path
+ * (G3) is measured without root. /usr/local is not the OS's: Homebrew's GL apps live there and are apps. */
 static int nvggl_system_process(const char *exe)
 {
     static const char *const sys[] = { "/System/Library/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/",
                                        "/System/iOSSupport/", "/System/Cryptexes/", "/private/var/db/" };
+    if (!strncmp(exe, "/usr/local/", 11))
+        return 0;
     for (size_t i = 0; i < sizeof sys / sizeof sys[0]; i++)
         if (!strncmp(exe, sys[i], strlen(sys[i])))
             return 1;
@@ -194,9 +198,13 @@ static void nvggl_takeover_load(void)
     }
     if (f)
         fclose(f);
+    const char *keep = getenv("NVGGL_APPLE");
+    if (in && keep && !strcmp(keep, "1"))
+        in = 0, named = 2;
     if (!in) {
         if (named || !exe[0])
-            nvggl_log("NVGGL %s keeps Apple's GL (%s)", me, named ? "NVGGL.apps" : "no executable path");
+            nvggl_log("NVGGL %s keeps Apple's GL (%s)", me,
+                      named == 2 ? "NVGGL_APPLE=1" : named ? "NVGGL.apps" : "no executable path");
         return;
     }
     void *h = dlopen(dylib, RTLD_NOW | RTLD_LOCAL);
