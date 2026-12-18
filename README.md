@@ -7,30 +7,40 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (17-dic-2026)
+## 1. Estado (17-dic-2026, noche)
 
-**Arranque K1 desde el USB (17-dic, `reinicio2-usb`; datos en `k1-results/reinicio2-post-20261217-113136` y `k1-results/b6-g1-20261217`):**
-- Sin pánico en todo el arranque (la valla de la ISR de NVGRM, 8da6b47, cierra el pánico del 15-dic). Cargados NVGRM y NVGDisplay 620.70.06, NVGAccelerator 0.6.43 y NVGFramebuffer 0.1.11; WindowServer compone con NVGMetal (bundle firmado con la CA de B2) e importa las IOSurface por NVGA.
-- Tanda de pruebas (`tools/tanda/NN-*.sh`): **65 PASS, 4 FAIL, 13 SKIP**. FAIL: gamma sin commits (nada cambió la LUT), captura de pantalla casi vacía, 1 Xid 109 que era de la sonda `recover_probe` de otro hilo, y 13 rechazos de `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
-- **Filas de 128 B** (causa 2 de la auditoría del 17-dic): NVGA 0.6.43 da VRAM con las filas que pide el driver a las IOSurface de 64 B por fila, y NVGMetal las usa por la ruta directa (P1) en vez de la copia P3. `37-acc-pitch` PASS: 0 texturas de WindowServer por P3 a causa del pitch (475 el 12-dic). NVGA 0.6.44 añade el registro de por qué se rechaza un plano (va en el próximo arranque).
-- **B6**: `loginwindow` (root) abre NVGMetal. Root solo puede usar el driver si el proceso es de plataforma de Apple, con firma válida y en `/System` o `/usr` (`native/nvg_root.h`); los demás procesos root siguen rechazados.
-- **B5**: `recover_probe --fault` PASS en la GPU. Tras un Xid real, NVGMetal rehace el VkDevice con las mismas direcciones GPU y de CPU y los mismos bytes, y WindowServer sigue vivo. Es opt-in (`NVG_RECOVER=1`), [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md).
-- La app de Claude se ve completa (fila C2, resuelta).
+Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 
-**Entrega de usuario `final13` (17-dic, sin reinicio):** NVGMetal, NVGGL, NVGGL.loader y NVGVideoDecoder firmados con B2. Tanda de usuario **52 PASS, 0 FAIL, 3 SKIP** (`k1-results/final13-20261217-123216`). Se instala con `sudo tools/tanda_final.sh instalar build/final13`; sin kexts en la carpeta no pide reiniciar, basta con volver a abrir las apps.
+**Último arranque K1 desde el USB: `reinicio7-usb`** (17-dic, 18:59 hora de Bogotá; preparación en `k1-results/reinicio7-prep/LEEME.md`):
+- Lleva NVGA 0.6.49, NVGFB 0.1.11, XnuNvgRM con UVM (`--uvm`) y NVGDisplay 620.70.06. La entrega de usuario es final21 (compute 63/63, reflect 25/25, tanda 52/0/3, 0 rechazos), firmada con B2.
+- **Gamma por el display pipe validada** (`k1-results/gamma-reinicio7-20261217-1900`): 18 de 18 tablas aplicadas, 0 malas, `CHECK PASS FBR Gamma (LUT)` y DPMS PASS.
+  - La pantalla negra de reinicio6 era una tabla de gamma con rango basura (min/max sin inicializar). NVGA 0.6.48 la arregla con el rango [0, 1] fijo y 0.6.49 no aplica una tabla oscura.
+  - El negro de un segundo que se vio a las 19:01 es el DPMS de la prueba `20-fbr`.
+- **B2 (AMFI encendido) funciona desde reinicio3-usb**: sin `amfi_get_out_of_my_way` en los boot-args y 0 rechazos de AMFI (`k1-results/reinicio3-post`).
+- **Boot-args mínimos**: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Copy engine, gamma, HDR, rotación y ASPM ya van por defecto (1697e00).
+- Arranque anterior (reinicio6-usb, `k1-results/reinicio6-post-20261217-182432`): 66 PASS, 0 FAIL reales, 8 SKIP, UVM activo.
 
-**Preparado, pendiente de arranque:**
-- **B2, AMFI encendido** (`k1-results/reinicio3-prep`): segundo arranque desde el USB con AMFIAnchor y sin `amfi_get_out_of_my_way`. Cada ELF de NVIDIA va con un gemelo Mach-O firmado ([docs/B2-AMFI.md](docs/B2-AMFI.md)).
-- **B1/B4, disco interno con guardia de arranque**: el `plan` pasa en el Mac. Se instala solo con el OK de Isaac y después de que el USB arranque bien ([docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md)).
+**Arreglado y validado hoy (17-dic):**
+- **Angry Birds**: el parpadeo del vídeo de Apple Arcade está resuelto (Isaac, reinicio3-usb/final14). Volver con Cmd+Tab ya no choca con el tope fijo de 256 binds sparse: ahora es una tabla dinámica (cc27494), validada con 600 texturas sin rechazos (`k1-results/abi-sparse-ios-20261217-160159`).
+- **SIGILL de WindowServer** (17-dic 17:39): era un desbordamiento de pila al liberar muchas texturas a la vez en `mtl_dealloc`. Las liberaciones diferidas ya no se anidan (968f598).
+- **Filas de 128 B**: NVGA 0.6.43–0.6.47 da VRAM con las filas del driver a las IOSurface de 64 B por fila. `37-acc-pitch` PASS: 0 texturas de WindowServer por la copia P3 a causa del pitch.
+- **Rechazar solo lo que rechaza el driver de referencia** (norma de Isaac del 17-dic):
+  - Quitados los topes y tablas fijas propios (filas T1–T17 de la auditoría): libnvg_abi, puentes nativos, NVGMetal, NVGGL y kexts. NVGA 0.6.45 deja que el RM decida la VRAM, sin tope de 2 GiB. XnuNvgRM admite 1024 clientes.
+  - libnvg_abi deja decidir al RM (filas R2–R12 de la auditoría). R4, R8, R10 y R11 están validados en GPU con final19.
+- **Comportamientos del driver de referencia** ([docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md)): lectura de todo su historial público 1.x–3.x en sala limpia (215 filas: C-xxx, SEL-xxx y AIR-xxx). Unas 42 filas arregladas (intrínsecos AIR, reflexión, vistas, heaps) y unas 30 que ya funcionaban, cada una con su sonda.
+- B6: `loginwindow` (root, proceso de plataforma de Apple) usa NVGMetal. B5: `recover_probe --fault` PASS en la GPU (`k1-results/b6-g1-20261217`).
+- `tools/pixeles` (píxeles de apps reales) y la captura de shaders rechazados (`tools/refused_shaders.sh`) se usan en cada entrega.
 
-**Herramientas nuevas (17-dic):**
-- `tools/pixeles`: abre apps reales (Vista Previa, Firefox, QuickTime, TextEdit, Ajedrez, Calculadora, Ajustes, Angry Birds) y juzga lo que se ve en pantalla con la captura del sistema. Última pasada con todas las escenas (`pixeles-20261217-114657`): Firefox (CSS, canvas, WebGL, vídeo), QuickTime H.264/HEVC, TextEdit, Ajedrez, Calculadora y Ajustes PASS. Vista Previa PASS después, en `pixeles-20261217-121209`.
-- **Captura de shaders rechazados**: cada etapa que air2nvvm o el compilador rechaza en una app se guarda (`.air` + `.job`). `tools/refused_shaders.sh recoger` la junta en el Mac y `repetir` la traduce en la nube. En uso real (17-dic) salieron 44 etapas (`k1-results/vissum-20261215/real-17dic`). Los arreglos de clip distances y function constants ya están en la rama.
+**CUDA** (no prioritario, [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
+- Con UVM (cuc12 y cuc13), `cuInit` pasa y ya no hay pánico (dc9055a).
+- `cuDevicePrimaryCtxRetain` sigue en **801** (`k1-results/cuc13`). Pendiente: el `mmap` de `/dev/nvidia-uvm` para el pool de semáforos de libcuda. Desde 915cfd3 al menos deja `NVG_MMAP_FD_REFUSED` en el log.
 
-**Lo que falta:** la lista única está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). El estado del 13 al 15-dic está en [docs/historico/ESTADO-13-15DIC.md](docs/historico/ESTADO-13-15DIC.md).
+**Disco interno (B1/B4):** está preparado (el `plan` pasa), pero no se instala por ahora (Isaac, 17-dic). Mientras tanto se sigue mejorando el driver desde el USB.
+
+**Lo que falta:** la lista única está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Los estados anteriores (13-dic a la mañana del 17-dic) están en [docs/historico/ESTADO-13-15DIC.md](docs/historico/ESTADO-13-15DIC.md).
 
 **Límites conocidos:**
-- El driver exige filas de 128 B en imágenes lineales. Lo cubre NVGA 0.6.43; quedan superficies por P3 por otras causas.
+- El driver exige filas de 128 B en imágenes lineales. Lo cubre NVGA 0.6.43+; quedan superficies por P3 por otras causas. Siguen los rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
 - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1.
 - Safari no tiene GPU: su sandbox no deja mapear código de `/Library/GPUBundles`.
 - RT (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando. MetalFX/DLSS y CUDA no son prioridad.
@@ -126,9 +136,9 @@ cd ~/xnu-nvg && sudo tools/tanda_final.sh instalar build/<tanda>
 cd ~/xnu-nvg && sudo tools/install/b2_usb.sh /Volumes/EFI
 ```
 
-El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto del próximo arranque está en `k1-results/reinicio3-prep/LEEME.md`.
+El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto de cada arranque está en el `LEEME.md` de su carpeta `k1-results/reinicioN-prep` (el último es `reinicio7-prep`).
 
-**4. Disco interno (B1/B4, pendiente del OK de Isaac).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
+**4. Disco interno (B1/B4, en espera: Isaac 17-dic, no por ahora).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
 
 **Instalación pieza a pieza** (si hace falta cambiar solo una): `kernel/accel/kext/install_auxkc.sh install build/nvga`, `kernel/nvgfb/mac/aux_nvgfb.sh install build/nvgfb/target/NVGFramebuffer.kext`, `metal/install/nvgmetal_install.sh install build/nvgmetal/install/NVGMetal.bundle` y, en el USB, `kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay <punto de montaje>` (comprueba que es un USB externo y no el disco de arranque). Todos van con `sudo`.
 
@@ -138,8 +148,12 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - Estado: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-`.
 - Recogida: `tools/k1_collect.sh 45`.
 
-**Boot-args mínimos** (el perfil K1 los pone): `-v xnvg=1`. Habituales para diagnosticar: `keepsyms=1 debug=0x100 xnvgcrumb=1`. BAR1: sin `xnvgbar1`, NVG-RMP lo coloca por `_CRS` del puente (validado en GPU el 15-dic); `xnvgbar1=0x7c00000000` lo fuerza a mano (la vuelta atrás). Sueño/despertar va por defecto desde el 14-dic (`xnvgpm=0` lo apaga). Con `xnvg=1` ya se encienden NVGA, NVGAccelerator y NVGFB, y `nvgfbearly`, `nvgahold` y `nvgadesk` son el comportamiento por defecto.
-Interruptores de emergencia (`=0` apaga): `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold`, `nvgadesk`. Interruptor de emergencia añadido el 12-dic: `nvgpatwc=0` (el PAT write-combining de BAR1 va por defecto). Opt-in (apagados): `nvgfbgamma`, `nvgace` (copy engine para page-off) y, en NVG-MTL, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE`. Por defecto desde el K1 del 12-dic (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US` (100 µs de giro al completar command buffers) y `NVG_TESSELLATION` (en las apps; WindowServer y las cuentas de sistema siguen con el layout fijo).
+**Boot-args** (los pone el perfil K1 del USB; con B2, `b2_usb.sh` quita los de AMFI): `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Solo `xnvg=1` es imprescindible; los demás son de diagnóstico. Todo lo validado va por defecto:
+- BAR1 se coloca por `_CRS` del puente. `xnvgbar1=0x7c00000000` lo fuerza a mano.
+- Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, HDR, la rotación y ASPM L1.
+- Con `xnvg=1` se encienden NVGA, NVGAccelerator y NVGFB.
+
+Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbhdr`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE` y `NVG_RECOVER`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US` y `NVG_TESSELLATION`.
 
 ## 5. Pruebas
 
@@ -167,7 +181,7 @@ Interruptores de emergencia (`=0` apaga): `nvga`, `nvgaccel`, `nvgfb`, `nvgfbear
 
 ## 7. Documentación
 
-[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md) (lista única de lo que falta), [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md), [docs/B2-AMFI.md](docs/B2-AMFI.md) y [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md) (disco interno, AMFI, recuperación tras Xid), [docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md) (% por kext), [docs/PENDIENTES.md](docs/PENDIENTES.md) (inventario del 14-dic, superado), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
+[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md) (lista única de lo que falta), [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md), [docs/B2-AMFI.md](docs/B2-AMFI.md) y [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md) (disco interno, AMFI, recuperación tras Xid), [docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md) (historial del driver de referencia en sala limpia), [CHANGELOG.md](CHANGELOG.md), [docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md) (% por kext), [docs/PENDIENTES.md](docs/PENDIENTES.md) (inventario del 14-dic, superado), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
 
 ## 8. Reglas del proyecto
 
