@@ -107,11 +107,25 @@ static void stage149(void){
     assert(sw(o,32,L"%n",(int*)0)==-1&&*e==22);
     int x=0;char word[8];assert(ss("7 ngx","%d %7s",&x,word)==2&&x==7&&!strcmp(word,"ngx"));
     assert(nvg_fminf(1.5f,-2.0f)==-2.0f&&nvg_roundf(2.5f)==3.0f&&nvg_roundf(-2.5f)==-3.0f);
+    {   /* cuBLAS bridges */
+        extern float nvg_log2f(float),nvg_fmaf(float,float,float);extern unsigned __int128 nvg___udivti3(unsigned __int128,unsigned __int128);
+        extern char *nvg___realpath_chk(const char *,char *,size_t);extern int nvg___cxa_thread_atexit_impl(void (*)(void *),void *,void *);
+        extern void nvg_optional_tzset(void);
+        assert(nvg_log2f(8.0f)==3.0f&&nvg_fmaf(2.0f,3.0f,1.0f)==7.0f);
+        assert(nvg___udivti3(((unsigned __int128)1<<100),((unsigned __int128)1<<40))==((unsigned __int128)1<<60));
+        char rp[4096];assert(nvg___realpath_chk("/",rp,sizeof rp)==rp&&!strcmp(rp,"/"));
+        nvg_optional_tzset();
+        tl_order=0;pthread_t th;assert(!pthread_create(&th,NULL,tl_thread,NULL)&&!pthread_join(th,NULL)&&tl_order==21);
+    }
 }
 static volatile int counter;static int spin;
 static void *spinner(void *p){(void)p;for(int i=0;i<100000;i++){nvg_pthread_spin_lock(&spin);counter++;nvg_pthread_spin_unlock(&spin);}return NULL;}
 static void *ret7(void *p){(void)p;return (void*)7;}
 static void nop(void){}
+static int tl_order;
+static void tl_a(void *p){tl_order=tl_order*10+(int)(intptr_t)p;}
+static void *tl_thread(void *x){extern int nvg___cxa_thread_atexit_impl(void (*)(void *),void *,void *);
+    assert(!nvg___cxa_thread_atexit_impl(tl_a,(void*)1,NULL)&&!nvg___cxa_thread_atexit_impl(tl_a,(void*)2,NULL));return x;}
 int main(void){
     int *e=nvg_errno_location();
     char dir[]="/tmp/nvg-opt-XXXXXX";assert(mkdtemp(dir));

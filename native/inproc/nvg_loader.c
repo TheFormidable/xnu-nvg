@@ -43,6 +43,7 @@ struct module {
     unsigned id; char name[64], soname[64], sha[65];
     uint64_t span, init, dyn, phnum, tls_va, tls_filesz, tls_memsz, tls_align;
     uint64_t init_array, init_count;   /* Stage 149: DT_INIT_ARRAY of an optional module (manifest line Y) */
+    unsigned ndep, dep[4]; char depsha[4][65];   /* optional modules this one's DT_NEEDED names (manifest line N), mapped first */
     unsigned char phdr[56 * 32];
     unsigned nload; struct { uint64_t va, memsz, off, filesz; unsigned flags; } load[MAXLOAD];
     unsigned nprot; struct { uint64_t off, size; unsigned prot; } prot[MAXPROT];
@@ -71,13 +72,14 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 13u
+#define NOPT 15u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
                                                                         { 42u, "optix" },     /* libnvoptix.so.1 (OptiX; it dlopen()s rtcore and libcuda itself) */
                                                                         { 43u, "cudart" },
-                                                                        { 44u, "nvrtc" }, { 45u, "nvrtcbuiltins" } };  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 44u, "nvrtc" }, { 45u, "nvrtcbuiltins" },
+                                                                        { 46u, "cublas" }, { 47u, "cublaslt" } };  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -145,22 +147,29 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 if (lineno != 1 || sscanf(line, "NVGO %u %31s %79s %u", &fmt, drv, base, &nm) != 4 || fmt != 1 || nm != want || strcmp(drv, M.driver) || strcmp(base, M.sha)) goto bad;
                 continue;
             }
-            if (lineno == 1 || !strchr("MPLXRCEVY", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
+            if (lineno == 1 || !strchr("MPLXRCEVYN", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
             if (t[0] == 'M') {
                 m = &OPTM[slot]; if (m->id) goto bad;
                 if (sscanf(line, "M %u %63s %63s %64s %llu %llu %llu %llu %llu %llu %llu %llu", &m->id, m->name, m->soname, m->sha,
                            (unsigned long long *)&m->span, (unsigned long long *)&m->init, (unsigned long long *)&m->dyn, (unsigned long long *)&m->phnum,
                            (unsigned long long *)&m->tls_va, (unsigned long long *)&m->tls_filesz, (unsigned long long *)&m->tls_memsz,
                            (unsigned long long *)&m->tls_align) != 12) goto bad;
-                if (m->id != want || !m->span || m->span % PAGE || m->span > (256ull << 20) || m->phnum > 32 ||
+                if (m->id != want || !m->span || m->span % PAGE || m->span > (2048ull << 20) || m->phnum > 32 ||   /* cuBLAS's libcublasLt spans 750 MiB */
                     (m->tls_memsz && (m->tls_va + m->tls_filesz > m->span || !m->tls_align || (m->tls_align & (m->tls_align - 1))))) goto bad;
                 continue;
             }
             if (OPTM[slot].id != want) goto bad;
             if (t[0] == 'Y') {   /* Y id va count: DT_INIT_ARRAY, each slot a RELATIVE relocation into the module's code */
                 m = &OPTM[slot]; unsigned long long va, n;
-                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 64 || va % 8 || va + 8 * n > m->span) goto bad;
+                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 65536 || va % 8 || va + 8 * n > m->span) goto bad;
                 m->init_array = va; m->init_count = n; continue;
+            }
+            if (t[0] == 'N') {   /* N id dep sha256: another optional module this one's imports bind to (its DT_NEEDED) */
+                m = &OPTM[slot]; unsigned dep; char sha[80];
+                if (m->ndep >= 4 || sscanf(line, "N %u %u %79s", &id, &dep, sha) != 3 || strlen(sha) != 64 || dep == want) goto bad;
+                unsigned kd = 0; while (kd < NOPT && OSPEC[kd].id != dep) kd++;
+                if (kd == NOPT) goto bad;
+                m->dep[m->ndep] = dep; snprintf(m->depsha[m->ndep], 65, "%s", sha); m->ndep++; continue;
             }
             if (t[0] == 'V') {   /* V id name version N target: a reviewed bridge the module finds with dlvsym(RTLD_DEFAULT) */
                 m = &OPTM[slot]; struct prov_entry e = {0}; char kind[4];
@@ -257,7 +266,7 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) REFUSE("open %s: %s", path, strerror(errno));
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (512ll << 20)) { close(fd); REFUSE("stat %s", path); }
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (2048ll << 20)) { close(fd); REFUSE("stat %s", path); }
     void *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(errno));
@@ -546,6 +555,11 @@ static int optional_load(unsigned id) {
     optional_trace();
     struct module *m = &OPTM[k];
     note("optional %s requested by the vendor closure: mapping", m->soname);
+    for (unsigned j = 0; j < m->ndep; j++) {   /* its DT_NEEDED optional modules first, the exact files the manifest was built against */
+        unsigned kd = 0; while (kd < NOPT && OSPEC[kd].id != m->dep[j]) kd++;
+        if (kd < NOPT && OS[kd].state == 1 && optional_load(m->dep[j])) { set_error("needed module %s: %s", OPTM[kd].name, OS[kd].error); return optional_fail(k); }
+        if (kd == NOPT || OS[kd].state != 2 || strcmp(OPTM[kd].sha, m->depsha[j])) { set_error("needed module %u is not loaded or is not the file of the manifest", m->dep[j]); return optional_fail(k); }
+    }
     if (OSPEC[k].id == 32u) {
         /* SANDBOX_RUNTIME=1, guest-only (cuda-analisis/sandbox-runtime.md): libcuda's cuInit then tolerates that its
          * cross-process UVM fd server (abstract AF_UNIX SOCK_SEQPACKET "cuda-uvmfd-<ns>-<pid>") cannot be mounted,
@@ -578,6 +592,14 @@ static int optional_load(unsigned id) {
         note("guest __NGX_DISABLE_UPDATER %s", getenv("__NGX_DISABLE_UPDATER") ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the NGX guest only" : "default refused");
     }
     if (map_module(m, g_dir) || relocate(m)) return optional_fail(k);
+    for (size_t i = 0; i < m->nrel; i++) if (!strcmp(m->rel[i].sym, "__stack_chk_fail")) {
+        /* built with the stack protector: its guard reads (%fs:0x28) fault on Darwin and are served by native/fs_guard.c */
+        int (*guard)(uintptr_t, size_t) = dlsym(M.abi, "nvg_fsguard_register");
+        if (!guard) { set_error("%s needs the stack-protector guard (rebuild libnvg_abi)", m->name); return optional_fail(k); }
+        if (guard((uintptr_t)m->base, (size_t)m->span)) { set_error("stack-protector guard register %s", m->name); return optional_fail(k); }
+        note("stack-protector guard served for %s", m->name);
+        break;
+    }
     if (m->tls_memsz) {   /* dynamic TLS only (checked by the manifest builder): a late template, blocks made on first use */
         int (*late)(unsigned, const void *, size_t, size_t, size_t) = dlsym(M.tls, "nvg_tls_register_late");
         if (!late) { set_error("TLS runtime without late templates (rebuild libnvg_tls)"); return optional_fail(k); }
@@ -697,7 +719,7 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
     if (fd < 0) { note("dlopen /proc/self/fd/%d: not a host-backed guest descriptor", gfd); return 9; }
     struct stat st; char sha[65] = ""; int rc = 2; const char *hit = NULL, *how = "";
     unsigned char *img = MAP_FAILED; size_t n = 0;
-    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= (512ll << 20)) {
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= (2048ll << 20)) {
         n = (size_t)st.st_size; img = mmap(NULL, n, PROT_READ, MAP_PRIVATE, fd, 0);
     }
     close(fd);

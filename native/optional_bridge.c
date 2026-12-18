@@ -404,6 +404,41 @@ void *nvg_optional_setmntent(const char *file, const char *mode) { (void)mode; n
 void *nvg_optional_getmntent_r(void *fp, void *m, char *buf, int n) { (void)fp; (void)m; (void)buf; (void)n; return NULL; }
 int nvg_optional_endmntent(void *fp) { (void)fp; return 1; }
 void *nvg_optional_fdopendir(int fd) { (void)fd; refuse(R_FDOPENDIR, 38); return NULL; }
+/* cuBLAS: tzset (the host's zone database), the fortified realpath and C++ thread_local destructors */
+void nvg_optional_tzset(void) { tzset(); }
+char *nvg_realpath(const char *, char *);
+char *nvg___realpath_chk(const char *path, char *resolved, size_t len) {
+    if (len < 4096) {   /* glibc: __chk_fail when the buffer is smaller than Linux PATH_MAX */
+        fputs("NVG_GUEST_FATAL *** buffer overflow detected ***: terminated\n", stderr); fflush(stderr);
+        nvg_worker_abort();
+    }
+    return nvg_realpath(path, resolved);
+}
+/* __cxa_thread_atexit_impl(dtor, obj, dso): run dtor(obj) when the calling thread ends, last registered first.
+ * Those of the thread that calls exit() run at process exit, as glibc's exit() does. */
+struct tl_dtor { void (*fn)(void *); void *obj; struct tl_dtor *next; };
+static pthread_key_t tl_key; static pthread_once_t tl_once = PTHREAD_ONCE_INIT; static int tl_ok;
+static void tl_run(void *head) {
+    struct tl_dtor *d = head;
+    while (d) {
+        struct tl_dtor *n = d->next; void (*fn)(void *) = d->fn; void *obj = d->obj;
+        pthread_setspecific(tl_key, n);   /* a destructor may register another */
+        free(d); fn(obj);
+        d = pthread_getspecific(tl_key);
+    }
+    pthread_setspecific(tl_key, NULL);
+}
+static void tl_exit(void) { if (tl_ok) tl_run(pthread_getspecific(tl_key)); }   /* the thread that calls exit() */
+static void tl_init(void) { tl_ok = !pthread_key_create(&tl_key, tl_run); if (tl_ok) atexit(tl_exit); }
+int nvg___cxa_thread_atexit_impl(void (*fn)(void *), void *obj, void *dso) {
+    (void)dso;
+    pthread_once(&tl_once, tl_init);
+    struct tl_dtor *d = tl_ok && fn ? malloc(sizeof *d) : NULL;
+    if (!d) return -1;
+    d->fn = fn; d->obj = obj; d->next = pthread_getspecific(tl_key);
+    if (pthread_setspecific(tl_key, d)) { free(d); return -1; }
+    return 0;
+}
 _Noreturn void nvg___stack_chk_fail(void) {
     fputs("NVG_GUEST_FATAL *** stack smashing detected ***: terminated\n", stderr); fflush(stderr);
     nvg_worker_abort();
