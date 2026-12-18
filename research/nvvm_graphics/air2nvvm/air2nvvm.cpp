@@ -935,8 +935,11 @@ struct Lower {
       if (sampler) t.dim = "sampler";
       else {
         // air.<op>_<texture_2d|depth_2d|texture_cube_array...>.<v4f32|v4i32|v4u32|f32>
+        // the op itself may hold underscores (sample_compare, gather_compare, get_num_mip_levels): the type starts at
+        // the first _texture or _depth (No Man's Sky's PCF shadows, a heap depth2d read by sample_compare, K1 18-dic)
         StringRef n = fn.drop_front(4);
-        n = n.substr(n.find('_') + 1);
+        size_t tp = std::min(n.find("_texture"), n.find("_depth"));
+        n = tp == StringRef::npos ? n.substr(n.find('_') + 1) : n.substr(tp + 1);
         StringRef ty = n.take_until([](char c) { return c == '.'; }), sfx = n.drop_front(ty.size() + 1);
         std::string base = ty.str();
         base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
