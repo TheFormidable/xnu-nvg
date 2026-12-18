@@ -739,6 +739,25 @@ static int open_proc_maps(int flags){
     close_native(fd);return out;
 #endif
 }
+/* /proc/meminfo for the guest: the driver open64()s and read()s it (see stdio_bridge.c). Read-only opens only. */
+#ifdef __APPLE__
+int nvg_meminfo_text(char *out,size_t cap);
+static int open_proc_meminfo(int flags){
+    if(flags&~(0x8000|0x80000|0x20000))return fail((flags&3)?13:22);
+    char text[512];int w=nvg_meminfo_text(text,sizeof text);
+    if(w<0)return fail(5);
+    char dir[PATH_MAX];size_t n=confstr(_CS_DARWIN_USER_TEMP_DIR,dir,sizeof dir);
+    if(!n||n>=sizeof dir-24)return fail(2);
+    char path[PATH_MAX];snprintf(path,sizeof path,"%snvg-mem.XXXXXX",dir);
+    int saved=errno,fd=mkstemp(path),e=errno;
+    if(fd<0){errno=saved;return fail(map_error(e));}
+    unlink(path);fcntl(fd,F_SETFD,FD_CLOEXEC);
+    if(write(fd,text,(size_t)w)!=w||lseek(fd,0,SEEK_SET)){close_native(fd);errno=saved;return fail(5);}
+    errno=saved;
+    int out=nvg_guest_import(fd,!!(flags&0x80000));
+    close_native(fd);return out;
+}
+#endif
 static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if(!path)return fail(14);
     if(!*path)return fail(2);
@@ -746,6 +765,9 @@ static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if(!strcmp(path,"/dev/nvidia-uvm"))return nvg_guest_open_uvm(flags);
     if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
     if(!strcmp(path,"/proc/self/maps"))return open_proc_maps(flags);
+#ifdef __APPLE__
+    if(!strcmp(path,"/proc/meminfo"))return open_proc_meminfo(flags);
+#endif
     int nf;if(translate_open(flags,&nf))return -1;
     if((flags&0x200)&&(flags&3)==0)return fail(22);
     int saved=errno,base=AT_FDCWD,owned=-1;

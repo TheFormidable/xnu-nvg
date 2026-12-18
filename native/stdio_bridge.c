@@ -53,33 +53,38 @@ static int mode_ok(const char *s){
     return 0;
 }
 /* /proc/meminfo for the guest. NVIDIA's GL/Vulkan core (eglcore, glcore 620.70.06) reads "MemTotal: %lu kB" and
- * MemAvailable from it to size the system-memory heap its pager moves device-local memory to; with no file it took
+ * MemAvailable from it (eglcore 0x97f4a0: open64 + read, so guest_fd.c serves the same text; fopen is kept too) to size the system-memory heap its pager moves device-local memory to; with no file it took
  * 1 GiB of RAM (heap1 = 1610612733 bytes on a 16+ GiB machine), so under VRAM pressure there was nowhere to page to
  * and it died on the failed allocation (No Man's Sky, final24: VRAM 2 -> 7.7 GiB while loading, SIGSEGV in eglcore).
  * The host's real figures in the Linux format, a snapshot taken at open; nothing else of procfs is claimed. */
 #ifdef __APPLE__
 #include <sys/sysctl.h>
 #include <mach/mach.h>
-static FILE *open_meminfo(void){
+int nvg_meminfo_text(char *out,size_t cap){
     uint64_t mem=0;size_t n=sizeof mem;
-    if(sysctlbyname("hw.memsize",&mem,&n,NULL,0)||!mem)return NULL;
+    if(sysctlbyname("hw.memsize",&mem,&n,NULL,0)||!mem)return -1;
     vm_statistics64_data_t vm;mach_msg_type_number_t cnt=HOST_VM_INFO64_COUNT;
     mach_port_t host=mach_host_self();
     kern_return_t kr=host_statistics64(host,HOST_VM_INFO64,(host_info64_t)&vm,&cnt);
     mach_port_deallocate(mach_task_self(),host);
-    if(kr!=KERN_SUCCESS)return NULL;
+    if(kr!=KERN_SUCCESS)return -1;
     const uint64_t page=(uint64_t)vm_kernel_page_size;
     uint64_t fr=(uint64_t)vm.free_count*page,av=((uint64_t)vm.free_count+vm.inactive_count+vm.purgeable_count)*page;
     if(av>mem)av=mem;
     if(fr>av)fr=av;
     struct xsw_usage sw;memset(&sw,0,sizeof sw);n=sizeof sw;
     (void)sysctlbyname("vm.swapusage",&sw,&n,NULL,0);
-    FILE *f=tmpfile();
-    if(!f)return NULL;
-    fprintf(f,"MemTotal:       %llu kB\nMemFree:        %llu kB\nMemAvailable:   %llu kB\nSwapTotal:      %llu kB\nSwapFree:       %llu kB\n",
+    int w=snprintf(out,cap,"MemTotal:       %llu kB\nMemFree:        %llu kB\nMemAvailable:   %llu kB\nSwapTotal:      %llu kB\nSwapFree:       %llu kB\n",
         (unsigned long long)(mem>>10),(unsigned long long)(fr>>10),(unsigned long long)(av>>10),
         (unsigned long long)(sw.xsu_total>>10),(unsigned long long)(sw.xsu_avail>>10));
-    if(fflush(f)||fseek(f,0,SEEK_SET)){fclose(f);return NULL;}
+    return w<0||(size_t)w>=cap?-1:w;
+}
+static FILE *open_meminfo(void){
+    char text[512];int w=nvg_meminfo_text(text,sizeof text);
+    if(w<0)return NULL;
+    FILE *f=tmpfile();
+    if(!f)return NULL;
+    if(fwrite(text,1,(size_t)w,f)!=(size_t)w||fflush(f)||fseek(f,0,SEEK_SET)){fclose(f);return NULL;}
     return f;
 }
 #endif
