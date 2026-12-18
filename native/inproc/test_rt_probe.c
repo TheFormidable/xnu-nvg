@@ -447,6 +447,7 @@ static void *(*g_dlopen)(const char *); static void *(*g_dlsym)(void *, const ch
 /* ---------------- Pc: CUDA driver API submit -> fence (s148/fence-latency.md) ---------------- */
 static int cmp_double(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 static double pct(const double *sorted, int n, double p) { int i = (int)(p * n); return sorted[i >= n ? n - 1 : i]; }
+static void res_mark_fwd(const char *label);
 static int cuda_latency(void) {
     if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen (Stage 149 build?)\n"); return 2; }
     void *h = g_dlopen("libcuda.so.1");
@@ -472,6 +473,7 @@ static int cuda_latency(void) {
     CU(cuInit(0));
     printf("cuInit(0) in %.1f ms\n", now_ms() - t0);
     show_optional("after_cuInit");
+    res_mark_fwd("after_cuInit");   /* libcuda keeps its RM descriptors until the process exits (no cuDeinit): the baseline */
     int dev = -1; CU(cuDeviceGet(&dev, 0));
     static const struct { unsigned flags; const char *name; } modes[2] = { { 0, "auto" }, { 4, "blocking" } };
     static double cpu[1000], gpu[1000];
@@ -511,6 +513,7 @@ static int cuda_latency(void) {
     }
 #undef CU
     show_optional("after_cuda_latency");
+    res_mark_fwd("after_cuda");     /* both contexts released: back to the after_cuInit count, or a leak */
     return worst;
 }
 
@@ -843,6 +846,8 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
  * descriptors (all, and sockets), live RM descriptors (opened - closed), threads and resident size. */
 struct res { int fds, sockets, threads; long long rm_live; double rss_mb; };
 static int (*g_rmstats)(uint64_t *);
+static struct res res_mark(const char *label);
+static void res_mark_fwd(const char *label) { (void)res_mark(label); }
 static struct res res_mark(const char *label) {
     struct res r = { -1, -1, -1, -1, -1 };
     int bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, NULL, 0);

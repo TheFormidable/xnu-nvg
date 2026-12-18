@@ -47,4 +47,8 @@ bp=$(( $(b "$O/kernel-after.log") - $(b "$O/kernel-before.log") )); [ "$bp" -gt 
 grep -q 'pages freed with' "$O/kernel-after.log" 2>/dev/null && c FAIL kmap "NVRM-xnu: páginas liberadas con mapeo de kernel vivo (firma cuc9)"
 l=$(grep -E '^(\[[0-9]\] )?RES ' "$O/probe.log" 2>/dev/null | tail -1 | cut -c1-200)
 case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac
+# libcuda has no cuDeinit: what cuInit opened stays until exit. A context leak shows as after_cuda > after_cuInit.
+r0=$(grep -E '^(\[[0-9]\] )?RES after_cuInit ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
+r1=$(grep -E '^(\[[0-9]\] )?RES after_cuda ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
+if [ -n "$r0" ] && [ -n "$r1" ]; then [ "$r0" = "$r1" ] && c PASS contextos-liberados "rm_live $r0 tras cuInit y $r1 tras soltar los dos contextos" || c FAIL contextos-liberados "rm_live $r0 tras cuInit, $r1 tras soltar los contextos"; fi
 exit 0
