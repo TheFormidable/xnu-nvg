@@ -1,0 +1,71 @@
+#!/bin/bash
+# tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT]: llama.cpp with its CUDA backend on this Mac, on the
+# proprietary CUDA stack (libcuda, libcudart and libcublas behind native/cuda's .dylib), as a real program end to end.
+# NVIDIA ships no CUDA compiler for macOS, so the backend's .cu files are compiled by clang (-x cuda): LLVM's release
+# build (Apple's clang has no NVPTX target), with NVIDIA's own PTX compiler and libnvfatbin behind bin/ptxas and
+# bin/fatbinary of the toolkit tree (native/cuda/build_cuda_dylib.sh).
+#   deps   downloads, each checked by SHA-256 or pinned commit: LLVM 19.1.7 (1.6 GB), CMake 3.31.8, llama.cpp, and the
+#          CUDA 12.9 headers and build libraries (tools/cuda-toolkit.sh DIR sdk). Run by hand in Terminal.
+#   build  the toolkit tree, then llama.cpp (llama-cli, llama-bench) with -DGGML_CUDA=ON. No GPU use.
+#   run    one short generation with every layer on the GPU (GPU test: take the GPU lock first).
+set -euo pipefail
+X=$(cd "$(dirname "$0")/.." && pwd); V=$HOME/xnu-nvg/vendor-local; D=$V/620.70.06; W=$V/cuda-build; S=$V/cuda-sdk
+LLVM=$W/LLVM-19.1.7-macOS-X64; CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; L=$W/llama.cpp
+LLAMA_COMMIT=b4db4ebf88c515e9d525c4065748741e0912e829
+fetch() {  # fetch URL SHA256 MARKER: download, check, unpack into $W
+  [ -e "$3" ] && { echo "ya está: ${3##*/}"; return 0; }
+  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$W/dl.tmp" "$1"
+  [ "$(shasum -a 256 "$W/dl.tmp" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
+  tar -xf "$W/dl.tmp" -C "$W"; rm -f "$W/dl.tmp"
+}
+case "${1:-}" in
+deps)
+  mkdir -p "$W"
+  fetch https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-macOS-X64.tar.xz \
+        49405e75fbe7ad6f8139a33f59ec8c5112b75b3027405c7b92d19f4c6f02c78a "$LLVM/bin/clang++"
+  fetch https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-macos-universal.tar.gz \
+        d1449f969c54d5c00886d5b643340d493dfb3c81cb39ee29b35453395c11ebf7 "$CM"
+  if [ ! -d "$L/.git" ]; then git init -q "$L"; git -C "$L" remote add origin https://github.com/ggml-org/llama.cpp; fi
+  [ "$(git -C "$L" rev-parse HEAD 2>/dev/null || true)" = "$LLAMA_COMMIT" ] || { git -C "$L" fetch -q --depth 1 origin "$LLAMA_COMMIT"; git -C "$L" checkout -q FETCH_HEAD; }
+  bash "$X/tools/cuda-toolkit.sh" "$D" sdk
+  echo "CUDA_LLAMA DEPS OK en $W"
+  ;;
+build)
+  [ -x "$LLVM/bin/clang++" ] && [ -x "$CM" ] && [ -d "$L/ggml/src/ggml-cuda" ] || { echo "faltan dependencias: ejecuta primero tools/cuda-llama.sh deps" >&2; exit 2; }
+  NVG_CUDA_CLANG="$LLVM/bin/clang++" bash "$X/native/cuda/build_cuda_dylib.sh"
+  [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] || { echo "el árbol $S no se montó (mira la salida de arriba)" >&2; exit 2; }
+  # llama.cpp passes nvcc's flags to whatever compiles CUDA; with clang they are -ffast-math for the device code only
+  # (what nvcc's -use_fast_math is) and nothing for extended lambdas (always on in clang)
+  f=$L/ggml/src/ggml-cuda/CMakeLists.txt
+  grep -q 'xnu-nvg: clang' "$f" || python3 - "$f" <<'PY'
+import sys
+p=sys.argv[1];s=open(p).read()
+a='    target_compile_options(ggml-cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${CUDA_FLAGS}>")'
+assert s.count(a)==1,'ggml-cuda CMakeLists changed'
+s=s.replace(a,'''    if (CMAKE_CUDA_COMPILER_ID STREQUAL "Clang")  # xnu-nvg: clang as the CUDA compiler
+        set(CUDA_FLAGS -Xarch_device -ffast-math -Wno-pedantic)
+    endif()
+'''+a)
+open(p,'w').write(s)
+PY
+  sdk=$(xcrun --sdk macosx --show-sdk-path)
+  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -isysroot $sdk -nostdinc++ -isystem $sdk/usr/include/c++/v1"
+  "$CM" -S "$L" -B "$W/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
+    -DCMAKE_CUDA_COMPILER="$LLVM/bin/clang++" -DCUDAToolkit_ROOT="$S" -DCMAKE_CUDA_FLAGS="$cuflags" -DCMAKE_CUDA_ARCHITECTURES=90 \
+    -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
+  "$CM" --build "$W/llama-build" --target llama-cli llama-bench -j "$(sysctl -n hw.ncpu)"
+  ls -l "$W/llama-build/bin/llama-cli" && echo "CUDA_LLAMA BUILD PASS $W/llama-build/bin/llama-cli"
+  ;;
+run)
+  m=${2:?modelo .gguf}; p=${3:-Explain in two sentences what a GPU does.}; O=${NVG_LLAMA_OUT:-$W/run}; mkdir -p "$O"
+  [ -x "$W/llama-build/bin/llama-cli" ] || { echo "falta compilar: tools/cuda-llama.sh build" >&2; exit 2; }
+  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-cli" -m "$m" -ngl 99 -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null; rc=$?
+  grep -E "offloaded [0-9]+/[0-9]+ layers|CUDA0|ggml_cuda_init|eval time|load time|total time|error|failed" "$O/stderr.txt" | cut -c1-220 | tail -30
+  echo "--- texto generado"; tail -c 1200 "$O/stdout.txt"; echo
+  off=$(grep -Eo "offloaded [0-9]+/[0-9]+ layers" "$O/stderr.txt" | tail -1); tps=$(grep -E "^llama_perf.* eval time" "$O/stderr.txt" | grep -v prompt | grep -Eo "[0-9.]+ tokens per second" | tail -1)
+  n=${off#offloaded }; n=${n%% layers}
+  if [ $rc = 0 ] && [ -n "$off" ] && [ "${n%/*}" = "${n#*/}" ] && [ -n "$tps" ] && [ -s "$O/stdout.txt" ]; then echo "CUDA_LLAMA RUN PASS $off on the GPU, $tps"
+  else echo "CUDA_LLAMA RUN FAIL rc=$rc ${off:-sin línea offloaded} ${tps:-sin velocidad} (salida en $O)"; exit 1; fi
+  ;;
+*) echo "uso: tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT]" >&2; exit 2;;
+esac

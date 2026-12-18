@@ -55,6 +55,8 @@ if [ "${2:-}" = sdk ]; then
   # CCCL (nv/target, Thrust, libcu++ headers)
   hdr $P/18/2a/d4cd8506d2044e082f8cd921be57392e6a9b5ccd3ffdf050362430a3d5d5/nvidia_cuda_cccl_cu12-12.9.27-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
       37869e17ce2e1ecec6eddf1927cca0f8c34e64fd848d40453df559091e2d7117 nv/target
+  hdr $P/8d/86/2ebe051124f0910422483094101687a06cf162aea1777338a8cc73a4115a/nvidia_nvml_dev_cu12-12.9.79-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+      8bb367913c62cb65be9ae386c58dbf573f1f9e2f01cae54abb87bf5f63c6069e nvml.h
   # cuRAND: only its headers (clang's CUDA wrapper includes curand_mtgp32_kernel.h)
   hdr $P/31/44/193a0e171750ca9f8320626e8a1f2381e4077a65e69e2fb9708bd479e34a/nvidia_curand_cu12-10.3.10.19-py3-none-manylinux_2_27_x86_64.whl \
       49b274db4780d421bd2ccd362e1415c13887c53c214f0d4b761752b8f9f6aa1e curand_mtgp32_kernel.h
