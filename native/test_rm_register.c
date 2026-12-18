@@ -2606,8 +2606,7 @@ int main(void){
         assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&gm)==-1&&*e==95&&generic_allocs==1);   /* memory classes need an adapter */
         w[0]=0x99;gq.cmd=0x00040101u;gq.object=ga.object;assert(!nvg_guest_gpu_info(oc,&gq)&&!gq.status&&generic_controls==2);   /* a control on it */
         struct nvg_rm_free gf={.root=oroot.object,.parent=oda.object,.object=ga.object};
-        assert(nvg_guest_root_free(oc,&gf)==-1&&*e==22&&!generic_frees);   /* not its parent */
-        gf.parent=osa.object;assert(!nvg_guest_root_free(oc,&gf)&&!gf.status&&generic_frees==1);
+        assert(!nvg_guest_root_free(oc,&gf)&&!gf.status&&generic_frees==1);   /* RM's free does not read the parent named */
         assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22);
         puts("RM_WORKER_GENERIC_FIXTURE PASS: control and class with no adapter to RM on RM's names, fd/watchdog/memory classes kept, parent/name checks, free");
     }
