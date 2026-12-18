@@ -42,6 +42,10 @@ wchar_t *nvg_wcsdup(const wchar_t *);int nvg_wcsncasecmp(const wchar_t *,const w
 size_t nvg_mbstowcs(wchar_t *,const char *,size_t),nvg_wcsrtombs(char *,const wchar_t **,size_t,void *);
 int nvg_vswprintf(wchar_t *,size_t,const wchar_t *,va_list),nvg_vsscanf(const char *,const char *,va_list);
 float nvg_fminf(float,float),nvg_roundf(float);
+static int tl_order;
+static void tl_a(void *p){tl_order=tl_order*10+(int)(intptr_t)p;}
+static void *tl_thread(void *x){extern int nvg___cxa_thread_atexit_impl(void (*)(void *),void *,void *);
+    assert(!nvg___cxa_thread_atexit_impl(tl_a,(void*)1,NULL)&&!nvg___cxa_thread_atexit_impl(tl_a,(void*)2,NULL));return x;}
 void *nvg___newlocale(int,const char *,void *),*nvg___uselocale(void *);
 static int sw(wchar_t *o,size_t n,const wchar_t *f,...){va_list ap;va_start(ap,f);int v=nvg_vswprintf(o,n,f,ap);va_end(ap);return v;}
 static int ss(const char *in,const char *f,...){va_list ap;va_start(ap,f);int v=nvg_vsscanf(in,f,ap);va_end(ap);return v;}
@@ -122,10 +126,6 @@ static volatile int counter;static int spin;
 static void *spinner(void *p){(void)p;for(int i=0;i<100000;i++){nvg_pthread_spin_lock(&spin);counter++;nvg_pthread_spin_unlock(&spin);}return NULL;}
 static void *ret7(void *p){(void)p;return (void*)7;}
 static void nop(void){}
-static int tl_order;
-static void tl_a(void *p){tl_order=tl_order*10+(int)(intptr_t)p;}
-static void *tl_thread(void *x){extern int nvg___cxa_thread_atexit_impl(void (*)(void *),void *,void *);
-    assert(!nvg___cxa_thread_atexit_impl(tl_a,(void*)1,NULL)&&!nvg___cxa_thread_atexit_impl(tl_a,(void*)2,NULL));return x;}
 int main(void){
     int *e=nvg_errno_location();
     char dir[]="/tmp/nvg-opt-XXXXXX";assert(mkdtemp(dir));

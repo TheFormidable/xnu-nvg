@@ -28,6 +28,8 @@ T=tanda-$(date +%Y%m%d-%H%M%S)
 PH=cm; LIM=600; OPT=cudaboost,cubin,curep=4  # the two `log show --last boot` passes alone take minutes late in a boot
 # "api" adds phase a: the rest of the driver API (attributes, PTX JIT, linker, contexts, streams, threads, graphs, 1 GiB, errors).
 case ",${2:-}," in *,api,*) PH=${PH}a; LIM=720;; esac
+# "vk" adds phase v: CUDA <-> Vulkan interop (external memory and semaphores by opaque fd).
+case ",${2:-}," in *,vk,*) PH=${PH}v; LIM=$((LIM + 60));; esac
 case ",${2:-}," in *,optix,*) PH=${PH}o; LIM=$((LIM + 120));; esac
 case ",${2:-}," in *,managed,*) OPT=$OPT,cumanaged;; esac
 timeout $LIM "$X/s148/k1-cuinit.sh" "$T" $PH $OPT > "$O/cuinit.txt" 2>&1; rc=$?
@@ -52,6 +54,13 @@ case $PH in *a*)
     l=$(grep -E "RT_PROBE CUDA_API $m " "$O/probe.log" 2>/dev/null | head -1 | cut -c1-220)
     case "$l" in *"CUDA_API $m PASS"*) c PASS "api-$m" "${l#RT_PROBE CUDA_API $m PASS }";; *"CUDA_API $m SKIP"*) c SKIP "api-$m" "${l#RT_PROBE CUDA_API $m SKIP }";;
       "") c FAIL "api-$m" "sin línea CUDA_API $m (último paso: $(grep -E '^(\[[0-9]\] )?cuda api: ' "$O/probe.log" 2>/dev/null | tail -1))";; *) c FAIL "api-$m" "${l#RT_PROBE CUDA_API }";; esac
+  done;;
+esac
+case $PH in *v*)
+  for m in memory semaphore; do
+    l=$(grep -E "RT_PROBE CUDA_VK $m " "$O/probe.log" 2>/dev/null | head -1 | cut -c1-220)
+    case "$l" in *"CUDA_VK $m PASS"*) c PASS "vk-$m" "${l#RT_PROBE CUDA_VK $m PASS }";;
+      "") c FAIL "vk-$m" "sin línea CUDA_VK $m ($(grep -E 'RT_PROBE CUDA_VK' "$O/probe.log" 2>/dev/null | tail -1 | cut -c1-160))";; *) c FAIL "vk-$m" "${l#RT_PROBE CUDA_VK }";; esac
   done;;
 esac
 if case $PH in *o*) true;; *) false;; esac; then
