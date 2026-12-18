@@ -20,6 +20,7 @@ static int optix_phase(void) {
     G(f_u, cuInit) G(f_dg, cuDeviceGet) G(f_pr, cuDevicePrimaryCtxRetain) G(f_d, cuDevicePrimaryCtxRelease_v2) G(f_p, cuCtxSetCurrent)
     G(f_ma, cuMemAlloc_v2) G(f_ull, cuMemFree_v2) G(f_dh, cuMemcpyDtoH_v2) G(f_hd, cuMemcpyHtoD_v2) G(f_p, cuStreamSynchronize)
     G(f_en, cuGetErrorName)
+    typedef int (*f_gs)(int, unsigned *, int *); G(f_gs, cuDevicePrimaryCtxGetState)
 #undef G
 #define CU(call) do { int e_ = (call); if (e_) { const char *n_ = "?"; cuGetErrorName(e_, &n_); \
         printf("RT_PROBE OPTIX_REFUSED %s = %d (%s)\n", #call, e_, n_); fflush(stdout); return 4; } } while (0)
@@ -30,7 +31,9 @@ static int optix_phase(void) {
     OptixFunctionTable t; memset(&t, 0, sizeof t); OptixDeviceContext oc = NULL; int failing = 0;   /* a refusal still destroys the context */
     double t0 = now_ms();
     CU(cuInit(0));
-    int dev = -1; void *ctx = NULL; CU(cuDeviceGet(&dev, 0)); CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
+    int dev = -1; void *ctx = NULL; CU(cuDeviceGet(&dev, 0));
+    { unsigned fl_ = 0; int act_ = -1; CU(cuDevicePrimaryCtxGetState(dev, &fl_, &act_)); printf("RT_PROBE OPTIX_PRIMARY_CTX before_retain active=%d\n", act_); }
+    CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
     void *ho = g_dlopen("libnvoptix.so.1");
     show_optional("after_optix_dlopen");
     if (!ho) { printf("RT_PROBE OPTIX_REFUSED dlopen libnvoptix %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
@@ -187,11 +190,13 @@ static int optix_phase(void) {
     res_mark_fwd("after_optix_ctx_destroy");
     CU(cuMemFree_v2(dparams)); CU(cuMemFree_v2(dout)); CU(cuMemFree_v2(dsbt)); CU(cuMemFree_v2(dgas)); CU(cuMemFree_v2(dtemp)); CU(cuMemFree_v2(dv));
     CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(dev));
+    /* Still active after our only release: someone else in the process holds a retain of the primary context. */
+    { unsigned fl_ = 0; int act_ = -1; CU(cuDevicePrimaryCtxGetState(dev, &fl_, &act_)); printf("RT_PROBE OPTIX_PRIMARY_CTX after_release active=%d\n", act_); }
 #undef CU
 #undef OX
     show_optional("after_optix");
     res_mark_fwd("after_optix");
-    { struct timespec ts_ = { 6, 0 }; nanosleep(&ts_, NULL); }
+    { struct timespec ts_ = { 1, 0 }; nanosleep(&ts_, NULL); }
     res_mark_fwd("after_optix_settle");
     return rc;
 }
