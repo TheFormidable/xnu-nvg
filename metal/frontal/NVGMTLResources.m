@@ -12,6 +12,8 @@
 #include "nvg_binding_abi.h"
 #include "nvg_s3_pipeline.h"
 #include "nvg_shader.h"
+#include "nvg_live.h"
+#include <unistd.h>
 
 /* ==== buffers ====================================================================================================== */
 /* one compilation at a time per process: nvg_shader and nvg_s3_ctx are shared by compute and render pipelines */
@@ -378,6 +380,8 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
 @end
 
 /* ==== libraries ===================================================================================================== */
+@class NVGMTLLibrary;
+static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device);
 @implementation NVGMTLLibrary {
     NVGMTLDevice *_device;
     NSData *_data;                  /* owns the bytes every function's AIR points into */
@@ -434,9 +438,61 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
         if (nvg_mtlb_function_type(_m.fn[i].kind)) [n addObject:[NSString stringWithUTF8String:_m.fn[i].name]];
     }
     _names = n;
+    NVGMTLPretranslate(self, device);
     return self;
 }
 - (void)dealloc { nvg_mtlb_free(&_m); }
+/* M27 (AUDITORIA-REFERENCIA; the reference's nvmtl_pretranslate.h): the kernels of a new library are translated and
+ * compiled once in the background, at utility QoS, before the app asks for their pipelines, so the first dispatch of a
+ * cold cache does not stall the app's thread. Only what the pipeline's first variant would compile is made: the kernel as
+ * it is in the library (no function constants, no stage-in, no threadgroup lengths), 32x1x1 threads (make()). The stage
+ * lands in the pipeline cache; when the app asks for the same pipeline it waits for the compile lock and finds it there
+ * (a kernel being compiled in the background is never compiled twice). The app's own compiles go first: after each kernel
+ * the lock is left free for a moment. A kernel the translator or the compiler refuses is skipped in silence (it may need
+ * function constants; the app's pipeline says why). Off with /Users/Shared/xnu-nvg/live/NVG_PRETRANSLATE=0. */
+static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device)
+{
+    static struct nvg_live live;
+    if (!device.computeLayoutMeasured || !device.shaderCompiler || nvg_live_off(&live, "NVG_PRETRANSLATE")) return;
+    NSMutableArray<NSString *> *kernels = [NSMutableArray array];
+    for (uint32_t i = 0; i < lib->_m.count && kernels.count < 256; i++)
+        if (nvg_mtlb_function_type(lib->_m.fn[i].kind) == MTLFunctionTypeKernel)
+            [kernels addObject:[NSString stringWithUTF8String:lib->_m.fn[i].name]];
+    if (!kernels.count) return;
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("com.theformidable.nvgmetal.pretranslate",
+                                  dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+    });
+    NSData *data = lib->_data;   /* the library's bytes stay while the queue holds them, the library may go */
+    struct nvg_shader *shader = device.shaderCompiler;
+    dispatch_async(q, ^{
+        id keep = device;   /* the shader is the device's */
+        const uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        struct nvg_mtlb m;
+        const char *why = NULL;
+        if (nvg_mtlb_parse(data.bytes, data.length, &m, &why)) return;
+        unsigned done = 0;
+        for (NSString *name in kernels) {
+            const struct nvg_mtlb_function *f = nvg_mtlb_find(&m, name.UTF8String);
+            if (!f) continue;
+            struct nvg_shader_fn fn = { f->air, f->air_size, f->name, { 32, 1, 1 }, 0, NULL };
+            struct nvg_shader_stage k;
+            memset(&k, 0, sizeof k);
+            NVGMTLCompileLock();
+            const int r = nvg_shader_stage_nvuc(shader, &fn, AIR2NVVM_KERNEL, NULL, NULL, NULL, &k);
+            NVGMTLCompileUnlock();
+            nvg_shader_stage_free(&k);
+            if (!r) done++;
+            usleep(1000);
+        }
+        nvg_mtlb_free(&m);
+        NVGMTLLog("pretranslate: %u of %lu kernels of a new library ready in %.0f ms", done, (unsigned long)kernels.count,
+                  (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6);
+        (void)keep;
+    });
+}
 - (id<MTLDevice>)device { return _device; }
 - (NSArray<NSString *> *)functionNames { return _names; }
 /* the container header's file type (byte 10): 2 is a dynamic library */
