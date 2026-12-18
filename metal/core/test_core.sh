@@ -37,6 +37,10 @@ rm -f "$out.vg"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.pg" "$here/test_pager.c" && "$out.pg" || { rm -f "$out.pg"; exit 1; }
 rm -f "$out.pg"
+# M32: the frame-rate limiter (setting and pacing)
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.fl" "$here/test_fps_limit.c" && "$out.fl" || { rm -f "$out.fl"; exit 1; }
+rm -f "$out.fl"
 # the unified memory manager policy (working set from the driver's budget, the allocator's pool of empty blocks)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.mm" "$here/test_memmgr.c" && "$out.mm" || { rm -f "$out.mm"; exit 1; }
