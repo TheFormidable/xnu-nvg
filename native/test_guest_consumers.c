@@ -96,6 +96,12 @@ int main(void){
         pool[0]=1;pool[0x1fff]=2;
         assert(!nvg_guest_munmap(r,0x4000)&&u_munmaps==1&&u_addr==(uint64_t)at&&u_len==0x2000);   /* the pool by MUNMAP, the rest by the bridge */
         assert(!nvg_vm_guest_owns(r,0x1000)&&!nvg_vm_guest_owns(r+0x3000,0x1000));
+        /* libcuda's way out: PROT_NONE MAP_FIXED over the pool ends the kext's mapping first (the vma's close) */
+        r=nvg_guest_mmap(NULL,0x4000,0,0x22,-1,0);assert(r!=MAP_FAILED);pool=r+0x1000;at=(int64_t)(uintptr_t)pool;
+        assert(nvg_guest_mmap(pool,0x2000,3,0x11,u,at)==pool&&u_mmaps==2);pool[0]=7;
+        assert(nvg_guest_mmap(pool,0x2000,0,0x32,-1,0)==pool&&u_munmaps==2&&u_addr==(uint64_t)at&&u_len==0x2000);
+        assert(nvg_guest_mmap(pool,0x2000,3,0x11,u,at)==pool&&u_mmaps==3&&pool[0]==0);   /* and it can be mapped again */
+        assert(!nvg_guest_munmap(r,0x4000)&&u_munmaps==3);
         assert(!nvg_guest_close(u));
     }
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());

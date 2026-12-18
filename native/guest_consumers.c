@@ -101,17 +101,40 @@ static void *uvm_mmap(uint32_t token,void *p,size_t n,int prot,int flags,int fd,
     else if(!nvg_vm_guest_owns(p,len))rc=22;
     else if(nvg_vm_hole(p,len))rc=*nvg_errno_location();
     else if((rc=nvg_uvm_mmap(token,(uint64_t)(uintptr_t)p,len,(uint32_t)prot,(uint64_t)off)))nvg_vm_refill(p,len);
-    if(rc||vm_trace()){
+    {
         static int said;
-        if(rc?__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<32:1){
+        if(vm_trace()||__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<32){
             fprintf(stderr,"NVG_UVM_MMAP fd=%d address=%p bytes=0x%zx prot=0x%x flags=0x%x offset=0x%llx rc=%d\n",fd,p,n,prot,flags,(unsigned long long)off,rc);
             fflush(stderr);}
     }
     if(rc){fail(rc);return MAP_FAILED;}
     return p;
 }
+/* A range nvg_uvm_mmap mapped is the kext's: when the guest unmaps it, or maps over it with MAP_FIXED (libcuda drops its
+ * semaphore pool's CPU view by mapping PROT_NONE over it, then UVM_FREE, which nvidia-uvm refuses while the view is
+ * alive: cuc19, the second context's pool got ADDRESS_IN_USE), the kext's MUNMAP ends it, as the vma's close on Linux,
+ * never a native munmap or mmap under the kext's mapping. Where the kext's mappings were is the guest's reservation
+ * again. <0: none there; 0: done; >0: errno. */
+static int uvm_release_range(void *p,size_t n,const char *why){
+    uint64_t rb[8],rl[8];int rest=0;
+    const uint64_t len=((uint64_t)n+4095)&~(uint64_t)4095;
+    int u=nvg_uvm_munmap_range((uint64_t)(uintptr_t)p,len,rb,rl,&rest);
+    if(u<0)return u;
+    {static int said;
+     if(u||vm_trace()||__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<16){
+        int e=*nvg_errno_location();fprintf(stderr,"NVG_UVM_MUNMAP by=%s address=%p bytes=0x%zx rc=%d rest=%d\n",why,p,n,u,rest);fflush(stderr);*nvg_errno_location()=e;}}
+    if(u)return u;
+    uint64_t at=(uint64_t)(uintptr_t)p,end=at+len;
+    for(int i=0;i<=rest;i++){
+        uint64_t stop=i<rest?rb[i]:end;
+        if(stop>at)nvg_vm_refill((void *)(uintptr_t)at,(size_t)(stop-at));
+        if(i<rest)at=rb[i]+rl[i];
+    }
+    return 0;
+}
 void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(flags&0x20){
+        if(p&&(flags&0x10)){int u=uvm_release_range(p,n,"mmap_fixed");if(u>0){fail(u);return MAP_FAILED;}}
         void *v=nvg_mmap(p,n,prot,flags,fd,off);
         if(p&&vm_trace()){int e=*nvg_errno_location();
             fprintf(stderr,"NVG_VM_TRACE anon hint=%p bytes=0x%zx prot=0x%x flags=0x%x -> %p errno=%d\n",p,n,prot,flags,v,v==MAP_FAILED?e:0);
@@ -157,19 +180,8 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
 }
 static int guest_munmap_one(void *p,size_t n);
 int nvg_guest_munmap(void *p,size_t n){
-    /* a range nvg_uvm_mmap mapped is the kext's: its MUNMAP, never a native munmap under the kext's mapping */
-    uint64_t rb[8],rl[8];int rest=0;
-    int u=nvg_uvm_munmap_range((uint64_t)(uintptr_t)p,((uint64_t)n+4095)&~(uint64_t)4095,rb,rl,&rest);
-    if(u<0)return guest_munmap_one(p,n);
-    if(u||vm_trace()){fprintf(stderr,"NVG_UVM_MUNMAP address=%p bytes=0x%zx rc=%d rest=%d\n",p,n,u,rest);fflush(stderr);}
-    if(u)return fail(u);
-    /* where the kext's mappings were is a reservation again, so the whole request is one munmap of the guest's range */
-    uint64_t at=(uint64_t)(uintptr_t)p,end=at+(((uint64_t)n+4095)&~(uint64_t)4095);
-    for(int i=0;i<=rest;i++){
-        uint64_t stop=i<rest?rb[i]:end;
-        if(stop>at)nvg_vm_refill((void *)(uintptr_t)at,(size_t)(stop-at));
-        if(i<rest)at=rb[i]+rl[i];
-    }
+    int u=uvm_release_range(p,n,"munmap");
+    if(u>0)return fail(u);
     return guest_munmap_one(p,n);
 }
 static int guest_munmap_one(void *p,size_t n){
