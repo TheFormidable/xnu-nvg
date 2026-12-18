@@ -712,6 +712,19 @@ int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long 
     return nvxnu_kpi_mem_phys_run(mem, offset, phys, &run);
 }
 
+/* host: records the request (no second address space to map into); the handle is freed by nvxnu_kpi_unmap */
+unsigned long long nvxnu_kpi_host_last_user_map[3];   /* addr, first phys, count */
+void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const unsigned long long *phys, unsigned int count,
+                                     int cache, void **map)
+{
+    (void)cache;
+    if (addr == 0 || (addr & 4095) || count == 0) return NULL;
+    nvxnu_kpi_host_last_user_map[0] = addr; nvxnu_kpi_host_last_user_map[1] = phys[0]; nvxnu_kpi_host_last_user_map[2] = count;
+    *map = (void *)(uintptr_t)(addr | 1);
+    nvxnu_host_maps_live++;
+    return (void *)(uintptr_t)addr;
+}
+
 void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
 {
     return nvxnu_kpi_map_pages(phys, count, cache, map);   /* the host has no lazy kernel mappings */

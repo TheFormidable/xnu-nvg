@@ -4,6 +4,8 @@
  *
  * - SET_FD (0xFFFF0001), one scalar in, none out: the descriptor number of this open in the process, once. A second
  *   SET_FD is kIOReturnBusy, which native/uvm_fd.c reads as EBUSY (the call has no out scalar).
+ * - MMAP (0xFFFF0002), four scalars in (addr, len, prot, offset), one out (0 or -errno): Linux's mmap of the uvm fd
+ *   with MAP_SHARED|MAP_FIXED, which uvm_mmap answers. MUNMAP (0xFFFF0003), two in (addr, len), one out.
  * - Any other selector is the ioctl command: one scalar in (the parameter address in the task), one out (what
  *   uvm_unlocked_ioctl returned). nvidia-uvm validates the command and the address itself; nothing is refused here
  *   that Linux's /dev/nvidia-uvm would accept, and nothing is answered here in its place.
@@ -60,6 +62,18 @@ enum nvxnu_uvmc_status nvxnu_uvm_conn_call(struct nvxnu_uvm_conn *c, unsigned in
             return NVXNU_UVMC_BAD_ARGUMENT;
         if (rc != 0)
             return NVXNU_UVMC_ERROR;
+        return NVXNU_UVMC_OK;
+    }
+    if (selector == NVXNU_UVM_SELECTOR_MMAP || selector == NVXNU_UVM_SELECTOR_MUNMAP) {
+        unsigned int want = selector == NVXNU_UVM_SELECTOR_MMAP ? 4 : 2;
+
+        if (nin != want || nout != 1 || !in || !out)
+            return NVXNU_UVMC_BAD_ARGUMENT;
+        if (selector == NVXNU_UVM_SELECTOR_MMAP && in[2] > 0xffffffffull)
+            return NVXNU_UVMC_BAD_ARGUMENT;
+        out[0] = (unsigned long long)(selector == NVXNU_UVM_SELECTOR_MMAP
+                     ? nvxnu_uvm_mmap(c->file, in[0], in[1], (unsigned int)in[2], in[3])
+                     : nvxnu_uvm_munmap(c->file, in[0], in[1]));
         return NVXNU_UVMC_OK;
     }
     /* native/uvm_fd.c: IOConnectCallScalarMethod(conn, cmd, &arg, 1, &out, &n) with n == 1 */

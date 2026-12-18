@@ -584,8 +584,32 @@ static long fop_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
     if (g) fput(g);
     return r;
 }
+/* uvm_mmap's shape: a semaphore-pool-like mapping inserts every page; anything else (pgoff 0 here) inserts none */
+static struct page *g_mpages[2];
+static atomic_t g_vm_closes;
+static void fop_vm_close(struct vm_area_struct *v)
+{
+    atomic_inc(&g_vm_closes);
+    unmap_mapping_range(v->vm_file->f_mapping, v->vm_start, v->vm_end - v->vm_start, 1);
+}
+static const struct vm_operations_struct g_vm_ops = { .close = fop_vm_close };
+static int fop_mmap(struct file *f, struct vm_area_struct *v)
+{
+    unsigned long a;
+    int i = 0;
+    (void)f;
+    if (v->vm_start != v->vm_pgoff << PAGE_SHIFT) return -EINVAL;
+    if (!(v->vm_flags & VM_SHARED)) return -EINVAL;
+    v->vm_ops = &g_vm_ops;
+    if (v->vm_start == 0x500000000ul) return 0;   /* a "managed" range: pages come by faults, never inserted */
+    for (a = v->vm_start; a < v->vm_end; a += PAGE_SIZE, i++) {
+        int r = vm_insert_page(v, a, g_mpages[i % 2]);
+        if (r) return r;
+    }
+    return 0;
+}
 static const struct file_operations g_fops = {
-    .owner = THIS_MODULE, .open = fop_open, .release = fop_release, .unlocked_ioctl = fop_ioctl,
+    .owner = THIS_MODULE, .open = fop_open, .release = fop_release, .unlocked_ioctl = fop_ioctl, .mmap = fop_mmap,
 };
 static void test_file(void)
 {
@@ -610,10 +634,34 @@ static void test_file(void)
     CHECK(ukc_file_ioctl(f, 41, 7) == 42 && ukc_file_ioctl(f, 41, 9) == -EBADF);
     h = fget(7);
     CHECK(h == f);
+    /* mmap: the handler's inserted pages mapped at addr in the task; whole mappings unmapped; closed with the file */
+    {
+        extern unsigned long long nvxnu_kpi_host_last_user_map[3];
+        int live = nvxnu_host_maps_live;
+        g_mpages[0] = alloc_page(GFP_KERNEL);
+        g_mpages[1] = alloc_page(GFP_KERNEL);
+        CHECK(g_mpages[0] && g_mpages[1]);
+        CHECK(ukc_file_mmap(f, 0x406e00001ul, 0x2000, 0x406e00, 3) == -EINVAL);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 4) == -EINVAL);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x1, 3) == -EINVAL && atomic_read(&g_vm_closes) == 0);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3) == 0);
+        CHECK(nvxnu_host_maps_live == live + 1 && nvxnu_kpi_host_last_user_map[0] == 0x406e00000ull);
+        CHECK(nvxnu_kpi_host_last_user_map[1] == page_to_phys(g_mpages[0]) && nvxnu_kpi_host_last_user_map[2] == 2);
+        CHECK(find_vma(current->mm, 0x406e01000ul) != NULL && find_vma(current->mm, 0x406e01000ul)->vm_start == 0x406e00000ul);
+        CHECK(ukc_file_mmap(f, 0x406e01000ul, 0x1000, 0x406e01, 3) == -EBUSY);
+        CHECK(ukc_file_mmap(f, 0x500000000ul, 0x1000, 0x500000, 3) == -EOPNOTSUPP && atomic_read(&g_vm_closes) == 1);
+        CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x1000) == -EINVAL);
+        CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x2000) == 0 && atomic_read(&g_vm_closes) == 2);
+        CHECK(nvxnu_host_maps_live == live && ukc_file_munmap(f, 0x406e00000ul, 0x2000) == -EINVAL);
+        CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3) == 0 && nvxnu_host_maps_live == live + 1);
+    }
     ukc_file_release(f);                                    /* the descriptor goes; our fget reference stays */
+    CHECK(atomic_read(&g_vm_closes) == 3);                  /* its mapping went with it */
     CHECK(fget(7) == NULL && atomic_read(&g_releases) == 0);
     fput(h);
     CHECK(atomic_read(&g_releases) == 1);
+    __free_page(g_mpages[0]);
+    __free_page(g_mpages[1]);
     ukc_task_exit_user();
     CHECK(ukc_task_enter_user(&g_proc_b, 200, 0) == 0);
     CHECK(fget(9) == NULL);                                 /* another process's table */

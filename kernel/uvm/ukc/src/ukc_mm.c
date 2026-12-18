@@ -5,10 +5,9 @@
 // to ukc_task_enter_user. mm_users counts the threads inside a call plus the open files of that process; at zero the
 // mm leaves the registry and mm_count's own reference goes, as on Linux at exit_mmap.
 //
-// ukc does not know a process's VMAs: the XnuNvgUVM user client does not map /dev/nvidia-uvm yet (mmap and managed
-// memory are the tranche after U5). So find_vma finds nothing, get/pin_user_pages fail with -EFAULT and handle_mm_fault
-// raises SIGBUS, exactly as Linux answers for an address range with no VMA; and unmap_mapping_range has no mapping to
-// remove. vm_insert_page and friends are only reachable from an mmap or fault handler, which cannot run.
+// VMAs: only the mappings of /dev/nvidia-uvm made through ukc_file_mmap (ukc_file.c: semaphore pools, whose pages
+// uvm_mmap inserts at once). find_vma finds those; get/pin_user_pages still fail with -EFAULT and handle_mm_fault raises
+// SIGBUS (no managed memory, which needs CPU faults), as Linux answers for an address range it cannot fault in.
 #include "ukc_internal.h"
 
 static DEFINE_SPINLOCK(g_mm_lock);
@@ -80,16 +79,14 @@ void ukc_mm_exit(void)
 /* ---- VMAs and faults: none known (see the top of the file) ----------------------------------------------------- */
 struct vm_area_struct *find_vma(struct mm_struct *mm, unsigned long addr)
 {
-    (void)addr;
     mmap_assert_locked(mm);
-    return NULL;
+    return ukc_find_vma(mm, addr, ~0UL);   /* the first mapping ending above addr: ukc_file.c's mmap records */
 }
 
 struct vm_area_struct *find_vma_intersection(struct mm_struct *mm, unsigned long start, unsigned long end)
 {
-    (void)start; (void)end;
     mmap_assert_locked(mm);
-    return NULL;
+    return ukc_find_vma(mm, start, end);
 }
 
 long get_user_pages_remote(struct mm_struct *mm, unsigned long start, unsigned long nr_pages, unsigned int gup_flags,
@@ -152,12 +149,6 @@ static int no_user_mappings(const char *who)
     return -EFAULT;
 }
 
-int vm_insert_page(struct vm_area_struct *vma, unsigned long addr, struct page *page)
-{
-    (void)vma; (void)addr; (void)page;
-    return no_user_mappings("vm_insert_page");
-}
-
 int remap_pfn_range(struct vm_area_struct *vma, unsigned long addr, unsigned long pfn, unsigned long size,
                     pgprot_t prot)
 {
@@ -170,12 +161,6 @@ vm_fault_t vmf_insert_pfn_prot(struct vm_area_struct *vma, unsigned long addr, u
     (void)vma; (void)addr; (void)pfn; (void)prot;
     no_user_mappings("vmf_insert_pfn_prot");
     return VM_FAULT_SIGBUS;
-}
-
-/* no user mapping of any ukc file exists (no mmap), so nothing is mapped in the range */
-void unmap_mapping_range(struct address_space *mapping, loff_t const holebegin, loff_t const holelen, int even_cows)
-{
-    (void)mapping; (void)holebegin; (void)holelen; (void)even_cows;
 }
 
 void zap_vma_ptes(struct vm_area_struct *vma, unsigned long address, unsigned long size)

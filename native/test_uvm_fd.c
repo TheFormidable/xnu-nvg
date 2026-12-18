@@ -32,7 +32,14 @@ static int call(void *c,uintptr_t cookie,uint32_t cmd,uint64_t arg,long *ret){
     *ret=ret_value;return 0;
 }
 static void cl(void *c,uintptr_t cookie){(void)c;assert(cookie);closed++;}
-static const struct nvg_uvm_ops fake={op,bind,call,cl};
+static int mmaps,munmaps;static long mmap_ret;static uint64_t mm_args[5];static uintptr_t mm_cookie;
+static int fmmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,long *ret){
+    (void)c;mmaps++;mm_cookie=cookie;mm_args[0]=addr;mm_args[1]=len;mm_args[2]=prot;mm_args[3]=off;*ret=mmap_ret;return 0;
+}
+static int fmunmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,long *ret){
+    (void)c;munmaps++;mm_cookie=cookie;mm_args[0]=addr;mm_args[1]=len;*ret=0;return 0;
+}
+static const struct nvg_uvm_ops fake={op,bind,call,cl,fmmap,fmunmap};
 struct init {uint64_t flags;uint32_t status,pad;};
 struct mm {int32_t fd;uint32_t status;};
 int main(void){
@@ -94,6 +101,24 @@ int main(void){
     /* A transport error is the ioctl's errno. */
     fail_call=1;struct init in2={0,0,0};
     assert(nvg_guest_ioctl_abi(b,NVG_UVM_INITIALIZE,&in2)<0&&*err==1);fail_call=0;
+    /* mmap of the fd: the kext's MMAP on this connection; munmap of a range holding it: the kext's MUNMAP for the whole
+     * mapping, and the pieces around it back to the caller. */
+    {
+        uint64_t rb[8],rl[8];int rest=-1;
+        assert(!nvg_guest_uvm_token(a,&tok));
+        assert(nvg_uvm_mmap(tok,0x406e00001ull,0x200000,3,0x406e00000ull)==22&&!mmaps);   /* unaligned */
+        mmap_ret=-95;assert(nvg_uvm_mmap(tok,0x406e00000ull,0x200000,3,0x406e00000ull)==95&&mmaps==1);mmap_ret=0;
+        assert(nvg_uvm_munmap_range(0x406e00000ull,0x200000,rb,rl,&rest)==-1);   /* a refused mmap is not remembered */
+        assert(!nvg_uvm_mmap(tok,0x406e00000ull,0x200000,3,0x406e00000ull)&&mmaps==2&&mm_cookie==2);
+        assert(mm_args[0]==0x406e00000ull&&mm_args[1]==0x200000&&mm_args[2]==3&&mm_args[3]==0x406e00000ull);
+        assert(nvg_uvm_mmap(tok,0x406f00000ull,0x1000,3,0x406f00000ull)==16&&mmaps==2);   /* overlaps */
+        assert(nvg_uvm_munmap_range(0x500000000ull,0x1000,rb,rl,&rest)==-1&&rest==0);     /* not UVM's */
+        assert(nvg_uvm_munmap_range(0x406e00000ull,0x1000,rb,rl,&rest)==22&&!munmaps);     /* part of it */
+        assert(!nvg_uvm_munmap_range(0x406d00000ull,0x400000,rb,rl,&rest)&&munmaps==1&&mm_args[0]==0x406e00000ull&&mm_args[1]==0x200000);
+        assert(rest==2&&rb[0]==0x406d00000ull&&rl[0]==0x100000&&rb[1]==0x407000000ull&&rl[1]==0x100000);
+        assert(nvg_uvm_munmap_range(0x406e00000ull,0x200000,rb,rl,&rest)==-1);   /* gone */
+        assert(!nvg_uvm_mmap(tok,0x406e00000ull,0x200000,3,0x406e00000ull)&&mmaps==3);   /* dropped with its connection below */
+    }
     /* dup shares the open file: same connection, closed with the last descriptor. */
     int d=nvg_guest_dup(a,3,1);assert(d>=3);
     struct init in3={0,0,0};assert(!nvg_guest_ioctl_abi(d,NVG_UVM_INITIALIZE,&in3)&&last_cookie==2);
@@ -103,9 +128,10 @@ int main(void){
     assert(!nvg_guest_close(a)&&closed==2&&!nvg_uvm_serial_live(serial_a)&&nvg_uvm_serial_live(serial_b));
     assert(!nvg_guest_close(b)&&closed==2&&!nvg_guest_close(d)&&closed==3&&!nvg_uvm_any_initialized()&&!nvg_uvm_serial_live(serial_b));
     assert(nvg_guest_ioctl_abi(a,NVG_UVM_INITIALIZE,&in3)<0);
+    {uint64_t rb[8],rl[8];int rest;assert(nvg_uvm_munmap_range(0x406e00000ull,0x200000,rb,rl,&rest)==-1&&munmaps==1);}
     uint32_t t;assert(nvg_guest_uvm_token(a,&t)==9);
     if(ctl_like>=0){assert(nvg_guest_uvm_token(ctl_like,&t)==25);assert(!nvg_guest_close(ctl_like));}
     assert(nvg_guest_fork_allowed());
-    puts("UVM_FD PASS: /dev/nvidia-uvm absent without the kext (ENODEV); each open bound to its kext number; open, dup, dup2 and close share and release one connection; ioctls pass through with the guest's address and nvidia-uvm's return; a uvmFd is rewritten in a copy; RM handles of no live root refused unsent; UVM_INITIALIZE noted only on NV_OK; serials end with their connection");
+    puts("UVM_FD PASS: /dev/nvidia-uvm absent without the kext (ENODEV); each open bound to its kext number; open, dup, dup2 and close share and release one connection; ioctls pass through with the guest's address and nvidia-uvm's return; a uvmFd is rewritten in a copy; RM handles of no live root refused unsent; UVM_INITIALIZE noted only on NV_OK; serials end with their connection; mmap and munmap of the fd reach the kext's MMAP/MUNMAP, whole mappings only, dropped with their connection");
     return 0;
 }
