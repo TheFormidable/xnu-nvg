@@ -1,0 +1,7 @@
+geometria rechazada: 0
+bind refusado: 0
+bind of surface: 0
+0x80000006: 0
+vram_alloc refused: 0
+evict: 0
+cmd=0x3d06: 28
