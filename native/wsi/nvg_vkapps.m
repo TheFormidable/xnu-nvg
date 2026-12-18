@@ -9,7 +9,8 @@
  *
  *   swapchain image   an ordinary device-local VkImage of NVIDIA's (usage of the app | TRANSFER_SRC)
  *   present           one submit per image (waits the app's semaphores): image → host-visible buffer; when it is done
- *                     the rows go into one of three IOSurfaces of the swapchain and the layer shows it (contents)
+ *                     the rows go into one of three IOSurfaces of the swapchain and a CALayer inside the app's
+ *                     CAMetalLayer shows it (contents; the CAMetalLayer's own contents are undefined behaviour)
  *   acquire           the next image whose copy is done; an empty submit signals the app's semaphore and fence
  *
  * Correct but not the fastest path, as in the reference driver (a host-visible copy); compute and off-screen rendering
@@ -435,6 +436,21 @@ static void dump_frame(const struct sc *s, const uint8_t *src, size_t row)
         }
     fclose(f);
 }
+/* The frames go to a plain CALayer inside the app's CAMetalLayer, never to the CAMetalLayer's own contents: CoreAnimation
+ * logs "changing `contents' on CAMetalLayer may result in undefined behavior" for that, once per frame (Minecraft 26.4.1,
+ * 18-dic, 4897 lines in 30 s). The child fills the layer's bounds and is found again by name when the app recreates
+ * its swapchain on a resize. Called inside the present's CATransaction. */
+static CALayer *content_layer(CAMetalLayer *l)
+{
+    static NSString *const name = @"xnu-nvg.vkapps";
+    for (CALayer *c in l.sublayers) if ([c.name isEqualToString:name]) return c;
+    CALayer *c = [CALayer layer];
+    c.name = name;
+    c.contentsGravity = kCAGravityResize;
+    c.opaque = l.opaque;
+    [l addSublayer:c];
+    return c;
+}
 /* the image's copy is over: its rows go to the layer */
 static void show(struct sc *s, struct img *m)
 {
@@ -456,7 +472,10 @@ static void show(struct sc *s, struct img *m)
     @autoreleasepool {
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
-        s->layer.contents = (id)surf;
+        CALayer *c = content_layer(s->layer);
+        c.frame = s->layer.bounds;
+        c.contentsScale = s->layer.contentsScale;
+        c.contents = (id)surf;
         [CATransaction commit];
         if (![NSThread isMainThread]) [CATransaction flush];
     }
