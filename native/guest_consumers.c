@@ -116,6 +116,13 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
     }
     int pin=nvg_guest_pin_native(fd);
     if(pin<0){
+        {   /* never silent (cuc13: libcuda's mmap of /dev/nvidia-uvm over its semaphore pool failed unseen, then 801) */
+            static int said;int e=*nvg_errno_location();
+            if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<32){
+                fprintf(stderr,"NVG_MMAP_FD_REFUSED fd=%d hint=%p bytes=0x%zx prot=0x%x flags=0x%x offset=0x%llx errno=%d\n",fd,p,n,prot,flags,(unsigned long long)off,e);
+                fflush(stderr);}
+            *nvg_errno_location()=e;
+        }
         if(vm_trace()){int e=*nvg_errno_location();
             fprintf(stderr,"NVG_VM_TRACE fd_refused fd=%d hint=%p bytes=0x%zx prot=0x%x flags=0x%x offset=0x%llx errno=%d\n",fd,p,n,prot,flags,(unsigned long long)off,e);
             fflush(stderr);*nvg_errno_location()=e;}
