@@ -60,6 +60,20 @@ if case $PH in *o*) true;; *) false;; esac; then
   l=$(g 'RT_PROBE OPTIX_DENOISE'); case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; esac
   l=$(grep -c 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" 2>/dev/null); [ "${l:-0}" = 0 ] && c PASS optix-cache "sin errores de la caché en disco" || c FAIL optix-cache "$(grep -m1 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" | cut -c1-160)"
 fi
+# "dylib": libcuda.dylib from a native program that only links it (native/cuda): three passes in one process, then
+# three processes at once with eight passes each. Xid by the RM's own count (xnvg-xid) before and after.
+case ",${2:-}," in *,dylib,*)
+  xid() { ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | grep '"xnvg-xid"' | sed 's/.*"count"=\([0-9]*\).*/\1/' | head -1; }
+  if bash "$X/native/cuda/build_cuda_dylib.sh" "$X/build" > "$O/dylib-build.txt" 2>&1; then
+    d0=$(xid); export NVG_CUDA_RUNTIME="$X/build/libnvg_vulkan.dylib"
+    timeout 120 "$X/build/cuda_dylib_gpu" 3 > "$O/dylib.txt" 2>&1
+    l=$(grep -m1 'CUDA_DYLIB_GPU' "$O/dylib.txt" | cut -c1-200); case "$l" in *"CUDA_DYLIB_GPU PASS"*) c PASS dylib "${l#CUDA_DYLIB_GPU PASS }";; *) c FAIL dylib "${l:-sin línea CUDA_DYLIB_GPU}";; esac
+    for i in 1 2 3; do timeout 180 "$X/build/cuda_dylib_gpu" 8 > "$O/dylib-multi$i.txt" 2>&1 & done; wait
+    np=$(cat "$O"/dylib-multi[123].txt 2>/dev/null | grep -c 'CUDA_DYLIB_GPU PASS words 1024/1024, 8 pass')
+    [ "$np" = 3 ] && c PASS dylib-procesos "3 procesos a la vez, 8 pasadas cada uno, 1024/1024" || c FAIL dylib-procesos "$np de 3 procesos: $(cat "$O"/dylib-multi[123].txt 2>/dev/null | grep -m1 -E 'REFUSED|FAIL' | cut -c1-160)"
+    unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
+  else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
+esac
 # kernel guard: Xid and RM asserts that this run added, apart from the known channel-creation one (kchannelIsSchedulable)
 # Also apart (Isaac 18-dic, cuc20): nvidia-uvm asking RM for sysmem in big pages and falling back to the default page
 # size when RM has none (uvm_rm_mem.c "alloc failed with big page size, retry with default page size"; RM's assert at
