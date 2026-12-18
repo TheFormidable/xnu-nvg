@@ -65,6 +65,14 @@ long nvxnu_uvm_munmap(void *file, unsigned long long addr, unsigned long long le
     mm_last[0] = addr; mm_last[1] = len;
     return 0;
 }
+static int faults;
+long nvxnu_uvm_fault(void *file, unsigned long long addr, int write)
+{
+    assert(file == &token);
+    faults++;
+    mm_last[0] = addr; mm_last[1] = (unsigned long long)write;
+    return addr == 0x1000 ? -14 : 0;
+}
 void nvxnu_uvm_release(void *file)
 {
     assert(file == &token);
@@ -139,6 +147,19 @@ int main(void)
         assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MUNMAP, m, 2, out, 1) == NVXNU_UVMC_OK && out[0] == 0);
         assert(munmaps == 1 && mm_last[0] == m[0] && mm_last[1] == m[1]);
         assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MUNMAP, m, 4, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+        /* FAULT: two in (addr, write 0 or 1), one out; never an ioctl */
+        {
+            unsigned long long fa[2] = { 0x33c000123ull, 1 };
+            int before = ioctls;
+            assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_FAULT, fa, 2, out, 1) == NVXNU_UVMC_OK && out[0] == 0);
+            assert(faults == 1 && mm_last[0] == 0x33c000123ull && mm_last[1] == 1 && ioctls == before);
+            fa[1] = 2;
+            assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_FAULT, fa, 2, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+            fa[1] = 0;
+            assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_FAULT, fa, 1, out, 1) == NVXNU_UVMC_BAD_ARGUMENT && faults == 1);
+            fa[0] = 0x1000;
+            assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_FAULT, fa, 2, out, 1) == NVXNU_UVMC_OK && (long long)out[0] == -14);
+        }
         assert(ioctls == 3 && munmaps == 1 && mmaps == 2);
     }
 

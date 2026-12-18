@@ -116,6 +116,15 @@ void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, in
 void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigned int count, int cache, void **map);   /* RAM: PTEs entered before return */
 /* RAM pages mapped into the calling task at exactly addr, read/write, which must be free there (nvidia-uvm's mmap of a
  * semaphore pool: Linux's vm_insert_page per page under the guest's MAP_FIXED). The handle goes to nvxnu_kpi_unmap. */
+/* nvidia-uvm's managed memory: single pages come and go in a range the process keeps reserved (inaccessible).
+ * user_space_get: the calling task's address space, kept for those later calls from any thread; put drops it.
+ * user_page_map: one RAM page at addr in that space, in place of what is there, read-only or read/write; a handle, or
+ * NULL with addr unchanged. user_page_unmap: addr is an inaccessible reservation again, in one step (never a hole, never
+ * a moment of access), and the handle is dropped. */
+void *nvxnu_kpi_user_space_get(void);
+void  nvxnu_kpi_user_space_put(void *space);
+void *nvxnu_kpi_user_page_map(void *space, unsigned long long addr, unsigned long long phys, int writable);
+void  nvxnu_kpi_user_page_unmap(void *space, unsigned long long addr, void *page);
 void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const unsigned long long *phys, unsigned int count,
                                      int cache, void **map);
 void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map);

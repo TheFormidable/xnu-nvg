@@ -451,6 +451,87 @@ extern "C" void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const u
     return (void *)(uintptr_t)addr;
 }
 
+/* nvidia-uvm's managed memory (nvxnu_kpi.h): single pages over a range the process keeps reserved.
+ *
+ * Mapping: kIOMapOverwrite enters the page at exactly addr in place of what is there (IOKit maps with fixed+overwrite
+ * and, for such a mapping, never deallocates the address range when the IOMemoryMap goes: the range is the caller's).
+ * Unmapping: one vm_map of anonymous memory with no access, fixed+overwrite, replaces the page's entry, so the address
+ * is never free and never readable in between; then the IOMemoryMap is dropped, and the reservation is entered once
+ * more in case that release touched the range. If the task's map refuses (the task is going away), the range is
+ * deallocated instead: a hole in a dying task rather than a page left mapped.
+ * osfmk's calls below are in com.apple.kpi.unsupported (and task_reference/task_deallocate in com.apple.kpi.mach). */
+extern "C" {
+kern_return_t vm_map(vm_map_t target_map, vm_offset_t *address, vm_size_t size, vm_offset_t mask, int flags,
+                     ipc_port_t port, vm_offset_t offset, boolean_t copy, vm_prot_t cur_protection,
+                     vm_prot_t max_protection, vm_inherit_t inheritance);
+kern_return_t vm_deallocate(vm_map_t map, vm_offset_t start, vm_size_t size);
+vm_map_t get_task_map(task_t task);
+}
+
+extern "C" void *nvxnu_kpi_user_space_get(void)
+{
+    task_t t = current_task();
+
+    if (t == NULL || t == kernel_task)
+        return NULL;
+    task_reference(t);
+    return t;
+}
+
+extern "C" void nvxnu_kpi_user_space_put(void *space)
+{
+    if (space != NULL)
+        task_deallocate((task_t)space);
+}
+
+extern "C" void *nvxnu_kpi_user_page_map(void *space, unsigned long long addr, unsigned long long phys, int writable)
+{
+    IOMemoryDescriptor *md;
+    IOMemoryMap *m;
+
+    if (space == NULL || addr == 0 || (addr & PAGE_MASK) != 0)
+        return NULL;
+    md = nvxnu_phys_descriptor(&phys, 1, 0);
+    if (md == NULL)
+        return NULL;
+    m = md->createMappingInTask((task_t)space, (mach_vm_address_t)addr,
+                                kIOMapOverwrite | nvxnu_map_cache(NVXNU_CACHE_WB) | (writable ? 0 : kIOMapReadOnly));
+    md->release();   /* the mapping holds its descriptor */
+    if (m != NULL && m->getAddress() != (mach_vm_address_t)addr) {
+        m->release();
+        m = NULL;
+    }
+    return m;
+}
+
+static kern_return_t nvxnu_user_reserve(vm_map_t map, unsigned long long addr)
+{
+    vm_offset_t a = (vm_offset_t)addr;
+
+    return vm_map(map, &a, PAGE_SIZE, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, IPC_PORT_NULL, 0, FALSE, VM_PROT_NONE,
+                  VM_PROT_READ | VM_PROT_WRITE, VM_INHERIT_NONE);
+}
+
+extern "C" void nvxnu_kpi_user_page_unmap(void *space, unsigned long long addr, void *page)
+{
+    vm_map_t map = space != NULL ? get_task_map((task_t)space) : NULL;
+    kern_return_t kr = map != NULL ? nvxnu_user_reserve(map, addr) : KERN_INVALID_ARGUMENT;
+
+    if (page != NULL)
+        ((IOMemoryMap *)page)->release();
+    if (map == NULL)
+        return;
+    if (kr == KERN_SUCCESS)
+        kr = nvxnu_user_reserve(map, addr);
+    if (kr != KERN_SUCCESS) {
+        static int said;
+
+        (void)vm_deallocate(map, (vm_offset_t)addr, PAGE_SIZE);
+        if (OSIncrementAtomic(&said) < 8)
+            IOLog("NVRM-xnu: user page at 0x%llx could not be turned back into a reservation (0x%x); deallocated\n", addr, kr);
+    }
+}
+
 /* K1 (D-K28), third K1 boot: IOKit cannot describe physical address 0 (getPhysicalSegment takes address 0 for "no
  * segment"), so a cached mapping of the BIOS data area, which x86emu asks for on the primary VGA GPU, always failed.
  * Linux hands out its direct map there. A kext has no direct map; the range at 0, cached and small, is given as a

@@ -6,6 +6,9 @@
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #endif
+#ifdef __linux__
+#define _GNU_SOURCE 1   /* REG_ERR: the page-fault error code in the signal context */
+#endif
 #include "uvm_fd.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -33,8 +36,15 @@ static _Atomic uint64_t live_serial[CONNECTIONS];   /* the serial of each open c
 static atomic_uint initialized_count;
 /* What nvg_uvm_mmap mapped: the kext holds these pages in the process until MUNMAP or the connection's last close. */
 enum { MAPPINGS=64 };
-struct mapping {uint64_t base,length;unsigned connection;int live;};
+struct mapping {uint64_t base,length;unsigned connection;int live,faulting;};
 static struct mapping mappings[MAPPINGS];
+/* The faulting mappings once more, readable without the lock by the fault handler: end is 0 for a free slot and is
+ * written last when a mapping appears and first when it goes. */
+static _Atomic uint64_t fault_base[MAPPINGS],fault_end[MAPPINGS];
+static void fault_range(int m,uint64_t base,uint64_t end){
+    atomic_store(&fault_end[m],0);
+    if(end){atomic_store(&fault_base[m],base);atomic_store(&fault_end[m],end);}
+}
 
 #if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
 /* The user-client contract of NVGUVM.kext ABI 2 and of NVGRM's XnuNvgUVM ABI 1 (the same selectors). XnuNvgUVM ABI 2
@@ -42,6 +52,9 @@ static struct mapping mappings[MAPPINGS];
 #define NVGUVM_SELECTOR_SET_FD 0xFFFF0001u
 #define NVGUVM_SELECTOR_MMAP   0xFFFF0002u
 #define NVGUVM_SELECTOR_MUNMAP 0xFFFF0003u
+#define NVGUVM_SELECTOR_FAULT  0xFFFF0004u   /* XnuNvgUVM with the XnuNvgUVMFault property */
+#define NVGUVM_MMAP_RESERVED   0x100u
+static long long service_fault;       /* the open service's XnuNvgUVMFault; 0: it serves no faults */
 static long long service_mmap_abi;   /* the ABI from which the open service has MMAP; 0: none */
 static int iokit_error(kern_return_t kr){
     switch(kr){
@@ -83,6 +96,13 @@ static int iokit_open(void *c,uintptr_t *cookie){
     if(version<u->abi||version>u->abi_max)fprintf(stderr,"NVG_UVM_REFUSED service=%s abi=%lld supported=%lld-%lld\n",u->service,version,u->abi,u->abi_max);
     else{
         service_mmap_abi=u->mmap_abi&&version>=u->mmap_abi?version:0;
+        {
+            long long level=0;
+            CFTypeRef f=service_mmap_abi?IORegistryEntryCreateCFProperty(svc,CFSTR("XnuNvgUVMFault"),kCFAllocatorDefault,0):NULL;
+            if(f&&CFGetTypeID(f)==CFNumberGetTypeID())CFNumberGetValue((CFNumberRef)f,kCFNumberLongLongType,&level);
+            if(f)CFRelease(f);
+            service_fault=level;
+        }
         io_connect_t conn=IO_OBJECT_NULL;
         kern_return_t kr=IOServiceOpen(svc,mach_task_self(),0,&conn);
         if(kr==KERN_SUCCESS){*cookie=(uintptr_t)conn;rc=0;}
@@ -115,13 +135,19 @@ static int iokit_scalar(uintptr_t cookie,uint32_t sel,const uint64_t *in,uint32_
 }
 static int iokit_mmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,long *ret){
     (void)c;uint64_t in[4]={addr,len,prot,off};
+    if((prot&NVGUVM_MMAP_RESERVED)&&service_fault<1)return 19;   /* a kernel that serves no faults keeps no managed mapping */
     return iokit_scalar(cookie,NVGUVM_SELECTOR_MMAP,in,4,ret);
 }
 static int iokit_munmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,long *ret){
     (void)c;uint64_t in[2]={addr,len};
     return iokit_scalar(cookie,NVGUVM_SELECTOR_MUNMAP,in,2,ret);
 }
-static const struct nvg_uvm_ops native_ops={iokit_open,iokit_bind,iokit_call,iokit_close,iokit_mmap,iokit_munmap};
+static int iokit_fault(void *c,uintptr_t cookie,uint64_t addr,int write,long *ret){
+    (void)c;uint64_t in[2]={addr,write?1u:0u};
+    if(service_fault<1)return 19;
+    return iokit_scalar(cookie,NVGUVM_SELECTOR_FAULT,in,2,ret);
+}
+static const struct nvg_uvm_ops native_ops={iokit_open,iokit_bind,iokit_call,iokit_close,iokit_mmap,iokit_munmap,iokit_fault};
 #endif
 
 int nvg_uvm_set_ops(const struct nvg_uvm_ops *o,void *c){
@@ -167,7 +193,7 @@ static void release_connection(unsigned c){
         atomic_store(&live_serial[c],0);
         if(k->initialized)atomic_fetch_sub(&initialized_count,1);
         /* the kext's last close unmaps what this open mapped (uvm_release closes each vma, as Linux's exit) */
-        for(int m=0;m<MAPPINGS;m++)if(mappings[m].live&&mappings[m].connection==c)mappings[m]=(struct mapping){0};
+        for(int m=0;m<MAPPINGS;m++)if(mappings[m].live&&mappings[m].connection==c){fault_range(m,0,0);mappings[m]=(struct mapping){0};}
         ops->close(context,k->cookie);*k=(struct connection){0};
     }
 }
@@ -261,12 +287,20 @@ int nvg_uvm_call(uint32_t id,uint32_t cmd,void *arg){
     pthread_mutex_unlock(&lock);
     return rc;
 }
-int nvg_uvm_mmap(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off){
+static int uvm_mmap_kind(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,int faulting);
+int nvg_uvm_mmap(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off){return uvm_mmap_kind(id,addr,len,prot,off,0);}
+static int fault_handlers(void);
+int nvg_uvm_mmap_faulting(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off){
+    if(prot&~3u)return 22;
+    int rc=fault_handlers();
+    return rc?rc:uvm_mmap_kind(id,addr,len,prot|0x100u,off,1);
+}
+static int uvm_mmap_kind(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,int faulting){
     if(!len||(addr&4095)||(len&4095)||addr+len<addr)return 22;
     pthread_mutex_lock(&lock);
     int i=find(id),slot=-1;
     if(i<0){pthread_mutex_unlock(&lock);return 9;}
-    if(!ops->mmap){pthread_mutex_unlock(&lock);return 19;}
+    if(!ops->mmap||(faulting&&!ops->fault)){pthread_mutex_unlock(&lock);return 19;}
     for(int m=0;m<MAPPINGS;m++){
         if(mappings[m].live&&addr<mappings[m].base+mappings[m].length&&mappings[m].base<addr+len){pthread_mutex_unlock(&lock);return 16;}
         if(!mappings[m].live&&slot<0)slot=m;
@@ -274,7 +308,7 @@ int nvg_uvm_mmap(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t o
     if(slot<0){pthread_mutex_unlock(&lock);return 12;}
     unsigned c=tokens[i].connection;connections[c].busy++;
     uintptr_t cookie=connections[c].cookie;
-    mappings[slot]=(struct mapping){addr,len,c,2};   /* 2: being mapped, holds the range */
+    mappings[slot]=(struct mapping){addr,len,c,2,faulting};   /* 2: being mapped, holds the range */
     pthread_mutex_unlock(&lock);
     long ret=0;
     int rc=ops->mmap(context,cookie,addr,len,prot,off,&ret);
@@ -282,7 +316,7 @@ int nvg_uvm_mmap(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t o
     else if(!rc&&ret>0)rc=5;
     pthread_mutex_lock(&lock);
     if(rc)mappings[slot]=(struct mapping){0};
-    else mappings[slot].live=1;
+    else{mappings[slot].live=1;if(faulting)fault_range(slot,addr,addr+len);}
     connections[c].busy--;release_connection(c);
     pthread_mutex_unlock(&lock);
     return rc;
@@ -318,8 +352,81 @@ int nvg_uvm_munmap_range(uint64_t addr,uint64_t len,uint64_t *rest_base,uint64_t
         if(!r&&ret<0)r=(int)-ret;
         if(r&&!rc)rc=r;
         /* gone either way: a refused MUNMAP leaves the pages to the connection's last close */
+        fault_range(next,0,0);
         mappings[next]=(struct mapping){0};
         at=k.base+k.length;
+    }
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+
+/* ---------- faults of managed mappings ----------
+ * A managed mapping is an inaccessible reservation with single pages the kernel puts there and takes away again
+ * (nvidia-uvm migrating them between the CPU and the GPU). An access to a page that is not there, or a write to one
+ * that is read-only, raises SIGSEGV or SIGBUS in the thread: the handler below sends the address to nvidia-uvm's
+ * fault handler in the kernel, as Linux's page fault does, and returns so the access runs again. A fault anywhere
+ * else goes to the handler the process had (or to the default action, by reinstalling it and returning).
+ * The ranges are read without the lock first, so a fault outside them never waits on it. */
+int nvg_uvm_fault(uint64_t addr,int write){
+    int in=0;
+    for(int m=0;m<MAPPINGS&&!in;m++){uint64_t e=atomic_load(&fault_end[m]);in=e&&addr<e&&addr>=atomic_load(&fault_base[m]);}
+    if(!in)return -1;
+    pthread_mutex_lock(&lock);
+    int slot=-1;
+    for(int m=0;m<MAPPINGS;m++)
+        if(mappings[m].live==1&&mappings[m].faulting&&addr>=mappings[m].base&&addr-mappings[m].base<mappings[m].length){slot=m;break;}
+    if(slot<0||!ops||!ops->fault){pthread_mutex_unlock(&lock);return -1;}
+    unsigned c=mappings[slot].connection;connections[c].busy++;
+    uintptr_t cookie=connections[c].cookie;
+    pthread_mutex_unlock(&lock);
+    long ret=0;
+    int rc=ops->fault(context,cookie,addr,write,&ret);
+    if(!rc&&ret<0)rc=(int)-ret;
+    else if(!rc&&ret>0)rc=5;
+    pthread_mutex_lock(&lock);
+    connections[c].busy--;release_connection(c);
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+#include <signal.h>
+#include <errno.h>
+#if defined(__linux__)
+#include <ucontext.h>
+#elif defined(__APPLE__)
+#include <sys/ucontext.h>
+#endif
+static struct sigaction fault_old[2];
+static const int fault_signal[2]={SIGSEGV,SIGBUS};
+static int fault_installed;
+static int fault_is_write(void *uc_){
+#if defined(__APPLE__)&&defined(__x86_64__)
+    ucontext_t *uc=uc_;return uc&&uc->uc_mcontext?(uc->uc_mcontext->__es.__err&2)!=0:1;
+#elif defined(__linux__)&&defined(__x86_64__)
+    ucontext_t *uc=uc_;return uc?(uc->uc_mcontext.gregs[REG_ERR]&2)!=0:1;
+#else
+    (void)uc_;return 1;   /* unknown: ask for write access, which serves a read too */
+#endif
+}
+static void fault_signal_handler(int sig,siginfo_t *info,void *uc){
+    int saved=errno;
+    if(info&&nvg_uvm_fault((uint64_t)(uintptr_t)info->si_addr,fault_is_write(uc))==0){errno=saved;return;}
+    const struct sigaction *old=&fault_old[sig==SIGBUS];
+    errno=saved;
+    if((old->sa_flags&SA_SIGINFO)&&old->sa_sigaction){old->sa_sigaction(sig,info,uc);return;}
+    if(old->sa_handler==SIG_IGN)return;
+    if(old->sa_handler!=SIG_DFL&&old->sa_handler){old->sa_handler(sig);return;}
+    /* the default action: put it back and return; the access faults again and ends the process as it would have */
+    struct sigaction dfl;memset(&dfl,0,sizeof dfl);dfl.sa_handler=SIG_DFL;sigemptyset(&dfl.sa_mask);
+    sigaction(sig,&dfl,NULL);
+}
+static int fault_handlers(void){
+    pthread_mutex_lock(&lock);
+    int rc=0;
+    if(!fault_installed){
+        struct sigaction sa;memset(&sa,0,sizeof sa);
+        sa.sa_sigaction=fault_signal_handler;sa.sa_flags=SA_SIGINFO|SA_NODEFER;sigemptyset(&sa.sa_mask);
+        for(int i=0;i<2&&!rc;i++)if(sigaction(fault_signal[i],&sa,&fault_old[i])){rc=12;if(i)sigaction(fault_signal[0],&fault_old[0],NULL);}
+        if(!rc)fault_installed=1;
     }
     pthread_mutex_unlock(&lock);
     return rc;

@@ -95,9 +95,13 @@ long ukc_file_ioctl(struct file *f, unsigned int cmd, unsigned long arg);
 void ukc_file_release(struct file *f);                            /* drops the connection's reference */
 /* mmap of the file at addr (MAP_SHARED|MAP_FIXED, offset == addr as nvidia-uvm requires): f_op->mmap, then every page
  * it inserted (vm_insert_page) mapped into the calling task at addr. Only mappings whose pages the handler inserts
- * there and then (nvidia-uvm's semaphore pools) are kept: one that would need later faults (managed memory) is
- * closed again and answered -EOPNOTSUPP. munmap takes the whole mapping only. */
-int  ukc_file_mmap(struct file *f, unsigned long addr, unsigned long len, unsigned long pgoff, int prot);
+ * there and then (nvidia-uvm's semaphore pools) need addr free in the task. One whose pages come by later faults
+ * (managed memory) is kept only with UKC_MMAP_RESERVED, the caller's word that [addr, addr+len) stays an inaccessible
+ * reservation in the task (pages are then mapped over it one by one, ukc_file_fault); without it, it is closed again
+ * and answered -EOPNOTSUPP. munmap takes the whole mapping only. */
+#define UKC_MMAP_RESERVED 1
+int  ukc_file_mmap(struct file *f, unsigned long addr, unsigned long len, unsigned long pgoff, int prot, int flags);
+int  ukc_file_fault(struct file *f, unsigned long addr, int write);
 int  ukc_file_munmap(struct file *f, unsigned long addr, unsigned long len);
 
 struct cdev {

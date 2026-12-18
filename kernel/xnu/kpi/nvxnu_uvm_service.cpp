@@ -92,6 +92,7 @@ void nvxnu_uvm_publish(IOService *rm)
     }
     nub->setProperty(kIOUserClientClassKey, "XnuNvgUVMC");
     nub->setProperty("XnuNvgUVMABI", (unsigned long long)NVXNU_UVM_ABI, 32);
+    nub->setProperty("XnuNvgUVMFault", (unsigned long long)NVXNU_UVM_FAULT_LEVEL, 32);
     if (!nub->attach(rm)) {
         nub->release();
         nvxnu_uvm_stop();

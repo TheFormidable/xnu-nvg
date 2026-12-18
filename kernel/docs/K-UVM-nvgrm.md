@@ -447,3 +447,25 @@ coincide con k1sbx1 y k1sbx3. `SANDBOX_RUNTIME` queda fuera de la ruta normal so
 - **k1all2 (012345679 + rtpipe, un solo proceso): rc 0**, 0 Xid. Toda la regresión pasa seguida sobre NVGRM:
   NO_RT_NO_CUDA, RAY_QUERY, NVX PTX, RT_PIPELINE, NVML, NGX_INIT, DLSS SR (patrón), DLAA, UltraPerformance, Performance,
   Balanced, RR, FG y MFG. UltraQuality no está disponible, como siempre. RES done: fds 28, rm_live 58.
+
+## Memoria gestionada: fallos de página de CPU (18-dic)
+
+`cuMemAllocManaged` hace el mismo `mmap` de `/dev/nvidia-uvm` que un pool de semáforos, pero `uvm_mmap` no inserta
+páginas: llegan por fallos (`uvm_vm_ops_managed.fault`) y se retiran con `unmap_mapping_range` cuando migran a la GPU.
+
+- **Kext.** `ukc_file_mmap` conserva ese VMA solo con `UKC_MMAP_RESERVED` (`prot | 0x100` en el selector MMAP): el
+  proceso mantiene el rango como reserva inaccesible. `vm_insert_page` mapea una página sobre la reserva
+  (`nvxnu_kpi_user_page_map`: `createMappingInTask` con `kIOMapOverwrite`, solo lectura o lectura/escritura) y
+  `unmap_mapping_range` la sustituye de nuevo por reserva en un paso (`vm_map` anónimo sin acceso, fijo y con
+  sobrescritura): nunca queda un hueco ni un instante con acceso. El selector FAULT (`0xFFFF0004`, dirección y
+  escritura) llama al `fault` del VMA con el `mmap_lock` de lectura, como el fallo de página de Linux. La propiedad
+  `XnuNvgUVMFault = 1` lo anuncia; la ABI sigue en 2 para no dejar fuera a los runtimes ya instalados.
+- **Runtime.** `guest_consumers.c` reintenta el `mmap` como gestionado cuando el kext responde `EOPNOTSUPP`
+  (`nvg_uvm_mmap_faulting`); `uvm_fd.c` encadena un manejador de SIGSEGV/SIGBUS que envía al kext los fallos dentro de
+  esos rangos y reintenta el acceso; los demás van al manejador que tuviera el proceso.
+- **Límites conocidos.** Un acceso del kernel a memoria gestionada sin página (un `read()` del host o un `copyin` del RM
+  sobre ese puntero) da `EFAULT` en vez de servirse. Un proceso con puerto de excepciones Mach propio (informadores de
+  fallos) ve el fallo antes que la señal.
+- **Pruebas de host.** `kernel/uvm/ukc/host/run_ukc_host.sh` (VMA con fallos, permisos, retirada, cierre),
+  `kernel/xnu/host/test_uvm_conn.c` (selector), `native/test_uvm_fd.c` y `native/test_guest_consumers.c` (fallos reales
+  con señales). En GPU: `tools/tanda/70-cuda.sh DIR optix,managed`.

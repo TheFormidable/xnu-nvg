@@ -252,7 +252,8 @@ long nvxnu_uvm_mmap(void *file, unsigned long long addr, unsigned long long len,
     if (rc != 0)
         return rc;
     rc = ukc_file_mmap(file, (unsigned long)addr, (unsigned long)len, (unsigned long)(offset >> PAGE_SHIFT),
-                       (int)prot);   /* uvm_mmap */
+                       (int)(prot & ~NVXNU_UVM_MMAP_RESERVED),
+                       (prot & NVXNU_UVM_MMAP_RESERVED) ? UKC_MMAP_RESERVED : 0);   /* uvm_mmap */
     ukc_task_exit_user();
     return rc;
 }
@@ -264,6 +265,17 @@ long nvxnu_uvm_munmap(void *file, unsigned long long addr, unsigned long long le
     if (rc != 0)
         return rc;
     rc = ukc_file_munmap(file, (unsigned long)addr, (unsigned long)len);
+    ukc_task_exit_user();
+    return rc;
+}
+
+long nvxnu_uvm_fault(void *file, unsigned long long addr, int write)
+{
+    long rc = enter_caller();
+
+    if (rc != 0)
+        return rc;
+    rc = ukc_file_fault(file, (unsigned long)addr, write);   /* the VMA's fault handler: uvm_vm_fault */
     ukc_task_exit_user();
     return rc;
 }

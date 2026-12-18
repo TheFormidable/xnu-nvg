@@ -222,14 +222,26 @@ void ukc_file_exit(void)
  * into the new VMA there and then. ukc keeps one record per such VMA: find_vma sees it, vm_insert_page fills its page
  * list, and the pages are then mapped into the calling task at the VMA's address (nvxnu_kpi_map_user_pages_fixed).
  * unmap_mapping_range takes that task mapping away again (the record stays until munmap or close, as a Linux VMA whose
- * PTEs were zapped). A mapping that the handler leaves without pages (a managed range, which needs CPU faults XNU
- * cannot deliver here) is closed again and refused. */
+ * PTEs were zapped).
+ *
+ * A mapping that the handler leaves without pages and that has a fault handler (nvidia-uvm's managed memory) is kept
+ * only when the caller says the range stays reserved in the task (UKC_MMAP_RESERVED); otherwise it is closed again
+ * and refused, as before. Such a "faulting" VMA has no pages until ukc_file_fault runs the handler for an address the
+ * process touched: vm_insert_page then maps that one page over the reservation (nvxnu_kpi_user_page_map, with the
+ * protection in vm_page_prot, and its own page reference as on Linux), -EBUSY when one is there, and
+ * unmap_mapping_range puts the reservation back page by page, from any thread. upages is guarded by ulock; a record
+ * lives until its last reference (the list's, plus whoever found it there). */
 struct ukc_vma {
     struct vm_area_struct vma;
     struct list_head      link;
     unsigned long         npages, filled;
     u64                  *phys;
     void                 *xmap;
+    refcount_t            refs;
+    struct mutex          ulock;
+    bool                  building, faulting, dead;
+    void                 *uspace;
+    struct ukc_upage { void *map; struct page *page; } *upages;
 };
 static DEFINE_SPINLOCK(g_vma_lock);
 static LIST_HEAD(g_vmas);
@@ -254,10 +266,48 @@ int vm_insert_page(struct vm_area_struct *vma, unsigned long addr, struct page *
     unsigned long i;
     if (!page || addr < vma->vm_start || addr >= vma->vm_end || (addr & ~PAGE_MASK)) return -EINVAL;
     i = (addr - vma->vm_start) >> PAGE_SHIFT;
-    if (u->xmap) return -EBUSY;   /* only while the handler builds the mapping */
-    if (!u->phys[i]) u->filled++;
-    u->phys[i] = page_to_phys(page);
-    return 0;
+    if (u->building) {            /* the handler builds the mapping: mapped as a whole when it returns */
+        if (!u->phys[i]) u->filled++;
+        u->phys[i] = page_to_phys(page);
+        return 0;
+    }
+    if (!u->faulting) return -EBUSY;
+    {
+        int ret = 0;
+        mutex_lock(&u->ulock);
+        if (u->dead) ret = -EFAULT;
+        else if (u->upages[i].map) ret = -EBUSY;
+        else {
+            void *m = nvxnu_kpi_user_page_map(u->uspace, addr, page_to_phys(page), (pgprot_val(vma->vm_page_prot) & _PAGE_RW) != 0);
+            if (!m) ret = -ENOMEM;
+            else { get_page(page); u->upages[i].map = m; u->upages[i].page = page; }
+        }
+        mutex_unlock(&u->ulock);
+        return ret;
+    }
+}
+
+static void vma_free(struct ukc_vma *u);
+static void vma_put(struct ukc_vma *u) { if (refcount_dec_and_test(&u->refs)) vma_free(u); }
+
+/* a faulting VMA's pages in [b, e) (addresses) leave the task: the reservation is back under each */
+static void vma_unmap_pages(struct ukc_vma *u, unsigned long b, unsigned long e)
+{
+    unsigned long i, first, last;
+    if (b < u->vma.vm_start) b = u->vma.vm_start;
+    if (e > u->vma.vm_end) e = u->vma.vm_end;
+    if (b >= e) return;
+    first = (b - u->vma.vm_start) >> PAGE_SHIFT;
+    last = (e - 1 - u->vma.vm_start) >> PAGE_SHIFT;
+    mutex_lock(&u->ulock);
+    for (i = first; u->upages && i <= last; i++)
+        if (u->upages[i].map) {
+            nvxnu_kpi_user_page_unmap(u->uspace, u->vma.vm_start + (i << PAGE_SHIFT), u->upages[i].map);
+            put_page(u->upages[i].page);
+            u->upages[i].map = NULL;
+            u->upages[i].page = NULL;
+        }
+    mutex_unlock(&u->ulock);
 }
 
 static void vma_zap(struct ukc_vma *u)
@@ -272,24 +322,35 @@ void unmap_mapping_range(struct address_space *mapping, loff_t const holebegin, 
     struct ukc_vma *u;
     unsigned long f, b = (unsigned long)holebegin, e = holelen ? b + (unsigned long)holelen : ~0UL;
     (void)even_cows;
+    struct ukc_vma *done = NULL;
     for (;;) {   /* one at a time: the task mapping is released outside the spinlock */
-        struct ukc_vma *hit = NULL;
+        struct ukc_vma *hit = NULL, *fault = NULL;
         spin_lock_irqsave(&g_vma_lock, f);
-        list_for_each_entry(u, &g_vmas, link)
-            if (u->xmap && u->vma.vm_file && u->vma.vm_file->f_mapping == mapping &&
-                (u->vma.vm_pgoff << PAGE_SHIFT) < e && b < (u->vma.vm_pgoff << PAGE_SHIFT) + (u->vma.vm_end - u->vma.vm_start)) {
-                hit = u;
-                break;
-            }
+        list_for_each_entry(u, &g_vmas, link) {
+            if (!u->vma.vm_file || u->vma.vm_file->f_mapping != mapping ||
+                (u->vma.vm_pgoff << PAGE_SHIFT) >= e || b >= (u->vma.vm_pgoff << PAGE_SHIFT) + (u->vma.vm_end - u->vma.vm_start))
+                continue;
+            if (u->xmap) { hit = u; break; }
+            /* faulting VMAs in the order of their records, each once: the first one past the last handled */
+            if (u->faulting && (unsigned long)u > (unsigned long)done && (!fault || (unsigned long)u < (unsigned long)fault)) fault = u;
+        }
         if (hit) { void *m = hit->xmap; hit->xmap = NULL; spin_unlock_irqrestore(&g_vma_lock, f); nvxnu_kpi_unmap(m); continue; }
+        if (fault) refcount_inc(&fault->refs);
         spin_unlock_irqrestore(&g_vma_lock, f);
-        return;
+        if (!fault) return;
+        /* offset == address in these mappings (uvm_mmap's rule), so the hole is an address range */
+        vma_unmap_pages(fault, b - (fault->vma.vm_pgoff << PAGE_SHIFT) + fault->vma.vm_start,
+                        e == ~0UL ? fault->vma.vm_end : e - (fault->vma.vm_pgoff << PAGE_SHIFT) + fault->vma.vm_start);
+        done = fault;
+        vma_put(fault);
     }
 }
 
 static void vma_free(struct ukc_vma *u)
 {
     if (u->vma.vm_file) fput(u->vma.vm_file);
+    if (u->uspace) nvxnu_kpi_user_space_put(u->uspace);
+    kfree(u->upages);
     kfree(u->phys);
     kfree(u);
 }
@@ -306,10 +367,16 @@ static void vma_close(struct ukc_vma *u)
     if (u->vma.vm_ops && u->vma.vm_ops->close) u->vma.vm_ops->close(&u->vma);
     if (mm) mmap_write_unlock(mm);
     vma_zap(u);
-    vma_free(u);
+    if (u->faulting) {
+        vma_unmap_pages(u, u->vma.vm_start, u->vma.vm_end);
+        mutex_lock(&u->ulock);
+        u->dead = true;
+        mutex_unlock(&u->ulock);
+    }
+    vma_put(u);
 }
 
-int ukc_file_mmap(struct file *file, unsigned long addr, unsigned long len, unsigned long pgoff, int prot)
+int ukc_file_mmap(struct file *file, unsigned long addr, unsigned long len, unsigned long pgoff, int prot, int flags)
 {
     struct mm_struct *mm = current->mm;
     struct ukc_vma *u, *o;
@@ -329,6 +396,9 @@ int ukc_file_mmap(struct file *file, unsigned long addr, unsigned long len, unsi
     if (!u->phys) { kfree(u); return -ENOMEM; }
     INIT_LIST_HEAD(&u->link);
     INIT_LIST_HEAD(&u->vma.anon_vma_chain);
+    refcount_set(&u->refs, 1);
+    mutex_init(&u->ulock);
+    u->building = true;
     u->vma.vm_start = addr;
     u->vma.vm_end = addr + len;
     u->vma.vm_mm = mm;
@@ -349,7 +419,18 @@ int ukc_file_mmap(struct file *file, unsigned long addr, unsigned long len, unsi
     list_add_tail(&u->link, &g_vmas);
     spin_unlock_irqrestore(&g_vma_lock, f);
     ret = file->f_op->mmap(file, &u->vma);
+    u->building = false;
     mmap_write_unlock(mm);
+    if (ret == 0 && u->filled == 0 && (flags & UKC_MMAP_RESERVED) && u->vma.vm_ops && u->vma.vm_ops->fault) {
+        /* pages by faults (managed memory): nothing to map now, the task's reservation stays */
+        u->upages = kcalloc(u->npages, sizeof(*u->upages), GFP_KERNEL);
+        u->uspace = u->upages ? nvxnu_kpi_user_space_get() : NULL;
+        if (!u->uspace) { vma_close(u); return -ENOMEM; }
+        mutex_lock(&u->ulock);
+        u->faulting = true;
+        mutex_unlock(&u->ulock);
+        return 0;
+    }
     if (ret == 0 && u->filled != u->npages) {
         pr_warn_once("ukc: mmap of [0x%lx, 0x%lx) left %lu of %lu pages unmapped (needs faults): refused\n",
                      addr, addr + len, u->npages - u->filled, u->npages);
@@ -382,6 +463,44 @@ int ukc_file_munmap(struct file *file, unsigned long addr, unsigned long len)
     if (!hit) return -EINVAL;
     vma_close(hit);
     return 0;
+}
+
+/* The process touched addr inside one of its faulting mappings of the file: the VMA's fault handler, as Linux's page
+ * fault does for a user access (write: the access was a write), with the mm's lock held for reading. The handler maps
+ * what the access needs (vm_insert_page) or nothing (the caller simply faults again). 0, or a negative errno:
+ * -EFAULT where Linux raises SIGBUS or SIGSEGV. */
+int ukc_file_fault(struct file *file, unsigned long addr, int write)
+{
+    struct mm_struct *mm = current->mm;
+    struct ukc_vma *u, *hit = NULL;
+    struct vm_fault vmf;
+    vm_fault_t r;
+    unsigned long f;
+    might_sleep();
+    if (!mm) return -EFAULT;
+    spin_lock_irqsave(&g_vma_lock, f);
+    list_for_each_entry(u, &g_vmas, link)
+        if (u->faulting && u->vma.vm_file == file && u->vma.vm_mm == mm && addr >= u->vma.vm_start && addr < u->vma.vm_end) {
+            hit = u;
+            refcount_inc(&u->refs);
+            break;
+        }
+    spin_unlock_irqrestore(&g_vma_lock, f);
+    if (!hit) return -EFAULT;
+    mmap_read_lock(mm);
+    if (hit->dead) r = VM_FAULT_SIGBUS;
+    else {
+        memset(&vmf, 0, sizeof(vmf));
+        vmf.vma = &hit->vma;
+        vmf.flags = FAULT_FLAG_USER | (write ? FAULT_FLAG_WRITE : 0);
+        vmf.address = addr & PAGE_MASK;
+        vmf.real_address = addr;
+        vmf.pgoff = hit->vma.vm_pgoff + ((vmf.address - hit->vma.vm_start) >> PAGE_SHIFT);
+        r = hit->vma.vm_ops->fault(&vmf);
+    }
+    mmap_read_unlock(mm);
+    vma_put(hit);
+    return (r & VM_FAULT_ERROR) ? vm_fault_to_errno(r, 0) : 0;
 }
 
 /* the connection closes: its mappings go first (on Linux they hold the file; the process's exit unmaps them) */
