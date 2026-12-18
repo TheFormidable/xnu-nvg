@@ -40,3 +40,25 @@ Copia de la sección «Estado» del README antes de la actualización del 17-dic
 **Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 de la prueba ws_gpu (`fbs_slice_trilinear` de CoreImage) era de la prueba: leía rangos de bucle de una textura Private sin inicializar; ws_gpu ya rellena todas las texturas (no es del driver ni del escritorio). PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](../PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](../PARIDAD-REFERENCIA.md).
 
+
+
+## Estado (17-dic-2026, mañana)
+
+**Arranque K1 desde el USB (17-dic, `reinicio2-usb`; datos en `k1-results/reinicio2-post-20261217-113136` y `k1-results/b6-g1-20261217`):**
+- Sin pánico en todo el arranque (la valla de la ISR de NVGRM, 8da6b47, cierra el pánico del 15-dic). Cargados NVGRM y NVGDisplay 620.70.06, NVGAccelerator 0.6.43 y NVGFramebuffer 0.1.11; WindowServer compone con NVGMetal (bundle firmado con la CA de B2) e importa las IOSurface por NVGA.
+- Tanda de pruebas (`tools/tanda/NN-*.sh`): **65 PASS, 4 FAIL, 13 SKIP**. FAIL: gamma sin commits (nada cambió la LUT), captura de pantalla casi vacía, 1 Xid 109 que era de la sonda `recover_probe` de otro hilo, y 13 rechazos de `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
+- **Filas de 128 B** (causa 2 de la auditoría del 17-dic): NVGA 0.6.43 da VRAM con las filas que pide el driver a las IOSurface de 64 B por fila, y NVGMetal las usa por la ruta directa (P1) en vez de la copia P3. `37-acc-pitch` PASS: 0 texturas de WindowServer por P3 a causa del pitch (475 el 12-dic). NVGA 0.6.44 añade el registro de por qué se rechaza un plano (va en el próximo arranque).
+- **B6**: `loginwindow` (root) abre NVGMetal. Root solo puede usar el driver si el proceso es de plataforma de Apple, con firma válida y en `/System` o `/usr` (`native/nvg_root.h`); los demás procesos root siguen rechazados.
+- **B5**: `recover_probe --fault` PASS en la GPU. Tras un Xid real, NVGMetal rehace el VkDevice con las mismas direcciones GPU y de CPU y los mismos bytes, y WindowServer sigue vivo. Es opt-in (`NVG_RECOVER=1`), [docs/B5-RECONSTRUIR.md](../B5-RECONSTRUIR.md).
+- La app de Claude se ve completa (fila C2, resuelta).
+
+**Entrega de usuario `final13` (17-dic, sin reinicio):** NVGMetal, NVGGL, NVGGL.loader y NVGVideoDecoder firmados con B2. Tanda de usuario **52 PASS, 0 FAIL, 3 SKIP** (`k1-results/final13-20261217-123216`). Se instala con `sudo tools/tanda_final.sh instalar build/final13`; sin kexts en la carpeta no pide reiniciar, basta con volver a abrir las apps.
+
+**Preparado, pendiente de arranque:**
+- **B2, AMFI encendido** (`k1-results/reinicio3-prep`): segundo arranque desde el USB con AMFIAnchor y sin `amfi_get_out_of_my_way`. Cada ELF de NVIDIA va con un gemelo Mach-O firmado ([docs/B2-AMFI.md](../B2-AMFI.md)).
+- **B1/B4, disco interno con guardia de arranque**: el `plan` pasa en el Mac. Se instala solo con el OK de Isaac y después de que el USB arranque bien ([docs/B1-B4-INTERNO.md](../B1-B4-INTERNO.md)).
+
+**Herramientas nuevas (17-dic):**
+- `tools/pixeles`: abre apps reales (Vista Previa, Firefox, QuickTime, TextEdit, Ajedrez, Calculadora, Ajustes, Angry Birds) y juzga lo que se ve en pantalla con la captura del sistema. Última pasada con todas las escenas (`pixeles-20261217-114657`): Firefox (CSS, canvas, WebGL, vídeo), QuickTime H.264/HEVC, TextEdit, Ajedrez, Calculadora y Ajustes PASS. Vista Previa PASS después, en `pixeles-20261217-121209`.
+- **Captura de shaders rechazados**: cada etapa que air2nvvm o el compilador rechaza en una app se guarda (`.air` + `.job`). `tools/refused_shaders.sh recoger` la junta en el Mac y `repetir` la traduce en la nube. En uso real (17-dic) salieron 44 etapas (`k1-results/vissum-20261215/real-17dic`). Los arreglos de clip distances y function constants ya están en la rama.
+

@@ -1,5 +1,15 @@
 # /dev/nvidia-uvm for the optional CUDA module
 
+## Estado (17-dic-2026)
+
+CUDA no es prioritario. Con XnuNvgRM compilado con `--uvm` (`xnvg-uvm=ready`), la prueba es `tools/tanda/70-cuda.sh`.
+- Rondas cuc12 y cuc13 (`k1-results/cuc12`, `k1-results/cuc13`): UVM abre, `cuInit` PASS y el pánico de UVM FREE está arreglado (dc9055a).
+- `cuDevicePrimaryCtxRetain` sigue en **801** (CUDA_ERROR_NOT_SUPPORTED).
+- Arreglado en la nube y pendiente de la siguiente ronda: `munmap` parcial como en Linux (cebc15b) y `P2P_CAPS_MATRIX` con `grpBCount` 0 (59790e6).
+- Pendiente: el `mmap` de `/dev/nvidia-uvm` con el que libcuda mapea su pool de semáforos. Desde 915cfd3 deja `NVG_MMAP_FD_REFUSED` en el log en vez de fallar sin rastro.
+
+The text below is the original design (December). "NVRM.kext" there means the old kext; today the RM is XnuNvgRM.
+
 ## Why
 
 `libcuda.so.620.70.06` runs as the optional slot 32 of the in-process loader. On the RTX 5050 its `cuInit` now gets

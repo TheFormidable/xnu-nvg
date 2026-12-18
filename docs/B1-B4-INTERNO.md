@@ -33,4 +33,4 @@ Isaac 16-dic (tarjeta): prepararlo todo e instalar en el disco interno solo con 
 | I2 | Trabajo de la guardia | hecho, prueba en la nube 9/9 |
 | I3 | Instalador con plan, instalar, vuelta atrás y estado | escrito |
 | I4 | `plan` en el Mac (OpenCore interno, colección de prueba) | **PASS 17-dic** (0427809): OpenCore interno en disk1s1, repositorio de prueba en /var/tmp de root, boot-args sin los del driver de referencia |
-| I5 | Instalar, con el OK de Isaac, y reiniciar sin USB | espera a Isaac. Orden (17-dic): primero arrancar bien desde el USB K1 (las extensiones de sistema nuevas solo se habilitan desde ahí) y después instalar en el interno |
+| I5 | Instalar, con el OK de Isaac, y reiniciar sin USB | espera a Isaac. Orden (17-dic): primero arrancar bien desde el USB K1 (las extensiones de sistema nuevas solo se habilitan desde ahí) y después instalar en el interno. Isaac 17-dic 18:25Z: no pasar al disco interno por ahora; seguir mejorando el driver desde el USB |

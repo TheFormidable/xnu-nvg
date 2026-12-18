@@ -1,4 +1,6 @@
-# Índice de documentación (17-dic-2026)
+# Índice de documentación (17-dic-2026, noche)
+
+Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md).
 
 Empezar por el [README](../README.md): cómo funciona la pila, cómo se construye y cómo se arranca.
 
@@ -10,6 +12,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins de dependencias |
 | [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arrancar desde el disco interno con guardia de arranque (`tools/install/xnvg_interno.sh`); pendiente del OK de Isaac |
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF |
+| [COMPORTAMIENTOS-REFERENCIA.md](COMPORTAMIENTOS-REFERENCIA.md) | historial completo (1.x–3.x) del driver de referencia leído en sala limpia: 215 filas C/SEL/AIR con su estado y su sonda |
 | [B5-RECONSTRUIR.md](B5-RECONSTRUIR.md) | rehacer el dispositivo NVGMetal tras un Xid (`NVG_RECOVER=1`) |
 | [PENDIENTES.md](PENDIENTES.md) | (superado por AUDITORIA-REFERENCIA) inventario del 14-dic por componente y prioridad |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente a la referencia vigente (3.4.1+, 15-dic): RMP, FBR, ACC, MTL, AIR, vídeo, GL, audio |
@@ -44,7 +47,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 
 ## Datos de hardware
 
-`k1-results/`: salidas de los arranques K1 (`reinicio2-post-20261217-113136` es el último arranque, `final13-20261217-123216` la última entrega de usuario, `pixeles-<fecha>` las pruebas de píxeles; `tanda-<fecha>/checks.txt` con una línea PASS/FAIL/SKIP por función desde el 15-dic, MetalTest, oráculos, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
+`k1-results/`: salidas de los arranques K1 (`reinicioN-prep/LEEME.md` prepara cada arranque, el último es reinicio7 con `gamma-reinicio7-20261217-1900`; `finalNN-*` son las entregas de usuario; `cucNN` las rondas de CUDA; `pixeles-<fecha>` las pruebas de píxeles; `tanda-<fecha>/checks.txt` con una línea PASS/FAIL/SKIP por función desde el 15-dic, MetalTest, oráculos, PAT/PCIe, recogidas); `kernel/k1/runs/`: arranque 1 y NVGFB.
 
 ## Histórico (docs/historico/)
 

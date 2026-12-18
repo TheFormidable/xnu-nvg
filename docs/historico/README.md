@@ -6,4 +6,4 @@ Registros de etapas y planes **superados**. Se conservan por la evidencia que ci
 - `ESTADO-MAIN.md` y `PLAN-ESCRITORIO.md` (5-dic): qué entró a `main` en las tres primeras integraciones y el plan cuando el monitor aún salía en blanco. Superados por [K1-PLAN.md](../K1-PLAN.md) y [PENDIENTES.md](../PENDIENTES.md).
 - `INDEPENDENCIA-ETAPAS.md`, `INDEPENDENCIA-KEXT.md`, `PRODUCTION-ROADMAP.md`, `REF-PRODUCTION.md`: etapas de independencia de la referencia y contratos de producción del 8–10-dic (rama `chatgpt/independence-stage1`, ya integrada y borrada).
 - `K1-30…K1-37-*.md`: notas de la integración de ChatGPT (10-dic), ya dentro de `claude/nvga-24H241`.
-- `ESTADO-13-15DIC.md`: la sección «Estado» del README del 13 al 15-dic (K1 diario, Angry Birds, tanda del 15-dic), sustituida el 17-dic.
+- `ESTADO-13-15DIC.md`: las secciones «Estado» del README del 13-dic a la mañana del 17-dic (K1 diario, Angry Birds, tanda del 15-dic, reinicio2-usb).
