@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define NVG_NGX_PROBE_API_VERSION 3
+#define NVG_NGX_PROBE_API_VERSION 4
 
 /* ------------------------------------------------------------------------------------------ v1 */
 int nvg_ngx_probe_init(VkInstance instance, VkPhysicalDevice pd, VkDevice device,
@@ -137,6 +137,14 @@ int nvg_ngx_probe_dlss_create2(VkCommandBuffer cmd, unsigned in_w, unsigned in_h
 int nvg_ngx_probe_dlss_eval2(VkCommandBuffer cmd, unsigned pattern, int reset);
 /* Tras esperar el cmd de dlss_eval/dlss_eval2: estadísticas frente a la bilineal en CPU. Devuelve 0 si pudo leer. */
 int nvg_ngx_probe_dlss_stats(nvg_ngx_probe_stats *out);
+/* v4 (metal/docs/13 §6, H1 y H2): eval sobre una escena analítica muestreada con un desplazamiento de subpíxel.
+   El color de entrada (RGBA16F) es la escena en ((x + 0.5 + sample_dx) / in_w, (y + 0.5 + sample_dy) / in_h):
+     r = 0.5 + 0.4 sin(2π u out_w / 5), g = 0.5 + 0.4 sin(2π v out_h / 5),
+     b = 0.8 si frac(24 u + 13.5 v) < 0.5 si no 0.2, todo por scale (scale > 1: contenido HDR); a = 1.
+   InJitterOffset = (ngx_jx, ngx_jy) tal cual: el signo es lo que se mide. MV 0, depth 0.5.
+   dlss_stats compara entonces con la escena en el centro de cada píxel de salida (sin bilineal), sin borde de 8 px. */
+int nvg_ngx_probe_dlss_eval_jitter(VkCommandBuffer cmd, float sample_dx, float sample_dy, float ngx_jx, float ngx_jy,
+                                   float scale, int reset);
 
 /* --- Ray Reconstruction (DLSS-D) --- */
 /* Caps de NVSDK_NGX_Feature_RayReconstruction (parámetros SuperSamplingDenoising.*). init_result puede ser NULL. */
