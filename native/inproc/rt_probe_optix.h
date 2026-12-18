@@ -1,0 +1,143 @@
+/* rt_probe phase o: OptiX (the RTX 5050's RT cores through libnvoptix + libnvidia-rtcore, on libcuda's context).
+ * One triangle, one orthographic ray per pixel of a 32x32 launch; every pixel is checked against the CPU's own
+ * point-in-triangle test (pixels whose centre lies within 1e-4 of an edge are not judged).
+ * Built only with NVG_HAVE_OPTIX: the OptiX SDK headers (8.0.0, ABI 87) are not kept in this repository. */
+#ifdef NVG_HAVE_OPTIX
+#include <optix_function_table.h>
+#include "rt_probe_optix_ptx.h"
+static void optix_log(unsigned level, const char *tag, const char *msg, void *data) {
+    (void)data; fprintf(stderr, "OPTIX_LOG %u %s: %s\n", level, tag ? tag : "", msg ? msg : "");
+}
+static int optix_phase(void) {
+    if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen\n"); return 2; }
+    void *h = g_dlopen("libcuda.so.1");
+    if (!h) { printf("RT_PROBE OPTIX_REFUSED dlopen libcuda %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
+    typedef int (*f_u)(unsigned); typedef int (*f_dg)(int *, int); typedef int (*f_pr)(void **, int); typedef int (*f_d)(int);
+    typedef int (*f_p)(void *); typedef int (*f_ma)(unsigned long long *, size_t); typedef int (*f_ull)(unsigned long long);
+    typedef int (*f_dh)(void *, unsigned long long, size_t); typedef int (*f_hd)(unsigned long long, const void *, size_t);
+    typedef int (*f_en)(int, const char **);
+#define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE OPTIX_FAIL missing %s\n", #n); return 2; }
+    G(f_u, cuInit) G(f_dg, cuDeviceGet) G(f_pr, cuDevicePrimaryCtxRetain) G(f_d, cuDevicePrimaryCtxRelease_v2) G(f_p, cuCtxSetCurrent)
+    G(f_ma, cuMemAlloc_v2) G(f_ull, cuMemFree_v2) G(f_dh, cuMemcpyDtoH_v2) G(f_hd, cuMemcpyHtoD_v2) G(f_p, cuStreamSynchronize)
+    G(f_en, cuGetErrorName)
+#undef G
+#define CU(call) do { int e_ = (call); if (e_) { const char *n_ = "?"; cuGetErrorName(e_, &n_); \
+        printf("RT_PROBE OPTIX_REFUSED %s = %d (%s)\n", #call, e_, n_); fflush(stdout); return 4; } } while (0)
+    static char log[4096]; size_t ls;
+#define OX(call) do { ls = sizeof log; log[0] = 0; OptixResult r_ = (call); if (r_) { \
+        printf("RT_PROBE OPTIX_REFUSED %s = %d (%s) log: %.600s\n", #call, (int)r_, t.optixGetErrorName ? t.optixGetErrorName(r_) : "?", log); \
+        fflush(stdout); return 4; } } while (0)
+    double t0 = now_ms();
+    CU(cuInit(0));
+    int dev = -1; void *ctx = NULL; CU(cuDeviceGet(&dev, 0)); CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
+    void *ho = g_dlopen("libnvoptix.so.1");
+    show_optional("after_optix_dlopen");
+    if (!ho) { printf("RT_PROBE OPTIX_REFUSED dlopen libnvoptix %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
+    typedef OptixResult (*f_q)(int, unsigned, void *, const void **, void *, size_t);
+    f_q query = (f_q)g_dlsym(ho, "optixQueryFunctionTable");
+    if (!query) { printf("RT_PROBE OPTIX_FAIL missing optixQueryFunctionTable\n"); return 2; }
+    OptixFunctionTable t; memset(&t, 0, sizeof t);
+    { OptixResult r = query(OPTIX_ABI_VERSION, 0, NULL, NULL, &t, sizeof t);
+      if (r) { printf("RT_PROBE OPTIX_REFUSED optixQueryFunctionTable(abi %d) = %d\n", OPTIX_ABI_VERSION, (int)r); return 4; } }
+    printf("optix function table abi %d in %.1f ms\n", OPTIX_ABI_VERSION, now_ms() - t0);
+    OptixDeviceContextOptions dco; memset(&dco, 0, sizeof dco); dco.logCallbackFunction = optix_log; dco.logCallbackLevel = 3;
+    OptixDeviceContext oc = NULL;
+    OX(t.optixDeviceContextCreate((CUcontext)ctx, &dco, &oc));
+    OX(t.optixDeviceContextSetCacheEnabled(oc, 0));   /* no on-disk cache: nothing written outside the run */
+    unsigned rtcore = 0; OX(t.optixDeviceContextGetProperty(oc, OPTIX_DEVICE_PROPERTY_RTCORE_VERSION, &rtcore, sizeof rtcore));
+    printf("optix device context, rtcore version 0x%x, in %.1f ms\n", rtcore, now_ms() - t0);
+    show_optional("after_optix_context");
+
+    /* acceleration structure: one triangle */
+    static const float tri[9] = { -0.6f, -0.5f, 0.f, 0.7f, -0.4f, 0.f, 0.1f, 0.8f, 0.f };
+    unsigned long long dv = 0, dtemp = 0, dgas = 0; CU(cuMemAlloc_v2(&dv, sizeof tri)); CU(cuMemcpyHtoD_v2(dv, tri, sizeof tri));
+    OptixAccelBuildOptions abo; memset(&abo, 0, sizeof abo); abo.buildFlags = OPTIX_BUILD_FLAG_NONE; abo.operation = OPTIX_BUILD_OPERATION_BUILD;
+    OptixBuildInput bi; memset(&bi, 0, sizeof bi); const unsigned gflags = OPTIX_GEOMETRY_FLAG_NONE; CUdeviceptr vb = dv;
+    bi.type = OPTIX_BUILD_INPUT_TYPE_TRIANGLES; bi.triangleArray.vertexFormat = OPTIX_VERTEX_FORMAT_FLOAT3; bi.triangleArray.numVertices = 3;
+    bi.triangleArray.vertexBuffers = &vb; bi.triangleArray.flags = &gflags; bi.triangleArray.numSbtRecords = 1;
+    OptixAccelBufferSizes sz; memset(&sz, 0, sizeof sz);
+    OX(t.optixAccelComputeMemoryUsage(oc, &abo, &bi, 1, &sz));
+    CU(cuMemAlloc_v2(&dtemp, sz.tempSizeInBytes)); CU(cuMemAlloc_v2(&dgas, sz.outputSizeInBytes));
+    OptixTraversableHandle gas = 0;
+    OX(t.optixAccelBuild(oc, NULL, &abo, &bi, 1, dtemp, sz.tempSizeInBytes, dgas, sz.outputSizeInBytes, &gas, NULL, 0));
+    CU(cuStreamSynchronize(NULL));
+    printf("optix GAS built (temp %zu, output %zu bytes) handle 0x%llx in %.1f ms\n", sz.tempSizeInBytes, sz.outputSizeInBytes,
+           (unsigned long long)gas, now_ms() - t0);
+    show_optional("after_optix_accel");
+
+    /* module, program groups, pipeline */
+    OptixModuleCompileOptions mco; memset(&mco, 0, sizeof mco);
+    OptixPipelineCompileOptions pco; memset(&pco, 0, sizeof pco);
+    pco.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS; pco.numPayloadValues = 1; pco.numAttributeValues = 2;
+    pco.pipelineLaunchParamsVariableName = "params"; pco.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_TRIANGLE;
+    OptixModule mod = NULL;
+    OX(t.optixModuleCreate(oc, &mco, &pco, k_optix_ptx, sizeof k_optix_ptx - 1, log, &ls, &mod));
+    printf("optix module compiled in %.1f ms\n", now_ms() - t0);
+    OptixProgramGroupDesc pd[3]; memset(pd, 0, sizeof pd); OptixProgramGroupOptions pgo; memset(&pgo, 0, sizeof pgo);
+    pd[0].kind = OPTIX_PROGRAM_GROUP_KIND_RAYGEN; pd[0].raygen.module = mod; pd[0].raygen.entryFunctionName = "__raygen__rg";
+    pd[1].kind = OPTIX_PROGRAM_GROUP_KIND_MISS; pd[1].miss.module = mod; pd[1].miss.entryFunctionName = "__miss__ms";
+    pd[2].kind = OPTIX_PROGRAM_GROUP_KIND_HITGROUP; pd[2].hitgroup.moduleCH = mod; pd[2].hitgroup.entryFunctionNameCH = "__closesthit__ch";
+    OptixProgramGroup pg[3] = { NULL, NULL, NULL };
+    OX(t.optixProgramGroupCreate(oc, pd, 3, &pgo, log, &ls, pg));
+    OptixPipelineLinkOptions plo; memset(&plo, 0, sizeof plo); plo.maxTraceDepth = 1;
+    OptixPipeline pipe = NULL;
+    OX(t.optixPipelineCreate(oc, &pco, &plo, pg, 3, log, &ls, &pipe));
+    unsigned css_rg = 0, css_other = 0;
+    for (int i = 0; i < 3; i++) { OptixStackSizes ss; memset(&ss, 0, sizeof ss); OX(t.optixProgramGroupGetStackSize(pg[i], &ss, pipe));
+        if (ss.cssRG > css_rg) css_rg = ss.cssRG;
+        if (ss.cssMS > css_other) css_other = ss.cssMS;
+        if (ss.cssCH > css_other) css_other = ss.cssCH; }
+    OX(t.optixPipelineSetStackSize(pipe, 0, 0, css_rg + css_other, 1));
+    printf("optix pipeline linked (continuation stack %u) in %.1f ms\n", css_rg + css_other, now_ms() - t0);
+    show_optional("after_optix_pipeline");
+
+    /* shader binding table: three header-only records */
+    _Alignas(OPTIX_SBT_RECORD_ALIGNMENT) static char rec[3][OPTIX_SBT_RECORD_HEADER_SIZE];
+    for (int i = 0; i < 3; i++) OX(t.optixSbtRecordPackHeader(pg[i], rec[i]));
+    unsigned long long dsbt = 0; CU(cuMemAlloc_v2(&dsbt, sizeof rec)); CU(cuMemcpyHtoD_v2(dsbt, rec, sizeof rec));
+    OptixShaderBindingTable sbt; memset(&sbt, 0, sizeof sbt);
+    sbt.raygenRecord = dsbt; sbt.missRecordBase = dsbt + OPTIX_SBT_RECORD_HEADER_SIZE; sbt.missRecordStrideInBytes = OPTIX_SBT_RECORD_HEADER_SIZE;
+    sbt.missRecordCount = 1; sbt.hitgroupRecordBase = dsbt + 2 * OPTIX_SBT_RECORD_HEADER_SIZE;
+    sbt.hitgroupRecordStrideInBytes = OPTIX_SBT_RECORD_HEADER_SIZE; sbt.hitgroupRecordCount = 1;
+
+    enum { W = 32, H = 32 };
+    struct { unsigned long long out; unsigned w, h; unsigned long long gas; } params;
+    unsigned long long dout = 0, dparams = 0; static uint32_t out[W * H];
+    memset(out, 0xee, sizeof out);
+    CU(cuMemAlloc_v2(&dout, sizeof out)); CU(cuMemcpyHtoD_v2(dout, out, sizeof out));
+    params.out = dout; params.w = W; params.h = H; params.gas = gas;
+    CU(cuMemAlloc_v2(&dparams, sizeof params)); CU(cuMemcpyHtoD_v2(dparams, &params, sizeof params));
+    double t1 = now_ms();
+    OX(t.optixLaunch(pipe, NULL, dparams, sizeof params, &sbt, W, H, 1));
+    CU(cuStreamSynchronize(NULL));
+    double launch_ms = now_ms() - t1;
+    CU(cuMemcpyDtoH_v2(out, dout, sizeof out));
+    int good = 0, judged = 0, hits = 0, misses = 0;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        const double px = (x + 0.5) / W * 2 - 1, py = (y + 0.5) / H * 2 - 1; int inside = 1, near = 0;
+        for (int e = 0; e < 3; e++) {
+            const double ax = tri[3 * e], ay = tri[3 * e + 1], bx = tri[3 * ((e + 1) % 3)], by = tri[3 * ((e + 1) % 3) + 1];
+            const double c = (bx - ax) * (py - ay) - (by - ay) * (px - ax), len = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+            if (c < 0) inside = 0;
+            if (fabs(c) / len < 1e-4) near = 1;
+        }
+        if (near) continue;
+        judged++; const uint32_t want = inside ? 0x100u : 1u; good += out[y * W + x] == want; hits += inside; misses += !inside;
+    }
+    printf("RT_PROBE OPTIX_TRACE %s pixels %d/%d (hits %d, misses %d) launch %.3f ms, first 0x%x centre 0x%x\n",
+           good == judged && hits > 0 && misses > 0 ? "PASS" : "FAIL", good, judged, hits, misses, launch_ms, out[0], out[(H / 2) * W + W / 2]);
+    fflush(stdout);
+    const int rc = good == judged && hits > 0 && misses > 0 ? 0 : 1;
+    OX(t.optixPipelineDestroy(pipe)); for (int i = 0; i < 3; i++) OX(t.optixProgramGroupDestroy(pg[i]));
+    OX(t.optixModuleDestroy(mod)); OX(t.optixDeviceContextDestroy(oc));
+    CU(cuMemFree_v2(dparams)); CU(cuMemFree_v2(dout)); CU(cuMemFree_v2(dsbt)); CU(cuMemFree_v2(dgas)); CU(cuMemFree_v2(dtemp)); CU(cuMemFree_v2(dv));
+    CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(dev));
+#undef CU
+#undef OX
+    show_optional("after_optix");
+    res_mark_fwd("after_optix");
+    return rc;
+}
+#else
+static int optix_phase(void) { printf("RT_PROBE OPTIX_SKIP built without the OptiX SDK headers (NVG_OPTIX_INCLUDE)\n"); return 0; }
+#endif

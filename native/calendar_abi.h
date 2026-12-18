@@ -13,6 +13,8 @@ _Static_assert(sizeof(struct nvg_tm)==56 && offsetof(struct nvg_tm,gmtoff)==40 &
                offsetof(struct nvg_tm,zone)==48,"Linux tm");
 struct nvg_tm *nvg_localtime(const int64_t *);
 struct nvg_tm *nvg_localtime_r(const int64_t *,struct nvg_tm *);
+int64_t nvg_mktime(struct nvg_tm *);
+double nvg_difftime(int64_t,int64_t);
 size_t nvg_strftime(char *,size_t,const char *,const struct nvg_tm *);
 size_t nvg___strftime_l(char *,size_t,const char *,const struct nvg_tm *,void *);
 size_t nvg___wcsftime_l(wchar_t *,size_t,const wchar_t *,const struct nvg_tm *,void *);

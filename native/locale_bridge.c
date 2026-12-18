@@ -316,6 +316,15 @@ static int calendar_native(const struct nvg_tm *g,struct tm *n){
     n->tm_gmtoff=(long)g->gmtoff;n->tm_zone=(char*)g->zone;
     return 0;
 }
+/* mktime normalizes the caller's tm in place, as glibc does; difftime is plain arithmetic on 64-bit time_t. */
+int64_t nvg_mktime(struct nvg_tm *g){
+    struct tm n;if(calendar_native(g,&n))return -1;
+    int saved=errno;time_t t=mktime(&n);errno=saved;
+    if(t==(time_t)-1){fail(75);return -1;}
+    struct nvg_tm r={n.tm_sec,n.tm_min,n.tm_hour,n.tm_mday,n.tm_mon,n.tm_year,n.tm_wday,n.tm_yday,n.tm_isdst,0,n.tm_gmtoff,n.tm_zone};
+    memcpy(g,&r,sizeof(r));return (int64_t)t;
+}
+double nvg_difftime(int64_t a,int64_t b){return (double)a-(double)b;}
 /* Restrict to reviewed portable C-locale specifiers; GNU extensions and
  * modifiers (including %s, %:z, %-d) require dedicated semantic tests. */
 static int format_ok(const char *f){

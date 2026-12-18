@@ -22,11 +22,13 @@ if [ ! -x "$X/build/test_rt_probe" ] || [ "$(cat "$X/build/.inproc-commit" 2>/de
   else c FAIL build "build_inproc (ver build.txt)"; exit 0; fi
 fi
 T=tanda-$(date +%Y%m%d-%H%M%S)
-timeout 200 "$X/s148/k1-cuinit.sh" "$T" c cudaboost,cubin,curep=4 > "$O/cuinit.txt" 2>&1; rc=$?
+# Second argument "optix": phase o as well (OptiX on libcuda's context: one triangle traced, every pixel checked by CPU).
+PH=c; LIM=200; [ "${2:-}" = optix ] && { PH=co; LIM=320; }
+timeout $LIM "$X/s148/k1-cuinit.sh" "$T" $PH cudaboost,cubin,curep=4 > "$O/cuinit.txt" 2>&1; rc=$?
 D=$X/s148/runs/$T; P=$X/s146/runs/s148-$T/probe.log
 cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
 [ "$rc" = 3 ] && { c SKIP rm "XnuNvgRM no ready"; exit 0; }
-[ "$rc" = 124 ] && c FAIL tiempo "k1-cuinit.sh pasó de 200 s"
+[ "$rc" = 124 ] && c FAIL tiempo "k1-cuinit.sh pasó de $LIM s"
 g() { grep -E "$1" "$O/probe.log" 2>/dev/null | head -1 | cut -c1-200; }
 l=$(g 'cuInit\(0\) in'); [ -n "$l" ] && c PASS cuInit "$l" || c FAIL cuInit "$(g 'CUDA_(REFUSED|FAIL)')"
 l=$(g 'CUDA_(REFUSED|FAIL)'); [ -z "$l" ] && grep -q 'module+function (cubin' "$O/probe.log" 2>/dev/null && c PASS contexto "primary ctx + cuMemAlloc + cubin sm_120" || c FAIL contexto "${l:-sin module+function}"
@@ -34,6 +36,10 @@ for m in auto blocking; do
   l=$(grep -E "RT_PROBE CUDA_LATENCY [a-z_-]*$m" "$O/probe.log" 2>/dev/null | head -1 | cut -c1-200)
   case "$l" in *" PASS words 1024/1024"*) c PASS "kernel-$m" "${l#RT_PROBE CUDA_LATENCY }";; "") c FAIL "kernel-$m" "sin CUDA_LATENCY";; *) c FAIL "kernel-$m" "${l#RT_PROBE CUDA_LATENCY }";; esac
 done
+if [ "$PH" = co ]; then
+  l=$(g 'RT_PROBE OPTIX_(TRACE|REFUSED|FAIL|SKIP)')
+  case "$l" in *"OPTIX_TRACE PASS"*) c PASS optix "${l#RT_PROBE OPTIX_TRACE }";; *OPTIX_SKIP*) c SKIP optix "${l#RT_PROBE }";; "") c FAIL optix "sin línea OPTIX";; *) c FAIL optix "${l#RT_PROBE }";; esac
+fi
 # kernel guard: Xid and RM asserts that this run added, apart from the known channel-creation one (kchannelIsSchedulable)
 # Also apart (Isaac 18-dic, cuc20): nvidia-uvm asking RM for sysmem in big pages and falling back to the default page
 # size when RM has none (uvm_rm_mem.c "alloc failed with big page size, retry with default page size"; RM's assert at
