@@ -72,12 +72,17 @@ static void mop_put(unsigned k,uint32_t type,uint32_t h,uint64_t voff,uint32_t p
     else if(type==2){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&size,8);memcpy(o+32,&flags,4);}
     else{memcpy(o+8,&h,4);memcpy(o+16,&voff,8);}
 }static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
-static unsigned generic_allocs,generic_frees,generic_controls;
+static unsigned generic_allocs,generic_frees,generic_controls,debugger_allocs;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==0x4u){   /* R3: NV01_TIMER, no adapter: RM gets RM's parent name and the 8 bytes as asked */
         assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==8&&((const uint32_t*)(uintptr_t)a->params)[0]==0x11);
         ((uint32_t*)(uintptr_t)a->params)[1]=0x22;generic_allocs++;a->object=0xbee0a004u;a->status=0;return 0;
+    }
+    if(a->cls==0x83deu){   /* GT200_DEBUGGER: the debuggee by RM's names, 12 bytes even when the guest gave no size */
+        const uint32_t *w=(const uint32_t*)(uintptr_t)a->params;
+        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==12&&w[0]==0&&w[1]==0x1234&&w[2]==0xbee0a004u);
+        debugger_allocs++;a->object=0xbee083deu;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
@@ -256,6 +261,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x3e3e){assert(a->parent==0x6789);a->status=0;return 0;}   /* X4 sysmem */
     if(a->object==0x7171){assert(a->parent==0x6789);a->status=0;return 0;}   /* OS descriptor */
     if(a->object==0xbee0a004u){assert(a->parent==0x789a);generic_frees++;a->status=0;return 0;}   /* R3 */
+    if(a->object==0xbee083deu){assert(a->parent==0x789a);a->status=0;return 0;}   /* GT200_DEBUGGER */
     if(a->object==0x8e8eu){assert(a->parent==0x6789);a->status=0;return 0;}   /* R8 */
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
@@ -2583,6 +2589,16 @@ int main(void){
         ga.parent=0x7e7e7e;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)==-1&&*e==22&&!generic_allocs);ga.parent=osa.object;
         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)&&!ga.status&&tp[1]==0x22&&generic_allocs==1);
         assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)==-1&&*e==22&&generic_allocs==1);   /* name taken */
+        {   /* GT200_DEBUGGER with paramsSize 0, as libcuda sends it (cuc16): handles translated in, the guest's kept */
+            uint32_t dp[3]={0,oroot.object,ga.object};
+            struct nvg_rm_alloc64 gd={.root=oroot.object,.parent=osa.object,.object=0xfade83de,.cls=0x83de,.params=(uintptr_t)dp};
+            dp[2]=0x7e7e7e;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&gd)==-1&&*e==22&&!debugger_allocs);dp[2]=ga.object;
+            dp[1]=0x4321;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&gd)==-1&&*e==22&&!debugger_allocs);dp[1]=oroot.object;
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&gd)&&!gd.status&&debugger_allocs==1&&dp[1]==oroot.object&&dp[2]==ga.object);
+            struct nvg_rm_free df2={.root=oroot.object,.parent=osa.object,.object=0xfade83de};
+            assert(!nvg_guest_root_free(oc,&df2)&&!df2.status);
+            puts("RM_DEBUGGER_FIXTURE PASS: GT200_DEBUGGER with paramsSize 0 allocated by RM with its names for the debuggee, guest names kept, freed");
+        }
         struct nvg_rm_alloc64 gm={.root=oroot.object,.parent=osa.object,.object=0xfade0071,.cls=0x71,.params=(uintptr_t)tp,.size=8};
         assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&gm)==-1&&*e==95&&generic_allocs==1);   /* memory classes need an adapter */
         w[0]=0x99;gq.cmd=0x00040101u;gq.object=ga.object;assert(!nvg_guest_gpu_info(oc,&gq)&&!gq.status&&generic_controls==2);   /* a control on it */
