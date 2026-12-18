@@ -4,7 +4,7 @@
 #include <mach/mach_time.h>
 // M27: los kernels de una biblioteca nueva se compilan en segundo plano. Dos bibliotecas nuevas (fuente única por
 // ejecución, caché fría): A pide sus pipelines al momento; B espera a que termine el segundo plano. B debe tardar mucho
-// menos, y los dos deben dar el mismo resultado al ejecutarse.
+// menos (lo que queda es el VkPipeline, que hace el driver), y los dos deben dar el mismo resultado al ejecutarse.
 static NSString *src(unsigned salt, unsigned n) {
  NSMutableString *s = [NSMutableString stringWithString:@"#include <metal_stdlib>\nusing namespace metal;\n"];
  for (unsigned i = 0; i < n; i++)
@@ -44,7 +44,7 @@ int main(int c, char **v) { @autoreleasepool {
   }
  }
  printf("pipelines de %u kernels: A al momento %.1f ms, B tras el segundo plano %.1f ms\n", N, t[0], t[1]);
- if (!(t[1] * 3 < t[0])) { printf("B no es 3 veces más rápida: ¿segundo plano apagado?\n"); bad = 1; }
+ if (!(t[1] * 2 < t[0])) { printf("B no es 2 veces más rápida: ¿segundo plano apagado?\n"); bad = 1; }
  printf(bad ? "PRETRANS FAIL\n" : "PRETRANS PASS\n");
  return bad;
 }}
