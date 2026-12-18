@@ -17,7 +17,7 @@ Firmado B2 + b2_sign_extra; CHECK PASS.
 | NVGMetal.bundle frontal (B2) | final26 | `5d32b912de401e8f5f69ab1539b3eedd094f93d324d3aa8cbf76bf329fb6e970` |
 
 NVGGL, NVGGL.loader, libnvggl_nv, nvggl_publish, libnvg_vulkan y VT (todos B2): ../final26/SHA256SUMS.txt.
-nvgrm y nvgdisplay enlazan a ../reinicio6-usb/b/, nvga a b/; nvgmetal, nvggl y vtplugin enlaces a ../final26/ (salida completa de build_kext.sh); nvgfb/NVGFramebuffer.kext es copia.
+nvgrm, nvgdisplay y nvga enlazan a b/; nvgmetal, nvggl y vtplugin enlaces a ../final26/ (salida completa de build_kext.sh); nvgfb/NVGFramebuffer.kext es copia.
 
 ## boot-args
 Deben quedar: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1` (sin amfi).
