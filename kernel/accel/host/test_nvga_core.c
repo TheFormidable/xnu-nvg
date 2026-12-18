@@ -713,6 +713,45 @@ static struct { uint32_t calls, on, sys_pitch, vram_pitch, row_bytes, rows; } R;
 static uint32_t f_copy_rows(void *c, uint32_t m, uint64_t s, uint32_t sp, uint32_t vp, uint32_t rb, uint32_t rows, int on)
 { (void)c; (void)m; (void)s; R.calls++; R.on = (uint32_t)on; R.sys_pitch = sp; R.vram_pitch = vp; R.row_bytes = rb; R.rows = rows;
   if (on) F.copies_on++; else F.copies_off++; return 0; }
+/* A1: page-off in two phases, the copy without the lock (docs/A1-pageoff-sin-cerrojo.md) */
+static void test_pageoff_unlocked(void)
+{
+    reset(1ull << 30);
+    CHECK(nvga_plane_add(&G, 30, 0, TASK_APP, &D1080, 0x30) == NVGA_ST_OK);
+    struct nvga_surf_share r = share_req(30, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_OK);
+    struct nvga_po_ticket t; int copy = 0;
+    /* system memory current: nothing to copy */
+    CHECK(nvga_pageoff_begin(&G, 30, 0, &t, &copy) == NVGA_ST_OK && copy == 0);
+    /* the GPU wrote it: one copy, in flight; a second page-off, a CPU lock and eviction wait for it */
+    r = share_req(30, 0, APP_CLIENT, 0); nvga_dirty(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    CHECK(nvga_pageoff_begin(&G, 30, 0, &t, &copy) == NVGA_ST_OK && copy == 1 && nvga_pageoff_inflight(&G, 30, 0));
+    int copy2 = 0; struct nvga_po_ticket t2;
+    CHECK(nvga_pageoff_begin(&G, 30, 0, &t2, &copy2) == NVGA_ST_BUSY && copy2 == 0);
+    CHECK(nvga_cpu_lock(&G, 30, 0, 0) == NVGA_ST_BUSY);
+    CHECK(nvga_cpu_pageoff(&G, 30, 0, 0) == NVGA_ST_BUSY);
+    const uint32_t off0 = F.copies_off;
+    CHECK(nvga_pageoff_copy(&BE, &t) == 0 && F.copies_off == off0 + 1);
+    CHECK(nvga_pageoff_end(&G, &t, 0) == NVGA_ST_OK && G.stats.po_unlocked == 1 && !nvga_pageoff_inflight(&G, 30, 0));
+    struct nvga_surf_state s = { .surface = 30 }; nvga_state(&G, &s); CHECK(s.valid & NVGA_VALID_SYS);
+    /* a GPU write overtakes the copy: not marked current, copied again */
+    r = share_req(30, 0, APP_CLIENT, 0); nvga_dirty(&G, TASK_APP, 1, &r);
+    CHECK(nvga_pageoff_begin(&G, 30, 0, &t, &copy) == NVGA_ST_OK && copy == 1);
+    r = share_req(30, 0, APP_CLIENT, 0); nvga_dirty(&G, TASK_APP, 1, &r);
+    CHECK(nvga_pageoff_end(&G, &t, 0) == NVGA_ST_BUSY && G.stats.po_unlocked_raced == 1);
+    s = (struct nvga_surf_state){ .surface = 30 }; nvga_state(&G, &s); CHECK(!(s.valid & NVGA_VALID_SYS));
+    /* a failed copy is said, nothing marked */
+    CHECK(nvga_pageoff_begin(&G, 30, 0, &t, &copy) == NVGA_ST_OK && copy == 1);
+    CHECK(nvga_pageoff_end(&G, &t, NVGA_ST_RM) == NVGA_ST_RM);
+    /* a removal while the copy runs waits for its end */
+    CHECK(nvga_pageoff_begin(&G, 30, 0, &t, &copy) == NVGA_ST_OK && copy == 1);
+    const uint32_t frees0 = F.frees;
+    nvga_plane_remove(&G, 30, 0);
+    s = (struct nvga_surf_state){ .surface = 30 }; nvga_state(&G, &s); CHECK(s.status == NVGA_ST_OK && F.frees == frees0);
+    CHECK(nvga_pageoff_end(&G, &t, 0) == NVGA_ST_NO_SURFACE && F.frees == frees0 + 1);
+    s = (struct nvga_surf_state){ .surface = 30 }; nvga_state(&G, &s); CHECK(s.status == NVGA_ST_NO_SURFACE);
+}
+
 static void test_pitch_rows(void)
 {
     struct nvga_backend be = BE; be.copy_rows = f_copy_rows;
@@ -757,6 +796,7 @@ int main(void)
     test_compositor();
     test_kernel_access();
     test_pitch_rows();
+    test_pageoff_unlocked();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

@@ -186,6 +186,7 @@ void nvga_plane_remove(struct nvga *g, uint32_t surface, uint32_t plane)
 {
     struct nvga_plane *p = find(g, surface, plane);
     if (!p) return;
+    if (p->po_inflight) { p->po_remove = 1; return; }   /* A1: the copy still reads its memory; end removes it */
     if (p->scanout) { lg(g, "remove: plane still queued for scan-out, dropped from the queue", p, p->scanout, 0); present_forget(g, p); }
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++)
         if (p->grants[k].task) { if (p->grants[k].client) g->be->share(g->be->ctx, p->rm_memory, p->grants[k].client, 0); memset(&p->grants[k], 0, sizeof p->grants[k]); }
@@ -198,7 +199,7 @@ static int plane_ready(struct nvga *g, struct nvga_plane *p);
 
 static int pinned(const struct nvga_plane *p)
 {
-    if (p->cpu_locks || p->scanout || p->kernel_pins) return 1;
+    if (p->cpu_locks || p->scanout || p->kernel_pins || p->po_inflight) return 1;
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) return 1;
     for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) return 1;
     return 0;
@@ -532,6 +533,7 @@ static uint32_t pageoff(struct nvga *g, struct nvga_plane *p, int force)
         return NVGA_ST_BUSY;
     }
     if (p->valid & NVGA_VALID_SYS) return NVGA_ST_OK;
+    if (p->po_inflight) return NVGA_ST_BUSY;   /* A1: an unlocked copy of it is running */
     if (!p->rm_memory || !(p->valid & NVGA_VALID_VRAM)) {
         lg(g, "page-off: no copy is valid", p, p->valid, 0);
         return NVGA_ST_INVALID;
@@ -548,6 +550,57 @@ uint32_t nvga_cpu_pageoff(struct nvga *g, uint32_t surface, uint32_t plane, int 
 {
     struct nvga_plane *p = find(g, surface, plane);
     return p ? pageoff(g, p, force) : NVGA_ST_NO_SURFACE;
+}
+
+uint32_t nvga_pageoff_begin(struct nvga *g, uint32_t surface, uint32_t plane, struct nvga_po_ticket *t, int *copy)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    *copy = 0;
+    if (!p || p->po_remove) return NVGA_ST_NO_SURFACE;
+    if (p->po_inflight || !plane_ready(g, p) || p->cpu_write) return NVGA_ST_BUSY;
+    if (p->valid & NVGA_VALID_SYS) return NVGA_ST_OK;
+    if (!p->rm_memory || !(p->valid & NVGA_VALID_VRAM)) { lg(g, "page-off: no copy is valid", p, p->valid, 0); return NVGA_ST_INVALID; }
+    t->surface = surface; t->plane = plane; t->rm_memory = p->rm_memory; t->block = p->block; t->gen = p->gen;
+    t->sys_cookie = p->sys_cookie; t->desc = p->desc;
+    p->po_inflight = 1;
+    *copy = 1;
+    return NVGA_ST_OK;
+}
+
+uint32_t nvga_pageoff_copy(const struct nvga_backend *be, const struct nvga_po_ticket *t)
+{
+    const struct nvga_plane_desc *d = &t->desc;
+    if (d->vram_pitch && d->vram_pitch != d->bytes_per_row && be->copy_rows)
+        return be->copy_rows(be->ctx, t->rm_memory, t->sys_cookie, d->bytes_per_row, d->vram_pitch, d->bytes_per_row,
+                             d->height, 0);
+    return be->copy(be->ctx, t->rm_memory, t->sys_cookie, d->bytes, 0);
+}
+
+uint32_t nvga_pageoff_end(struct nvga *g, const struct nvga_po_ticket *t, uint32_t copy_status)
+{
+    struct nvga_plane *p = find(g, t->surface, t->plane);
+    if (!p || !p->po_inflight) return NVGA_ST_NO_SURFACE;
+    p->po_inflight = 0;
+    uint32_t st;
+    if (p->po_remove) {
+        nvga_plane_remove(g, t->surface, t->plane);
+        return NVGA_ST_NO_SURFACE;
+    }
+    if (copy_status) { lg(g, "page-off (unlocked) failed", p, copy_status, 0); return NVGA_ST_RM; }
+    if (p->rm_memory != t->rm_memory || p->block != t->block || p->gen != t->gen || !plane_ready(g, p)) {
+        g->stats.po_unlocked_raced++;   /* a write came in while the copy ran: what system memory got may be torn */
+        st = NVGA_ST_BUSY;
+    } else {
+        p->valid |= NVGA_VALID_SYS; g->stats.pageoff++; g->stats.po_unlocked++;
+        st = NVGA_ST_OK;
+    }
+    return st;
+}
+
+int nvga_pageoff_inflight(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    return p && p->po_inflight;
 }
 
 uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane)
@@ -600,7 +653,7 @@ int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
 {
     struct nvga_plane *p = find(g, surface, plane);
     if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM) || (!(p->valid & NVGA_VALID_SYS) && p->writes)) return 0;
-    if (p->scanout || p->kernel_pins || !plane_ready(g, p)) return 0;
+    if (p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) return 0;
     p->valid = NVGA_VALID_SYS;
     p->writes++; p->gen++;
     return 1;
