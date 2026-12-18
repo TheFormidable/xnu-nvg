@@ -4864,6 +4864,69 @@ int nvg_vfd_export_info(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg){
     if(!rc)arg->status=status;
     return rc;
 }
+/* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECTS_FROM_FD: as nvg_vfd_import_fd, for the multi-object form libcuda uses.
+ * Only an export this process made on this GPU, into the calling root under one of its own objects (RM's name for
+ * it is sent), with names the root does not use; each imported object is registered as a heap of the exported size.
+ * RM's answer (the object types) goes back with the guest's descriptor and parent restored. */
+static uint32_t handle_native(struct discovery_root *r,uint32_t h);
+int nvg_vfd_import_objects(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg){
+    if(!arg)return 14;
+    if(arg->cmd!=NVG_IMPORT_OBJECTS_FD||arg->flags||arg->size!=sizeof(struct nvg_import_objects_fd)||!arg->params)return 95;
+    struct nvg_import_objects_fd in;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));
+    if(rc)return rc;
+    pthread_mutex_lock(&lock);
+    int i=find(self),j=find(from);rc=9;uint32_t status=UINT32_MAX;struct nvg_import_objects_fd data=in;
+    if(ready&&i>=0&&j>=0){
+        struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
+        struct discovery_root *r=find_discovery_root(s,arg->client);
+        uint32_t parent=0;unsigned free_slots=0;
+        if(s->device||e->device)rc=25;
+        else if(s==e)rc=22;
+        else if(!root_discovery||!index_query)rc=95;
+        else if(s->root_uncertain)rc=16;
+        else if(e->export_state!=1||!e->export_size||!r||arg->object!=r->handle||!root_access(r)||!s->card_known||s->gpu_id!=e->export_gpu||
+                !in.count||in.count>128||!(parent=handle_native(r,in.parent)))rc=22;
+        else{
+            rc=0;
+            for(unsigned k=0;k<in.count&&!rc;k++){
+                if(!in.objects[k]||root_guest_used(r,in.objects[k])||root_native_used(r,in.objects[k]))rc=22;
+                for(unsigned m=0;m<k&&!rc;m++)if(in.objects[m]==in.objects[k])rc=22;
+            }
+            if(!rc&&!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))rc=12;
+            if(!rc){for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(k>=r->heaps_hw||!r->heaps[k].handle)free_slots++;if(free_slots<in.count)rc=28;}
+            uint32_t idx=0;
+            if(!rc)rc=index_query(context,e->cookie,&idx);
+            if(!rc&&idx>INT32_MAX)rc=5;
+            if(!rc){
+                data.fd=(int32_t)idx;data.parent=parent;
+                struct nvg_rm_control q={.client=r->handle,.object=r->handle,.cmd=NVG_IMPORT_OBJECTS_FD,.params=(uintptr_t)&data,.size=sizeof(data),.status=UINT32_MAX};
+                rc=root_discovery(context,s->cookie,&q);
+                if(!rc&&(q.client!=r->handle||q.object!=r->handle||q.cmd!=NVG_IMPORT_OBJECTS_FD||q.flags||q.params!=(uintptr_t)&data||q.size!=sizeof(data)||
+                   q.status==UINT32_MAX||data.count!=in.count||memcmp(data.objects,in.objects,sizeof(in.objects))))rc=5;
+                /* a transport failure may have committed the dups: the root's names are no longer known */
+                if(rc)NVG_UNCERTAIN(s);
+                else{
+                    status=q.status;
+                    if(!status)for(unsigned n=0,k=0;n<in.count&&k<DISCOVERY_HEAP_EXTRA_MAX;k++){
+                        if(k<r->heaps_hw&&r->heaps[k].handle)continue;
+                        r->heaps[k]=(struct discovery_heap_extra){.handle=in.objects[n],.owner=r->handle,.size=e->export_size};
+                        if(e->export_map_bytes)
+                            r->heaps[k].mapping=(struct discovery_subres){.guest=in.objects[n],.native=in.objects[n],.cls=NVG_HEAP_MAP_KIND,.map={.bytes=e->export_map_bytes}};
+                        if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                        n++;
+                    }
+                }
+            }
+        }
+        fprintf(stderr,"NVG_IMPORT_OBJECTS_NATIVE rc=%d status=0x%x count=%u parent=0x%x native_parent=0x%x export_state=%d size=0x%llx type0=%u\n",
+            rc,status,in.count,in.parent,parent,e->export_state,(unsigned long long)e->export_size,data.types[0]);
+    }
+    pthread_mutex_unlock(&lock);
+    if(!rc){data.fd=in.fd;data.parent=in.parent;rc=caps_copyout(arg->params,&data,sizeof(data));}
+    if(!rc)arg->status=status;
+    return rc;
+}
 static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h){
     if(r&&h)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==h)return &r->heaps[k];
     return NULL;
@@ -6426,9 +6489,9 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
         if(o->device)rc=25;
         else if(!root_discovery||!register_query)rc=95;
         else if(o->root_uncertain)rc=16;
-        /* a control on the client itself needs no card: a management client (NVML) asks RM about the GPUs before it
-         * attaches to any (NV0000 GPU_QUERY_DRAIN_STATE 0x279), and RM answers that for any client */
-        else if(!r||!root_access(r)||(arg->object!=r->handle&&(!r->numa_known||!o->card_known))||!(native=handle_native(r,arg->object)))rc=22;
+        /* a control on the client itself needs no card and no attachment: a management client (NVML) asks RM about the
+         * GPUs before it attaches to any (NV0000 GPU_QUERY_DRAIN_STATE 0x279), and RM answers that for any client */
+        else if(!r||(arg->object!=r->handle&&(!root_access(r)||!r->numa_known||!o->card_known))||!(native=handle_native(r,arg->object)))rc=22;
         else{
             struct nvg_rm_control q={.client=r->handle,.object=native,.cmd=arg->cmd,.flags=arg->flags,.params=(uintptr_t)local,.size=arg->size,.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);

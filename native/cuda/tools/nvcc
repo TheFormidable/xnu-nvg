@@ -1,0 +1,9 @@
+#!/bin/sh
+# Where the toolkit is, in the form build systems read from `nvcc -v` (CMake's CUDA support with clang as the CUDA
+# compiler asks this before anything else). It compiles nothing: NVIDIA ships no nvcc for macOS; the CUDA compiler
+# of this tree is clang (-x cuda --cuda-path=TOP).
+top=$(cd "$(dirname "$0")/.." && pwd)
+case " $* " in *" -v "*|*" --version "*|*" -V "*)
+  echo "#\$ TOP=$top"; echo "#\$ NVVMIR_LIBRARY_DIR=$top/nvvm/libdevice"; echo "#\$ CUDA_VERSION=12.9"
+  echo "nvcc: xnu-nvg toolkit tree, CUDA 12.9 (compile with clang -x cuda --cuda-path=$top)"; exit 0;; esac
+echo "nvcc: this toolkit tree has no nvcc compiler; use clang -x cuda --cuda-path=$top" >&2; exit 1

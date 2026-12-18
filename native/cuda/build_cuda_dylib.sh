@@ -60,6 +60,10 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
+  cp tools/nvcc "$S/bin/nvcc"; chmod +x "$S/bin/nvcc"   # says where the tree is (CMake asks `nvcc -v`); compiles nothing
+  # libcudadevrt is device-side code (dynamic parallelism) that nvcc links into the device image; build systems name
+  # it on the host link line too, where it holds nothing: an archive with one empty object
+  echo "" > "$O/cuda-gen/empty.c"; "${cc[@]}" -c "$O/cuda-gen/empty.c" -o "$O/cuda-gen/empty.o"; rm -f "$S/lib/libcudadevrt.a"; ar rcs "$S/lib/libcudadevrt.a" "$O/cuda-gen/empty.o" 2>/dev/null
   K=$(printenv NVG_CUDA_CLANG || true)
   [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
   if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then

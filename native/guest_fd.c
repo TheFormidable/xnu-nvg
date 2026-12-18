@@ -1527,11 +1527,11 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
             else rc=nvg_vfd_import_fd(table[fd].token,table[input.fd].token,arg,&input);
         }
     }
-    /* NV0000 GET_EXPORT_OBJECT_INFO: the first parameter is a guest control fd holding an export */
-    else if(arg&&arg->cmd==NVG_EXPORT_OBJECT_INFO){
+    /* NV0000 GET_EXPORT_OBJECT_INFO and IMPORT_OBJECTS_FROM_FD: the first parameter is a guest control fd holding an export */
+    else if(arg&&(arg->cmd==NVG_EXPORT_OBJECT_INFO||arg->cmd==NVG_IMPORT_OBJECTS_FD)){
         int32_t efd=-1;
         rc=0;
-        if(arg->flags||arg->size<4||arg->size>NVG_EXPORT_OBJECT_INFO_MAX)rc=95;
+        if(arg->flags||arg->size<4||(arg->cmd==NVG_EXPORT_OBJECT_INFO?arg->size>NVG_EXPORT_OBJECT_INFO_MAX:arg->size!=sizeof(struct nvg_import_objects_fd)))rc=95;
         else if(!arg->params)rc=14;
         else{
 #ifdef __APPLE__
@@ -1546,7 +1546,7 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
         if(!rc){
             if(!live(efd))rc=9;
             else if(table[efd].kind!=CONTROL)rc=25;
-            else rc=nvg_vfd_export_info(table[fd].token,table[efd].token,arg);
+            else rc=arg->cmd==NVG_EXPORT_OBJECT_INFO?nvg_vfd_export_info(table[fd].token,table[efd].token,arg):nvg_vfd_import_objects(table[fd].token,table[efd].token,arg);
         }
     }
     else rc=nvg_vfd_gpu_info(table[fd].token,arg);

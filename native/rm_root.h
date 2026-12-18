@@ -64,6 +64,12 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
  * file (device instance, object count, metadata). What a second client (CUDA importing Vulkan memory) asks first. */
 #define NVG_EXPORT_OBJECT_INFO 0x3d08u
 #define NVG_EXPORT_OBJECT_INFO_MAX 256u
+/* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECTS_FROM_FD (ctrl0000unix.h 620.70.06): the import a second client makes
+ * (libcuda's cuImportExternalMemory / cuImportExternalSemaphore): up to 128 objects of the export on `fd`, dupped
+ * under hParent with the caller's names; RM writes each object's type. */
+#define NVG_IMPORT_OBJECTS_FD 0x3d0cu
+struct nvg_import_objects_fd {int32_t fd;uint32_t parent;uint32_t objects[128];uint8_t types[128];uint16_t count,index;};
+_Static_assert(sizeof(struct nvg_import_objects_fd)==652&&offsetof(struct nvg_import_objects_fd,count)==648,"RM import objects fd ABI");
 struct nvg_import_fd {int32_t fd;uint32_t type,device,parent,object;};
 _Static_assert(sizeof(struct nvg_import_fd)==20&&offsetof(struct nvg_import_fd,object)==16,"RM import fd ABI");
 #define NVG_GPU_UUID_FROM_ID 0x275u
