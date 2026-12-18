@@ -14,6 +14,18 @@ else
 fi
 python3 -I gen_cuda_dylib.py "$D/libcuda.so.620.70.06" "$G/nvg_cuda_stubs.S" "$G/nvg_cuda_names.h" $fmt
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$G" "${shared[@]}" nvg_cuda_dylib.c "$G/nvg_cuda_stubs.S" -o "$O/$lib"
+# The CUDA toolkit's libraries, when their vendor files are in the driver directory: the same trampolines.
+#   toolkit VENDOR_FILE GUEST_SONAME NAME REGEX
+toolkit() {
+  local so=$1 soname=$2 name=$3 rx=$4 g=$O/cuda-gen/$3; [ -r "$D/$so" ] || { echo "CUDA_DYLIB SKIP lib$name: $so is not in $D"; return 0; }
+  mkdir -p "$g"; python3 -I gen_cuda_dylib.py "$D/$so" "$g/nvg_cuda_stubs.S" "$g/nvg_cuda_names.h" $fmt "$rx"
+  local out=lib$name.dylib sh=(-dynamiclib -install_name "@rpath/lib$name.dylib")
+  [ $fmt = macho ] || { out=lib$name.so; sh=(-shared -fPIC -Wl,-soname,lib$name.so -Wl,-z,defs); }
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$g" "-DNVG_GUEST_SONAME=\"$soname\"" "-DNVG_DYLIB_NAME=\"lib$name.dylib\"" \
+    "${sh[@]}" nvg_cuda_dylib.c "$g/nvg_cuda_stubs.S" -o "$O/$out"
+  [ $fmt = macho ] && codesign -f -s - "$O/$out" >/dev/null 2>&1 || true
+}
+toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 # host test: a stand-in runtime in a directory of its own, named like the real one
 T=$O/cuda-test; rm -rf "$T"; mkdir -p "$T"
 if [ $fmt = macho ]; then "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -dynamiclib -install_name @rpath/$rt test_cuda_fake_runtime.c -o "$T/$rt"
@@ -25,5 +37,6 @@ NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_gpu.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_gpu"
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_ipc.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_ipc"
+[ $fmt = macho ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cudart_dylib_gpu.c -L"$O" -lcudart "${rpath[@]}" -o "$O/cudart_dylib_gpu"
 [ $fmt = macho ] && codesign -f -s - "$O/$lib" >/dev/null 2>&1 || true
 echo "CUDA_DYLIB BUILD PASS $O/$lib"

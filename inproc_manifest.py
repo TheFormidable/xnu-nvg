@@ -42,6 +42,12 @@ def resolve_name(name,provider,version,binding,optional=False):
         return None
     t=WRAPPED.get((provider,version,name))
     if t is None and optional:t=OPTIONAL_WRAPPED.get((provider,version,name))
+    # glibc 2.34 moved libpthread, librt and libdl into libc.so.6 with the same symbol versions: a library linked
+    # against it (the CUDA toolkit's) names libc.so.6 as the provider of the very functions bridged above.
+    if t is None and optional and provider=='libc.so.6':
+        for old in ('libpthread.so.0','librt.so.1','libdl.so.2'):
+            t=WRAPPED.get((old,version,name)) or OPTIONAL_WRAPPED.get((old,version,name))
+            if t is not None:break
     if t is not None:return ('N',t)
     if provider=='libc.so.6' and version==BASE and (name in DIRECT_ABI or (optional and name in OPTIONAL_DIRECT)):return ('H',name)
     # memcpy@GLIBC_2.14 is plain ISO memcpy (2.2.5's was overlap tolerant); the host's is the same contract
@@ -241,7 +247,10 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   # Stage 149: DLSS SDK 310.9.16 snippets for Ray Reconstruction (dlssd) and Frame Generation (dlssg),
                   # and the driver's own builtin Ray Reconstruction snippet.
                   'libnvidia-ngx-dlssd.so.310.9.16':39,'libnvidia-ngx-dlssg.so.310.9.16':40,
-                  'libnvidia-ngx-builtin-dlssd.so.310.9.0':41}
+                  'libnvidia-ngx-builtin-dlssd.so.310.9.0':41,
+                  # CUDA toolkit 12.9 (NVIDIA's redistributable runtime libraries, shipped apart from the driver; copied
+                  # into the driver root): the CUDA runtime that compiled CUDA programs link.
+                  'libcudart.so.12':43}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.

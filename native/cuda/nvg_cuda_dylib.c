@@ -1,4 +1,5 @@
-/* libcuda.dylib: the CUDA driver API for programs of this system.
+/* libcuda.dylib (and, built from this same file, the CUDA toolkit's libraries: libcudart.dylib, ...): the CUDA
+ * driver API for programs of this system.
  *
  * NVIDIA's own libcuda.so runs inside the in-process runtime (libnvg_vulkan.dylib and its libnvg_abi), over the RM and
  * nvidia-uvm of this machine. This library only connects a native program to it: each exported cu* function is a
@@ -24,6 +25,10 @@
 #else
 #define RUNTIME_NAME "libnvg_vulkan.so"
 #endif
+#ifndef NVG_GUEST_SONAME          /* the vendor library this one forwards to, and the name it reports itself by */
+#define NVG_GUEST_SONAME "libcuda.so.1"
+#define NVG_DYLIB_NAME "libcuda.dylib"
+#endif
 #define RUNTIME_INSTALLED "/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/" RUNTIME_NAME
 
 HIDDEN extern void *nvg_cuda_slots[NVG_CUDA_COUNT];
@@ -32,7 +37,8 @@ static void *g_guest;                                  /* the vendor library's h
 static void *(*g_dlsym)(void *, const char *);
 static char g_why[512];
 
-static int no_device(void) { return 100; }             /* CUDA_ERROR_NO_DEVICE */
+static int no_device(void) { return 100; }             /* CUDA_ERROR_NO_DEVICE, cudaErrorNoDevice */
+static const char *no_device_text(void) { return "CUDA is not available on this system (see stderr)"; }   /* the functions that return text */
 
 static void *open_runtime(char *tried, size_t cap)
 {
@@ -63,13 +69,13 @@ static void start(void)
     const char *(*berr)(void) = (const char *(*)(void))dlsym(rt, "nvg_backend_error_v1");
     g_dlsym = (void *(*)(void *, const char *))dlsym(rt, "nvg_backend_guest_dlsym_v1");
     if (!gopen || !g_dlsym) { snprintf(g_why, sizeof g_why, "the runtime has no guest dlopen"); goto out; }
-    g_guest = gopen("libcuda.so.1");
+    g_guest = gopen(NVG_GUEST_SONAME);
     if (!g_guest) {
         const char *a = gerr ? gerr() : NULL, *b = berr ? berr() : NULL;
-        snprintf(g_why, sizeof g_why, "the runtime refused libcuda.so.1: %s%s%s", a && *a ? a : "no reason given", b && *b ? "; " : "", b && *b ? b : "");
+        snprintf(g_why, sizeof g_why, "the runtime refused " NVG_GUEST_SONAME ": %s%s%s", a && *a ? a : "no reason given", b && *b ? "; " : "", b && *b ? b : "");
     }
 out:
-    if (!g_guest) fprintf(stderr, "libcuda.dylib: CUDA is not available: %s\n", g_why);
+    if (!g_guest) fprintf(stderr, NVG_DYLIB_NAME ": CUDA is not available: %s\n", g_why);
 }
 
 /* Called by a lazy entry with the slot's index; returns where to jump and remembers it in the slot. */
@@ -78,7 +84,10 @@ HIDDEN void *nvg_cuda_resolve(unsigned long idx)
     pthread_once(&g_once, start);
     void *p = NULL;
     if (idx < NVG_CUDA_COUNT && g_guest) p = g_dlsym(g_guest, nvg_cuda_names[idx]);
-    if (!p) return (void *)no_device;                  /* not remembered: nothing else can change, but the slot stays lazy */
+    if (!p) {
+        const char *n = idx < NVG_CUDA_COUNT ? nvg_cuda_names[idx] : "";
+        return strstr(n, "GetErrorName") || strstr(n, "GetErrorString") ? (void *)no_device_text : (void *)no_device;
+    }                  /* not remembered: nothing else can change, but the slot stays lazy */
     __atomic_store_n(&nvg_cuda_slots[idx], p, __ATOMIC_RELEASE);
     return p;
 }

@@ -34,5 +34,7 @@ int nvg_pthread_condattr_getclock(const void *,int *);
 int nvg_pthread_condattr_getpshared(const void *,int *);
 int nvg_pthread_condattr_setpshared(void *,int);
 int nvg_pthread_rwlock_tryrdlock(void *);
+int nvg_pthread_rwlock_timedrdlock(void *,const int64_t *);
+int nvg_pthread_rwlock_timedwrlock(void *,const int64_t *);
 int nvg_pthread_rwlock_trywrlock(void *);
 #endif

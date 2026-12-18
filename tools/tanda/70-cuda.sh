@@ -74,6 +74,10 @@ case ",${2:-}," in *,dylib,*)
     NVG_OPTIONAL_TRACE=1 timeout 180 "$X/build/cuda_dylib_ipc" > "$O/dylib-ipc.txt" 2>&1   # two processes: export, then open in the other
     l=$(grep -E '^CUDA_DYLIB_IPC (PASS|FAIL)' "$O/dylib-ipc.txt" | tail -1 | cut -c1-200)
     case "$l" in "CUDA_DYLIB_IPC PASS"*) c PASS dylib-ipc "$(grep -m1 'importer PASS' "$O/dylib-ipc.txt" | cut -c1-160)";; *) c FAIL dylib-ipc "$(grep -m1 -E 'CUDA_DYLIB_IPC .*(REFUSED|FAIL)' "$O/dylib-ipc.txt" | cut -c1-200)";; esac
+    if [ -x "$X/build/cudart_dylib_gpu" ]; then   # NVIDIA's CUDA runtime (toolkit), when its file is in the driver directory
+      NVG_OPTIONAL_TRACE=1 timeout 120 "$X/build/cudart_dylib_gpu" > "$O/dylib-cudart.txt" 2>&1
+      l=$(grep -m1 '^CUDART_DYLIB_GPU' "$O/dylib-cudart.txt" | cut -c1-200); case "$l" in "CUDART_DYLIB_GPU PASS"*) c PASS dylib-cudart "${l#CUDART_DYLIB_GPU PASS }";; *) c FAIL dylib-cudart "${l:-sin línea CUDART_DYLIB_GPU: $(tail -1 "$O/dylib-cudart.txt" | cut -c1-120)}";; esac
+    else c SKIP dylib-cudart "libcudart.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
     unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
   else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
 esac

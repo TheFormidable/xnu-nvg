@@ -230,6 +230,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         if(a->object==0xbee01010u){assert(a->parent==0x789a);a->status=0;return 0;}
         if(a->object>=0xbee01000u&&a->object<0xbee01004u){assert(a->parent==0x789a);subres_frees++;}
         else if(a->object==0xbeef0300){assert(a->parent==0x6789);dup_freed++;}
+        else if(a->object==0xbeef0400){assert(a->parent==0x6789);}   /* the CUDA IPC import, freed as a heap allocation */
         else if(a->object==0x6789){assert(a->parent==0x1235);extra_device_freed++;}
         else if(a->object==0x789a){assert(a->parent==0x6789);extra_sub_freed++;}
         else if(a->object==0x9abd){assert(a->parent==0x6789);display_frees++;}
@@ -590,7 +591,12 @@ static int surf_share(void *p,uintptr_t c,uint32_t escape,struct nvg_surf_share 
     if(q->surface!=77){q->status=0x80000003u;return 0;}
     q->source_client=0x5555;q->source_memory=0x6666;q->size=q->size==0x4000?0x10000:0x7f0000;q->block=9;q->status=0;return 0;
 }
+static unsigned foreign_dups;
 static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
+    if(q->source_client==0x7e57c11eu){   /* another process's client (CUDA IPC): only the destination is translated */
+        (void)p;assert(c==17&&q->client==0x1235&&q->parent==0x6789&&q->object==0xbeef0400&&q->source_object==0x5c000080&&!q->flags);
+        foreign_dups++;q->status=foreign_dups==1?0x1bu:0;return 0;   /* first: RM refuses (insufficient permissions) */
+    }
     if(q->source_client==0x5555){
         (void)p;assert(c==17&&q->client==0x1234&&q->parent==0x6789&&q->object==0x7777&&q->source_object==0x6666&&!q->flags);
         surf_dups++;q->status=0;return 0;
@@ -2250,6 +2256,15 @@ int main(void){
             duplicate.source_object=vc.object;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)&&!duplicate.status&&dup_calls==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==16&&dup_calls==1);
+            {   /* CUDA IPC import: a source client of another process goes to RM, whose status the guest sees */
+                struct nvg_dup55 foreign={.client=b.object,.parent=0xdead,.object=0xbeef0400,.source_client=0x7e57c11eu,.source_object=0x5c000080};
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&foreign)==-1&&*e==22&&!foreign_dups);   /* not under its device */
+                foreign.parent=b_dev.object;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&foreign)&&foreign.status==0x1b&&foreign_dups==1);   /* RM's refusal, nothing tracked */
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&foreign)&&!foreign.status&&foreign_dups==2);
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&foreign)==-1&&*e==22&&foreign_dups==2);   /* the name is taken now */
+                puts("RM_WORKER_FOREIGN_DUP_FIXTURE PASS: another process's shared memory, destination checked, RM status passed, tracked once");
+            }
             struct nvg_dma_caps cap={.count=7};
             struct nvg_rm_control cc={.client=b.object,.object=b_dev.object,.cmd=NVG_DMA_CAPS,.params=(uintptr_t)&cap,.size=sizeof(cap)};
             assert(nvg_guest_gpu_info(c,&cc)==-1&&*e==95);

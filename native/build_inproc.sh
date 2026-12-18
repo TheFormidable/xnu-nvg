@@ -63,6 +63,7 @@ optional_manifest libcuda.so.620.70.06 libcuda
 optional_manifest libnvidia-rtcore.so.620.70.06 rtcore
 optional_manifest libnvidia-ptxjitcompiler.so.620.70.06 ptxjit
 optional_manifest libnvoptix.so.620.70.06 optix
+optional_manifest libcudart.so.12 cudart   # CUDA toolkit runtime (not part of the driver pack; see docs/CUDA-UVM.md)
 optional_manifest libnvidia-ngx.so.620.70.06 ngx
 optional_manifest libnvidia-ngx-dlss.so.310.9.16 dlss
 optional_manifest libnvg_ngx_probe.so ngxprobe
