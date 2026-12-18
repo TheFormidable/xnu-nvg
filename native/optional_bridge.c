@@ -62,14 +62,16 @@ enum { R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, 
        R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV,
        R_FORK, R_SHMGET, R_SHMAT, R_SHMDT, R_SIGACTION, R_RAISE, R_TCGETATTR, R_TCSETATTR, R_GETADDRINFO,
        R_GETNAMEINFO, R_GETHOSTBYNAME, R_GETPEERNAME, R_GETSOCKNAME, R_SENDTO, R_RECVFROM,
-       R_VFORK, R_IOPL, R_SETMNTENT, R_SCHED_SETAFFINITY, R_PTHREAD_SETAFFINITY, R_SCHED_GETCPU, R_FDOPENDIR, R_COUNT };
+       R_VFORK, R_IOPL, R_SETMNTENT, R_SCHED_SETAFFINITY, R_PTHREAD_SETAFFINITY, R_SCHED_GETCPU, R_FDOPENDIR,
+       R_SHMCTL, R_SETPRIORITY, R_UTIMES, R_COUNT };
 _Static_assert(R_COUNT <= 64, "refused_mask is 64 bits");
 static const char *const refused_name[R_COUNT] = {
     "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
     "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv",
     "fork", "shmget", "shmat", "shmdt", "sigaction", "raise", "tcgetattr", "tcsetattr", "getaddrinfo",
     "getnameinfo", "gethostbyname", "getpeername", "getsockname", "sendto", "recvfrom",
-    "vfork", "iopl", "setmntent", "sched_setaffinity", "pthread_setaffinity_np", "sched_getcpu", "fdopendir" };
+    "vfork", "iopl", "setmntent", "sched_setaffinity", "pthread_setaffinity_np", "sched_getcpu", "fdopendir",
+    "shmctl", "setpriority", "utimes" };
 static atomic_ulong refused_mask;
 static atomic_ulong refused_calls[R_COUNT];
 static void note_once(unsigned id, const char *what, const char *detail) {
@@ -173,6 +175,21 @@ int nvg_guest_fchmod(int fd, unsigned mode) {
     int host = nvg_guest_pin_native(fd);
     if (host < 0) return -1;
     int saved = errno, rc = fchmod(host, (mode_t)(mode & 07777u)), e = errno;
+    close(host); errno = saved;
+    return rc ? fail(host_err(e)) : 0;
+}
+/* libnvoptix (its on-disk cache): fsync and fchown on the host descriptor behind the guest's. */
+int nvg_guest_fsync(int fd) {
+    int host = nvg_guest_pin_native(fd);
+    if (host < 0) return -1;
+    int saved = errno, rc = fsync(host), e = errno;
+    close(host); errno = saved;
+    return rc ? fail(host_err(e)) : 0;
+}
+int nvg_guest_fchown(int fd, unsigned owner, unsigned group) {
+    int host = nvg_guest_pin_native(fd);
+    if (host < 0) return -1;
+    int saved = errno, rc = fchown(host, (uid_t)owner, (gid_t)group), e = errno;
     close(host); errno = saved;
     return rc ? fail(host_err(e)) : 0;
 }
@@ -297,6 +314,10 @@ int nvg_optional_fork_refused(void) { return refuse(R_FORK, 38); }
 int nvg_optional_shmget(int key, size_t size, int flags) { (void)key; (void)size; (void)flags; return refuse(R_SHMGET, 38); }
 void *nvg_optional_shmat(int id, const void *addr, int flags) { (void)id; (void)addr; (void)flags; refuse(R_SHMAT, 38); return (void *)-1; }
 int nvg_optional_shmdt(const void *addr) { (void)addr; return refuse(R_SHMDT, 38); }
+int nvg_optional_shmctl(int id, int cmd, void *buf) { (void)id; (void)cmd; (void)buf; return refuse(R_SHMCTL, 38); }
+/* libnvoptix: thread priority and file times of its cache; neither is offered to the guest. */
+int nvg_optional_setpriority(int which, unsigned who, int prio) { (void)which; (void)who; (void)prio; return refuse(R_SETPRIORITY, 38); }
+int nvg_optional_utimes(const char *path, const void *times) { (void)path; (void)times; return refuse(R_UTIMES, 38); }
 int nvg_optional_sigaction(int sig, const void *act, void *old) { (void)act; (void)old; char d[16]; snprintf(d, sizeof d, "sig=%d", sig);
     note_once(R_SIGACTION, "REFUSED", d); return fail(38); }
 int nvg_optional_raise(int sig) { char d[16]; snprintf(d, sizeof d, "sig=%d", sig); note_once(R_RAISE, "REFUSED", d); return fail(38); }

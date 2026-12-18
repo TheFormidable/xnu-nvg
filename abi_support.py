@@ -208,6 +208,13 @@ OPTIONAL_WRAPPED={
     ('libc.so.6','GLIBC_2.3.4','__xpg_strerror_r'):'nvg___xpg_strerror_r',
     ('libm.so.6',BASE,'fminf'):'nvg_fminf',
     ('libm.so.6',BASE,'roundf'):'nvg_roundf',
+    # libnvoptix (OptiX, id 42): cache-file calls, calendar and thread priority
+    ('libm.so.6',BASE,'fmaxf'):'nvg_fmaxf',
+    ('libc.so.6',BASE,'mktime'):'nvg_mktime',
+    ('libc.so.6',BASE,'difftime'):'nvg_difftime',
+    ('libpthread.so.0',BASE,'fsync'):'nvg_guest_fsync',
+    ('libc.so.6',BASE,'fchown'):'nvg_guest_fchown',
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'shmctl setpriority utimes'.split()},
     # refused with ENOSYS (native/optional_bridge.c): no fork, SysV shm, terminal, signal handlers or network
     **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in
        'fork shmget shmat shmdt sigaction raise tcgetattr tcsetattr getaddrinfo getnameinfo gethostbyname freeaddrinfo '

@@ -1,0 +1,4 @@
+#pragma once
+#include <stddef.h>
+namespace std { template <class E> class initializer_list { const E *b; size_t n; constexpr initializer_list(const E *a, size_t l) : b(a), n(l) {}
+public: constexpr initializer_list() : b(0), n(0) {} constexpr size_t size() const { return n; } constexpr const E *begin() const { return b; } constexpr const E *end() const { return b + n; } }; }

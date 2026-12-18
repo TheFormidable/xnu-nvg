@@ -233,7 +233,7 @@ def build(root,inventory,order):
 
 # Reviewed optional modules and their fixed ids, above the base modules (1..5) and their ABI
 # provider slots (6..10). Ids are stable: they are the modules' TLS ids as well.
-OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvidia-ptxjitcompiler.so.'+VERSION:34,
+OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvoptix.so.'+VERSION:42,'libnvidia-ptxjitcompiler.so.'+VERSION:34,
                   'libnvidia-ngx.so.'+VERSION:35,'libnvidia-ngx-dlss.so.310.9.16':36,
                   # Stage 149 test probe (s148/ngx, cloud build: DLSS SDK 310.9.16 libnvsdk_ngx.a + static libstdc++),
                   # copied into the driver root only for NGX rounds; id 37 is our own NVML.

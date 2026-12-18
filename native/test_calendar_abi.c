@@ -38,5 +38,12 @@ int main(void){
     assert(!nvg_strftime(b,sizeof(b),"%-d",&fixed)&&*e==95);
     assert(!nvg___strftime_l(b,sizeof(b),fmt,&fixed,NULL)&&*e==22);
     assert(!nvg_localtime_r(NULL,&g.tm)&&*e==14);
+    {   /* mktime is localtime_r's inverse and normalizes in place; difftime is the plain difference */
+        struct nvg_tm m;assert(nvg_localtime_r(&seconds,&m)==&m);
+        assert(nvg_mktime(&m)==seconds);
+        m.sec+=90;m.wday=m.yday=-1;assert(nvg_mktime(&m)==seconds+90&&m.sec>=0&&m.sec<60&&m.wday>=0&&m.yday>=0);
+        assert(nvg_mktime(NULL)==-1&&*e==14);
+        assert(nvg_difftime(seconds+90,seconds)==90.0);
+    }
     puts("CALENDAR_ABI_FIXTURE PASS: Linux tm layout, native timezone, C locale formatting, wide output and bounds");
 }

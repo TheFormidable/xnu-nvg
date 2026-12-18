@@ -57,6 +57,7 @@ optional_manifest() {
 optional_manifest libcuda.so.620.70.06 libcuda
 optional_manifest libnvidia-rtcore.so.620.70.06 rtcore
 optional_manifest libnvidia-ptxjitcompiler.so.620.70.06 ptxjit
+optional_manifest libnvoptix.so.620.70.06 optix
 optional_manifest libnvidia-ngx.so.620.70.06 ngx
 optional_manifest libnvidia-ngx-dlss.so.310.9.16 dlss
 optional_manifest libnvg_ngx_probe.so ngxprobe
@@ -68,7 +69,12 @@ done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" inproc/test_icd_preflight.c -o ../build/test_icd_preflight
 # Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
 python3 inproc/gen_rt_probe_spv.py >/dev/null
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -Iinproc inproc/test_rt_probe.c -o ../build/test_rt_probe
+# Phase o (OptiX) needs the OptiX SDK headers, which are not kept here (NVIDIA's SDK licence): NVG_OPTIX_INCLUDE, else
+# vendor-local/optix-dev/include (git clone --depth 1 --branch v8.0.0 https://github.com/NVIDIA/optix-dev.git). Without
+# them the phase reports OPTIX_SKIP.
+OPTIX_INC=$(printenv NVG_OPTIX_INCLUDE || true); [ -n "$OPTIX_INC" ] || OPTIX_INC="$(cd .. && pwd)/vendor-local/optix-dev/include"
+optix=(); [ -r "$OPTIX_INC/optix_function_table.h" ] && optix=(-DNVG_HAVE_OPTIX -I"$OPTIX_INC" -Iinproc/optix/hostshim)
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -Iinproc ${optix[@]+"${optix[@]}"} inproc/test_rt_probe.c -o ../build/test_rt_probe
 # Sparse resources probe for the NVGMetal ASTC/sparse/tile design (metal/docs/11-astc-sparse-tile.md).
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -I../metal/core inproc/test_sparse_probe.c ../metal/core/nvg_sparse.c ../metal/core/nvg_rules.c -o ../build/test_sparse_probe
 nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
