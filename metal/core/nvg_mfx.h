@@ -46,7 +46,9 @@ struct nvg_mfx_ngx_caps {
     uint8_t sr_available, rr_available, fg_available;   /* *_Available == 1 and *_FeatureInitResult success */
     uint32_t fg_multi_frame_max;                  /* NVSDK_NGX_DLSSG_Parameter_MultiFrameCountMax, informative only */
     int jitter_sign;                              /* +1 or -1: MetalFX jitterOffset -> NGX InJitterOffset */
-    uint8_t conventions_validated;                /* set only after the card round of metal/docs/13 §6 */
+    uint8_t conventions_validated;                /* SR/DLAA: set only after the card round of metal/docs/13 §6 (H1, H2) */
+    uint8_t mask_validated, rr_validated;         /* H3 and H4: a reactive mask and RR stay NVG_PENDING until measured */
+    uint8_t fg_validated;                         /* H5 and H6: never set by the stack (no Frame Generation, Isaac) */
 };
 
 /* ---------------- MTLFXTemporalScaler / MTLFXTemporalDenoisedScaler -> DLSS SR / DLAA / RR ---------------- */

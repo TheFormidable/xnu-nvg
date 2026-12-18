@@ -29,6 +29,7 @@ static void copy_caps(const struct nvg_ngx_answers *a, struct nvg_mfx_ngx_caps *
     }
     c->sr_available = a->sr_available; c->rr_available = a->rr_available;
     c->jitter_sign = a->jitter_sign; c->conventions_validated = a->conventions_validated;
+    c->mask_validated = a->mask_validated; c->rr_validated = a->rr_validated;
 }
 
 int nvg_fmx_ready(struct nvg_ngx *n, int probe, char *why, size_t why_len)

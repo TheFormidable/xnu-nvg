@@ -121,15 +121,21 @@ int nvg_ngx_caps(struct nvg_ngx *n, uint32_t out_w, uint32_t out_h, struct nvg_n
 
 void nvg_ngx_conventions(struct nvg_ngx_answers *caps, int probe)
 {
-    /* No round on the card has closed H1-H6 for 620.70.06 + DLSS 310.9.16 yet (metal/docs/13 §5): every plan stays
-     * NVG_PENDING and MetalFX keeps its own shaders. When the round passes, its results go here for that version. */
+    /* The card round of metal/docs/13 §6 for driver 620.70.06 + DLSS 310.9.16 (the runtime pack pins both), RTX 5050,
+     * 18-dic (rt_probe with probe API 4, s148-ngx4): H1 PASS, DLSS's InJitterOffset is minus the sample's offset from
+     * the pixel centre (MAE 0.024 against 0.177 with the other sign), which is MetalFX's own jitterOffset (WWDC22
+     * 10103: sample (0.625, 0.78) in a pixel centred at (0.5, 0.5) is jitter (-0.125, -0.28)): sign +1. H2 PASS, a
+     * float colour with values past 1 wants IsHDR (MAE 0.026 against 0.293). SR and DLAA are on; H3 (reactive mask)
+     * and H4 (RR with hardware depth) are not measured yet and keep their plans NVG_PENDING. FG is not offered. */
     caps->jitter_sign = 1;
-    caps->conventions_validated = 0;
+    caps->conventions_validated = 1;
+    caps->mask_validated = 0; caps->rr_validated = 0;
     if (probe) {
         const char *e = getenv("NVGMETAL_MFX_PROBE_JITTER");
         if (e && (!strcmp(e, "+1") || !strcmp(e, "1") || !strcmp(e, "-1"))) {
             caps->jitter_sign = e[0] == '-' ? -1 : 1;
             caps->conventions_validated = 1;   /* the probe measures the hypothesis it was given, nothing else does */
+            caps->mask_validated = caps->rr_validated = 1;
         }
     }
 }

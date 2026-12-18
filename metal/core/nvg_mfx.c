@@ -121,8 +121,11 @@ struct nvg_mfx_dlss_plan nvg_mfx_plan_scaler(const struct nvg_mfx_scaler_desc *d
     if (d->auto_exposure) p.flags |= NVG_NGX_DLSS_AUTO_EXPOSURE;
     if (is_float_color(d->color_fmt)) p.flags |= NVG_NGX_DLSS_IS_HDR;
     p.bias_mask = d->reactive_mask_enabled ? 1 : 0;
-    p.check = caps->conventions_validated ? verdict(NVG_OK, NULL)
-                                          : verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/13 §6)");
+    p.check = !caps->conventions_validated ? verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/13 §6)")
+            : d->denoised && !caps->rr_validated ? verdict(NVG_PENDING, "DLSS RR with hardware depth not validated on the card (H4)")
+            : d->reactive_mask_enabled && !caps->mask_validated
+                ? verdict(NVG_PENDING, "reactive mask -> BiasCurrentColorMask not validated on the card (H3)")
+                : verdict(NVG_OK, NULL);
     return p;
 }
 
@@ -196,8 +199,9 @@ struct nvg_mfx_fg_plan nvg_mfx_plan_fi(const struct nvg_mfx_fi_desc *d, const st
     p.backbuffer_vk_format = cf->vk;
     p.multi_frame_count = 1;
     p.color_hdr = (uint8_t)is_float_color(d->color_fmt);
-    p.check = caps->conventions_validated ? verdict(NVG_OK, NULL)
-                                          : verdict(NVG_PENDING, "conventions not validated on the card (metal/docs/13 §6)");
+    /* DLSS-G is not offered (Isaac: no Frame Generation); H5/H6 were never measured. The plan stays inspectable. */
+    p.check = caps->conventions_validated && caps->fg_validated ? verdict(NVG_OK, NULL)
+                                                                : verdict(NVG_PENDING, "DLSS-G is not offered on this stack (H5, H6 not measured)");
     return p;
 }
 
