@@ -199,10 +199,12 @@ long ukc_file_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
     return file->f_op->unlocked_ioctl(file, cmd, arg);
 }
 
+static void file_vmas_close(struct file *file);
 void ukc_file_release(struct file *file)
 {
     struct ukc_file *uf = container_of(file, struct ukc_file, file);
     unsigned long f;
+    file_vmas_close(file);
     spin_lock_irqsave(&g_dev_lock, f);   /* the descriptor is gone: fget no longer finds it */
     if (!list_empty(&uf->bound)) list_del_init(&uf->bound);
     spin_unlock_irqrestore(&g_dev_lock, f);
@@ -213,4 +215,186 @@ void ukc_file_exit(void)
 {
     WARN(atomic_long_read(&g_files_live) != 0, "ukc: %ld files still open at exit\n", atomic_long_read(&g_files_live));
     WARN(!list_empty(&g_cdevs) || !list_empty(&g_regions), "ukc: chardevs still registered at exit\n");
+}
+
+/* ---- mmap of a file: nvidia-uvm's semaphore pools ---------------------------------------------------------------
+ * Linux's mmap(/dev/nvidia-uvm) over a semaphore pool runs uvm_mmap, which vm_insert_page's every page of the pool
+ * into the new VMA there and then. ukc keeps one record per such VMA: find_vma sees it, vm_insert_page fills its page
+ * list, and the pages are then mapped into the calling task at the VMA's address (nvxnu_kpi_map_user_pages_fixed).
+ * unmap_mapping_range takes that task mapping away again (the record stays until munmap or close, as a Linux VMA whose
+ * PTEs were zapped). A mapping that the handler leaves without pages (a managed range, which needs CPU faults XNU
+ * cannot deliver here) is closed again and refused. */
+struct ukc_vma {
+    struct vm_area_struct vma;
+    struct list_head      link;
+    unsigned long         npages, filled;
+    u64                  *phys;
+    void                 *xmap;
+};
+static DEFINE_SPINLOCK(g_vma_lock);
+static LIST_HEAD(g_vmas);
+
+static struct ukc_vma *vma_record(struct vm_area_struct *v) { return container_of(v, struct ukc_vma, vma); }
+
+struct vm_area_struct *ukc_find_vma(struct mm_struct *mm, unsigned long start, unsigned long end)
+{
+    struct ukc_vma *u, *best = NULL;
+    unsigned long f;
+    spin_lock_irqsave(&g_vma_lock, f);
+    list_for_each_entry(u, &g_vmas, link)
+        if (u->vma.vm_mm == mm && u->vma.vm_end > start && u->vma.vm_start < end &&
+            (!best || u->vma.vm_start < best->vma.vm_start)) best = u;
+    spin_unlock_irqrestore(&g_vma_lock, f);
+    return best ? &best->vma : NULL;
+}
+
+int vm_insert_page(struct vm_area_struct *vma, unsigned long addr, struct page *page)
+{
+    struct ukc_vma *u = vma_record(vma);
+    unsigned long i;
+    if (!page || addr < vma->vm_start || addr >= vma->vm_end || (addr & ~PAGE_MASK)) return -EINVAL;
+    i = (addr - vma->vm_start) >> PAGE_SHIFT;
+    if (u->xmap) return -EBUSY;   /* only while the handler builds the mapping */
+    if (!u->phys[i]) u->filled++;
+    u->phys[i] = page_to_phys(page);
+    return 0;
+}
+
+static void vma_zap(struct ukc_vma *u)
+{
+    void *m = u->xmap;
+    u->xmap = NULL;
+    if (m) nvxnu_kpi_unmap(m);
+}
+
+void unmap_mapping_range(struct address_space *mapping, loff_t const holebegin, loff_t const holelen, int even_cows)
+{
+    struct ukc_vma *u;
+    unsigned long f, b = (unsigned long)holebegin, e = holelen ? b + (unsigned long)holelen : ~0UL;
+    (void)even_cows;
+    for (;;) {   /* one at a time: the task mapping is released outside the spinlock */
+        struct ukc_vma *hit = NULL;
+        spin_lock_irqsave(&g_vma_lock, f);
+        list_for_each_entry(u, &g_vmas, link)
+            if (u->xmap && u->vma.vm_file && u->vma.vm_file->f_mapping == mapping &&
+                (u->vma.vm_pgoff << PAGE_SHIFT) < e && b < (u->vma.vm_pgoff << PAGE_SHIFT) + (u->vma.vm_end - u->vma.vm_start)) {
+                hit = u;
+                break;
+            }
+        if (hit) { void *m = hit->xmap; hit->xmap = NULL; spin_unlock_irqrestore(&g_vma_lock, f); nvxnu_kpi_unmap(m); continue; }
+        spin_unlock_irqrestore(&g_vma_lock, f);
+        return;
+    }
+}
+
+static void vma_free(struct ukc_vma *u)
+{
+    if (u->vma.vm_file) fput(u->vma.vm_file);
+    kfree(u->phys);
+    kfree(u);
+}
+
+/* the VMA goes: close with the mm's lock held for writing (as munmap), its task mapping released, the record freed */
+static void vma_close(struct ukc_vma *u)
+{
+    struct mm_struct *mm = u->vma.vm_mm;
+    unsigned long f;
+    spin_lock_irqsave(&g_vma_lock, f);
+    list_del_init(&u->link);
+    spin_unlock_irqrestore(&g_vma_lock, f);
+    if (mm) mmap_write_lock(mm);
+    if (u->vma.vm_ops && u->vma.vm_ops->close) u->vma.vm_ops->close(&u->vma);
+    if (mm) mmap_write_unlock(mm);
+    vma_zap(u);
+    vma_free(u);
+}
+
+int ukc_file_mmap(struct file *file, unsigned long addr, unsigned long len, unsigned long pgoff, int prot)
+{
+    struct mm_struct *mm = current->mm;
+    struct ukc_vma *u, *o;
+    vm_flags_t vf = VM_SHARED | VM_MAYSHARE | VM_MAYREAD | VM_MAYWRITE;
+    unsigned long f;
+    int ret;
+    might_sleep();
+    if (!mm || !file->f_op->mmap) return -ENODEV;
+    if (!len || (addr & ~PAGE_MASK) || (len & ~PAGE_MASK) || addr + len < addr || addr + len > mm->task_size) return -EINVAL;
+    if (prot & ~3) return -EINVAL;
+    if (prot & 1) vf |= VM_READ;
+    if (prot & 2) vf |= VM_WRITE;
+    u = kzalloc(sizeof(*u), GFP_KERNEL);
+    if (!u) return -ENOMEM;
+    u->npages = len >> PAGE_SHIFT;
+    u->phys = kcalloc(u->npages, sizeof(*u->phys), GFP_KERNEL);
+    if (!u->phys) { kfree(u); return -ENOMEM; }
+    INIT_LIST_HEAD(&u->link);
+    INIT_LIST_HEAD(&u->vma.anon_vma_chain);
+    u->vma.vm_start = addr;
+    u->vma.vm_end = addr + len;
+    u->vma.vm_mm = mm;
+    u->vma.vm_pgoff = pgoff;
+    vm_flags_init(&u->vma, vf);
+    u->vma.vm_page_prot = vm_get_page_prot(vf);
+    u->vma.vm_file = get_file(file);
+    mmap_write_lock(mm);
+    spin_lock_irqsave(&g_vma_lock, f);
+    list_for_each_entry(o, &g_vmas, link)
+        if (o->vma.vm_mm == mm && o->vma.vm_end > addr && o->vma.vm_start < addr + len) {
+            spin_unlock_irqrestore(&g_vma_lock, f);
+            mmap_write_unlock(mm);
+            u->vma.vm_mm = NULL;
+            vma_free(u);
+            return -EBUSY;   /* MAP_FIXED over one of these mappings: munmap it first */
+        }
+    list_add_tail(&u->link, &g_vmas);
+    spin_unlock_irqrestore(&g_vma_lock, f);
+    ret = file->f_op->mmap(file, &u->vma);
+    mmap_write_unlock(mm);
+    if (ret == 0 && u->filled != u->npages) {
+        pr_warn_once("ukc: mmap of [0x%lx, 0x%lx) left %lu of %lu pages unmapped (needs faults): refused\n",
+                     addr, addr + len, u->npages - u->filled, u->npages);
+        ret = -EOPNOTSUPP;
+    }
+    if (ret == 0) {
+        void *m = NULL;
+        if (!nvxnu_kpi_map_user_pages_fixed(addr, u->phys, (unsigned int)u->npages, NVXNU_CACHE_WB, &m)) ret = -ENOMEM;
+        else u->xmap = m;
+        if (ret) { vma_close(u); return ret; }
+        return 0;
+    }
+    if (ret == -EOPNOTSUPP) { vma_close(u); return ret; }
+    /* the handler failed: no VMA, as on Linux (its vm_ops are not called) */
+    spin_lock_irqsave(&g_vma_lock, f);
+    list_del_init(&u->link);
+    spin_unlock_irqrestore(&g_vma_lock, f);
+    vma_free(u);
+    return ret;
+}
+
+int ukc_file_munmap(struct file *file, unsigned long addr, unsigned long len)
+{
+    struct ukc_vma *u, *hit = NULL;
+    unsigned long f;
+    spin_lock_irqsave(&g_vma_lock, f);
+    list_for_each_entry(u, &g_vmas, link)
+        if (u->vma.vm_file == file && u->vma.vm_start == addr && u->vma.vm_end == addr + len) { hit = u; break; }
+    spin_unlock_irqrestore(&g_vma_lock, f);
+    if (!hit) return -EINVAL;
+    vma_close(hit);
+    return 0;
+}
+
+/* the connection closes: its mappings go first (on Linux they hold the file; the process's exit unmaps them) */
+static void file_vmas_close(struct file *file)
+{
+    for (;;) {
+        struct ukc_vma *u, *hit = NULL;
+        unsigned long f;
+        spin_lock_irqsave(&g_vma_lock, f);
+        list_for_each_entry(u, &g_vmas, link)
+            if (u->vma.vm_file == file) { hit = u; break; }
+        spin_unlock_irqrestore(&g_vma_lock, f);
+        if (!hit) return;
+        vma_close(hit);
+    }
 }

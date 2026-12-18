@@ -241,6 +241,33 @@ long nvxnu_uvm_ioctl(void *file, unsigned int cmd, unsigned long long uaddr)
     return rc;
 }
 
+long nvxnu_uvm_mmap(void *file, unsigned long long addr, unsigned long long len, unsigned int prot,
+                    unsigned long long offset)
+{
+    long rc;
+
+    if ((offset & (PAGE_SIZE - 1)) != 0)
+        return -EINVAL;
+    rc = enter_caller();
+    if (rc != 0)
+        return rc;
+    rc = ukc_file_mmap(file, (unsigned long)addr, (unsigned long)len, (unsigned long)(offset >> PAGE_SHIFT),
+                       (int)prot);   /* uvm_mmap */
+    ukc_task_exit_user();
+    return rc;
+}
+
+long nvxnu_uvm_munmap(void *file, unsigned long long addr, unsigned long long len)
+{
+    long rc = enter_caller();
+
+    if (rc != 0)
+        return rc;
+    rc = ukc_file_munmap(file, (unsigned long)addr, (unsigned long)len);
+    ukc_task_exit_user();
+    return rc;
+}
+
 /* The last reference: on Linux the final fput, which may run in any task (process exit included), so no caller mm. */
 void nvxnu_uvm_release(void *file)
 {

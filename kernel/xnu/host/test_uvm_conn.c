@@ -48,6 +48,23 @@ long nvxnu_uvm_ioctl(void *file, unsigned int cmd, unsigned long long uaddr)
     last_addr = uaddr;
     return ioctl_rc;
 }
+static int mmaps, munmaps;
+static unsigned long long mm_last[4];
+long nvxnu_uvm_mmap(void *file, unsigned long long addr, unsigned long long len, unsigned int prot,
+                    unsigned long long offset)
+{
+    assert(file == &token);
+    mmaps++;
+    mm_last[0] = addr; mm_last[1] = len; mm_last[2] = prot; mm_last[3] = offset;
+    return addr == 0 ? -22 : 0;
+}
+long nvxnu_uvm_munmap(void *file, unsigned long long addr, unsigned long long len)
+{
+    assert(file == &token);
+    munmaps++;
+    mm_last[0] = addr; mm_last[1] = len;
+    return 0;
+}
 void nvxnu_uvm_release(void *file)
 {
     assert(file == &token);
@@ -106,6 +123,24 @@ int main(void)
     assert(nvxnu_uvm_conn_call(&c, 37, in, 2, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
     assert(nvxnu_uvm_conn_call(&c, 37, in, 1, out, 0) == NVXNU_UVMC_BAD_ARGUMENT);
     assert(ioctls == 3 && binds == 0);
+
+    /* MMAP: four scalars in, one out, prot an unsigned int; MUNMAP: two in, one out; never an ioctl */
+    {
+        unsigned long long m[4] = {0x406e00000ull, 0x200000, 3, 0x406e00000ull};
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MMAP, m, 4, out, 1) == NVXNU_UVMC_OK && out[0] == 0);
+        assert(mmaps == 1 && mm_last[0] == m[0] && mm_last[1] == m[1] && mm_last[2] == 3 && mm_last[3] == m[3]);
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MMAP, m, 3, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MMAP, m, 4, out, 0) == NVXNU_UVMC_BAD_ARGUMENT);
+        m[2] = 0x100000000ull;
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MMAP, m, 4, out, 1) == NVXNU_UVMC_BAD_ARGUMENT && mmaps == 1);
+        m[0] = 0; m[2] = 3;
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MMAP, m, 4, out, 1) == NVXNU_UVMC_OK && (long long)out[0] == -22);
+        m[0] = 0x406e00000ull;
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MUNMAP, m, 2, out, 1) == NVXNU_UVMC_OK && out[0] == 0);
+        assert(munmaps == 1 && mm_last[0] == m[0] && mm_last[1] == m[1]);
+        assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_MUNMAP, m, 4, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+        assert(ioctls == 3 && munmaps == 1 && mmaps == 2);
+    }
 
     /* release once; calls after it find no file */
     nvxnu_uvm_conn_close(&c);

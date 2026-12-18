@@ -29,6 +29,11 @@ struct nvg_uvm_ops {
     int  (*bind)(void *context,uintptr_t cookie,int kernel_fd);
     int  (*call)(void *context,uintptr_t cookie,uint32_t cmd,uint64_t arg,long *ret);
     void (*close)(void *context,uintptr_t cookie);
+    /* Linux's mmap(addr,len,prot,MAP_SHARED|MAP_FIXED,uvm_fd,offset) and the munmap of exactly that range, answered
+     * by uvm_mmap in the kext; *ret is 0 or a negative errno. NULL: the kernel offers no mmap (ENODEV, as a char device
+     * without one). */
+    int  (*mmap)(void *context,uintptr_t cookie,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,long *ret);
+    int  (*munmap)(void *context,uintptr_t cookie,uint64_t addr,uint64_t len,long *ret);
 };
 /* Tests only, before the first open: replaces the native transport. */
 int nvg_uvm_set_ops(const struct nvg_uvm_ops *ops,void *context);
@@ -59,4 +64,12 @@ int nvg_uvm_xlat(uint32_t cmd,struct nvg_uvm_xlat *out);
 /* arg: the address of the parameters in this process. 0, or the errno of the
  * transport or of a negative ioctl return. */
 int nvg_uvm_call(uint32_t token,uint32_t cmd,void *arg);
+/* mmap of the uvm fd of token at addr (MAP_SHARED|MAP_FIXED, offset == addr as uvm_mmap requires). addr must be free:
+ * the caller unmapped what the process held there. The range is remembered for nvg_uvm_munmap_range. 0 or errno. */
+int nvg_uvm_mmap(uint32_t token,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off);
+/* munmap of [addr,addr+len) for the ranges nvg_uvm_mmap made: -1 when none overlaps (not a UVM mapping), 0 when each
+ * one inside was unmapped by the kext, or EINVAL when one is only partly covered (the kext unmaps whole mappings).
+ * Pieces of the request outside every UVM range are left to the caller: *rest gets their count, rest_base/rest_len
+ * (up to 8) where they are. */
+int nvg_uvm_munmap_range(uint64_t addr,uint64_t len,uint64_t *rest_base,uint64_t *rest_len,int *rest);
 #endif

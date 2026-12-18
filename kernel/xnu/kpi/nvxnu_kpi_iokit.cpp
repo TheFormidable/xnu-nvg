@@ -420,6 +420,37 @@ extern "C" void *nvxnu_kpi_map_ram_pages(const unsigned long long *phys, unsigne
     return nvxnu_map_descriptor_opts(nvxnu_phys_descriptor(phys, count, 0), cache, map, 1);
 }
 
+extern "C" void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const unsigned long long *phys,
+                                               unsigned int count, int cache, void **map)
+{
+    IOMemoryDescriptor *md = nvxnu_phys_descriptor(phys, count, 0);
+    struct nvxnu_kmap *k;
+
+    if (md == NULL || addr == 0 || (addr & PAGE_MASK) != 0) {
+        if (md != NULL)
+            md->release();
+        return NULL;
+    }
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL) {
+        md->release();
+        return NULL;
+    }
+    bzero(k, sizeof(*k));
+    k->md = md;
+    k->map = md->createMappingInTask(current_task(), (mach_vm_address_t)addr,
+                                     kIOMapFixedAddress | nvxnu_map_cache(cache));
+    if (k->map == NULL || k->map->getAddress() != (mach_vm_address_t)addr) {
+        if (k->map != NULL)
+            k->map->release();
+        md->release();
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    *map = k;
+    return (void *)(uintptr_t)addr;
+}
+
 /* K1 (D-K28), third K1 boot: IOKit cannot describe physical address 0 (getPhysicalSegment takes address 0 for "no
  * segment"), so a cached mapping of the BIOS data area, which x86emu asks for on the primary VGA GPU, always failed.
  * Linux hands out its direct map there. A kext has no direct map; the range at 0, cached and small, is given as a

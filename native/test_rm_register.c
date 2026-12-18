@@ -42,7 +42,7 @@ static int uvm_call_fake(void *c,uintptr_t k,uint32_t cmd,uint64_t arg,long *ret
     return 0;
 }
 static void uvm_close_fake(void *c,uintptr_t k){(void)c;(void)k;}
-static const struct nvg_uvm_ops uvm_fake={uvm_open_fake,uvm_bind_fake,uvm_call_fake,uvm_close_fake};
+static const struct nvg_uvm_ops uvm_fake={uvm_open_fake,uvm_bind_fake,uvm_call_fake,uvm_close_fake,NULL,NULL};
 static unsigned surf_grants,surf_dirties,surf_dups,dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;

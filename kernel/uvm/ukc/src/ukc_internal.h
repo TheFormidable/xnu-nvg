@@ -41,6 +41,7 @@ void ukc_time_exit(void);
 void ukc_workqueue_exit(void);
 void ukc_file_exit(void);
 void ukc_mm_exit(void);
+struct vm_area_struct *ukc_find_vma(struct mm_struct *mm, unsigned long start, unsigned long end);   /* ukc_file.c */
 void ukc_procfs_exit(void);
 void ukc_dma_exit(void);
 

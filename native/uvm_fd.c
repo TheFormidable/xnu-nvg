@@ -31,10 +31,18 @@ static int used;
 static uint64_t next_serial;
 static _Atomic uint64_t live_serial[CONNECTIONS];   /* the serial of each open connection, read without the lock */
 static atomic_uint initialized_count;
+/* What nvg_uvm_mmap mapped: the kext holds these pages in the process until MUNMAP or the connection's last close. */
+enum { MAPPINGS=64 };
+struct mapping {uint64_t base,length;unsigned connection;int live;};
+static struct mapping mappings[MAPPINGS];
 
 #if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
-/* The user-client contract of NVGUVM.kext ABI 2 and of NVGRM's XnuNvgUVM ABI 1 (the same selectors). */
+/* The user-client contract of NVGUVM.kext ABI 2 and of NVGRM's XnuNvgUVM ABI 1 (the same selectors). XnuNvgUVM ABI 2
+ * adds MMAP and MUNMAP (kernel/xnu/include/nvxnu_uvm.h). */
 #define NVGUVM_SELECTOR_SET_FD 0xFFFF0001u
+#define NVGUVM_SELECTOR_MMAP   0xFFFF0002u
+#define NVGUVM_SELECTOR_MUNMAP 0xFFFF0003u
+static long long service_mmap_abi;   /* the ABI from which the open service has MMAP; 0: none */
 static int iokit_error(kern_return_t kr){
     switch(kr){
         case kIOReturnSuccess:return 0;
@@ -50,8 +58,8 @@ static int iokit_error(kern_return_t kr){
  * (an XnuNvgRM service is registered, the K1 boot), NVGUVM.kext (the stick's test kext over the reference driver's NVRM) otherwise.
  * Both offer the same user-client contract: open per process, selector SET_FD, one selector per ioctl with the address
  * of its parameters in the task. Never both: the UVM kernel must be the one that owns the RM clients the ioctls name. */
-struct uvm_service {const char *service,*abi_key;long long abi;};
-static const struct uvm_service nvguvm_service={"NVGUVM","NVGUVMABI",2},xnvg_service={"XnuNvgUVM","XnuNvgUVMABI",1};
+struct uvm_service {const char *service,*abi_key;long long abi,abi_max,mmap_abi;};
+static const struct uvm_service nvguvm_service={"NVGUVM","NVGUVMABI",2,2,0},xnvg_service={"XnuNvgUVM","XnuNvgUVMABI",1,2,2};
 static const struct uvm_service *uvm_service(void){
     io_iterator_t it=IO_OBJECT_NULL;int n=0;
     if(IOServiceGetMatchingServices(kIOMainPortDefault,IOServiceMatching("XnuNvgRM"),&it)==KERN_SUCCESS){
@@ -72,8 +80,9 @@ static int iokit_open(void *c,uintptr_t *cookie){
     long long version=0;
     if(abi&&CFGetTypeID(abi)==CFNumberGetTypeID())CFNumberGetValue((CFNumberRef)abi,kCFNumberLongLongType,&version);
     if(abi)CFRelease(abi);
-    if(version!=u->abi)fprintf(stderr,"NVG_UVM_REFUSED service=%s abi=%lld supported=%lld\n",u->service,version,u->abi);
+    if(version<u->abi||version>u->abi_max)fprintf(stderr,"NVG_UVM_REFUSED service=%s abi=%lld supported=%lld-%lld\n",u->service,version,u->abi,u->abi_max);
     else{
+        service_mmap_abi=u->mmap_abi&&version>=u->mmap_abi?version:0;
         io_connect_t conn=IO_OBJECT_NULL;
         kern_return_t kr=IOServiceOpen(svc,mach_task_self(),0,&conn);
         if(kr==KERN_SUCCESS){*cookie=(uintptr_t)conn;rc=0;}
@@ -96,7 +105,23 @@ static int iokit_call(void *c,uintptr_t cookie,uint32_t cmd,uint64_t arg,long *r
     return iokit_error(kr);
 }
 static void iokit_close(void *c,uintptr_t cookie){(void)c;IOServiceClose((io_connect_t)cookie);}
-static const struct nvg_uvm_ops native_ops={iokit_open,iokit_bind,iokit_call,iokit_close};
+static int iokit_scalar(uintptr_t cookie,uint32_t sel,const uint64_t *in,uint32_t nin,long *ret){
+    if(!service_mmap_abi)return 19;   /* a kernel without uvm_mmap: ENODEV, as Linux for a device with no mmap */
+    uint64_t out=0;uint32_t n=1;
+    kern_return_t kr=IOConnectCallScalarMethod((io_connect_t)cookie,sel,in,nin,&out,&n);
+    if(kr==kIOReturnSuccess&&n!=1)return 5;
+    if(kr==kIOReturnSuccess)*ret=(long)(int64_t)out;
+    return iokit_error(kr);
+}
+static int iokit_mmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,long *ret){
+    (void)c;uint64_t in[4]={addr,len,prot,off};
+    return iokit_scalar(cookie,NVGUVM_SELECTOR_MMAP,in,4,ret);
+}
+static int iokit_munmap(void *c,uintptr_t cookie,uint64_t addr,uint64_t len,long *ret){
+    (void)c;uint64_t in[2]={addr,len};
+    return iokit_scalar(cookie,NVGUVM_SELECTOR_MUNMAP,in,2,ret);
+}
+static const struct nvg_uvm_ops native_ops={iokit_open,iokit_bind,iokit_call,iokit_close,iokit_mmap,iokit_munmap};
 #endif
 
 int nvg_uvm_set_ops(const struct nvg_uvm_ops *o,void *c){
@@ -141,6 +166,8 @@ static void release_connection(unsigned c){
     if(!k->tokens&&!k->busy&&k->live){
         atomic_store(&live_serial[c],0);
         if(k->initialized)atomic_fetch_sub(&initialized_count,1);
+        /* the kext's last close unmaps what this open mapped (uvm_release closes each vma, as Linux's exit) */
+        for(int m=0;m<MAPPINGS;m++)if(mappings[m].live&&mappings[m].connection==c)mappings[m]=(struct mapping){0};
         ops->close(context,k->cookie);*k=(struct connection){0};
     }
 }
@@ -231,6 +258,69 @@ int nvg_uvm_call(uint32_t id,uint32_t cmd,void *arg){
     else if(!rc&&ret>0)rc=5;   /* nvidia-uvm's ioctls return 0 or a negative errno */
     pthread_mutex_lock(&lock);
     connections[c].busy--;release_connection(c);
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+int nvg_uvm_mmap(uint32_t id,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off){
+    if(!len||(addr&4095)||(len&4095)||addr+len<addr)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(id),slot=-1;
+    if(i<0){pthread_mutex_unlock(&lock);return 9;}
+    if(!ops->mmap){pthread_mutex_unlock(&lock);return 19;}
+    for(int m=0;m<MAPPINGS;m++){
+        if(mappings[m].live&&addr<mappings[m].base+mappings[m].length&&mappings[m].base<addr+len){pthread_mutex_unlock(&lock);return 16;}
+        if(!mappings[m].live&&slot<0)slot=m;
+    }
+    if(slot<0){pthread_mutex_unlock(&lock);return 12;}
+    unsigned c=tokens[i].connection;connections[c].busy++;
+    uintptr_t cookie=connections[c].cookie;
+    mappings[slot]=(struct mapping){addr,len,c,2};   /* 2: being mapped, holds the range */
+    pthread_mutex_unlock(&lock);
+    long ret=0;
+    int rc=ops->mmap(context,cookie,addr,len,prot,off,&ret);
+    if(!rc&&ret<0)rc=(int)-ret;
+    else if(!rc&&ret>0)rc=5;
+    pthread_mutex_lock(&lock);
+    if(rc)mappings[slot]=(struct mapping){0};
+    else mappings[slot].live=1;
+    connections[c].busy--;release_connection(c);
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+int nvg_uvm_munmap_range(uint64_t addr,uint64_t len,uint64_t *rest_base,uint64_t *rest_len,int *rest){
+    uint64_t end=addr+len;
+    *rest=0;
+    if(!len||end<addr)return -1;
+    pthread_mutex_lock(&lock);
+    int any=0;
+    for(int m=0;m<MAPPINGS;m++){
+        struct mapping *k=&mappings[m];
+        if(k->live!=1||!(addr<k->base+k->length&&k->base<end))continue;
+        if(k->base<addr||k->base+k->length>end){pthread_mutex_unlock(&lock);return 22;}
+        any=1;
+    }
+    if(!any){pthread_mutex_unlock(&lock);return -1;}
+    /* the pieces between UVM mappings, in address order, go back to the caller */
+    uint64_t at=addr;int rc=0;
+    for(;;){
+        int next=-1;
+        for(int m=0;m<MAPPINGS;m++)
+            if(mappings[m].live==1&&mappings[m].base>=at&&mappings[m].base<end&&(next<0||mappings[m].base<mappings[next].base))next=m;
+        uint64_t stop=next<0?end:mappings[next].base;
+        if(stop>at){
+            if(*rest==8){rc=rc?rc:22;}
+            else{rest_base[*rest]=at;rest_len[*rest]=stop-at;(*rest)++;}
+        }
+        if(next<0)break;
+        struct mapping k=mappings[next];
+        struct connection *cn=&connections[k.connection];
+        long ret=0;int r=ops->munmap?ops->munmap(context,cn->cookie,k.base,k.length,&ret):19;
+        if(!r&&ret<0)r=(int)-ret;
+        if(r&&!rc)rc=r;
+        /* gone either way: a refused MUNMAP leaves the pages to the connection's last close */
+        mappings[next]=(struct mapping){0};
+        at=k.base+k.length;
+    }
     pthread_mutex_unlock(&lock);
     return rc;
 }

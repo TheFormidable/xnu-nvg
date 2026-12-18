@@ -55,11 +55,20 @@ int  nvxnu_uvm_bind_fd(void *file, void *task, int fd);
  * (copy_from_user/copy_to_user). Its return value: 0 or a negative errno. */
 long nvxnu_uvm_ioctl(void *file, unsigned int cmd, unsigned long long uaddr);
 void nvxnu_uvm_release(void *file);  /* uvm_release: the last reference, no call in flight */
+/* uvm_mmap in the calling task: Linux's mmap(addr, len, prot, MAP_SHARED|MAP_FIXED, uvm_fd, offset), the way libcuda
+ * gives the CPU its view of a UVM semaphore pool. addr must be free in the task (the caller unmapped it). 0 or a
+ * negative errno. */
+long nvxnu_uvm_mmap(void *file, unsigned long long addr, unsigned long long len, unsigned int prot,
+                    unsigned long long offset);
+/* munmap of exactly a range nvxnu_uvm_mmap mapped: the vma's close, as Linux. 0 or a negative errno. */
+long nvxnu_uvm_munmap(void *file, unsigned long long addr, unsigned long long len);
 
 /* --- the connection core ------------------------------------------------------------------------------------- */
 
-#define NVXNU_UVM_ABI           1u            /* the XnuNvgUVMABI property */
+#define NVXNU_UVM_ABI           2u            /* the XnuNvgUVMABI property; 2 adds MMAP and MUNMAP */
 #define NVXNU_UVM_SELECTOR_SET_FD 0xFFFF0001u /* native/uvm_fd.c, NVGUVM_SELECTOR_SET_FD */
+#define NVXNU_UVM_SELECTOR_MMAP   0xFFFF0002u /* in: addr, len, prot, offset; out: 0 or -errno */
+#define NVXNU_UVM_SELECTOR_MUNMAP 0xFFFF0003u /* in: addr, len; out: 0 or -errno */
 
 struct nvxnu_uvm_conn {
     void *file;     /* nvxnu_uvm_open's handle; 0 once released */

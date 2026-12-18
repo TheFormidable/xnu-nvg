@@ -7,6 +7,7 @@
 #endif
 #include "guest_consumers.h"
 #include "guest_fd.h"
+#include "uvm_fd.h"
 #include <pthread.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -87,6 +88,26 @@ static void *guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     }
     return nvg_guest_mmap_impl(p,n,prot,flags,fd,off);
 }
+/* mmap of /dev/nvidia-uvm: libcuda maps its UVM semaphore pool for the CPU with MAP_SHARED|MAP_FIXED at the pool's own
+ * address, offset == address (uvm_mmap's rule), over the reservation it holds there. The reservation is unmapped first,
+ * as Linux's mmap_region does, then the kext's uvm_mmap maps the pool's pages at that address. A failure leaves the
+ * range unmapped, as a failed MAP_FIXED mmap does on Linux. Any other mmap of the fd is refused by uvm_mmap's own rules
+ * in the kext, not here, except what cannot reach it: no address, or one outside what the guest holds. */
+static void *uvm_mmap(uint32_t token,void *p,size_t n,int prot,int flags,int fd,int64_t off){
+    size_t len=(n+4095)&~(size_t)4095;int rc=0;
+    if(!p||flags!=0x11||off<0||(uint64_t)off!=(uint64_t)(uintptr_t)p||!len)rc=22;
+    else if(!nvg_vm_guest_owns(p,len))rc=22;
+    else if(nvg_munmap(p,len))rc=*nvg_errno_location();
+    else rc=nvg_uvm_mmap(token,(uint64_t)(uintptr_t)p,len,(uint32_t)prot,(uint64_t)off);
+    if(rc||vm_trace()){
+        static int said;
+        if(rc?__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<32:1){
+            fprintf(stderr,"NVG_UVM_MMAP fd=%d address=%p bytes=0x%zx prot=0x%x flags=0x%x offset=0x%llx rc=%d\n",fd,p,n,prot,flags,(unsigned long long)off,rc);
+            fflush(stderr);}
+    }
+    if(rc){fail(rc);return MAP_FAILED;}
+    return p;
+}
 void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(flags&0x20){
         void *v=nvg_mmap(p,n,prot,flags,fd,off);
@@ -114,6 +135,8 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
         }
         return rc?MAP_FAILED:(void*)(uintptr_t)address;
     }
+    uint32_t uvm=0;
+    if(!nvg_guest_uvm_token(fd,&uvm))return uvm_mmap(uvm,p,n,prot,flags,fd,off);
     int pin=nvg_guest_pin_native(fd);
     if(pin<0){
         {   /* never silent (cuc13: libcuda's mmap of /dev/nvidia-uvm over its semaphore pool failed unseen, then 801) */
@@ -130,7 +153,19 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
     }
     void *v=nvg_mmap(p,n,prot,flags,pin,off);close_native(pin);return v;
 }
+static int guest_munmap_one(void *p,size_t n);
 int nvg_guest_munmap(void *p,size_t n){
+    /* a range nvg_uvm_mmap mapped is the kext's: its MUNMAP, never a native munmap under the kext's mapping */
+    uint64_t rb[8],rl[8];int rest=0;
+    int u=nvg_uvm_munmap_range((uint64_t)(uintptr_t)p,((uint64_t)n+4095)&~(uint64_t)4095,rb,rl,&rest);
+    if(u<0)return guest_munmap_one(p,n);
+    if(u||vm_trace()){fprintf(stderr,"NVG_UVM_MUNMAP address=%p bytes=0x%zx rc=%d rest=%d\n",p,n,u,rest);fflush(stderr);}
+    if(u)return fail(u);
+    int rc=0;
+    for(int i=0;i<rest;i++)if(guest_munmap_one((void *)(uintptr_t)rb[i],(size_t)rl[i]))rc=-1;
+    return rc;
+}
+static int guest_munmap_one(void *p,size_t n){
     uint64_t t0=slow_us()?mono_us():0;
     int rc=nvg_guest_map_munmap((uintptr_t)p,n);
     if(t0&&rc!=2)slow_note("munmap",-1,n,t0);
