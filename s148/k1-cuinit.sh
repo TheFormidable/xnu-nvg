@@ -90,7 +90,7 @@ case $PH in *7*|*8*|*9*)  # NGX (phase 7 runs it, 8 and 9 run inside it): the sn
 esac
 klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
-case $PH in *o*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use
+case $PH in *o*|*a*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use
 case $PH in *o*) mkdir -p "$D/optix-cache"; export NVG_OPTIX_CACHE_DIR="$D/optix-cache" ;; esac  # OptiX's disk cache stays inside the run
 NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
@@ -102,7 +102,7 @@ P=$X/s146/runs/s148-$T/probe.log
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
-  echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in' "$P" 2>/dev/null | cut -c1-300
+  echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in|^cuda api: ' "$P" 2>/dev/null | cut -c1-300
   echo "--- OptiX (phase o)"; grep -E 'RT_PROBE OPTIX|^optix |OPTIX_LOG' "$P" 2>/dev/null | cut -c1-400 | head -60
   echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE|NVG_MEMLOCAL|NVG_ALLOC64_REFUSED|NVG_CONTROL_REFUSED' "$P" 2>/dev/null | cut -c1-300
   echo "--- submit -> fence (s148/fence_latency.py)"; python3 -I "$X/s148/fence_latency.py" "$P" 2>&1

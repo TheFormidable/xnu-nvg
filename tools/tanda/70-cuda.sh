@@ -26,7 +26,9 @@ T=tanda-$(date +%Y%m%d-%H%M%S)
 # Phase m always: the CUDA memory API (info, memset, pinned + async copies). "managed" in the second argument (a comma
 # list, e.g. optix,managed) adds its unified-memory subtest (cuMemAllocManaged: CPU and GPU page faults through UVM).
 PH=cm; LIM=600; OPT=cudaboost,cubin,curep=4  # the two `log show --last boot` passes alone take minutes late in a boot
-case ",${2:-}," in *,optix,*) PH=cmo; LIM=720;; esac
+# "api" adds phase a: the rest of the driver API (attributes, PTX JIT, linker, contexts, streams, threads, graphs, 1 GiB, errors).
+case ",${2:-}," in *,api,*) PH=${PH}a; LIM=720;; esac
+case ",${2:-}," in *,optix,*) PH=${PH}o; LIM=$((LIM + 120));; esac
 case ",${2:-}," in *,managed,*) OPT=$OPT,cumanaged;; esac
 timeout $LIM "$X/s148/k1-cuinit.sh" "$T" $PH $OPT > "$O/cuinit.txt" 2>&1; rc=$?
 D=$X/s148/runs/$T; P=$X/s146/runs/s148-$T/probe.log
@@ -45,7 +47,14 @@ for m in info memset pinned managed; do
   l=$(grep -E "RT_PROBE CUDA_MEM $m " "$O/probe.log" 2>/dev/null | head -1 | cut -c1-200)
   case "$l" in *"CUDA_MEM $m PASS"*) c PASS "mem-$m" "${l#RT_PROBE CUDA_MEM $m PASS }";; "") c FAIL "mem-$m" "sin línea CUDA_MEM $m";; *) c FAIL "mem-$m" "${l#RT_PROBE CUDA_MEM }";; esac
 done
-if [ "$PH" = cmo ]; then
+case $PH in *a*)
+  for m in attrs ptx link ctx streams threads hostreg async graph big errors ipc; do
+    l=$(grep -E "RT_PROBE CUDA_API $m " "$O/probe.log" 2>/dev/null | head -1 | cut -c1-220)
+    case "$l" in *"CUDA_API $m PASS"*) c PASS "api-$m" "${l#RT_PROBE CUDA_API $m PASS }";; *"CUDA_API $m SKIP"*) c SKIP "api-$m" "${l#RT_PROBE CUDA_API $m SKIP }";;
+      "") c FAIL "api-$m" "sin línea CUDA_API $m (último paso: $(grep -E '^(\[[0-9]\] )?cuda api: ' "$O/probe.log" 2>/dev/null | tail -1))";; *) c FAIL "api-$m" "${l#RT_PROBE CUDA_API }";; esac
+  done;;
+esac
+if case $PH in *o*) true;; *) false;; esac; then
   l=$(g 'RT_PROBE OPTIX_(TRACE|REFUSED|FAIL|SKIP)')
   case "$l" in *"OPTIX_TRACE PASS"*) c PASS optix "${l#RT_PROBE OPTIX_TRACE }";; *OPTIX_SKIP*) c SKIP optix "${l#RT_PROBE }";; "") c FAIL optix "sin línea OPTIX";; *) c FAIL optix "${l#RT_PROBE }";; esac
   l=$(g 'RT_PROBE OPTIX_DENOISE'); case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; esac
