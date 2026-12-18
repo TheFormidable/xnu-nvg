@@ -1,0 +1,8 @@
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 97d9a3ce
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.70.06 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=121054
+ icd negotiated version=5 manifest=1a5796420fb231d5
+renderer="NVIDIA GeForce RTX 5050/PCIe/SSE2" version="4.6.0 NVIDIA 620.70.06"
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK FAIL GL Toma y present sin errores este arranque — 14 tomas, 2 FAIL, 0 presents 0x506: 2026-12-17 20:08:21.199 Df Firefox GPU Helper[29512:217d5] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA FAIL 0x147c11000 64x64: stays Apple's|2026-12-17 20:08:24.830 Df Firefox GPU Helper[29512:217d5] [com.theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA FAIL 0x156440000 64x64: stays Apple's|
+CHECK PASS GL Firefox GPU Helper carga el GL de NVIDIA — /Library/GPUBundles/Library/GPUBundles/NVGGL /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib  (WebGL: about:support a ojo)
