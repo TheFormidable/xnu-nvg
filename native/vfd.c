@@ -3807,26 +3807,30 @@ static int worker_free_engine(struct object *o,struct discovery_root *r,struct d
 }
 static int worker_free_channel(struct object *o,struct discovery_root *r,struct discovery_channel *c,uint32_t *status){
     *status=0;
-    {int rc=worker_free_events(o,r,c->native,status);if(rc||*status)return rc;}
+    {int rc=worker_free_events(o,r,c->native,status);if(rc||*status){fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=events rc=%d status=0x%x\n",rc,*status);return rc;}}
     if(c->scheduled){
         struct nvg_channel_schedule p={0};
         struct nvg_rm_control q={.client=r->handle,.object=c->native,.cmd=NVG_CHANNEL_SCHEDULE,.params=(uintptr_t)&p,.size=3,.status=UINT32_MAX};
         int rc=root_discovery(context,o->cookie,&q);
         if(!rc&&(q.client!=r->handle||q.object!=c->native||q.cmd!=NVG_CHANNEL_SCHEDULE||q.flags||q.params!=(uintptr_t)&p||q.size!=3||q.status==UINT32_MAX))rc=5;
+        if(rc||q.status)fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=unschedule rc=%d status=0x%x\n",rc,q.status);
         if(rc){NVG_UNCERTAIN(o);return rc;}if(q.status){*status=q.status;return 0;}c->scheduled=0;
     }
     for(unsigned k=0;k<DISCOVERY_CHANNEL_SEM_MAX;k++)if(c->sem[k].surface){
         struct discovery_semaphore *sem=worker_find_sem(r,c->sem[k].surface);
         if(!sem)return 22;
         int rc=worker_sem_binding(o,r,sem,c,&c->sem[k].bind,NVG_SEM_UNBIND,status);
-        if(rc||*status)return rc;
+        if(rc||*status){fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=sem_unbind rc=%d status=0x%x\n",rc,*status);return rc;}
         memset(&c->sem[k],0,sizeof(c->sem[k]));
     }
     for(unsigned k=DISCOVERY_ENGINE_MAX;k>0;k--)if(c->engines[k-1].native){
-        int rc=worker_free_engine(o,r,c,&c->engines[k-1],status);if(rc||*status)return rc;
+        const uint32_t cls=c->engines[k-1].cls;
+        int rc=worker_free_engine(o,r,c,&c->engines[k-1],status);
+        if(rc||*status){fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=engine class=0x%x rc=%d status=0x%x\n",cls,rc,*status);return rc;}
     }
     struct nvg_rm_free q={.root=r->handle,.parent=c->parent_native,.object=c->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
+    if(rc||q.status)fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=channel rc=%d status=0x%x\n",rc,q.status);
     if(!rc&&(q.root!=r->handle||q.parent!=c->parent_native||q.object!=c->native||q.status==UINT32_MAX))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{*status=q.status;if(!q.status)*c=(struct discovery_channel){0};}
@@ -5664,7 +5668,8 @@ int nvg_vfd_generic_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     return rc;
 }
 static int free_discovery_generic(struct object *o,struct discovery_root *r,struct discovery_generic *g,struct nvg_rm_free *arg){
-    if(arg->parent!=g->parent_guest)return 22;
+    /* RM's free takes the client and the object only (NVOS00 hObjectParent is not read): libcuda frees its debugger
+     * session naming the client as parent (cuc20). */
     uint32_t parent=handle_native(r,g->parent_guest);
     if(!parent)return 22;
     struct nvg_rm_free q={.root=r->handle,.parent=parent,.object=g->native,.status=UINT32_MAX};
