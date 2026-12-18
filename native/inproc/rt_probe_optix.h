@@ -174,15 +174,19 @@ static int optix_phase(void) {
         if (dsc) CU(cuMemFree_v2(dsc));
         if (dst) CU(cuMemFree_v2(dst));
         show_optional("after_optix_denoise");
+        res_mark_fwd("after_optix_denoise");
     }
     OX(t.optixPipelineDestroy(pipe)); for (int i = 0; i < 3; i++) OX(t.optixProgramGroupDestroy(pg[i]));
     OX(t.optixModuleDestroy(mod)); OX(t.optixDeviceContextDestroy(oc));
+    res_mark_fwd("after_optix_ctx_destroy");
     CU(cuMemFree_v2(dparams)); CU(cuMemFree_v2(dout)); CU(cuMemFree_v2(dsbt)); CU(cuMemFree_v2(dgas)); CU(cuMemFree_v2(dtemp)); CU(cuMemFree_v2(dv));
     CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(dev));
 #undef CU
 #undef OX
     show_optional("after_optix");
     res_mark_fwd("after_optix");
+    { struct timespec ts_ = { 2, 0 }; nanosleep(&ts_, NULL); }
+    res_mark_fwd("after_optix_settle");
     return rc;
 }
 #else
